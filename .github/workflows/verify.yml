@@ -24,5 +24,7 @@ jobs:
         run: bun run check:ui
       - name: Typecheck
         run: bun run typecheck
+      - name: Run automated tests
+        run: bun run test
       - name: Build production bundle
         run: bun run build
