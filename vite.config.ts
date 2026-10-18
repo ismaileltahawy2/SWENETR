@@ -1,4 +1,5 @@
 import { tanstackStart } from "@tanstack/react-start/plugin/vite";
+import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import {
@@ -19,6 +20,7 @@ const QUANTA_ICONS_SHIM = fileURLToPath(
 );
 
 export default defineConfig(({ command, mode }) => {
+  const cloudflareEnabled = process.env.SWENETR_CLOUDFLARE === "1";
   const designInspectorEnabled = process.env.HF_DESIGN_INSPECTOR === "1" || mode === "design";
 
   return {
@@ -64,7 +66,7 @@ export default defineConfig(({ command, mode }) => {
       // `cloudflare:workers` is a workerd runtime built-in that exposes the Worker
       // env / bindings (D1 `DB`, R2 `STORAGE`). Like node: builtins it must NOT be
       // bundled; the runtime provides it. (`ssr.external` is typed string[].)
-      external: ["cloudflare:workers"],
+      external: cloudflareEnabled ? [] : ["cloudflare:workers"],
     },
     build: {
       // Keep `cloudflare:*` external in the SSR rollup pass too — `noExternal`
@@ -72,6 +74,9 @@ export default defineConfig(({ command, mode }) => {
       rollupOptions: { external: [/^cloudflare:/] },
     },
     plugins: [
+      ...(cloudflareEnabled
+        ? [cloudflare({ viteEnvironment: { name: "ssr" }, configPath: "./wrangler.cloudflare.jsonc" })]
+        : []),
       // Local SVG assets (e.g. the branded generate-button sparkle) import as
       // React components via `?react`. `icon: true` sizes them 1em; fill is
       // forced to currentColor so they color like text. Keep the viewBox so
