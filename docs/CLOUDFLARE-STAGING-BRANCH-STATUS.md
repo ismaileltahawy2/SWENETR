@@ -2,7 +2,7 @@
 
 **Branch:** `hosting/cloudflare-staging-prep`  
 **Base:** `main`  
-**Status:** Preparation only — not deployed  
+**Status:** Preparation and compatibility research — not deployed  
 **Production safety:** No production host, database, secrets, or traffic changed.
 
 ## Why this branch exists
@@ -10,17 +10,25 @@ The deployed Higgsfield site currently returns HTTP 401 to anonymous requests, i
 
 ## Verified source facts
 - App framework: TanStack Start with Vite.
-- The current SSR entry is `src/server.ts`; build output is expected at `dist/server/server.js`.
-- `vite.config.ts` contains Higgsfield-specific comments and SSR bundling rules for the Worker runtime.
+- The current custom SSR entry is `src/server.ts`; `vite.config.ts` sets `tanstackStart({ server: { entry: "server" } })`.
+- The current build expects `dist/server/server.js` and includes custom SSR bundling, error normalization, and security headers.
+- `vite.config.ts` contains Higgsfield-specific build/preview assumptions and design-inspector plugins.
 - `wrangler.jsonc` explicitly says it is a local build/development config for Higgsfield and uses placeholder names/IDs.
 - `app.manifest.json` declares D1, but the live Higgsfield D1 binding is platform-injected.
 - The existing hosting setup has shared preview/production D1 data; no migration or test write may touch it.
 - The repo has SQL schema migrations, not a production database export/backup.
 
+## Official Cloudflare compatibility research
+The current official Cloudflare TanStack Start guide (checked 2026-10-18) recommends installing `@cloudflare/vite-plugin` and `wrangler`, adding `cloudflare({ viteEnvironment: { name: "ssr" } })` to Vite, and using a Worker config with `nodejs_compat`. Sources:
+- https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
+- https://developers.cloudflare.com/workers/vite-plugin/reference/vite-environments/
+
+**Important compatibility issue:** the repository currently has a custom TanStack server entry and platform-specific SSR bundling/security wrappers. Cloudflare's basic example uses the framework default entry. We must preserve or deliberately port the custom entry behavior (especially security headers and error handling) rather than blindly replacing the existing configuration. A separate Cloudflare Vite config may be safer, but needs an actual build to verify.
+
 ## Work gates
-1. **Adapter research:** Compare this repository's actual Vite/TanStack Start setup against the current official Cloudflare TanStack Start deployment guide before editing dependencies/configuration.
-2. **Dedicated build configuration:** Add Cloudflare-specific Vite/Wrangler setup on this branch only. Keep the existing Higgsfield build path intact unless a verified compatibility reason requires a separate config.
-3. **Dependency lock:** Update `package.json` and `bun.lock` together using the repository's package manager; do not hand-edit the lockfile.
+1. **Dedicated adapter/config:** Implement Cloudflare-specific Vite/Wrangler setup on this branch only. Keep the existing Higgsfield build path intact.
+2. **Preserve server behavior:** Confirm custom SSR entry, security headers, error capture, and D1 access work under the Cloudflare plugin before any deployment.
+3. **Dependency lock:** Add `@cloudflare/vite-plugin` and `wrangler` only with the repository package manager and update `package.json` and `bun.lock` together; never hand-edit the lockfile.
 4. **Isolated D1:** Create a new staging database in the destination account only after account access is verified. Use a distinct database name and ID. Never reuse Higgsfield's binding or production data.
 5. **Secrets:** Configure only the minimum staging secrets via the provider's secret store. Never commit credentials or secret values.
 6. **CI and preview:** Run UI contract, typecheck, automated tests, and production build; then verify anonymous pages and assets, authentication, product CRUD, order/cancel, and mobile layout against staging.
@@ -31,7 +39,7 @@ The deployed Higgsfield site currently returns HTTP 401 to anonymous requests, i
 The TinyFish browser profile was saved, but a browser verification against `https://dash.cloudflare.com/` redirected to Cloudflare's sign-in page. Destination-account access is therefore **not verified**. Do not provision resources or claim deployment is possible until access works.
 
 ## Next implementation task
-Research and implement a non-breaking Cloudflare-specific adapter/configuration on this branch, with no production secrets, no destination resource IDs, and no deployment. Validate through CI before requesting destination-account access again.
+Set up a separate Cloudflare config and dependency lock on this branch using the actual package manager/build environment. The available GitHub file API cannot safely generate a Bun lockfile or run the build; do not guess the lockfile. Once a build-capable environment is available, implement and validate the adapter before requesting destination-account access again.
 
 ## References
 - Official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
