@@ -51,3 +51,11 @@ Use a build-capable branch checkout to add `@cloudflare/vite-plugin` and `wrangl
 - Official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
 - Current hosting assessment: [SAFE-HOSTING-NEXT-STEP.md](SAFE-HOSTING-NEXT-STEP.md)
 - Comprehensive audit: [COMPREHENSIVE-AUDIT-2026-10-18.md](COMPREHENSIVE-AUDIT-2026-10-18.md)
+
+
+## Access-session follow-up (2026-10-19)
+- A second TinyFish browser check against `https://dash.cloudflare.com/` still redirected to Cloudflare sign-in; the saved profile has no `cloudflare.com` sign-in recorded.
+- The user reports the profile-setup/verification UI does not show a usable Verify control or respond, even after reopening the setup link in Chrome. Repeated attempts have been paused to avoid wasting time.
+- No Cloudflare Tunnel was intentionally configured for this migration; a dashboard page titled “Create a Tunnel” was encountered, but no tunnel token or local installation command should be used for the current Workers/D1 migration path.
+- Decision: continue only non-destructive repository preparation while access is blocked. Do not create Cloudflare resources, configure secrets, migrate data, or deploy until dashboard access can be verified and a separate staging database/rollback plan are ready.
+- This checkpoint records an unresolved access blocker; it does not claim the sign-in or deployment issue is fixed.
