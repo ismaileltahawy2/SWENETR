@@ -6,7 +6,7 @@
 **Production safety:** No production host, database, secrets, or traffic changed.
 
 ## Why this branch exists
-The deployed Higgsfield site currently returns HTTP 401 to anonymous requests, including static assets. The source repository's latest known CI run passed, so this branch prepares a separate Cloudflare Workers + D1 staging path without disturbing the current deployment.
+The deployed Higgsfield site currently returns HTTP 401 to anonymous requests, including static assets. The source repository's CI has passed its source checks, so this branch prepares a separate Cloudflare Workers + D1 staging path without disturbing the current deployment.
 
 ## Verified source facts
 - App framework: TanStack Start with Vite.
@@ -17,50 +17,38 @@ The deployed Higgsfield site currently returns HTTP 401 to anonymous requests, i
 - `app.manifest.json` declares D1, but the live Higgsfield D1 binding is platform-injected.
 - The existing hosting setup has shared preview/production D1 data; no migration or test write may touch it.
 - The repo has SQL schema migrations, not a production database export/backup.
+- `package.json` and `bun.lock` do not yet include `@cloudflare/vite-plugin` or `wrangler` as a direct dev dependency.
 
 ## Official Cloudflare compatibility research
-The current official Cloudflare TanStack Start guide (checked 2026-10-18) recommends installing `@cloudflare/vite-plugin` and `wrangler`, adding `cloudflare({ viteEnvironment: { name: "ssr" } })` to Vite, and using a Worker config with `nodejs_compat`. Sources:
-- https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
-- https://developers.cloudflare.com/workers/vite-plugin/reference/vite-environments/
+The official Cloudflare TanStack Start guide, updated 2026-10-13, recommends installing `@cloudflare/vite-plugin` and `wrangler`, placing `cloudflare({ viteEnvironment: { name: "ssr" } })` before `tanstackStart()`, and configuring a Worker with `nodejs_compat`. Source: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
 
-**Important compatibility issue:** the repository currently has a custom TanStack server entry and platform-specific SSR bundling/security wrappers. Cloudflare's basic example uses the framework default entry. We must preserve or deliberately port the custom entry behavior (especially security headers and error handling) rather than blindly replacing the existing configuration. A separate Cloudflare Vite config may be safer, but needs an actual build to verify.
+**Important compatibility issue:** the repository currently has a custom TanStack server entry and platform-specific SSR bundling/security wrappers. Cloudflare's basic example uses the framework default entry, so we must preserve or deliberately port the custom entry behavior (especially security headers and error handling) rather than blindly replacing the existing configuration.
 
 ## Work gates
 1. **Dedicated adapter/config:** Implement Cloudflare-specific Vite/Wrangler setup on this branch only. Keep the existing Higgsfield build path intact.
 2. **Preserve server behavior:** Confirm custom SSR entry, security headers, error capture, and D1 access work under the Cloudflare plugin before any deployment.
 3. **Dependency lock:** Add `@cloudflare/vite-plugin` and `wrangler` only with the repository package manager and update `package.json` and `bun.lock` together; never hand-edit the lockfile.
-4. **Isolated D1:** Create a new staging database in the destination account only after account access is verified. Use a distinct database name and ID. Never reuse Higgsfield's binding or production data.
+4. **Isolated D1:** Create a new staging database in the destination account only after the adapter build is verified. Use a distinct database name and ID. Never reuse Higgsfield's binding or production data.
 5. **Secrets:** Configure only the minimum staging secrets via the provider's secret store. Never commit credentials or secret values.
-6. **CI and preview:** Run UI contract, typecheck, automated tests, and production build; then verify anonymous pages and assets, authentication, product CRUD, order/cancel, and mobile layout against staging.
+6. **CI and preview:** Run UI contract, typecheck, automated tests, production build, and a Cloudflare local preview; then verify anonymous pages and assets, authentication, product CRUD, order/cancel, and mobile layout against staging.
 7. **Data migration:** Not authorized yet. First obtain an explicit production backup/export, review schema compatibility, preserve IDs, compare row counts/checksums, and document rollback.
 8. **Launch:** No DNS/domain switch and no production replacement until all acceptance tests and rollback checks pass.
 
-## Current blocker
-The TinyFish browser profile was saved, but a browser verification against `https://dash.cloudflare.com/` redirected to Cloudflare's sign-in page. Destination-account access is therefore **not verified**. Do not provision resources or claim deployment is possible until access works.
+## Hosting and dashboard status
+- Current Higgsfield site: marked deployed by its control panel, but anonymous access was previously observed returning HTTP 401. The access issue is not considered fixed.
+- Cloudflare account access: **verified on 2026-10-19**. The user reached the Workers & Pages dashboard and the “Set up your application” form, and selected the GitHub repository `ismaileltahawy2/SWENETR`.
+- The generic Cloudflare form displayed `bun run build` as an optional build command and `npx wrangler deploy` as a default deploy command. **No deploy was started.** These defaults do not prove that this repository's Cloudflare adapter is ready.
+- No Cloudflare Worker or D1 database has been created for SWENETR through this workflow. No secrets, production data, DNS, or traffic have been changed.
+- The repository is private. The last reported successful source CI run was run ID `39173667691` (commit `8d54a85a6535bf486bbe6daedcfb5ca7aa1f822b`); this validates the existing source checks/build only, not Cloudflare deployment compatibility.
 
-## Current implementation checkpoint (2026-10-19)
-- Re-read the current official Cloudflare TanStack Start guide: it requires `@cloudflare/vite-plugin` and `wrangler`, places the Cloudflare plugin before `tanstackStart()`, and enables `nodejs_compat`.
-- Confirmed `@cloudflare/vite-plugin` is not currently present in `package.json` or `bun.lock`; `wrangler` is also not declared as a direct dev dependency. Therefore a safe code change must update both manifests and lockfile together.
-- The current project has a custom TanStack Start server entry (`src/server.ts`) that applies security headers and normalizes SSR errors. The basic Cloudflare guide uses the framework's default entry, so blindly swapping config risks losing the custom wrapper.
-- No application config, dependency manifest, lockfile, or production resource was changed in this checkpoint. This is intentional: the available GitHub contents API cannot run Bun to generate a valid lockfile or execute a build. Hand-editing the lockfile would be unsafe.
-
-## Next implementation task
-Use a build-capable branch checkout to add `@cloudflare/vite-plugin` and `wrangler`, update `bun.lock` using Bun itself, and implement a Cloudflare-specific build path that preserves `src/server.ts` behavior. Run UI contract, typecheck, tests, build, and a Cloudflare local preview before provisioning staging resources. Do not deploy until these checks pass.
+## Implementation checkpoint (2026-10-19)
+- Confirmed current official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
+- Confirmed the current repository has a custom server entry (`src/server.ts`) and security/error handling that must be preserved.
+- The GitHub file-editing connector can edit repository files but cannot run Bun to generate a trustworthy lockfile or execute a Cloudflare build/preview. Therefore, do not hand-edit `bun.lock` or make an unverified adapter change just to make the dashboard Deploy button usable.
+- Next implementation step: use a build-capable checkout to add dependencies with Bun, implement a dedicated Cloudflare Vite path, update the lockfile through Bun, and run checks plus local Cloudflare preview. Only then proceed to an isolated staging Worker/D1.
 
 ## References
 - Official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
-- Current hosting assessment: [SAFE-HOSTING-NEXT-STEP.md](SAFE-HOSTING-NEXT-STEP.md)
+- Vite environments: https://developers.cloudflare.com/workers/vite-plugin/reference/vite-environments/
+- Hosting assessment: [SAFE-HOSTING-NEXT-STEP.md](SAFE-HOSTING-NEXT-STEP.md)
 - Comprehensive audit: [COMPREHENSIVE-AUDIT-2026-10-18.md](COMPREHENSIVE-AUDIT-2026-10-18.md)
-
-
-## Access-session follow-up (2026-10-19)
-- A second TinyFish browser check against `https://dash.cloudflare.com/` still redirected to Cloudflare sign-in; the saved profile has no `cloudflare.com` sign-in recorded.
-- The user reports the profile-setup/verification UI does not show a usable Verify control or respond, even after reopening the setup link in Chrome. Repeated attempts have been paused to avoid wasting time.
-- No Cloudflare Tunnel was intentionally configured for this migration; a dashboard page titled “Create a Tunnel” was encountered, but no tunnel token or local installation command should be used for the current Workers/D1 migration path.
-- Decision: continue only non-destructive repository preparation while access is blocked. Do not create Cloudflare resources, configure secrets, migrate data, or deploy until dashboard access can be verified and a separate staging database/rollback plan are ready.
-- This checkpoint records an unresolved access blocker; it does not claim the sign-in or deployment issue is fixed.
-
-## CI branch validation enablement (2026-10-19)
-- Updated `.github/workflows/verify.yml` on `hosting/cloudflare-staging-prep` so the existing UI contract, typecheck, tests, and production-build workflow also triggers on pushes to this staging branch. The `main` trigger remains intact.
-- Commit: `8d54a85a6535bf486bbe6daedcfb5ca7aa1f822b`.
-- The commit's combined status endpoint currently reports no status checks yet. Treat CI as **pending/unverified** until a run appears and its result is inspected. This only enables validation; it does not add Cloudflare dependencies, build a Cloudflare bundle, or deploy anything.
