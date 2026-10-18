@@ -2,7 +2,7 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -23,11 +23,18 @@ jobs:
           bun-version: latest
       - name: Install dependencies
         run: bun install --frozen-lockfile
+      - name: Install isolated Cloudflare toolchain
+        if: github.ref_name == 'hosting/cloudflare-adapter-test'
+        run: bun add --dev @cloudflare/vite-plugin@1.64.0 wrangler@4.151.1
       - name: Check UI contract
         run: bun run check:ui
       - name: Typecheck
         run: bun run typecheck
       - name: Run automated tests
         run: bun run test
+      - name: Build Cloudflare Worker bundle
+        if: github.ref_name == 'hosting/cloudflare-adapter-test'
+        run: bun run build:cloudflare
       - name: Build production bundle
+        if: github.ref_name != 'hosting/cloudflare-adapter-test'
         run: bun run build
