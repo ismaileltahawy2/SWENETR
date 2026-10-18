@@ -72,7 +72,7 @@ describe("landing and workspace route contracts", () => {
       'publicStats: statsResult.status === "fulfilled" ? statsResult.value : null',
     );
     expect(landingRoute).toContain("تعذر تحميل المنتجات من قاعدة البيانات");
-    expect(landingRoute).toContain("تعذر التحقق من قاعدة البيانات");
+    expect(landingRoute).toContain("البيانات غير متاحة");
     expect(dashboardRoute).toContain("if (loadError && !data)");
     expect(dashboardRoute).toContain("تعذر الاتصال ببيانات مساحة العمل");
     expect(dashboardRoute).toContain("إعادة المحاولة");
