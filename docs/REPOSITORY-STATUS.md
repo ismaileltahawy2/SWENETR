@@ -49,3 +49,9 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Source-level checks: merchant-scoped delete, homepage product/merchant search, role-specific join links, counters, categories and a Web Audio sound prototype exist. Full non-English translation and final original brand music are not complete.
 - CI automated tests are now enabled and passed; docs-only commits no longer trigger redundant CI runs.
 - Critical safety: Higgsfield preview and production share the same D1 database; never test/migrate preview against it without a separate database or a verified backup/rollback plan.
+
+
+## Upstream escalation and security scan — 2026-10-18
+- Follow-up diagnostic comment posted to open upstream issue higgsfield-ai/cli#63 (comment 6254918568); public-community listing remains disabled.
+- Limited GitHub code searches found no common private-key/AWS/GitHub-token/Stripe-live-key/DATABASE_URL/x-api-key markers. This is not a comprehensive secret scan.
+- The source archive CDN URL still must be treated as public; available Higgsfield tools do not physically purge the uploaded source. No claim of deletion/private access is made.
