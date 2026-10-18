@@ -1,0 +1,441 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import {
+  createProduct,
+  deleteMerchantProduct,
+  getMerchantDashboard,
+  logoutAccount,
+  updateOrderStatus,
+} from "@/lib/api/commerce.functions";
+export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
+function money(minor: number, currency = "EGP") {
+  return new Intl.NumberFormat("ar-EG", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(minor / 100);
+}
+function DashboardPage() {
+  const [data, setData] = useState<Awaited<ReturnType<typeof getMerchantDashboard>> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [scenarioPrice, setScenarioPrice] = useState("500");
+  const [scenarioCost, setScenarioCost] = useState("320");
+  const [scenarioStock, setScenarioStock] = useState("12");
+  const [scenarioDemand, setScenarioDemand] = useState("20");
+  const [categoryMain, setCategoryMain] = useState<string>(PRODUCT_CATEGORIES[0].name);
+  const [categorySub, setCategorySub] = useState<string>(PRODUCT_CATEGORIES[0].subs[0]);
+  const [customCategory, setCustomCategory] = useState(false);
+  const hasLoadedData = useRef(false);
+  const refresh = useCallback(async function refreshDashboard() {
+    try {
+      const d = await getMerchantDashboard();
+      hasLoadedData.current = true;
+      setData(d);
+      setLoadError(false);
+      if (!d.user) window.location.replace("/login");
+    } catch {
+      if (!hasLoadedData.current) setLoadError(true);
+      setMessage("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.");
+    } finally {
+      setInitialLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+  async function addProduct(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const el = e.currentTarget;
+    const f = new FormData(el);
+    const price = Number(f.get("price") || 0);
+    const stock = Number(f.get("stock") || 0);
+    setMessage("");
+    if (!Number.isFinite(price) || price < 0.01 || price > 100000000) {
+      setMessage("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.");
+      return;
+    }
+    if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) {
+      setMessage("المخزون يجب أن يكون عددًا صحيحًا من صفر إلى 1,000,000.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const r = await createProduct({
+        data: {
+          title: String(f.get("title") || ""),
+          description: String(f.get("description") || ""),
+          category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
+          price,
+          stock,
+        },
+      });
+      if (r.ok) {
+        setMessage("تمت إضافة المنتج بنجاح.");
+        el.reset();
+        await refresh();
+      } else setMessage(r.message);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function removeProduct(id: string, title: string) {
+    if (!window.confirm(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`)) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const r = await deleteMerchantProduct({ data: { productId: id } });
+      setMessage(r.ok ? "تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض." : r.message);
+      if (r.ok) await refresh();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر حذف المنتج.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function status(id: string, status: "accepted" | "fulfilled" | "cancelled") {
+    setBusy(true);
+    try {
+      const r = await updateOrderStatus({ data: { orderId: id, status } });
+      setMessage(r.ok ? "تم تحديث حالة الطلب." : r.message);
+      await refresh();
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر تحديث الطلب.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function logout() {
+    await logoutAccount();
+    window.location.assign("/login");
+  }
+  const user = data?.user;
+  if (initialLoading && !data)
+    return (
+      <main className="sw-page sw-dashboard-page" dir="rtl">
+        <header className="sw-nav">
+          <a className="sw-brand" href="/">
+            <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
+          </a>
+          <a className="sw-nav-cta" href="/">
+            العودة للرئيسية ↗
+          </a>
+        </header>
+        <section className="sw-dashboard-state" role="status" aria-live="polite">
+          <span className="sw-console-live" />
+          <p className="sw-overline">SECURE WORKSPACE</p>
+          <h1>
+            جارٍ تجهيز <em>مساحة عملك.</em>
+          </h1>
+          <p>نتحقق من حسابك ونحمّل بياناته قبل عرض المنتجات والطلبات.</p>
+        </section>
+      </main>
+    );
+  if (loadError && !data)
+    return (
+      <main className="sw-page sw-dashboard-page" dir="rtl">
+        <header className="sw-nav">
+          <a className="sw-brand" href="/">
+            <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
+          </a>
+          <a className="sw-nav-cta" href="/">
+            العودة للرئيسية ↗
+          </a>
+        </header>
+        <section className="sw-dashboard-state" role="alert">
+          <p className="sw-overline">WORKSPACE CONNECTION</p>
+          <h1>
+            تعذر تحميل <em>مساحة العمل.</em>
+          </h1>
+          <p>
+            تعذر الوصول إلى بيانات الحساب. بياناتك لم تُعرض على أنها فارغة، ولم يتم تغيير أي طلب أو
+            مخزون.
+          </p>
+          <div className="sw-dashboard-state-actions">
+            <button className="sw-button sw-button-gold" onClick={() => void refresh()}>
+              إعادة المحاولة ↻
+            </button>
+            <a className="sw-button sw-button-quiet" href="/login">
+              العودة لتسجيل الدخول
+            </a>
+          </div>
+        </section>
+      </main>
+    );
+  return (
+    <main className="sw-page sw-dashboard-page" dir="rtl">
+      <header className="sw-nav">
+        <a className="sw-brand" href="/">
+          <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
+        </a>
+        <nav>
+          <a href="/">الرئيسية</a>
+          <a href="/dashboard">لوحة التحكم</a>
+        </nav>
+        <button className="sw-nav-cta" onClick={() => void logout()}>
+          تسجيل الخروج ↗
+        </button>
+      </header>
+      <div className="sw-dashboard-shell">
+        <aside className="sw-dashboard-sidebar">
+          <p className="sw-overline">WORKSPACE MENU</p>
+          <a className="active" href="#overview">
+            ◈ <span>نظرة عامة</span>
+          </a>
+          <a href="#product-management">
+            ▦ <span>المنتجات</span>
+          </a>
+          <a href="#inventory">
+            ▤ <span>المخزون</span>
+          </a>
+          <a href="#orders">
+            ⇄ <span>الطلبات</span>
+          </a>
+          <a href="#channels">
+            ⌘ <span>قنوات البيع</span>
+            <small>قريبًا</small>
+          </a>
+          <a href="#network">
+            ◇ <span>الشبكة</span>
+            <small>قريبًا</small>
+          </a>
+          <a href="#analytics">
+            ▥ <span>التحليلات</span>
+          </a>
+          <a href="#assistant">
+            ✧ <span>مساعد الأعمال</span>
+            <small>قريبًا</small>
+          </a>
+          <a href="#settings">
+            ⚙ <span>الإعدادات</span>
+          </a>
+          <div className="sw-sidebar-bottom">
+            <span className="sw-console-live" /> إصدار البداية · 01
+          </div>
+        </aside>
+        <section className="sw-dashboard-wrap">
+          <div className="sw-dashboard-heading" id="overview">
+            <div>
+              <p className="sw-overline">MERCHANT WORKSPACE / 01</p>
+              <h1>
+                مساحة <em>عملك.</em>
+              </h1>
+              <p>أهلًا {user?.full_name || "بك"} — كل شيء واضح في مكان واحد.</p>
+            </div>
+            <span className="sw-role-pill">
+              {user?.role === "merchant" ? "تاجر" : user?.role === "supplier" ? "مورد" : "عميل"}
+            </span>
+          </div>
+          {data && user?.role === "merchant" ? (
+            <>
+              <div className="sw-dashboard-metrics">
+                <article>
+                  <span>المنتجات</span>
+                  <strong>{data.stats.products}</strong>
+                  <small>منتجاتك المسجلة</small>
+                </article>
+                <article>
+                  <span>الطلبات</span>
+                  <strong>{data.stats.orders}</strong>
+                  <small>إجمالي طلبات متجرك</small>
+                </article>
+                <article>
+                  <span>بانتظار التأكيد</span>
+                  <strong>{data.stats.pending}</strong>
+                  <small>تحتاج إلى مراجعة</small>
+                </article>
+                <article>
+                  <span>المبيعات المكتملة</span>
+                  <strong>{money(data.stats.salesMinor)}</strong>
+                  <small>الطلبات المنفذة فقط</small>
+                </article>
+                <article>
+                  <span>وحدات المخزون</span>
+                  <strong>
+                    {data.products.reduce((sum, p) => sum + p.stock, 0).toLocaleString("ar-EG")}
+                  </strong>
+                  <small>إجمالي مخزون منتجاتك</small>
+                </article>
+                <article>
+                  <span>قنوات البيع</span>
+                  <strong>—</strong>
+                  <small>لم يتم ربط قنوات خارجية بعد</small>
+                </article>
+              </div>
+              <section className="sw-dashboard-panel sw-merchant-scenario" id="analytics">
+                <div className="sw-scenario-heading"><div><p className="sw-overline">PRIVATE WORKSPACE / DECISION TOOLS</p><h2>حاسبة القرار التجاري</h2></div><span className="sw-role-pill">تجربة داخلية</span></div>
+                <p className="sw-scenario-note">غيّر الأرقام لمراجعة هامش الوحدة وفجوة المخزون. هذه حسبة إرشادية وليست بيانات مؤكدة من الموردين.</p>
+                <div className="sw-scenario-fields">
+                  <label>سعر البيع بالجنيه<input type="number" min="0" value={scenarioPrice} onChange={e => setScenarioPrice(e.target.value)} /></label>
+                  <label>تكلفة الوحدة<input type="number" min="0" value={scenarioCost} onChange={e => setScenarioCost(e.target.value)} /></label>
+                  <label>المخزون الحالي<input type="number" min="0" value={scenarioStock} onChange={e => setScenarioStock(e.target.value)} /></label>
+                  <label>الطلب المتوقع<input type="number" min="0" value={scenarioDemand} onChange={e => setScenarioDemand(e.target.value)} /></label>
+                </div>
+                <div className="sw-scenario-readouts" aria-live="polite">
+                  <article><span>هامش الوحدة</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100)}</strong></article>
+                  <article><span>نسبة الهامش</span><strong>{(Number(scenarioPrice)>0?((Number(scenarioPrice)-Number(scenarioCost))/Number(scenarioPrice))*100:0).toLocaleString("ar-EG",{maximumFractionDigits:1})}%</strong></article>
+                  <article><span>فجوة المخزون</span><strong>{Math.max(0,Math.floor(Number(scenarioDemand)||0)-Math.floor(Number(scenarioStock)||0)).toLocaleString("ar-EG")}</strong></article>
+                  <article><span>الإيراد المحتمل للمخزون</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100)}</strong></article>
+                </div>
+              </section>
+              <div className="sw-dashboard-columns">
+                <section className="sw-dashboard-panel" id="product-management">
+                  <p className="sw-overline">PRODUCT MANAGEMENT</p>
+                  <h2>إضافة منتج</h2>
+                  <form className="sw-form" onSubmit={addProduct}>
+                    <label>
+                      اسم المنتج
+                      <input
+                        name="title"
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        placeholder="مثال: حقيبة سفر"
+                      />
+                    </label>
+                    <div className="sw-form-two">
+                      <label>
+                        الصنف الرئيسي
+                        <select value={categoryMain} onChange={(event) => { setCategoryMain(event.target.value); setCategorySub(PRODUCT_CATEGORIES.find((item) => item.name === event.target.value)?.subs[0] || "منتج غير مصنف"); }} disabled={customCategory}>
+                          {PRODUCT_CATEGORIES.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        الصنف الفرعي
+                        <select value={categorySub} onChange={(event) => setCategorySub(event.target.value)} disabled={customCategory}>
+                          {(PRODUCT_CATEGORIES.find((item) => item.name === categoryMain)?.subs || []).map((sub) => <option key={sub} value={sub}>{sub}</option>)}
+                        </select>
+                      </label>
+                      <label>
+                        السعر بالجنيه
+                        <input
+                          name="price"
+                          type="number"
+                          required
+                          min="0.01"
+                          max="100000000"
+                          step="0.01"
+                          placeholder="250"
+                        />
+                      </label>
+                    </div>
+                    <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
+                    <label className="sw-custom-category-toggle"><input type="checkbox" checked={customCategory} onChange={(event) => { setCustomCategory(event.target.checked); if (event.target.checked) { setCategoryMain("أخرى / صنف جديد"); setCategorySub(""); } else { setCategoryMain(PRODUCT_CATEGORIES[0].name); setCategorySub(PRODUCT_CATEGORIES[0].subs[0]); } }} /> المنتج غير موجود في التصنيف؟ أضف صنفًا جديدًا</label>
+                    {customCategory && <label>اسم الصنف الجديد<input name="customCategory" required minLength={2} maxLength={50} placeholder="اكتب اسم الصنف الجديد" onChange={(event) => setCategorySub(event.target.value)} /></label>}
+                    <div className="sw-form-two">
+                      <label>
+                        المخزون
+                        <input
+                          name="stock"
+                          type="number"
+                          required
+                          min="0"
+                          max="1000000"
+                          step="1"
+                          defaultValue="1"
+                        />
+                      </label>
+                      <label>
+                        وصف مختصر
+                        <input name="description" maxLength={600} placeholder="تفاصيل المنتج" />
+                      </label>
+                    </div>
+                    <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
+                      {busy ? "جارٍ الحفظ..." : "حفظ المنتج ↗"}
+                    </button>
+                  </form>
+                </section>
+                <section className="sw-dashboard-panel" id="inventory">
+                  <p className="sw-overline">YOUR INVENTORY</p>
+                  <h2>منتجاتي</h2>
+                  {data.products.length ? (
+                    data.products.map((p) => (
+                      <div className="sw-dashboard-list" key={p.id}>
+                        <div>
+                          <strong>{p.title}</strong>
+                          <small>
+                            {p.category} · مخزون: {p.stock}
+                          </small>
+                        </div>
+                        <div className="sw-inventory-actions"><b>{money(p.price_minor, p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                      </div>
+                    ))
+                  ) : (
+                    <p className="sw-empty-small">لم تضف منتجات بعد. أضف أول منتج من النموذج.</p>
+                  )}
+                </section>
+              </div>
+              <section className="sw-dashboard-panel sw-orders-panel" id="orders">
+                <p className="sw-overline">ORDER OPERATIONS</p>
+                <h2>الطلبات</h2>
+                {data.orders.length ? (
+                  data.orders.map((o) => (
+                    <div className="sw-order-row" key={o.id}>
+                      <div>
+                        <strong>{o.product_title}</strong>
+                        <span>
+                          {o.customer_name} · {o.quantity} قطعة · {money(o.total_minor, o.currency)}
+                        </span>
+                        <small>
+                          #{o.id.slice(0, 8)} · {o.status}
+                        </small>
+                      </div>
+                      <div className="sw-order-actions">
+                        {o.status === "pending" && (
+                          <button disabled={busy} onClick={() => void status(o.id, "accepted")}>
+                            قبول
+                          </button>
+                        )}
+                        {o.status === "accepted" && (
+                          <button disabled={busy} onClick={() => void status(o.id, "fulfilled")}>
+                            تم التنفيذ
+                          </button>
+                        )}
+                        {(o.status === "pending" || o.status === "accepted") && (
+                          <button
+                            className="cancel"
+                            disabled={busy}
+                            onClick={() => void status(o.id, "cancelled")}
+                          >
+                            إلغاء
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                ) : (
+                  <p className="sw-empty-small">
+                    ستظهر الطلبات هنا عندما يطلب عميل منتجًا من متجرك.
+                  </p>
+                )}
+              </section>
+            </>
+          ) : (
+            <section className="sw-dashboard-panel">
+              <p className="sw-overline">WORKSPACE</p>
+              <h2>{user?.role === "supplier" ? "مساحة المورد" : "مساحة العميل"}</h2>
+              <p className="sw-body">
+                تم تسجيل الدخول بنجاح. أدوات إدارة الموردين والعملاء المتقدمة ستظهر هنا عند تفعيلها
+                ضمن مراحل المشروع.
+              </p>
+              <a className="sw-button sw-button-gold" href="/#catalog">
+                استكشاف المنتجات ↗
+              </a>
+            </section>
+          )}
+          {message && (
+            <div className="sw-toast" role="status">
+              <p>{message}</p>
+              <button onClick={() => setMessage("")}>×</button>
+            </div>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
