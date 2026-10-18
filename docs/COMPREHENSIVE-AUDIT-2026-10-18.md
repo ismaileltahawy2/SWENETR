@@ -15,7 +15,7 @@
 - Source transfer into the private GitHub repository succeeded; the source tree contains 757 entries.
 - GitHub Actions run 39163674752 completed successfully for dependency installation, UI contract check, TypeScript check, and production Vite build.
 - This confirms the checked-out source builds; it does not confirm public-site access, auth/session behavior, production database compatibility, or customer journey correctness.
-- The repository CI did not yet run its automated test suite; a test step has now been added to the verification workflow and its result must be checked on the next run.
+- CI now runs the automated test suite. The first run exposed two stale UI-contract assertions (old Arabic wording); those assertions were aligned to the current user-facing messages. The latest run passed all 11 tests (52 expectations), UI contract, typecheck, dependency install, and production build.
 - Higgsfield public endpoints were previously returning 401 {"error":"unauthenticated"}. This remains P0 until independently tested and fixed.
 - The uploaded source archive was put on a CDN URL that appears publicly reachable even though GitHub itself is private. Treat that archive URL as public; do not claim it was deleted/private. Seek provider-supported removal/purge, and review for accidental secrets. No production DB dump or runtime secret values were intentionally transferred; SQL schema migrations are present.
 
@@ -34,8 +34,8 @@
 - Category tree should cover broad families (e.g., clothing men/women/children; appliances TV/water heaters/fridges; electronics mobile/laptop/tablet) and merchants can add a category where appropriate.
 - Product deletion must be merchant-only and scoped to that merchant's own product; soft-delete support exists in schema but UI/API end-to-end behavior must be verified.
 - Footer: Contact Us, About Us, Suggestions, Terms/Policies; public pages must actually load without authentication.
-- Global language selector: all languages, not dialects; globe-style selector. Language list/translation coverage must be verified rather than inferred from a selector.
-- Original welcome music/brand sound requested to play while site/app is open on desktop/mobile. This is not yet implemented. Browser autoplay restrictions mean playback must respect browser policy and offer an obvious user-controlled play/mute option; do not force audio unexpectedly. Original AI-created Saidi/Egyptian-Arabic identity remains a later asset task, constrained by current free-tool availability.
+- The globe-style language selector and a catalog of more than 7,000 language entries are present. However, the interface copy is fully authored only in Arabic and English; other selections fall back to English. Full multilingual translation remains a genuine gap, not a completed feature.
+- A user-controlled Web Audio sound prototype is present in the homepage, but it is not the final original, AI-produced, brand-ready Saidi/Egyptian-Arabic music asset, and it does not auto-play while the site is open. Keep user control and respect browser autoplay restrictions; the final music identity remains pending.
 - Preserve curved buttons/menus, responsive layout, motion preferences and accessible/reduced-motion behavior.
 - Fix reported product/order validation issue (“value must be <=”); reproduce with bounded test data and fix the exact failing validation path before release.
 - Add merchant dashboard charts and operational reporting progressively, without fabricating sales/profit data.
@@ -74,14 +74,14 @@ These are approved vision items, not live features unless independently verified
 |---|---|---|---|
 | A-01 | Transfer source to private GitHub | P0 | Done; verified |
 | A-02 | Build/UI contract/typecheck in GitHub Actions | P0 | Passed |
-| A-03 | Add automated tests to GitHub Actions | P0 | Workflow updated; new run pending |
+| A-03 | Add automated tests to GitHub Actions | P0 | Done; latest CI passed 11 tests / 52 expectations plus UI/typecheck/build |
 | A-04 | Fix Higgsfield 401/auth access | P0 | Unresolved; no fix claimed |
 | A-05 | Purge/secure uploaded source archive | P0 | Provider removal not yet confirmed |
 | A-06 | Safe staging + DB compatibility + rollback plan | P0 | Pending |
 | A-07 | End-to-end auth/order/product/mobile acceptance | P0 | Pending |
 | A-08 | Product/merchant search, role-scoped delete, category and homepage/footer UI | P1 | Code presence/production behavior must be verified individually |
-| A-09 | Global language selector + real translations | P1 | Not accepted as done; verify/implement |
-| A-10 | Welcome music with user control | P1 | Not implemented; blocked by browser autoplay/user interaction and asset availability |
+| A-09 | Global language selector + real translations | P1 | Selector/catalog present; only Arabic and English copy complete |
+| A-10 | Welcome music with user control | P1 | Web Audio prototype present; final original music asset pending |
 | A-11 | Order validation defect | P1 | Reproduce and fix in test environment |
 | A-12 | Commission/referral/alternate-route settlement | P1/P2 | Planned; no real settlement |
 | A-13 | Unified POS/external channel integrations | P2 | Planned; provider/legal dependencies |
@@ -97,3 +97,13 @@ These are approved vision items, not live features unless independently verified
 
 ## Audit limitation
 This audit consolidates searchable prior conversations, retrievable project documents and the current repository state. It does not assert that every historical chat was available as a complete raw transcript. New discoveries must be appended to this ledger, not used to silently erase existing decisions.
+
+
+## Supplemental verification — 2026-10-18 20:40 UTC
+- Latest GitHub Actions run **39164325783** passed all workflow steps: frozen dependency installation, UI contract, typecheck, automated tests (11 tests / 52 expectations), and production bundle build.
+- Test suite initially revealed two stale Arabic-text assertions, not a runtime/build failure. Updated the expected storefront error/fallback text to match the current implementation, then the full CI run passed.
+- Independently rechecked the live URL from a networked sandbox. All seven paths — /, /login, /about, /contact, /suggestions, /policies and /brand/swenetr-wordmark.svg — still return HTTP 401 with JSON {"error":"unauthenticated"}.
+- Higgsfield website status reports deployed; the site type is standalone website, it is not listed in the community feed, and the configured website secret-name list is empty. The source route code does not intentionally require login for the homepage. The uniform 401 on HTML routes and static SVG is evidence pointing toward a host/platform access gate, but its exact control/root cause is not exposed by the available tools; no fix is claimed.
+- Code review confirms recent requests are present in source: role-specific Join as merchant/customer links, public counters, searchable product/merchant store, broad categories and merchant category option, and merchant-scoped product soft deletion. These are source-level findings only; production acceptance remains blocked by 401.
+- The language picker/catalog exists, but copy is currently translated only in Arabic and English. The music control plays a Web Audio prototype, not a final generated original brand track.
+- Important platform data warning from wrangler configuration: Higgsfield preview and production share one D1 database; a preview migration could alter production data. Do not run test writes/migrations against it.
