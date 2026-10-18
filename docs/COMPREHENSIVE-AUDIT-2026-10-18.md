@@ -107,3 +107,10 @@ This audit consolidates searchable prior conversations, retrievable project docu
 - Code review confirms recent requests are present in source: role-specific Join as merchant/customer links, public counters, searchable product/merchant store, broad categories and merchant category option, and merchant-scoped product soft deletion. These are source-level findings only; production acceptance remains blocked by 401.
 - The language picker/catalog exists, but copy is currently translated only in Arabic and English. The music control plays a Web Audio prototype, not a final generated original brand track.
 - Important platform data warning from wrangler configuration: Higgsfield preview and production share one D1 database; a preview migration could alter production data. Do not run test writes/migrations against it.
+
+
+## Security and upstream escalation update — 2026-10-18
+- Searched the default branch for common credential markers (private-key header, AWS access-key prefix, GitHub token prefix, Stripe live-key prefix, DATABASE_URL assignment, and x-api-key); no matches were returned by GitHub code search. This is a limited pattern check, not a full secret scanner or guarantee of absence.
+- Added a reproducible follow-up to the already-open upstream issue [higgsfield-ai/cli#63](https://github.com/higgsfield-ai/cli/issues/63), comment ID 6254918568, with the current site ID/type, successful CI evidence, all tested 401 paths, Cloudflare response headers, and the fact that no public-access toggle is exposed by the available tools.
+- The upstream issue contains other independently reported cases of the same 401 on standalone website deployments, including static assets, and remains the relevant public escalation. No public-community publishing was performed.
+- The exact fix remains owned by Higgsfield's hosting/access layer; available management tools do not expose an anonymous-access setting. Do not redeploy repeatedly or change product authentication code as a speculative workaround.
