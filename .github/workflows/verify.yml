@@ -6,6 +6,8 @@ on:
     paths-ignore:
       - 'docs/**'
       - 'README.md'
+  pull_request:
+    branches: [main, hosting/cloudflare-staging-prep]
   workflow_dispatch:
 
 permissions:
@@ -24,7 +26,7 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Install isolated Cloudflare toolchain
-        if: github.ref_name == 'hosting/cloudflare-adapter-test'
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test'
         run: bun add --dev @cloudflare/vite-plugin@1.64.0 wrangler@4.151.1
       - name: Check UI contract
         run: bun run check:ui
@@ -36,5 +38,5 @@ jobs:
         if: github.ref_name == 'hosting/cloudflare-adapter-test'
         run: bun run build:cloudflare
       - name: Build production bundle
-        if: github.ref_name != 'hosting/cloudflare-adapter-test'
+        if: github.head_ref != 'hosting/cloudflare-adapter-test' && github.ref_name != 'hosting/cloudflare-adapter-test'
         run: bun run build
