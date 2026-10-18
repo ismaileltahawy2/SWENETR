@@ -55,3 +55,6 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Follow-up diagnostic comment posted to open upstream issue higgsfield-ai/cli#63 (comment 6254918568); public-community listing remains disabled.
 - Limited GitHub code searches found no common private-key/AWS/GitHub-token/Stripe-live-key/DATABASE_URL/x-api-key markers. This is not a comprehensive secret scan.
 - The source archive CDN URL still must be treated as public; available Higgsfield tools do not physically purge the uploaded source. No claim of deletion/private access is made.
+
+
+- Next hosting step documented at docs/SAFE-HOSTING-NEXT-STEP.md. Cloudflare Workers/D1 is a technically plausible free-tier candidate, but no destination database or credentials are configured; production remains untouched pending isolated staging and rollback.
