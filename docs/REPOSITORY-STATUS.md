@@ -40,3 +40,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - P0 security task: uploaded source archive URL appears publicly reachable; provider-supported purge and repository/history secret review remain outstanding.
 - No hosting migration or production database mutation has been performed.
 - Historical first milestone remains 2026-10-01 — «ولادة الفكرة واختيار الاسم».
+
+
+## Supplemental verification — 2026-10-18
+- GitHub Actions run 39164325783 passed install, UI contract, typecheck, automated tests (11 tests / 52 expectations), and production build.
+- Production smoke check repeated: /, /login, /about, /contact, /suggestions, /policies, and /brand/swenetr-wordmark.svg all return 401 JSON unauthenticated. No fix claimed.
+- Website status says deployed; type is standalone website; community listing false; configured website secret-name list empty. Evidence points toward host/platform access gating, but exact cause remains unverified.
+- Source-level checks: merchant-scoped delete, homepage product/merchant search, role-specific join links, counters, categories and a Web Audio sound prototype exist. Full non-English translation and final original brand music are not complete.
+- CI automated tests are now enabled and passed; docs-only commits no longer trigger redundant CI runs.
+- Critical safety: Higgsfield preview and production share the same D1 database; never test/migrate preview against it without a separate database or a verified backup/rollback plan.
