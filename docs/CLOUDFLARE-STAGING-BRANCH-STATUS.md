@@ -59,3 +59,8 @@ Use a build-capable branch checkout to add `@cloudflare/vite-plugin` and `wrangl
 - No Cloudflare Tunnel was intentionally configured for this migration; a dashboard page titled “Create a Tunnel” was encountered, but no tunnel token or local installation command should be used for the current Workers/D1 migration path.
 - Decision: continue only non-destructive repository preparation while access is blocked. Do not create Cloudflare resources, configure secrets, migrate data, or deploy until dashboard access can be verified and a separate staging database/rollback plan are ready.
 - This checkpoint records an unresolved access blocker; it does not claim the sign-in or deployment issue is fixed.
+
+## CI branch validation enablement (2026-10-19)
+- Updated `.github/workflows/verify.yml` on `hosting/cloudflare-staging-prep` so the existing UI contract, typecheck, tests, and production-build workflow also triggers on pushes to this staging branch. The `main` trigger remains intact.
+- Commit: `8d54a85a6535bf486bbe6daedcfb5ca7aa1f822b`.
+- The commit's combined status endpoint currently reports no status checks yet. Treat CI as **pending/unverified** until a run appears and its result is inspected. This only enables validation; it does not add Cloudflare dependencies, build a Cloudflare bundle, or deploy anything.
