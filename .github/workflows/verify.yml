@@ -34,6 +34,5 @@ jobs:
       - name: Build Cloudflare Worker bundle
         if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test'
         run: bun run build:cloudflare
-      - name: Build production bundle
-        if: github.head_ref != 'hosting/cloudflare-adapter-test' && github.ref_name != 'hosting/cloudflare-adapter-test'
+      - name: Build existing production bundle
         run: bun run build
