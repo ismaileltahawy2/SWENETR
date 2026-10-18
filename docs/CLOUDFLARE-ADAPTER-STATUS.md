@@ -19,7 +19,8 @@ Keep a separate, opt-in Cloudflare Workers build path available for verification
 - Isolated workerd preview: `/`, `/login`, `/about`, `/contact`, `/suggestions`, `/policies`, `/robots.txt`, and `/brand/swenetr-wordmark.svg` returned HTTP 200.
 - Existing test suite: 11 tests passed, 0 failed, 55 expectations.
 - The first adapter CI run passed all steps, including Cloudflare build, before lockfile cleanup: run 39178202792.
-- A follow-up CI run after committing the generated lockfile and removing the temporary dependency-install step is in progress as of the latest check: run 39178594824.
+- After committing Bun-generated lockfile entries and removing the temporary dependency-install step, frozen install, UI contract, typecheck, tests, and Cloudflare build all passed: run 39178594824.
+- The same clean-lockfile workflow passed again on the documentation-updated PR head: run 39178640853.
 
 ## Not yet verified / safety gates
 - No Cloudflare Worker has been deployed.
