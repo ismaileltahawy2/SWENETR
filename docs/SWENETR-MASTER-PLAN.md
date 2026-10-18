@@ -426,3 +426,15 @@ Both older records are unlisted from the community feed and have no contest subm
 - Implemented distinct homepage CTAs `Join as merchant` and `Join as customer`, with role preselection from the signup URL. Source committed as `b1136cf` and pushed to the existing website repository. Local typecheck, UI contract check, and production build passed.
 - Hardened merchant product form input: price is checked client-side for finite values within the existing server maximum (0.01–100,000,000 EGP); stock must be an integer from 0 to 1,000,000; HTML controls expose those same maxima. Server-side Zod validation remains authoritative. Local typecheck, UI contract check, and production build passed after these edits. Bun tests remain unavailable because Bun is absent in the execution sandbox.
 - The current source changes have not yet been deployed following these edits; the active production host is still blocked by the platform-wide anonymous 401. No production data has been modified.
+
+
+## 2026-10-18 — Comprehensive cross-conversation audit checkpoint
+The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-AUDIT-2026-10-18.md](./COMPREHENSIVE-AUDIT-2026-10-18.md). It preserves the historical first milestone of 1 October 2026 and classifies current blockers, recent UI requirements, commerce rules, and approved long-term architecture without deleting any approved concept.
+
+**Verification update:** GitHub Actions run 39163674752 passed dependency installation, UI contract check, TypeScript check, and production Vite build from the imported repository source. This is a source/build verification only; it does not establish production access, authentication, database compatibility, or end-to-end behavior. A subsequent commit adds the repository's automated test suite to CI; its new run must be inspected separately.
+
+**Immediate unresolved P0s:** Higgsfield anonymous 401 access failure; source archive CDN exposure/removal; review for accidental secrets; staging/preview and database backup/migration/rollback planning; end-to-end auth/order/product/mobile acceptance. Do not switch production hosting or modify production data before those gates.
+
+**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; 1% gross-sale commission model (not profit), route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
+
+**Current CI definition:** install → UI contract → typecheck → automated tests → production build. A green result remains distinct from live-site acceptance.
