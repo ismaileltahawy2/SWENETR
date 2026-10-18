@@ -38,8 +38,14 @@ The current official Cloudflare TanStack Start guide (checked 2026-10-18) recomm
 ## Current blocker
 The TinyFish browser profile was saved, but a browser verification against `https://dash.cloudflare.com/` redirected to Cloudflare's sign-in page. Destination-account access is therefore **not verified**. Do not provision resources or claim deployment is possible until access works.
 
+## Current implementation checkpoint (2026-10-19)
+- Re-read the current official Cloudflare TanStack Start guide: it requires `@cloudflare/vite-plugin` and `wrangler`, places the Cloudflare plugin before `tanstackStart()`, and enables `nodejs_compat`.
+- Confirmed `@cloudflare/vite-plugin` is not currently present in `package.json` or `bun.lock`; `wrangler` is also not declared as a direct dev dependency. Therefore a safe code change must update both manifests and lockfile together.
+- The current project has a custom TanStack Start server entry (`src/server.ts`) that applies security headers and normalizes SSR errors. The basic Cloudflare guide uses the framework's default entry, so blindly swapping config risks losing the custom wrapper.
+- No application config, dependency manifest, lockfile, or production resource was changed in this checkpoint. This is intentional: the available GitHub contents API cannot run Bun to generate a valid lockfile or execute a build. Hand-editing the lockfile would be unsafe.
+
 ## Next implementation task
-Set up a separate Cloudflare config and dependency lock on this branch using the actual package manager/build environment. The available GitHub file API cannot safely generate a Bun lockfile or run the build; do not guess the lockfile. Once a build-capable environment is available, implement and validate the adapter before requesting destination-account access again.
+Use a build-capable branch checkout to add `@cloudflare/vite-plugin` and `wrangler`, update `bun.lock` using Bun itself, and implement a Cloudflare-specific build path that preserves `src/server.ts` behavior. Run UI contract, typecheck, tests, build, and a Cloudflare local preview before provisioning staging resources. Do not deploy until these checks pass.
 
 ## References
 - Official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
