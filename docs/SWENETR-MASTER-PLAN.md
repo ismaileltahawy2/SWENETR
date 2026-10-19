@@ -444,3 +444,42 @@ The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-A
 
 
 **Next-step hosting assessment:** [SAFE-HOSTING-NEXT-STEP.md](./SAFE-HOSTING-NEXT-STEP.md) records the evidence-based alternative path after the repeated public 401, including why a direct deployment from the Higgsfield-generated Wrangler config is unsafe, why a separate D1 database is mandatory, and the release/rollback gates. This is preparation only; the current production URL and database remain unchanged.
+
+
+---
+
+## 2026-10-19 — Cumulative account-network and referral-economics update
+
+### A. Distinct account relationship systems
+
+**New documented requirement:** SWENETR supports two independent relationship types; neither implies the other.
+
+1. **Primary/secondary workspace accounts** are for delegation and operational access. They require individual identities/sessions, least-privilege roles, owner approval, auditable membership changes, tenant isolation, and effective revocation. Secondary membership alone creates no referral entitlement.
+2. **Referral/partner links** are for commercial attribution. Eligible customer, merchant, and supplier accounts may each have a personal invitation link. A referred person creates an independent account and independently chooses their role. Referral attribution must never grant access to the referrer's account or workspace.
+
+An account can participate in both systems, but membership, referral lineage, authorization, and financial entitlements must be stored and checked separately.
+
+### B. Three-level sale-based referral rewards — proposed rates, not approved
+
+A new architecture document was added at [docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md). It proposes a maximum three-level reward schedule of 0.25%, 0.125%, and 0.0625% of qualifying sale value, funded from within the existing 1% SWENETR platform fee rather than charged on top of the merchant fee. This is a proposal only: do not code it as an active financial promise or enable payouts until the owner approves rates and the model passes financial/legal review.
+
+Core safeguards: genuine fulfilled and collected commerce only; no reward for registration/recruitment alone; no self-referral/cycles/attribution hijacking; append-only idempotent reward ledger; integer minor-unit money arithmetic and deterministic rounding; reversal records for refunds/chargebacks; server-side calculations; privacy isolation; configurable limits and audited prospective rate changes.
+
+### C. Implementation status and next gates
+
+- **DOCUMENTED:** primary/secondary account architecture and acceptance tests.
+- **DOCUMENTED / PROPOSED:** separate referral-link architecture and three-level reward proposal.
+- **NOT IMPLEMENTED:** referral attribution service, referral dashboard, multi-level ledger, payout workflow, primary/secondary database relationships or UI.
+- **NOT VERIFIED:** production authentication/access. The live Higgsfield site previously returned HTTP 401 unauthenticated responses even for static assets; deployment status alone is not acceptance.
+- **NEXT:** inspect and reconcile actual auth/session schema and current migration history; design additive migrations against the real production baseline without applying them; implement isolated server-side services and tests on a feature branch; run CI; open a draft PR. No merge, deployment, production migration, payout, or secret change without the required authorization and safeguards.
+
+### D. Release priority order
+
+1. **P0 — access and security:** determine root cause of public 401 without weakening access controls; review auth rate-limit semantics; maintain secure session handling and prevent cross-tenant access.
+2. **P1 — commerce integrity:** prove real service-level behavior for stock contention, order cancellation/refunds, idempotency, and accounting consistency; improve tests that currently duplicate SQL rather than call application services.
+3. **P1 — account foundations:** primary/secondary membership, invitation lifecycle, role enforcement, owner approval, revocation and audit trail.
+4. **P1 — referral foundations:** independent link attribution and fraud controls; only after these are secure, implement pending/eligible/reversed reward ledger.
+5. **P2 — financial controls:** confirm percentage model, currency rounding, payout thresholds, tax/legal obligations, reconciliation and manual review before any real money movement.
+6. **P2 — release acceptance:** mobile/desktop role-based UI, language translations, accessibility, homepage/store/search, controlled audio, footer/legal pages, and full authenticated production smoke tests.
+
+This update is cumulative and does not supersede previously approved vision or the historical first milestone (2026-10-01 — «ولادة الفكرة واختيار الاسم»).
