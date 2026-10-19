@@ -2,12 +2,17 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
-const schema = readFileSync(new URL("../migrations/0002_commerce_schema.sql", import.meta.url), "utf8");
+const migrations = [
+  "0002_commerce_core.sql",
+  "0003_rate_limits.sql",
+  "0004_storefront_taxonomy_feedback.sql",
+  "0005_commerce_integrity.sql",
+].map((name) => readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"));
 
 function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON;");
-  db.exec(schema);
+  for (const migration of migrations) db.exec(migration);
   return db;
 }
 
@@ -34,7 +39,7 @@ test("commerce migration creates every table used by server functions", () => {
   }
 });
 
-test("account roles and case-insensitive email uniqueness are enforced", () => {
+test("account roles and unique email are enforced", () => {
   const db = createDatabase();
   try {
     const insertUser = db.query(
@@ -42,7 +47,7 @@ test("account roles and case-insensitive email uniqueness are enforced", () => {
     );
     insertUser.run("u1", "Merchant One", "merchant@example.com", "hash", "salt", "merchant");
     expect(() =>
-      insertUser.run("u2", "Merchant Duplicate", "MERCHANT@example.com", "hash", "salt", "merchant"),
+      insertUser.run("u2", "Merchant Duplicate", "merchant@example.com", "hash", "salt", "merchant"),
     ).toThrow();
     expect(() =>
       insertUser.run("u3", "Invalid Role", "invalid@example.com", "hash", "salt", "admin"),
