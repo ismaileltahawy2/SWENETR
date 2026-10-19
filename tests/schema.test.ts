@@ -9,9 +9,9 @@ const migrationPaths = [
   "../migrations/0003_rate_limits.sql",
   "../migrations/0004_storefront_taxonomy_feedback.sql",
 ];
-const migrations = migrationPaths.map((path) =>
-  readFileSync(join(import.meta.dir, path), "utf8"),
-);
+const migrations = migrationPaths
+  .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
+  .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
 
 beforeEach(() => {
