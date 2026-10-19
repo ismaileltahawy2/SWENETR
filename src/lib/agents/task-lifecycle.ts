@@ -86,7 +86,8 @@ export class TaskLifecycle {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
     if (!findAgent(request.agentId)) throw new Error("Task must be assigned to a registered SWENETR agent.");
-    const mayCreateForAnother = actor.kind === "owner" || actor.kind === "admin" ||
+    const mayCreateForAnother = actor.kind === "owner" ||
+      (actor.kind === "admin" && Boolean(actor.tenantId && actor.tenantId === request.tenantId)) ||
       (actor.kind === "agent" && actor.id === "ORCH-01");
     if (!mayCreateForAnother && actor.id !== request.requesterId) {
       throw new Error("A principal may create tasks only for itself unless it is the verified owner, administrator, or orchestrator.");
@@ -161,11 +162,11 @@ export class TaskLifecycle {
       return { ok: false, reason: "Duplicate transition ID." };
     }
 
-    const isOwnerOrAdmin = PRIVILEGED_ROLES.has(actor.kind);
     const isRequester = actor.id === current.request.requesterId;
     const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent";
     const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent";
     const sameTenant = Boolean(actor.tenantId && current.request.tenantId && actor.tenantId === current.request.tenantId);
+    const isOwnerOrAdmin = actor.kind === "owner" || (actor.kind === "admin" && sameTenant);
     const isReviewer = actor.kind === "reviewer" && sameTenant;
     const canManageTask = isOwnerOrAdmin || isRequester || isAssignedAgent || isOrchestrator || sameTenant || isReviewer;
 
@@ -191,7 +192,8 @@ export class TaskLifecycle {
       return { ok: false, reason: "Only the requester, orchestrator, or authorized administrator may cancel a task." };
     }
     if (transition === "approve" || (transition === "reject" && current.status === "awaiting_approval")) {
-      if (!APPROVAL_ROLES.has(actor.kind) || (actor.kind === "reviewer" && !sameTenant)) {
+      if (!APPROVAL_ROLES.has(actor.kind) ||
+        ((actor.kind === "reviewer" || actor.kind === "admin") && !sameTenant)) {
         return { ok: false, reason: "Only an authorized owner, administrator, or independent reviewer may decide an approval." };
       }
       if (actor.id === current.request.agentId || actor.id === current.request.requesterId) {
