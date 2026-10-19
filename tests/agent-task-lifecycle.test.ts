@@ -68,7 +68,7 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.create(request({ tenantId: "store-b" }), tenantAdmin))
       .toThrow("within its own tenant scope");
     expect(flow.create(request({ tenantId: "store-a" }), tenantAdmin).request.tenantId).toBe("store-a");
-    expect(flow.get("task-1", owner)).toBeUndefined();
+    expect(flow.get("task-1", owner)?.request.tenantId).toBe("store-a");
     // The verified owner may create cross-tenant operational tasks.
     expect(flow.create(request({ taskId: "owner-cross-tenant", tenantId: "store-b" }), owner).request.tenantId).toBe("store-b");
   });
