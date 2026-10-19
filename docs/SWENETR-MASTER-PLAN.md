@@ -469,3 +469,11 @@ This is an additive audit record. It does not replace prior decisions, claim pro
 
 ### Release rule
 Do not merge or deploy the adapter until the latest CI is green, full source/feature parity is documented, the template route is resolved, isolated D1 end-to-end tests pass, security/abuse controls are reviewed, and a backup/restore/rollback plan is verified. Production acceptance remains blocked by the Higgsfield 401 until separately resolved or replaced through an explicitly approved migration.
+
+
+## Operational gate added — 2026-10-19
+
+- The adaptation-check workflow now passes on the isolated Cloudflare adapter branch (run `39180833848`). This is a source-contract/build result, not production verification.
+- Before applying migrations to staging or production, explicitly review the three demo products inserted by `migrations/0002_commerce_core.sql`; keep them only in clearly labeled synthetic environments unless approved for public display.
+- Full Higgsfield source/configuration/assets/bindings parity is still incomplete per `README.md`; the branch is not yet an approved replacement deployment.
+- No Cloudflare Worker or D1 was provisioned and no live data or settings were changed.
