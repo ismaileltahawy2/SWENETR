@@ -118,6 +118,11 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const db = requireDb();
+  // Guest checkout is allowed, so protect this public write endpoint from automated order spam.
+  const orderRateKey = await digestKey("place-order:" + requestIp());
+  if (await incrementRateLimit(db, orderRateKey) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح به مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
