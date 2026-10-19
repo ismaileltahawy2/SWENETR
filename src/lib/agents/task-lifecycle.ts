@@ -41,6 +41,9 @@ export interface GovernedTask {
 export interface TaskTransitionRecord {
   readonly transitionId: string;
   readonly taskId: string;
+  /** Exact task version and action observed before this transition; approval evidence must bind to both. */
+  readonly taskVersion: number;
+  readonly taskAction: TaskRequest["action"];
   readonly from: TaskStatus;
   readonly to: TaskStatus;
   readonly actorId: string;
@@ -238,6 +241,8 @@ export class TaskLifecycle {
     const record: TaskTransitionRecord = Object.freeze({
       transitionId,
       taskId,
+      taskVersion: current.version,
+      taskAction: current.request.action,
       from: current.status,
       to: next,
       actorId: actor.id,
