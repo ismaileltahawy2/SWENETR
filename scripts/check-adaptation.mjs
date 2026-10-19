@@ -51,9 +51,9 @@ for (const marker of ["submitPublicMessage", "incrementRateLimit", "deleteMercha
   if (!commerce.includes(marker)) failures.push(`Commerce server functions are missing expected control: ${marker}`);
 }
 
-const schemaPath = join(root, "migrations/0001_init.sql");
+const schemaPath = join(root, "migrations/0002_commerce_schema.sql");
 if (!existsSync(schemaPath)) {
-  failures.push("migrations/0001_init.sql is required for the commerce database schema");
+  failures.push("migrations/0002_commerce_schema.sql is required for the commerce database schema");
 } else {
   const schema = readFileSync(schemaPath, "utf8");
   for (const table of ["users", "sessions", "rate_limits", "products", "orders", "order_events", "public_messages"]) {
