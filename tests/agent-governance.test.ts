@@ -27,6 +27,7 @@ const event = (overrides: Partial<AuditEvent> = {}): AuditEvent => ({
 describe("SWENETR agent governance policy", () => {
   test("only server-authenticated owner identity has global monitoring", () => {
     expect(canMonitorAll(owner)).toBe(true);
+    expect(canMonitorAll({ ...owner, id: " " })).toBe(false);
     expect(canMonitorAll(forgedOwner)).toBe(false);
     expect(canReadAudit(owner)).toBe(true);
     expect(canReadAudit(merchant, "store-b")).toBe(false);
