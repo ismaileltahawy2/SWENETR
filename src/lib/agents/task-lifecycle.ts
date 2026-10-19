@@ -4,7 +4,7 @@
  * In-memory reference implementation only. Production must serialize transitions
  * in a trusted backend transaction and persist immutable history durably.
  */
-import type { Principal, TaskRequest } from "./governance";
+import { findAgent, type Principal, type TaskRequest } from "./governance";
 
 export type TaskStatus =
   | "proposed"
@@ -85,6 +85,7 @@ export class TaskLifecycle {
     if (!request.taskId.trim() || !request.agentId.trim() || !request.requesterId.trim()) {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
+    if (!findAgent(request.agentId)) throw new Error("Task must be assigned to a registered SWENETR agent.");
     const mayCreateForAnother = actor.kind === "owner" || actor.kind === "admin" ||
       (actor.kind === "agent" && actor.id === "ORCH-01");
     if (!mayCreateForAnother && actor.id !== request.requesterId) {
@@ -150,6 +151,10 @@ export class TaskLifecycle {
     if (!canManageTask) return { ok: false, reason: "Actor is outside this task's authorized scope." };
     if (transition === "validate" && (actor.id === current.request.agentId || !(isOwnerOrAdmin || actor.kind === "reviewer"))) {
       return { ok: false, reason: "Validation must be performed by an independent reviewer or authorized administrator, never the assigned agent." };
+    }
+    if (transition === "reject" && current.status !== "awaiting_approval" &&
+      !(isOwnerOrAdmin || isRequester || isOrchestrator)) {
+      return { ok: false, reason: "Only the requester, orchestrator, or authorized administrator may reject a task before approval." };
     }
     if (transition === "request_approval" && !(isOwnerOrAdmin || isRequester || isOrchestrator)) {
       return { ok: false, reason: "Only the requester, orchestrator, or authorized administrator may request approval." };
