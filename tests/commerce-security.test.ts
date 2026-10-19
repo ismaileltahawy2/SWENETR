@@ -43,6 +43,8 @@ test("merchant-only operations enforce role checks and ownership on the server",
 test("public product and merchant search responses omit internal account identifiers", () => {
   expect(section("listProducts", "createProduct")).not.toContain("SELECT id,owner_id");
   expect(section("listProducts", "createProduct")).toContain("SELECT id,title,description,category,price_minor,currency,stock,status,created_at");
+  expect(section("listProducts", "createProduct")).toContain("AND owner_id IS NOT NULL");
+  expect(section("listProducts", "createProduct")).not.toContain("ORDER BY CASE WHEN owner_id IS NULL");
   expect(section("listPublicMerchants", "placeOrder")).not.toContain("SELECT users.id");
   expect(section("listPublicMerchants", "placeOrder")).toContain("SELECT users.full_name, COUNT(products.id) AS product_count");
 });
