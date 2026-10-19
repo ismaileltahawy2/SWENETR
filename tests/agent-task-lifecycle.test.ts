@@ -330,6 +330,44 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.get("global-task-no-tenant", owner)?.status).toBe("proposed");
   });
 
+  test("expectedVersion rejects stale and malformed transitions without mutating task history", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+
+    const validated = flow.transition(
+      "task-1", "validate", reviewer, "Independent validation.",
+      "2026-10-19T03:10:00.000Z", "validate-v0", 0,
+    );
+    expect(validated.ok).toBe(true);
+    expect(validated.task?.version).toBe(1);
+
+    const stale = flow.transition(
+      "task-1", "cancel", merchant, "Cancel using a stale version.",
+      "2026-10-19T03:11:00.000Z", "cancel-stale", 0,
+    );
+    expect(stale.ok).toBe(false);
+    expect(stale.reason).toContain("Stale task version");
+
+    const malformed = flow.transition(
+      "task-1", "cancel", merchant, "Cancel using an invalid version.",
+      "2026-10-19T03:12:00.000Z", "cancel-invalid", 1.5,
+    );
+    expect(malformed.ok).toBe(false);
+    expect(malformed.reason).toContain("Stale task version");
+
+    expect(flow.get("task-1", owner)?.status).toBe("validated");
+    expect(flow.get("task-1", owner)?.version).toBe(1);
+    expect(flow.history("task-1", owner)).toHaveLength(1);
+
+    const currentVersion = flow.transition(
+      "task-1", "cancel", merchant, "Cancel using the current version.",
+      "2026-10-19T03:13:00.000Z", "cancel-v1", 1,
+    );
+    expect(currentVersion.ok).toBe(true);
+    expect(currentVersion.task?.status).toBe("cancelled");
+    expect(flow.history("task-1", owner)).toHaveLength(2);
+  });
+
   test("task history does not treat a non-agent with a colliding ID as the assigned agent", () => {
     const flow = new TaskLifecycle();
     flow.create(request({ taskId: "unscoped-task", requesterId: "requester-x", tenantId: undefined }), owner);
