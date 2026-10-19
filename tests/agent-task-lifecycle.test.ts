@@ -55,6 +55,14 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.create(request({ reason: "   " }), merchant)).toThrow("non-empty task reason");
   });
 
+  test("creation rejects secret-bearing task reasons", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request({ reason: "customer password=do-not-store" }), merchant))
+      .toThrow("Potential secret in task reason");
+    expect(() => flow.get("task-1", owner)).not.toThrow();
+    expect(flow.get("task-1", owner)).toBeUndefined();
+  });
+
   test("creation rejects a blank tenant scope even for the owner", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ tenantId: " " }), owner)).toThrow("tenant scope must be non-empty");
