@@ -189,3 +189,28 @@ Both paths must support the invitee's independent role choice (customer, merchan
 34. Removing or editing an optional referral query parameter cannot grant account/workspace access or alter another user's data.
 35. Direct and referred signup both enforce the same authentication, validation, privacy and Terms requirements.
 36. Neither path generates a reward from signup alone.
+
+## Owner-approved referral dashboard privacy and account separation (2026-10-19)
+
+**Status: approved product requirements; documentation only.**
+
+- Keep secondary/team workspace accounts separate from referral-attributed accounts. Each relationship has its own records and permissions. Neither relationship grants access to the other user's account, workspace, store, orders, or financial controls.
+- The referrer dashboard may show a masked display derived from the referred user's existing real name, for example `ا**دم***د`.
+- Do not store a duplicate nickname/pseudonym or create an extra account code solely for this display. Derive the masked display when preparing the response or rendering the view.
+- Asterisks are visual masking, not encryption or guaranteed anonymization. The server/API must not disclose the unmasked name, email, phone, internal user ID, or direct identifiers to the referrer.
+- Do not expose the referred user's products, orders, sales/transaction values, personal records, or the exact monetary commission attributed to that individual. Keep the referrer's own aggregate financial statement in a separate authenticated area.
+- Display an applicable referral rate only if it is correctly computed under the approved formula; do not show a misleading fixed percentage where the allocation varies by eligible chain.
+- Enforce authorization and response minimization server-side; hiding data only in the UI is insufficient. Test short and Arabic/Unicode names to ensure masking never accidentally returns the full name.
+- Explain referral attribution and limited referrer-visible information in the privacy notice; do not claim masking is encryption or complete anonymization.
+
+### Acceptance tests
+31. Workspace membership and referral attribution remain separate and do not implicitly create each other.
+32. A referrer cannot read a referred user's private account, contact details, workspace, orders, or financial controls.
+33. The dashboard returns a masked display (e.g. `ا**دم***د`) without returning the original name in the referrer's API payload.
+34. No duplicate nickname or extra account code is stored solely for masked display.
+35. Referred-user transaction amounts, products, sales details, and individual monetary commission are not exposed.
+36. Server-side authorization blocks direct API attempts to retrieve private fields.
+37. Arabic/Unicode, short-name, and whitespace edge cases are tested.
+38. Privacy text describes the limited disclosure accurately and does not call masking encryption.
+
+No runtime implementation, schema change, production write, migration, deployment, or payout activation is included in this documentation update.
