@@ -40,7 +40,12 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.get("high-impact-catalog", owner)?.status).toBe("validated");
 
     expect(flow.transition("high-impact-catalog", "request_approval", merchant, "Approval required.", "2026-10-19T03:03:00.000Z").ok).toBe(true);
-    expect(flow.transition("high-impact-catalog", "approve", secondReviewer, "Independent approval.", "2026-10-19T03:04:00.000Z").ok).toBe(true);
+    const approval = flow.transition("high-impact-catalog", "approve", secondReviewer, "Independent approval.", "2026-10-19T03:04:00.000Z");
+    expect(approval.ok).toBe(true);
+    // Approval history must identify the exact immutable action and version it reviewed.
+    expect(approval.record?.taskVersion).toBe(2);
+    expect(approval.record?.taskAction).toBe("catalog:write");
+    expect(approval.record?.from).toBe("awaiting_approval");
     expect(flow.transition("high-impact-catalog", "queue", owner, "Queue after approval.", "2026-10-19T03:05:00.000Z").ok).toBe(true);
     expect(flow.get("high-impact-catalog", owner)?.status).toBe("queued");
   });
