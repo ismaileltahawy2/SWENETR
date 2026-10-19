@@ -157,3 +157,6 @@ The latest owner decision **supersedes conflicting percentage values and payout 
 - Real-money payouts remain disabled until the allocation ambiguity, qualifying-value base, refunds/chargebacks, tax/accounting treatment, legal review and licensed payment-provider requirements are resolved.
 
 See [Commission Accounting and Monthly Settlement Policy](COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md) for the canonical detailed policy and release gates.
+
+
+**Arithmetic clarification:** On EGP 1,000, 0.60% is EGP 6.00 (600 piastres), and 0.40% is EGP 4.00 (400 piastres). The illustrative 60-piastre / 40-piastre split in the request would total EGP 1.00 and corresponds to 0.06% / 0.04%, not 0.60% / 0.40%. The documented rate percentages and EGP 6 / EGP 4 values are used as the internally consistent interpretation; confirm this before any payout implementation.
