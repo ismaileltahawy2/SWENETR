@@ -108,3 +108,37 @@ test("order cancellation SQL restores stock at most once", () => {
     db.close();
   }
 });
+
+test("stale stock reads cannot create an order after the last unit is consumed", () => {
+  const db = createDatabase();
+  try {
+    db.query(
+      "INSERT INTO users (id, full_name, email, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run("merchant1", "Merchant", "merchant@example.com", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id, owner_id, title, description, category, price_minor, currency, stock, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("p1", "merchant1", "Last unit", "", "Other", 100, "EGP", 1, "active");
+
+    // Simulate another request consuming the final unit after this request's
+    // initial product read but before its guarded stock update.
+    db.query("UPDATE products SET stock=stock-1 WHERE id='p1' AND status='active' AND stock>=1").run();
+    const orderId = "o-stale-read";
+    const stockUpdate = db.query(
+      "UPDATE products SET stock=stock-1 WHERE id=? AND status='active' AND stock>=1",
+    ).run("p1");
+    expect(stockUpdate.changes).toBe(0);
+
+    db.query(
+      "INSERT INTO orders (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, commission_status) SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', 'not_applicable' WHERE changes()=1",
+    ).run(orderId, "p1", "merchant1", "Customer", "01000000000", "Example address", 1, 100, 100, "EGP");
+    db.query(
+      "INSERT INTO order_events (id, order_id, event_type, note) SELECT ?, ?, 'created', 'test' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)",
+    ).run("event-stale-read", orderId, orderId);
+
+    expect(db.query("SELECT id FROM orders WHERE id=?").get(orderId)).toBeNull();
+    expect(db.query("SELECT id FROM order_events WHERE id=?").get("event-stale-read")).toBeNull();
+    expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 0 });
+  } finally {
+    db.close();
+  }
+});
