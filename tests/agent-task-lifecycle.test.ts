@@ -50,6 +50,11 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.create(request({ reason: "   " }), merchant)).toThrow("non-empty task reason");
   });
 
+  test("creation rejects a blank tenant scope even for the owner", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request({ tenantId: " " }), owner)).toThrow("tenant scope must be non-empty");
+  });
+
   test("creation rejects malformed timestamps", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request(), merchant, "not-a-date")).toThrow("valid date-time");
