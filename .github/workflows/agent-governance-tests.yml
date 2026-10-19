@@ -1,0 +1,34 @@
+name: SWENETR Agent Governance Tests
+
+on:
+  push:
+    branches:
+      - feat/agent-governance-core
+  pull_request:
+    branches:
+      - docs/ai-agent-foundation
+    paths:
+      - "src/lib/agents/**"
+      - "tests/agent-*.test.ts"
+      - ".github/workflows/agent-governance-tests.yml"
+      - "package.json"
+      - "bun.lock"
+
+permissions:
+  contents: read
+
+jobs:
+  agent-governance-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Run governance tests
+        run: bun test tests/agent-*.test.ts
