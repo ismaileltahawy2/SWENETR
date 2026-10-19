@@ -231,3 +231,11 @@ Official starting point for Egyptian regulatory review: the Central Bank of Egyp
 - Expanded read-only live probes to include `/brand/swenetr-wordmark.svg`, `/favicon.ico`, `/assets/`, `/robots.txt`, and `/sitemap.xml`; all returned HTTP 401 with JSON body `{"error":"unauthenticated"}`. Since even static-asset paths are blocked, the evidence points toward a shared hosting/edge access gate or site-level routing configuration rather than a single page component. This is evidence, not definitive proof of the layer responsible.
 - Do not deploy blindly: the next safe action is to inspect the current website's access/deployment settings and repository association through the hosting controls, then retest after a verified configuration change.
 - No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
+
+
+### Follow-up verification — 2026-10-19 22:23Z
+
+- CI run #186 passed on audit update commit `9cc96e32e057d06eb0dd48f25d1d040e4209dbf3`: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39334592212
+- Higgsfield reports the website as deployed at the expected URL, but read-only HTTP probes continue to return `401 {"error":"unauthenticated"}` even for static assets. The website repo checkout contains no explicit application-level auth middleware in `src/server.ts`; this supports escalating investigation to site/edge access configuration, without proving the exact source of the response.
+- The Higgsfield sandbox checkout is on `fix/landing-contract-copy` and has no `bun` executable, so a duplicate local test run could not start there. GitHub Actions is the verified source for build/test results; no local test success is claimed.
+- No deploy, merge, production configuration mutation, secret change, or live database mutation was performed.
