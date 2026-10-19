@@ -167,6 +167,8 @@ describe("SWENETR agent governance policy", () => {
       .toThrow("actor kind is invalid");
     expect(() => audit.append(event({ eventId: "evt-bad-outcome", outcome: "executed" as AuditEvent["outcome"] }), auditAgent))
       .toThrow("outcome is invalid");
+    expect(() => audit.append(event({ eventId: "evt-bad-action", action: "audit:delete" }), auditAgent))
+      .toThrow("Audit action is not a recognized SWENETR action");
     expect(audit.read(owner)).toHaveLength(0);
   });
 
