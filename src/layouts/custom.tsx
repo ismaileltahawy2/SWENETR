@@ -277,7 +277,7 @@ function GenerationsWorkspace({
 }) {
   return (
     <WorkspaceContent mode="generations" className="pb-36">
-      <UserGenerations demo={false} />
+      <UserGenerations demo={false} items={[]} hasMore={false} loadingMore={false} onLoadMore={() => {}} />
       <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center">
         <PromptBox.Root surface="glass" className="pointer-events-auto w-[900px] max-w-full">
           <PromptBox.Body>
