@@ -41,3 +41,8 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - **Stale adaptation-check concern:** `check:adapted` points to `scripts/check-adaptation.mjs`, but CI does not run it. Its checks expect a `LandingPage` in `src/routes/index.tsx`, while the current route exports the commerce home page directly. Reconcile or retire this script before adding it to CI.
 - The successful CI run validates builds and current automated checks only. It does not prove D1-backed authentication, product/order flows, inventory restoration, or actual public Cloudflare staging behavior.
 - These findings were recorded without changing the application code, provisioning infrastructure, or touching production data. Deployment remains blocked until the issue's gates are addressed and tested.
+
+
+- **Follow-up fix and verification:** `migrations/0001_init.sql` now defines the seven tables used by the commerce server functions, plus indexes and basic constraints. Added `tests/schema.test.ts` to exercise schema creation, core registration/session/product queries, order creation, inventory restoration-once behavior, and basic account constraints against an isolated in-memory SQLite database.
+- CI run **39179450859 completed successfully** on the migration/test commit: frozen install, UI contract, typecheck, automated tests (including the new schema tests), Cloudflare Worker build, and existing production build all passed. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39179450859
+- This is local/in-memory schema verification, **not** a migration applied to Cloudflare D1 and **not** an end-to-end test of the actual server functions. An isolated D1 smoke test remains required before staging approval.
