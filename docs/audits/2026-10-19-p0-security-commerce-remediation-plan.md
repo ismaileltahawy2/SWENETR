@@ -134,3 +134,11 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - CI for the exact head is currently in progress: run #139 https://github.com/ismaileltahawy2/SWENETR/actions/runs/39328191083. Do not call the new checks green until this run has a completed success conclusion.
 - Important verification limitation: these added checks inspect source text; they do not simulate concurrent D1 transactions, statement-failure rollback, or real database `changes()` semantics. Those runtime cases remain acceptance blockers before production. No migrations were applied, and no production data was changed.
 - Next: obtain the exact-head CI result, then add isolated runtime/database tests if the repository's available test dependencies support them; separately test merchant role/session negative cases. Keep PR #9 draft and do not deploy/merge.
+
+
+### Exact-head verification result — 2026-10-19 21:33Z
+
+- CI runs #138 and #139 completed successfully for code/test commit `16ac333a144b7306f633f9917f02b82c404da060`.
+- Verified job steps: UI contract, SWENETR adaptation contract, TypeScript typecheck, automated tests, and production bundle build — all successful.
+- Run #139: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39328191083
+- This confirms the repository checks pass for the tested source revision only. It does not substitute for database-runtime concurrency/rollback tests, production smoke tests, or authenticated browser testing.
