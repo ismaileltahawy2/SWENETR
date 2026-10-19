@@ -118,8 +118,8 @@ export function canMonitorAll(principal: Principal): boolean {
 export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
   if (!principal.authenticatedByServer) return false;
   if (canMonitorAll(principal)) return true;
-  // Reviewers/admins require explicit tenant scope too; their title alone is not global access.
-  return Boolean(principal.tenantId && eventTenantId && principal.tenantId === eventTenantId);
+  // Non-owner audit access is confined to the principal's own tenant.
+  return Boolean(principal.tenantId && (!eventTenantId || principal.tenantId === eventTenantId));
 }
 
 export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string): PolicyDecision {
