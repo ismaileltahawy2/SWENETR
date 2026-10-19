@@ -65,7 +65,7 @@ describe("SWENETR governed task lifecycle", () => {
     const tenantAdmin: Principal = {
       id: "admin-a", kind: "admin", tenantId: "store-a", authenticatedByServer: true,
     };
-    expect(() => flow.create(request({ tenantId: "store-b" }), tenantAdmin))
+    expect(() => flow.create(request({ tenantId: "store-b", requesterId: "admin-a" }), tenantAdmin))
       .toThrow("within its own tenant scope");
     expect(flow.create(request({ tenantId: "store-a" }), tenantAdmin).request.tenantId).toBe("store-a");
     expect(flow.get("task-1", owner)?.request.tenantId).toBe("store-a");
