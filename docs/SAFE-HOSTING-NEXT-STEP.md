@@ -33,5 +33,12 @@ Why it fits technically:
 - Alternative hosting: technically plausible, not yet provisioned or deployed; no Cloudflare credentials or destination database have been configured through this workflow.
 - No production data has been changed; no community gallery publishing has occurred.
 
+## Fresh production access verification — 2026-10-19
+
+- A live anonymous browser check of https://swenetr-trade.higgsfield.app/ completed on 2026-10-19.
+- The browser was redirected to Higgsfield's sign-in page at https://higgsfield.ai/auth/sign-in?redirect_url=... rather than rendering SWENETR's public storefront.
+- This independently confirms that the public-access blocker remains open. It does not identify the precise control-plane setting causing the redirect, and it does not prove whether authenticated owner access works.
+- No credentials were entered and no settings or production data were changed.
+
 ## Decision
 Prepare a Cloudflare Workers/D1 migration branch only after destination-account access and isolated database are available. Until then, keep the current production host and the GitHub source as separate, non-destructive states. No claim that the 401 is fixed.
