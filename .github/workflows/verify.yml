@@ -25,6 +25,8 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Check UI contract
         run: bun run check:ui
+      - name: Check SWENETR adaptation contract
+        run: bun run check:adapted
       - name: Typecheck
         run: bun run typecheck
       - name: Run automated tests
