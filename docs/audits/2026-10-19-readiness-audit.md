@@ -109,3 +109,18 @@ The login page's existing-session effect previously redirected every authenticat
 - A separate in-memory SQLite smoke check of the proposed schema and the one-time stock-restoration SQL passed basic table creation, valid inserts, expected constraint rejections, and repeat-cancellation idempotence. This is not execution of the committed Bun test file, not a D1 migration test, and not a production test.
 - A Bun SQLite test file was added to exercise schema creation and selected constraints, but it has not yet been executed. No build, typecheck, automated test, migration application, or production smoke test has been run in this session.
 - The available commit-status lookup returned no individual statuses; this must not be interpreted as a successful CI run.
+
+
+## Evidence correction — 2026-10-19, after read-only production inspection
+
+This addendum supersedes the earlier statements above that the actual deployed D1 schema had not been inspected and that migration readiness was based only on source review.
+
+- A read-only inspection of the live Higgsfield database confirmed the expected commerce tables exist and that its recorded migration history includes `0001_init.sql`, `0002_commerce_core.sql`, `0003_rate_limits.sql`, and `0004_storefront_taxonomy_feedback.sql`.
+- Read-only consistency queries returned zero invalid order totals, zero products with negative stock, zero orphan order events, and zero orders without an event at the time of inspection.
+- The live schema includes differences from the repository migration files, including an extra `public_messages.status` column and some default-value differences. Reconcile these before applying further migrations.
+- PR #7 removes the conflicting `migrations/0002_commerce_schema.sql` proposal and instead adds `migrations/0005_commerce_integrity.sql` for order-total/quantity triggers. This new migration has **not** been applied to production.
+- GitHub Actions run [#108](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39306178459) passed the UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build on commit `b1559ee560cb1798ff5c1abfe09c7eb99a60f5e4`.
+- Anonymous probes of the live site still returned `401 unauthenticated` on the tested routes. The reason and the authenticated browser flow remain unresolved; do not interpret the database checks or CI result as resolving live access.
+- No production writes, migration, deployment, secret changes, or merge were performed as part of this inspection.
+
+The earlier sections document the sequence of findings and fixes at the time they were written. For current status, use this addendum together with the PR description and linked CI run.
