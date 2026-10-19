@@ -16,9 +16,11 @@ async function digestKey(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return base64(new Uint8Array(digest));
 }
-function requestIp() {
-  // Cloudflare sets this header at the edge; avoid trusting user-controlled forwarded headers.
-  return getRequestHeader("cf-connecting-ip") ?? "unknown-ip";
+function requestIp(): string | null {
+  // Only trust Cloudflare's edge-set address. Never collapse every visitor into one
+  // shared "unknown-ip" bucket when the app runs behind a different provider.
+  const ip = getRequestHeader("cf-connecting-ip")?.trim();
+  return ip || null;
 }
 async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
@@ -56,8 +58,8 @@ async function currentUser(): Promise<PublicUser | null> {
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const db = requireDb();
-  const ipKey = await digestKey("register:" + requestIp());
-  if (await incrementRateLimit(db, ipKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const ip = requestIp();
+  if (ip && await incrementRateLimit(db, await digestKey("register:" + ip)) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const email = data.email.toLowerCase();
   const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
   if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
@@ -75,16 +77,21 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const db = requireDb();
-  const ipRateKey = await digestKey("login-ip:" + requestIp());
-  if (await incrementRateLimit(db, ipRateKey) > 40) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const rateKey = await digestKey("login:" + requestIp() + ":" + data.email.toLowerCase());
-  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  const ip = requestIp();
+  const ipRateKey = ip ? await digestKey("login-ip:" + ip) : null;
+  if (ipRateKey && await incrementRateLimit(db, ipRateKey) > 40) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  // If the deployment does not provide a trusted edge IP, retain a per-email ceiling
+  // instead of putting every visitor into a shared unknown-IP bucket.
+  const rateKey = await digestKey(ip ? "login:" + ip + ":" + data.email.toLowerCase() : "login-email:" + data.email.toLowerCase());
+  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
   if (!row || (await passwordHash(data.password,row.password_salt)) !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
-  // Successful authentication clears both this email-specific counter and the IP-wide counter.
-  await db.batch([
+  // Successful authentication clears the email-specific counter and, when present, the IP-wide counter.
+  await db.batch(ipRateKey ? [
     db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey),
     db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey)
+  ] : [
+    db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey)
   ]);
   const token = uuid();
   await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
@@ -123,10 +130,11 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const db = requireDb();
-  // Guest checkout is public; throttle submissions per edge-provided IP key.
-  const orderRateKey = await digestKey("place-order:" + requestIp());
-  if (await incrementRateLimit(db, orderRateKey) > 10) {
-    return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح به مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  // Guest checkout is public; throttle per trusted edge IP when the host provides one.
+  // If no trusted IP is available, avoid a global shared bucket that could block every buyer.
+  const orderIp = requestIp();
+  if (orderIp && await incrementRateLimit(db, await digestKey("place-order:" + orderIp)) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح به مؤقتًا من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
@@ -182,11 +190,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
-  // Public forms are anonymous entry points: apply the same server-side IP window
-  // used by authentication to reduce automated spam without trusting forwarded headers.
-  const rateKey = await digestKey("public-message:" + requestIp());
-  if (await incrementRateLimit(requireDb(), rateKey) > 10) {
-    return { ok: false as const, message: "تم تجاوز عدد الرسائل المسموح به. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  // Public forms are anonymous entry points: rate-limit by trusted edge IP when available.
+  const messageIp = requestIp();
+  if (messageIp && await incrementRateLimit(requireDb(), await digestKey("public-message:" + messageIp)) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الرسائل المسموح به من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   }
   const id = uuid();
   await requireDb().prepare("INSERT INTO public_messages (id,kind,name,email,subject,message) VALUES (?,?,?,?,?,?)").bind(id,data.kind,data.name,data.email,data.subject,data.message).run();
