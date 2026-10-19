@@ -39,3 +39,12 @@ Continue preserving the approved SWENETR requirements and do not treat this host
 ## Historical record
 
 The first approved SWENETR milestone remains **“ولادة الفكرة واختيار الاسم” — 1 October 2026**. This checkpoint is not a new foundation event.
+
+## Follow-up verification (2026-10-19 04:58 UTC)
+
+- Updated `.github/workflows/verify.yml` so documentation-only changes on `main` and `hosting/cloudflare-staging-prep` no longer skip verification.
+- Workflow commit: [`ae97c03d`](https://github.com/ismaileltahawy2/SWENETR/commit/ae97c03de4a822b51c806365508505a17a889d0e).
+- Verification run [`39202004775`](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39202004775) completed successfully: dependency install, UI contract, adapted app/commerce security contracts, TypeScript typecheck, automated tests, and production build all passed.
+- Fresh unauthenticated fetch of `https://swenetr-trade.higgsfield.app` returned `login_required`; public access remains unresolved. This is an access check, not proof of a specific HTTP status.
+- Cloudflare adapter work is still not deployed. No Worker, staging D1, secrets, DNS, or production data were changed.
+- Next gate remains a build-capable Bun environment for adding `@cloudflare/vite-plugin` and `wrangler`, generating the lockfile with Bun, implementing a dedicated Cloudflare configuration that preserves `src/server.ts` security/error handling, and testing local preview before any staging provisioning.
