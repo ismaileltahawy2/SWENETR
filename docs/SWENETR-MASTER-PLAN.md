@@ -507,3 +507,11 @@ This update is cumulative and does not supersede previously approved vision or t
 - The former proposed 0.25% / 0.125% / 0.0625% schedule is superseded as a proposal for allocation; do not implement it as the active rate card.
 - Define the qualifying gross base, currency minor-unit rounding, treatment of taxes/discounts/shipping, and refunds/chargebacks before financial implementation. Enforce the cap server-side with idempotent ledger entries and reconciliation.
 - The split is documented as owner-approved product direction, but no reward/payout engine is live. Production activation remains blocked on implementation, tests, and applicable legal/tax/payment review.
+
+### G. Financial, legal, economic and consent compliance review (2026-10-19)
+
+- Added [FINANCIAL_LEGAL_ECONOMIC_COMPLIANCE_REVIEW.md](./compliance/FINANCIAL_LEGAL_ECONOMIC_COMPLIANCE_REVIEW.md) as a preliminary Egypt-first compliance work plan, based on initial official-source research.
+- Covers the fixed 1% total fee cap (0.5% project / maximum 0.5% combined referral pool), referral marketing safeguards, consumer/e-commerce obligations, payment licensing perimeter, tax/invoicing, personal-data protection, electronic-contract evidence, competition/merchant fairness, complaints, refunds and operational controls.
+- Required affirmative versioned Terms acceptance is separate from Privacy Notice/legally required consent and optional marketing consent. Terms must not waive mandatory statutory rights or promise income.
+- **Release gate:** no live referral payouts, internal wallet/custody, or payment services until the actual money flow is reviewed by qualified Egyptian counsel and a licensed payment partner where required; tax, privacy and consumer obligations are assessed; user-facing agreements and evidence controls are ready.
+- This is a preliminary research/design document, not a legal opinion, licence, or certification of compliance. Product and legal status must be reviewed against current law and the final operating model.
