@@ -76,8 +76,10 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const db = requireDb();
+  const ipRateKey = await digestKey("login-ip:" + requestIp());
+  if (await incrementRateLimit(db, ipRateKey) > 40) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const rateKey = await digestKey("login:" + requestIp() + ":" + data.email.toLowerCase());
-  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
   if (!row || (await passwordHash(data.password,row.password_salt)) !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
   await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey).run();
