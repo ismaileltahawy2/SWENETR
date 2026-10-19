@@ -124,7 +124,7 @@ export function canMonitorAll(principal: Principal): boolean {
 }
 
 export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
-  if (!principal.authenticatedByServer) return false;
+  if (!principal.authenticatedByServer || !principal.id.trim()) return false;
   if (canMonitorAll(principal)) return true;
   // This predicate answers access to a specific event: an unscoped event is
   // never implicitly visible to a tenant principal.
@@ -200,7 +200,7 @@ export class AuditLedger {
   }
 
   read(principal: Principal, tenantId?: string): readonly AuditEvent[] {
-    if (!principal.authenticatedByServer) {
+    if (!principal.authenticatedByServer || !principal.id.trim()) {
       throw new Error("Audit read is not authorized.");
     }
     if (canMonitorAll(principal)) return this.#events.slice();
