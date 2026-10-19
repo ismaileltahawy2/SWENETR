@@ -1,0 +1,73 @@
+# SWENETR Agent Production Integration Contract
+
+**Status:** Design contract / not production implementation  
+**Scope:** Defines the minimum controls required before the in-memory agent governance and task lifecycle modules can be connected to SWENETR services.
+
+This document does not claim that production authentication, durable storage, payment execution, or the Higgsfield application source migration is complete. The current governance and lifecycle modules are reference implementations with in-memory state.
+
+## Non-negotiable invariants
+
+1. **Identity is server-derived.** Never construct a trusted `Principal` from client-submitted role, tenant, owner, or `authenticatedByServer` fields. Resolve identity from a verified server session/token and map it to a current account and tenant membership.
+2. **Authorization is enforced at the service and data layer.** UI visibility and policy-kernel checks are not security boundaries. Every read/write query must scope records to the authenticated tenant unless a separately verified owner operation explicitly authorizes broader access.
+3. **Tenant scope is immutable per operation.** Ignore or reject client-provided tenant identifiers that conflict with the authenticated principal. Test cross-tenant reads, writes, task creation, transitions, and audit access.
+4. **Persist state atomically.** A task transition must compare the expected version and atomically write the new status, incremented version, transition history, and audit event. Concurrent/stale transitions must fail closed.
+5. **Audit is append-only.** Application roles, agents, and ordinary administrators must not update or delete existing audit events. Restrict database permissions and provide integrity monitoring/retention policy. Avoid secrets, payment-card data, credentials, and raw sensitive payloads in events.
+6. **Separation of duties.** A requester/worker cannot approve its own task. Approval must be bound to the exact task version and proposed action; any material change invalidates the approval. High-risk actions require explicit policy and human approval as configured.
+7. **Agents propose; trusted services execute.** Agents must not directly mutate ledgers, transfer money, issue refunds, grant access, modify audit history, read secrets, or invoke global operations. Such actions, if later supported, go through separately authorized service APIs with idempotency and reconciliation.
+8. **Monitoring is metadata-minimal.** Owner dashboards must require server-verified owner authorization and expose aggregate/task metadata only. Do not return raw task payloads, credentials, customer records, or unredacted `reason` strings by default.
+9. **Fail closed.** If identity, tenant scope, persistence, audit append, approval validation, or policy evaluation fails, do not perform the requested business side effect.
+10. **No production rollout from this PR.** Merging code or passing unit tests does not establish that the app is integrated or safe to deploy.
+
+## Required service boundaries
+
+Implement these behind explicit interfaces before replacing the reference stores:
+
+- **Identity resolver:** server-only adapter that returns a verified principal and current tenant membership.
+- **Authorization service:** checks role, action, tenant, resource ownership, risk, and approval requirements at every service entry point.
+- **Task repository:** durable task reads/creates and atomic version-checked transitions; unique task IDs and database constraints.
+- **Transition-history repository:** durable history committed in the same transaction as the task transition.
+- **Audit writer/reader:** append-only event writes; separately authorized and tenant-scoped reads; retention and integrity controls.
+- **Approval service:** reviewer independence, approval tied to task/action/version, expiry or revocation rules, and immutable decision record.
+- **Execution adapter:** allowlisted business-service calls only, idempotency keys for retries, bounded timeouts, and reconciliation for uncertain outcomes.
+- **Owner monitoring query:** aggregate-only, server-authorized data access with pagination and explicit redaction.
+
+Do not let the in-memory `TaskLifecycle` or `AuditLedger` silently become the production source of truth. Keep interfaces provider-neutral until the actual app/database bindings are inspected and verified.
+
+## Minimum verification gate
+
+Before any production integration or release, automate and document:
+
+- Unauthenticated and forged-role requests are denied.
+- A merchant cannot read or mutate another merchant's products, tasks, history, or audit records by changing IDs.
+- Client-supplied owner/admin/tenant fields cannot elevate privileges.
+- A non-owner cannot obtain global monitoring or cross-tenant audit data.
+- A worker/requester cannot approve its own task; reviewer and task tenant must match.
+- Approval becomes invalid after task/action/version changes.
+- Concurrent transitions with the same expected version cannot both succeed.
+- Task status, version, history, and audit event commit atomically or not at all.
+- Audit records cannot be updated/deleted by application identities; failures prevent sensitive side effects.
+- Retried execution requests are idempotent and uncertain payment/business outcomes can be reconciled.
+- Logs, errors, snapshots, and telemetry are checked for secrets and personal/payment data leakage.
+- Backup/restore, retention, migration rollback, rate limits, abuse controls, and operational alerting are tested.
+- Existing complete test suite, typecheck, lint, build, and deployment-specific smoke tests pass in the real target environment.
+
+## Rollout sequence
+
+1. **Inspect actual source and bindings:** identify the real server entry points, session provider, database schema, and deployed source revision. Do not infer these from the governance reference modules.
+2. **Design durable schema and constraints:** tasks, transition history, approvals, audit events, tenant membership, idempotency keys, and retention.
+3. **Implement adapters and transactional services:** add migrations and integration tests against a disposable test database, never production data.
+4. **Threat-model and independent review:** review authorization paths, tenant isolation, audit integrity, concurrency, and sensitive-action gates.
+5. **Shadow/read-only verification:** compare expected policy decisions and monitoring aggregates without executing side effects.
+6. **Controlled staged rollout:** feature-flagged, monitored, reversible, with tested rollback and explicit approval.
+7. **Production acceptance:** verify the deployed URL, authenticated and unauthenticated paths, tenant boundaries, monitoring authorization, and operational alerts. Record evidence and revision identifiers.
+
+## Current known gaps
+
+- The current governance/task stores are in-memory reference implementations.
+- This repository's README states that the full application source migration from Higgsfield is not complete.
+- The public Higgsfield URL has previously returned an authentication-layer 401 before application routes/assets; CI success in this repository does not resolve or validate that issue.
+- No durable audit database, production identity adapter, real payment processor, or production app integration is claimed by this document.
+
+## Change control
+
+Treat this contract as a minimum security gate. Any proposal to relax an invariant must document the threat, compensating control, affected data/actions, test evidence, and explicit owner approval before implementation.
