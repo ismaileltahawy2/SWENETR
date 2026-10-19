@@ -58,3 +58,14 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 
 
 - Next hosting step documented at docs/SAFE-HOSTING-NEXT-STEP.md. Cloudflare Workers/D1 is a technically plausible free-tier candidate, but no destination database or credentials are configured; production remains untouched pending isolated staging and rollback.
+
+
+## 2026-10-19 feature-branch continuation
+
+- Feature branch: `feat/primary-secondary-accounts` (no merge/deployment).
+- Added `docs/architecture/PRIMARY_SECONDARY_ACCOUNTS.md`: proposed primary/secondary workspace model, owner approval, scoped permissions, revocation, and acceptance tests.
+- Added `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md`: independent referral links for customer/merchant/supplier roles and a proposed maximum three-level sale reward. Rates (0.25%, 0.125%, 0.0625%) are explicitly **unapproved proposal values**, not active promises or payouts.
+- Updated `docs/SWENETR-MASTER-PLAN.md` with the cumulative architecture distinction, implementation status, priority order, and gates.
+- Verified both architecture files could be fetched back from the feature branch after creation.
+- No application code, database schema, production records, hosting configuration, or payout behavior was changed by these documentation commits.
+- Next: inspect service/auth/schema contracts and build a testable implementation plan; any migrations must be reconciled against actual production history first. Public-site HTTP 401 remains unresolved until verified in a real authenticated/anonymous browser flow.
