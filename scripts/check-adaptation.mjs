@@ -28,12 +28,14 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
-for (const [label, pattern] of [
-  ["public order rate limiting", /digestKey\("order:" \\+ requestIp\\(\\)\)/],
-  ["public message rate limiting", /digestKey\("public-message:" \\+ requestIp\\(\\)\)/],
-  ["shared rate-limit helper", /incrementRateLimit/],
-]) {
-  if (!pattern.test(commerceApi)) failures.push(`src/lib/api/commerce.functions.ts is missing: ${label}`);
+if (!commerceApi.includes('digestKey("order:" + requestIp())')) {
+  failures.push("src/lib/api/commerce.functions.ts is missing: public order rate limiting");
+}
+if (!commerceApi.includes('digestKey("public-message:" + requestIp())')) {
+  failures.push("src/lib/api/commerce.functions.ts is missing: public message rate limiting");
+}
+if (!commerceApi.includes("incrementRateLimit")) {
+  failures.push("src/lib/api/commerce.functions.ts is missing: shared rate-limit helper");
 }
 
 const appRoute = read("src/routes/app.tsx");
