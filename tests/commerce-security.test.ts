@@ -63,3 +63,10 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain('getRequestHeader("cf-connecting-ip")?.trim()');
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
+
+
+test("product creation rejects prices below one EGP minor unit before rounding", () => {
+  const body = section("createProduct", "deleteMerchantProduct");
+  expect(body).toContain("price: z.number().min(0.01).max(100000000)");
+  expect(body).toContain("Math.round(data.price * 100)");
+});
