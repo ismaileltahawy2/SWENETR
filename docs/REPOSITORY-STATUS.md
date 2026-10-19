@@ -93,3 +93,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Requires affirmative versioned Terms acceptance and separate handling of privacy and optional marketing consents; terms do not waive mandatory statutory rights.
 - Document is preliminary, not a legal opinion or compliance certification. Real-money payouts and custody/payment features remain blocked pending qualified legal/tax review and licensed-provider confirmation where required.
 - Documentation only; no application code, production data, payout or deployment changes.
+
+
+### 2026-10-19 — Updated commission accounting policy (owner-approved direction)
+
+- Supersedes the earlier documented 0.5% project / 0.5% referral split: total fee ceiling is 1.00%; project share is 0.60%; aggregate eligible referral-user pool is 0.40%.
+- EGP 1,000 example: EGP 10.00 total cap; EGP 6.00 project allocation; EGP 4.00 referral pool ceiling.
+- Referral generations are intended to follow a geometric ratio (prior generation receives half the next), but the supplied 20/10/5 piastre example totals 35 piastres rather than the 40-piastre pool. Exact finite-chain formula/residual treatment remains a blocking owner decision.
+- Added docs/architecture/COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md covering integer-piastre arithmetic, rounding down, immutable/idempotent user ledgers, Accounting Agent requirements, reversals, reconciliation and calendar-month settlement.
+- **Not implemented/live:** referral attribution engine, commission ledger, Accounting Agent, payout execution or real-money settlement. No production database, migration, deployment, or payout changes were made. Legal/tax/payment review and the unresolved generation-allocation decision remain release gates.
