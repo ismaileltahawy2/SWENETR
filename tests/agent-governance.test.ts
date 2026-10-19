@@ -30,6 +30,8 @@ describe("SWENETR agent governance policy", () => {
     expect(canMonitorAll({ ...owner, id: " " })).toBe(false);
     expect(canMonitorAll(forgedOwner)).toBe(false);
     expect(canReadAudit(owner)).toBe(true);
+    expect(canReadAudit({ ...owner, id: " " })).toBe(false);
+    expect(canReadAudit({ ...merchant, id: " " }, "store-a")).toBe(false);
     expect(canReadAudit(merchant, "store-b")).toBe(false);
   });
 
@@ -163,6 +165,7 @@ describe("SWENETR agent governance policy", () => {
     audit.append(event());
     audit.append(event({ eventId: "evt-2", tenantId: "store-b" }));
     expect(audit.read(merchant)).toHaveLength(1);
+    expect(() => audit.read({ ...merchant, id: " " })).toThrow("not authorized");
     expect(audit.read(merchant)[0]?.tenantId).toBe("store-a");
   });
 
