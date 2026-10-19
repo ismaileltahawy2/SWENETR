@@ -8,6 +8,8 @@ type PublicUser = { id: string; full_name: string; email: string; role: UserRole
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
+// Stable dummy salt keeps unknown-email login attempts on the same PBKDF2 work path.
+const DUMMY_LOGIN_SALT = "c3dlbmV0ci1sb2dpbi1kdW1teQ==";
 const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
 const fromBase64 = (value: string) => Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
@@ -75,7 +77,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
-export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
+export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email().max(180), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const db = requireDb();
   const ip = requestIp();
   const ipRateKey = ip ? await digestKey("login-ip:" + ip) : null;
@@ -85,7 +87,8 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   const rateKey = await digestKey(ip ? "login:" + ip + ":" + data.email.toLowerCase() : "login-email:" + data.email.toLowerCase());
   if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
-  if (!row || (await passwordHash(data.password,row.password_salt)) !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
+  const candidateHash = await passwordHash(data.password, row?.password_salt ?? DUMMY_LOGIN_SALT);
+  if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
   // Clear only the email-specific counter. Keep the IP-wide budget intact so
   // successful logins cannot reset the shared ceiling during credential spraying.
   await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey).run();
