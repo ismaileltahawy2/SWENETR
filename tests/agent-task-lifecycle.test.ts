@@ -160,6 +160,7 @@ describe("SWENETR governed task lifecycle", () => {
       id: "admin-blank", kind: "admin", tenantId: " ", authenticatedByServer: true,
     };
     expect(() => flow.get("blank-tenant-task", blankTenantAdmin)).toThrow("not authorized");
+    expect(() => flow.history("blank-tenant-task", blankTenantAdmin)).toThrow("not authorized");
     expect(flow.transition("blank-tenant-task", "validate", blankTenantAdmin, "Attempt with blank tenant scope.").ok)
       .toBe(false);
   });
