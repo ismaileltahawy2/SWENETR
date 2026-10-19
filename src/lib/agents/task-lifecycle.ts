@@ -78,6 +78,16 @@ const HIGH_IMPACT_ACTIONS = new Set<TaskRequest["action"]>([
   "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer", "access:grant",
 ]);
 
+function isValidDateTime(value: string): boolean {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)(?:\\.\\d{1,3})?(?:Z|[+-](?:0\\d|1\\d|2[0-3]):[0-5]\\d)$/i.exec(value);
+  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export class TaskLifecycle {
   #tasks = new Map<string, GovernedTask>();
   #history: TaskTransitionRecord[] = [];
@@ -96,7 +106,7 @@ export class TaskLifecycle {
     if (request.tenantId !== undefined && !request.tenantId.trim()) {
       throw new Error("Task tenant scope must be non-empty when provided.");
     }
-    if (!Number.isFinite(Date.parse(at))) {
+    if (!isValidDateTime(at)) {
       throw new Error("Task creation timestamp must be a valid date-time.");
     }
     if (!findAgent(request.agentId)) throw new Error("Task must be assigned to a registered SWENETR agent.");
