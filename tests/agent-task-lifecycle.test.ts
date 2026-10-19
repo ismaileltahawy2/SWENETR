@@ -8,6 +8,7 @@ const secondReviewer: Principal = { id: "reviewer-2", kind: "reviewer", tenantId
 const foreignReviewer: Principal = { id: "reviewer-3", kind: "reviewer", tenantId: "store-b", authenticatedByServer: true };
 const forgedReviewer: Principal = { id: "reviewer-1", kind: "reviewer", authenticatedByServer: false };
 const merchant: Principal = { id: "merchant-1", kind: "merchant", tenantId: "store-a", authenticatedByServer: true };
+const foreignMerchant: Principal = { id: "merchant-2", kind: "merchant", tenantId: "store-b", authenticatedByServer: true };
 const agent: Principal = { id: "MOS-03", kind: "agent", tenantId: "store-a", authenticatedByServer: true };
 
 const request = (overrides: Partial<TaskRequest> = {}): TaskRequest => ({
@@ -38,7 +39,7 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.transition("task-1", "queue", owner, "Owner-approved low-risk workflow.", "t2").task?.status).toBe("queued");
     expect(flow.transition("task-1", "start", agent, "Agent started execution.", "t3").task?.status).toBe("running");
     expect(flow.transition("task-1", "complete", agent, "Execution completed.", "t4").task?.status).toBe("completed");
-    expect(flow.get("task-1")?.version).toBe(4);
+    expect(flow.get("task-1", owner)?.version).toBe(4);
     expect(flow.history("task-1", owner)).toHaveLength(4);
   });
 
@@ -52,8 +53,8 @@ describe("SWENETR governed task lifecycle", () => {
     const stale = flow.transition("task-1", "request_approval", merchant, "Approval needed.", "t2", "transition-stale", 0);
     expect(stale.ok).toBe(false);
     expect(stale.reason).toContain("Stale task version");
-    expect(flow.get("task-1")?.status).toBe("validated");
-    expect(flow.get("task-1")?.version).toBe(1);
+    expect(flow.get("task-1", owner)?.status).toBe("validated");
+    expect(flow.get("task-1", owner)?.version).toBe(1);
     expect(flow.history("task-1", owner)).toHaveLength(1);
   });
 
@@ -61,7 +62,7 @@ describe("SWENETR governed task lifecycle", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ tenantId: "store-b" }), merchant))
       .toThrow("within its own tenant scope");
-    expect(flow.get("task-1")).toBeUndefined();
+    expect(flow.get("task-1", owner)).toBeUndefined();
     // The verified owner may create cross-tenant operational tasks.
     expect(flow.create(request({ tenantId: "store-b" }), owner).request.tenantId).toBe("store-b");
   });
@@ -71,7 +72,7 @@ describe("SWENETR governed task lifecycle", () => {
     flow.create(request(), merchant);
     const otherAgent: Principal = { id: "PAY-04", kind: "agent", tenantId: "store-a", authenticatedByServer: true };
     expect(flow.transition("task-1", "reject", otherAgent, "Reject another agent's task.").ok).toBe(false);
-    expect(flow.get("task-1")?.status).toBe("proposed");
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
   });
 
   test("assigned agent cannot validate its own work", () => {
@@ -110,6 +111,15 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.transition("task-1", "validate", reviewer, "Independent check.", "t1", "same-id").ok).toBe(true);
     expect(flow.transition("task-1", "queue", owner, "Queue it.", "t2", "same-id").ok).toBe(false);
     expect(flow.transition("task-1", "queue", owner, "secret token=abc").ok).toBe(false);
+  });
+
+  test("task reads require server identity and enforce tenant scope", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    expect(flow.get("task-1", merchant)?.request.tenantId).toBe("store-a");
+    expect(() => flow.get("task-1", foreignMerchant)).toThrow("not authorized");
+    expect(() => flow.get("task-1", forgedReviewer)).toThrow("not authorized");
+    expect(flow.get("missing-task", owner)).toBeUndefined();
   });
 
   test("task history is restricted to owner, involved actors, or matching tenant", () => {
