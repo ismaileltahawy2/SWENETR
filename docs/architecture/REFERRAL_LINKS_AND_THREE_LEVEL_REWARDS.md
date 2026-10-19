@@ -90,3 +90,26 @@ These figures are a conservative starting proposal only. They are not activated 
 - Add feature flags and ship the display/attribution read path before enabling money movement.
 - Do not merge, deploy, run production migrations, or initiate payouts without explicit authorization and passing tests.
 - Final rate percentages remain **proposed** until the project owner explicitly approves them.
+
+
+## 8. Owner-directed requirement — unlimited referrals and cross-role acquisition (2026-10-19)
+
+**Requirement status: approved product direction; payout rates remain a separate proposal.**
+
+- Referral-link creation and the number of people an account may directly invite must have **no arbitrary product-imposed numeric cap**. A customer, merchant, or supplier can share their own referral link with any number of people, subject to proportionate anti-abuse controls and applicable law.
+- The referral network may grow to any depth; do not cap the number of referral descendants or require an inviter to be a merchant. This is distinct from the proposed **maximum three reward levels per qualifying sale**. Unlimited network growth does not mean commissions are paid indefinitely through every ancestor.
+- Cross-role referrals are valid: a customer may refer someone who registers as a merchant, and a merchant may refer someone who registers as a customer (and eligible supplier signups are also supported). The invitee independently selects their account role; the link must not force the inviter's role onto them.
+- Example acquisition path: a young person shares their link with the local supermarket; the supermarket independently registers as a merchant and uses SWENETR's store/POS/accounting tools. The young person receives only the referral rewards that are explicitly approved and earned from qualifying real sales; SWENETR earns its agreed fee on eligible sales processed through its system.
+- No reward is paid for signup or recruitment alone. Do not promise income from inviting a shop; earnings depend on eligible, completed/collected commerce, refunds, attribution rules, approved rates, and applicable legal/tax/payment requirements.
+- Prevent self-referral, fabricated identities, circular attribution, spam, coercion, referral-code hijacking, fake transactions, and collusive orders. Apply rate limits to abusive request patterns, not a blanket cap on legitimate referrals. Risk controls must not silently convert an unlimited-referral policy into a hidden referral-count quota.
+- Track each referral edge with immutable attribution evidence and timestamps. The first valid confirmed attribution is locked according to published rules; disputes require an audited support process. The inviter must never gain access to the invitee's account, store, customer records, or funds.
+- The owner-directed unlimited referral count/depth is approved as a product requirement. The exact commission rates (0.25% / 0.125% / 0.0625%) remain **proposed and not approved**; the maximum three-level reward design also remains subject to final financial/legal sign-off before any payout implementation.
+
+### Additional acceptance tests
+
+19. A single account can refer more than any previous arbitrary threshold without being blocked solely because of its referral count.
+20. A referral chain can extend beyond three generations, while sale rewards are generated only for the configured maximum three reward levels.
+21. Customer → merchant and merchant → customer referrals both preserve the invitee's independent role choice.
+22. Referral signup and unlimited descendant growth do not create workspace membership or private-data access.
+23. Anti-abuse throttles target suspicious behavior and do not impose a hidden blanket cap on legitimate referrals.
+24. A referred merchant's qualifying sale can produce the configured, approved reward to its valid referrer chain exactly once; signup alone produces zero reward.
