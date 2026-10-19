@@ -103,7 +103,7 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
 export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const products = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
   return { products: products.results ?? [] };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
@@ -121,7 +121,7 @@ export const deleteMerchantProduct = createServerFn({ method: "POST" }).validato
   return { ok: true as const };
 });
 export const listPublicMerchants = createServerFn({ method: "GET" }).handler(async () => {
-  const rows = await requireDb().prepare("SELECT users.id, users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{id:string;full_name:string;product_count:number}>();
+  const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
