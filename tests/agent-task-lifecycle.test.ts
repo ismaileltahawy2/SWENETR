@@ -23,6 +23,21 @@ const request = (overrides: Partial<TaskRequest> = {}): TaskRequest => ({
 });
 
 describe("SWENETR governed task lifecycle", () => {
+  test("creation rejects timestamps without an explicit timezone or with impossible dates", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request(), merchant, "2026-10-19")).toThrow("valid date-time");
+    expect(() => flow.create(request(), merchant, "2026-02-30T10:00:00Z")).toThrow("valid date-time");
+  });
+
+  test("transitions reject timestamps without an explicit timezone or with impossible dates", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    expect(flow.transition("task-1", "cancel", merchant, "Valid reason.", "2026-10-19").ok).toBe(false);
+    expect(flow.transition("task-1", "cancel", merchant, "Valid reason.", "2026-02-30T10:00:00Z").ok).toBe(false);
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+    expect(flow.history("task-1", owner)).toHaveLength(0);
+  });
+
   test("creation rejects actions outside the agent allow-list and backend-only actions", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ action: "money:transfer" as TaskRequest["action"] }), merchant))
