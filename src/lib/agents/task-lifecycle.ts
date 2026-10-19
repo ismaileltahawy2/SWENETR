@@ -91,6 +91,11 @@ export class TaskLifecycle {
     if (!mayCreateForAnother && actor.id !== request.requesterId) {
       throw new Error("A principal may create tasks only for itself unless it is the verified owner, administrator, or orchestrator.");
     }
+    // Non-privileged callers cannot label a task as belonging to another tenant.
+    // Enforce this at creation, not only during later transitions.
+    if (!mayCreateForAnother && request.tenantId !== actor.tenantId) {
+      throw new Error("A principal may create tasks only within its own tenant scope.");
+    }
     if (this.#tasks.has(request.taskId)) throw new Error("Duplicate task ID.");
     const task: GovernedTask = Object.freeze({
       request: Object.freeze({ ...request }),
