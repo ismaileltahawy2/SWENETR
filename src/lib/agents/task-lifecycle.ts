@@ -87,6 +87,9 @@ export class TaskLifecycle {
     if (!request.reason.trim()) {
       throw new Error("A non-empty task reason is required.");
     }
+    if (!Number.isFinite(Date.parse(at))) {
+      throw new Error("Task creation timestamp must be a valid date-time.");
+    }
     if (!findAgent(request.agentId)) throw new Error("Task must be assigned to a registered SWENETR agent.");
     if (!canAssignAgentAction(request.agentId, request.action)) {
       throw new Error("Task action is outside the assigned agent allow-list or is reserved for a trusted backend/human workflow.");
@@ -158,6 +161,9 @@ export class TaskLifecycle {
     if (!actor.authenticatedByServer) return { ok: false, reason: "Transition requires a server-authenticated principal." };
     if (!actor.id.trim() || !transitionId.trim() || !at.trim()) {
       return { ok: false, reason: "Transition actor ID, transition ID, and timestamp are required." };
+    }
+    if (!Number.isFinite(Date.parse(at))) {
+      return { ok: false, reason: "Transition timestamp must be a valid date-time." };
     }
     // Optional optimistic-concurrency guard for callers that captured a prior version.
     // Durable production adapters must enforce this atomically in the database transaction.
