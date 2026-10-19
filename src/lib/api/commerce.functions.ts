@@ -168,6 +168,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 
 
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
+  // Public forms are anonymous entry points: apply the same server-side IP window
+  // used by authentication to reduce automated spam without trusting forwarded headers.
+  const rateKey = await digestKey("public-message:" + requestIp());
+  if (await incrementRateLimit(requireDb(), rateKey) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الرسائل المسموح به. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  }
   const id = uuid();
   await requireDb().prepare("INSERT INTO public_messages (id,kind,name,email,subject,message) VALUES (?,?,?,?,?,?)").bind(id,data.kind,data.name,data.email,data.subject,data.message).run();
   return { ok: true as const, reference: id.slice(0, 8).toUpperCase() };
