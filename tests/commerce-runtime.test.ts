@@ -17,7 +17,7 @@ function product(id: string, owner: string, stock: number) {
 }
 function order(id: string, productId: string, merchantId: string, quantity: number) {
   const p = db.prepare("SELECT id,owner_id,price_minor,currency FROM products WHERE id=?").get(productId) as {id:string;owner_id:string;price_minor:number;currency:string} | null;
-  if (!p) return false;
+  if (!p || !p.owner_id) return false; // Mirrors the handler guard: ownerless seed/demo products cannot create merchantless orders.
   const tx = db.transaction(() => {
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").run(quantity, p.id, quantity);
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1")
@@ -79,4 +79,31 @@ test("isolated SQLite harness scopes order status changes to the owning merchant
   const result=db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").run("owned-order","merchant-b");
   expect(result.changes).toBe(0);
   expect((db.prepare("SELECT status FROM orders WHERE id='owned-order'").get() as {status:string}).status).toBe("pending");
+});
+
+
+test("isolated SQLite harness rejects checkout for ownerless seed/demo products", () => {
+  product("ownerless-demo", "merchant-a", 4);
+  // Remove ownership to model the ownerless seed/demo catalog entries in migration 0002.
+  db.prepare("UPDATE products SET owner_id=NULL WHERE id='ownerless-demo'").run();
+  expect(order("ownerless-order", "ownerless-demo", "merchant-a", 1)).toBe(false);
+  expect((db.prepare("SELECT stock FROM products WHERE id='ownerless-demo'").get() as {stock:number}).stock).toBe(4);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(0);
+});
+
+test("isolated SQLite harness rejects invalid and repeated order state transitions", () => {
+  user("merchant-a"); product("state-product", "merchant-a", 3);
+  expect(order("state-order", "state-product", "merchant-a", 1)).toBe(true);
+  const fulfilledBeforeAccept = db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").run("state-order", "merchant-a");
+  expect(fulfilledBeforeAccept.changes).toBe(0);
+  const accepted = db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").run("state-order", "merchant-a");
+  expect(accepted.changes).toBe(1);
+  const repeatedAccept = db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").run("state-order", "merchant-a");
+  expect(repeatedAccept.changes).toBe(0);
+  const fulfilled = db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").run("state-order", "merchant-a");
+  expect(fulfilled.changes).toBe(1);
+  const cancelFulfilled = db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("state-order", "merchant-a");
+  expect(cancelFulfilled.changes).toBe(0);
+  expect((db.prepare("SELECT status FROM orders WHERE id='state-order'").get() as {status:string}).status).toBe("fulfilled");
 });
