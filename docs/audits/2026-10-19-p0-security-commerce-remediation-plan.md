@@ -159,3 +159,28 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - The first CI run after adding the in-memory SQLite tests failed in test setup because migration `0001_init.sql` contains comments/examples only; Bun SQLite rejects executing a comment-only SQL string as an empty query. The other checks and typecheck passed; the new runtime tests did not reach their assertions.
 - Corrected the harness to skip empty/comment-only migration text before calling SQLite `exec`. This is a test harness fix, not a production schema change.
 - Follow-up exact-head CI for commit `208e6be81705905ae917edbdf1808c4df5c95c29` is pending. Do not mark runtime tests successful until the run completes.
+
+
+## Exact-head CI result and account inactivity / death policy — 2026-10-19 21:58Z
+
+### CI result
+- GitHub Actions run #158 for commit `641416918a595ac629506e4195bff3aefc457bbf` completed successfully. UI contract, SWENETR adaptation contract, TypeScript typecheck, automated tests, and production bundle build all passed: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39329871621
+- The earlier SQLite harness failure was caused by an over-escaped comment-stripping regex; the corrected regex allowed the exact-head suite to pass.
+- Scope limitation remains: `tests/commerce-runtime.test.ts` executes SQL behavior in isolated in-memory SQLite and does not invoke the application's actual production D1 functions. It is not a true D1 integration/concurrency test and does not prove production race behavior or rollback semantics.
+- Public product and merchant responses now omit internal account identifiers in their selected projections, with a source-contract test. This is not a substitute for a complete API/privacy audit.
+- No merge, deployment, production migration, secrets change, bank connection, or money movement occurred.
+
+### Proposed account inactivity and deceased-user claims policy (legal review required; not implemented)
+The project owner requested that the following policy be considered for future design. It is recorded as a proposal, not an enabled runtime feature:
+
+1. After three months without a login, restrict/suspend access and move the account into a recovery archive for a further six months.
+2. At nine months from the last login, initiate permanent account termination/deletion only under a published, legally reviewed retention and deletion policy, preserving records that must legally remain.
+3. The proposal asks that remaining deposited balances be moved to the separately restricted “فائض ميزانية” category after the stated period and that claims then be barred. **This transfer/forfeiture and the claim cutoff are blocked pending qualified Egyptian legal advice and confirmation of applicable CBE/FRA, consumer-protection, payment-provider, civil-inheritance, accounting, and data-protection requirements.** Inactivity or account deletion must not be treated as proof that a user's funds become company property. Until legal authority is established, funds must remain segregated/recorded as user liabilities and handled under the applicable safeguarded-funds/unclaimed-balance process.
+4. For a reported death, freeze withdrawals and sensitive account changes while the report is verified; keep a documented, auditable case process. The request proposes allowing a first-degree relative to submit a claim with supporting documents and proof of entitlement, and mentions a deposit/settlement fee after six months. A first-degree relationship alone may not establish sole legal entitlement: require the legally sufficient inheritance/probate/authorization documents applicable to the case and avoid charging a fee unless counsel confirms it is lawful, disclosed, proportionate, and permitted by the payment provider.
+5. The requested nine-month cutoff for heirs' claims and transfer of the deceased user's funds to “فائض ميزانية” are also blocked pending legal review. Death, inactivity, and the archive timer must not automatically extinguish legal heirs' rights or authorize an application-controlled transfer.
+6. Implementation design, if approved after legal review: separate account lifecycle state from balance/ledger state; use server-side scheduled state transitions with idempotency, audit events, notice attempts, recovery/appeal handling, identity verification, legal holds/disputes, and a manual dual-control review for death/estate claims. Never let the app/API/agents debit or transfer the restricted surplus category. Keep legally required accounting, tax, audit, and reconciliation records even if the category is excluded from operating-budget available-to-spend totals.
+7. Before any implementation, counsel must define what counts as “login” versus other verified account activity, when each clock starts/stops, notice channels and periods, account recovery, data deletion exceptions, treatment of pending orders/refunds/disputes, unclaimed funds, deceased-user verification, eligible claimants, fees, and lawful destination/ownership of balances.
+
+Official starting point for Egyptian regulatory review: the Central Bank of Egypt's banking laws page lists Law No. 194 of 2020 and related banking regulations (https://www.cbe.org.eg/ar/laws-regulations/laws/banking-laws). This reference is not a legal conclusion that the proposed forfeiture is permitted.
+
+- Status: requirements captured for planning only; no lifecycle job, account freeze, funds transfer, fee, heir-claim workflow, or surplus-ledger behavior was implemented.
