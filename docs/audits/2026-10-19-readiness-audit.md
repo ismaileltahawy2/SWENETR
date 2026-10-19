@@ -97,7 +97,7 @@ The GitHub Actions run linked from the project conversation (`39184555594`, job 
 ### P0 candidate: the checked-in initial D1 migration contained no executable schema
 A direct read of `migrations/0001_init.sql` on `main` showed only comments and an illustrative SQL snippet. The commerce server functions query or write `users`, `sessions`, `rate_limits`, `products`, `orders`, `order_events`, and `public_messages`. Unless these tables are created by an external platform mechanism not represented in this repository, the database-dependent application paths will fail on a fresh database. This is a source-level finding; the actual deployed D1 schema has not been inspected.
 
-**Proposed mitigation in draft PR #7:** replace the comment-only migration with additive `CREATE TABLE IF NOT EXISTS` definitions and indexes for the tables and columns referenced by the current source, and add a static contract check. This is not yet merged, applied to any database, or runtime-verified. Because preview and production may share a database, do not apply migrations or redeploy without confirming the platform's migration behavior and preserving a recovery path.
+**Proposed mitigation in draft PR #7:** preserve the original `0001_init.sql` file and add a new additive `0002_commerce_schema.sql` migration with `CREATE TABLE IF NOT EXISTS` definitions and indexes for the tables and columns referenced by the current source. A static contract check and an in-memory SQLite schema test were also added. This is not yet merged, applied to any database, or runtime-verified. Because preview and production may share a database, do not apply migrations or redeploy without confirming the platform's migration behavior and preserving a recovery path.
 
 ### Role-aware login follow-up
 The login page's existing-session effect previously redirected every authenticated role to `/dashboard`, even though the dashboard is merchant-only. Draft PR #7 changes that effect to route merchants to `/dashboard` and customers/suppliers to `/`, and adds a static guard. This is a small UX/routing correction, not a server-side authorization proof.
@@ -105,5 +105,5 @@ The login page's existing-session effect previously redirected every authenticat
 ### Verification update
 - Draft PR: https://github.com/ismaileltahawy2/SWENETR/pull/7
 - Work branch: `fix/auth-role-redirect-2026-10-19`
-- No build, typecheck, automated tests, migration execution, or production smoke test has been run in this session.
+- A Bun SQLite test file was added to exercise schema creation and selected constraints, but it has not yet been executed. No build, typecheck, automated test, migration application, or production smoke test has been run in this session.
 - The available commit-status lookup returned no individual statuses; this must not be interpreted as a successful CI run.
