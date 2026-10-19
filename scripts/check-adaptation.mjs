@@ -59,8 +59,11 @@ if (!commerce.includes('digestKey("login-ip:" + ip)') || !commerce.includes("ipR
 if (!commerce.includes('"login-email:" + data.email.toLowerCase()') || !commerce.includes("incrementRateLimit(db, rateKey) > 10")) {
   failures.push("Login must enforce the per-IP/email or fallback per-email rate limit");
 }
-if (!commerce.includes("Successful authentication clears the email-specific counter") || !commerce.includes("bind(ipRateKey)")) {
-  failures.push("Successful login must clear applicable login rate-limit counters");
+if (!commerce.includes("Successful authentication clears the email-specific counter") || !commerce.includes('DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey).run()')) {
+  failures.push("Successful login must clear the email-specific counter");
+}
+if (commerce.includes('DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey)')) {
+  failures.push("Successful login must not reset the shared IP-wide login budget");
 }
 if (!commerce.includes('digestKey("place-order:" + orderIp)') || !commerce.includes("orderIp && await incrementRateLimit(db")) {
   failures.push("Public order creation must enforce its IP rate limit when a trusted edge IP exists");
