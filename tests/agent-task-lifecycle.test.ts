@@ -27,6 +27,8 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.create(request(), forgedReviewer)).toThrow("server-authenticated");
     flow.create(request(), merchant);
     expect(() => flow.create(request(), merchant)).toThrow("Duplicate task ID");
+    expect(() => flow.create(request({ taskId: "unknown-agent-task", agentId: "NO-SUCH-AGENT" }), merchant))
+      .toThrow("registered SWENETR agent");
   });
 
   test("a task follows valid transitions and records versioned history", () => {
@@ -38,6 +40,14 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.transition("task-1", "complete", agent, "Execution completed.", "t4").task?.status).toBe("completed");
     expect(flow.get("task-1")?.version).toBe(4);
     expect(flow.history("task-1", owner)).toHaveLength(4);
+  });
+
+  test("unrelated same-tenant agent cannot reject another task", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    const otherAgent: Principal = { id: "PAY-04", kind: "agent", tenantId: "store-a", authenticatedByServer: true };
+    expect(flow.transition("task-1", "reject", otherAgent, "Reject another agent's task.").ok).toBe(false);
+    expect(flow.get("task-1")?.status).toBe("proposed");
   });
 
   test("assigned agent cannot validate its own work", () => {
