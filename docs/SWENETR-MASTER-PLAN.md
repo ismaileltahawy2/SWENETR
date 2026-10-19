@@ -548,3 +548,13 @@ The owner approved the textual rule: each later eligible generation receives twi
 ### Owner-approved signup choice — direct or referral link (2026-10-19)
 
 Registration must be optional with respect to referral attribution. Users can either register directly without a referral link, or register through a valid referral link. Neither path is mandatory or receives preferential access to core signup functionality. The invitee independently selects customer, merchant, or supplier role; a referral link must not force a role or grant workspace permissions. Direct registration has no referral attribution. Referral registration records attribution under the published confirmation/locking rules. In both cases, the same security, privacy and Terms requirements apply, and registration alone never generates a commission or reward. Invalid/malformed referral codes must not trap the user in signup; offer continuation without referral attribution where safe. This is an approved requirement, not yet implemented or production-verified.
+
+## Owner-approved referral privacy and account separation — 2026-10-19
+
+- Keep secondary/team workspace membership distinct from referral attribution; neither grants permissions in the other system.
+- A referrer may see a masked display derived from the referred user's existing name, e.g. `ا**دم***د`, without storing a duplicate nickname or extra account code solely for display.
+- Asterisks are visual masking, not encryption or guaranteed anonymization. Never disclose unmasked names, email, phone, internal user IDs, or direct identifiers to referrers.
+- Do not disclose referred users' products, orders, transaction/sales values, personal records, or per-referred-user monetary commission. Show a referral rate only if it accurately reflects the approved formula.
+- Enforce server-side authorization and minimal API responses; UI-only hiding is insufficient. Test Arabic/Unicode and short-name edge cases.
+- Status: approved and documented product requirements; not implemented or production-verified. No schema, production data, deployment, or payout changes.
+- Details and acceptance tests: [Referral architecture](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md).
