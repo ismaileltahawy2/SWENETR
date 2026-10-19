@@ -1,0 +1,121 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+const migration = readFileSync(join(import.meta.dir, "../migrations/0001_init.sql"), "utf8");
+let db: Database;
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec(migration);
+});
+
+afterEach(() => {
+  db.close();
+});
+
+describe("initial D1 commerce schema", () => {
+  test("creates every table required by commerce server functions", () => {
+    const rows = db.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+    ).all();
+    const names = rows.map((row) => row.name);
+    for (const table of [
+      "users",
+      "sessions",
+      "rate_limits",
+      "products",
+      "orders",
+      "order_events",
+      "public_messages",
+    ]) {
+      expect(names).toContain(table);
+    }
+  });
+
+  test("supports registration, session, product creation, and public counters", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    db.query("INSERT INTO sessions (id,user_id,expires_at) VALUES (?, ?, datetime('now','+30 days'))")
+      .run("session-1", "merchant-1");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'EGP',?,'active')",
+    ).run("product-1", "merchant-1", "Test item", "", "General", 12500, 5);
+
+    const session = db.query<{ user_id: string }, [string]>(
+      "SELECT user_id FROM sessions WHERE id=? AND expires_at > datetime('now')",
+    ).get("session-1");
+    expect(session?.user_id).toBe("merchant-1");
+
+    const product = db.query<{ price_minor: number; stock: number }, [string]>(
+      "SELECT price_minor,stock FROM products WHERE id=?",
+    ).get("product-1");
+    expect(product).toEqual({ price_minor: 12500, stock: 5 });
+
+    const stats = db.query<{ registrations: number; products: number }, []>(
+      "SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL) AS products",
+    ).get();
+    expect(stats).toEqual({ registrations: 1, products: 1 });
+  });
+
+  test("supports conditional order creation and restores inventory only once on cancellation", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("product-1", "merchant-1", "Test item", "General", 2500, 5);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+      .run(2, "product-1", 2);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1",
+    ).run("order-1", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 2, 2500, 5000, "EGP", null, "not_applicable");
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test order' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)",
+    ).run("event-1", "order-1", "order-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(3);
+    expect(db.query<{ total_minor: number }, [string]>("SELECT total_minor FROM orders WHERE id=?").get("order-1")?.total_minor).toBe(5000);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+    db.query(
+      "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
+    ).run("order-1", "order-1");
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1",
+    ).run("event-2", "order-1", "cancelled", "cancelled", "merchant-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+    db.query(
+      "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
+    ).run("order-1", "order-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+  });
+
+  test("enforces unique email and valid account roles", () => {
+    const insert = db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    );
+    insert.run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    expect(() =>
+      insert.run("customer-1", "Duplicate Email", "MERCHANT@example.test", "hash", "salt", "customer"),
+    ).toThrow();
+    expect(() =>
+      insert.run("bad-role", "Bad Role", "bad@example.test", "hash", "salt", "admin"),
+    ).toThrow();
+  });
+});
