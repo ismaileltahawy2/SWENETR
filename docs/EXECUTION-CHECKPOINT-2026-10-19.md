@@ -1,0 +1,41 @@
+# SWENETR — Execution Checkpoint (2026-10-19)
+
+**Branch:** `hosting/cloudflare-staging-prep`  
+**Checkpoint time:** 2026-10-19 04:49 UTC  
+**Purpose:** Preserve the verified handoff point and define the next safe execution steps.  
+**Production safety:** No deployment, database provisioning, secret changes, DNS changes, or production-data writes were performed in this checkpoint.
+
+## Current verified source state
+
+- Branch head at review start: `805baa848c0c305e1bece9a5b4f1f088d7046397` (`Replace remaining generic workspace mock copy with SWENETR wording`).
+- Latest source verification for this branch: [GitHub Actions run 39186752404](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39186752404) — **success**.
+- Successful job steps: install dependencies with Bun, UI contract check, adapted-app/commerce security contract check, TypeScript typecheck, automated tests, production build.
+- Recent failed runs before the latest successful run were followed by successful runs; the latest result is the one to use for current source-check status.
+- This successful CI run validates the existing build and source checks. It does **not** validate a Cloudflare deployment or live commerce runtime.
+
+## Hosting diagnosis and constraints
+
+- The existing public Higgsfield URL has previously redirected anonymous visitors to Higgsfield sign-in. Treat public access as **unresolved** until a fresh unauthenticated production check returns the expected SWENETR HTML and static assets.
+- The current `vite.config.ts` targets a Worker-shaped SSR build and preserves a custom `src/server.ts` entry, but the repository's current package manifest does not list `@cloudflare/vite-plugin` or `wrangler` as direct dev dependencies.
+- `wrangler.jsonc` documents platform-specific assumptions and placeholder resource identifiers. It must not be used to deploy directly to a separate Cloudflare account without a dedicated, validated configuration.
+- Server behavior to preserve: security headers, catastrophic SSR error normalization, error capture, and `cloudflare:workers` D1/R2 binding access.
+- The existing Higgsfield preview/production database is shared. No migration, test write, or staging test may touch it.
+- SQL migrations are not a production database export or backup. Do not attempt customer-data migration until an explicit backup/export and schema/rollback review exist.
+
+## Next execution sequence
+
+1. Use a build-capable checkout of this branch and Bun to add compatible Cloudflare adapter dependencies and update `bun.lock` with the package manager. Never hand-edit the lockfile.
+2. Implement a dedicated Cloudflare Vite/Wrangler path that leaves the Higgsfield build path intact and retains the custom server wrapper and security/error behavior.
+3. Run `bun install --frozen-lockfile`, `bun run check:ui`, `bun run check:adapted`, `bun run typecheck`, `bun run test`, and `bun run build`.
+4. Run a Cloudflare local preview and confirm that SSR and static assets work, and that the D1 binding is explicitly isolated from production.
+5. Only after adapter build/preview succeeds, provision a separate staging Worker and a separate empty D1 database. Apply migrations and use synthetic test records only.
+6. Acceptance-test anonymous homepage and assets, registration/login/logout, merchant product create/update/delete with ownership enforcement, customer order/cancel and stock restoration, public message throttling, and mobile layout.
+7. Record each test with evidence and result. Do not switch production traffic or custom DNS until acceptance tests and rollback are demonstrated.
+
+## Product requirements still in scope
+
+Continue preserving the approved SWENETR requirements and do not treat this hosting checkpoint as a replacement for the Master Project Document. The public homepage still needs the agreed store terminology, compact product area, product and merchant search, public counters, language selector, responsive full-featured mobile layout, and the premium black-and-gold visual direction. Music branding remains a future implementation item and must use original project-specific audio.
+
+## Historical record
+
+The first approved SWENETR milestone remains **“ولادة الفكرة واختيار الاسم” — 1 October 2026**. This checkpoint is not a new foundation event.
