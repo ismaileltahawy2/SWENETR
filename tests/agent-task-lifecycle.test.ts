@@ -115,6 +115,19 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.get("task-1", owner)?.status).toBe("proposed");
   });
 
+  test("unrelated same-tenant merchant cannot cancel or request approval for another merchant's task", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    const otherMerchant: Principal = {
+      id: "merchant-99", kind: "merchant", tenantId: "store-a", authenticatedByServer: true,
+    };
+
+    expect(flow.transition("task-1", "cancel", otherMerchant, "Cancel another merchant's task.").ok).toBe(false);
+    expect(flow.transition("task-1", "request_approval", otherMerchant, "Request approval for another merchant's task.").ok).toBe(false);
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+    expect(flow.get("task-1", owner)?.version).toBe(0);
+  });
+
   test("assigned agent cannot validate its own work", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
