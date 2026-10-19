@@ -117,3 +117,11 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - A source review found a deployment compatibility hazard: treating a missing trusted IP as the literal `unknown-ip` would put all buyers into one shared rate-limit bucket. `requestIp()` now returns null when Cloudflare's edge-provided `cf-connecting-ip` header is absent. Per-IP limits are applied only when that trusted header exists; login retains a per-email limit without it. **Release gate:** before production, confirm the actual hosting provider supplies a trusted client-IP header or add a provider-specific trusted-edge strategy / other abuse controls. Do not trust arbitrary `X-Forwarded-For` input.
 - Static adaptation checks now assert atomic account/session creation, IP-wide and per-email login limits, clearing applicable counters after successful login, public order rate limits when a trusted IP is available, and no global shared unknown-IP bucket.
 - Current latest code/test commits are on the same isolated branch and remain unmerged. No production deployment, production DB write/migration, secrets change, bank connection, or payment was performed.
+
+
+## Verification checkpoint — 2026-10-19 21:28Z
+
+- GitHub Actions run #135 for commit `aa0f8e64f654e488239fd3c54e98fa96ca884135` has completed the UI contract, adaptation contract, TypeScript typecheck, automated test suite, and production bundle build successfully. The run was observed in its final post-job cleanup step; verify its final conclusion before release decisions.
+- This is source-level CI only. It does not verify the live Higgsfield login path, provider-supplied client IP, production D1, real order lifecycle, or external payment flows.
+- An additional security review found that clearing the IP-wide login counter after a successful login would weaken spray resistance. The code now clears only the email-specific counter and preserves the shared IP budget; the adaptation guard explicitly rejects resetting the IP-wide counter on success.
+- PR #9 remains a draft targeting `main`; no merge or deployment has been performed.
