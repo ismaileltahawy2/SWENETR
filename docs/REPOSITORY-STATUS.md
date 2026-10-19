@@ -121,3 +121,12 @@ The owner confirms that the 60/40-piastre wording was an unintended typo; the au
 ## 2026-10-19 — Signup referral is optional
 
 Owner-approved requirement: users may register directly without a referral link, or choose to register through a valid referral link. Neither path is mandatory. The invitee independently chooses customer/merchant/supplier role, and both paths keep the same security, privacy and Terms requirements. Direct signup creates no referral attribution; referral signup does not create rewards from registration alone. Invalid referral links should not block direct signup where safe. Documentation updated in `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md` and `docs/SWENETR-MASTER-PLAN.md`. **Status: documented only; runtime implementation and production verification remain outstanding.**
+
+### 2026-10-19 — Referral dashboard privacy and account separation approved
+
+- Approved: workspace/team membership and referral attribution are separate relationships with separate permissions.
+- The referrer may see a masked name derived from the existing name (example: `ا**دم***د`); do not persist a duplicate nickname or extra account code just for this display.
+- Masking is not encryption or guaranteed anonymization. Do not expose unmasked names, contact details, internal IDs, referred-user orders/products/sales values, or the monetary commission from each individual referred user.
+- Enforce server-side authorization and response minimization. A referral rate must not be shown as fixed if the approved formula makes it variable.
+- Detailed requirements and acceptance tests: `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md`.
+- Documentation only; no runtime code, schema/migrations, production data, deployment, or payouts changed. Not yet implemented or production-verified.
