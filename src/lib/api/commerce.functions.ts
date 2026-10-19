@@ -136,7 +136,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح به مؤقتًا من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
-  if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
+  if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا أو لم يُربط بحساب تاجر." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
   const total = product.price_minor * data.quantity;
