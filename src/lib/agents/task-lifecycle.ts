@@ -168,7 +168,7 @@ export class TaskLifecycle {
     const sameTaskTenant = Boolean(actor.tenantId?.trim() && current.request.tenantId?.trim() && actor.tenantId === current.request.tenantId);
     const isRequester = actor.id === current.request.requesterId && sameTaskTenant;
     const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent" && sameTaskTenant;
-    const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent";
+    const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent" && sameTaskTenant;
     const sameTenant = Boolean(actor.tenantId && current.request.tenantId && actor.tenantId === current.request.tenantId);
     const isOwnerOrAdmin = actor.kind === "owner" || (actor.kind === "admin" && sameTenant);
     const isReviewer = actor.kind === "reviewer" && sameTenant;
