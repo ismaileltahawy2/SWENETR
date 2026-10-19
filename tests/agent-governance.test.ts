@@ -159,6 +159,10 @@ describe("SWENETR agent governance policy", () => {
     const audit = new AuditLedger();
     expect(() => audit.append(event({ eventId: "evt-bad-time", occurredAt: "not-a-date" }), auditAgent))
       .toThrow("valid date-time");
+    expect(() => audit.append(event({ eventId: "evt-date-only", occurredAt: "2026-10-19" }), auditAgent))
+      .toThrow("valid date-time");
+    expect(() => audit.append(event({ eventId: "evt-impossible-date", occurredAt: "2026-02-30T10:00:00Z" }), auditAgent))
+      .toThrow("valid date-time");
     expect(() => audit.append(event({ eventId: "evt-bad-kind", actorKind: "root" as AuditEvent["actorKind"] }), auditAgent))
       .toThrow("actor kind is invalid");
     expect(() => audit.append(event({ eventId: "evt-bad-outcome", outcome: "executed" as AuditEvent["outcome"] }), auditAgent))
