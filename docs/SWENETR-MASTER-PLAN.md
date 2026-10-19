@@ -21,6 +21,20 @@
 - Detailed requirements and acceptance tests: [Referral privacy and account separation](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md).
 
 
+## Owner-approved “فائض ميزانية” requirement (2026-10-19)
+
+**Status:** Approved for a future operating phase; documented only, not implemented.
+
+- Maintain a separate surplus category/account called **“فائض ميزانية”** for eligible commission-distribution differences (including documented rounding residuals) and other future surplus amounts accepted under the operating rules.
+- The long-term intention is to associate it with a separate bank account; no such connection is currently asserted.
+- Application operations are **credit-only**. The app, APIs, background jobs, administrators, staff, and AI agents must not be able to withdraw, transfer, spend, disburse, or reallocate these funds electronically.
+- Actual use of the funds is reserved to the owner personally, outside application controls. Potential uses include server purchases and subscriptions for AI agents/models during future development.
+- Exclude this category from ordinary operating-budget available-to-spend totals. Do not interpret this product separation as permission to omit legally required accounting, tax, audit, or reconciliation records.
+- Record each credit with source, amount/currency, timestamp, reason, and a reference where available. Do not silently redistribute rounding differences.
+- Any future bank integration or runtime implementation requires separate review and authorization. This approval alone does not authorize a bank connection, production data changes, migrations, deployment, or payments.
+
+Detailed controls and acceptance criteria: [Referral and commission architecture](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md).
+
 ## 1. Historical record
 
 - **2026-10-01 — “ولادة الفكرة واختيار الاسم”**: first named milestone in the project's historical register.
