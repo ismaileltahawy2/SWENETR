@@ -140,3 +140,20 @@ The owner has explicitly set the following commercial rule for eligible transact
 28. When no referral is eligible, no referral reward is paid and no fee above the fixed 1% is created.
 29. Rounding, partial refunds and chargeback reversals cannot cause the net fee/reward totals to exceed the applicable cap.
 30. The prior 0.25% / 0.125% / 0.0625% proposal is not treated as an active schedule after this owner-approved cap.
+
+
+## Owner-approved superseding policy update — 2026-10-19
+
+The latest owner decision **supersedes conflicting percentage values and payout assumptions above**:
+
+- Total fee ceiling remains **1.00%** of qualifying transaction value.
+- SWENETR allocation is now **0.60%**.
+- The aggregate allocation for all eligible referral users is now **0.40%**, regardless of referral-tree depth; this is included within, not added to, the 1% total.
+- For a qualifying EGP 1,000 transaction: total ceiling EGP 10.00, project target EGP 6.00, referral pool ceiling EGP 4.00.
+- Referral generation allocations are intended to follow a geometric relationship: each prior generation receives half the next generation's allocation. The owner-provided three-generation example is 20, 10 and 5 piastres, but this totals 35 piastres, not the 40-piastre pool. This mismatch is a **blocking owner decision** for the exact finite-chain formula and residual treatment; do not normalize, redistribute, or silently retain the difference without approval.
+- Round generation amounts down to the nearest piastre and record residuals explicitly. Use integer minor-unit arithmetic.
+- The planned Accounting Agent must calculate each beneficiary's own statement from immutable, idempotent ledger events, reconcile sales/refunds/merchant settlement/provider records, and avoid duplicate credits.
+- Settlement is intended on a calendar-month cadence (month-end according to 28/29/30/31 days), with the final payout window and eligibility holds published only after reconciliation and payment-provider timing are confirmed.
+- Real-money payouts remain disabled until the allocation ambiguity, qualifying-value base, refunds/chargebacks, tax/accounting treatment, legal review and licensed payment-provider requirements are resolved.
+
+See [Commission Accounting and Monthly Settlement Policy](COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md) for the canonical detailed policy and release gates.
