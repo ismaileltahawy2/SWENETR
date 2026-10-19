@@ -136,12 +136,11 @@ export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string)
   if (!agent.allowedActions.includes(task.action)) {
     return { allowed: false, requiresApproval: HIGH_IMPACT_ACTIONS.has(task.action), reason: "Action is outside this agent's allow-list." };
   }
-  // If a task declares a tenant, the agent's trusted tenant context must be present
-  // and match exactly. Missing context is not proof of authorization (fail closed).
-  if (task.tenantId !== undefined || tenantIdForAgent !== undefined) {
-    if (!task.tenantId?.trim() || !tenantIdForAgent?.trim() || task.tenantId !== tenantIdForAgent) {
-      return { allowed: false, requiresApproval: false, reason: "Task tenant and trusted agent tenant context must both be present and match." };
-    }
+  // Agent tasks must always be bound to a real tenant. Unscoped global tasks
+  // may be created by the verified owner for governance, but missing tenant
+  // context must never become implicit authorization for an agent to act.
+  if (!task.tenantId?.trim() || !tenantIdForAgent?.trim() || task.tenantId !== tenantIdForAgent) {
+    return { allowed: false, requiresApproval: false, reason: "Task tenant and trusted agent tenant context must both be present and match." };
   }
   if (HIGH_IMPACT_ACTIONS.has(task.action) || task.risk === "high" || task.risk === "critical") {
     return {
