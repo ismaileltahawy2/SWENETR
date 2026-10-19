@@ -8,6 +8,19 @@
 **Budget constraint:** EGP 0 cash budget. Use free tiers and locally authored SVG/CSS where possible; never assume a provider's free limits are permanent. Current account could not submit Higgsfield image generation because its plan requires Basic or higher, so the first release does not claim AI-generated hero media.
 **Publishing constraint:** Do not publish to the Higgsfield public community gallery unless the owner explicitly changes this decision. Deploying a private/unlisted standalone website is allowed.
 
+
+## Current owner-approved referral privacy requirements
+
+- Referral signup remains optional: users may register directly or through a valid referral link.
+- Keep referral attribution separate from secondary/team workspace membership and permissions.
+- In the referrer's referral list, show a masked display derived from the existing name (example: `ا**دم***د`); do not store a duplicate nickname or create an extra account code solely for this display.
+- Masking is visual only, not encryption or guaranteed anonymization. Never disclose the full name, email, phone, internal user ID, referred-user transaction/order/product details, sales values, or the individual monetary commission earned from each referred account.
+- Show only the minimum referral status and an accurate applicable rate/rule. Do not imply a fixed rate when the approved formula varies by eligible chain.
+- Enforce server-side authorization and minimal API responses; UI-only hiding is insufficient. Test Arabic/Unicode and short-name cases.
+- **Status:** approved product requirements, documented only; not implemented or production-verified. No production DB writes, migrations, deployment, or payout activation.
+- Detailed requirements and acceptance tests: [Referral privacy and account separation](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md).
+
+
 ## 1. Historical record
 
 - **2026-10-01 — “ولادة الفكرة واختيار الاسم”**: first named milestone in the project's historical register.
