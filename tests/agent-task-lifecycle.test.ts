@@ -12,7 +12,7 @@ const request = (overrides: Partial<TaskRequest> = {}): TaskRequest => ({
   taskId: "task-1",
   requesterId: "merchant-1",
   agentId: "MOS-03",
-  action: "catalog:write",
+  action: "read:own_scope",
   risk: "medium",
   tenantId: "store-a",
   reason: "Prepare a product update.",
@@ -50,7 +50,7 @@ describe("SWENETR governed task lifecycle", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
     flow.transition("task-1", "validate", reviewer, "Independent checks passed.");
-    flow.transition("task-1", "request_approval", reviewer, "Approval needed.");
+    flow.transition("task-1", "request_approval", merchant, "Approval needed.");
     expect(flow.transition("task-1", "approve", merchant, "Approve my own request.").ok).toBe(false);
     expect(flow.transition("task-1", "approve", agent, "Approve my own task.").ok).toBe(false);
     expect(flow.transition("task-1", "approve", forgedReviewer, "Forged reviewer.").ok).toBe(false);
