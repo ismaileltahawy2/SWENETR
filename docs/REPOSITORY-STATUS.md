@@ -86,3 +86,10 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - The earlier proposed 0.25% / 0.125% / 0.0625% level schedule is superseded and must not be implemented as the active rate card. Distribution of the referral pool across eligible levels remains unspecified.
 - Example recorded in the architecture: EGP 1,000 qualifying transaction → EGP 10 total fee cap, EGP 5 project share, up to EGP 5 total referral allocation.
 - Documentation only: no commission code, payout, production DB, or deployment changes.
+
+### 2026-10-19 — Financial/legal/consent compliance review
+
+- Added `docs/compliance/FINANCIAL_LEGAL_ECONOMIC_COMPLIANCE_REVIEW.md` covering Egypt-first legal research, financial fee/reward caps, tax/accounting, payment licensing questions, consumer rights, privacy, electronic acceptance, marketing claims and launch gates.
+- Requires affirmative versioned Terms acceptance and separate handling of privacy and optional marketing consents; terms do not waive mandatory statutory rights.
+- Document is preliminary, not a legal opinion or compliance certification. Real-money payouts and custody/payment features remain blocked pending qualified legal/tax review and licensed-provider confirmation where required.
+- Documentation only; no application code, production data, payout or deployment changes.
