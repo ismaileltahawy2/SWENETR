@@ -42,10 +42,27 @@ const login = readFileSync(join(root, "src/routes/login.tsx"), "utf8");
 if (!login.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
   failures.push("Successful login must route users according to account role");
 }
+if (!login.includes('r.user.role === "merchant" ? "/dashboard" : "/"')) {
+  failures.push("Existing sessions must route users according to account role");
+}
 
 const commerce = readFileSync(join(root, "src/lib/api/commerce.functions.ts"), "utf8");
 for (const marker of ["submitPublicMessage", "incrementRateLimit", "deleteMerchantProduct", "placeOrder"]) {
   if (!commerce.includes(marker)) failures.push(`Commerce server functions are missing expected control: ${marker}`);
+}
+
+const integrityPath = join(root, "migrations/0005_commerce_integrity.sql");
+if (!existsSync(integrityPath)) {
+  failures.push("migrations/0005_commerce_integrity.sql is required for additive order-integrity guards");
+} else {
+  const integrity = readFileSync(integrityPath, "utf8");
+  for (const marker of [
+    "trg_orders_total_insert",
+    "trg_orders_total_update",
+    "NEW.total_minor != NEW.quantity * NEW.unit_price_minor",
+  ]) {
+    if (!integrity.includes(marker)) failures.push(`Commerce integrity migration is missing guard: ${marker}`);
+  }
 }
 
 const metaPath = join(root, "src/app-meta.json");
