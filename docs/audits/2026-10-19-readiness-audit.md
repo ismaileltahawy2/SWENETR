@@ -90,3 +90,20 @@ The GitHub Actions run linked from the project conversation (`39184555594`, job 
 
 
 - **Role-aware account routing:** the merchant dashboard now redirects authenticated customer/supplier accounts to the public home instead of rendering the merchant workspace, and successful login routes merchants to `/dashboard` while customer/supplier accounts return to `/`. Commits: `d9d474351b4235a82fbe669c733bc1624001256c` and `a00696228479d22babe6c02d46311492b91e2421`. The adaptation contract now checks these guards (commit `991182d398416a1d5f218e7db1a9fd84111f5955`). **Retest pending**; this is not a claim that the role flow has passed browser tests.
+
+
+## Follow-up findings — 2026-10-19 evening
+
+### P0 candidate: the checked-in initial D1 migration contained no executable schema
+A direct read of `migrations/0001_init.sql` on `main` showed only comments and an illustrative SQL snippet. The commerce server functions query or write `users`, `sessions`, `rate_limits`, `products`, `orders`, `order_events`, and `public_messages`. Unless these tables are created by an external platform mechanism not represented in this repository, the database-dependent application paths will fail on a fresh database. This is a source-level finding; the actual deployed D1 schema has not been inspected.
+
+**Proposed mitigation in draft PR #7:** replace the comment-only migration with additive `CREATE TABLE IF NOT EXISTS` definitions and indexes for the tables and columns referenced by the current source, and add a static contract check. This is not yet merged, applied to any database, or runtime-verified. Because preview and production may share a database, do not apply migrations or redeploy without confirming the platform's migration behavior and preserving a recovery path.
+
+### Role-aware login follow-up
+The login page's existing-session effect previously redirected every authenticated role to `/dashboard`, even though the dashboard is merchant-only. Draft PR #7 changes that effect to route merchants to `/dashboard` and customers/suppliers to `/`, and adds a static guard. This is a small UX/routing correction, not a server-side authorization proof.
+
+### Verification update
+- Draft PR: https://github.com/ismaileltahawy2/SWENETR/pull/7
+- Work branch: `fix/auth-role-redirect-2026-10-19`
+- No build, typecheck, automated tests, migration execution, or production smoke test has been run in this session.
+- The available commit-status lookup returned no individual statuses; this must not be interpreted as a successful CI run.
