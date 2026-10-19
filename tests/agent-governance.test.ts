@@ -84,6 +84,14 @@ describe("SWENETR agent governance policy", () => {
     expect(authorizeAgentTask({ ...task, tenantId: " " }, " ").allowed).toBe(false);
   });
 
+  test("invalid runtime risk values fail closed", () => {
+    const malformed = { ...task, risk: "unrated" as TaskRequest["risk"] };
+    const decision = authorizeAgentTask(malformed, "store-a");
+    expect(decision.allowed).toBe(false);
+    expect(decision.requiresApproval).toBe(false);
+    expect(decision.reason).toContain("recognized risk level");
+  });
+
   test("unscoped tasks are denied even when agent context is also missing", () => {
     const decision = authorizeAgentTask({
       taskId: "t-unscoped", requesterId: "owner-1", agentId: "ORCH-01",
