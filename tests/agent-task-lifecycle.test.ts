@@ -33,21 +33,36 @@ describe("SWENETR governed task lifecycle", () => {
   test("high-impact catalog changes cannot be queued without independent approval", () => {
     const flow = new TaskLifecycle();
     flow.create(request({ taskId: "high-impact-catalog", action: "catalog:write", risk: "medium" }), merchant);
-    expect(flow.transition("high-impact-catalog", "validate", reviewer, "Independent review.", "t1").ok).toBe(true);
-    const bypass = flow.transition("high-impact-catalog", "queue", owner, "Attempt to skip approval.", "t2");
+    expect(flow.transition("high-impact-catalog", "validate", reviewer, "Independent review.", "2026-10-19T03:01:00.000Z").ok).toBe(true);
+    const bypass = flow.transition("high-impact-catalog", "queue", owner, "Attempt to skip approval.", "2026-10-19T03:02:00.000Z");
     expect(bypass.ok).toBe(false);
     expect(bypass.reason).toContain("separate approval state");
     expect(flow.get("high-impact-catalog", owner)?.status).toBe("validated");
 
-    expect(flow.transition("high-impact-catalog", "request_approval", merchant, "Approval required.", "t3").ok).toBe(true);
-    expect(flow.transition("high-impact-catalog", "approve", secondReviewer, "Independent approval.", "t4").ok).toBe(true);
-    expect(flow.transition("high-impact-catalog", "queue", owner, "Queue after approval.", "t5").ok).toBe(true);
+    expect(flow.transition("high-impact-catalog", "request_approval", merchant, "Approval required.", "2026-10-19T03:03:00.000Z").ok).toBe(true);
+    expect(flow.transition("high-impact-catalog", "approve", secondReviewer, "Independent approval.", "2026-10-19T03:04:00.000Z").ok).toBe(true);
+    expect(flow.transition("high-impact-catalog", "queue", owner, "Queue after approval.", "2026-10-19T03:05:00.000Z").ok).toBe(true);
     expect(flow.get("high-impact-catalog", owner)?.status).toBe("queued");
   });
 
   test("creation rejects a blank task reason", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ reason: "   " }), merchant)).toThrow("non-empty task reason");
+  });
+
+  test("creation rejects malformed timestamps", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request(), merchant, "not-a-date")).toThrow("valid date-time");
+  });
+
+  test("transitions reject malformed timestamps without changing task state", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant, "2026-10-19T03:00:00.000Z");
+    const result = flow.transition("task-1", "validate", reviewer, "Independent review.", "not-a-date");
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("valid date-time");
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+    expect(flow.history("task-1", owner)).toHaveLength(0);
   });
 
   test("creation requires verified server identity and unique task IDs", () => {
@@ -61,23 +76,23 @@ describe("SWENETR governed task lifecycle", () => {
 
   test("a task follows valid transitions and records versioned history", () => {
     const flow = new TaskLifecycle();
-    flow.create(request(), merchant, "t0");
-    expect(flow.transition("task-1", "validate", reviewer, "Independent checks passed.", "t1").task?.status).toBe("validated");
-    expect(flow.transition("task-1", "queue", owner, "Owner-approved low-risk workflow.", "t2").task?.status).toBe("queued");
-    expect(flow.transition("task-1", "start", agent, "Agent started execution.", "t3").task?.status).toBe("running");
-    expect(flow.transition("task-1", "complete", agent, "Execution completed.", "t4").task?.status).toBe("completed");
+    flow.create(request(), merchant, "2026-10-19T03:00:00.000Z");
+    expect(flow.transition("task-1", "validate", reviewer, "Independent checks passed.", "2026-10-19T03:01:00.000Z").task?.status).toBe("validated");
+    expect(flow.transition("task-1", "queue", owner, "Owner-approved low-risk workflow.", "2026-10-19T03:02:00.000Z").task?.status).toBe("queued");
+    expect(flow.transition("task-1", "start", agent, "Agent started execution.", "2026-10-19T03:03:00.000Z").task?.status).toBe("running");
+    expect(flow.transition("task-1", "complete", agent, "Execution completed.", "2026-10-19T03:04:00.000Z").task?.status).toBe("completed");
     expect(flow.get("task-1", owner)?.version).toBe(4);
     expect(flow.history("task-1", owner)).toHaveLength(4);
   });
 
   test("stale expected versions are rejected without changing task state", () => {
     const flow = new TaskLifecycle();
-    flow.create(request(), merchant, "t0");
-    const first = flow.transition("task-1", "validate", reviewer, "Independent checks passed.", "t1", "transition-v1", 0);
+    flow.create(request(), merchant, "2026-10-19T03:00:00.000Z");
+    const first = flow.transition("task-1", "validate", reviewer, "Independent checks passed.", "2026-10-19T03:01:00.000Z", "transition-v1", 0);
     expect(first.ok).toBe(true);
     expect(first.task?.version).toBe(1);
 
-    const stale = flow.transition("task-1", "request_approval", merchant, "Approval needed.", "t2", "transition-stale", 0);
+    const stale = flow.transition("task-1", "request_approval", merchant, "Approval needed.", "2026-10-19T03:02:00.000Z", "transition-stale", 0);
     expect(stale.ok).toBe(false);
     expect(stale.reason).toContain("Stale task version");
     expect(flow.get("task-1", owner)?.status).toBe("validated");
@@ -187,8 +202,8 @@ describe("SWENETR governed task lifecycle", () => {
   test("transitions reject blank actor IDs, transition IDs, and timestamps", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
-    expect(flow.transition("task-1", "validate", { ...reviewer, id: " " }, "Review.", "t1", "transition-1").ok).toBe(false);
-    expect(flow.transition("task-1", "validate", reviewer, "Review.", "t1", " ").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", { ...reviewer, id: " " }, "Review.", "2026-10-19T03:01:00.000Z", "transition-1").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", reviewer, "Review.", "2026-10-19T03:01:00.000Z", " ").ok).toBe(false);
     expect(flow.transition("task-1", "validate", reviewer, "Review.", " ", "transition-1").ok).toBe(false);
     expect(flow.get("task-1", owner)?.status).toBe("proposed");
     expect(flow.history("task-1", owner)).toHaveLength(0);
@@ -198,8 +213,8 @@ describe("SWENETR governed task lifecycle", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
     expect(flow.transition("task-1", "complete", agent, "Skip approval stages.").ok).toBe(false);
-    expect(flow.transition("task-1", "validate", reviewer, "Independent check.", "t1", "same-id").ok).toBe(true);
-    expect(flow.transition("task-1", "queue", owner, "Queue it.", "t2", "same-id").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", reviewer, "Independent check.", "2026-10-19T03:01:00.000Z", "same-id").ok).toBe(true);
+    expect(flow.transition("task-1", "queue", owner, "Queue it.", "2026-10-19T03:02:00.000Z", "same-id").ok).toBe(false);
     expect(flow.transition("task-1", "queue", owner, "secret token=abc").ok).toBe(false);
   });
 
