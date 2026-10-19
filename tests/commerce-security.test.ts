@@ -70,3 +70,12 @@ test("product creation rejects prices below one EGP minor unit before rounding",
   expect(body).toContain("price: z.number().min(0.01).max(100000000)");
   expect(body).toContain("Math.round(data.price * 100)");
 });
+
+
+test("login bounds email input and performs PBKDF2 work for unknown emails", () => {
+  const login = section("loginAccount", "logoutAccount");
+  expect(login).toContain("email: z.string().trim().email().max(180)");
+  expect(login).toContain("DUMMY_LOGIN_SALT");
+  expect(login).toContain("const candidateHash = await passwordHash(data.password, row?.password_salt ?? DUMMY_LOGIN_SALT)");
+  expect(login).toContain("if (!row || candidateHash !== row.password_hash)");
+});
