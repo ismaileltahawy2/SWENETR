@@ -85,6 +85,11 @@ describe("SWENETR agent governance policy", () => {
   });
 
   test("invalid runtime risk values fail closed", () => {
+    const task = {
+      taskId: "t-invalid-risk", requesterId: "x", agentId: "MOS-03",
+      action: "catalog:write" as const, risk: "low" as const,
+      tenantId: "store-a", reason: "test",
+    };
     const malformed = { ...task, risk: "unrated" as TaskRequest["risk"] };
     const decision = authorizeAgentTask(malformed, "store-a");
     expect(decision.allowed).toBe(false);
