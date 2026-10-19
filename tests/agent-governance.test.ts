@@ -126,6 +126,17 @@ describe("SWENETR agent governance policy", () => {
     expect(() => audit.append(event({ eventId: "evt-3", action: "audit:modify" }))).toThrow("append-only");
   });
 
+  test("audit append rejects malformed timestamps and invalid enum fields", () => {
+    const audit = new AuditLedger();
+    expect(() => audit.append(event({ eventId: "evt-bad-time", occurredAt: "not-a-date" })))
+      .toThrow("valid date-time");
+    expect(() => audit.append(event({ eventId: "evt-bad-kind", actorKind: "root" as AuditEvent["actorKind"] })))
+      .toThrow("actor kind is invalid");
+    expect(() => audit.append(event({ eventId: "evt-bad-outcome", outcome: "executed" as AuditEvent["outcome"] })))
+      .toThrow("outcome is invalid");
+    expect(audit.read(owner)).toHaveLength(0);
+  });
+
   test("audit append rejects blank required fields and blank tenant scope", () => {
     const audit = new AuditLedger();
     expect(() => audit.append(event({ eventId: " ", reason: "Valid reason." }))).toThrow("ID, actor, action, timestamp, and reason are required");
