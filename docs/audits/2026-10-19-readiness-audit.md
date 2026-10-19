@@ -1,0 +1,65 @@
+# SWENETR — Readiness Audit
+**Audit date:** 2026-10-19  
+**Scope:** Read-only review of selected files in the GitHub `main` branch. This is not a production/browser test, security certification, or full repository review.
+
+## Executive status
+**Not ready to declare production-ready.** The repository contains real application source and commerce server functions, but the README explicitly says the Higgsfield source migration is incomplete and warns against treating the repository as deployable until source, configuration, and platform bindings have been migrated and tested.
+
+## Evidence reviewed
+- `README.md`: migration status and first historical milestone.
+- `package.json`: build, typecheck, UI/adaptation checks, lint, and test scripts.
+- `src/routes/index.tsx`: public home page, product/merchant search state, language chooser, order form, and welcome-audio code.
+- `src/routes/login.tsx`: registration/login UI and redirect behavior.
+- `src/routes/dashboard.tsx`: merchant product creation/deletion and order status UI.
+- `src/lib/api/commerce.functions.ts`: account/session, product, order, public-message, and stats server functions.
+- `src/lib/bindings.server.ts` and `app.manifest.json`: Cloudflare binding access and D1 opt-in declaration.
+- `scripts/check-ui.mjs` and `scripts/check-adaptation.mjs`: static UI contract/adaptation checks.
+- `src/data/languages.json`: language metadata catalog.
+
+## Findings and priorities
+
+### P0 — Deployment/migration readiness is unverified
+README says full source migration from Higgsfield is incomplete. D1 is opted in via `app.manifest.json`, but this review did not verify the actual production binding, migrations applied, secrets, or successful deployment.  
+**Action:** finish and document the migration; confirm production bindings and schema without exposing secrets; run a clean build and production smoke test.
+
+### P1 — Language selector is not full multilingual localization
+The home page contains a broad language catalog and allows selecting language codes, but the visible copy map inspected in `src/routes/index.tsx` defines only Arabic (`ar`) and English (`en`). The page selects `COPY[language] || COPY.en`, and sets the document language to Arabic only for `ar`, otherwise English. Thus selecting most languages does not translate the UI into that language.  
+**Action:** keep the selector honest until translations exist; add translation coverage and correct `lang`/direction handling per supported language. Do not imply all listed languages are fully supported yet.
+
+### P1 — Welcome audio is a synthesized prototype, not the approved brand music
+The home page creates repeated oscillator tones with the Web Audio API after a user clicks the music control. This is not evidence of a finished, original, AI-produced SWENETR audio identity; it also does not automatically begin on page load. Browser autoplay restrictions must be respected.  
+**Action:** label this as a temporary prototype or replace it with approved original audio after production of the brand asset; provide explicit play/pause and accessible controls, and avoid unexpected autoplay.
+
+### P1 — Commerce flows require transaction-level tests
+Server functions implement account registration/login, product creation/deletion, order placement, stock decrement, cancellation/restoration, and merchant status transitions. Code inspection alone cannot establish race-safety, schema compatibility, correct event logging, or production behavior.  
+**Action:** add/run tests for insufficient stock, concurrent orders, one-time stock restoration on cancellation, invalid state transitions, non-owner product deletion, role checks, duplicate registration, rate limits, and unavailable database bindings. Use a disposable test database; never test destructive operations on live customer data.
+
+### P1 — Public message endpoint needs abuse-resistance review
+`submitPublicMessage` accepts contact/suggestion submissions and writes to the database. In the inspected function, no rate-limit or abuse-control call is visible.  
+**Action:** assess server-side throttling, spam controls, input handling, retention/access policy, and operational monitoring before public launch.
+
+### P1 — Production auth/session behavior remains unverified
+The code uses PBKDF2 password derivation, server-side sessions, and an HttpOnly/Secure/SameSite cookie. These are useful implementation signals, not a completed security audit. Secure-cookie behavior, expiration/cleanup, session revocation, error handling, and deployment configuration must be tested in the target environment.
+
+### P2 — UI quality and requested design need visual acceptance testing
+Static checks exist, but their presence does not mean they have passed. The desired cinematic black/gold visual style, responsive parity, counters, search, merchant-only deletion control, and actual page behavior need screenshots and interactive tests on mobile and desktop.
+
+## Verification status
+- Source files read: **yes, selected files only**.
+- Production browser smoke test: **not performed**.
+- Clean install/build/typecheck/test run: **not performed in this audit**.
+- Latest GitHub Actions pass/fail status: **not verified in this audit**.
+- Security penetration test: **not performed**.
+- Higgsfield passkey/access issue: **still reported by the project owner; not resolved by this code review**.
+
+## Next execution sequence
+1. Inventory all repository files, workflows, migrations, and test files.
+2. Inspect the latest CI run and job logs; run build/typecheck/tests in an available environment.
+3. Resolve migration and database-binding gaps before production claims.
+4. Add targeted tests for order/stock invariants and auth/role boundaries.
+5. Fix or accurately scope language support and replace/label prototype audio.
+6. Re-test production login, home page, merchant dashboard, and order lifecycle when authorized browser access is available.
+7. Record each issue with evidence, owner/action, status, and retest result.
+
+## Project history preservation
+The first approved historical milestone remains **“ولادة الفكرة واختيار الاسم” — 1 October 2026**. This audit date must not replace the original milestone date.
