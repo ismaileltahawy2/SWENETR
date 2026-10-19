@@ -105,5 +105,7 @@ The login page's existing-session effect previously redirected every authenticat
 ### Verification update
 - Draft PR: https://github.com/ismaileltahawy2/SWENETR/pull/7
 - Work branch: `fix/auth-role-redirect-2026-10-19`
+- A manual static contract simulation against 8 fetched source files found no missing expected markers; this is not execution of `bun run check:adapted`.
+- A separate in-memory SQLite smoke check of the proposed schema and the one-time stock-restoration SQL passed basic table creation, valid inserts, expected constraint rejections, and repeat-cancellation idempotence. This is not execution of the committed Bun test file, not a D1 migration test, and not a production test.
 - A Bun SQLite test file was added to exercise schema creation and selected constraints, but it has not yet been executed. No build, typecheck, automated test, migration application, or production smoke test has been run in this session.
 - The available commit-status lookup returned no individual statuses; this must not be interpreted as a successful CI run.
