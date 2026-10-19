@@ -2,6 +2,12 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+const section = (name: string, nextName: string) => {
+  const start = api.indexOf(`export const ${name} =`);
+  const end = api.indexOf(`export const ${nextName} =`, start + 1);
+  expect(start).toBeGreaterThanOrEqual(0);
+  return api.slice(start, end < 0 ? undefined : end);
+};
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain('const expectedStatus = data.status === "accepted" ? "pending" : "accepted"');
@@ -20,11 +26,25 @@ test("order placement conditionally decrements stock before inserting order and 
   expect(api).toContain('SELECT id FROM orders WHERE id=?');
 });
 
-test("merchant reads and product deletion are scoped to the authenticated merchant", () => {
-  expect(api).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
-  expect(api).toContain("WHERE owner_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50");
-  expect(api).toContain("WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50");
-  expect(api).toContain('user.role !== "merchant"');
+test("merchant-only operations enforce role checks and ownership on the server", () => {
+  for (const [name, next] of [
+    ["createProduct", "deleteMerchantProduct"],
+    ["deleteMerchantProduct", "listPublicMerchants"],
+    ["updateOrderStatus", "submitPublicMessage"],
+  ]) {
+    const body = section(name, next);
+    expect(body).toContain('user.role !== "merchant"');
+  }
+  expect(section("deleteMerchantProduct", "listPublicMerchants")).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(section("getMerchantDashboard", "updateOrderStatus")).toContain("WHERE owner_id=? AND deleted_at IS NULL");
+  expect(section("getMerchantDashboard", "updateOrderStatus")).toContain("WHERE orders.merchant_id=?");
+});
+
+test("session lookup checks expiry and cookies use protective attributes", () => {
+  expect(api).toContain("sessions.expires_at > datetime('now')");
+  expect(api).toContain("HttpOnly; Secure; SameSite=Lax; Max-Age=");
+  expect(api).toContain("await db.batch([");
+  expect(api).toContain("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))");
 });
 
 test("login and registration use bounded attempt windows", () => {
