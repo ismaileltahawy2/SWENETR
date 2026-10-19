@@ -57,8 +57,15 @@ describe("SWENETR owner monitoring projection", () => {
 
     expect(() => createOwnerMonitoringSnapshot(owner, [], [], "not-a-date"))
       .toThrow("snapshot timestamp must be a valid date-time");
+    expect(() => createOwnerMonitoringSnapshot(owner, [], [], "2026-10-19"))
+      .toThrow("snapshot timestamp must be a valid date-time");
+    expect(() => createOwnerMonitoringSnapshot(owner, [], [], "2026-02-30T10:00:00Z"))
+      .toThrow("snapshot timestamp must be a valid date-time");
     expect(() => createOwnerMonitoringSnapshot(owner, [], [
       event({ eventId: "evt-invalid", occurredAt: "not-a-date" }),
+    ])).toThrow("audit events must have valid date-time timestamps");
+    expect(() => createOwnerMonitoringSnapshot(owner, [], [
+      event({ eventId: "evt-date-only", occurredAt: "2026-10-19" }),
     ])).toThrow("audit events must have valid date-time timestamps");
   });
   test("rejects unreasonable event limits", () => {
