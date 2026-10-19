@@ -42,6 +42,9 @@ const login = readFileSync(join(root, "src/routes/login.tsx"), "utf8");
 if (!login.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
   failures.push("Successful login must route users according to account role");
 }
+if (!login.includes('r.user.role === "merchant" ? "/dashboard" : "/"')) {
+  failures.push("Existing sessions must route users according to account role");
+}
 
 const commerce = readFileSync(join(root, "src/lib/api/commerce.functions.ts"), "utf8");
 for (const marker of ["submitPublicMessage", "incrementRateLimit", "deleteMerchantProduct", "placeOrder"]) {
