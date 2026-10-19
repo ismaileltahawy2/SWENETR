@@ -66,6 +66,7 @@ describe("SWENETR agent governance policy", () => {
     const missingTaskTenant = authorizeAgentTask({ ...task, tenantId: undefined }, "store-a");
     expect(missingTaskTenant.allowed).toBe(false);
     expect(missingTaskTenant.reason).toContain("must both be present and match");
+    expect(authorizeAgentTask({ ...task, tenantId: " " }, " ").allowed).toBe(false);
   });
 
   test("high-impact changes require a separate approval workflow", () => {
