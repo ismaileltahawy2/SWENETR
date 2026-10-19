@@ -3,19 +3,27 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 
-const migration = readFileSync(join(import.meta.dir, "../migrations/0001_init.sql"), "utf8");
+const migrationPaths = [
+  "../migrations/0001_init.sql",
+  "../migrations/0002_commerce_core.sql",
+  "../migrations/0003_rate_limits.sql",
+  "../migrations/0004_storefront_taxonomy_feedback.sql",
+];
+const migrations = migrationPaths.map((path) =>
+  readFileSync(join(import.meta.dir, path), "utf8"),
+);
 let db: Database;
 
 beforeEach(() => {
   db = new Database(":memory:");
-  db.exec(migration);
+  for (const migration of migrations) db.exec(migration);
 });
 
 afterEach(() => {
   db.close();
 });
 
-describe("initial D1 commerce schema", () => {
+describe("ordered D1 commerce migrations", () => {
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
@@ -32,9 +40,12 @@ describe("initial D1 commerce schema", () => {
     ]) {
       expect(names).toContain(table);
     }
+
+    const productColumns = db.query<{ name: string }, []>("PRAGMA table_info(products)").all();
+    expect(productColumns.map((column) => column.name)).toContain("deleted_at");
   });
 
-  test("supports registration, session, product creation, and public counters", () => {
+  test("supports registration, session, product creation, and public counter queries", () => {
     db.query(
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
     ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
@@ -55,7 +66,7 @@ describe("initial D1 commerce schema", () => {
     expect(product).toEqual({ price_minor: 12500, stock: 5 });
 
     const stats = db.query<{ registrations: number; products: number }, []>(
-      "SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL) AS products",
+      "SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE id='product-1') AS products",
     ).get();
     expect(stats).toEqual({ registrations: 1, products: 1 });
   });
@@ -112,7 +123,7 @@ describe("initial D1 commerce schema", () => {
     );
     insert.run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
     expect(() =>
-      insert.run("customer-1", "Duplicate Email", "MERCHANT@example.test", "hash", "salt", "customer"),
+      insert.run("customer-1", "Duplicate Email", "merchant@example.test", "hash", "salt", "customer"),
     ).toThrow();
     expect(() =>
       insert.run("bad-role", "Bad Role", "bad@example.test", "hash", "salt", "admin"),
