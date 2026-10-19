@@ -91,6 +91,13 @@ export const AGENT_REGISTRY: readonly AgentDefinition[] = [
   { id: "PAY-05", name: "Refund Assistant", tier: "payment", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
 ] as const;
 
+const VALID_ACTIONS = new Set<Action>([
+  "read:own_scope", "read:global_operations", "read:audit", "agent:propose",
+  "store:configure", "catalog:write", "inventory:write", "order:transition",
+  "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer",
+  "access:grant", "audit:append", "audit:modify", "secrets:read",
+]);
+
 const HIGH_IMPACT_ACTIONS = new Set<Action>([
   "store:configure", "catalog:write", "inventory:write", "order:transition",
   "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer",
@@ -184,6 +191,9 @@ export class AuditLedger {
   append(event: AuditEvent, actor: Principal): void {
     if (!event.eventId.trim() || !event.actorId.trim() || !event.action.trim() || !event.occurredAt.trim() || !event.reason.trim()) {
       throw new Error("Audit event ID, actor, action, timestamp, and reason are required.");
+    }
+    if (!VALID_ACTIONS.has(event.action as Action)) {
+      throw new Error("Audit action is not a recognized SWENETR action.");
     }
     if (!isValidDateTime(event.occurredAt)) {
       throw new Error("Audit timestamp must be a valid date-time.");
