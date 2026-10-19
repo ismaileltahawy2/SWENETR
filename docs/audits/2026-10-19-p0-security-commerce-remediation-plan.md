@@ -215,3 +215,11 @@ Official starting point for Egyptian regulatory review: the Central Bank of Egyp
 - CI runs #178 (push) and #179 (pull request) passed on commit `7c48cb1a7496614646f5ae63e524825a4a00e4e7`: UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build. PR run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39333771274
 - Extended the isolated SQLite SQL-semantics harness with checks for ownerless demo-product checkout and invalid/repeated order state transitions. These are additional test-helper checks only; the harness still does not execute the production handler or exercise concurrent requests/D1.
 - No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
+
+
+### Follow-up verification — 2026-10-19 22:20Z
+
+- CI runs #182 (push) and #183 (pull request) passed on commit `c2c802a155f8b6af6bf9b5fbd1d306ab99d6554c`: UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build. PR run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39334160268
+- Public storefront query now excludes products with `owner_id IS NULL`, matching the checkout guard that rejects products without a merchant owner. A source-contract test asserts the filter. This prevents the public product list from offering unorderable ownerless seed/demo entries; source-level CI does not prove the live catalog's complete behavior.
+- Read-only production probes against `/`, `/login`, `/dashboard`, and `/robots.txt` each returned HTTP 401 with body `{"error":"unauthenticated"}`. Higgsfield status reports the website as deployed, but these probes confirm the public-access issue remains unresolved. Do not deploy code as a presumed fix; first identify whether the 401 is imposed by the hosting/access layer or the application.
+- No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
