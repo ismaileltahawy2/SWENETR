@@ -151,6 +151,20 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.history("task-1", forgedReviewer)).toThrow("not authorized");
   });
 
+
+  test("same requester ID in another tenant cannot read, inspect history, or mutate a task", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    const collidingRequester: Principal = {
+      id: "merchant-1", kind: "merchant", tenantId: "store-b", authenticatedByServer: true,
+    };
+    expect(() => flow.get("task-1", collidingRequester)).toThrow("not authorized");
+    expect(() => flow.history("task-1", collidingRequester)).toThrow("not authorized");
+    expect(flow.transition("task-1", "cancel", collidingRequester, "Cancel other store task.").ok).toBe(false);
+    expect(flow.transition("task-1", "request_approval", collidingRequester, "Request approval across tenants.").ok).toBe(false);
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+  });
+
   test("task history does not treat a non-agent with a colliding ID as the assigned agent", () => {
     const flow = new TaskLifecycle();
     flow.create(request({ taskId: "unscoped-task", requesterId: "requester-x", tenantId: undefined }), owner);
