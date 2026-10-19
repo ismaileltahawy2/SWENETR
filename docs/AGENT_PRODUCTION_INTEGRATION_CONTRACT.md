@@ -82,6 +82,16 @@ Before any production integration or release, automate and document:
 - The public Higgsfield URL has previously returned an authentication-layer 401 before application routes/assets; CI success in this repository does not resolve or validate that issue.
 - No durable audit database, production identity adapter, real payment processor, or production app integration is claimed by this document.
 
+
+
+### Additional monitoring hardening — 2026-10-19
+
+- Corrected recent audit event ordering to compare parsed timestamps (actual instants) rather than timestamp strings, which can misorder equivalent moments represented with different UTC offsets.
+- Monitoring snapshots now fail closed when the supplied snapshot timestamp or any audit event timestamp is invalid.
+- Regression tests cover UTC-offset ordering and malformed timestamps.
+- Implementation commits: 6c7d43ae95ba5109bad7ac0d478a855bda810979; test follow-up: 0e711ac8dad2429d0b143acce381e7032acb10ec.
+- CI for these changes must be confirmed separately before the fix is marked fully verified.
+
 ## Change control
 
 Treat this contract as a minimum security gate. Any proposal to relax an invariant must document the threat, compensating control, affected data/actions, test evidence, and explicit owner approval before implementation.
