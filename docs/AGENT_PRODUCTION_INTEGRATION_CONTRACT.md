@@ -87,10 +87,10 @@ Before any production integration or release, automate and document:
 ### Additional monitoring hardening — 2026-10-19
 
 - Corrected recent audit event ordering to compare parsed timestamps (actual instants) rather than timestamp strings, which can misorder equivalent moments represented with different UTC offsets.
-- Monitoring snapshots now fail closed when the supplied snapshot timestamp or any audit event timestamp is invalid.
-- Regression tests cover UTC-offset ordering and malformed timestamps.
-- Implementation commits: 6c7d43ae95ba5109bad7ac0d478a855bda810979; test follow-up: 0e711ac8dad2429d0b143acce381e7032acb10ec.
-- CI for these changes must be confirmed separately before the fix is marked fully verified.
+- Monitoring snapshots now require an explicit ISO-8601 date-time with timezone, and reject invalid timestamps including date-only strings and impossible calendar dates.
+- Audit events are ordered by parsed instant, with event ID as a deterministic tie-breaker; regression tests cover offset ordering and invalid/date-only/impossible timestamps.
+- Monitoring implementation commit: 840223999b281eb76b41a7669fd73fc64db60e5c; regression test commit: 174ff17e7cd6d2ef23f07ba7b083a9ca25606494.
+- The latest CI result remains unconfirmed and must be checked before this change is marked fully verified.
 
 ## Change control
 
