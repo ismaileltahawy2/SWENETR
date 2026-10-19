@@ -39,15 +39,15 @@ import {
 import type { NavigationItem } from "@/components/custom-ui";
 
 const NAVIGATION = [
-  { id: "overview", label: "Overview", icon: NavigationOverview, gradient: "blue" },
+  { id: "overview", label: "Merchant workspace", icon: NavigationOverview, gradient: "blue" },
   {
     id: "generations",
-    label: "Generations",
+    label: "Product tools",
     icon: NavigationGenerations,
     gradient: "green",
   },
-  { id: "activity", label: "Activity", icon: NavigationActivity, gradient: "purple" },
-  { id: "settings", label: "Settings", icon: NavigationSettings, gradient: "orange" },
+  { id: "activity", label: "Orders & activity", icon: NavigationActivity, gradient: "purple" },
+  { id: "settings", label: "Store settings", icon: NavigationSettings, gradient: "orange" },
 ] satisfies NavigationItem[];
 
 interface ActivityItem {
@@ -58,7 +58,7 @@ interface ActivityItem {
 }
 
 const INITIAL_ACTIVITY: ActivityItem[] = [
-  { id: "1", title: "First workflow completed", detail: "A few minutes ago", icon: CheckCircle2 },
+  { id: "1", title: "Store workspace opened", detail: "A few minutes ago", icon: CheckCircle2 },
   { id: "2", title: "New item added", detail: "Today", icon: Plus },
   { id: "3", title: "Workspace updated", detail: "Yesterday", icon: Sparkles },
 ];
@@ -126,7 +126,7 @@ function NewItemModal({ onCreate }: { onCreate: (name: string) => void }) {
               required
               autoFocus
               label="Name"
-              placeholder="Give it a clear name"
+              placeholder="Enter a name"
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -163,17 +163,17 @@ function Overview({
   return (
     <Page>
       <PageHeader
-        eyebrow="Workspace overview"
-        title="Keep your workspace moving"
-        description="Track progress and move the most important work forward."
+        eyebrow="SWENETR merchant workspace"
+        title="Manage your store activity"
+        description="Review store activity and keep your commerce work organized."
         actions={<NewItemModal onCreate={onCreate} />}
       />
 
-      <Section title="At a glance" description="A concise view of current performance.">
+      <Section title="At a glance" description="A summary of activity recorded in this workspace.">
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          <MetricCard icon={BarChart3} label="Completed" value="128" badge="+12" />
-          <MetricCard icon={Clock3} label="In progress" value="8" badge="3 due" />
-          <MetricCard icon={FolderOpen} label="Collections" value="24" badge="Today" />
+          <MetricCard icon={BarChart3} label="Completed" value="—" badge="Live data pending" />
+          <MetricCard icon={Clock3} label="In progress" value="—" badge="Not connected" />
+          <MetricCard icon={FolderOpen} label="Collections" value="—" badge="Not connected" />
         </div>
       </Section>
 
@@ -226,7 +226,7 @@ function SettingsFields({
 }) {
   return (
     <Input
-      label="Workspace name"
+      label="Store workspace name"
       value={workspaceName}
       onChange={(event) => onWorkspaceNameChange(event.target.value)}
     />
@@ -277,13 +277,13 @@ function GenerationsWorkspace({
 }) {
   return (
     <WorkspaceContent mode="generations" className="pb-36">
-      <UserGenerations demo />
+      <UserGenerations />
       <div className="pointer-events-none absolute inset-x-4 bottom-4 flex justify-center">
         <PromptBox.Root surface="glass" className="pointer-events-auto w-[900px] max-w-full">
           <PromptBox.Body>
             <PromptBox.Field
-              aria-label="Generation prompt"
-              placeholder="Describe what you want to generate..."
+              aria-label="Product and store task prompt"
+              placeholder="Describe a product or store task..."
               value={prompt}
               onChange={(event) => onPromptChange(event.target.value)}
             />
@@ -305,7 +305,7 @@ export function CustomTemplate({ previewMode = false }: { previewMode?: boolean 
   const [activity, setActivity] = useState<ActivityItem[]>(INITIAL_ACTIVITY);
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
-  const [workspaceName, setWorkspaceName] = useState("Custom workspace");
+  const [workspaceName, setWorkspaceName] = useState("SWENETR merchant workspace");
   const [savedWorkspaceName, setSavedWorkspaceName] = useState(workspaceName);
 
   const handleCreate = (name: string) => {
@@ -327,7 +327,7 @@ export function CustomTemplate({ previewMode = false }: { previewMode?: boolean 
       inert={previewMode ? true : undefined}
     >
       <CustomAppShell
-        brand="Custom App"
+        brand="SWENETR"
         navigation={NAVIGATION}
         activeId={activeId}
         onNavigate={setActiveId}
