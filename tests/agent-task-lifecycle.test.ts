@@ -73,6 +73,26 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.create(request({ taskId: "owner-cross-tenant", tenantId: "store-b" }), owner).request.tenantId).toBe("store-b");
   });
 
+  test("orchestrator cannot create tasks outside an explicit matching tenant scope", () => {
+    const flow = new TaskLifecycle();
+    const scopedOrchestrator: Principal = {
+      id: "ORCH-01", kind: "agent", tenantId: "store-a", authenticatedByServer: true,
+    };
+    const foreignOrchestrator: Principal = {
+      id: "ORCH-01", kind: "agent", tenantId: "store-b", authenticatedByServer: true,
+    };
+    const unscopedOrchestrator: Principal = {
+      id: "ORCH-01", kind: "agent", authenticatedByServer: true,
+    };
+
+    expect(flow.create(request({ taskId: "orch-scoped-create", requesterId: "merchant-1" }), scopedOrchestrator).request.tenantId)
+      .toBe("store-a");
+    expect(() => flow.create(request({ taskId: "orch-cross-tenant-create", tenantId: "store-a" }), foreignOrchestrator))
+      .toThrow("explicit matching tenant scope");
+    expect(() => flow.create(request({ taskId: "orch-unscoped-create", tenantId: undefined }), unscopedOrchestrator))
+      .toThrow("explicit matching tenant scope");
+  });
+
   test("administrator task transitions and approvals stay within the administrator tenant", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
