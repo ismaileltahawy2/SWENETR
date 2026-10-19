@@ -114,7 +114,7 @@ export class TaskLifecycle {
     if (!task) return undefined;
     const owner = actor.kind === "owner";
     const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
-    const sameTaskTenant = actor.tenantId === task.request.tenantId;
+    const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
       (actor.kind === "agent" && actor.id === task.request.agentId));
     if (!owner && !scoped && !involved) throw new Error("Task read is not authorized.");
@@ -127,7 +127,7 @@ export class TaskLifecycle {
     if (!task) throw new Error("Unknown task.");
     const owner = actor.kind === "owner" && actor.authenticatedByServer;
     const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
-    const sameTaskTenant = actor.tenantId === task.request.tenantId;
+    const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
       (actor.kind === "agent" && actor.id === task.request.agentId));
     if (!owner && !scoped && !involved) throw new Error("Task history read is not authorized.");
@@ -165,7 +165,7 @@ export class TaskLifecycle {
 
     // Identity IDs alone are not sufficient: tenant membership must match too,
     // otherwise colliding IDs across stores could read or mutate another store task.
-    const sameTaskTenant = actor.tenantId === current.request.tenantId;
+    const sameTaskTenant = Boolean(actor.tenantId?.trim() && current.request.tenantId?.trim() && actor.tenantId === current.request.tenantId);
     const isRequester = actor.id === current.request.requesterId && sameTaskTenant;
     const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent" && sameTaskTenant;
     const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent";
