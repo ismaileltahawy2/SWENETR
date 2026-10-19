@@ -85,6 +85,31 @@ test("product stock and order quantity constraints reject invalid values", () =>
   }
 });
 
+test("order total integrity trigger rejects inconsistent updates", () => {
+  const db = createDatabase();
+  try {
+    db.query(
+      "INSERT INTO users (id, full_name, email, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run("merchant1", "Merchant", "merchant@example.com", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id, owner_id, title, description, category, price_minor, currency, stock, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("p1", "merchant1", "Product", "", "Other", 100, "EGP", 5, "active");
+    db.query(
+      "INSERT INTO orders (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, commission_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("o1", "p1", "merchant1", "Customer", "01000000000", "Example address", 2, 100, 200, "EGP", "pending", "not_applicable");
+
+    expect(() => db.query("UPDATE orders SET total_minor=199 WHERE id='o1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET quantity=3 WHERE id='o1'").run()).toThrow();
+    expect(db.query("SELECT quantity, unit_price_minor, total_minor FROM orders WHERE id='o1'").get()).toEqual({
+      quantity: 2,
+      unit_price_minor: 100,
+      total_minor: 200,
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test("order cancellation SQL restores stock at most once", () => {
   const db = createDatabase();
   try {
