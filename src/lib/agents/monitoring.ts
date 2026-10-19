@@ -35,6 +35,18 @@ export interface MonitoringSnapshot {
 
 const OPEN_STATUSES = new Set<TaskStatus>(["proposed", "validated", "awaiting_approval", "approved", "queued", "running", "failed"]);
 
+// Require an explicit ISO-8601 date-time and timezone; Date.parse alone also
+// accepts ambiguous date-only strings and normalizes some impossible dates.
+function isValidDateTime(value: string): boolean {
+  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)(?:\\.\\d{1,3})?(?:Z|[+-](?:0\\d|1\\d|2[0-3]):[0-5]\\d)$/i.exec(value);
+  if (!match || !Number.isFinite(Date.parse(value))) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+}
+
 export function createOwnerMonitoringSnapshot(
   principal: Principal,
   tasks: readonly MonitorTask[],
@@ -48,10 +60,10 @@ export function createOwnerMonitoringSnapshot(
   if (!Number.isInteger(recentLimit) || recentLimit < 1 || recentLimit > 200) {
     throw new Error("Recent event limit must be an integer between 1 and 200.");
   }
-  if (!Number.isFinite(Date.parse(generatedAt))) {
+  if (!isValidDateTime(generatedAt)) {
     throw new Error("Monitoring snapshot timestamp must be a valid date-time.");
   }
-  if (auditEvents.some((event) => !Number.isFinite(Date.parse(event.occurredAt)))) {
+  if (auditEvents.some((event) => !isValidDateTime(event.occurredAt))) {
     throw new Error("Monitoring audit events must have valid date-time timestamps.");
   }
 
