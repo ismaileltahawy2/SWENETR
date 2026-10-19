@@ -144,7 +144,8 @@ export class TaskLifecycle {
     const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent";
     const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent";
     const sameTenant = Boolean(actor.tenantId && current.request.tenantId && actor.tenantId === current.request.tenantId);
-    const canManageTask = isOwnerOrAdmin || isRequester || isAssignedAgent || isOrchestrator || sameTenant || actor.kind === "reviewer";
+    const isReviewer = actor.kind === "reviewer" && sameTenant;
+    const canManageTask = isOwnerOrAdmin || isRequester || isAssignedAgent || isOrchestrator || sameTenant || isReviewer;
 
     if (!canManageTask) return { ok: false, reason: "Actor is outside this task's authorized scope." };
     if (transition === "validate" && (actor.id === current.request.agentId || !(isOwnerOrAdmin || actor.kind === "reviewer"))) {
@@ -164,11 +165,15 @@ export class TaskLifecycle {
       return { ok: false, reason: "Only the requester, orchestrator, or authorized administrator may cancel a task." };
     }
     if (transition === "approve" || (transition === "reject" && current.status === "awaiting_approval")) {
-      if (!APPROVAL_ROLES.has(actor.kind)) {
+      if (!APPROVAL_ROLES.has(actor.kind) || (actor.kind === "reviewer" && !sameTenant)) {
         return { ok: false, reason: "Only an authorized owner, administrator, or independent reviewer may decide an approval." };
       }
       if (actor.id === current.request.agentId || actor.id === current.request.requesterId) {
         return { ok: false, reason: "The requester or assigned agent cannot approve its own work." };
+      }
+      const validator = [...this.#history].reverse().find((entry) => entry.taskId === taskId && entry.to === "validated");
+      if (validator?.actorId === actor.id) {
+        return { ok: false, reason: "The validator cannot approve the same task; a second independent reviewer is required." };
       }
     }
     if ((transition === "start" || transition === "complete" || transition === "fail" || transition === "retry") &&
