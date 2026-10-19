@@ -74,3 +74,32 @@ test("product stock and order quantity constraints reject invalid values", () =>
     db.close();
   }
 });
+
+test("order cancellation SQL restores stock at most once", () => {
+  const db = createDatabase();
+  try {
+    db.query(
+      "INSERT INTO users (id, full_name, email, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run("merchant1", "Merchant", "merchant@example.com", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id, owner_id, title, description, category, price_minor, currency, stock, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("p1", "merchant1", "Product", "", "Other", 100, "EGP", 3, "active");
+    db.query(
+      "INSERT INTO orders (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, commission_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    ).run("o1", "p1", "merchant1", "Customer", "01000000000", "Example address", 2, 100, 200, "EGP", "pending", "not_applicable");
+
+    const cancelOrder = () =>
+      db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("o1", "merchant1");
+    const restoreStock = () =>
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").run("o1", "o1");
+
+    expect(cancelOrder().changes).toBe(1);
+    restoreStock();
+    expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 5 });
+    expect(cancelOrder().changes).toBe(0);
+    restoreStock();
+    expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 5 });
+  } finally {
+    db.close();
+  }
+});
