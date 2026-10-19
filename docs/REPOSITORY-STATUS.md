@@ -69,3 +69,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Verified both architecture files could be fetched back from the feature branch after creation.
 - No application code, database schema, production records, hosting configuration, or payout behavior was changed by these documentation commits.
 - Next: inspect service/auth/schema contracts and build a testable implementation plan; any migrations must be reconciled against actual production history first. Public-site HTTP 401 remains unresolved until verified in a real authenticated/anonymous browser flow.
+
+
+### 2026-10-19 — Unlimited cross-role referral growth
+
+- Recorded the owner's requirement that eligible accounts can refer an unlimited number of legitimate users and referral trees can grow beyond three generations.
+- Cross-role onboarding is valid: customers can refer merchants and merchants can refer customers; invitees choose their own role.
+- Clarified that unlimited referral-network growth is distinct from the proposed maximum three reward levels per qualifying sale. Exact reward rates remain unapproved and inactive.
+- Updated `docs/SWENETR-MASTER-PLAN.md` and `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md`.
+- Current branch `feat/primary-secondary-accounts` contains six documentation-only commits relative to `fix/auth-role-redirect-2026-10-19`; draft PR #8 remains open and unmerged. No runtime code, production database, deployment, or payouts were changed.
