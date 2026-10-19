@@ -102,3 +102,6 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Referral generations are intended to follow a geometric ratio (prior generation receives half the next), but the supplied 20/10/5 piastre example totals 35 piastres rather than the 40-piastre pool. Exact finite-chain formula/residual treatment remains a blocking owner decision.
 - Added docs/architecture/COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md covering integer-piastre arithmetic, rounding down, immutable/idempotent user ledgers, Accounting Agent requirements, reversals, reconciliation and calendar-month settlement.
 - **Not implemented/live:** referral attribution engine, commission ledger, Accounting Agent, payout execution or real-money settlement. No production database, migration, deployment, or payout changes were made. Legal/tax/payment review and the unresolved generation-allocation decision remain release gates.
+
+
+**Arithmetic clarification:** On EGP 1,000, 0.60% is EGP 6.00 (600 piastres), and 0.40% is EGP 4.00 (400 piastres). The illustrative 60-piastre / 40-piastre split in the request would total EGP 1.00 and corresponds to 0.06% / 0.04%, not 0.60% / 0.40%. The documented rate percentages and EGP 6 / EGP 4 values are used as the internally consistent interpretation; confirm this before any payout implementation.
