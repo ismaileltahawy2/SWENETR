@@ -90,6 +90,9 @@ export class TaskLifecycle {
     if (!request.reason.trim()) {
       throw new Error("A non-empty task reason is required.");
     }
+    if (/password|secret|token|card_number|cvv/i.test(request.reason)) {
+      throw new Error("Potential secret in task reason; redact before recording.");
+    }
     if (request.tenantId !== undefined && !request.tenantId.trim()) {
       throw new Error("Task tenant scope must be non-empty when provided.");
     }
