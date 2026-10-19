@@ -78,3 +78,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Clarified that unlimited referral-network growth is distinct from the proposed maximum three reward levels per qualifying sale. Exact reward rates remain unapproved and inactive.
 - Updated `docs/SWENETR-MASTER-PLAN.md` and `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md`.
 - Current branch `feat/primary-secondary-accounts` contains six documentation-only commits relative to `fix/auth-role-redirect-2026-10-19`; draft PR #8 remains open and unmerged. No runtime code, production database, deployment, or payouts were changed.
+
+### 2026-10-19 — Owner-approved fixed 1% total fee split
+
+- Owner-defined total commission is fixed at 1% of qualifying transaction gross value, inclusive of project and referral allocations.
+- Project share: 0.5% of transaction value. All referral beneficiaries combined: maximum 0.5% of transaction value, independent of referral-tree depth.
+- The earlier proposed 0.25% / 0.125% / 0.0625% level schedule is superseded and must not be implemented as the active rate card. Distribution of the referral pool across eligible levels remains unspecified.
+- Example recorded in the architecture: EGP 1,000 qualifying transaction → EGP 10 total fee cap, EGP 5 project share, up to EGP 5 total referral allocation.
+- Documentation only: no commission code, payout, production DB, or deployment changes.
