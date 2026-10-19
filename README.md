@@ -21,3 +21,10 @@ Do not commit production database exports, customer data, environment secrets, a
 - The autonomous work rule is to fix reproducible failures on the feature branch, add regression coverage where practical, update the security contract/project records, and rerun checks without pausing for routine approval.
 - Safety boundary: no production deployment, hosting migration, production-data changes, or deletion of the Higgsfield copy without explicit authorization and verified acceptance evidence.
 - This repository is still not the complete deployed commerce application. Passing CI does not mean the public site login or production behavior has been fixed; see docs/AGENT_PRODUCTION_INTEGRATION_CONTRACT.md.
+
+
+### Latest hardening — 19 October 2026
+
+- Monitoring audit events are now ordered by parsed timestamps, not string comparison, so UTC-offset timestamps are ordered chronologically.
+- Invalid monitoring snapshot or audit-event timestamps are rejected.
+- Regression tests were added; results are pending for the latest commit. See the verification record in docs/AGENT_PRODUCTION_INTEGRATION_CONTRACT.md.
