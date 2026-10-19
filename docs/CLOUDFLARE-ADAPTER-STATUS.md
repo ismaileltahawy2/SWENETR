@@ -49,3 +49,7 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 
 
 - **Template-remnant audit finding:** `src/routes/app.tsx` still serves `CustomTemplate` at `/app`; `src/layouts/custom.tsx` includes generic workspace activity/copy, and `src/landing-content.ts` is explicitly marked template demo content. Determine whether `/app` is platform-preview-only or obsolete before launch; preserve any platform-required preview behavior while preventing generic demo content from being exposed as SWENETR's actual product. See audit issue https://github.com/ismaileltahawy2/SWENETR/issues/3.
+
+
+- **Source-parity gate:** `README.md` explicitly states that the full application source migration from the current Higgsfield project is not yet complete. Therefore the GitHub repo must not be treated as a complete deployable replacement until source, approved feature requirements, configuration, and platform bindings are compared and reconciled.
+- **Abuse-control gate:** login/registration use rate limiting, but the inspected `placeOrder` and `submitPublicMessage` handlers do not visibly rate-limit public requests; review and test abuse controls before opening public traffic.
