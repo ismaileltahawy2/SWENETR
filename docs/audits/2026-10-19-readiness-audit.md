@@ -124,3 +124,10 @@ This addendum supersedes the earlier statements above that the actual deployed D
 - No production writes, migration, deployment, secret changes, or merge were performed as part of this inspection.
 
 The earlier sections document the sequence of findings and fixes at the time they were written. For current status, use this addendum together with the PR description and linked CI run.
+
+
+## Public order endpoint hardening — 2026-10-19
+
+Review of the guest checkout path identified that `placeOrder` is a public write endpoint and did not previously apply the existing IP-derived rate-limit helper. The endpoint now limits order submissions to 10 per 15-minute window per IP-derived key and returns a user-facing retry message after the threshold. Code commit: `62419133e8a9690b1d7480d6c23d01fc7ab40284`.
+
+GitHub Actions run [#110](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39307414433) passed the UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build on that code commit. The rate limit reduces simple automated spam but does not replace CAPTCHA/risk controls, idempotency keys, or real D1 concurrency tests. This change has not been deployed to production; no live order or production database was modified.
