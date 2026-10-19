@@ -152,3 +152,10 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - Latest source CI run #149 on commit `43f213f681ae382606ddf577365c64f37604d968` completed successfully, including UI contract, adaptation contract, TypeScript, tests, and production build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39328920041
 - The new runtime test file was added afterward in commit `5c58281189b0d8e2baa6b8194854dcea827bed83`; it has not yet passed CI. The tests use SQLite in-memory, not Cloudflare D1 itself, and sequentially exercise stale-read conditional SQL rather than proving a truly parallel production race. Treat the new tests as pending until the exact-head run completes.
 - No production database, migrations, secrets, live deployment, or financial operations were changed. PR #9 remains draft and unmerged.
+
+
+### SQLite test harness correction — 2026-10-19 21:41Z
+
+- The first CI run after adding the in-memory SQLite tests failed in test setup because migration `0001_init.sql` contains comments/examples only; Bun SQLite rejects executing a comment-only SQL string as an empty query. The other checks and typecheck passed; the new runtime tests did not reach their assertions.
+- Corrected the harness to skip empty/comment-only migration text before calling SQLite `exec`. This is a test harness fix, not a production schema change.
+- Follow-up exact-head CI for commit `208e6be81705905ae917edbdf1808c4df5c95c29` is pending. Do not mark runtime tests successful until the run completes.
