@@ -137,8 +137,8 @@ export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string)
   }
   // If a task declares a tenant, the agent's trusted tenant context must be present
   // and match exactly. Missing context is not proof of authorization (fail closed).
-  if (task.tenantId && task.tenantId !== tenantIdForAgent) {
-    return { allowed: false, requiresApproval: false, reason: "Cross-tenant access is denied or agent tenant context is missing." };
+  if ((task.tenantId || tenantIdForAgent) && task.tenantId !== tenantIdForAgent) {
+    return { allowed: false, requiresApproval: false, reason: "Task tenant and trusted agent tenant context must both be present and match." };
   }
   if (HIGH_IMPACT_ACTIONS.has(task.action) || task.risk === "high" || task.risk === "critical") {
     return {
