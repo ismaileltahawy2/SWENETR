@@ -77,3 +77,11 @@ Read-only curl checks from the website build sandbox returned HTTP/2 401 with co
 - /assets/ — CF-Ray a4cd439539fdd4c1-IAD
 
 This confirms anonymous requests are denied before app route/static asset delivery (or at the serving gateway). It is not merely a client-side redirect. The exact controlling policy still requires confirmation in platform access/deployment settings or with platform support; do not bypass it in application code. Issue #6 has the raw evidence. All requests were read-only and sent without cookies or credentials.
+
+## Website-repository hardening follow-up — 2026-10-19 05:14 UTC
+
+- Separately inspected the live website's own repository checkout (not the GitHub staging branch). Its adaptation checker and a few source files were older than the reviewed staging source.
+- Pushed commit 273c72c to the website repository: added IP-hashed rate limits for public order placement (20 / 15 minutes) and contact/suggestion messages (5 / 15 minutes); updated generic workspace copy/mock metrics to SWENETR merchant/store language and explicitly unavailable metrics; aligned the adaptation checker with the actual public commerce homepage and security contracts.
+- In the website checkout, UI contract check passed, adaptation/security contract passed, all 11 automated tests passed (55 assertions), and git diff --check passed.
+- TypeScript/build validation in the mounted sandbox remained unusually slow and had not returned a result at checkpoint time. This must not be marked as passed. The successful GitHub staging CI is a separate branch and does not prove this pushed website-repository commit built successfully.
+- No deploy was triggered; production status remains marked deployed and the community-feed publication flag remains false. Anonymous HTTP requests still return 401 at or before app/static asset delivery. No credentials, D1 data, secrets, DNS, or traffic were changed.
