@@ -79,3 +79,10 @@ test("login bounds email input and performs PBKDF2 work for unknown emails", () 
   expect(login).toContain("const candidateHash = await passwordHash(data.password, row?.password_salt ?? DUMMY_LOGIN_SALT)");
   expect(login).toContain("if (!row || candidateHash !== row.password_hash)");
 });
+
+
+test("public checkout rejects active products without a merchant owner", () => {
+  const body = section("placeOrder", "getMerchantDashboard");
+  expect(body).toContain('product.status !== "active" || !product.owner_id');
+  expect(body).toContain("لم يُربط بحساب تاجر");
+});
