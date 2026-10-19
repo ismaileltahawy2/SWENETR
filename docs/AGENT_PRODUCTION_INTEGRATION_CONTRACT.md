@@ -40,7 +40,7 @@ Before any production integration or release, automate and document:
 - Unauthenticated and forged-role requests are denied.
 - A merchant cannot read or mutate another merchant's products, tasks, history, or audit records by changing IDs.
 - Tasks without a tenant scope cannot be accessed by tenant participants merely through a matching requester or agent ID; only explicitly authorized global operations may access them.
-- The central orchestrator must carry a trusted, task-matching tenant scope for task-level actions; its agent ID alone is never a cross-tenant privilege.
+- The central orchestrator must carry a trusted, task-matching tenant scope for task creation and task-level actions; its agent ID alone is never a cross-tenant privilege. Only the verified owner may create unscoped global tasks.
 - Client-supplied owner/admin/tenant fields cannot elevate privileges.
 - A non-owner cannot obtain global monitoring or cross-tenant audit data.
 - A worker/requester cannot approve its own task; reviewer and task tenant must match.
