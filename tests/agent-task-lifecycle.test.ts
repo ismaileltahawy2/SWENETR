@@ -23,6 +23,13 @@ const request = (overrides: Partial<TaskRequest> = {}): TaskRequest => ({
 });
 
 describe("SWENETR governed task lifecycle", () => {
+  test("creation rejects actions outside the agent allow-list and backend-only actions", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request({ action: "money:transfer" as TaskRequest["action"] }), merchant))
+      .toThrow("outside the assigned agent allow-list");
+    expect(() => flow.create(request({ action: "catalog:write" }), merchant)).not.toThrow();
+  });
+
   test("creation requires verified server identity and unique task IDs", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request(), forgedReviewer)).toThrow("server-authenticated");
