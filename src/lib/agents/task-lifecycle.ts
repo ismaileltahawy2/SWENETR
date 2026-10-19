@@ -200,8 +200,12 @@ export class TaskLifecycle {
     const canManageTask = isOwnerOrAdmin || isRequester || isAssignedAgent || isOrchestrator || sameTenant || isReviewer;
 
     if (!canManageTask) return { ok: false, reason: "Actor is outside this task's authorized scope." };
-    if (transition === "validate" && (actor.id === current.request.agentId || !(isOwnerOrAdmin || actor.kind === "reviewer"))) {
-      return { ok: false, reason: "Validation must be performed by an independent reviewer or authorized administrator, never the assigned agent." };
+    if (transition === "validate" && (
+      actor.id === current.request.agentId ||
+      actor.id === current.request.requesterId ||
+      !(isOwnerOrAdmin || actor.kind === "reviewer")
+    )) {
+      return { ok: false, reason: "Validation must be performed by an independent reviewer or authorized administrator who is neither the requester nor the assigned agent." };
     }
     if (transition === "reject" && current.status !== "awaiting_approval" &&
       !(isOwnerOrAdmin || isRequester || isOrchestrator)) {
