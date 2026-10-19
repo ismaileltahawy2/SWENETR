@@ -51,6 +51,21 @@ for (const marker of ["submitPublicMessage", "incrementRateLimit", "deleteMercha
   if (!commerce.includes(marker)) failures.push(`Commerce server functions are missing expected control: ${marker}`);
 }
 
+const schemaPath = join(root, "migrations/0001_init.sql");
+if (!existsSync(schemaPath)) {
+  failures.push("migrations/0001_init.sql is required for the commerce database schema");
+} else {
+  const schema = readFileSync(schemaPath, "utf8");
+  for (const table of ["users", "sessions", "rate_limits", "products", "orders", "order_events", "public_messages"]) {
+    if (!new RegExp(`CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+${table}\\b`, "i").test(schema)) {
+      failures.push(`Commerce database schema is missing table definition: ${table}`);
+    }
+  }
+  for (const column of ["password_hash", "password_salt", "expires_at", "deleted_at", "price_minor", "total_minor", "commission_status", "actor_user_id"]) {
+    if (!schema.includes(column)) failures.push(`Commerce database schema is missing required column: ${column}`);
+  }
+}
+
 const metaPath = join(root, "src/app-meta.json");
 if (!existsSync(metaPath)) {
   failures.push("src/app-meta.json is required");
