@@ -37,19 +37,19 @@ The adapter and existing production build both pass CI, and the local workerd pr
 ## Pre-deployment audit — additional blockers found (2026-10-19)
 Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 
-- **D1 schema blocker:** `app.manifest.json` opts into D1, but `migrations/0001_init.sql` is currently comments only. The commerce server functions query/write `users`, `sessions`, `rate_limits`, `products`, `orders`, `order_events`, and `public_messages`. A clean test D1 would not support these flows until a reviewed migration creates the required schema.
+- **D1 migration-chain gate:** `0001_init.sql` is intentionally a comment-only baseline. The commerce schema is defined in `0002_commerce_core.sql`, `0003_rate_limits.sql`, and `0004_storefront_taxonomy_feedback.sql`. Keep the history ordered; putting the same tables in 0001 would conflict with 0004 adding `products.deleted_at`.
 - **Stale adaptation-check concern:** `check:adapted` points to `scripts/check-adaptation.mjs`, but CI does not run it. Its checks expect a `LandingPage` in `src/routes/index.tsx`, while the current route exports the commerce home page directly. Reconcile or retire this script before adding it to CI.
 - The successful CI run validates builds and current automated checks only. It does not prove D1-backed authentication, product/order flows, inventory restoration, or actual public Cloudflare staging behavior.
 - These findings were recorded without changing the application code, provisioning infrastructure, or touching production data. Deployment remains blocked until the issue's gates are addressed and tested.
 
 
-- **Follow-up fix and verification:** `migrations/0001_init.sql` now defines the seven tables used by the commerce server functions, plus indexes and basic constraints. Added `tests/schema.test.ts` to exercise schema creation, core registration/session/product queries, order creation, inventory restoration-once behavior, and basic account constraints against an isolated in-memory SQLite database.
-- CI run **39179450859 completed successfully** on the migration/test commit: frozen install, UI contract, typecheck, automated tests (including the new schema tests), Cloudflare Worker build, and existing production build all passed. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39179450859
-- This is local/in-memory schema verification, **not** a migration applied to Cloudflare D1 and **not** an end-to-end test of the actual server functions. An isolated D1 smoke test remains required before staging approval.
+- **Schema test added:** `tests/schema.test.ts` applies the full ordered migration chain in an in-memory SQLite database and exercises table creation, the `deleted_at` column, core registration/session/product queries, order creation, inventory restoration-once behavior, and account constraints.
+- The first run of the new test failed because it tried to execute the comment-only 0001 baseline. The test was corrected to skip comment-only migration files. The corrected CI run is tracked here: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39179846047
+- Even after CI passes, this remains in-memory verification, **not** a migration applied to Cloudflare D1 and **not** an end-to-end test of the actual server functions. An isolated D1 smoke test remains required before staging approval.
 
 
 - **Template-remnant audit finding:** `src/routes/app.tsx` still serves `CustomTemplate` at `/app`; `src/layouts/custom.tsx` includes generic workspace activity/copy, and `src/landing-content.ts` is explicitly marked template demo content. Determine whether `/app` is platform-preview-only or obsolete before launch; preserve any platform-required preview behavior while preventing generic demo content from being exposed as SWENETR's actual product. See audit issue https://github.com/ismaileltahawy2/SWENETR/issues/3.
 
 
-- **Source-parity gate:** `README.md` explicitly states that the full application source migration from the current Higgsfield project is not yet complete. Therefore the GitHub repo must not be treated as a complete deployable replacement until source, approved feature requirements, configuration, and platform bindings are compared and reconciled.
+- **Source-parity gate:** `README.md` says the full application source migration is not complete. Read-only hash comparison confirms several key commerce files, routes, server entry, security headers, app manifest, and migration files match the current Higgsfield checkout, but full tracked-file and approved-feature parity is still not complete.
 - **Abuse-control gate:** login/registration use rate limiting, but the inspected `placeOrder` and `submitPublicMessage` handlers do not visibly rate-limit public requests; review and test abuse controls before opening public traffic.
