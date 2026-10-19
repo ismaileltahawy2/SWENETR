@@ -21,6 +21,7 @@ const event = (overrides: Partial<AuditEvent> = {}): AuditEvent => ({
 describe("SWENETR owner monitoring projection", () => {
   test("global snapshot requires server-verified owner identity", () => {
     expect(() => createOwnerMonitoringSnapshot(forgedOwner, [], [])).toThrow("server-authenticated owner");
+    expect(() => createOwnerMonitoringSnapshot({ ...owner, id: " " }, [], [])).toThrow("server-authenticated owner");
   });
 
   test("summarizes task state and active agents across the network", () => {
