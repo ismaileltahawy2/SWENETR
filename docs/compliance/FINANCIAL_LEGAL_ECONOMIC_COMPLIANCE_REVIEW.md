@@ -196,3 +196,8 @@ All existing legal and payment release gates in this document continue to apply.
 ## Owner confirmation — 2026-10-19
 
 The owner confirms that the 60/40-piastre wording was an unintended typo; the authoritative intended rates are 0.60% and 0.40% respectively. For EGP 1,000 this is EGP 6.00 (600 piastres) for SWENETR and EGP 4.00 (400 piastres) for the aggregate referral pool. Do not treat the piastre wording as a rate change.
+
+
+## Confirmed referral-generation calculation — 2026-10-19
+
+The owner confirmed that each later eligible generation receives twice the previous generation's allocation. For a transaction with `N` eligible referral generations, normalize weights `1:2:4:...:2^(N-1)` across the 0.40% aggregate referral pool, calculate with exact integer arithmetic, and round down to piastres. For EGP 1,000 and three eligible generations, allocations are 57, 114 and 228 piastres; the remaining 1 piastre is recorded as unallocated rounding residual. The previous 20/10/5-piastre example is superseded. Unlimited referral-tree depth does not mean an infinite chain for a single transaction; each transaction's actual eligible chain is finite. This product decision does not remove legal, tax, payment-provider, consumer, privacy or contract review gates.
