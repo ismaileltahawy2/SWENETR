@@ -3,7 +3,9 @@ import { TaskLifecycle } from "../src/lib/agents/task-lifecycle";
 import type { Principal, TaskRequest } from "../src/lib/agents/governance";
 
 const owner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: true };
-const reviewer: Principal = { id: "reviewer-1", kind: "reviewer", authenticatedByServer: true };
+const reviewer: Principal = { id: "reviewer-1", kind: "reviewer", tenantId: "store-a", authenticatedByServer: true };
+const secondReviewer: Principal = { id: "reviewer-2", kind: "reviewer", tenantId: "store-a", authenticatedByServer: true };
+const foreignReviewer: Principal = { id: "reviewer-3", kind: "reviewer", tenantId: "store-b", authenticatedByServer: true };
 const forgedReviewer: Principal = { id: "reviewer-1", kind: "reviewer", authenticatedByServer: false };
 const merchant: Principal = { id: "merchant-1", kind: "merchant", tenantId: "store-a", authenticatedByServer: true };
 const agent: Principal = { id: "MOS-03", kind: "agent", tenantId: "store-a", authenticatedByServer: true };
@@ -44,6 +46,16 @@ describe("SWENETR governed task lifecycle", () => {
     const result = flow.transition("task-1", "validate", agent, "Looks good.");
     expect(result.ok).toBe(false);
     expect(result.reason.length).toBeGreaterThan(0);
+  });
+
+  test("reviewer scope is tenant-limited and validator cannot approve the same task", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    expect(flow.transition("task-1", "validate", foreignReviewer, "Foreign tenant review.").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", reviewer, "Independent checks passed.").task?.status).toBe("validated");
+    expect(flow.transition("task-1", "request_approval", merchant, "Approval needed.").task?.status).toBe("awaiting_approval");
+    expect(flow.transition("task-1", "approve", reviewer, "Same reviewer approval.").ok).toBe(false);
+    expect(flow.transition("task-1", "approve", secondReviewer, "Second independent reviewer approval.").task?.status).toBe("approved");
   });
 
   test("requester and assigned agent cannot approve pending work", () => {
