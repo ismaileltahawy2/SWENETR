@@ -84,6 +84,15 @@ describe("SWENETR agent governance policy", () => {
     expect(authorizeAgentTask({ ...task, tenantId: " " }, " ").allowed).toBe(false);
   });
 
+  test("unscoped tasks are denied even when agent context is also missing", () => {
+    const decision = authorizeAgentTask({
+      taskId: "t-unscoped", requesterId: "owner-1", agentId: "ORCH-01",
+      action: "read:own_scope", risk: "low", reason: "Unscoped read attempt.",
+    });
+    expect(decision.allowed).toBe(false);
+    expect(decision.reason).toContain("must both be present and match");
+  });
+
   test("high-impact changes require a separate approval workflow", () => {
     const decision = authorizeAgentTask({
       taskId: "t4", requesterId: "x", agentId: "MOS-01", action: "store:configure",
