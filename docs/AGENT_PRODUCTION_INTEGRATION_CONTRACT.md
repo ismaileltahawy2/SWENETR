@@ -85,3 +85,22 @@ Before any production integration or release, automate and document:
 ## Change control
 
 Treat this contract as a minimum security gate. Any proposal to relax an invariant must document the threat, compensating control, affected data/actions, test evidence, and explicit owner approval before implementation.
+
+
+## Autonomous verification and change log
+
+### Operating rule (2026-10-19)
+
+- Run the automated test suite and TypeScript typecheck for every relevant pull-request update. The repository workflow is scoped to source, tests, workflow configuration, and dependency-lock changes.
+- When a test or review identifies a reproducible defect, fix it on the existing feature branch, add a regression test where practical, update this contract or the relevant project documentation, and rerun the full checks without waiting for another user prompt.
+- Continue to keep changes reviewable and unmerged. Do not merge, deploy, migrate hosting, alter production data, or delete the existing Higgsfield copy as part of autonomous verification.
+- Do not report a check as passed until its completed workflow result confirms success. CI success is not production acceptance; production URL, authentication, tenant isolation, and deployment-specific smoke tests require separate evidence.
+- This is an in-conversation operating instruction, not a persistent background worker. It does not guarantee that an assistant process will continue running after the conversation ends.
+
+### Verification record — 2026-10-19
+
+- Added regression coverage for TaskLifecycle.transition optimistic concurrency: stale and non-integer expected versions must be rejected without changing task state or history; the current version is accepted.
+- Commit: fda3d67e2c4ee6cb33a9641259324e26638c801e.
+- Automated workflow: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39195773963
+- Result confirmed: full automated test suite passed and TypeScript typecheck passed.
+- Pull request #5 remains open, draft, and unmerged. No production deployment was performed.
