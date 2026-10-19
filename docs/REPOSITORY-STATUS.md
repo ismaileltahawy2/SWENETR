@@ -109,3 +109,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 ## Owner confirmation — 2026-10-19
 
 The owner confirms that the 60/40-piastre wording was an unintended typo; the authoritative intended rates are 0.60% and 0.40% respectively. For EGP 1,000 this is EGP 6.00 (600 piastres) for SWENETR and EGP 4.00 (400 piastres) for the aggregate referral pool. Do not treat the piastre wording as a rate change.
+
+
+### 2026-10-19 — Owner confirmed geometric referral allocation
+
+- Confirmed direction: each later eligible generation receives twice the prior generation. For `N` eligible generations on a finite transaction chain, normalize weights `1:2:4:...:2^(N-1)` over the 0.40% aggregate referral pool.
+- For EGP 1,000 with three eligible generations: 57 piastres / 114 piastres / 228 piastres; the 1-piastre remainder is explicitly recorded due to round-down. The prior 20/10/5 example is superseded.
+- The tree may be unlimited in depth across the network; each sale's actual eligible attribution chain is finite and independently normalized. Exact arithmetic, deep-chain overflow protection, reversals and idempotency are required.
+- This is a documented product rule, not an implemented payout engine. No runtime code, production database, deployment or real-money payout was changed.
