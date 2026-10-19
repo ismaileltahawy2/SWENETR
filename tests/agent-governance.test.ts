@@ -56,8 +56,13 @@ describe("SWENETR agent governance policy", () => {
       action: "catalog:write" as const, risk: "low" as const,
       tenantId: "store-a", reason: "test",
     };
-    expect(authorizeAgentTask(task).allowed).toBe(false);
-    expect(authorizeAgentTask(task, "store-a").allowed).toBe(true);
+    const missingContext = authorizeAgentTask(task);
+    const matchingContext = authorizeAgentTask(task, "store-a");
+    expect(missingContext.allowed).toBe(false);
+    expect(missingContext.reason).toContain("tenant context is missing");
+    // Catalog writes are high-impact and remain approval-gated even in the correct tenant.
+    expect(matchingContext.reason).not.toContain("tenant context is missing");
+    expect(matchingContext.requiresApproval).toBe(true);
   });
 
   test("high-impact changes require a separate approval workflow", () => {
