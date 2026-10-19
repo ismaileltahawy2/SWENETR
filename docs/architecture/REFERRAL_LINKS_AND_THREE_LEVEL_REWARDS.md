@@ -171,3 +171,21 @@ The owner confirms that the 60/40-piastre wording was an unintended typo; the au
 The owner approved the textual rule that each later eligible generation receives twice the previous generation's allocation. For `N` eligible generations on a finite transaction chain, use weights `1:2:4:...:2^(N-1)` from the direct referrer outward, normalized to the transaction's aggregate 0.40% referral pool. Calculate with exact integer/rational arithmetic and round each generation down to the nearest piastre; record the unallocated rounding residual explicitly.
 
 For EGP 1,000 with three eligible generations, the 400-piastre pool yields 57 piastres to the direct referrer, 114 to the next generation, and 228 to the third generation; the remaining 1 piastre is an explicit rounding residual. The old 20/10/5-piastre illustration is superseded. Unlimited tree depth means no arbitrary cap on legitimate referral relationships; each individual transaction's eligible ancestor chain is finite and its pool is normalized across that chain. No eligible referrer means no referral payout. The total referral allocation remains capped at 0.40% and the total project-plus-referral fee at 1.00%. See [Commission Accounting and Monthly Settlement Policy](COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md).
+
+## Owner-approved onboarding choice — optional referral or direct registration (2026-10-19)
+
+**Approved requirement:** Registration is optional with respect to referral attribution. Every new user must be able to choose either path:
+
+1. **Direct registration:** create an account without a referral link/code. Do not block signup, account activation, or access to otherwise available core features because the user has no referrer.
+2. **Referral-link registration:** open a valid referral link and register an independent account. Show/record the referral attribution according to the published confirmation and locking rules.
+
+Both paths must support the invitee's independent role choice (customer, merchant, or supplier), the same applicable identity/security checks, and versioned Terms/privacy flows. A referral link must not silently change the chosen role, grant workspace access, or be required to proceed. Direct signup creates no referral beneficiary/ancestor and earns no referral reward merely for registering. Referral signup also creates no reward merely for registering; any reward is tied only to a real qualifying transaction under the approved 0.60% project / maximum 0.40% aggregate referral allocation policy.
+
+### Acceptance tests for optional registration
+
+31. A visitor can complete direct registration when no referral parameter or code is present.
+32. A valid referral link records the intended attribution without forcing the inviter's role onto the invitee.
+33. An invalid, expired, or malformed referral code does not prevent direct registration; clearly explain the issue and let the user continue without referral attribution unless a published security rule requires otherwise.
+34. Removing or editing an optional referral query parameter cannot grant account/workspace access or alter another user's data.
+35. Direct and referred signup both enforce the same authentication, validation, privacy and Terms requirements.
+36. Neither path generates a reward from signup alone.
