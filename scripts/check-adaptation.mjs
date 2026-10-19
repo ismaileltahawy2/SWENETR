@@ -51,18 +51,17 @@ for (const marker of ["submitPublicMessage", "incrementRateLimit", "deleteMercha
   if (!commerce.includes(marker)) failures.push(`Commerce server functions are missing expected control: ${marker}`);
 }
 
-const schemaPath = join(root, "migrations/0002_commerce_schema.sql");
-if (!existsSync(schemaPath)) {
-  failures.push("migrations/0002_commerce_schema.sql is required for the commerce database schema");
+const integrityPath = join(root, "migrations/0005_commerce_integrity.sql");
+if (!existsSync(integrityPath)) {
+  failures.push("migrations/0005_commerce_integrity.sql is required for additive order-integrity guards");
 } else {
-  const schema = readFileSync(schemaPath, "utf8");
-  for (const table of ["users", "sessions", "rate_limits", "products", "orders", "order_events", "public_messages"]) {
-    if (!new RegExp(`CREATE\\s+TABLE\\s+IF\\s+NOT\\s+EXISTS\\s+${table}\\b`, "i").test(schema)) {
-      failures.push(`Commerce database schema is missing table definition: ${table}`);
-    }
-  }
-  for (const column of ["password_hash", "password_salt", "expires_at", "deleted_at", "price_minor", "total_minor", "commission_status", "actor_user_id"]) {
-    if (!schema.includes(column)) failures.push(`Commerce database schema is missing required column: ${column}`);
+  const integrity = readFileSync(integrityPath, "utf8");
+  for (const marker of [
+    "trg_orders_total_insert",
+    "trg_orders_total_update",
+    "NEW.total_minor != NEW.quantity * NEW.unit_price_minor",
+  ]) {
+    if (!integrity.includes(marker)) failures.push(`Commerce integrity migration is missing guard: ${marker}`);
   }
 }
 
