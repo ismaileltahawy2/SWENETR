@@ -70,6 +70,11 @@ const NEXT_STATUS: Record<TaskStatus, Partial<Record<TaskTransition, TaskStatus>
 };
 
 const APPROVAL_ROLES = new Set<Principal["kind"]>(["owner", "admin", "reviewer"]);
+const PRIVILEGED_ROLES = new Set<Principal["kind"]>(["owner", "admin"]);
+const HIGH_IMPACT_ACTIONS = new Set<TaskRequest["action"]>([
+  "store:configure", "catalog:write", "inventory:write", "order:transition",
+  "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer", "access:grant",
+]);
 
 export class TaskLifecycle {
   #tasks = new Map<string, GovernedTask>();
@@ -129,10 +134,31 @@ export class TaskLifecycle {
       return { ok: false, reason: "Duplicate transition ID." };
     }
 
-    if (transition === "validate" && actor.id === current.request.agentId) {
-      return { ok: false, reason: "An agent cannot validate its own work." };
+    const isOwnerOrAdmin = PRIVILEGED_ROLES.has(actor.kind);
+    const isRequester = actor.id === current.request.requesterId;
+    const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent";
+    const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent";
+    const sameTenant = Boolean(actor.tenantId && current.request.tenantId && actor.tenantId === current.request.tenantId);
+    const canManageTask = isOwnerOrAdmin || isRequester || isAssignedAgent || isOrchestrator || sameTenant || actor.kind === "reviewer";
+
+    if (!canManageTask) return { ok: false, reason: "Actor is outside this task's authorized scope." };
+    if (transition === "validate" && (actor.id === current.request.agentId || !(isOwnerOrAdmin || actor.kind === "reviewer"))) {
+      return { ok: false, reason: "Validation must be performed by an independent reviewer or authorized administrator, never the assigned agent." };
     }
-    if (transition === "approve" || transition === "reject" && current.status === "awaiting_approval") {
+    if (transition === "request_approval" && !(isOwnerOrAdmin || isRequester || isOrchestrator)) {
+      return { ok: false, reason: "Only the requester, orchestrator, or authorized administrator may request approval." };
+    }
+    if (transition === "queue" && !(isOwnerOrAdmin || isOrchestrator)) {
+      return { ok: false, reason: "Only the orchestrator or authorized administrator may queue a task." };
+    }
+    if (transition === "queue" && current.status === "validated" &&
+      (current.request.risk === "high" || current.request.risk === "critical" || HIGH_IMPACT_ACTIONS.has(current.request.action))) {
+      return { ok: false, reason: "High-impact work must pass through the separate approval state before queueing." };
+    }
+    if (transition === "cancel" && !(isOwnerOrAdmin || isRequester || isOrchestrator)) {
+      return { ok: false, reason: "Only the requester, orchestrator, or authorized administrator may cancel a task." };
+    }
+    if (transition === "approve" || (transition === "reject" && current.status === "awaiting_approval")) {
       if (!APPROVAL_ROLES.has(actor.kind)) {
         return { ok: false, reason: "Only an authorized owner, administrator, or independent reviewer may decide an approval." };
       }
@@ -140,9 +166,9 @@ export class TaskLifecycle {
         return { ok: false, reason: "The requester or assigned agent cannot approve its own work." };
       }
     }
-    if ((transition === "start" || transition === "complete" || transition === "fail") &&
-      actor.kind === "agent" && actor.id !== current.request.agentId) {
-      return { ok: false, reason: "Only the assigned agent may update its execution state." };
+    if ((transition === "start" || transition === "complete" || transition === "fail" || transition === "retry") &&
+      !(isOwnerOrAdmin || isAssignedAgent || isOrchestrator)) {
+      return { ok: false, reason: "Only the assigned agent, orchestrator, or authorized administrator may update execution state." };
     }
 
     const record: TaskTransitionRecord = Object.freeze({
