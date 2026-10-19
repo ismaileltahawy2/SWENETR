@@ -189,6 +189,22 @@ describe("SWENETR governed task lifecycle", () => {
     expect(result.reason.length).toBeGreaterThan(0);
   });
 
+  test("requester cannot validate their own task even with a reviewer or owner role", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    const requesterAsReviewer: Principal = {
+      id: "merchant-1", kind: "reviewer", tenantId: "store-a", authenticatedByServer: true,
+    };
+    const requesterAsOwner: Principal = {
+      id: "merchant-1", kind: "owner", authenticatedByServer: true,
+    };
+
+    expect(flow.transition("task-1", "validate", requesterAsReviewer, "Self-review attempt.").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", requesterAsOwner, "Self-review attempt as owner.").ok).toBe(false);
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+    expect(flow.history("task-1", owner)).toHaveLength(0);
+  });
+
   test("reviewer scope is tenant-limited and validator cannot approve the same task", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
