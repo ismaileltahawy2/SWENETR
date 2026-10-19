@@ -144,6 +144,9 @@ export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string)
   if (!agent.allowedActions.includes(task.action)) {
     return { allowed: false, requiresApproval: HIGH_IMPACT_ACTIONS.has(task.action), reason: "Action is outside this agent's allow-list." };
   }
+  if (!(["low", "medium", "high", "critical"] as const).includes(task.risk)) {
+    return { allowed: false, requiresApproval: false, reason: "Task risk must be a recognized risk level." };
+  }
   // Agent tasks must always be bound to a real tenant. Unscoped global tasks
   // may be created by the verified owner for governance, but missing tenant
   // context must never become implicit authorization for an agent to act.
