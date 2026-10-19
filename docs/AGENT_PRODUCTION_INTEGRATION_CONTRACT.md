@@ -116,3 +116,9 @@ Treat this contract as a minimum security gate. Any proposal to relax an invaria
 - Pull request #5 remains open, draft, and unmerged. No production deployment was performed.
 - Workflow trigger broadened in commit c317dceb386720419adb580c96cd6e743807bb3d so documentation-only PR updates also invoke checks. A new run for that workflow change was not yet visible when checked; verify its completed status before treating the trigger change as validated.
 
+
+
+### Latest verification follow-up — 2026-10-19
+- The first CI attempt after strict timestamp validation failed: the new regular-expression helper was over-escaped, so valid ISO timestamps were rejected and 36 tests failed (29 passed). The failure was inspected from the Actions job log rather than treating the run as a pass.
+- Corrected the escaping in both audit and task-lifecycle validators. This is a code fix, not a relaxation of validation.
+- A fresh CI result for the corrected commit is still pending; do not mark the branch green until the workflow completes.
