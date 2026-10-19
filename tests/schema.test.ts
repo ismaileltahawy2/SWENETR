@@ -149,4 +149,42 @@ describe("ordered D1 commerce migrations", () => {
       insert.run("bad-role", "Bad Role", "bad@example.test", "hash", "salt", "admin"),
     ).toThrow();
   });
+
+  test("rejects insufficient-stock orders and enforces merchant order-state ownership", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-2", "Other Merchant", "merchant2@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("product-1", "merchant-1", "Test item", "General", 2500, 2);
+
+    // A failed conditional stock decrement must not create an order.
+    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+      .run(3, "product-1", 3);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1",
+    ).run("order-too-large", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 3, 2500, 7500, "EGP", null, "not_applicable");
+    expect(db.query("SELECT id FROM orders WHERE id='order-too-large'").get()).toBeNull();
+    expect(db.query<{ stock: number }, []>("SELECT stock FROM products WHERE id='product-1'").get()?.stock).toBe(2);
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'pending')",
+    ).run("order-1", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 1, 2500, 2500, "EGP");
+
+    // A different merchant cannot transition this order, and a pending order
+    // cannot skip directly to fulfilled.
+    const wrongOwner = db.query(
+      "UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'",
+    ).run("order-1", "merchant-2");
+    expect(wrongOwner.changes).toBe(0);
+    const skipState = db.query(
+      "UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'",
+    ).run("order-1", "merchant-1");
+    expect(skipState.changes).toBe(0);
+    expect(db.query<{ status: string }, []>("SELECT status FROM orders WHERE id='order-1'").get()?.status).toBe("pending");
+  });
+
 });
