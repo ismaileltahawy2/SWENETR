@@ -178,3 +178,36 @@ test("stale stock reads cannot create an order after the last unit is consumed",
     db.close();
   }
 });
+
+
+test("rate-limit counters increment per key and reset after the 15-minute window", () => {
+  const db = createDatabase();
+  try {
+    const increment = (key: string) => {
+      db.query("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END").run(key);
+      return (db.query("SELECT attempt_count FROM rate_limits WHERE rate_key=?").get(key) as {attempt_count:number}).attempt_count;
+    };
+
+    expect(increment("ip-a")).toBe(1);
+    expect(increment("ip-a")).toBe(2);
+    expect(increment("ip-b")).toBe(1);
+
+    db.query("UPDATE rate_limits SET window_started_at=datetime('now','-16 minutes') WHERE rate_key='ip-a'").run();
+    expect(increment("ip-a")).toBe(1);
+    expect(increment("ip-b")).toBe(1);
+  } finally {
+    db.close();
+  }
+});
+
+test("stale rate-limit counters can be purged without affecting active windows", () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES ('stale',4,datetime('now','-3 days')),('active',2,datetime('now'))").run();
+    db.query("DELETE FROM rate_limits WHERE window_started_at < datetime('now','-2 days')").run();
+
+    expect(db.query("SELECT rate_key FROM rate_limits ORDER BY rate_key").all()).toEqual([{rate_key:"active"}]);
+  } finally {
+    db.close();
+  }
+});
