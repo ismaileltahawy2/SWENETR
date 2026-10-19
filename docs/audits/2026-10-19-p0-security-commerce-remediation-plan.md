@@ -142,3 +142,13 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - Verified job steps: UI contract, SWENETR adaptation contract, TypeScript typecheck, automated tests, and production bundle build — all successful.
 - Run #139: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39328191083
 - This confirms the repository checks pass for the tested source revision only. It does not substitute for database-runtime concurrency/rollback tests, production smoke tests, or authenticated browser testing.
+
+
+## Public data minimization and SQLite runtime tests — 2026-10-19 21:39Z
+
+- Removed internal product owner IDs from the public product-list response and internal user IDs from the public merchant-search response. Updated the storefront type/key accordingly.
+- Added a source contract test that asserts those internal IDs stay absent from public result projections.
+- Added `tests/commerce-runtime.test.ts`, which applies repository migrations 0001–0004 to an in-memory SQLite database and exercises conditional inventory decrement/order/event insertion, zero-stock failure, cancellation stock restoration idempotency, and merchant-scoped order status updates.
+- Latest source CI run #149 on commit `43f213f681ae382606ddf577365c64f37604d968` completed successfully, including UI contract, adaptation contract, TypeScript, tests, and production build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39328920041
+- The new runtime test file was added afterward in commit `5c58281189b0d8e2baa6b8194854dcea827bed83`; it has not yet passed CI. The tests use SQLite in-memory, not Cloudflare D1 itself, and sequentially exercise stale-read conditional SQL rather than proving a truly parallel production race. Treat the new tests as pending until the exact-head run completes.
+- No production database, migrations, secrets, live deployment, or financial operations were changed. PR #9 remains draft and unmerged.
