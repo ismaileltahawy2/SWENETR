@@ -172,19 +172,6 @@ export class AuditLedger {
   #events: AuditEvent[] = [];
 
   append(event: AuditEvent, actor: Principal): void {
-    // Bind audit claims to the trusted caller instead of accepting client-supplied
-    // actor identity as evidence. Production must still derive this principal
-    // from verified server-side identity and persist events durably.
-    if (!actor.authenticatedByServer || !actor.id.trim()) {
-      throw new Error("Audit append requires a server-authenticated principal.");
-    }
-    if (event.actorId !== actor.id || event.actorKind !== actor.kind) {
-      throw new Error("Audit actor identity must match the authenticated principal.");
-    }
-    if (actor.kind !== "owner" &&
-      (!actor.tenantId?.trim() || event.tenantId !== actor.tenantId)) {
-      throw new Error("Audit event tenant scope must match the authenticated principal.");
-    }
     if (!event.eventId.trim() || !event.actorId.trim() || !event.action.trim() || !event.occurredAt.trim() || !event.reason.trim()) {
       throw new Error("Audit event ID, actor, action, timestamp, and reason are required.");
     }
@@ -199,6 +186,18 @@ export class AuditLedger {
     }
     if (event.tenantId !== undefined && !event.tenantId.trim()) {
       throw new Error("Audit tenant scope must be non-empty when provided.");
+    }
+    // Validate event shape before binding it to the caller so malformed or
+    // blank tenant fields fail with the precise validation error.
+    if (!actor.authenticatedByServer || !actor.id.trim()) {
+      throw new Error("Audit append requires a server-authenticated principal.");
+    }
+    if (event.actorId !== actor.id || event.actorKind !== actor.kind) {
+      throw new Error("Audit actor identity must match the authenticated principal.");
+    }
+    if (actor.kind !== "owner" &&
+      (!actor.tenantId?.trim() || event.tenantId !== actor.tenantId)) {
+      throw new Error("Audit event tenant scope must match the authenticated principal.");
     }
     if (event.action === "audit:modify") {
       throw new Error("Audit events are append-only; mutation is prohibited.");
