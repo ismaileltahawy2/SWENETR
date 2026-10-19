@@ -130,3 +130,15 @@ Owner-approved requirement: users may register directly without a referral link,
 - Enforce server-side authorization and response minimization. A referral rate must not be shown as fixed if the approved formula makes it variable.
 - Detailed requirements and acceptance tests: `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md`.
 - Documentation only; no runtime code, schema/migrations, production data, deployment, or payouts changed. Not yet implemented or production-verified.
+
+
+## 2026-10-19 — Owner-approved “فائض ميزانية” restricted surplus category
+
+- **Status:** Approved future-stage requirement; documentation only, not implemented or production-verified.
+- Purpose: record eligible commission-allocation rounding differences and other approved future surplus amounts for possible future development spending, such as servers and AI-agent/model subscriptions.
+- Intended future setup: separate bank account, subject to separate review and implementation; no current bank connection is claimed.
+- Application control: credit/additions only. No electronic withdrawal, transfer, disbursement, spending, or reallocation capability; actual disposition is reserved to the owner personally outside application controls.
+- Budget treatment: excluded from ordinary operating-budget available-to-spend totals, without waiving legally required accounting, audit, tax, or reconciliation records.
+- Each credit must retain source, amount/currency, timestamp, reason, and a reference where available; rounding residuals must not be silently reassigned.
+- See [the referral and commission architecture](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md) for detailed constraints and acceptance criteria.
+- No runtime code, bank integration, schema/migration, production data, deployment, or money movement changed.
