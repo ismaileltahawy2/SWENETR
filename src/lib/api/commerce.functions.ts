@@ -64,16 +64,21 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   const salt = randomSalt();
   const hash = await passwordHash(data.password, salt);
   const id = uuid();
-  await db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role).run();
   const token = uuid();
-  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id).run();
+  // Account creation and its initial session must succeed or fail together.
+  await db.batch([
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+  ]);
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const db = requireDb();
+  const ipRateKey = await digestKey("login-ip:" + requestIp());
+  if (await incrementRateLimit(db, ipRateKey) > 40) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const rateKey = await digestKey("login:" + requestIp() + ":" + data.email.toLowerCase());
-  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
   if (!row || (await passwordHash(data.password,row.password_salt)) !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
   await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(rateKey).run();
@@ -114,6 +119,11 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const db = requireDb();
+  // Guest checkout is public; throttle submissions per edge-provided IP key.
+  const orderRateKey = await digestKey("place-order:" + requestIp());
+  if (await incrementRateLimit(db, orderRateKey) > 10) {
+    return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح به مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
+  }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
