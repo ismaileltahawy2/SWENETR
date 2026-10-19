@@ -91,6 +91,13 @@ export const AGENT_REGISTRY: readonly AgentDefinition[] = [
   { id: "PAY-05", name: "Refund Assistant", tier: "payment", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
 ] as const;
 
+const VALID_PRINCIPAL_KINDS = new Set<PrincipalKind>(["owner", "admin", "merchant", "agent", "reviewer"]);
+
+/** Runtime guard for untyped inputs; does not authenticate the principal. */
+export function isValidPrincipalKind(kind: unknown): kind is PrincipalKind {
+  return typeof kind === "string" && VALID_PRINCIPAL_KINDS.has(kind as PrincipalKind);
+}
+
 const VALID_ACTIONS = new Set<Action>([
   "read:own_scope", "read:global_operations", "read:audit", "agent:propose",
   "store:configure", "catalog:write", "inventory:write", "order:transition",
@@ -127,11 +134,11 @@ export function canAssignAgentAction(agentId: string, action: Action): boolean {
  * interfaces; secrets must not be stored in the first place.
  */
 export function canMonitorAll(principal: Principal): boolean {
-  return principal.authenticatedByServer && Boolean(principal.id.trim()) && principal.kind === "owner";
+  return principal.authenticatedByServer && Boolean(principal.id.trim()) && isValidPrincipalKind(principal.kind) && principal.kind === "owner";
 }
 
 export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
-  if (!principal.authenticatedByServer || !principal.id.trim()) return false;
+  if (!principal.authenticatedByServer || !principal.id.trim() || !isValidPrincipalKind(principal.kind)) return false;
   if (canMonitorAll(principal)) return true;
   // This predicate answers access to a specific event: an unscoped event is
   // never implicitly visible to a tenant principal.
