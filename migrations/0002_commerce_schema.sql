@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS orders (
   delivery_address TEXT NOT NULL,
   quantity INTEGER NOT NULL CHECK (quantity > 0),
   unit_price_minor INTEGER NOT NULL CHECK (unit_price_minor >= 0),
-  total_minor INTEGER NOT NULL CHECK (total_minor >= 0),
+  total_minor INTEGER NOT NULL CHECK (total_minor >= 0 AND total_minor = quantity * unit_price_minor),
   currency TEXT NOT NULL DEFAULT 'EGP',
   status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'accepted', 'fulfilled', 'cancelled')),
   referral_code TEXT,
