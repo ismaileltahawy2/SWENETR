@@ -11,6 +11,22 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
+test("order placement conditionally decrements stock before inserting order and event", () => {
+  expect(api).toContain("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?");
+  expect(api).toContain("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT");
+  expect(api).toContain("WHERE changes()=1");
+  expect(api).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT");
+  expect(api).toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
+  expect(api).toContain('SELECT id FROM orders WHERE id=?');
+});
+
+test("merchant reads and product deletion are scoped to the authenticated merchant", () => {
+  expect(api).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(api).toContain("WHERE owner_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50");
+  expect(api).toContain("WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50");
+  expect(api).toContain('user.role !== "merchant"');
+});
+
 test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("datetime('now','-15 minutes')");
   expect(api).toContain("incrementRateLimit(db, rateKey) > 10");
