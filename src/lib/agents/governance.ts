@@ -1,0 +1,181 @@
+/**
+ * SWENETR Agent Governance Core — initial, provider-neutral policy kernel.
+ *
+ * This module is a testable policy foundation, NOT production authentication,
+ * persistent audit storage, a payment processor, or a substitute for backend
+ * tenant isolation. Production callers must derive Principal from verified
+ * server-side identity and enforce data scope at the service/database layer.
+ */
+
+export type PrincipalKind = "owner" | "admin" | "merchant" | "agent" | "reviewer";
+export type RiskLevel = "low" | "medium" | "high" | "critical";
+export type Action =
+  | "read:own_scope"
+  | "read:global_operations"
+  | "read:audit"
+  | "agent:propose"
+  | "store:configure"
+  | "catalog:write"
+  | "inventory:write"
+  | "order:transition"
+  | "finance:post_ledger"
+  | "payment:initiate"
+  | "payment:refund"
+  | "money:transfer"
+  | "access:grant"
+  | "audit:append"
+  | "audit:modify"
+  | "secrets:read";
+
+export interface Principal {
+  id: string;
+  kind: PrincipalKind;
+  /** Merchant/store scope for non-owner principals. */
+  tenantId?: string;
+  /** Owner identity must be assigned by trusted server-side auth, never a client field. */
+  authenticatedByServer: boolean;
+}
+
+export interface AgentDefinition {
+  id: string;
+  name: string;
+  tier: "control" | "assurance" | "merchant" | "finance" | "payment" | "support";
+  allowedActions: readonly Action[];
+  canApproveOwnWork: false;
+}
+
+export interface TaskRequest {
+  taskId: string;
+  requesterId: string;
+  agentId: string;
+  action: Action;
+  risk: RiskLevel;
+  tenantId?: string;
+  approvalId?: string;
+  reason: string;
+}
+
+export interface PolicyDecision {
+  allowed: boolean;
+  requiresApproval: boolean;
+  reason: string;
+}
+
+export interface AuditEvent {
+  readonly eventId: string;
+  readonly occurredAt: string;
+  readonly actorId: string;
+  readonly actorKind: PrincipalKind;
+  readonly action: string;
+  readonly targetId?: string;
+  readonly tenantId?: string;
+  readonly outcome: "allowed" | "denied" | "proposed" | "approved" | "rejected";
+  readonly reason: string;
+  /** Never place credentials, payment-card data, or raw secrets here. */
+}
+
+export const AGENT_REGISTRY: readonly AgentDefinition[] = [
+  { id: "ORCH-01", name: "Central Orchestrator", tier: "control", allowedActions: ["agent:propose", "read:own_scope"], canApproveOwnWork: false },
+  { id: "SEC-01", name: "Security & Access Policy", tier: "control", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
+  { id: "ASSURE-01", name: "Independent Assurance", tier: "assurance", allowedActions: ["read:own_scope", "read:audit", "agent:propose"], canApproveOwnWork: false },
+  { id: "OBS-01", name: "Operations Monitor", tier: "control", allowedActions: ["read:own_scope", "read:audit", "agent:propose"], canApproveOwnWork: false },
+  { id: "QA-01", name: "Quality & Test", tier: "assurance", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
+  { id: "MOS-01", name: "Merchant Workspace Setup", tier: "merchant", allowedActions: ["read:own_scope", "store:configure", "agent:propose"], canApproveOwnWork: false },
+  { id: "MOS-03", name: "Product Onboarding", tier: "merchant", allowedActions: ["read:own_scope", "catalog:write", "agent:propose"], canApproveOwnWork: false },
+  { id: "MOS-05", name: "Inventory Operations", tier: "merchant", allowedActions: ["read:own_scope", "inventory:write", "agent:propose"], canApproveOwnWork: false },
+  { id: "ACC-01", name: "Sales Ledger Assistant", tier: "finance", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
+  { id: "ACC-03", name: "SWENETR Commission Assistant", tier: "finance", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
+  { id: "ACC-10", name: "Independent Finance Review", tier: "assurance", allowedActions: ["read:own_scope", "read:audit", "agent:propose"], canApproveOwnWork: false },
+  { id: "PAY-02", name: "Checkout Coordinator", tier: "payment", allowedActions: ["read:own_scope", "payment:initiate", "agent:propose"], canApproveOwnWork: false },
+  { id: "PAY-04", name: "Payment Status Verifier", tier: "payment", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
+  { id: "PAY-05", name: "Refund Assistant", tier: "payment", allowedActions: ["read:own_scope", "agent:propose"], canApproveOwnWork: false },
+] as const;
+
+const HIGH_IMPACT_ACTIONS = new Set<Action>([
+  "store:configure", "catalog:write", "inventory:write", "order:transition",
+  "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer",
+  "access:grant",
+]);
+
+const NEVER_AGENT_EXECUTES = new Set<Action>([
+  "finance:post_ledger", "payment:refund", "money:transfer", "access:grant",
+  "audit:modify", "secrets:read", "read:global_operations",
+]);
+
+export function findAgent(agentId: string): AgentDefinition | undefined {
+  return AGENT_REGISTRY.find((agent) => agent.id === agentId);
+}
+
+/**
+ * Owner monitoring access is intentionally separate from action execution.
+ * Even the owner does not receive raw credentials/payment secrets from audit
+ * interfaces; secrets must not be stored in the first place.
+ */
+export function canMonitorAll(principal: Principal): boolean {
+  return principal.authenticatedByServer && principal.kind === "owner";
+}
+
+export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
+  if (!principal.authenticatedByServer) return false;
+  if (canMonitorAll(principal)) return true;
+  if (principal.kind === "reviewer" || principal.kind === "admin") return true;
+  return Boolean(principal.tenantId && eventTenantId && principal.tenantId === eventTenantId);
+}
+
+export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string): PolicyDecision {
+  const agent = findAgent(task.agentId);
+  if (!agent) return { allowed: false, requiresApproval: false, reason: "Unknown agent ID." };
+  if (!agent.allowedActions.includes(task.action)) {
+    return { allowed: false, requiresApproval: false, reason: "Action is outside this agent's allow-list." };
+  }
+  if (NEVER_AGENT_EXECUTES.has(task.action)) {
+    return {
+      allowed: false,
+      requiresApproval: HIGH_IMPACT_ACTIONS.has(task.action),
+      reason: "This action must be performed by a deterministic backend service or authorized human workflow, not directly by an AI agent.",
+    };
+  }
+  if (task.tenantId && tenantIdForAgent && task.tenantId !== tenantIdForAgent) {
+    return { allowed: false, requiresApproval: false, reason: "Cross-tenant access is denied." };
+  }
+  if (HIGH_IMPACT_ACTIONS.has(task.action) || task.risk === "high" || task.risk === "critical") {
+    return {
+      allowed: false,
+      requiresApproval: true,
+      reason: "High-impact work must be proposed, validated, and approved through the authorized application workflow.",
+    };
+  }
+  return { allowed: true, requiresApproval: false, reason: "Allowed by the agent role allow-list." };
+}
+
+/**
+ * Minimal append-only interface. Production must implement this using durable
+ * server-side storage, restricted write credentials, tamper evidence, retention,
+ * and independent backups. Do not use an in-memory instance as production audit.
+ */
+export class AuditLedger {
+  #events: AuditEvent[] = [];
+
+  append(event: AuditEvent): void {
+    if (event.action === "audit:modify") {
+      throw new Error("Audit events are append-only; mutation is prohibited.");
+    }
+    if (/password|secret|token|card_number|cvv/i.test(event.reason)) {
+      throw new Error("Potential secret in audit reason; redact before recording.");
+    }
+    if (this.#events.some((item) => item.eventId === event.eventId)) {
+      throw new Error("Duplicate audit event ID.");
+    }
+    this.#events.push(Object.freeze({ ...event }));
+  }
+
+  read(principal: Principal, tenantId?: string): readonly AuditEvent[] {
+    if (!canReadAudit(principal, tenantId)) {
+      throw new Error("Audit read is not authorized.");
+    }
+    if (canMonitorAll(principal) || principal.kind === "reviewer" || principal.kind === "admin") {
+      return this.#events.slice();
+    }
+    return this.#events.filter((event) => event.tenantId === principal.tenantId);
+  }
+}
