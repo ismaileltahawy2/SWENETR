@@ -42,7 +42,7 @@ export function createOwnerMonitoringSnapshot(
   generatedAt = new Date().toISOString(),
   recentLimit = 50,
 ): MonitoringSnapshot {
-  if (principal.kind !== "owner" || !principal.authenticatedByServer) {
+  if (principal.kind !== "owner" || !principal.authenticatedByServer || !principal.id.trim()) {
     throw new Error("Global monitoring requires a server-authenticated owner.");
   }
   if (!Number.isInteger(recentLimit) || recentLimit < 1 || recentLimit > 200) {
