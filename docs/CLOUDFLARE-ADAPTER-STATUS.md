@@ -32,3 +32,12 @@ Keep a separate, opt-in Cloudflare Workers build path available for verification
 
 ## Current conclusion
 The adapter and existing production build both pass CI, and the local workerd preview served the listed public pages correctly. This is not evidence that the Higgsfield `401 Unauthorized` has been fixed, nor is it proof of complete commerce functionality on Cloudflare. The PR remains draft and unmerged; deployment is not approved yet.
+
+
+## Pre-deployment audit — additional blockers found (2026-10-19)
+Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
+
+- **D1 schema blocker:** `app.manifest.json` opts into D1, but `migrations/0001_init.sql` is currently comments only. The commerce server functions query/write `users`, `sessions`, `rate_limits`, `products`, `orders`, `order_events`, and `public_messages`. A clean test D1 would not support these flows until a reviewed migration creates the required schema.
+- **Stale adaptation-check concern:** `check:adapted` points to `scripts/check-adaptation.mjs`, but CI does not run it. Its checks expect a `LandingPage` in `src/routes/index.tsx`, while the current route exports the commerce home page directly. Reconcile or retire this script before adding it to CI.
+- The successful CI run validates builds and current automated checks only. It does not prove D1-backed authentication, product/order flows, inventory restoration, or actual public Cloudflare staging behavior.
+- These findings were recorded without changing the application code, provisioning infrastructure, or touching production data. Deployment remains blocked until the issue's gates are addressed and tested.
