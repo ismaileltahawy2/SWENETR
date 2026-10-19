@@ -80,7 +80,7 @@ export class TaskLifecycle {
   #history: TaskTransitionRecord[] = [];
 
   create(request: TaskRequest, actor: Principal, at = new Date().toISOString()): GovernedTask {
-    if (!actor.authenticatedByServer) throw new Error("Task creation requires a server-authenticated principal.");
+    if (!actor.authenticatedByServer || !actor.id.trim()) throw new Error("Task creation requires a server-authenticated principal with a non-empty ID.");
     if (!request.taskId.trim() || !request.agentId.trim() || !request.requesterId.trim()) {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
@@ -126,10 +126,10 @@ export class TaskLifecycle {
   }
 
   get(taskId: string, actor: Principal): GovernedTask | undefined {
-    if (!actor.authenticatedByServer) throw new Error("Task read is not authorized.");
+    if (!actor.authenticatedByServer || !actor.id.trim()) throw new Error("Task read is not authorized.");
     const task = this.#tasks.get(taskId);
     if (!task) return undefined;
-    const owner = actor.kind === "owner";
+    const owner = actor.kind === "owner" && Boolean(actor.id.trim());
     const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
       (actor.kind === "agent" && actor.id === task.request.agentId));
@@ -138,10 +138,10 @@ export class TaskLifecycle {
   }
 
   history(taskId: string, actor: Principal): readonly TaskTransitionRecord[] {
-    if (!actor.authenticatedByServer) throw new Error("Task history read is not authorized.");
+    if (!actor.authenticatedByServer || !actor.id.trim()) throw new Error("Task history read is not authorized.");
     const task = this.#tasks.get(taskId);
     if (!task) throw new Error("Unknown task.");
-    const owner = actor.kind === "owner" && actor.authenticatedByServer;
+    const owner = actor.kind === "owner" && actor.authenticatedByServer && Boolean(actor.id.trim());
     // Reject empty/whitespace tenant IDs consistently with get() and transition().
     const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
