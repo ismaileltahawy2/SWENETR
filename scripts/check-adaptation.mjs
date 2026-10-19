@@ -50,6 +50,21 @@ const commerce = readFileSync(join(root, "src/lib/api/commerce.functions.ts"), "
 for (const marker of ["submitPublicMessage", "incrementRateLimit", "deleteMerchantProduct", "placeOrder"]) {
   if (!commerce.includes(marker)) failures.push(`Commerce server functions are missing expected control: ${marker}`);
 }
+if (!commerce.includes("Account creation and its initial session must succeed or fail together") || !commerce.includes("await db.batch([")) {
+  failures.push("Account creation and initial session must be committed atomically");
+}
+if (!commerce.includes('digestKey("login-ip:" + requestIp())') || !commerce.includes("incrementRateLimit(db, ipRateKey) > 40")) {
+  failures.push("Login must enforce the IP-wide rate limit");
+}
+if (!commerce.includes('digestKey("login:" + requestIp() + ":" + data.email.toLowerCase())') || !commerce.includes("incrementRateLimit(db, rateKey) > 10")) {
+  failures.push("Login must enforce the per-IP/per-email rate limit");
+}
+if (!commerce.includes("Successful authentication clears both this email-specific counter and the IP-wide counter.") || !commerce.includes("bind(ipRateKey)")) {
+  failures.push("Successful login must clear both login rate-limit counters");
+}
+if (!commerce.includes('digestKey("place-order:" + requestIp())') || !commerce.includes("incrementRateLimit(db, orderRateKey) > 10")) {
+  failures.push("Public order creation must enforce its IP rate limit");
+}
 
 const metaPath = join(root, "src/app-meta.json");
 if (!existsSync(metaPath)) {
