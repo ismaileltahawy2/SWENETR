@@ -239,7 +239,7 @@ export class AuditLedger {
   }
 
   read(principal: Principal, tenantId?: string): readonly AuditEvent[] {
-    if (!principal.authenticatedByServer || !principal.id.trim()) {
+    if (!principal.authenticatedByServer || !principal.id.trim() || !isValidPrincipalKind(principal.kind)) {
       throw new Error("Audit read is not authorized.");
     }
     if (canMonitorAll(principal)) return this.#events.slice();
