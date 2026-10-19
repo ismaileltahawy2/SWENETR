@@ -106,6 +106,14 @@ export function findAgent(agentId: string): AgentDefinition | undefined {
   return AGENT_REGISTRY.find((agent) => agent.id === agentId);
 }
 
+/** True only when a registered agent is allow-listed for the action and the action
+ * is not categorically reserved for a trusted backend or authorized human.
+ */
+export function canAssignAgentAction(agentId: string, action: Action): boolean {
+  const agent = findAgent(agentId);
+  return Boolean(agent && agent.allowedActions.includes(action) && !NEVER_AGENT_EXECUTES.has(action));
+}
+
 /**
  * Owner monitoring access is intentionally separate from action execution.
  * Even the owner does not receive raw credentials/payment secrets from audit
