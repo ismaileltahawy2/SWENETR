@@ -11,3 +11,13 @@ The GitHub repository has been initialized and access verified. The full applica
 ## Safety
 
 Do not commit production database exports, customer data, environment secrets, access tokens, or private keys.
+
+
+## Current engineering status — 19 October 2026
+
+- Agent governance reference implementation is being hardened on the feature branch; changes are not merged or deployed.
+- Automated pull-request checks run the complete Bun test suite and TypeScript typecheck. Latest confirmed run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39195773963 — both checks passed.
+- Latest regression coverage includes tenant-bound access, role and reviewer separation, sensitive-reason screening, and stale task-version rejection.
+- The autonomous work rule is to fix reproducible failures on the feature branch, add regression coverage where practical, update the security contract/project records, and rerun checks without pausing for routine approval.
+- Safety boundary: no production deployment, hosting migration, production-data changes, or deletion of the Higgsfield copy without explicit authorization and verified acceptance evidence.
+- This repository is still not the complete deployed commerce application. Passing CI does not mean the public site login or production behavior has been fixed; see docs/AGENT_PRODUCTION_INTEGRATION_CONTRACT.md.
