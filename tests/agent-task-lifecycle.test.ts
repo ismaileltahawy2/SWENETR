@@ -62,9 +62,29 @@ describe("SWENETR governed task lifecycle", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ tenantId: "store-b" }), merchant))
       .toThrow("within its own tenant scope");
+    const tenantAdmin: Principal = {
+      id: "admin-a", kind: "admin", tenantId: "store-a", authenticatedByServer: true,
+    };
+    expect(() => flow.create(request({ tenantId: "store-b" }), tenantAdmin))
+      .toThrow("within its own tenant scope");
+    expect(flow.create(request({ tenantId: "store-a" }), tenantAdmin).request.tenantId).toBe("store-a");
     expect(flow.get("task-1", owner)).toBeUndefined();
     // The verified owner may create cross-tenant operational tasks.
-    expect(flow.create(request({ tenantId: "store-b" }), owner).request.tenantId).toBe("store-b");
+    expect(flow.create(request({ taskId: "owner-cross-tenant", tenantId: "store-b" }), owner).request.tenantId).toBe("store-b");
+  });
+
+  test("administrator task transitions and approvals stay within the administrator tenant", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    const foreignAdmin: Principal = {
+      id: "admin-b", kind: "admin", tenantId: "store-b", authenticatedByServer: true,
+    };
+    expect(flow.transition("task-1", "validate", foreignAdmin, "Cross-tenant validation.").ok).toBe(false);
+    expect(flow.transition("task-1", "request_approval", merchant, "Approval needed.").ok).toBe(false);
+    // Same-tenant administrator can participate in a valid approval workflow.
+    expect(flow.transition("task-1", "validate", reviewer, "Independent checks passed.").ok).toBe(true);
+    expect(flow.transition("task-1", "request_approval", merchant, "Approval needed.").ok).toBe(true);
+    expect(flow.transition("task-1", "approve", foreignAdmin, "Cross-tenant approval.").ok).toBe(false);
   });
 
   test("unrelated same-tenant agent cannot reject another task", () => {
