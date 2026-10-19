@@ -125,3 +125,12 @@ A role is **defined** when this document specifies its scope. It is **implemente
 - Do not claim all 37 roles are implemented or live.
 - The current repository README says full application source migration from Higgsfield is incomplete; map real services and schema before connecting agents to production data.
 - This file is an architecture proposal and does not authorize deployment, database mutation, or public-gallery publication.
+
+
+## Detailed domain specifications
+
+The following domain specification expands the merchant, accounting, and payment/financial transaction responsibilities into implementation-level roles, boundaries, workflows, and acceptance tests:
+
+- [Merchant OS, Accounting, Payments & Financial Transactions Agents](./MERCHANT_OS_ACCOUNTING_PAYMENTS_AGENTS.md)
+
+These detailed roles refine the 37-role coverage matrix; do not add the counts mechanically as if every role must become a separate AI model or deployed service. Reconcile role IDs and ownership in the implementation registry as code is introduced.
