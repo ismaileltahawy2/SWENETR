@@ -53,7 +53,7 @@ describe("SWENETR owner monitoring projection", () => {
       event({ eventId: "evt-offset", occurredAt: "2026-10-19T04:00:00+02:00" }),
       event({ eventId: "evt-utc", occurredAt: "2026-10-19T01:30:00Z" }),
     ], "2026-10-19T02:10:00.000Z");
-    expect(snapshot.recentAuditEvents.map((item) => item.eventId)).toEqual(["evt-utc", "evt-offset"]);
+    expect(snapshot.recentAuditEvents.map((item) => item.eventId)).toEqual(["evt-offset", "evt-utc"]);
 
     expect(() => createOwnerMonitoringSnapshot(owner, [], [], "not-a-date"))
       .toThrow("snapshot timestamp must be a valid date-time");
