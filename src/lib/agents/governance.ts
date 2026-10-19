@@ -172,6 +172,15 @@ export class AuditLedger {
     if (!event.eventId.trim() || !event.actorId.trim() || !event.action.trim() || !event.occurredAt.trim() || !event.reason.trim()) {
       throw new Error("Audit event ID, actor, action, timestamp, and reason are required.");
     }
+    if (!Number.isFinite(Date.parse(event.occurredAt))) {
+      throw new Error("Audit timestamp must be a valid date-time.");
+    }
+    if (!(["owner", "admin", "merchant", "agent", "reviewer"] as const).includes(event.actorKind)) {
+      throw new Error("Audit actor kind is invalid.");
+    }
+    if (!(["allowed", "denied", "proposed", "approved", "rejected"] as const).includes(event.outcome)) {
+      throw new Error("Audit outcome is invalid.");
+    }
     if (event.tenantId !== undefined && !event.tenantId.trim()) {
       throw new Error("Audit tenant scope must be non-empty when provided.");
     }
