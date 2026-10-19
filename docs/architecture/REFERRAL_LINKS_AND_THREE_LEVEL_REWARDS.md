@@ -19,7 +19,9 @@
 - Each account may share its own link; an eligible referred account may later receive its own link, enabling a maximum three-level referral chain for sales rewards.
 - Do not permit self-referrals, circular attribution, retroactive link hijacking, or changing a locked attribution after a qualifying transaction without an audited support process.
 
-## 2. Recommended reward model (proposal, not yet an approved financial commitment)
+## 2. Historical allocation proposal — superseded by the fixed-cap rule in section 9
+
+The 0.25% / 0.125% / 0.0625% schedule below is retained only as historical context. It is **superseded and must not be implemented as the active rate card**. The owner-approved rule is a fixed 1% total transaction fee split into 0.5% for SWENETR and a maximum combined 0.5% referral pool; see section 9.
 
 SWENETR's current commercial baseline is a 1% platform fee on qualifying gross sales processed through the SWENETR-provided merchant system. To protect merchants and preserve platform sustainability, referral rewards should be funded **from within that existing 1% SWENETR fee**, not added on top of the merchant's agreed fee.
 
