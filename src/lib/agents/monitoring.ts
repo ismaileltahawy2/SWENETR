@@ -38,7 +38,7 @@ const OPEN_STATUSES = new Set<TaskStatus>(["proposed", "validated", "awaiting_ap
 // Require an explicit ISO-8601 date-time and timezone; Date.parse alone also
 // accepts ambiguous date-only strings and normalizes some impossible dates.
 function isValidDateTime(value: string): boolean {
-  const match = /^(\\d{4})-(\\d{2})-(\\d{2})T([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)(?:\\.\\d{1,3})?(?:Z|[+-](?:0\\d|1\\d|2[0-3]):[0-5]\\d)$/i.exec(value);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d):([0-5]\d)(?:\.\d{1,3})?(?:Z|[+-](?:0\d|1\d|2[0-3]):[0-5]\d)$/i.exec(value);
   if (!match || !Number.isFinite(Date.parse(value))) return false;
   const year = Number(match[1]);
   const month = Number(match[2]);
