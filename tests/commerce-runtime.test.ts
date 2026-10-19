@@ -37,8 +37,11 @@ function cancel(id: string, merchantId: string) {
 beforeEach(() => {
   db = new Database(":memory:");
   for (const file of migrationFiles) {
-    const sql = readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8");
-    if (sql.trim()) db.exec(sql);
+    // SQLite's exec rejects comment-only migrations as empty statements.
+    const sql = readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8")
+      .replace(/^\\s*--.*$/gm, "")
+      .trim();
+    if (sql) db.exec(sql);
   }
 });
 afterEach(() => db.close());
