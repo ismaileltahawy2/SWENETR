@@ -208,3 +208,10 @@ Official starting point for Egyptian regulatory review: the Central Bank of Egyp
 - Run #175 completed successfully for code/test commit `bd332b89e9b0d485e659ccf342db4f9eadee398d`; all five verification steps passed, including the new checkout-owner source-contract test. https://github.com/ismaileltahawy2/SWENETR/actions/runs/39333327515
 - Run #176 also completed successfully on the then-current branch head `7e585209cbb43320e2bf370bca09804849a1d290`, including the audit-document update. https://github.com/ismaileltahawy2/SWENETR/actions/runs/39333359500
 - The order-owner guard is verified by source-level CI, not by live D1 or production checkout. Remaining release blockers listed above still apply.
+
+
+### Follow-up verification — 2026-10-19 22:18Z
+
+- CI runs #178 (push) and #179 (pull request) passed on commit `7c48cb1a7496614646f5ae63e524825a4a00e4e7`: UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build. PR run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39333771274
+- Extended the isolated SQLite SQL-semantics harness with checks for ownerless demo-product checkout and invalid/repeated order state transitions. These are additional test-helper checks only; the harness still does not execute the production handler or exercise concurrent requests/D1.
+- No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
