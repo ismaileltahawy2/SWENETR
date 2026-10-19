@@ -6,6 +6,9 @@
 
 ## 1. Superseding commission policy
 
+**Arithmetic clarification:** On EGP 1,000, 0.60% is EGP 6.00 (600 piastres), and 0.40% is EGP 4.00 (400 piastres). The illustrative 60-piastre / 40-piastre split in the request would total EGP 1.00 and corresponds to 0.06% / 0.04%, not 0.60% / 0.40%. The documented rate percentages and EGP 6 / EGP 4 values are used as the internally consistent interpretation; confirm this before any payout implementation.
+
+
 This policy supersedes all earlier percentage splits and level schedules wherever they conflict.
 
 For each qualifying transaction, using the qualifying transaction value still to be contractually defined:
