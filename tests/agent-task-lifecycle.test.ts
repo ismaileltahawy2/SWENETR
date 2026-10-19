@@ -42,6 +42,15 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.history("task-1", owner)).toHaveLength(4);
   });
 
+  test("non-privileged callers cannot create tasks for another tenant", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request({ tenantId: "store-b" }), merchant))
+      .toThrow("within its own tenant scope");
+    expect(flow.get("task-1")).toBeUndefined();
+    // The verified owner may create cross-tenant operational tasks.
+    expect(flow.create(request({ tenantId: "store-b" }), owner).request.tenantId).toBe("store-b");
+  });
+
   test("unrelated same-tenant agent cannot reject another task", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
