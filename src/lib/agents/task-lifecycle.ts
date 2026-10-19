@@ -108,8 +108,16 @@ export class TaskLifecycle {
     return task;
   }
 
-  get(taskId: string): GovernedTask | undefined {
-    return this.#tasks.get(taskId);
+  get(taskId: string, actor: Principal): GovernedTask | undefined {
+    if (!actor.authenticatedByServer) throw new Error("Task read is not authorized.");
+    const task = this.#tasks.get(taskId);
+    if (!task) return undefined;
+    const owner = actor.kind === "owner";
+    const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
+    const involved = actor.id === task.request.requesterId ||
+      (actor.kind === "agent" && actor.id === task.request.agentId);
+    if (!owner && !scoped && !involved) throw new Error("Task read is not authorized.");
+    return task;
   }
 
   history(taskId: string, actor: Principal): readonly TaskTransitionRecord[] {
