@@ -32,6 +32,13 @@ describe("SWENETR agent governance policy", () => {
     expect(canReadAudit(merchant, "store-b")).toBe(false);
   });
 
+  test("audit event authorization denies missing tenant scope for non-owners", () => {
+    expect(canReadAudit(merchant, "store-a")).toBe(true);
+    expect(canReadAudit(merchant, "store-b")).toBe(false);
+    expect(canReadAudit(merchant)).toBe(false);
+    expect(canReadAudit(forgedOwner, "store-a")).toBe(false);
+  });
+
   test("unknown agents and actions outside allow-list are denied", () => {
     expect(authorizeAgentTask({
       taskId: "t1", requesterId: "x", agentId: "NOPE", action: "agent:propose",
@@ -108,6 +115,14 @@ describe("SWENETR agent governance policy", () => {
     audit.append(event({ eventId: "evt-2", tenantId: "store-b" }));
     expect(audit.read(merchant)).toHaveLength(1);
     expect(audit.read(merchant)[0]?.tenantId).toBe("store-a");
+  });
+
+  test("unscoped audit events are never returned to tenant principals", () => {
+    const audit = new AuditLedger();
+    audit.append(event({ eventId: "evt-global", tenantId: undefined }));
+    audit.append(event({ eventId: "evt-store-a", tenantId: "store-a" }));
+    expect(audit.read(merchant).map((item) => item.eventId)).toEqual(["evt-store-a"]);
+    expect(() => audit.read(merchant, "store-b")).toThrow("Audit read is not authorized.");
   });
 
   test("reviewer and admin audit access remains tenant-scoped, unlike verified owner", () => {
