@@ -4,7 +4,7 @@
  * In-memory reference implementation only. Production must serialize transitions
  * in a trusted backend transaction and persist immutable history durably.
  */
-import { findAgent, type Principal, type TaskRequest } from "./governance";
+import { canAssignAgentAction, findAgent, type Principal, type TaskRequest } from "./governance";
 
 export type TaskStatus =
   | "proposed"
@@ -85,6 +85,12 @@ export class TaskLifecycle {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
     if (!findAgent(request.agentId)) throw new Error("Task must be assigned to a registered SWENETR agent.");
+    if (!canAssignAgentAction(request.agentId, request.action)) {
+      throw new Error("Task action is outside the assigned agent allow-list or is reserved for a trusted backend/human workflow.");
+    }
+    if (!["low", "medium", "high", "critical"].includes(request.risk)) {
+      throw new Error("Task risk must be a recognized risk level.");
+    }
     const sameTenant = Boolean(actor.tenantId?.trim() && request.tenantId?.trim() && actor.tenantId === request.tenantId);
     const isVerifiedOwner = actor.kind === "owner";
     const isSameTenantAdmin = actor.kind === "admin" && sameTenant;
