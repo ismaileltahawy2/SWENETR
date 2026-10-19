@@ -40,6 +40,13 @@ test("merchant-only operations enforce role checks and ownership on the server",
   expect(section("getMerchantDashboard", "updateOrderStatus")).toContain("WHERE orders.merchant_id=?");
 });
 
+test("public product and merchant search responses omit internal account identifiers", () => {
+  expect(section("listProducts", "createProduct")).not.toContain("SELECT id,owner_id");
+  expect(section("listProducts", "createProduct")).toContain("SELECT id,title,description,category,price_minor,currency,stock,status,created_at");
+  expect(section("listPublicMerchants", "placeOrder")).not.toContain("SELECT users.id");
+  expect(section("listPublicMerchants", "placeOrder")).toContain("SELECT users.full_name, COUNT(products.id) AS product_count");
+});
+
 test("session lookup checks expiry and cookies use protective attributes", () => {
   expect(api).toContain("sessions.expires_at > datetime('now')");
   expect(api).toContain("HttpOnly; Secure; SameSite=Lax; Max-Age=");
