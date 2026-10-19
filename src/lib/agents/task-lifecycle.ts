@@ -73,6 +73,11 @@ const NEXT_STATUS: Record<TaskStatus, Partial<Record<TaskTransition, TaskStatus>
 };
 
 const APPROVAL_ROLES = new Set<Principal["kind"]>(["owner", "admin", "reviewer"]);
+const VALID_PRINCIPAL_KINDS = new Set<Principal["kind"]>(["owner", "admin", "merchant", "agent", "reviewer"]);
+
+function hasValidPrincipalKind(actor: Principal): boolean {
+  return VALID_PRINCIPAL_KINDS.has(actor.kind);
+}
 const HIGH_IMPACT_ACTIONS = new Set<TaskRequest["action"]>([
   "store:configure", "catalog:write", "inventory:write", "order:transition",
   "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer", "access:grant",
@@ -93,7 +98,7 @@ export class TaskLifecycle {
   #history: TaskTransitionRecord[] = [];
 
   create(request: TaskRequest, actor: Principal, at = new Date().toISOString()): GovernedTask {
-    if (!actor.authenticatedByServer || !actor.id.trim()) throw new Error("Task creation requires a server-authenticated principal with a non-empty ID.");
+    if (!actor.authenticatedByServer || !actor.id.trim() || !hasValidPrincipalKind(actor)) throw new Error("Task creation requires a server-authenticated principal with a valid role and non-empty ID.");
     if (!request.taskId.trim() || !request.agentId.trim() || !request.requesterId.trim()) {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
@@ -142,7 +147,7 @@ export class TaskLifecycle {
   }
 
   get(taskId: string, actor: Principal): GovernedTask | undefined {
-    if (!actor.authenticatedByServer || !actor.id.trim()) throw new Error("Task read is not authorized.");
+    if (!actor.authenticatedByServer || !actor.id.trim() || !hasValidPrincipalKind(actor)) throw new Error("Task read is not authorized.");
     const task = this.#tasks.get(taskId);
     if (!task) return undefined;
     const owner = actor.kind === "owner" && Boolean(actor.id.trim());
@@ -154,7 +159,7 @@ export class TaskLifecycle {
   }
 
   history(taskId: string, actor: Principal): readonly TaskTransitionRecord[] {
-    if (!actor.authenticatedByServer || !actor.id.trim()) throw new Error("Task history read is not authorized.");
+    if (!actor.authenticatedByServer || !actor.id.trim() || !hasValidPrincipalKind(actor)) throw new Error("Task history read is not authorized.");
     const task = this.#tasks.get(taskId);
     if (!task) throw new Error("Unknown task.");
     const owner = actor.kind === "owner" && actor.authenticatedByServer && Boolean(actor.id.trim());
@@ -177,7 +182,7 @@ export class TaskLifecycle {
   ): TransitionResult {
     const current = this.#tasks.get(taskId);
     if (!current) return { ok: false, reason: "Unknown task." };
-    if (!actor.authenticatedByServer) return { ok: false, reason: "Transition requires a server-authenticated principal." };
+    if (!actor.authenticatedByServer || !hasValidPrincipalKind(actor)) return { ok: false, reason: "Transition requires a server-authenticated principal with a valid role." };
     if (!actor.id.trim() || !transitionId.trim() || !at.trim()) {
       return { ok: false, reason: "Transition actor ID, transition ID, and timestamp are required." };
     }
