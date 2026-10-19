@@ -1,0 +1,76 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+
+const schema = readFileSync(new URL("../migrations/0002_commerce_schema.sql", import.meta.url), "utf8");
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec(schema);
+  return db;
+}
+
+test("commerce migration creates every table used by server functions", () => {
+  const db = createDatabase();
+  try {
+    const rows = db
+      .query("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")
+      .all() as Array<{ name: string }>;
+    const tables = new Set(rows.map((row) => row.name));
+    for (const name of [
+      "users",
+      "sessions",
+      "rate_limits",
+      "products",
+      "orders",
+      "order_events",
+      "public_messages",
+    ]) {
+      expect(tables.has(name)).toBe(true);
+    }
+  } finally {
+    db.close();
+  }
+});
+
+test("account roles and case-insensitive email uniqueness are enforced", () => {
+  const db = createDatabase();
+  try {
+    const insertUser = db.query(
+      "INSERT INTO users (id, full_name, email, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?, ?)",
+    );
+    insertUser.run("u1", "Merchant One", "merchant@example.com", "hash", "salt", "merchant");
+    expect(() =>
+      insertUser.run("u2", "Merchant Duplicate", "MERCHANT@example.com", "hash", "salt", "merchant"),
+    ).toThrow();
+    expect(() =>
+      insertUser.run("u3", "Invalid Role", "invalid@example.com", "hash", "salt", "admin"),
+    ).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("product stock and order quantity constraints reject invalid values", () => {
+  const db = createDatabase();
+  try {
+    db.query(
+      "INSERT INTO users (id, full_name, email, password_hash, password_salt, role) VALUES (?, ?, ?, ?, ?, ?)",
+    ).run("merchant1", "Merchant", "merchant@example.com", "hash", "salt", "merchant");
+    const insertProduct = db.query(
+      "INSERT INTO products (id, owner_id, title, description, category, price_minor, currency, stock, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    );
+    expect(() =>
+      insertProduct.run("p-bad", "merchant1", "Bad stock", "", "Other", 100, "EGP", -1, "active"),
+    ).toThrow();
+    insertProduct.run("p1", "merchant1", "Valid product", "", "Other", 100, "EGP", 5, "active");
+    expect(() =>
+      db.query(
+        "INSERT INTO orders (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, commission_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      ).run("o-bad", "p1", "merchant1", "Customer", "01000000000", "Example address", 0, 100, 0, "EGP", "pending", "not_applicable"),
+    ).toThrow();
+  } finally {
+    db.close();
+  }
+});
