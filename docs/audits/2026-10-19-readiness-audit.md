@@ -131,3 +131,10 @@ The earlier sections document the sequence of findings and fixes at the time the
 Review of the guest checkout path identified that `placeOrder` is a public write endpoint and did not previously apply the existing IP-derived rate-limit helper. The endpoint now limits order submissions to 10 per 15-minute window per IP-derived key and returns a user-facing retry message after the threshold. Code commit: `62419133e8a9690b1d7480d6c23d01fc7ab40284`.
 
 GitHub Actions run [#110](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39307414433) passed the UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build on that code commit. The rate limit reduces simple automated spam but does not replace CAPTCHA/risk controls, idempotency keys, or real D1 concurrency tests. This change has not been deployed to production; no live order or production database was modified.
+
+
+## Rate-limit regression coverage — 2026-10-19
+
+Added automated schema-level regression tests for the rate-limit SQL used by the authentication and public-write helpers: per-key counter increments, independent keys, reset after a 15-minute window, and purging counters older than two days. Commit: `cff6d790bbec8d983fd21f72d5d93e48462bf014`.
+
+These tests validate the SQLite SQL behavior but do not substitute for an end-to-end HTTP abuse test or a D1 integration test. Run a fresh CI verification on the updated PR head before relying on this change.
