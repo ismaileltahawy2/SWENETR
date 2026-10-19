@@ -184,3 +184,12 @@ The project owner requested that the following policy be considered for future d
 Official starting point for Egyptian regulatory review: the Central Bank of Egypt's banking laws page lists Law No. 194 of 2020 and related banking regulations (https://www.cbe.org.eg/ar/laws-regulations/laws/banking-laws). This reference is not a legal conclusion that the proposed forfeiture is permitted.
 
 - Status: requirements captured for planning only; no lifecycle job, account freeze, funds transfer, fee, heir-claim workflow, or surplus-ledger behavior was implemented.
+
+
+## Verification update — 2026-10-19 22:04Z
+
+- GitHub Actions run #164 completed successfully on the then-current branch head after adding a source-contract test for the minimum product price: UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build all passed. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39332133952
+- The create-product validator now requires `price >= 0.01 EGP` before conversion to integer minor units, preventing a positive sub-piastre input from rounding to a zero-price product. A source-contract test checks the minimum and conversion path.
+- Scope warning: source-contract tests assert source patterns; `tests/commerce-runtime.test.ts` independently reproduces SQL logic in in-memory SQLite. Neither test suite directly invokes deployed D1-backed handlers, proves D1's production transactional behavior, nor creates genuinely concurrent requests. Keep production race-safety unverified until isolated integration tests exercise the actual handler/query path and D1-compatible semantics.
+- Remaining release gate: rate limits for registration, public orders, and public messages rely on a trusted `cf-connecting-ip` header. If the production provider does not supply a trusted value, these public endpoints currently have no IP-wide limit. Verify provider behavior and add provider-specific abuse controls before release.
+- No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
