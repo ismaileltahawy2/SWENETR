@@ -1,0 +1,97 @@
+# SWENETR — Cloudflare Adapter Verification
+
+**Date:** 2026-10-19  
+**Branch:** `hosting/cloudflare-adapter-test`  
+**Pull request:** https://github.com/ismaileltahawy2/SWENETR/pull/2
+
+## Purpose
+Keep a separate, opt-in Cloudflare Workers build path available for verification without changing the default Higgsfield build or the current live site.
+
+## Changes on this branch
+- `vite.config.ts` loads `@cloudflare/vite-plugin` only when `SWENETR_CLOUDFLARE=1` and avoids the SSR `external: ["cloudflare:workers"]` conflict in that mode. The default path keeps its original behavior.
+- `wrangler.cloudflare.jsonc` provides a separate Worker name, `nodejs_compat`, asset routing, and a test-safe compatibility date. It is not the production config and does not provision D1.
+- `package.json` and `bun.lock` declare and pin the adapter toolchain through Bun-generated lockfile changes: `@cloudflare/vite-plugin@1.64.0` and `wrangler@4.151.1`.
+- `build:cloudflare` builds the adapter bundle without changing the normal `build` script.
+- GitHub Actions uses a frozen lockfile install, runs UI contract/type checks/automated tests, builds the Cloudflare Worker bundle, and also builds the existing production bundle on the adapter branch.
+
+## Verification evidence
+- Isolated local adapter build: passed.
+- Isolated workerd preview: `/`, `/login`, `/about`, `/contact`, `/suggestions`, `/policies`, `/robots.txt`, and `/brand/swenetr-wordmark.svg` returned HTTP 200.
+- Existing test suite in the local checkout: 11 tests passed, 0 failed, 55 expectations.
+- Clean-lockfile adapter CI run passed: run 39178594824.
+- Clean-lockfile workflow passed again after a documentation update: run 39178640853.
+- Dual-build CI run **39178730527 completed successfully**: frozen dependency installation, UI contract, typecheck, automated tests, Cloudflare Worker bundle build, and existing production bundle build all passed. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39178730527
+
+## Not yet verified / safety gates
+- No Cloudflare Worker has been deployed.
+- No D1 database has been created, seeded, or migrated.
+- No secrets, DNS, domain, or live production records have been changed.
+- Public HTTP/auth behavior on an actual Cloudflare staging Worker remains unverified.
+- Before staging: run smoke tests against the exact candidate commit; confirm app data/auth requirements and whether a separate empty test D1 is appropriate; test public routes, register/login/logout, product CRUD, and order/cancel flows using synthetic data.
+- Do not import Higgsfield production data until an explicit export/backup and schema review is complete.
+
+## Current conclusion
+The adapter and existing production build both pass CI, and the local workerd preview served the listed public pages correctly. This is not evidence that the Higgsfield `401 Unauthorized` has been fixed, nor is it proof of complete commerce functionality on Cloudflare. The PR remains draft and unmerged; deployment is not approved yet.
+
+
+## Pre-deployment audit — additional blockers found (2026-10-19)
+Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
+
+- **D1 migration-chain gate:** `0001_init.sql` is intentionally a comment-only baseline. The commerce schema is defined in `0002_commerce_core.sql`, `0003_rate_limits.sql`, and `0004_storefront_taxonomy_feedback.sql`. Keep the history ordered; putting the same tables in 0001 would conflict with 0004 adding `products.deleted_at`.
+- **Stale adaptation-check concern:** `check:adapted` points to `scripts/check-adaptation.mjs`, but CI does not run it. Its checks expect a `LandingPage` in `src/routes/index.tsx`, while the current route exports the commerce home page directly. Reconcile or retire this script before adding it to CI.
+- The successful CI run validates builds and current automated checks only. It does not prove D1-backed authentication, product/order flows, inventory restoration, or actual public Cloudflare staging behavior.
+- These findings were recorded without changing the application code, provisioning infrastructure, or touching production data. Deployment remains blocked until the issue's gates are addressed and tested.
+
+
+- **Schema test added:** `tests/schema.test.ts` applies the full ordered migration chain in an in-memory SQLite database and exercises table creation, the `deleted_at` column, core registration/session/product queries, order creation, inventory restoration-once behavior, and account constraints.
+- The first run of the new test failed because it tried to execute the comment-only 0001 baseline. The test was corrected to skip comment-only migration files. The corrected CI run is tracked here: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39179846047
+- Even after CI passes, this remains in-memory verification, **not** a migration applied to Cloudflare D1 and **not** an end-to-end test of the actual server functions. An isolated D1 smoke test remains required before staging approval.
+
+
+- **Template-remnant audit finding:** `src/routes/app.tsx` still serves `CustomTemplate` at `/app`; `src/layouts/custom.tsx` includes generic workspace activity/copy, and `src/landing-content.ts` is explicitly marked template demo content. Determine whether `/app` is platform-preview-only or obsolete before launch; preserve any platform-required preview behavior while preventing generic demo content from being exposed as SWENETR's actual product. See audit issue https://github.com/ismaileltahawy2/SWENETR/issues/3.
+
+
+- **Source-parity gate:** `README.md` says the full application source migration is not complete. Read-only hash comparison confirms several key commerce files, routes, server entry, security headers, app manifest, and migration files match the current Higgsfield checkout, but full tracked-file and approved-feature parity is still not complete.
+- **Abuse-control gate:** login/registration use rate limiting, but the inspected `placeOrder` and `submitPublicMessage` handlers do not visibly rate-limit public requests; review and test abuse controls before opening public traffic.
+
+
+## Follow-up audit checkpoint — 2026-10-19 00:19 UTC
+
+- **CI run 39180082011 completed successfully.** UI contract, typecheck, automated tests, Cloudflare Worker bundle build, and existing production bundle build all finished successfully: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39180082011
+- **Confirmed template-route exposure:** `src/routes/app.tsx` serves `CustomTemplate` at `/app`. `src/landing-content.ts` links to `/app` and `/app?preview=1`, so the route is not obviously unused; removing it without checking the platform's preview expectations could break the platform's template-preview surface. The template includes generic workspace/demo activity and a non-persistent fake generation interaction. Keep this as a launch gate and decide whether to preserve it only for platform preview or replace it with a SWENETR-specific authenticated workspace before public release.
+- **Confirmed adaptation-check mismatch:** `scripts/check-adaptation.mjs` currently expects the public index route to contain `LandingPage`, flags `src/landing-content.ts` as unadapted template demo, and checks generic template markers. The actual `src/routes/index.tsx` is the SWENETR commerce homepage. The check is not currently in CI. Do not add it to CI as-is; rewrite it to assert current commerce requirements or retire it only after confirming the platform does not require the landing-preview contract.
+- **Confirmed public abuse-control gap in inspected server functions:** `placeOrder` and `submitPublicMessage` do not call the existing `incrementRateLimit` helper, unlike registration/login. Add endpoint-specific limits and tests before public launch. Also validate the rate-limit behavior under the actual Cloudflare/D1 runtime, not just SQLite.
+- No application route was deleted or changed in this checkpoint. No deployment, D1 provisioning/migration, DNS, secret, or production-data change was made.
+
+
+- **Adaptation check corrected on the test branch:** `scripts/check-adaptation.mjs` now checks the actual SWENETR commerce homepage contract, public product/merchant/counter flows, language catalogue, order flow, and public endpoint rate-limit markers. Generic platform preview content is reported as a review gate rather than falsely treated as the public homepage. The check is still not part of CI until it has been run against the repository checkout and any assumptions are confirmed.
+- **Latest CI note:** the full verification run after rate-limit code/test changes (run 39180336093) completed successfully, including both Cloudflare Worker and existing production bundle builds. The adaptation-check edits were committed afterward; their own run status has not yet been independently confirmed, so do not infer that they passed solely from the earlier run.
+
+
+## Verification checkpoint — 2026-10-19 00:33 UTC
+
+- **Adaptation contract is now in CI:** workflow run `39180833848` completed successfully. UI contract, SWENETR adaptation contract, typecheck, automated tests, Cloudflare Worker build, and existing production build all passed. This validates the current source checks/builds only; it does not validate live Cloudflare access or D1-backed end-to-end behavior.
+- **Seed-data launch gate:** `migrations/0002_commerce_core.sql` inserts three explicitly described demo products (`seed-product-phone`, `seed-product-home`, `seed-product-office`) with example prices and stock. Do not apply this migration to any production database without deciding whether these demo rows are wanted; avoid presenting them as real merchant inventory. For staging, synthetic data is acceptable and should be clearly labeled.
+- **Source migration remains incomplete by repository declaration:** `README.md` still explicitly says the full application source migration from Higgsfield is incomplete. Keep the branch as a test/adaptation branch; do not merge or deploy as a full replacement until a tracked-file/config/assets/bindings parity audit is completed.
+- No Worker/D1 was created, no migration applied to Cloudflare, and no production records, secrets, DNS, or domain settings were changed.
+
+
+## Ordered verification checkpoint — 2026-10-19 00:40 UTC
+
+- **Automated test expansion:** commit `ac2166bd1410a3858eb57184631bd6e9da75c429` adds an in-memory schema test for insufficient-stock rejection, merchant ownership of order state transitions, and preventing a pending order from skipping directly to fulfilled.
+- **CI run in progress at checkpoint:** https://github.com/ismaileltahawy2/SWENETR/actions/runs/39181673058. UI contract, adaptation contract, typecheck, automated tests, and Cloudflare Worker build have completed successfully; the existing production bundle build was still running. Do not mark the full run green until its terminal status is checked.
+- **Live Higgsfield access retest (read-only GET, 2026-10-19):** `/`, `/login`, `/about`, `/contact`, `/suggestions`, `/policies`, `/robots.txt`, and `/brand/swenetr-wordmark.svg` all returned HTTP 401 with JSON `{"error":"unauthenticated"}`. This reproduces the access blocker; it is not resolved. No production writes were made.
+- **Next tests, in order:** (1) confirm this CI run's terminal status; (2) inspect/resolve any CI failure; (3) establish a separately isolated Cloudflare staging Worker and empty test D1 only when safe access/configuration is available; (4) apply migrations in order and verify seed data is explicitly synthetic; (5) end-to-end test register/login/logout, merchant/customer role separation, product create/delete, stock-safe order creation, accept/fulfill/cancel, one-time inventory restoration, public counters, contact/suggestions, and rate limits with multiple synthetic IPs; (6) test backup/restore; (7) test mobile/desktop UI and public access; (8) only then consider deployment review.
+- **Deployment remains blocked:** no Worker or D1 has been provisioned; no migrations were applied to Cloudflare; no secrets, DNS, domain, or live production data were changed. In-memory SQLite and CI builds do not substitute for real D1/HTTP integration tests.
+
+
+- **Terminal CI result:** runs `39181669909` (push) and `39181673058` (pull request) both completed successfully on the test commit. Both passed dependency installation, UI contract, SWENETR adaptation contract, typecheck, automated tests including the added insufficient-stock/ownership/state-transition test, Cloudflare Worker bundle build, and existing production bundle build. Run links: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39181669909 and https://github.com/ismaileltahawy2/SWENETR/actions/runs/39181673058.
+
+
+## Next-stage blocker review — 2026-10-19 00:44 UTC
+
+- Rechecked the accessible Higgsfield website sandbox checkout. It is on local branch `fix/landing-contract-copy` at `d071e19`, has **no Git remote configured**, and is not the same revision as GitHub branch `hosting/cloudflare-adapter-test`. Therefore local sandbox results must not be presented as tests of the exact PR revision.
+- On that sandbox checkout, `node scripts/check-ui.mjs` passed (14 files), `tsc --noEmit` passed, and `vite build` passed. `node scripts/check-adaptation.mjs` failed, reporting generic template landing/workspace content and a missing package import. Because this is a different, older checkout, that failure is a **checkout parity warning**, not a failure of the latest PR CI; the exact GitHub revision's adaptation check passed in CI.
+- Attempting to invoke Bun through `npx` in that sandbox failed before running tests because npm reports an `EOVERRIDE` conflict for `@types/react`; the Bun test suite was therefore not run in this sandbox. Do not count the local attempt as a pass.
+- **Staging safety finding:** the platform-provided `wrangler.jsonc` in the Higgsfield sandbox explicitly warns that preview and production can share one D1 database when D1 is enabled. This is unsafe for the proposed staging test unless a separate database is actually provisioned and verified. The test adapter's dedicated config is only in the GitHub test branch; no actual Worker or D1 has been created.
+- **Current blocker:** available connected actions do not expose a Cloudflare account/D1 provisioning control, and no confirmed isolated staging credentials/configuration are present in the repository. Do not try to deploy the adapter via Higgsfield's normal deploy path or enable D1 there, because that could touch shared production data. Continue with code/schema review and local synthetic tests; live D1/API E2E tests remain blocked until an isolated environment can be verified.

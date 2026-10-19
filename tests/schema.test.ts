@@ -1,0 +1,190 @@
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+const migrationPaths = [
+  "../migrations/0001_init.sql",
+  "../migrations/0002_commerce_core.sql",
+  "../migrations/0003_rate_limits.sql",
+  "../migrations/0004_storefront_taxonomy_feedback.sql",
+];
+const migrations = migrationPaths
+  .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
+  .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
+let db: Database;
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  for (const migration of migrations) db.exec(migration);
+});
+
+afterEach(() => {
+  db.close();
+});
+
+describe("ordered D1 commerce migrations", () => {
+  test("creates every table required by commerce server functions", () => {
+    const rows = db.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+    ).all();
+    const names = rows.map((row) => row.name);
+    for (const table of [
+      "users",
+      "sessions",
+      "rate_limits",
+      "products",
+      "orders",
+      "order_events",
+      "public_messages",
+    ]) {
+      expect(names).toContain(table);
+    }
+
+    const productColumns = db.query<{ name: string }, []>("PRAGMA table_info(products)").all();
+    expect(productColumns.map((column) => column.name)).toContain("deleted_at");
+  });
+
+  test("supports registration, session, product creation, and public counter queries", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    db.query("INSERT INTO sessions (id,user_id,expires_at) VALUES (?, ?, datetime('now','+30 days'))")
+      .run("session-1", "merchant-1");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'EGP',?,'active')",
+    ).run("product-1", "merchant-1", "Test item", "", "General", 12500, 5);
+
+    const session = db.query<{ user_id: string }, [string]>(
+      "SELECT user_id FROM sessions WHERE id=? AND expires_at > datetime('now')",
+    ).get("session-1");
+    expect(session?.user_id).toBe("merchant-1");
+
+    const product = db.query<{ price_minor: number; stock: number }, [string]>(
+      "SELECT price_minor,stock FROM products WHERE id=?",
+    ).get("product-1");
+    expect(product).toEqual({ price_minor: 12500, stock: 5 });
+
+    const stats = db.query<{ registrations: number; products: number }, []>(
+      "SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE id='product-1') AS products",
+    ).get();
+    expect(stats).toEqual({ registrations: 1, products: 1 });
+  });
+
+  test("supports conditional order creation and restores inventory only once on cancellation", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("product-1", "merchant-1", "Test item", "General", 2500, 5);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+      .run(2, "product-1", 2);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1",
+    ).run("order-1", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 2, 2500, 5000, "EGP", null, "not_applicable");
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test order' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)",
+    ).run("event-1", "order-1", "order-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(3);
+    expect(db.query<{ total_minor: number }, [string]>("SELECT total_minor FROM orders WHERE id=?").get("order-1")?.total_minor).toBe(5000);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+    db.query(
+      "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
+    ).run("order-1", "order-1");
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1",
+    ).run("event-2", "order-1", "cancelled", "cancelled", "merchant-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+    db.query(
+      "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
+    ).run("order-1", "order-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+  });
+
+  test("supports isolated per-endpoint rate-limit counters and a 15-minute reset", () => {
+    const increment = (key: string) => {
+      db.query(
+        "INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END",
+      ).run(key);
+      return db.query<{ attempt_count: number }, [string]>(
+        "SELECT attempt_count FROM rate_limits WHERE rate_key=?",
+      ).get(key)?.attempt_count;
+    };
+
+    expect(increment("order:ip-a")).toBe(1);
+    expect(increment("order:ip-a")).toBe(2);
+    expect(increment("public-message:ip-a")).toBe(1);
+    expect(increment("order:ip-b")).toBe(1);
+
+    db.query("UPDATE rate_limits SET window_started_at=datetime('now','-16 minutes') WHERE rate_key=?")
+      .run("order:ip-a");
+    expect(increment("order:ip-a")).toBe(1);
+  });
+
+  test("enforces unique email and valid account roles", () => {
+    const insert = db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    );
+    insert.run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    expect(() =>
+      insert.run("customer-1", "Duplicate Email", "merchant@example.test", "hash", "salt", "customer"),
+    ).toThrow();
+    expect(() =>
+      insert.run("bad-role", "Bad Role", "bad@example.test", "hash", "salt", "admin"),
+    ).toThrow();
+  });
+
+  test("rejects insufficient-stock orders and enforces merchant order-state ownership", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-1", "Test Merchant", "merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-2", "Other Merchant", "merchant2@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("product-1", "merchant-1", "Test item", "General", 2500, 2);
+
+    // A failed conditional stock decrement must not create an order.
+    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+      .run(3, "product-1", 3);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1",
+    ).run("order-too-large", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 3, 2500, 7500, "EGP", null, "not_applicable");
+    expect(db.query("SELECT id FROM orders WHERE id='order-too-large'").get()).toBeNull();
+    expect(db.query<{ stock: number }, []>("SELECT stock FROM products WHERE id='product-1'").get()?.stock).toBe(2);
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'pending')",
+    ).run("order-1", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 1, 2500, 2500, "EGP");
+
+    // A different merchant cannot transition this order, and a pending order
+    // cannot skip directly to fulfilled.
+    const wrongOwner = db.query(
+      "UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'",
+    ).run("order-1", "merchant-2");
+    expect(wrongOwner.changes).toBe(0);
+    const skipState = db.query(
+      "UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'",
+    ).run("order-1", "merchant-1");
+    expect(skipState.changes).toBe(0);
+    expect(db.query<{ status: string }, []>("SELECT status FROM orders WHERE id='order-1'").get()?.status).toBe("pending");
+  });
+
+});

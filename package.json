@@ -11,6 +11,7 @@
     "dev:design": "HF_DESIGN_INSPECTOR=1 vite dev --mode design",
     "build": "bun run check:ui && tsr generate && tsc --noEmit && vite build",
     "build:dev": "vite build --mode development",
+    "build:cloudflare": "SWENETR_CLOUDFLARE=1 vite build",
     "preview": "vite preview",
     "postinstall": "node scripts/verify-install.mjs",
     "lint": "eslint .",
@@ -55,6 +56,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "1.64.0",
     "@cloudflare/workers-types": "^5.20260708.1",
     "@eslint/js": "^10.0.1",
     "@tanstack/router-cli": "^1.167.18",
@@ -71,7 +73,8 @@
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.63.0",
     "vite": "^8.1.3",
-    "vite-plugin-svgr": "^5.2.0"
+    "vite-plugin-svgr": "^5.2.0",
+    "wrangler": "4.151.1"
   },
   "overrides": {
     "@types/react": "19.2.15"

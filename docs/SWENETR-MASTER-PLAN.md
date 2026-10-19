@@ -444,3 +444,36 @@ The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-A
 
 
 **Next-step hosting assessment:** [SAFE-HOSTING-NEXT-STEP.md](./SAFE-HOSTING-NEXT-STEP.md) records the evidence-based alternative path after the repeated public 401, including why a direct deployment from the Higgsfield-generated Wrangler config is unsafe, why a separate D1 database is mandatory, and the release/rollback gates. This is preparation only; the current production URL and database remain unchanged.
+
+
+## 17. Pre-deployment audit checkpoint — 2026-10-19
+
+This is an additive audit record. It does not replace prior decisions, claim production acceptance, or authorize deployment.
+
+### Verified source and build work
+- Separate draft review branch: `hosting/cloudflare-adapter-test`; draft PR: https://github.com/ismaileltahawy2/SWENETR/pull/2. No merge or Worker deployment has occurred.
+- The opt-in Cloudflare build path is separate from the existing build. CI run 39179846047 passed dependency installation, UI contract, TypeScript check, automated tests, Cloudflare Worker build, and existing production build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39179846047.
+- Added `tests/schema.test.ts` to apply the complete ordered migration chain in an isolated in-memory SQLite database and test required tables, `products.deleted_at`, session/product queries, order creation, cancellation inventory restoration exactly once, and basic account constraints.
+- Migration history was reviewed and preserved: `0001_init.sql` is an intentionally comment-only baseline; commerce tables are created by `0002_commerce_core.sql`, rate limits by `0003_rate_limits.sql`, and storefront soft-delete/public messages by `0004_storefront_taxonomy_feedback.sql`. Do not duplicate these tables in migration 0001 because migration 0004 adds `products.deleted_at`.
+- Key source-file Git blob hashes match the current Higgsfield checkout for commerce server functions, home/login/dashboard routes, server entry, security headers, app manifest, migrations 0001–0004, product categories, language catalog, styles, and information routes. This is a useful partial parity check, not a full repository/approved-feature parity sign-off. The master plan in this GitHub branch contains later audit notes than the local checkout, so preserve the newer repository history.
+- No Worker, D1 database, DNS, secret, or production data was changed during this checkpoint.
+
+### Remaining P0/P1 gates
+- **P0 — Public access:** Higgsfield production still returns `401 {"error":"unauthenticated"}` for public routes and static assets. A deployed status does not prove public usability.
+- **P0 — Real staging data path:** the schema test is in-memory only. Provision a separate empty staging D1 only after confirming target setup; apply the ordered migrations there and test actual server functions using synthetic data. Never reuse the live Higgsfield D1 for preview/staging.
+- **P0 — Full source/requirement parity:** compare the entire tracked application and all approved SWENETR requirements, configuration, assets, and bindings before treating the GitHub branch as a deployable replacement.
+- **P1 — Template remnant:** `/app` still renders `CustomTemplate`; `src/landing-content.ts` is marked as generic template demo content. Determine whether this route is platform-preview-only or obsolete; preserve platform-required preview behavior but do not expose generic demo copy as the actual SWENETR product.
+- **P1 — Adaptation check:** `check:adapted` points to a stale script expecting `LandingPage` at `src/routes/index.tsx`. Reconcile the check with the actual architecture before adding it to CI.
+- **P1 — Abuse controls:** login and registration are rate-limited, while inspected public `placeOrder` and `submitPublicMessage` handlers do not visibly rate-limit requests. Review and test abuse protection.
+- **P1 — End-to-end acceptance:** CI and SQLite schema tests do not verify public Cloudflare access, D1-backed login/logout, role permissions, product CRUD, order/cancel/stock behavior through actual server functions, backup/restore, or mobile/desktop visuals.
+
+### Release rule
+Do not merge or deploy the adapter until the latest CI is green, full source/feature parity is documented, the template route is resolved, isolated D1 end-to-end tests pass, security/abuse controls are reviewed, and a backup/restore/rollback plan is verified. Production acceptance remains blocked by the Higgsfield 401 until separately resolved or replaced through an explicitly approved migration.
+
+
+## Operational gate added — 2026-10-19
+
+- The adaptation-check workflow now passes on the isolated Cloudflare adapter branch (run `39180833848`). This is a source-contract/build result, not production verification.
+- Before applying migrations to staging or production, explicitly review the three demo products inserted by `migrations/0002_commerce_core.sql`; keep them only in clearly labeled synthetic environments unless approved for public display.
+- Full Higgsfield source/configuration/assets/bindings parity is still incomplete per `README.md`; the branch is not yet an approved replacement deployment.
+- No Cloudflare Worker or D1 was provisioned and no live data or settings were changed.

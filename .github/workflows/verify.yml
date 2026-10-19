@@ -2,10 +2,12 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
+  pull_request:
+    branches: [main, hosting/cloudflare-staging-prep]
   workflow_dispatch:
 
 permissions:
@@ -25,9 +27,14 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Check UI contract
         run: bun run check:ui
+      - name: Check SWENETR adaptation contract
+        run: bun run check:adapted
       - name: Typecheck
         run: bun run typecheck
       - name: Run automated tests
         run: bun run test
-      - name: Build production bundle
+      - name: Build Cloudflare Worker bundle
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test'
+        run: bun run build:cloudflare
+      - name: Build existing production bundle
         run: bun run build
