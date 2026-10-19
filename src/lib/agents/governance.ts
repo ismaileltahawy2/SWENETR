@@ -135,8 +135,10 @@ export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string)
   if (!agent.allowedActions.includes(task.action)) {
     return { allowed: false, requiresApproval: HIGH_IMPACT_ACTIONS.has(task.action), reason: "Action is outside this agent's allow-list." };
   }
-  if (task.tenantId && tenantIdForAgent && task.tenantId !== tenantIdForAgent) {
-    return { allowed: false, requiresApproval: false, reason: "Cross-tenant access is denied." };
+  // If a task declares a tenant, the agent's trusted tenant context must be present
+  // and match exactly. Missing context is not proof of authorization (fail closed).
+  if (task.tenantId && task.tenantId !== tenantIdForAgent) {
+    return { allowed: false, requiresApproval: false, reason: "Cross-tenant access is denied or agent tenant context is missing." };
   }
   if (HIGH_IMPACT_ACTIONS.has(task.action) || task.risk === "high" || task.risk === "critical") {
     return {
