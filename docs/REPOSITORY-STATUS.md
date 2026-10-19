@@ -117,3 +117,7 @@ The owner confirms that the 60/40-piastre wording was an unintended typo; the au
 - For EGP 1,000 with three eligible generations: 57 piastres / 114 piastres / 228 piastres; the 1-piastre remainder is explicitly recorded due to round-down. The prior 20/10/5 example is superseded.
 - The tree may be unlimited in depth across the network; each sale's actual eligible attribution chain is finite and independently normalized. Exact arithmetic, deep-chain overflow protection, reversals and idempotency are required.
 - This is a documented product rule, not an implemented payout engine. No runtime code, production database, deployment or real-money payout was changed.
+
+## 2026-10-19 — Signup referral is optional
+
+Owner-approved requirement: users may register directly without a referral link, or choose to register through a valid referral link. Neither path is mandatory. The invitee independently chooses customer/merchant/supplier role, and both paths keep the same security, privacy and Terms requirements. Direct signup creates no referral attribution; referral signup does not create rewards from registration alone. Invalid referral links should not block direct signup where safe. Documentation updated in `docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md` and `docs/SWENETR-MASTER-PLAN.md`. **Status: documented only; runtime implementation and production verification remain outstanding.**
