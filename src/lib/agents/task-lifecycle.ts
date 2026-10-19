@@ -70,7 +70,6 @@ const NEXT_STATUS: Record<TaskStatus, Partial<Record<TaskTransition, TaskStatus>
 };
 
 const APPROVAL_ROLES = new Set<Principal["kind"]>(["owner", "admin", "reviewer"]);
-const PRIVILEGED_ROLES = new Set<Principal["kind"]>(["owner", "admin"]);
 const HIGH_IMPACT_ACTIONS = new Set<TaskRequest["action"]>([
   "store:configure", "catalog:write", "inventory:write", "order:transition",
   "finance:post_ledger", "payment:initiate", "payment:refund", "money:transfer", "access:grant",
@@ -115,8 +114,9 @@ export class TaskLifecycle {
     if (!task) return undefined;
     const owner = actor.kind === "owner";
     const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
-    const involved = actor.id === task.request.requesterId ||
-      (actor.kind === "agent" && actor.id === task.request.agentId);
+    const sameTaskTenant = actor.tenantId === task.request.tenantId;
+    const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
+      (actor.kind === "agent" && actor.id === task.request.agentId));
     if (!owner && !scoped && !involved) throw new Error("Task read is not authorized.");
     return task;
   }
@@ -162,8 +162,11 @@ export class TaskLifecycle {
       return { ok: false, reason: "Duplicate transition ID." };
     }
 
-    const isRequester = actor.id === current.request.requesterId;
-    const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent";
+    // Identity IDs alone are not sufficient: tenant membership must match too,
+    // otherwise colliding IDs across stores could read or mutate another store task.
+    const sameTaskTenant = actor.tenantId === current.request.tenantId;
+    const isRequester = actor.id === current.request.requesterId && sameTaskTenant;
+    const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent" && sameTaskTenant;
     const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent";
     const sameTenant = Boolean(actor.tenantId && current.request.tenantId && actor.tenantId === current.request.tenantId);
     const isOwnerOrAdmin = actor.kind === "owner" || (actor.kind === "admin" && sameTenant);
