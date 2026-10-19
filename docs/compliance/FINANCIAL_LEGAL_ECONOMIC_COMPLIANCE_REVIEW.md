@@ -174,3 +174,18 @@ Suggested Terms clause for counsel to adapt (not final legal wording):
 8. Which clauses require renewed consent after a change, and which statutory rights cannot be waived?
 
 **No answer in this document should be represented to users, investors, merchants, regulators, or partners as a formal legal clearance.**
+
+
+## Owner-approved commission policy supersession — 2026-10-19
+
+The latest owner decision supersedes the 0.5% / 0.5% split stated in the earlier sections of this preliminary review:
+
+- Total commission ceiling: **1.00%** of the defined qualifying transaction value.
+- SWENETR project share: **0.60%**.
+- All eligible referral users combined: **0.40% maximum**, irrespective of referral-chain depth.
+- Example on EGP 1,000: EGP 10.00 total ceiling; EGP 6.00 project allocation; EGP 4.00 aggregate referral pool ceiling.
+- The owner-provided three-generation illustration (20 + 10 + 5 piastres) sums to 35 piastres, while 0.40% of EGP 1,000 is 40 piastres. The exact generation formula and residual allocation are therefore unresolved and must not be guessed or activated.
+- The Accounting Agent and monthly calendar-period settlement are planned requirements, not live functionality. Payout timing must allow reconciliation and actual electronic-transfer completion; exact post-close payout windows must be stated before launch.
+- Update all user-facing Terms, Merchant Agreement and Referral Rewards Rules to the same approved rates only after the allocation formula, transaction base, refunds/chargebacks and tax treatment are finalized.
+
+All existing legal and payment release gates in this document continue to apply. This update does not constitute legal clearance, tax advice, licensing, implementation, or permission to activate real-money payouts. See [Commission Accounting and Monthly Settlement Policy](../architecture/COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md).
