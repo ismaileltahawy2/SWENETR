@@ -1,0 +1,93 @@
+import { describe, expect, test } from "bun:test";
+import {
+  AuditLedger,
+  authorizeAgentTask,
+  canMonitorAll,
+  canReadAudit,
+  type AuditEvent,
+  type Principal,
+} from "../src/lib/agents/governance";
+
+const owner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: true };
+const forgedOwner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: false };
+const merchant: Principal = { id: "merchant-1", kind: "merchant", tenantId: "store-a", authenticatedByServer: true };
+
+const event = (overrides: Partial<AuditEvent> = {}): AuditEvent => ({
+  eventId: "evt-1",
+  occurredAt: "2026-10-19T00:00:00.000Z",
+  actorId: "MOS-03",
+  actorKind: "agent",
+  action: "catalog:write",
+  tenantId: "store-a",
+  outcome: "proposed",
+  reason: "Proposed a validated product update.",
+  ...overrides,
+});
+
+describe("SWENETR agent governance policy", () => {
+  test("only server-authenticated owner identity has global monitoring", () => {
+    expect(canMonitorAll(owner)).toBe(true);
+    expect(canMonitorAll(forgedOwner)).toBe(false);
+    expect(canReadAudit(owner)).toBe(true);
+    expect(canReadAudit(merchant, "store-b")).toBe(false);
+  });
+
+  test("unknown agents and actions outside allow-list are denied", () => {
+    expect(authorizeAgentTask({
+      taskId: "t1", requesterId: "x", agentId: "NOPE", action: "agent:propose",
+      risk: "low", reason: "test",
+    }).allowed).toBe(false);
+    expect(authorizeAgentTask({
+      taskId: "t2", requesterId: "x", agentId: "MOS-03", action: "money:transfer",
+      risk: "critical", reason: "test",
+    }).allowed).toBe(false);
+  });
+
+  test("cross-tenant task is denied", () => {
+    expect(authorizeAgentTask({
+      taskId: "t3", requesterId: "x", agentId: "MOS-03", action: "catalog:write",
+      risk: "medium", tenantId: "store-b", reason: "test",
+    }, "store-a").allowed).toBe(false);
+  });
+
+  test("high-impact changes require a separate approval workflow", () => {
+    const decision = authorizeAgentTask({
+      taskId: "t4", requesterId: "x", agentId: "MOS-01", action: "store:configure",
+      risk: "high", tenantId: "store-a", reason: "test",
+    }, "store-a");
+    expect(decision.allowed).toBe(false);
+    expect(decision.requiresApproval).toBe(true);
+  });
+
+  test("agents cannot post ledger entries or issue refunds directly", () => {
+    const ledger = authorizeAgentTask({
+      taskId: "t5", requesterId: "x", agentId: "ACC-01", action: "finance:post_ledger",
+      risk: "critical", tenantId: "store-a", reason: "test",
+    });
+    expect(ledger.allowed).toBe(false);
+    expect(ledger.requiresApproval).toBe(true);
+
+    const refund = authorizeAgentTask({
+      taskId: "t6", requesterId: "x", agentId: "PAY-05", action: "payment:refund",
+      risk: "critical", tenantId: "store-a", reason: "test",
+    });
+    expect(refund.allowed).toBe(false);
+  });
+
+  test("audit is append-only, duplicate IDs and likely secret-bearing reasons are rejected", () => {
+    const audit = new AuditLedger();
+    audit.append(event());
+    expect(audit.read(owner)).toHaveLength(1);
+    expect(() => audit.append(event())).toThrow("Duplicate audit event ID");
+    expect(() => audit.append(event({ eventId: "evt-2", reason: "secret token leaked" }))).toThrow("Potential secret");
+    expect(() => audit.append(event({ eventId: "evt-3", action: "audit:modify" }))).toThrow("append-only");
+  });
+
+  test("merchant sees only audit events for its own store", () => {
+    const audit = new AuditLedger();
+    audit.append(event());
+    audit.append(event({ eventId: "evt-2", tenantId: "store-b" }));
+    expect(audit.read(merchant)).toHaveLength(1);
+    expect(audit.read(merchant)[0]?.tenantId).toBe("store-a");
+  });
+});
