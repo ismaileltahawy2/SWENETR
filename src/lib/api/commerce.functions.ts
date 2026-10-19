@@ -64,9 +64,13 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   const salt = randomSalt();
   const hash = await passwordHash(data.password, salt);
   const id = uuid();
-  await db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role).run();
   const token = uuid();
-  await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id).run();
+  // Create the account and its initial session atomically. If either insert fails,
+  // do not leave a registered account without the session the UI expects.
+  await db.batch([
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+  ]);
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
