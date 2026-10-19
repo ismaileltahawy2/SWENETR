@@ -130,4 +130,13 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.history("task-1", { id: "outsider", kind: "admin", authenticatedByServer: true })).toThrow("not authorized");
     expect(() => flow.history("task-1", forgedReviewer)).toThrow("not authorized");
   });
+
+  test("task history does not treat a non-agent with a colliding ID as the assigned agent", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request({ taskId: "unscoped-task", requesterId: "requester-x", tenantId: undefined }), owner);
+    const collidingMerchant: Principal = {
+      id: "MOS-03", kind: "merchant", tenantId: "store-b", authenticatedByServer: true,
+    };
+    expect(() => flow.history("unscoped-task", collidingMerchant)).toThrow("not authorized");
+  });
 });
