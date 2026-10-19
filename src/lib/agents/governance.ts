@@ -118,8 +118,9 @@ export function canMonitorAll(principal: Principal): boolean {
 export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
   if (!principal.authenticatedByServer) return false;
   if (canMonitorAll(principal)) return true;
-  // Non-owner audit access is confined to the principal's own tenant.
-  return Boolean(principal.tenantId && (!eventTenantId || principal.tenantId === eventTenantId));
+  // This predicate answers access to a specific event: an unscoped event is
+  // never implicitly visible to a tenant principal.
+  return Boolean(principal.tenantId && eventTenantId && principal.tenantId === eventTenantId);
 }
 
 export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string): PolicyDecision {
@@ -174,11 +175,15 @@ export class AuditLedger {
   }
 
   read(principal: Principal, tenantId?: string): readonly AuditEvent[] {
-    if (!canReadAudit(principal, tenantId)) {
+    if (!principal.authenticatedByServer) {
       throw new Error("Audit read is not authorized.");
     }
     if (canMonitorAll(principal)) return this.#events.slice();
-    // Reviewers and admins are still tenant-scoped unless they are the verified owner.
+    // A scoped list query may omit tenantId, but it always returns only the
+    // principal's tenant. Explicit cross-tenant requests are denied.
+    if (!principal.tenantId || (tenantId !== undefined && tenantId !== principal.tenantId)) {
+      throw new Error("Audit read is not authorized.");
+    }
     return this.#events.filter((event) => event.tenantId === principal.tenantId);
   }
 }
