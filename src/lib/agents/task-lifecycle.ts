@@ -126,7 +126,8 @@ export class TaskLifecycle {
     if (!task) throw new Error("Unknown task.");
     const owner = actor.kind === "owner" && actor.authenticatedByServer;
     const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
-    const involved = actor.id === task.request.requesterId || actor.id === task.request.agentId;
+    const involved = actor.id === task.request.requesterId ||
+      (actor.kind === "agent" && actor.id === task.request.agentId);
     if (!owner && !scoped && !involved) throw new Error("Task history read is not authorized.");
     return this.#history.filter((entry) => entry.taskId === taskId).slice();
   }
