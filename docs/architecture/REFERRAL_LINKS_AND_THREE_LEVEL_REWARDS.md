@@ -113,3 +113,28 @@ These figures are a conservative starting proposal only. They are not activated 
 22. Referral signup and unlimited descendant growth do not create workspace membership or private-data access.
 23. Anti-abuse throttles target suspicious behavior and do not impose a hidden blanket cap on legitimate referrals.
 24. A referred merchant's qualifying sale can produce the configured, approved reward to its valid referrer chain exactly once; signup alone produces zero reward.
+
+## 9. Owner-approved commission cap — fixed 1% total fee (2026-10-19)
+
+**This section supersedes any conflicting proposed rate schedule earlier in this document.**
+
+The owner has explicitly set the following commercial rule for eligible transactions:
+
+- **Total deduction / platform commission: 1% of the qualifying transaction's gross value.** This is the combined total, not 1% plus referral rewards.
+- **SWENETR project share: 0.5% of transaction value.**
+- **Referral network pool: at most 0.5% of transaction value in total**, regardless of how many referral generations exist or how many eligible referrers are in the chain.
+- Referral payouts must never cause the total deduction to exceed 1%. If a transaction is not eligible for a referral reward, do not automatically treat the unused referral pool as an additional fee.
+- The referral network may grow without a generation cap, but a given sale may reward only the levels and beneficiaries allowed by the finalized reward rules. The total for all referral beneficiaries on that sale must remain within the 0.5% pool. The exact allocation across levels is **not yet specified**; do not assume equal per-level shares or revive the old 0.25% / 0.125% / 0.0625% schedule.
+- These percentages are transaction-value shares, not percentages of the 1% fee. Apply the rule only to the defined qualifying gross transaction amount, with the treatment of taxes, shipping, discounts, partial refunds and chargebacks specified before implementation.
+- Example: on a qualifying EGP 1,000 transaction, total fee cap = EGP 10; SWENETR share = EGP 5; all referral rewards combined can be no more than EGP 5. No additional referral charge is added to the customer or merchant beyond the fixed 1% total.
+- Currency calculations must use integer minor units and a documented rounding/residual policy. Any rounding must preserve the hard cap: platform share plus all referral allocations must not exceed the total 1% fee.
+- This commercial split is now owner-approved as a product requirement. Actual collection, legal/tax treatment, payout eligibility, payout timing and production activation still require implementation, reconciliation and compliance review; no payouts are active by this documentation update.
+
+### Additional acceptance tests for the fixed cap
+
+25. For every eligible transaction, combined project fee and all referral rewards never exceed 1% of the defined qualifying transaction value.
+26. The project share is 0.5% and the maximum combined referral pool is 0.5%, irrespective of referral-chain depth.
+27. A chain longer than three generations does not increase the per-sale referral pool above 0.5%.
+28. When no referral is eligible, no referral reward is paid and no fee above the fixed 1% is created.
+29. Rounding, partial refunds and chargeback reversals cannot cause the net fee/reward totals to exceed the applicable cap.
+30. The prior 0.25% / 0.125% / 0.0625% proposal is not treated as an active schedule after this owner-approved cap.
