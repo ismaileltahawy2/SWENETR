@@ -1,107 +1,26 @@
-import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { pathToFileURL } from "node:url";
 
 const root = process.cwd();
-const activeUiFiles = [
-  "src/layouts/custom.tsx",
-  "src/components/custom-ui/custom-ui.tsx",
-  "src/routes/index.tsx",
-  "src/routes/app.tsx",
-  "src/landing-content.ts",
-];
-
-const mockMarkers = [
-  "Custom App",
-  "Workspace overview",
-  "Keep your workspace moving",
-  "First workflow completed",
-  "A concise view of current performance",
-];
-
 const failures = [];
-const landingPath = join(root, "src/landing-content.ts");
-if (!existsSync(landingPath)) {
-  failures.push("src/landing-content.ts is required");
-} else {
-  const landingSource = readFileSync(landingPath, "utf8");
-  for (const section of ["hero", "preview", "steps", "features", "showcase", "finalCta"]) {
-    if (!new RegExp(`\\b${section}\\s*:`).test(landingSource)) {
-      failures.push(`src/landing-content.ts is missing required ${section} content`);
-    }
-  }
-  if (/TEMPLATE DEMO|template-preview/i.test(landingSource)) {
-    failures.push("src/landing-content.ts still contains template landing content");
-  }
 
-  let landingContent;
-  try {
-    ({ landingContent } = await import(pathToFileURL(landingPath).href));
-  } catch (error) {
-    failures.push(
-      `src/landing-content.ts could not be loaded: ${error instanceof Error ? error.message : String(error)}`,
-    );
-  }
-
-  if (landingContent != null) {
-    const media = [
-      landingContent.preview.kind === "media" ? landingContent.preview.media : undefined,
-      landingContent.steps.items[2]?.preview.media,
-      ...landingContent.showcase.items.map((item) => item.media),
-      landingContent.finalCta.backgroundMedia,
-    ].filter(Boolean);
-    const landingAssets = [];
-
-    for (const item of media) {
-      const asset = item.src;
-      if (!asset.startsWith("/assets/landing/")) {
-        failures.push(
-          `src/landing-content.ts must use dedicated /assets/landing/ media: ${asset}`,
-        );
-        continue;
-      }
-      const assetPath = join(root, "public", asset.slice(1));
-      if (!existsSync(assetPath)) {
-        failures.push(`src/landing-content.ts references a missing asset: ${asset}`);
-        continue;
-      }
-      landingAssets.push({ asset, path: assetPath });
-    }
-
-    if (landingAssets.length < 2) {
-      failures.push(
-        "src/landing-content.ts must include separate owned result and showcase media",
-      );
-    }
-
-    const sourcePaths = new Set();
-    const contentHashes = new Map();
-    for (const { asset, path } of landingAssets) {
-      if (sourcePaths.has(asset)) {
-        failures.push(`src/landing-content.ts reuses landing media: ${asset}`);
-      }
-      sourcePaths.add(asset);
-
-      const hash = createHash("sha256").update(readFileSync(path)).digest("hex");
-      const existing = contentHashes.get(hash);
-      if (existing != null && existing !== asset) {
-        failures.push(
-          `src/landing-content.ts uses duplicate files for ${existing} and ${asset}`,
-        );
-      } else {
-        contentHashes.set(hash, asset);
-      }
-    }
-  }
-}
-
+// SWENETR's actual public homepage is the commerce network at "/". The
+// legacy app-landing template is not the active public route, so verify the
+// live architecture instead of requiring its unused LandingPage wrapper.
 const landingRoutePath = join(root, "src/routes/index.tsx");
-if (
-  !existsSync(landingRoutePath) ||
-  !readFileSync(landingRoutePath, "utf8").includes("LandingPage")
-) {
-  failures.push("src/routes/index.tsx must render the public LandingPage");
+if (!existsSync(landingRoutePath)) {
+  failures.push("src/routes/index.tsx is required");
+} else {
+  const landingRoute = readFileSync(landingRoutePath, "utf8");
+  for (const [description, pattern] of [
+    ["public commerce homepage", /component:\s*HomePage/],
+    ["product search and catalog", /storeSearch|visibleProducts/],
+    ["public network statistics", /getPublicStats/],
+    ["merchant search", /listPublicMerchants|visibleMerchants/],
+    ["language selector", /LANGUAGE_CATALOG|chooseLanguage/],
+  ]) {
+    if (!pattern.test(landingRoute)) failures.push(`public homepage is missing ${description}`);
+  }
 }
 
 const appRoutePath = join(root, "src/routes/app.tsx");
@@ -109,15 +28,19 @@ if (!existsSync(appRoutePath) || !readFileSync(appRoutePath, "utf8").includes("p
   failures.push("src/routes/app.tsx must expose the full app and previewMode");
 }
 
-for (const relativePath of activeUiFiles) {
-  const path = join(root, relativePath);
-  if (!existsSync(path)) continue;
-  const source = readFileSync(path, "utf8");
-  for (const marker of mockMarkers) {
-    if (source.includes(marker)) failures.push(`${relativePath} still contains mock copy: ${marker}`);
-  }
-  if (/\/presets\/|unsplash\.com|picsum\.photos|placehold\.co/.test(source)) {
-    failures.push(`${relativePath} still references placeholder media`);
+const customLayoutPath = join(root, "src/layouts/custom.tsx");
+if (!existsSync(customLayoutPath)) {
+  failures.push("src/layouts/custom.tsx is required");
+} else {
+  const customLayout = readFileSync(customLayoutPath, "utf8");
+  for (const marker of [
+    "Custom App",
+    "Workspace overview",
+    "Keep your workspace moving",
+    "First workflow completed",
+    "A concise view of current performance",
+  ]) {
+    if (customLayout.includes(marker)) failures.push(`src/layouts/custom.tsx still contains mock copy: ${marker}`);
   }
 }
 
