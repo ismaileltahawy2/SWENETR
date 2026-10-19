@@ -106,7 +106,7 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
 export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL AND owner_id IS NOT NULL ORDER BY created_at DESC LIMIT 60").all<Product>();
   return { products: products.results ?? [] };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().min(0.01).max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
