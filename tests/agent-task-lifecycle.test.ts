@@ -165,6 +165,25 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.get("task-1", owner)?.status).toBe("proposed");
   });
 
+  test("orchestrator task actions require a matching tenant scope", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request({ taskId: "orchestrator-tenant-task" }), merchant);
+    const foreignOrchestrator: Principal = {
+      id: "ORCH-01", kind: "agent", tenantId: "store-b", authenticatedByServer: true,
+    };
+    const unscopedOrchestrator: Principal = {
+      id: "ORCH-01", kind: "agent", authenticatedByServer: true,
+    };
+    expect(flow.transition("orchestrator-tenant-task", "cancel", foreignOrchestrator, "Cross-tenant cancellation.").ok).toBe(false);
+    expect(flow.transition("orchestrator-tenant-task", "cancel", unscopedOrchestrator, "Unscoped cancellation.").ok).toBe(false);
+    expect(flow.get("orchestrator-tenant-task", owner)?.status).toBe("proposed");
+
+    const scopedOrchestrator: Principal = {
+      id: "ORCH-01", kind: "agent", tenantId: "store-a", authenticatedByServer: true,
+    };
+    expect(flow.transition("orchestrator-tenant-task", "cancel", scopedOrchestrator, "Authorized tenant cancellation.").ok).toBe(true);
+  });
+
   test("unscoped tasks cannot be accessed by an assigned agent without tenant context", () => {
     const flow = new TaskLifecycle();
     flow.create(request({ taskId: "global-task-no-tenant", requesterId: "requester-x", tenantId: undefined }), owner);
