@@ -1,3 +1,5 @@
+// Isolated SQL-semantics harness only: these helpers reimplement the intended query sequence.
+// They do not call commerce.functions.ts handlers, D1, or concurrent requests.
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
@@ -46,24 +48,24 @@ beforeEach(() => {
 });
 afterEach(() => db.close());
 
-test("SQLite schema prevents overselling when two requests use a stale stock read", () => {
+test("SQLite conditional stock decrement prevents sequential oversell attempts", () => {
   user("merchant-a"); product("last-unit","merchant-a",1);
   expect(order("order-a","last-unit","merchant-a",1)).toBe(true);
-  // This call reaches the conditional UPDATE even though its earlier read could be stale.
+  // This is sequential coverage only; it does not simulate a concurrent stale read or race.
   expect(order("order-b","last-unit","merchant-a",1)).toBe(false);
   expect((db.prepare("SELECT stock FROM products WHERE id='last-unit'").get() as {stock:number}).stock).toBe(0);
   expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(1);
   expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(1);
 });
 
-test("SQLite schema creates no order/event when conditional stock decrement affects zero rows", () => {
+test("isolated SQLite harness creates no order/event when conditional stock decrement affects zero rows", () => {
   user("merchant-a"); product("empty","merchant-a",0);
   expect(order("no-stock-order","empty","merchant-a",1)).toBe(false);
   expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
   expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(0);
 });
 
-test("SQLite schema restores stock once on cancellation and records one event", () => {
+test("isolated SQLite harness restores stock once on cancellation and records one event", () => {
   user("merchant-a"); product("cancel-product","merchant-a",5);
   expect(order("cancel-order","cancel-product","merchant-a",2)).toBe(true);
   cancel("cancel-order","merchant-a"); cancel("cancel-order","merchant-a");
@@ -71,7 +73,7 @@ test("SQLite schema restores stock once on cancellation and records one event", 
   expect((db.prepare("SELECT COUNT(*) AS n FROM order_events WHERE order_id='cancel-order' AND event_type='cancelled'").get() as {n:number}).n).toBe(1);
 });
 
-test("SQLite schema scopes order status changes to the owning merchant", () => {
+test("isolated SQLite harness scopes order status changes to the owning merchant", () => {
   user("merchant-a"); user("merchant-b"); product("owned-product","merchant-a",3);
   expect(order("owned-order","owned-product","merchant-a",1)).toBe(true);
   const result=db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").run("owned-order","merchant-b");
