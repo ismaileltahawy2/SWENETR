@@ -115,7 +115,7 @@ export class TaskLifecycle {
     const task = this.#tasks.get(taskId);
     if (!task) return undefined;
     const owner = actor.kind === "owner";
-    const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
+    const scoped = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
       (actor.kind === "agent" && actor.id === task.request.agentId));
@@ -171,7 +171,7 @@ export class TaskLifecycle {
     const isRequester = actor.id === current.request.requesterId && sameTaskTenant;
     const isAssignedAgent = actor.id === current.request.agentId && actor.kind === "agent" && sameTaskTenant;
     const isOrchestrator = actor.id === "ORCH-01" && actor.kind === "agent" && sameTaskTenant;
-    const sameTenant = Boolean(actor.tenantId && current.request.tenantId && actor.tenantId === current.request.tenantId);
+    const sameTenant = Boolean(actor.tenantId?.trim() && current.request.tenantId?.trim() && actor.tenantId === current.request.tenantId);
     const isOwnerOrAdmin = actor.kind === "owner" || (actor.kind === "admin" && sameTenant);
     const isReviewer = actor.kind === "reviewer" && sameTenant;
     const canManageTask = isOwnerOrAdmin || isRequester || isAssignedAgent || isOrchestrator || sameTenant || isReviewer;
