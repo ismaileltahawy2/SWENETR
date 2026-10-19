@@ -85,16 +85,18 @@ export class TaskLifecycle {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
     if (!findAgent(request.agentId)) throw new Error("Task must be assigned to a registered SWENETR agent.");
-    const mayCreateForAnother = actor.kind === "owner" ||
-      (actor.kind === "admin" && Boolean(actor.tenantId && actor.tenantId === request.tenantId)) ||
-      (actor.kind === "agent" && actor.id === "ORCH-01");
+    const sameTenant = Boolean(actor.tenantId?.trim() && request.tenantId?.trim() && actor.tenantId === request.tenantId);
+    const isVerifiedOwner = actor.kind === "owner";
+    const isSameTenantAdmin = actor.kind === "admin" && sameTenant;
+    const isScopedOrchestrator = actor.kind === "agent" && actor.id === "ORCH-01" && sameTenant;
+    const mayCreateForAnother = isVerifiedOwner || isSameTenantAdmin || isScopedOrchestrator;
     if (!mayCreateForAnother && actor.id !== request.requesterId) {
-      throw new Error("A principal may create tasks only for itself unless it is the verified owner, administrator, or orchestrator.");
+      throw new Error("A principal may create tasks only for itself unless it is the verified owner or an authorized same-tenant administrator/orchestrator.");
     }
-    // Non-privileged callers cannot label a task as belonging to another tenant.
-    // Enforce this at creation, not only during later transitions.
-    if (!mayCreateForAnother && request.tenantId !== actor.tenantId) {
-      throw new Error("A principal may create tasks only within its own tenant scope.");
+    // Only the verified owner may create unscoped tasks. Every other principal,
+    // including the orchestrator, must carry a non-empty matching tenant scope.
+    if (!isVerifiedOwner && !sameTenant) {
+      throw new Error("A principal may create tasks only within an explicit matching tenant scope.");
     }
     if (this.#tasks.has(request.taskId)) throw new Error("Duplicate task ID.");
     const task: GovernedTask = Object.freeze({
