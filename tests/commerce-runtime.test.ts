@@ -39,7 +39,7 @@ beforeEach(() => {
   for (const file of migrationFiles) {
     // SQLite's exec rejects comment-only migrations as empty statements.
     const sql = readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8")
-      .replace(/^\\s*--.*$/gm, "")
+      .replace(/^\s*--.*$/gm, "")
       .trim();
     if (sql) db.exec(sql);
   }
