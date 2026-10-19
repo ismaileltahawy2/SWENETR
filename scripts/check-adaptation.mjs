@@ -34,8 +34,13 @@ if (!appRoute.includes('<Navigate to="/dashboard" />')) {
 }
 
 const dashboard = readFileSync(join(root, "src/routes/dashboard.tsx"), "utf8");
-for (const marker of ["createProduct", "deleteMerchantProduct", "getMerchantDashboard", "updateOrderStatus"]) {
+for (const marker of ["createProduct", "deleteMerchantProduct", "getMerchantDashboard", "updateOrderStatus", 'd.user.role !== "merchant"']) {
   if (!dashboard.includes(marker)) failures.push(`Merchant dashboard is missing expected commerce function: ${marker}`);
+}
+
+const login = readFileSync(join(root, "src/routes/login.tsx"), "utf8");
+if (!login.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
+  failures.push("Successful login must route users according to account role");
 }
 
 const commerce = readFileSync(join(root, "src/lib/api/commerce.functions.ts"), "utf8");
