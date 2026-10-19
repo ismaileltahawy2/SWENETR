@@ -25,6 +25,6 @@ Do not commit production database exports, customer data, environment secrets, a
 
 ### Latest hardening — 19 October 2026
 
-- Monitoring audit events are now ordered by parsed timestamps, not string comparison, so UTC-offset timestamps are ordered chronologically.
-- Invalid monitoring snapshot or audit-event timestamps are rejected.
-- Regression tests were added; results are pending for the latest commit. See the verification record in docs/AGENT_PRODUCTION_INTEGRATION_CONTRACT.md.
+- Monitoring, audit append, task creation, and task transition timestamps now require explicit ISO-8601 date-time values with a timezone; date-only and impossible calendar dates are rejected.
+- Monitoring audit events are ordered by parsed instants, not string comparison, so UTC-offset timestamps are ordered chronologically.
+- Regression tests cover these timestamp boundaries. CI run #151 is in progress; do not treat the latest changes as verified until the full suite and typecheck complete successfully. See docs/AGENT_PRODUCTION_INTEGRATION_CONTRACT.md.
