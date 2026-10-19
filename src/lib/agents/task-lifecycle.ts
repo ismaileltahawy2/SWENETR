@@ -115,11 +115,10 @@ export class TaskLifecycle {
     const task = this.#tasks.get(taskId);
     if (!task) return undefined;
     const owner = actor.kind === "owner";
-    const scoped = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
       (actor.kind === "agent" && actor.id === task.request.agentId));
-    if (!owner && !scoped && !involved) throw new Error("Task read is not authorized.");
+    if (!owner && !sameTaskTenant && !involved) throw new Error("Task read is not authorized.");
     return task;
   }
 
@@ -128,11 +127,11 @@ export class TaskLifecycle {
     const task = this.#tasks.get(taskId);
     if (!task) throw new Error("Unknown task.");
     const owner = actor.kind === "owner" && actor.authenticatedByServer;
-    const scoped = Boolean(actor.tenantId && actor.tenantId === task.request.tenantId);
+    // Reject empty/whitespace tenant IDs consistently with get() and transition().
     const sameTaskTenant = Boolean(actor.tenantId?.trim() && task.request.tenantId?.trim() && actor.tenantId === task.request.tenantId);
     const involved = sameTaskTenant && (actor.id === task.request.requesterId ||
       (actor.kind === "agent" && actor.id === task.request.agentId));
-    if (!owner && !scoped && !involved) throw new Error("Task history read is not authorized.");
+    if (!owner && !sameTaskTenant && !involved) throw new Error("Task history read is not authorized.");
     return this.#history.filter((entry) => entry.taskId === taskId).slice();
   }
 
