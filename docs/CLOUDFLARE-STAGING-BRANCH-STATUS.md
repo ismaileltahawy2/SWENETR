@@ -56,6 +56,14 @@ The official Cloudflare TanStack Start guide, updated 2026-10-13, recommends ins
 - **Verification pending:** this source edit has not yet been confirmed by a new CI run or D1-backed runtime test. Do not claim the rate limits are fully validated until CI and isolated staging tests complete.
 - No database was provisioned or changed; no Worker was deployed; no production host, secrets, DNS, or customer data were touched.
 
+## Automated security-contract checks — 2026-10-19
+
+- Added source-level regression contracts to `scripts/check-adaptation.mjs` (commit: https://github.com/ismaileltahawy2/SWENETR/commit/9b773166af3bd178facc22c9758c59ca7c7f343b).
+- The check now inspects the actual server-function source for: order rate limiting, stock-guarded order creation, public-message rate limiting, merchant ownership on product deletion, permitted order-state transitions, and stock restoration on cancellation.
+- These are static source-contract checks, **not** D1-backed integration tests. They cannot prove concurrent transaction behavior, schema compatibility, live edge-IP headers, or deployed endpoint behavior.
+- CI status for the latest source change is pending confirmation; do not label the added checks as passed until a run reports success.
+- No Worker/D1 was created, no migration was applied to any database, and no production environment was modified.
+
 ## References
 - Official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
 - Vite environments: https://developers.cloudflare.com/workers/vite-plugin/reference/vite-environments/
