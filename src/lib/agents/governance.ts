@@ -120,7 +120,7 @@ export function canReadAudit(principal: Principal, eventTenantId?: string): bool
   if (canMonitorAll(principal)) return true;
   // This predicate answers access to a specific event: an unscoped event is
   // never implicitly visible to a tenant principal.
-  return Boolean(principal.tenantId && eventTenantId && principal.tenantId === eventTenantId);
+  return Boolean(principal.tenantId?.trim() && eventTenantId?.trim() && principal.tenantId === eventTenantId);
 }
 
 export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string): PolicyDecision {
@@ -181,7 +181,7 @@ export class AuditLedger {
     if (canMonitorAll(principal)) return this.#events.slice();
     // A scoped list query may omit tenantId, but it always returns only the
     // principal's tenant. Explicit cross-tenant requests are denied.
-    if (!principal.tenantId || (tenantId !== undefined && tenantId !== principal.tenantId)) {
+    if (!principal.tenantId?.trim() || (tenantId !== undefined && (!tenantId.trim() || tenantId !== principal.tenantId))) {
       throw new Error("Audit read is not authorized.");
     }
     return this.#events.filter((event) => event.tenantId === principal.tenantId);
