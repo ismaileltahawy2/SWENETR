@@ -87,6 +87,9 @@ export class TaskLifecycle {
     if (!request.reason.trim()) {
       throw new Error("A non-empty task reason is required.");
     }
+    if (request.tenantId !== undefined && !request.tenantId.trim()) {
+      throw new Error("Task tenant scope must be non-empty when provided.");
+    }
     if (!Number.isFinite(Date.parse(at))) {
       throw new Error("Task creation timestamp must be a valid date-time.");
     }
