@@ -515,3 +515,20 @@ This update is cumulative and does not supersede previously approved vision or t
 - Required affirmative versioned Terms acceptance is separate from Privacy Notice/legally required consent and optional marketing consent. Terms must not waive mandatory statutory rights or promise income.
 - **Release gate:** no live referral payouts, internal wallet/custody, or payment services until the actual money flow is reviewed by qualified Egyptian counsel and a licensed payment partner where required; tax, privacy and consumer obligations are assessed; user-facing agreements and evidence controls are ready.
 - This is a preliminary research/design document, not a legal opinion, licence, or certification of compliance. Product and legal status must be reviewed against current law and the final operating model.
+
+
+## Latest owner-approved financial policy update — 2026-10-19
+
+This update supersedes any earlier conflicting referral/project percentage split elsewhere in this living plan:
+
+- Total transaction fee ceiling: **1.00%** of qualifying transaction value.
+- SWENETR project share: **0.60%**.
+- All referral-user allocations combined: **0.40% maximum**, regardless of the number of referral generations.
+- Example for EGP 1,000: EGP 10.00 total ceiling, EGP 6.00 project allocation, and EGP 4.00 aggregate referral pool ceiling.
+- Generation allocation is intended to be geometric (each earlier generation receives 50% of the next). The supplied 3-generation example 20/10/5 piastres totals 35 piastres, not the 40-piastre referral pool. This ambiguity is recorded as a blocking acceptance decision; do not invent a residual-allocation rule.
+- Amounts use integer minor units and round down to the nearest piastre, with residuals explicitly accounted for and no breach of the 1% cap.
+- Add a dedicated planned Accounting Agent over an immutable, idempotent commission/reversal ledger. It must compute each user's individual statement, reconcile orders, merchant settlements and payment-provider records, and prevent duplicate credits/payouts.
+- Intended settlement cadence is each calendar-month close (28/29/30/31 days as applicable). The actual post-close payout window depends on reconciliation, eligibility/return holds, payment-provider completion and legal requirements and must be disclosed before activation.
+- This is an architecture requirement, not shipped functionality. No production DB writes, migrations, deployment, or payouts are authorized. Existing legal/tax/payment release gates remain mandatory.
+
+Canonical detail: [Commission Accounting and Monthly Settlement Policy](./architecture/COMMISSION_ACCOUNTING_AND_MONTHLY_SETTLEMENT.md). Align the referral architecture and compliance review with this policy; the older 0.5% / 0.5% split is historical and superseded.
