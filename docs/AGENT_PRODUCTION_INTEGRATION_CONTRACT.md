@@ -91,7 +91,7 @@ Treat this contract as a minimum security gate. Any proposal to relax an invaria
 
 ### Operating rule (2026-10-19)
 
-- Run the automated test suite and TypeScript typecheck for every relevant pull-request update. The repository workflow is scoped to source, tests, workflow configuration, and dependency-lock changes.
+- Run the automated test suite and TypeScript typecheck for every pull-request update, including documentation-only updates. The PR workflow no longer filters out changes by file path.
 - When a test or review identifies a reproducible defect, fix it on the existing feature branch, add a regression test where practical, update this contract or the relevant project documentation, and rerun the full checks without waiting for another user prompt.
 - Continue to keep changes reviewable and unmerged. Do not merge, deploy, migrate hosting, alter production data, or delete the existing Higgsfield copy as part of autonomous verification.
 - Do not report a check as passed until its completed workflow result confirms success. CI success is not production acceptance; production URL, authentication, tenant isolation, and deployment-specific smoke tests require separate evidence.
@@ -104,3 +104,5 @@ Treat this contract as a minimum security gate. Any proposal to relax an invaria
 - Automated workflow: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39195773963
 - Result confirmed: full automated test suite passed and TypeScript typecheck passed.
 - Pull request #5 remains open, draft, and unmerged. No production deployment was performed.
+- Workflow trigger broadened in commit c317dceb386720419adb580c96cd6e743807bb3d so documentation-only PR updates also invoke checks. A new run for that workflow change was not yet visible when checked; verify its completed status before treating the trigger change as validated.
+
