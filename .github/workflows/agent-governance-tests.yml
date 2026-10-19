@@ -1,0 +1,28 @@
+name: SWENETR Automated Tests
+
+on:
+  # Run once for every PR update, including documentation-only changes.
+  pull_request:
+    branches:
+      - docs/ai-agent-foundation
+
+permissions:
+  contents: read
+
+jobs:
+  automated-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+      - name: Run full automated test suite
+        run: bun test tests/*.test.ts
+      - name: Run TypeScript typecheck
+        run: bun run typecheck
