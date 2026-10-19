@@ -48,3 +48,14 @@ The first approved SWENETR milestone remains **“ولادة الفكرة واخ
 - Fresh unauthenticated fetch of `https://swenetr-trade.higgsfield.app` returned `login_required`; public access remains unresolved. This is an access check, not proof of a specific HTTP status.
 - Cloudflare adapter work is still not deployed. No Worker, staging D1, secrets, DNS, or production data were changed.
 - Next gate remains a build-capable Bun environment for adding `@cloudflare/vite-plugin` and `wrangler`, generating the lockfile with Bun, implementing a dedicated Cloudflare configuration that preserves `src/server.ts` security/error handling, and testing local preview before any staging provisioning.
+
+
+## Fresh live-browser verification — 2026-10-19 05:00 UTC
+
+- CI run [39202141547](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39202141547) completed successfully: Bun install, UI contract, adapted app/commerce security contract, TypeScript typecheck, automated tests, and production build all passed.
+- An anonymous live-browser smoke test of https://swenetr-trade.higgsfield.app completed. The root redirected to Higgsfield authentication at `https://higgsfield.ai/auth/sign-in?redirect_url=...`; the page rendered Higgsfield's “Welcome to Higgsfield / Sign in and continue creating” instead of SWENETR's standalone homepage.
+- Assets observed in that run belong to the Higgsfield authentication page. SWENETR's own static asset delivery therefore remains unverified for anonymous visitors.
+- No credentials were entered, no forms were submitted, and no application data, hosting configuration, secrets, or DNS were changed.
+- Tracking issue: [#6 — Restore anonymous public access to SWENETR and verify static assets](https://github.com/ismaileltahawy2/SWENETR/issues/6). The issue remains open; acceptance criteria are not met.
+- Interpretation: the current evidence points to an access/hosting gate before SWENETR app-level routes are served. Continue by determining whether public visibility/deployment policy is enforced by the Higgsfield project platform or by application routing. Preserve authentication for account operations; do not bypass access controls or expose private merchant/customer data.
+- The latest passing source CI is not evidence of successful Cloudflare compatibility or a live deployment. The isolated Cloudflare staging path remains unbuilt and undeployed until a build-capable Bun environment is available.
