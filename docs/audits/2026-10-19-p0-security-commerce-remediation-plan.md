@@ -125,3 +125,12 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - This is source-level CI only. It does not verify the live Higgsfield login path, provider-supplied client IP, production D1, real order lifecycle, or external payment flows.
 - An additional security review found that clearing the IP-wide login counter after a successful login would weaken spray resistance. The code now clears only the email-specific counter and preserves the shared IP budget; the adaptation guard explicitly rejects resetting the IP-wide counter on success.
 - PR #9 remains a draft targeting `main`; no merge or deployment has been performed.
+
+
+## Commerce integrity review — 2026-10-19 21:32Z
+
+- Reviewed `commerce.functions.ts` against migrations `0002_commerce_core.sql`, `0003_rate_limits.sql`, and `0004_storefront_taxonomy_feedback.sql`. The latter adds the `deleted_at` column used by product listing/deletion; the rate-limit table is present in its migration.
+- Expanded `tests/commerce-security.test.ts` on commit `16ac333a144b7306f633f9917f02b82c404da060` with source-contract checks for conditional stock decrement, order/event insertion guards, cancellation restoration guard, and merchant-scoped product/order reads.
+- CI for the exact head is currently in progress: run #139 https://github.com/ismaileltahawy2/SWENETR/actions/runs/39328191083. Do not call the new checks green until this run has a completed success conclusion.
+- Important verification limitation: these added checks inspect source text; they do not simulate concurrent D1 transactions, statement-failure rollback, or real database `changes()` semantics. Those runtime cases remain acceptance blockers before production. No migrations were applied, and no production data was changed.
+- Next: obtain the exact-head CI result, then add isolated runtime/database tests if the repository's available test dependencies support them; separately test merchant role/session negative cases. Keep PR #9 draft and do not deploy/merge.
