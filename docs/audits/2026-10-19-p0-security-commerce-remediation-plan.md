@@ -193,3 +193,11 @@ Official starting point for Egyptian regulatory review: the Central Bank of Egyp
 - Scope warning: source-contract tests assert source patterns; `tests/commerce-runtime.test.ts` independently reproduces SQL logic in in-memory SQLite. Neither test suite directly invokes deployed D1-backed handlers, proves D1's production transactional behavior, nor creates genuinely concurrent requests. Keep production race-safety unverified until isolated integration tests exercise the actual handler/query path and D1-compatible semantics.
 - Remaining release gate: rate limits for registration, public orders, and public messages rely on a trusted `cf-connecting-ip` header. If the production provider does not supply a trusted value, these public endpoints currently have no IP-wide limit. Verify provider behavior and add provider-specific abuse controls before release.
 - No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
+
+
+## Follow-up verification — 2026-10-19 22:12Z
+
+- CI runs #172 (push) and #173 (pull request) passed on commit `eb02ef091e3ec4e7cfdf354b52d101bb3fafab81`: UI contract, adaptation contract, TypeScript, automated tests, and production build. PR workflow: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39332984484
+- Public checkout now rejects products that are active but have no `owner_id`, preventing new orders that have no merchant account to fulfill them. An additional source-contract test was added afterward; its exact-head CI run is pending.
+- Login attempts for unknown emails now use a fixed dummy salt for the PBKDF2 work path and email input is capped at 180 characters. This reduces one timing-based account-enumeration signal; it is not a formal constant-time guarantee.
+- Remaining release blockers: verify trusted edge IP behavior or implement provider-specific throttling for registration/public order/public message endpoints; obtain real D1 handler/integration and concurrency coverage; perform authenticated production browser acceptance. No merge or deployment was performed.
