@@ -63,3 +63,8 @@ Static checks exist, but their presence does not mean they have passed. The desi
 
 ## Project history preservation
 The first approved historical milestone remains **“ولادة الفكرة واختيار الاسم” — 1 October 2026**. This audit date must not replace the original milestone date.
+
+
+### P1 — Template landing-page content and adaptation check are inconsistent
+Further inspection found that `src/landing-content.ts` still explicitly labels itself template demo content and contains generic workspace copy plus a `/assets/landing/template-preview.svg` placeholder. At the same time, `src/routes/index.tsx` renders `HomePage`, while `scripts/check-adaptation.mjs` expects the root route to render `LandingPage` and checks for owned landing media. The adaptation check is available as `check:adapted` but is not included in the `package.json` `build` command. This indicates a mismatch between the adapted SWENETR storefront and the leftover template adaptation scaffold; the check has not been run here, so this is a source-based predicted failure, not a claimed test result.  
+**Action:** decide which landing implementation is authoritative, remove unused template scaffold or adapt it to SWENETR, align the adaptation check with the real route, and include the relevant check in CI/build after it is made accurate. Run the check to confirm the result.
