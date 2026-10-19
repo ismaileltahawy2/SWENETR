@@ -153,6 +153,17 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.transition("task-1", "queue", owner, "secret token=abc").ok).toBe(false);
   });
 
+  test("blank tenant IDs never establish task access or transition authority", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request({ taskId: "blank-tenant-task", tenantId: " " }), owner);
+    const blankTenantAdmin: Principal = {
+      id: "admin-blank", kind: "admin", tenantId: " ", authenticatedByServer: true,
+    };
+    expect(() => flow.get("blank-tenant-task", blankTenantAdmin)).toThrow("not authorized");
+    expect(flow.transition("blank-tenant-task", "validate", blankTenantAdmin, "Attempt with blank tenant scope.").ok)
+      .toBe(false);
+  });
+
   test("task reads require server identity and enforce tenant scope", () => {
     const flow = new TaskLifecycle();
     flow.create(request(), merchant);
