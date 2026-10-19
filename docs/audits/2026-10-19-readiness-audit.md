@@ -34,9 +34,9 @@ The home page creates repeated oscillator tones with the Web Audio API after a u
 Server functions implement account registration/login, product creation/deletion, order placement, stock decrement, cancellation/restoration, and merchant status transitions. Code inspection alone cannot establish race-safety, schema compatibility, correct event logging, or production behavior.  
 **Action:** add/run tests for insufficient stock, concurrent orders, one-time stock restoration on cancellation, invalid state transitions, non-owner product deletion, role checks, duplicate registration, rate limits, and unavailable database bindings. Use a disposable test database; never test destructive operations on live customer data.
 
-### P1 — Public message endpoint needs abuse-resistance review
-`submitPublicMessage` accepts contact/suggestion submissions and writes to the database. In the inspected function, no rate-limit or abuse-control call is visible.  
-**Action:** assess server-side throttling, spam controls, input handling, retention/access policy, and operational monitoring before public launch.
+### P1 — Public message endpoint: rate limit added; verification pending
+`submitPublicMessage` accepts contact/suggestion submissions and writes to the database. A server-side IP-derived limit has now been added, reusing the existing rate-limit table/helper. This is a mitigation, not a full spam-control or abuse-resistance review.  
+**Action:** run tests against the endpoint and assess input handling, retention/access policy, operational monitoring, and whether shared IPs require a more nuanced policy before public launch.
 
 ### P1 — Production auth/session behavior remains unverified
 The code uses PBKDF2 password derivation, server-side sessions, and an HttpOnly/Secure/SameSite cookie. These are useful implementation signals, not a completed security audit. Secure-cookie behavior, expiration/cleanup, session revocation, error handling, and deployment configuration must be tested in the target environment.
@@ -48,7 +48,7 @@ Static checks exist, but their presence does not mean they have passed. The desi
 - Source files read: **yes, selected files only**.
 - Production browser smoke test: **not performed**.
 - Clean install/build/typecheck/test run: **not performed in this audit**.
-- Latest GitHub Actions pass/fail status: **not verified in this audit**.
+- GitHub Actions: **one prior staging-branch run was inspected and failed at the adaptation-contract step; later main-branch commit status has no individual status records, so current CI result remains unverified**.
 - Security penetration test: **not performed**.
 - Higgsfield passkey/access issue: **still reported by the project owner; not resolved by this code review**.
 
