@@ -47,6 +47,15 @@ The official Cloudflare TanStack Start guide, updated 2026-10-13, recommends ins
 - The GitHub file-editing connector can edit repository files but cannot run Bun to generate a trustworthy lockfile or execute a Cloudflare build/preview. Therefore, do not hand-edit `bun.lock` or make an unverified adapter change just to make the dashboard Deploy button usable.
 - Next implementation step: use a build-capable checkout to add dependencies with Bun, implement a dedicated Cloudflare Vite path, update the lockfile through Bun, and run checks plus local Cloudflare preview. Only then proceed to an isolated staging Worker/D1.
 
+## Security hardening checkpoint — 2026-10-19
+
+- Updated `src/lib/api/commerce.functions.ts` on this branch only (commit: https://github.com/ismaileltahawy2/SWENETR/commit/51743010742538254416378ae459afdafbe8aa12).
+- `placeOrder` now applies a privacy-preserving IP-keyed limit of 20 requests per 15-minute window before product lookup/order creation.
+- `submitPublicMessage` now applies a privacy-preserving IP-keyed limit of 5 requests per 15-minute window before storing contact/suggestion messages.
+- Both endpoints reuse the existing `rate_limits` table and hashed keys; raw IP addresses are not stored as rate-limit keys.
+- **Verification pending:** this source edit has not yet been confirmed by a new CI run or D1-backed runtime test. Do not claim the rate limits are fully validated until CI and isolated staging tests complete.
+- No database was provisioned or changed; no Worker was deployed; no production host, secrets, DNS, or customer data were touched.
+
 ## References
 - Official guide: https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/
 - Vite environments: https://developers.cloudflare.com/workers/vite-plugin/reference/vite-environments/
