@@ -85,6 +85,11 @@ export class TaskLifecycle {
     if (!request.taskId.trim() || !request.agentId.trim() || !request.requesterId.trim()) {
       throw new Error("Task ID, requester ID, and agent ID are required.");
     }
+    const mayCreateForAnother = actor.kind === "owner" || actor.kind === "admin" ||
+      (actor.kind === "agent" && actor.id === "ORCH-01");
+    if (!mayCreateForAnother && actor.id !== request.requesterId) {
+      throw new Error("A principal may create tasks only for itself unless it is the verified owner, administrator, or orchestrator.");
+    }
     if (this.#tasks.has(request.taskId)) throw new Error("Duplicate task ID.");
     const task: GovernedTask = Object.freeze({
       request: Object.freeze({ ...request }),
