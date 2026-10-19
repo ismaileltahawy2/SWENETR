@@ -98,7 +98,7 @@ test("order cancellation SQL restores stock at most once", () => {
     const restoreStock = () =>
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").run("o1", "o1");
     const recordCancellation = () =>
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','restored',? WHERE changes()=1").run("event-" + db.query("SELECT COUNT(*) AS n FROM order_events").get().n, "o1", "merchant1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'event-cancelled','o1','cancelled','restored','merchant1' WHERE changes()=1").run();
 
     expect(cancelOrder().changes).toBe(1);
     restoreStock();
