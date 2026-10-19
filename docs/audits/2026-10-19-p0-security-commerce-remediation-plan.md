@@ -201,3 +201,10 @@ Official starting point for Egyptian regulatory review: the Central Bank of Egyp
 - Public checkout now rejects products that are active but have no `owner_id`, preventing new orders that have no merchant account to fulfill them. An additional source-contract test was added afterward; its exact-head CI run is pending.
 - Login attempts for unknown emails now use a fixed dummy salt for the PBKDF2 work path and email input is capped at 180 characters. This reduces one timing-based account-enumeration signal; it is not a formal constant-time guarantee.
 - Remaining release blockers: verify trusted edge IP behavior or implement provider-specific throttling for registration/public order/public message endpoints; obtain real D1 handler/integration and concurrency coverage; perform authenticated production browser acceptance. No merge or deployment was performed.
+
+
+### Exact-head verification — 2026-10-19 22:14Z
+
+- Run #175 completed successfully for code/test commit `bd332b89e9b0d485e659ccf342db4f9eadee398d`; all five verification steps passed, including the new checkout-owner source-contract test. https://github.com/ismaileltahawy2/SWENETR/actions/runs/39333327515
+- Run #176 also completed successfully on the then-current branch head `7e585209cbb43320e2bf370bca09804849a1d290`, including the audit-document update. https://github.com/ismaileltahawy2/SWENETR/actions/runs/39333359500
+- The order-owner guard is verified by source-level CI, not by live D1 or production checkout. Remaining release blockers listed above still apply.
