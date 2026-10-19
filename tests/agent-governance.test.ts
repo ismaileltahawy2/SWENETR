@@ -39,6 +39,14 @@ describe("SWENETR agent governance policy", () => {
     expect(canReadAudit(forgedOwner, "store-a")).toBe(false);
   });
 
+  test("blank tenant identifiers never authorize audit access", () => {
+    const blankTenantPrincipal: Principal = {
+      id: "blank-tenant", kind: "merchant", tenantId: " ", authenticatedByServer: true,
+    };
+    expect(canReadAudit(blankTenantPrincipal, " ")).toBe(false);
+    expect(canReadAudit(merchant, " ")).toBe(false);
+  });
+
   test("unknown agents and actions outside allow-list are denied", () => {
     expect(authorizeAgentTask({
       taskId: "t1", requesterId: "x", agentId: "NOPE", action: "agent:propose",
@@ -123,6 +131,16 @@ describe("SWENETR agent governance policy", () => {
     audit.append(event({ eventId: "evt-store-a", tenantId: "store-a" }));
     expect(audit.read(merchant).map((item) => item.eventId)).toEqual(["evt-store-a"]);
     expect(() => audit.read(merchant, "store-b")).toThrow("Audit read is not authorized.");
+  });
+
+  test("audit list reads reject blank tenant scope", () => {
+    const audit = new AuditLedger();
+    audit.append(event({ eventId: "evt-blank-tenant", tenantId: " " }));
+    const blankTenantPrincipal: Principal = {
+      id: "blank-tenant", kind: "merchant", tenantId: " ", authenticatedByServer: true,
+    };
+    expect(() => audit.read(blankTenantPrincipal)).toThrow("Audit read is not authorized.");
+    expect(() => audit.read(merchant, " ")).toThrow("Audit read is not authorized.");
   });
 
   test("reviewer and admin audit access remains tenant-scoped, unlike verified owner", () => {
