@@ -128,3 +128,10 @@ Treat this contract as a minimum security gate. Any proposal to relax an invaria
 - The next Actions run reached 61 passing tests and 4 failures. Log inspection isolated the remaining failures to two incomplete parts of the strict-timestamp change: the monitoring validator still had an over-escaped regular expression, and task transitions still used `Date.parse` directly rather than the shared strict validator.
 - Corrected the monitoring regex and routed task-transition validation through the strict ISO date-time validator. The creation-time strict validator and audit regex correction were already in place.
 - Await a fresh run on the latest PR revision; prior failed runs are not evidence of success, and typecheck was skipped after test failure.
+
+
+### Audit action vocabulary hardening — 2026-10-19
+
+- The reference audit append guard now rejects action strings that are not members of the SWENETR `Action` vocabulary. This prevents malformed or arbitrary labels (including unrecognized mutation-like labels) from being accepted as if they were governed actions.
+- Added a regression test for an unrecognized `audit:delete` action. The existing explicit `audit:modify` rejection remains in force.
+- This validates event shape only; it does not make the in-memory ledger durable, tamper-evident, or independently authenticated. Production must keep action enums constrained at the API/schema boundary and use trusted server-side audit writers.
