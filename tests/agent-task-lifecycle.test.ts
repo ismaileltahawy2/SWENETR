@@ -73,6 +73,7 @@ describe("SWENETR governed task lifecycle", () => {
   test("creation requires verified server identity and unique task IDs", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request(), forgedReviewer)).toThrow("server-authenticated");
+    expect(() => flow.create(request(), { ...owner, id: " " })).toThrow("non-empty ID");
     flow.create(request(), merchant);
     expect(() => flow.create(request(), merchant)).toThrow("Duplicate task ID");
     expect(() => flow.create(request({ taskId: "unknown-agent-task", agentId: "NO-SUCH-AGENT" }), merchant))
@@ -241,6 +242,8 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.get("task-1", merchant)?.request.tenantId).toBe("store-a");
     expect(() => flow.get("task-1", foreignMerchant)).toThrow("not authorized");
     expect(() => flow.get("task-1", forgedReviewer)).toThrow("not authorized");
+    expect(() => flow.get("task-1", { ...owner, id: " " })).toThrow("not authorized");
+    expect(() => flow.history("task-1", { ...owner, id: " " })).toThrow("not authorized");
     expect(flow.get("missing-task", owner)).toBeUndefined();
   });
 
