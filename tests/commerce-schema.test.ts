@@ -194,7 +194,8 @@ test("rate-limit counters increment per key and reset after the 15-minute window
 
     db.query("UPDATE rate_limits SET window_started_at=datetime('now','-16 minutes') WHERE rate_key='ip-a'").run();
     expect(increment("ip-a")).toBe(1);
-    expect(increment("ip-b")).toBe(1);
+    // Resetting ip-a must not reset ip-b, whose counter remains at two attempts.
+    expect(increment("ip-b")).toBe(2);
   } finally {
     db.close();
   }
