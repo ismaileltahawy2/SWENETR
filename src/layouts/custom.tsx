@@ -302,7 +302,7 @@ function GenerationsWorkspace({
 
 export function CustomTemplate({ previewMode = false }: { previewMode?: boolean }) {
   const [activeId, setActiveId] = useState("overview");
-  const [activity, setActivity] = useState<ActivityItem[]>(INITIAL_ACTIVITY);
+  const [activity, setActivity] = useState<ActivityItem[]>([]);
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
   const [workspaceName, setWorkspaceName] = useState("SWENETR merchant workspace");
