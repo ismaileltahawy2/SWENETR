@@ -65,11 +65,16 @@ test("product stock and order quantity constraints reject invalid values", () =>
       insertProduct.run("p-bad", "merchant1", "Bad stock", "", "Other", 100, "EGP", -1, "active"),
     ).toThrow();
     insertProduct.run("p1", "merchant1", "Valid product", "", "Other", 100, "EGP", 5, "active");
+    const insertOrder = db.query(
+      "INSERT INTO orders (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, commission_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    );
     expect(() =>
-      db.query(
-        "INSERT INTO orders (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, commission_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-      ).run("o-bad", "p1", "merchant1", "Customer", "01000000000", "Example address", 0, 100, 0, "EGP", "pending", "not_applicable"),
+      insertOrder.run("o-bad-quantity", "p1", "merchant1", "Customer", "01000000000", "Example address", 0, 100, 0, "EGP", "pending", "not_applicable"),
     ).toThrow();
+    expect(() =>
+      insertOrder.run("o-bad-total", "p1", "merchant1", "Customer", "01000000000", "Example address", 2, 100, 100, "EGP", "pending", "not_applicable"),
+    ).toThrow();
+    insertOrder.run("o-valid", "p1", "merchant1", "Customer", "01000000000", "Example address", 2, 100, 200, "EGP", "pending", "not_applicable");
   } finally {
     db.close();
   }
