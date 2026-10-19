@@ -173,9 +173,8 @@ export class AuditLedger {
     if (!canReadAudit(principal, tenantId)) {
       throw new Error("Audit read is not authorized.");
     }
-    if (canMonitorAll(principal) || principal.kind === "reviewer" || principal.kind === "admin") {
-      return this.#events.slice();
-    }
+    if (canMonitorAll(principal)) return this.#events.slice();
+    // Reviewers and admins are still tenant-scoped unless they are the verified owner.
     return this.#events.filter((event) => event.tenantId === principal.tenantId);
   }
 }
