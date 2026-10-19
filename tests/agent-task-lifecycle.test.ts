@@ -98,6 +98,21 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.history("task-1", owner)).toHaveLength(0);
   });
 
+  test("unknown runtime principal roles cannot create, read, or transition tasks", () => {
+    const flow = new TaskLifecycle();
+    const unknownRole = { ...merchant, kind: "superuser" as Principal["kind"] };
+
+    expect(() => flow.create(request(), unknownRole)).toThrow("valid role");
+    flow.create(request(), merchant);
+    expect(() => flow.get("task-1", unknownRole)).toThrow("not authorized");
+    expect(() => flow.history("task-1", unknownRole)).toThrow("not authorized");
+    const transition = flow.transition("task-1", "cancel", unknownRole, "Attempt using an unknown role.");
+    expect(transition.ok).toBe(false);
+    expect(transition.reason).toContain("valid role");
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+    expect(flow.history("task-1", owner)).toHaveLength(0);
+  });
+
   test("creation requires verified server identity and unique task IDs", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request(), forgedReviewer)).toThrow("server-authenticated");
