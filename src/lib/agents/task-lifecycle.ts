@@ -181,7 +181,7 @@ export class TaskLifecycle {
     if (!actor.id.trim() || !transitionId.trim() || !at.trim()) {
       return { ok: false, reason: "Transition actor ID, transition ID, and timestamp are required." };
     }
-    if (!Number.isFinite(Date.parse(at))) {
+    if (!isValidDateTime(at)) {
       return { ok: false, reason: "Transition timestamp must be a valid date-time." };
     }
     // Optional optimistic-concurrency guard for callers that captured a prior version.
