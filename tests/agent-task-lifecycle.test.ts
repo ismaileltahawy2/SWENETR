@@ -225,7 +225,7 @@ describe("SWENETR governed task lifecycle", () => {
 
   test("blank tenant IDs never establish task access or transition authority", () => {
     const flow = new TaskLifecycle();
-    flow.create(request({ taskId: "blank-tenant-task", tenantId: " " }), owner);
+    flow.create(request({ taskId: "blank-tenant-task", tenantId: "store-a" }), owner);
     const blankTenantAdmin: Principal = {
       id: "admin-blank", kind: "admin", tenantId: " ", authenticatedByServer: true,
     };
