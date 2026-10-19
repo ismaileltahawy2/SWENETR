@@ -18,6 +18,10 @@ This document does not claim that production authentication, durable storage, pa
 9. **Fail closed.** If identity, tenant scope, persistence, audit append, approval validation, or policy evaluation fails, do not perform the requested business side effect.
 10. **No production rollout from this PR.** Merging code or passing unit tests does not establish that the app is integrated or safe to deploy.
 
+## Reference audit append guard added during review
+
+The in-memory `AuditLedger.append(event, actor)` reference API now requires a server-authenticated principal, checks that the event's actor ID and kind match that principal, and requires non-owner event tenant scope to match the principal's tenant. This is a defense-in-depth check for tests and reference callers only; it does not authenticate the principal itself, provide durable/tamper-evident storage, or replace database permissions and service-layer authorization. The production audit writer must derive the actor from trusted server context and must not accept a caller-supplied principal as proof of identity.
+
 ## Required service boundaries
 
 Implement these behind explicit interfaces before replacing the reference stores:
