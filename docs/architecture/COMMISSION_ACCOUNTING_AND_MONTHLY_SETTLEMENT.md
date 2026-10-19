@@ -104,3 +104,14 @@ This is an approved architecture and product requirement, not a claim that the c
 ## Owner confirmation — 2026-10-19
 
 The owner confirms that the 60/40-piastre wording was an unintended typo; the authoritative intended rates are 0.60% and 0.40% respectively. For EGP 1,000 this is EGP 6.00 (600 piastres) for SWENETR and EGP 4.00 (400 piastres) for the aggregate referral pool. Do not treat the piastre wording as a rate change.
+
+
+## Owner-approved generation formula — 2026-10-19
+
+The owner confirms the textual direction: **each later eligible referral generation receives twice the allocation of the immediately preceding generation**. For each transaction, let `N` be the number of eligible referral generations on that transaction's finite attribution chain. Assign generation weights `1, 2, 4, ..., 2^(N-1)` from the direct referrer outward, and normalize those weights against the 400-piastre pool per EGP 1,000 qualifying value (equivalently, 0.40% of the qualifying base). Each generation's monetary allocation is the integer-piastre floor of its normalized share. Use exact integer/rational arithmetic (BigInt or equivalent), not floating point. Any residual caused by rounding down remains explicitly unallocated and must not be silently reassigned.
+
+For a qualifying EGP 1,000 transaction with three eligible generations, the weights are 1:2:4, giving unrounded amounts 400/7, 800/7, and 1,600/7 piastres. Round down: direct referrer 57 piastres, second generation 114 piastres, third generation 228 piastres; total paid = 399 piastres and 1 piastre remains as a recorded rounding residual. This replaces the earlier illustrative 20/10/5 split.
+
+The referral network may have unlimited depth overall, but any individual transaction has a finite eligible ancestor chain. Normalize the pool over the actual eligible generations for that transaction; missing/ineligible generations are not fabricated or paid. If `N=0`, no referral reward is allocated. Deep-chain calculations must avoid integer overflow and be tested with very deep synthetic chains. The aggregate referral amount can never exceed 0.40% of the qualifying base and the overall fee can never exceed 1.00%.
+
+This resolves the previously open generation-ratio direction and three-generation example. Qualifying transaction base, eligibility, reversals, monthly settlement and legal/tax/payment release gates remain as documented.
