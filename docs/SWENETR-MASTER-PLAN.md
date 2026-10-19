@@ -539,3 +539,8 @@ Canonical detail: [Commission Accounting and Monthly Settlement Policy](./archit
 ## Owner confirmation — 2026-10-19
 
 The owner confirms that the 60/40-piastre wording was an unintended typo; the authoritative intended rates are 0.60% and 0.40% respectively. For EGP 1,000 this is EGP 6.00 (600 piastres) for SWENETR and EGP 4.00 (400 piastres) for the aggregate referral pool. Do not treat the piastre wording as a rate change.
+
+
+## Confirmed referral-generation formula — 2026-10-19
+
+The owner approved the textual rule: each later eligible generation receives twice the preceding generation. For each transaction, normalize weights `1:2:4:...:2^(N-1)` over the 0.40% referral pool, where `N` is the number of eligible generations on that finite attribution chain. Use exact integer arithmetic and round down to the nearest piastre; record any residual without silently reallocating it. For EGP 1,000 and three eligible generations, the amounts are 57, 114 and 228 piastres, with 1 piastre recorded as residual. This supersedes the 20/10/5-piastre illustration. Tree depth is unlimited across the network, while each individual transaction uses its finite eligible chain. Test deep chains for overflow, idempotency, refunds and the hard 1% total fee ceiling.
