@@ -36,7 +36,10 @@ function cancel(id: string, merchantId: string) {
 }
 beforeEach(() => {
   db = new Database(":memory:");
-  for (const file of migrationFiles) db.exec(readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8"));
+  for (const file of migrationFiles) {
+    const sql = readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8");
+    if (sql.trim()) db.exec(sql);
+  }
 });
 afterEach(() => db.close());
 
