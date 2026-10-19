@@ -10,7 +10,7 @@ function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); const f = new FormData(event.currentTarget);
     try { const result = mode === "register" ? await registerAccount({data:{fullName:String(f.get("fullName")||""),email:String(f.get("email")||""),password:String(f.get("password")||""),role}}) : await loginAccount({data:{email:String(f.get("email")||""),password:String(f.get("password")||"")}});
-      if (result.ok) { window.location.assign("/dashboard"); } else setMessage(result.message);
+      if (result.ok) { window.location.assign(result.user.role === "merchant" ? "/dashboard" : "/"); } else setMessage(result.message);
     } catch (e) { setMessage(e instanceof Error ? e.message : "تعذر إتمام العملية. حاول مرة أخرى."); } finally { setBusy(false); }
   }
   useEffect(()=>{
