@@ -22,6 +22,10 @@ This document does not claim that production authentication, durable storage, pa
 
 The in-memory `AuditLedger.append(event, actor)` reference API now requires a server-authenticated principal, checks that the event's actor ID and kind match that principal, and requires non-owner event tenant scope to match the principal's tenant. This is a defense-in-depth check for tests and reference callers only; it does not authenticate the principal itself, provide durable/tamper-evident storage, or replace database permissions and service-layer authorization. The production audit writer must derive the actor from trusted server context and must not accept a caller-supplied principal as proof of identity.
 
+## Reference task-reason secret screening added during review
+
+The in-memory task creation path rejects reasons containing a small set of obvious secret markers (for example, password, secret, token, card_number, and CVV), and a regression test covers this guard. This is only a heuristic: it can miss secrets without these markers and can reject harmless text. Production must apply data minimization, structured reason codes, redaction before logging/persistence, and appropriate secret/PII detection at trusted service boundaries; never rely on this keyword check as a complete DLP control.
+
 ## Reference transition evidence hardening added during review
 
 The in-memory task transition record now captures the task version and proposed action observed immediately before each transition. This makes the reference history explicit about which version/action an approval transition reviewed and is covered by a regression test. It is not a substitute for a durable approval entity or a database transaction: production must bind the approval to the exact persisted task version and action, invalidate it on material changes, and atomically commit task state, approval decision, history, and audit evidence.
