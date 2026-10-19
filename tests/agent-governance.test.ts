@@ -126,6 +126,13 @@ describe("SWENETR agent governance policy", () => {
     expect(() => audit.append(event({ eventId: "evt-3", action: "audit:modify" }))).toThrow("append-only");
   });
 
+  test("audit append rejects blank required fields and blank tenant scope", () => {
+    const audit = new AuditLedger();
+    expect(() => audit.append(event({ eventId: " ", reason: "Valid reason." }))).toThrow("ID, actor, action, timestamp, and reason are required");
+    expect(() => audit.append(event({ eventId: "evt-blank-scope", tenantId: " " }))).toThrow("tenant scope must be non-empty");
+    expect(() => audit.append(event({ eventId: "evt-blank-actor", actorId: " " }))).toThrow("ID, actor, action, timestamp, and reason are required");
+  });
+
   test("merchant sees only audit events for its own store", () => {
     const audit = new AuditLedger();
     audit.append(event());
