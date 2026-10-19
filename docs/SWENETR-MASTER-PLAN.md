@@ -494,3 +494,16 @@ This update is cumulative and does not supersede previously approved vision or t
 - Apply proportionate anti-fraud, privacy, attribution-locking and spam controls without imposing a hidden blanket quota on legitimate referral volume. Referrals never grant access to another user's account or workspace.
 - **Still awaiting explicit financial approval:** exact referral percentages and payout terms. The previously documented 0.25% / 0.125% / 0.0625% schedule is a proposal only, funded within the existing 1% platform fee, and must not be advertised as guaranteed income or activated before financial/legal review.
 - **Documentation added:** see [REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md), section 8, for detailed requirements and acceptance tests.
+
+### F. Owner-approved fixed 1% total transaction fee split (2026-10-19)
+
+**Approved commercial rule; supersedes the earlier proposed referral percentages:**
+
+- The combined deduction on a qualifying transaction is fixed at **1% of transaction gross value**. Referral rewards are included in that 1%; they are never charged on top.
+- **0.5% of transaction value** is the SWENETR project share.
+- **Up to 0.5% of transaction value in total** is the referral rewards pool, regardless of how many generations the referral network reaches.
+- Unlimited referral-tree depth does not mean unlimited per-sale payouts. All rewards for a single qualifying sale must fit within the same 0.5% referral pool. The distribution among eligible levels is not yet defined and must not be guessed in implementation.
+- Example: qualifying transaction of EGP 1,000 → total fee at most EGP 10, of which EGP 5 is the project share and no more than EGP 5 in total may be allocated to all referral beneficiaries.
+- The former proposed 0.25% / 0.125% / 0.0625% schedule is superseded as a proposal for allocation; do not implement it as the active rate card.
+- Define the qualifying gross base, currency minor-unit rounding, treatment of taxes/discounts/shipping, and refunds/chargebacks before financial implementation. Enforce the cap server-side with idempotent ledger entries and reconciliation.
+- The split is documented as owner-approved product direction, but no reward/payout engine is live. Production activation remains blocked on implementation, tests, and applicable legal/tax/payment review.
