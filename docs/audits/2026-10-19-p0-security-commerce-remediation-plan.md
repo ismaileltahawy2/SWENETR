@@ -105,3 +105,15 @@ This checkpoint supplements the initial plan above and records later evidence/ow
 - `src/routes/login.tsx`: an already-authenticated session now routes merchants to `/dashboard` and customers/suppliers to `/`, matching the successful-login path.
 - `scripts/check-adaptation.mjs`: added a static guard for the existing-session role redirect.
 - **Verification status at checkpoint:** source changes were committed to this branch, but CI has not yet been confirmed for these new commits. No production deployment, production database write/migration, secret change, merge, or payout was performed.
+
+
+## Live CI findings and follow-up — 2026-10-19 21:26Z
+
+- The workflow trigger was corrected on this feature branch to run on pushes to `fix/p0-security-and-commerce` and pull requests targeting `main`. It is not yet present on `main`; do not claim the base branch's workflow policy has changed.
+- First exact-head CI run #125 (commit `3c0aa69117edf4a887cfa7f1d50a85cac64f742c`) reported UI contract and adaptation checks passing, typecheck passing, and the automated test suite failing 2 of 11 tests:
+  - `tests/commerce-security.test.ts` asserted the old registration-IP limiter expression after the implementation was made conditional on a trusted edge IP.
+  - `tests/landing-contract.test.ts` still expected the legacy `previewMode` template in `/app`, while `src/routes/app.tsx` intentionally redirects the legacy template to the real dashboard to avoid exposing mock workspace UI.
+- Both tests were updated to assert the current intended contracts, not to suppress failures. New CI runs #126–#128 are queued/in progress for commits `4caa95576b6670103b06e8699a9581bf566a7081` and `307f1df19f41ab60577d1d35fc0ad805ddd27d2d`; recheck final conclusions before calling the suite green.
+- A source review found a deployment compatibility hazard: treating a missing trusted IP as the literal `unknown-ip` would put all buyers into one shared rate-limit bucket. `requestIp()` now returns null when Cloudflare's edge-provided `cf-connecting-ip` header is absent. Per-IP limits are applied only when that trusted header exists; login retains a per-email limit without it. **Release gate:** before production, confirm the actual hosting provider supplies a trusted client-IP header or add a provider-specific trusted-edge strategy / other abuse controls. Do not trust arbitrary `X-Forwarded-For` input.
+- Static adaptation checks now assert atomic account/session creation, IP-wide and per-email login limits, clearing applicable counters after successful login, public order rate limits when a trusted IP is available, and no global shared unknown-IP bucket.
+- Current latest code/test commits are on the same isolated branch and remain unmerged. No production deployment, production DB write/migration, secrets change, bank connection, or payment was performed.
