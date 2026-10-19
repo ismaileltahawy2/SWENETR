@@ -66,3 +66,42 @@
 
 ## Change log
 - 2026-10-19: Created this remediation plan on `fix/p0-security-and-commerce`. No production resources were changed.
+
+
+## Resume checkpoint — 2026-10-19 21:15Z
+
+This checkpoint supplements the initial plan above and records later evidence/owner-approved requirements. Historical statements in the initial plan describe what was known at that time; use this section for the current sequence.
+
+### Repository and release state verified during resume
+
+- Repository default branch is `main`. Do not commit directly to `main`, merge a PR, deploy, apply production migrations, change secrets, or make real-money movements during this remediation.
+- `fix/p0-security-and-commerce` began as a separate branch one documentation commit ahead of `main`; code-level remediation is now being continued on that branch.
+- Draft PR #7 (`fix/auth-role-redirect-2026-10-19`) remains open and unmerged. Its PR description reports run #115 passed on commit `3bb97cd65c1647076a9df491a990baacf9d47050`; its later IP-wide login-limit commit `173c67c48e6cf6b5fac638627c50b508c09ee21d` was described as run #116 in progress at the time of the PR text. Recheck the current run result rather than assuming it passed.
+- Draft PR #8 (`feat/primary-secondary-accounts`) remains open and unmerged. It is documentation-focused and includes owner-approved referral and account-separation requirements.
+- Read-only production observations recorded in PR #7 report migration history through `0004_storefront_taxonomy_feedback.sql`, zero sampled consistency anomalies at the inspection time, and differences between live D1 and repository migration files. These observations do not authorize a migration.
+- The live Higgsfield site's tested public routes previously returned `401 unauthenticated`; authenticated browser acceptance remains outstanding. Do not treat CI success or database consistency as resolution of this blocker.
+
+### Owner-approved requirements now included in the implementation plan
+
+1. **Commission accounting:** 1.00% total ceiling on a qualifying transaction; 0.60% SWENETR allocation and no more than 0.40% in aggregate referral rewards. Use exact integer minor-unit arithmetic, weights `1:2:4:...` for a finite eligible chain, round down per generation, and record any remainder without silently reallocating it.
+2. **Referral signup:** optional direct signup or signup via a valid referral link. The invitee chooses their own role; registration alone never earns a reward.
+3. **Referral privacy and role separation:** team/workspace membership is distinct from referral attribution. The referrer may see only a masked display derived from the existing name (example `ا**دم***د`) and minimum permitted referral status; do not expose full names, contact data, internal IDs, per-user sales/orders/products, or per-invitee monetary commission. Enforce this server-side, not merely in UI.
+4. **Restricted surplus category — “فائض ميزانية”:** future-stage, credit-only recording of eligible commission-allocation residuals and other approved surpluses; no electronic debit, transfer, spending, disbursement, or reallocation by the app/API/agents. Future separate bank account is an intention, not a current integration. Exclude it from ordinary operating-budget available-to-spend totals while preserving legally required accounting, tax, audit, and reconciliation records. Actual disposition remains outside application controls and reserved to the owner.
+5. These are **approved requirements, not live features**. Do not implement a payout, bank integration, financial movement, production schema change, or deployment as a side effect of documenting them. Legal/tax/payment-provider release gates remain mandatory.
+
+### Execution order from this checkpoint
+
+- **P0-1 — Verify the exact remediation head:** obtain a draft PR/CI run targeting `main`; run `bun run check:ui`, `bun run check:adapted`, `bun run typecheck`, `bun run test`, and `bun run build` on that exact head. A source edit without a completed run is not “verified.”
+- **P0-2 — Authentication and public-write hardening:** keep account+initial-session creation atomic; enforce both per-IP and per-IP/per-email login limits; throttle public order creation; test role-aware redirects for new and existing sessions. These source-level changes require CI confirmation and later authorized browser verification.
+- **P0-3 — Commerce integrity:** validate database-side monetary/quantity guards, inventory decrement, cancellation stock restoration idempotency, legal state transitions, and event atomicity. Use isolated test databases only; no production migration.
+- **P0-4 — Server-side authorization/privacy tests:** cover cross-merchant access, customer/supplier access to merchant-only actions, and the future referral dashboard's data-minimization contract. Do not expose referral private data until these tests exist.
+- **P1 — Live access diagnosis:** isolate Higgsfield's 401 with an authenticated/anonymous browser flow and provider-side visibility/auth settings. Keep Cloudflare as a separately gated staging path; do not switch hosts or migrate live data until isolated D1, backup/export, compatibility, rollback, and end-to-end acceptance are proven.
+- **P1 — Product and UX regressions:** reproduce the exact “value must be <=” validation failure; verify product search/delete ownership, public counters, contact/suggestions throttling, mobile/desktop parity, and translated-language claims.
+- **P2 — Feature implementation:** only after P0 stability, implement referral attribution/dashboard privacy, the commission ledger, and the surplus-category ledger in a separate reviewed phase. Real-money payouts and any bank integration stay blocked pending legal/tax review and licensed-provider confirmation.
+
+### Code-level work resumed on this branch
+
+- `src/lib/api/commerce.functions.ts`: account creation and initial session are now submitted as a single database batch; login now has an IP-wide 40-attempt/15-minute ceiling in addition to the 10-attempt per-IP/per-email ceiling; public order submissions now have a 10-attempt/15-minute IP-derived ceiling.
+- `src/routes/login.tsx`: an already-authenticated session now routes merchants to `/dashboard` and customers/suppliers to `/`, matching the successful-login path.
+- `scripts/check-adaptation.mjs`: added a static guard for the existing-session role redirect.
+- **Verification status at checkpoint:** source changes were committed to this branch, but CI has not yet been confirmed for these new commits. No production deployment, production database write/migration, secret change, merge, or payout was performed.
