@@ -139,9 +139,9 @@ describe("SWENETR agent governance policy", () => {
     const audit = new AuditLedger();
     audit.append(event(), auditAgent);
     expect(audit.read(owner)).toHaveLength(1);
-    expect(() => audit.append(event())).toThrow("Duplicate audit event ID");
-    expect(() => audit.append(event({ eventId: "evt-2", reason: "secret token leaked" }))).toThrow("Potential secret");
-    expect(() => audit.append(event({ eventId: "evt-3", action: "audit:modify" }))).toThrow("append-only");
+    expect(() => audit.append(event(), auditAgent)).toThrow("Duplicate audit event ID");
+    expect(() => audit.append(event({ eventId: "evt-2", reason: "secret token leaked" }), auditAgent)).toThrow("Potential secret");
+    expect(() => audit.append(event({ eventId: "evt-3", action: "audit:modify" }), auditAgent)).toThrow("append-only");
   });
 
   test("audit append binds claimed actor identity and tenant to authenticated principal", () => {
@@ -157,25 +157,25 @@ describe("SWENETR agent governance policy", () => {
 
   test("audit append rejects malformed timestamps and invalid enum fields", () => {
     const audit = new AuditLedger();
-    expect(() => audit.append(event({ eventId: "evt-bad-time", occurredAt: "not-a-date" })))
+    expect(() => audit.append(event({ eventId: "evt-bad-time", occurredAt: "not-a-date" }), auditAgent))
       .toThrow("valid date-time");
-    expect(() => audit.append(event({ eventId: "evt-bad-kind", actorKind: "root" as AuditEvent["actorKind"] })))
+    expect(() => audit.append(event({ eventId: "evt-bad-kind", actorKind: "root" as AuditEvent["actorKind"] }), auditAgent))
       .toThrow("actor kind is invalid");
-    expect(() => audit.append(event({ eventId: "evt-bad-outcome", outcome: "executed" as AuditEvent["outcome"] })))
+    expect(() => audit.append(event({ eventId: "evt-bad-outcome", outcome: "executed" as AuditEvent["outcome"] }), auditAgent))
       .toThrow("outcome is invalid");
     expect(audit.read(owner)).toHaveLength(0);
   });
 
   test("audit append rejects blank required fields and blank tenant scope", () => {
     const audit = new AuditLedger();
-    expect(() => audit.append(event({ eventId: " ", reason: "Valid reason." }))).toThrow("ID, actor, action, timestamp, and reason are required");
-    expect(() => audit.append(event({ eventId: "evt-blank-scope", tenantId: " " }))).toThrow("tenant scope must be non-empty");
-    expect(() => audit.append(event({ eventId: "evt-blank-actor", actorId: " " }))).toThrow("ID, actor, action, timestamp, and reason are required");
+    expect(() => audit.append(event({ eventId: " ", reason: "Valid reason." }), auditAgent)).toThrow("ID, actor, action, timestamp, and reason are required");
+    expect(() => audit.append(event({ eventId: "evt-blank-scope", tenantId: " " }), auditAgent)).toThrow("tenant scope must be non-empty");
+    expect(() => audit.append(event({ eventId: "evt-blank-actor", actorId: " " }), auditAgent)).toThrow("ID, actor, action, timestamp, and reason are required");
   });
 
   test("merchant sees only audit events for its own store", () => {
     const audit = new AuditLedger();
-    audit.append(event());
+    audit.append(event(), auditAgent);
     audit.append(event({ eventId: "evt-2", actorId: "merchant-2", actorKind: "merchant", tenantId: "store-b" }), foreignMerchant);
     expect(audit.read(merchant)).toHaveLength(1);
     expect(() => audit.read({ ...merchant, id: " " })).toThrow("not authorized");
@@ -201,7 +201,7 @@ describe("SWENETR agent governance policy", () => {
 
   test("reviewer and admin audit access remains tenant-scoped, unlike verified owner", () => {
     const audit = new AuditLedger();
-    audit.append(event());
+    audit.append(event(), auditAgent);
     audit.append(event({ eventId: "evt-2", actorId: "merchant-2", actorKind: "merchant", tenantId: "store-b" }), foreignMerchant);
     const scopedReviewer: Principal = { id: "reviewer-a", kind: "reviewer", tenantId: "store-a", authenticatedByServer: true };
     const scopedAdmin: Principal = { id: "admin-a", kind: "admin", tenantId: "store-a", authenticatedByServer: true };
