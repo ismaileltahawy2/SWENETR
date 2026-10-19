@@ -120,7 +120,7 @@ export function canAssignAgentAction(agentId: string, action: Action): boolean {
  * interfaces; secrets must not be stored in the first place.
  */
 export function canMonitorAll(principal: Principal): boolean {
-  return principal.authenticatedByServer && principal.kind === "owner";
+  return principal.authenticatedByServer && Boolean(principal.id.trim()) && principal.kind === "owner";
 }
 
 export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
