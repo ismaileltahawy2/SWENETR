@@ -90,4 +90,15 @@ describe("SWENETR agent governance policy", () => {
     expect(audit.read(merchant)).toHaveLength(1);
     expect(audit.read(merchant)[0]?.tenantId).toBe("store-a");
   });
+
+  test("reviewer and admin audit access remains tenant-scoped, unlike verified owner", () => {
+    const audit = new AuditLedger();
+    audit.append(event());
+    audit.append(event({ eventId: "evt-2", tenantId: "store-b" }));
+    const scopedReviewer: Principal = { id: "reviewer-a", kind: "reviewer", tenantId: "store-a", authenticatedByServer: true };
+    const scopedAdmin: Principal = { id: "admin-a", kind: "admin", tenantId: "store-a", authenticatedByServer: true };
+    expect(audit.read(scopedReviewer)).toHaveLength(1);
+    expect(audit.read(scopedAdmin)).toHaveLength(1);
+    expect(audit.read(owner)).toHaveLength(2);
+  });
 });
