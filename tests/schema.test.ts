@@ -117,6 +117,26 @@ describe("ordered D1 commerce migrations", () => {
     expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
   });
 
+  test("supports isolated per-endpoint rate-limit counters and a 15-minute reset", () => {
+    const increment = (key: string) => {
+      db.query(
+        "INSERT INTO rate_limits (rate_key,attempt_count,window_started_at) VALUES (?,1,datetime('now')) ON CONFLICT(rate_key) DO UPDATE SET attempt_count=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN 1 ELSE rate_limits.attempt_count+1 END, window_started_at=CASE WHEN rate_limits.window_started_at <= datetime('now','-15 minutes') THEN datetime('now') ELSE rate_limits.window_started_at END",
+      ).run(key);
+      return db.query<{ attempt_count: number }, [string]>(
+        "SELECT attempt_count FROM rate_limits WHERE rate_key=?",
+      ).get(key)?.attempt_count;
+    };
+
+    expect(increment("order:ip-a")).toBe(1);
+    expect(increment("order:ip-a")).toBe(2);
+    expect(increment("public-message:ip-a")).toBe(1);
+    expect(increment("order:ip-b")).toBe(1);
+
+    db.query("UPDATE rate_limits SET window_started_at=datetime('now','-16 minutes') WHERE rate_key=?")
+      .run("order:ip-a");
+    expect(increment("order:ip-a")).toBe(1);
+  });
+
   test("enforces unique email and valid account roles", () => {
     const insert = db.query(
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
