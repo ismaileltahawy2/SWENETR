@@ -122,3 +122,9 @@ Treat this contract as a minimum security gate. Any proposal to relax an invaria
 - The first CI attempt after strict timestamp validation failed: the new regular-expression helper was over-escaped, so valid ISO timestamps were rejected and 36 tests failed (29 passed). The failure was inspected from the Actions job log rather than treating the run as a pass.
 - Corrected the escaping in both audit and task-lifecycle validators. This is a code fix, not a relaxation of validation.
 - A fresh CI result for the corrected commit is still pending; do not mark the branch green until the workflow completes.
+
+
+### CI regression follow-up — 2026-10-19 04:31 UTC
+- The next Actions run reached 61 passing tests and 4 failures. Log inspection isolated the remaining failures to two incomplete parts of the strict-timestamp change: the monitoring validator still had an over-escaped regular expression, and task transitions still used `Date.parse` directly rather than the shared strict validator.
+- Corrected the monitoring regex and routed task-transition validation through the strict ISO date-time validator. The creation-time strict validator and audit regex correction were already in place.
+- Await a fresh run on the latest PR revision; prior failed runs are not evidence of success, and typecheck was skipped after test failure.
