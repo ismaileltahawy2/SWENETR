@@ -130,10 +130,17 @@ export class TaskLifecycle {
     reason: string,
     at = new Date().toISOString(),
     transitionId = `${taskId}:v${(this.#tasks.get(taskId)?.version ?? -1) + 1}`,
+    expectedVersion?: number,
   ): TransitionResult {
     const current = this.#tasks.get(taskId);
     if (!current) return { ok: false, reason: "Unknown task." };
     if (!actor.authenticatedByServer) return { ok: false, reason: "Transition requires a server-authenticated principal." };
+    // Optional optimistic-concurrency guard for callers that captured a prior version.
+    // Durable production adapters must enforce this atomically in the database transaction.
+    if (expectedVersion !== undefined &&
+      (!Number.isInteger(expectedVersion) || expectedVersion !== current.version)) {
+      return { ok: false, reason: "Stale task version; reload the task before retrying." };
+    }
     if (!reason.trim()) return { ok: false, reason: "A transition reason is required." };
     if (/password|secret|token|card_number|cvv/i.test(reason)) {
       return { ok: false, reason: "Potential secret in transition reason; redact before recording." };
