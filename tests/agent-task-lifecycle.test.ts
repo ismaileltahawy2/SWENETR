@@ -30,6 +30,11 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.create(request({ action: "catalog:write" }), merchant)).not.toThrow();
   });
 
+  test("creation rejects a blank task reason", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request({ reason: "   " }), merchant)).toThrow("non-empty task reason");
+  });
+
   test("creation requires verified server identity and unique task IDs", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request(), forgedReviewer)).toThrow("server-authenticated");
@@ -162,6 +167,16 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.transition("task-1", "approve", agent, "Approve my own task.").ok).toBe(false);
     expect(flow.transition("task-1", "approve", forgedReviewer, "Forged reviewer.").ok).toBe(false);
     expect(flow.transition("task-1", "approve", owner, "Owner approval verified.").task?.status).toBe("approved");
+  });
+
+  test("transitions reject blank actor IDs, transition IDs, and timestamps", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    expect(flow.transition("task-1", "validate", { ...reviewer, id: " " }, "Review.", "t1", "transition-1").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", reviewer, "Review.", "t1", " ").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", reviewer, "Review.", " ", "transition-1").ok).toBe(false);
+    expect(flow.get("task-1", owner)?.status).toBe("proposed");
+    expect(flow.history("task-1", owner)).toHaveLength(0);
   });
 
   test("illegal transitions, duplicate history IDs, and secret-bearing reasons are rejected", () => {
