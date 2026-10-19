@@ -11,6 +11,8 @@ import {
 const owner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: true };
 const forgedOwner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: false };
 const merchant: Principal = { id: "merchant-1", kind: "merchant", tenantId: "store-a", authenticatedByServer: true };
+const auditAgent: Principal = { id: "MOS-03", kind: "agent", tenantId: "store-a", authenticatedByServer: true };
+const foreignMerchant: Principal = { id: "merchant-2", kind: "merchant", tenantId: "store-b", authenticatedByServer: true };
 
 const event = (overrides: Partial<AuditEvent> = {}): AuditEvent => ({
   eventId: "evt-1",
@@ -135,11 +137,22 @@ describe("SWENETR agent governance policy", () => {
 
   test("audit is append-only, duplicate IDs and likely secret-bearing reasons are rejected", () => {
     const audit = new AuditLedger();
-    audit.append(event());
+    audit.append(event(), auditAgent);
     expect(audit.read(owner)).toHaveLength(1);
     expect(() => audit.append(event())).toThrow("Duplicate audit event ID");
     expect(() => audit.append(event({ eventId: "evt-2", reason: "secret token leaked" }))).toThrow("Potential secret");
     expect(() => audit.append(event({ eventId: "evt-3", action: "audit:modify" }))).toThrow("append-only");
+  });
+
+  test("audit append binds claimed actor identity and tenant to authenticated principal", () => {
+    const audit = new AuditLedger();
+    expect(() => audit.append(event(), forgedOwner)).toThrow("server-authenticated principal");
+    expect(() => audit.append(event({ actorId: "owner-1", actorKind: "owner" }), merchant))
+      .toThrow("must match the authenticated principal");
+    expect(() => audit.append(event({ tenantId: "store-b" }), auditAgent))
+      .toThrow("tenant scope must match");
+    expect(() => audit.append(event({ actorId: "owner-1", actorKind: "owner" }), owner))
+      .not.toThrow();
   });
 
   test("audit append rejects malformed timestamps and invalid enum fields", () => {
@@ -163,7 +176,7 @@ describe("SWENETR agent governance policy", () => {
   test("merchant sees only audit events for its own store", () => {
     const audit = new AuditLedger();
     audit.append(event());
-    audit.append(event({ eventId: "evt-2", tenantId: "store-b" }));
+    audit.append(event({ eventId: "evt-2", actorId: "merchant-2", actorKind: "merchant", tenantId: "store-b" }), foreignMerchant);
     expect(audit.read(merchant)).toHaveLength(1);
     expect(() => audit.read({ ...merchant, id: " " })).toThrow("not authorized");
     expect(audit.read(merchant)[0]?.tenantId).toBe("store-a");
@@ -171,8 +184,8 @@ describe("SWENETR agent governance policy", () => {
 
   test("unscoped audit events are never returned to tenant principals", () => {
     const audit = new AuditLedger();
-    audit.append(event({ eventId: "evt-global", tenantId: undefined }));
-    audit.append(event({ eventId: "evt-store-a", tenantId: "store-a" }));
+    audit.append(event({ eventId: "evt-global", actorId: "owner-1", actorKind: "owner", tenantId: undefined }), owner);
+    audit.append(event({ eventId: "evt-store-a", tenantId: "store-a" }), auditAgent);
     expect(audit.read(merchant).map((item) => item.eventId)).toEqual(["evt-store-a"]);
     expect(() => audit.read(merchant, "store-b")).toThrow("Audit read is not authorized.");
   });
@@ -189,7 +202,7 @@ describe("SWENETR agent governance policy", () => {
   test("reviewer and admin audit access remains tenant-scoped, unlike verified owner", () => {
     const audit = new AuditLedger();
     audit.append(event());
-    audit.append(event({ eventId: "evt-2", tenantId: "store-b" }));
+    audit.append(event({ eventId: "evt-2", actorId: "merchant-2", actorKind: "merchant", tenantId: "store-b" }), foreignMerchant);
     const scopedReviewer: Principal = { id: "reviewer-a", kind: "reviewer", tenantId: "store-a", authenticatedByServer: true };
     const scopedAdmin: Principal = { id: "admin-a", kind: "admin", tenantId: "store-a", authenticatedByServer: true };
     expect(audit.read(scopedReviewer)).toHaveLength(1);
