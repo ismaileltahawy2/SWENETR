@@ -5,7 +5,7 @@
  * excludes raw reasons, credentials, payment details, and arbitrary payloads.
  * Production must source inputs from authorized server-side queries.
  */
-import type { AuditEvent, Principal, TaskRequest } from "./governance";
+import { isValidPrincipalKind, type AuditEvent, type Principal, type TaskRequest } from "./governance";
 import type { TaskStatus } from "./task-lifecycle";
 
 export interface MonitorTask {
@@ -54,7 +54,7 @@ export function createOwnerMonitoringSnapshot(
   generatedAt = new Date().toISOString(),
   recentLimit = 50,
 ): MonitoringSnapshot {
-  if (principal.kind !== "owner" || !principal.authenticatedByServer || !principal.id.trim()) {
+  if (!isValidPrincipalKind(principal.kind) || principal.kind !== "owner" || !principal.authenticatedByServer || !principal.id.trim()) {
     throw new Error("Global monitoring requires a server-authenticated owner.");
   }
   if (!Number.isInteger(recentLimit) || recentLimit < 1 || recentLimit > 200) {
