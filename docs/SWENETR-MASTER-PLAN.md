@@ -483,3 +483,14 @@ Core safeguards: genuine fulfilled and collected commerce only; no reward for re
 6. **P2 — release acceptance:** mobile/desktop role-based UI, language translations, accessibility, homepage/store/search, controlled audio, footer/legal pages, and full authenticated production smoke tests.
 
 This update is cumulative and does not supersede previously approved vision or the historical first milestone (2026-10-01 — «ولادة الفكرة واختيار الاسم»).
+
+
+### E. Owner-approved direction — unlimited referral growth and cross-role onboarding (2026-10-19)
+
+- **APPROVED PRODUCT REQUIREMENT:** no arbitrary numerical cap on how many legitimate users one account can refer. Eligible customers, merchants, and suppliers can share their personal referral links broadly.
+- **APPROVED PRODUCT REQUIREMENT:** referral-tree growth is not capped at three generations. The proposed three-level reward schedule is a separate rule: unless the owner later approves a different model after review, the current proposal only contemplates rewards for up to three levels, not unlimited payouts to every ancestor.
+- **APPROVED PRODUCT REQUIREMENT:** referral links are cross-role. A customer can refer a merchant, and a merchant can refer a customer; supplier registration is also supported. The invitee chooses their own role independently of the inviter.
+- **Local acquisition example:** a young person introduces the neighborhood supermarket to SWENETR; the supermarket registers as a merchant and uses the store/POS/business-management tools. The referrer may earn a commission only from real qualifying sales under an explicitly approved reward schedule; SWENETR earns its agreed transaction fee on eligible sales. No earnings are generated merely by registration or recruitment.
+- Apply proportionate anti-fraud, privacy, attribution-locking and spam controls without imposing a hidden blanket quota on legitimate referral volume. Referrals never grant access to another user's account or workspace.
+- **Still awaiting explicit financial approval:** exact referral percentages and payout terms. The previously documented 0.25% / 0.125% / 0.0625% schedule is a proposal only, funded within the existing 1% platform fee, and must not be advertised as guaranteed income or activated before financial/legal review.
+- **Documentation added:** see [REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md), section 8, for detailed requirements and acceptance tests.
