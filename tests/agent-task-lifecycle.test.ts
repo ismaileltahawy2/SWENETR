@@ -42,6 +42,21 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.history("task-1", owner)).toHaveLength(4);
   });
 
+  test("stale expected versions are rejected without changing task state", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant, "t0");
+    const first = flow.transition("task-1", "validate", reviewer, "Independent checks passed.", "t1", "transition-v1", 0);
+    expect(first.ok).toBe(true);
+    expect(first.task?.version).toBe(1);
+
+    const stale = flow.transition("task-1", "request_approval", merchant, "Approval needed.", "t2", "transition-stale", 0);
+    expect(stale.ok).toBe(false);
+    expect(stale.reason).toContain("Stale task version");
+    expect(flow.get("task-1")?.status).toBe("validated");
+    expect(flow.get("task-1")?.version).toBe(1);
+    expect(flow.history("task-1", owner)).toHaveLength(1);
+  });
+
   test("non-privileged callers cannot create tasks for another tenant", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ tenantId: "store-b" }), merchant))
