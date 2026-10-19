@@ -3,9 +3,6 @@ name: Verify SWENETR source
 on:
   push:
     branches: [main, hosting/cloudflare-staging-prep]
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
   workflow_dispatch:
 
 permissions:
