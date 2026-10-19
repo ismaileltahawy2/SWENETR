@@ -143,3 +143,14 @@ These tests validate the SQLite SQL behavior but do not substitute for an end-to
 ## Regression test correction — 2026-10-19
 
 The first CI run after adding rate-limit tests correctly caught an incorrect test expectation: the independent `ip-b` counter should remain at two after resetting `ip-a`, not return to one. Corrected the assertion to verify isolation between keys. The implementation was not changed for this test failure. Commit: `3554ce862f8e3e840f206f83962bd9dc7c96cddf`. A fresh CI run is required to confirm the corrected test suite.
+
+
+## Additional authentication rate-limit review — 2026-10-19
+
+A source review found that the login limiter was keyed only by the combination of client IP and submitted email. This limited repeated guesses against one email from one IP, but did not impose a shared per-IP ceiling across attempts against different email addresses.
+
+- **Change committed on the draft PR branch:** add an IP-only login counter with a limit of 40 attempts per 15-minute window, while retaining the 10-attempt per-IP/per-email limit.
+- **Commit:** `173c67c48e6cf6b5fac638627c50b508c09ee21d`.
+- **CI run:** [#116](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39309041822) is running at the time of this addendum. Typecheck and automated tests have passed in the run; production bundle build is still in progress.
+- **Limitations:** this reduces high-volume guessing from a single IP but is not a complete distributed brute-force defense, account-level risk control, or end-to-end abuse test. Shared-IP effects and real deployment behavior still require review.
+- No production deployment, database write, migration, secret change, or merge was performed.
