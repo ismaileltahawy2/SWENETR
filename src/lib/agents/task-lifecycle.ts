@@ -90,13 +90,13 @@ export class TaskLifecycle {
     const isSameTenantAdmin = actor.kind === "admin" && sameTenant;
     const isScopedOrchestrator = actor.kind === "agent" && actor.id === "ORCH-01" && sameTenant;
     const mayCreateForAnother = isVerifiedOwner || isSameTenantAdmin || isScopedOrchestrator;
-    if (!mayCreateForAnother && actor.id !== request.requesterId) {
-      throw new Error("A principal may create tasks only for itself unless it is the verified owner or an authorized same-tenant administrator/orchestrator.");
-    }
     // Only the verified owner may create unscoped tasks. Every other principal,
     // including the orchestrator, must carry a non-empty matching tenant scope.
     if (!isVerifiedOwner && !sameTenant) {
-      throw new Error("A principal may create tasks only within an explicit matching tenant scope.");
+      throw new Error("A principal may create tasks only within its own tenant scope; an explicit matching tenant scope is required.");
+    }
+    if (!mayCreateForAnother && actor.id !== request.requesterId) {
+      throw new Error("A principal may create tasks only for itself unless it is the verified owner or an authorized same-tenant administrator/orchestrator.");
     }
     if (this.#tasks.has(request.taskId)) throw new Error("Duplicate task ID.");
     const task: GovernedTask = Object.freeze({
