@@ -35,6 +35,14 @@ describe("landing and workspace route contracts", () => {
     expect(appRoute).toContain("previewMode");
   });
 
+  test("initializes signup role from validated route search without effect state updates", () => {
+    const loginRoute = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
+    expect(loginRoute).toContain("validateSearch:");
+    expect(loginRoute).toContain("Route.useSearch()");
+    expect(loginRoute).toContain("initialRole");
+    expect(loginRoute).not.toContain("setRole(requestedRole)");
+  });
+
   test("ships a broad ISO language catalogue without duplicate selection codes", () => {
     expect(languageCatalog.length).toBeGreaterThan(7000);
     expect(new Set(languageCatalog.map((language) => language.code)).size).toBe(
