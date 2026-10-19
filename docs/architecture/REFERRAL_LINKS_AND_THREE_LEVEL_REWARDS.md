@@ -214,3 +214,27 @@ Both paths must support the invitee's independent role choice (customer, merchan
 38. Privacy text describes the limited disclosure accurately and does not call masking encryption.
 
 No runtime implementation, schema change, production write, migration, deployment, or payout activation is included in this documentation update.
+
+
+## Owner-approved restricted surplus budget account (2026-10-19)
+
+**Status:** Owner-approved requirement for a future live-operation phase; documentation only, not implemented.
+
+- Create a distinct ledger/account category named **“فائض ميزانية” (Surplus Budget)** for eligible surplus amounts, including documented commission-allocation rounding differences and other surplus amounts approved under future operating rules.
+- At a future operational stage, the category is intended to be associated with a separate bank account. No bank account is currently connected or implied by this requirement.
+- The application may support **credits/additions only**. It must not expose electronic debit, withdrawal, transfer, disbursement, spending, reallocation, or agent-initiated payment capabilities for this category.
+- Actual disposition of funds is reserved to the project owner personally and must occur outside the application's electronic controls. No employee, merchant, referral participant, AI agent, automated workflow, or ordinary administrator role may gain a way to spend or move these funds through the application.
+- Intended future development uses include server purchases, AI-agent subscriptions, and AI model subscriptions or usage costs, subject to the owner's separate decision.
+- Keep this category outside the application's ordinary operating-budget available-to-spend totals and workflows. This product-design separation does **not** waive any legally required bookkeeping, financial statements, tax reporting, audit trail, or bank reconciliation. Required records must remain available without granting the application control over disbursement.
+- Every credit must record its amount, currency, timestamp, source/category, reason, and the relevant transaction or allocation reference when available. Rounding residuals must be traceable and must not be silently reassigned.
+- Any future connection to a bank, financial institution, or payment provider requires separate design and review; this requirement does not authorize a live connection, money movement, production schema change, or deployment.
+
+### Acceptance criteria
+
+1. The surplus category is distinct from referral balances, merchant funds, customer funds, and the ordinary operating budget.
+2. The application has no debit/withdraw/transfer/pay/reallocate action for the surplus category, including through APIs, background jobs, or AI-agent tools.
+3. Only permitted credit events can increase the recorded surplus balance, and each event has an auditable source and reason.
+4. Rounding residuals and other surplus sources are explicitly recorded rather than silently redistributed.
+5. Ordinary operating-budget totals exclude this category from available-to-spend calculations while required statutory/accounting records remain possible.
+6. Documentation and UI wording make clear that the bank account is a future intention, not an existing integration.
+7. No implementation, bank connection, production write, migration, or deployment is implied by this documentation entry.
