@@ -48,6 +48,19 @@ describe("SWENETR owner monitoring projection", () => {
     expect(snapshot.recentAuditEvents).toHaveLength(2);
   });
 
+  test("sorts audit events by parsed instant and rejects malformed timestamps", () => {
+    const snapshot = createOwnerMonitoringSnapshot(owner, [], [
+      event({ eventId: "evt-offset", occurredAt: "2026-10-19T04:00:00+02:00" }),
+      event({ eventId: "evt-utc", occurredAt: "2026-10-19T01:30:00Z" }),
+    ], "2026-10-19T02:10:00.000Z");
+    expect(snapshot.recentAuditEvents.map((item) => item.eventId)).toEqual(["evt-utc", "evt-offset"]);
+
+    expect(() => createOwnerMonitoringSnapshot(owner, [], [], "not-a-date"))
+      .toThrow("snapshot timestamp must be a valid date-time");
+    expect(() => createOwnerMonitoringSnapshot(owner, [], [
+      event({ eventId: "evt-invalid", occurredAt: "not-a-date" }),
+    ])).toThrow("audit events must have valid date-time timestamps");
+  });
   test("rejects unreasonable event limits", () => {
     expect(() => createOwnerMonitoringSnapshot(owner, [], [], undefined, 500)).toThrow("between 1 and 200");
   });
