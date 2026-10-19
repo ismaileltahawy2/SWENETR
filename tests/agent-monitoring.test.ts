@@ -1,0 +1,53 @@
+import { describe, expect, test } from "bun:test";
+import { createOwnerMonitoringSnapshot, type MonitorTask } from "../src/lib/agents/monitoring";
+import type { AuditEvent, Principal } from "../src/lib/agents/governance";
+
+const owner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: true };
+const forgedOwner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: false };
+const task = (overrides: Partial<MonitorTask> = {}): MonitorTask => ({
+  request: { taskId: "task-1", agentId: "MOS-03", tenantId: "store-a", risk: "critical", action: "payment:refund" },
+  status: "running",
+  updatedAt: "2026-10-19T02:00:00.000Z",
+  ...overrides,
+});
+const event = (overrides: Partial<AuditEvent> = {}): AuditEvent => ({
+  eventId: "evt-1", occurredAt: "2026-10-19T02:00:00.000Z",
+  actorId: "PAY-04", actorKind: "agent", action: "payment:refund",
+  tenantId: "store-a", outcome: "denied",
+  reason: "Potential secret token=do-not-return",
+  ...overrides,
+});
+
+describe("SWENETR owner monitoring projection", () => {
+  test("global snapshot requires server-verified owner identity", () => {
+    expect(() => createOwnerMonitoringSnapshot(forgedOwner, [], [])).toThrow("server-authenticated owner");
+  });
+
+  test("summarizes task state and active agents across the network", () => {
+    const snapshot = createOwnerMonitoringSnapshot(owner, [
+      task(),
+      task({ request: { ...task().request, taskId: "task-2", agentId: "ACC-01", risk: "low" }, status: "queued" }),
+      task({ request: { ...task().request, taskId: "task-3", risk: "high" }, status: "completed" }),
+    ], [], "2026-10-19T02:01:00.000Z");
+    expect(snapshot.totalTasks).toBe(3);
+    expect(snapshot.tasksByStatus.running).toBe(1);
+    expect(snapshot.tasksByStatus.queued).toBe(1);
+    expect(snapshot.tasksByStatus.completed).toBe(1);
+    expect(snapshot.highRiskOpenTasks).toBe(1);
+    expect(snapshot.activeAgents).toEqual(["MOS-03"]);
+  });
+
+  test("audit projection sorts recent events and omits raw reason content", () => {
+    const snapshot = createOwnerMonitoringSnapshot(owner, [], [
+      event(),
+      event({ eventId: "evt-2", occurredAt: "2026-10-19T02:02:00.000Z", reason: "password=do-not-return" }),
+    ]);
+    expect(snapshot.recentAuditEvents[0]?.eventId).toBe("evt-2");
+    expect(JSON.stringify(snapshot)).not.toContain("do-not-return");
+    expect(snapshot.recentAuditEvents).toHaveLength(2);
+  });
+
+  test("rejects unreasonable event limits", () => {
+    expect(() => createOwnerMonitoringSnapshot(owner, [], [], undefined, 500)).toThrow("between 1 and 200");
+  });
+});
