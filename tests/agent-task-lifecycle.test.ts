@@ -1,0 +1,77 @@
+import { describe, expect, test } from "bun:test";
+import { TaskLifecycle } from "../src/lib/agents/task-lifecycle";
+import type { Principal, TaskRequest } from "../src/lib/agents/governance";
+
+const owner: Principal = { id: "owner-1", kind: "owner", authenticatedByServer: true };
+const reviewer: Principal = { id: "reviewer-1", kind: "reviewer", authenticatedByServer: true };
+const forgedReviewer: Principal = { id: "reviewer-1", kind: "reviewer", authenticatedByServer: false };
+const merchant: Principal = { id: "merchant-1", kind: "merchant", tenantId: "store-a", authenticatedByServer: true };
+const agent: Principal = { id: "MOS-03", kind: "agent", tenantId: "store-a", authenticatedByServer: true };
+
+const request = (overrides: Partial<TaskRequest> = {}): TaskRequest => ({
+  taskId: "task-1",
+  requesterId: "merchant-1",
+  agentId: "MOS-03",
+  action: "catalog:write",
+  risk: "medium",
+  tenantId: "store-a",
+  reason: "Prepare a product update.",
+  ...overrides,
+});
+
+describe("SWENETR governed task lifecycle", () => {
+  test("creation requires verified server identity and unique task IDs", () => {
+    const flow = new TaskLifecycle();
+    expect(() => flow.create(request(), forgedReviewer)).toThrow("server-authenticated");
+    flow.create(request(), merchant);
+    expect(() => flow.create(request(), merchant)).toThrow("Duplicate task ID");
+  });
+
+  test("a task follows valid transitions and records versioned history", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant, "t0");
+    expect(flow.transition("task-1", "validate", reviewer, "Independent checks passed.", "t1").task?.status).toBe("validated");
+    expect(flow.transition("task-1", "queue", owner, "Owner-approved low-risk workflow.", "t2").task?.status).toBe("queued");
+    expect(flow.transition("task-1", "start", agent, "Agent started execution.", "t3").task?.status).toBe("running");
+    expect(flow.transition("task-1", "complete", agent, "Execution completed.", "t4").task?.status).toBe("completed");
+    expect(flow.get("task-1")?.version).toBe(4);
+    expect(flow.history("task-1", owner)).toHaveLength(4);
+  });
+
+  test("assigned agent cannot validate its own work", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    const result = flow.transition("task-1", "validate", agent, "Looks good.");
+    expect(result.ok).toBe(false);
+    expect(result.reason).toContain("cannot validate its own work");
+  });
+
+  test("requester and assigned agent cannot approve pending work", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    flow.transition("task-1", "validate", reviewer, "Independent checks passed.");
+    flow.transition("task-1", "request_approval", reviewer, "Approval needed.");
+    expect(flow.transition("task-1", "approve", merchant, "Approve my own request.").ok).toBe(false);
+    expect(flow.transition("task-1", "approve", agent, "Approve my own task.").ok).toBe(false);
+    expect(flow.transition("task-1", "approve", forgedReviewer, "Forged reviewer.").ok).toBe(false);
+    expect(flow.transition("task-1", "approve", owner, "Owner approval verified.").task?.status).toBe("approved");
+  });
+
+  test("illegal transitions, duplicate history IDs, and secret-bearing reasons are rejected", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    expect(flow.transition("task-1", "complete", agent, "Skip approval stages.").ok).toBe(false);
+    expect(flow.transition("task-1", "validate", reviewer, "Independent check.", "t1", "same-id").ok).toBe(true);
+    expect(flow.transition("task-1", "queue", owner, "Queue it.", "t2", "same-id").ok).toBe(false);
+    expect(flow.transition("task-1", "queue", owner, "secret token=abc").ok).toBe(false);
+  });
+
+  test("task history is restricted to owner, involved actors, or matching tenant", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request(), merchant);
+    expect(flow.history("task-1", owner)).toHaveLength(0);
+    expect(flow.history("task-1", merchant)).toHaveLength(0);
+    expect(() => flow.history("task-1", { id: "outsider", kind: "admin", authenticatedByServer: true })).toThrow("not authorized");
+    expect(() => flow.history("task-1", forgedReviewer)).toThrow("not authorized");
+  });
+});
