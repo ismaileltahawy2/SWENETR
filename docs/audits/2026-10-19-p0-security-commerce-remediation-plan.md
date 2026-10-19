@@ -223,3 +223,11 @@ Official starting point for Egyptian regulatory review: the Central Bank of Egyp
 - Public storefront query now excludes products with `owner_id IS NULL`, matching the checkout guard that rejects products without a merchant owner. A source-contract test asserts the filter. This prevents the public product list from offering unorderable ownerless seed/demo entries; source-level CI does not prove the live catalog's complete behavior.
 - Read-only production probes against `/`, `/login`, `/dashboard`, and `/robots.txt` each returned HTTP 401 with body `{"error":"unauthenticated"}`. Higgsfield status reports the website as deployed, but these probes confirm the public-access issue remains unresolved. Do not deploy code as a presumed fix; first identify whether the 401 is imposed by the hosting/access layer or the application.
 - No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
+
+
+### Follow-up verification — 2026-10-19 22:22Z
+
+- CI run #185 passed all verification steps on commit `6f73f2903df621380d9c41b558f8d3e898446026`: UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39334318866
+- Expanded read-only live probes to include `/brand/swenetr-wordmark.svg`, `/favicon.ico`, `/assets/`, `/robots.txt`, and `/sitemap.xml`; all returned HTTP 401 with JSON body `{"error":"unauthenticated"}`. Since even static-asset paths are blocked, the evidence points toward a shared hosting/edge access gate or site-level routing configuration rather than a single page component. This is evidence, not definitive proof of the layer responsible.
+- Do not deploy blindly: the next safe action is to inspect the current website's access/deployment settings and repository association through the hosting controls, then retest after a verified configuration change.
+- No merge, deployment, production migration, secret modification, bank connection, or funds transfer was performed.
