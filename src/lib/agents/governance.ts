@@ -118,22 +118,22 @@ export function canMonitorAll(principal: Principal): boolean {
 export function canReadAudit(principal: Principal, eventTenantId?: string): boolean {
   if (!principal.authenticatedByServer) return false;
   if (canMonitorAll(principal)) return true;
-  if (principal.kind === "reviewer" || principal.kind === "admin") return true;
+  // Reviewers/admins require explicit tenant scope too; their title alone is not global access.
   return Boolean(principal.tenantId && eventTenantId && principal.tenantId === eventTenantId);
 }
 
 export function authorizeAgentTask(task: TaskRequest, tenantIdForAgent?: string): PolicyDecision {
   const agent = findAgent(task.agentId);
   if (!agent) return { allowed: false, requiresApproval: false, reason: "Unknown agent ID." };
-  if (!agent.allowedActions.includes(task.action)) {
-    return { allowed: false, requiresApproval: false, reason: "Action is outside this agent's allow-list." };
-  }
   if (NEVER_AGENT_EXECUTES.has(task.action)) {
     return {
       allowed: false,
       requiresApproval: HIGH_IMPACT_ACTIONS.has(task.action),
       reason: "This action must be performed by a deterministic backend service or authorized human workflow, not directly by an AI agent.",
     };
+  }
+  if (!agent.allowedActions.includes(task.action)) {
+    return { allowed: false, requiresApproval: HIGH_IMPACT_ACTIONS.has(task.action), reason: "Action is outside this agent's allow-list." };
   }
   if (task.tenantId && tenantIdForAgent && task.tenantId !== tenantIdForAgent) {
     return { allowed: false, requiresApproval: false, reason: "Cross-tenant access is denied." };
