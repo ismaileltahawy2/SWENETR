@@ -24,6 +24,11 @@ describe("SWENETR owner monitoring projection", () => {
     expect(() => createOwnerMonitoringSnapshot({ ...owner, id: " " }, [], [])).toThrow("server-authenticated owner");
   });
 
+  test("rejects unknown runtime roles at the monitoring boundary", () => {
+    const unknownRole = { ...owner, kind: "support-root" as Principal["kind"] };
+    expect(() => createOwnerMonitoringSnapshot(unknownRole, [], [])).toThrow("server-authenticated owner");
+  });
+
   test("summarizes task state and active agents across the network", () => {
     const snapshot = createOwnerMonitoringSnapshot(owner, [
       task(),
