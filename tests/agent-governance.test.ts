@@ -151,7 +151,6 @@ describe("SWENETR agent governance policy", () => {
 
   test("audit list reads reject blank tenant scope", () => {
     const audit = new AuditLedger();
-    audit.append(event({ eventId: "evt-blank-tenant", tenantId: " " }));
     const blankTenantPrincipal: Principal = {
       id: "blank-tenant", kind: "merchant", tenantId: " ", authenticatedByServer: true,
     };
