@@ -1,9 +1,7 @@
 name: SWENETR Automated Tests
 
 on:
-  push:
-    branches:
-      - feat/agent-governance-core
+  # Run once per PR update; the push trigger duplicated notifications for each commit.
   pull_request:
     branches:
       - docs/ai-agent-foundation
