@@ -67,3 +67,13 @@ The first approved SWENETR milestone remains **“ولادة الفكرة واخ
 - Inspected src/routes/index.tsx: the app root route uses a public loader for product listing, public stats, and public merchants; no explicit redirect to platform sign-in was found in that route. src/routes/login.tsx contains the app's own local account UI. This supports (but does not prove) a platform-level project visibility/deployment gate as the leading hypothesis.
 - Issue #6 updated with this route-isolation evidence: https://github.com/ismaileltahawy2/SWENETR/issues/6
 - Next action requiring authenticated dashboard access: inspect Higgsfield project public-access/share/deployment visibility controls. Do not bypass the gate or remove authentication from account operations. If public standalone publishing is not supported/configurable, continue the separate Cloudflare route only after a real Bun build and isolated D1 staging tests.
+
+## Raw anonymous HTTP evidence — 2026-10-19 05:05 UTC
+
+Read-only curl checks from the website build sandbox returned HTTP/2 401 with content-type application/json and body {"error":"unauthenticated"} for all four paths:
+- / — CF-Ray a4cd438e8c59d6e4-IAD
+- /login — CF-Ray a4cd4390dc50fc74-IAD
+- /robots.txt — CF-Ray a4cd43928cadfe41-IAD
+- /assets/ — CF-Ray a4cd439539fdd4c1-IAD
+
+This confirms anonymous requests are denied before app route/static asset delivery (or at the serving gateway). It is not merely a client-side redirect. The exact controlling policy still requires confirmation in platform access/deployment settings or with platform support; do not bypass it in application code. Issue #6 has the raw evidence. All requests were read-only and sent without cookies or credentials.
