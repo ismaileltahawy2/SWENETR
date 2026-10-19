@@ -59,10 +59,13 @@ describe("SWENETR agent governance policy", () => {
     const missingContext = authorizeAgentTask(task);
     const matchingContext = authorizeAgentTask(task, "store-a");
     expect(missingContext.allowed).toBe(false);
-    expect(missingContext.reason).toContain("tenant context is missing");
-    // Catalog writes are high-impact and remain approval-gated even in the correct tenant.
-    expect(matchingContext.reason).not.toContain("tenant context is missing");
+    expect(missingContext.reason).toContain("must both be present and match");
+    // Catalog writes are high-impact and remain approval-gated in the matching tenant.
+    expect(matchingContext.reason).not.toContain("must both be present and match");
     expect(matchingContext.requiresApproval).toBe(true);
+    const missingTaskTenant = authorizeAgentTask({ ...task, tenantId: undefined }, "store-a");
+    expect(missingTaskTenant.allowed).toBe(false);
+    expect(missingTaskTenant.reason).toContain("must both be present and match");
   });
 
   test("high-impact changes require a separate approval workflow", () => {
