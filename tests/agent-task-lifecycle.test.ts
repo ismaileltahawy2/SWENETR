@@ -165,6 +165,18 @@ describe("SWENETR governed task lifecycle", () => {
     expect(flow.get("task-1", owner)?.status).toBe("proposed");
   });
 
+  test("unscoped tasks cannot be accessed by an assigned agent without tenant context", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request({ taskId: "global-task-no-tenant", requesterId: "requester-x", tenantId: undefined }), owner);
+    const unscopedAgent: Principal = {
+      id: "MOS-03", kind: "agent", authenticatedByServer: true,
+    };
+    expect(() => flow.get("global-task-no-tenant", unscopedAgent)).toThrow("not authorized");
+    expect(() => flow.history("global-task-no-tenant", unscopedAgent)).toThrow("not authorized");
+    expect(flow.transition("global-task-no-tenant", "cancel", unscopedAgent, "Cancel unscoped task.").ok).toBe(false);
+    expect(flow.get("global-task-no-tenant", owner)?.status).toBe("proposed");
+  });
+
   test("task history does not treat a non-agent with a colliding ID as the assigned agent", () => {
     const flow = new TaskLifecycle();
     flow.create(request({ taskId: "unscoped-task", requesterId: "requester-x", tenantId: undefined }), owner);
