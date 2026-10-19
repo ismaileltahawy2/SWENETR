@@ -461,7 +461,7 @@ An account can participate in both systems, but membership, referral lineage, au
 
 ### B. Three-level sale-based referral rewards — proposed rates, not approved
 
-A new architecture document was added at [docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md). It proposes a maximum three-level reward schedule of 0.25%, 0.125%, and 0.0625% of qualifying sale value, funded from within the existing 1% SWENETR platform fee rather than charged on top of the merchant fee. This is a proposal only: do not code it as an active financial promise or enable payouts until the owner approves rates and the model passes financial/legal review.
+A new architecture document was added at [docs/architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md](./architecture/REFERRAL_LINKS_AND_THREE_LEVEL_REWARDS.md). Its earlier 0.25% / 0.125% / 0.0625% allocation is now historical and superseded. The owner-approved commercial cap is 1% total per qualifying transaction: 0.5% for SWENETR and no more than 0.5% combined for all referral beneficiaries, independent of network depth. The distribution of that referral pool across eligible levels remains unspecified; no payout implementation is live.
 
 Core safeguards: genuine fulfilled and collected commerce only; no reward for registration/recruitment alone; no self-referral/cycles/attribution hijacking; append-only idempotent reward ledger; integer minor-unit money arithmetic and deterministic rounding; reversal records for refunds/chargebacks; server-side calculations; privacy isolation; configurable limits and audited prospective rate changes.
 
