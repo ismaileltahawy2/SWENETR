@@ -68,3 +68,9 @@ The first approved historical milestone remains **“ولادة الفكرة و�
 ### P1 — Template landing-page content and adaptation check are inconsistent
 Further inspection found that `src/landing-content.ts` still explicitly labels itself template demo content and contains generic workspace copy plus a `/assets/landing/template-preview.svg` placeholder. At the same time, `src/routes/index.tsx` renders `HomePage`, while `scripts/check-adaptation.mjs` expects the root route to render `LandingPage` and checks for owned landing media. The adaptation check is available as `check:adapted` but is not included in the `package.json` `build` command. This indicates a mismatch between the adapted SWENETR storefront and the leftover template adaptation scaffold; the check has not been run here, so this is a source-based predicted failure, not a claimed test result.  
 **Action:** decide which landing implementation is authoritative, remove unused template scaffold or adapt it to SWENETR, align the adaptation check with the real route, and include the relevant check in CI/build after it is made accurate. Run the check to confirm the result.
+
+
+## Remediation log — 2026-10-19
+
+- **Public contact/suggestion rate limiting:** implemented in `src/lib/api/commerce.functions.ts` on commit `daadae703c124a0a7592f98a42c9f013403ea587`. The endpoint now uses the existing server-side IP-derived rate-limit helper and returns a clear limit response after more than 10 submissions within the 15-minute window. This reuses the existing `rate_limits` mechanism and adds no new schema. **Verification pending:** no build, automated test, or production test was run after this change, so it is recorded as a code change, not a verified fix.
+- **Other findings remain open:** migration readiness, multilingual localization, original brand audio, commerce transaction tests, auth/session verification, and template/adaptation mismatch have not yet been resolved.
