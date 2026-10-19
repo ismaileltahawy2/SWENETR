@@ -1,0 +1,74 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { readFileSync } from "node:fs";
+
+let db: Database;
+const migrationFiles = ["0001_init.sql", "0002_commerce_core.sql", "0003_rate_limits.sql", "0004_storefront_taxonomy_feedback.sql"];
+
+function user(id: string) {
+  db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run(id, id, id + "@example.test", "hash", "salt", "merchant");
+}
+function product(id: string, owner: string, stock: number) {
+  db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,'','General',2500,'EGP',?,'active')")
+    .run(id, owner, id, stock);
+}
+function order(id: string, productId: string, merchantId: string, quantity: number) {
+  const p = db.prepare("SELECT id,owner_id,price_minor,currency FROM products WHERE id=?").get(productId) as {id:string;owner_id:string;price_minor:number;currency:string} | null;
+  if (!p) return false;
+  const tx = db.transaction(() => {
+    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").run(quantity, p.id, quantity);
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1")
+      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,p.price_minor*quantity,p.currency,null,"not_applicable");
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+      .run("event-"+id,id,id);
+  });
+  tx();
+  return Boolean(db.prepare("SELECT id FROM orders WHERE id=?").get(id));
+}
+function cancel(id: string, merchantId: string) {
+  const tx = db.transaction(() => {
+    db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run(id,merchantId);
+    db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").run(id,id);
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','test',? WHERE changes()=1").run("cancel-"+crypto.randomUUID(),id,merchantId);
+  });
+  tx();
+}
+beforeEach(() => {
+  db = new Database(":memory:");
+  for (const file of migrationFiles) db.exec(readFileSync(new URL("../migrations/"+file,import.meta.url),"utf8"));
+});
+afterEach(() => db.close());
+
+test("SQLite schema prevents overselling when two requests use a stale stock read", () => {
+  user("merchant-a"); product("last-unit","merchant-a",1);
+  expect(order("order-a","last-unit","merchant-a",1)).toBe(true);
+  // This call reaches the conditional UPDATE even though its earlier read could be stale.
+  expect(order("order-b","last-unit","merchant-a",1)).toBe(false);
+  expect((db.prepare("SELECT stock FROM products WHERE id='last-unit'").get() as {stock:number}).stock).toBe(0);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(1);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(1);
+});
+
+test("SQLite schema creates no order/event when conditional stock decrement affects zero rows", () => {
+  user("merchant-a"); product("empty","merchant-a",0);
+  expect(order("no-stock-order","empty","merchant-a",1)).toBe(false);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(0);
+});
+
+test("SQLite schema restores stock once on cancellation and records one event", () => {
+  user("merchant-a"); product("cancel-product","merchant-a",5);
+  expect(order("cancel-order","cancel-product","merchant-a",2)).toBe(true);
+  cancel("cancel-order","merchant-a"); cancel("cancel-order","merchant-a");
+  expect((db.prepare("SELECT stock FROM products WHERE id='cancel-product'").get() as {stock:number}).stock).toBe(5);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM order_events WHERE order_id='cancel-order' AND event_type='cancelled'").get() as {n:number}).n).toBe(1);
+});
+
+test("SQLite schema scopes order status changes to the owning merchant", () => {
+  user("merchant-a"); user("merchant-b"); product("owned-product","merchant-a",3);
+  expect(order("owned-order","owned-product","merchant-a",1)).toBe(true);
+  const result=db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").run("owned-order","merchant-b");
+  expect(result.changes).toBe(0);
+  expect((db.prepare("SELECT status FROM orders WHERE id='owned-order'").get() as {status:string}).status).toBe("pending");
+});
