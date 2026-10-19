@@ -138,3 +138,8 @@ GitHub Actions run [#110](https://github.com/ismaileltahawy2/SWENETR/actions/run
 Added automated schema-level regression tests for the rate-limit SQL used by the authentication and public-write helpers: per-key counter increments, independent keys, reset after a 15-minute window, and purging counters older than two days. Commit: `cff6d790bbec8d983fd21f72d5d93e48462bf014`.
 
 These tests validate the SQLite SQL behavior but do not substitute for an end-to-end HTTP abuse test or a D1 integration test. Run a fresh CI verification on the updated PR head before relying on this change.
+
+
+## Regression test correction — 2026-10-19
+
+The first CI run after adding rate-limit tests correctly caught an incorrect test expectation: the independent `ip-b` counter should remain at two after resetting `ip-a`, not return to one. Corrected the assertion to verify isolation between keys. The implementation was not changed for this test failure. Commit: `3554ce862f8e3e840f206f83962bd9dc7c96cddf`. A fresh CI run is required to confirm the corrected test suite.
