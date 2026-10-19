@@ -59,3 +59,11 @@ The first approved SWENETR milestone remains **“ولادة الفكرة واخ
 - Tracking issue: [#6 — Restore anonymous public access to SWENETR and verify static assets](https://github.com/ismaileltahawy2/SWENETR/issues/6). The issue remains open; acceptance criteria are not met.
 - Interpretation: the current evidence points to an access/hosting gate before SWENETR app-level routes are served. Continue by determining whether public visibility/deployment policy is enforced by the Higgsfield project platform or by application routing. Preserve authentication for account operations; do not bypass access controls or expose private merchant/customer data.
 - The latest passing source CI is not evidence of successful Cloudflare compatibility or a live deployment. The isolated Cloudflare staging path remains unbuilt and undeployed until a build-capable Bun environment is available.
+
+
+## Route isolation follow-up — 2026-10-19 05:03 UTC
+
+- Anonymous /login also redirects to Higgsfield hosted authentication, with /login encoded as the return path. /robots.txt returned login_required; homepage and sitemap content fetches timed out, so those two results are inconclusive.
+- Inspected src/routes/index.tsx: the app root route uses a public loader for product listing, public stats, and public merchants; no explicit redirect to platform sign-in was found in that route. src/routes/login.tsx contains the app's own local account UI. This supports (but does not prove) a platform-level project visibility/deployment gate as the leading hypothesis.
+- Issue #6 updated with this route-isolation evidence: https://github.com/ismaileltahawy2/SWENETR/issues/6
+- Next action requiring authenticated dashboard access: inspect Higgsfield project public-access/share/deployment visibility controls. Do not bypass the gate or remove authentication from account operations. If public standalone publishing is not supported/configurable, continue the separate Cloudflare route only after a real Bun build and isolated D1 staging tests.
