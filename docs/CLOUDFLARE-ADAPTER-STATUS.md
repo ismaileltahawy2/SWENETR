@@ -66,3 +66,11 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 
 - **Adaptation check corrected on the test branch:** `scripts/check-adaptation.mjs` now checks the actual SWENETR commerce homepage contract, public product/merchant/counter flows, language catalogue, order flow, and public endpoint rate-limit markers. Generic platform preview content is reported as a review gate rather than falsely treated as the public homepage. The check is still not part of CI until it has been run against the repository checkout and any assumptions are confirmed.
 - **Latest CI note:** the full verification run after rate-limit code/test changes (run 39180336093) completed successfully, including both Cloudflare Worker and existing production bundle builds. The adaptation-check edits were committed afterward; their own run status has not yet been independently confirmed, so do not infer that they passed solely from the earlier run.
+
+
+## Verification checkpoint — 2026-10-19 00:33 UTC
+
+- **Adaptation contract is now in CI:** workflow run `39180833848` completed successfully. UI contract, SWENETR adaptation contract, typecheck, automated tests, Cloudflare Worker build, and existing production build all passed. This validates the current source checks/builds only; it does not validate live Cloudflare access or D1-backed end-to-end behavior.
+- **Seed-data launch gate:** `migrations/0002_commerce_core.sql` inserts three explicitly described demo products (`seed-product-phone`, `seed-product-home`, `seed-product-office`) with example prices and stock. Do not apply this migration to any production database without deciding whether these demo rows are wanted; avoid presenting them as real merchant inventory. For staging, synthetic data is acceptable and should be clearly labeled.
+- **Source migration remains incomplete by repository declaration:** `README.md` still explicitly says the full application source migration from Higgsfield is incomplete. Keep the branch as a test/adaptation branch; do not merge or deploy as a full replacement until a tracked-file/config/assets/bindings parity audit is completed.
+- No Worker/D1 was created, no migration applied to Cloudflare, and no production records, secrets, DNS, or domain settings were changed.
