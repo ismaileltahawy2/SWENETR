@@ -29,8 +29,8 @@ for (const [label, pattern] of [
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
 for (const [label, pattern] of [
-  ["public order rate limiting", /order:\\?"?\s*\+?\s*requestIp\(\)/],
-  ["public message rate limiting", /public-message:\\?"?\s*\+?\s*requestIp\(\)/],
+  ["public order rate limiting", /digestKey\("order:" \\+ requestIp\\(\\)\)/],
+  ["public message rate limiting", /digestKey\("public-message:" \\+ requestIp\\(\\)\)/],
   ["shared rate-limit helper", /incrementRateLimit/],
 ]) {
   if (!pattern.test(commerceApi)) failures.push(`src/lib/api/commerce.functions.ts is missing: ${label}`);
