@@ -30,6 +30,21 @@ describe("SWENETR governed task lifecycle", () => {
     expect(() => flow.create(request({ action: "catalog:write" }), merchant)).not.toThrow();
   });
 
+  test("high-impact catalog changes cannot be queued without independent approval", () => {
+    const flow = new TaskLifecycle();
+    flow.create(request({ taskId: "high-impact-catalog", action: "catalog:write", risk: "medium" }), merchant);
+    expect(flow.transition("high-impact-catalog", "validate", reviewer, "Independent review.", "t1").ok).toBe(true);
+    const bypass = flow.transition("high-impact-catalog", "queue", owner, "Attempt to skip approval.", "t2");
+    expect(bypass.ok).toBe(false);
+    expect(bypass.reason).toContain("separate approval state");
+    expect(flow.get("high-impact-catalog", owner)?.status).toBe("validated");
+
+    expect(flow.transition("high-impact-catalog", "request_approval", merchant, "Approval required.", "t3").ok).toBe(true);
+    expect(flow.transition("high-impact-catalog", "approve", secondReviewer, "Independent approval.", "t4").ok).toBe(true);
+    expect(flow.transition("high-impact-catalog", "queue", owner, "Queue after approval.", "t5").ok).toBe(true);
+    expect(flow.get("high-impact-catalog", owner)?.status).toBe("queued");
+  });
+
   test("creation rejects a blank task reason", () => {
     const flow = new TaskLifecycle();
     expect(() => flow.create(request({ reason: "   " }), merchant)).toThrow("non-empty task reason");
