@@ -161,6 +161,12 @@ export class AuditLedger {
   #events: AuditEvent[] = [];
 
   append(event: AuditEvent): void {
+    if (!event.eventId.trim() || !event.actorId.trim() || !event.action.trim() || !event.occurredAt.trim() || !event.reason.trim()) {
+      throw new Error("Audit event ID, actor, action, timestamp, and reason are required.");
+    }
+    if (event.tenantId !== undefined && !event.tenantId.trim()) {
+      throw new Error("Audit tenant scope must be non-empty when provided.");
+    }
     if (event.action === "audit:modify") {
       throw new Error("Audit events are append-only; mutation is prohibited.");
     }
