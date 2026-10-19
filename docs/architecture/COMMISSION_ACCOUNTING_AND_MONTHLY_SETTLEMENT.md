@@ -99,3 +99,8 @@ Required behavior:
 ## 7. Implementation status
 
 This is an approved architecture and product requirement, not a claim that the current MVP implements it. Current known application schema has order/referral metadata but no complete referral attribution engine, immutable commission ledger, or payout engine. Implementation must be staged behind tests and a reconciled schema plan; no production database writes, migrations, payout activation, deployment, or secrets changes are authorized by this document.
+
+
+## Owner confirmation — 2026-10-19
+
+The owner confirms that the 60/40-piastre wording was an unintended typo; the authoritative intended rates are 0.60% and 0.40% respectively. For EGP 1,000 this is EGP 6.00 (600 piastres) for SWENETR and EGP 4.00 (400 piastres) for the aggregate referral pool. Do not treat the piastre wording as a rate change.
