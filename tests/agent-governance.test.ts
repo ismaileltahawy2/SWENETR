@@ -37,6 +37,15 @@ describe("SWENETR agent governance policy", () => {
     expect(canReadAudit(merchant, "store-b")).toBe(false);
   });
 
+  test("unknown runtime principal roles cannot read tenant audit data or gain global monitoring", () => {
+    const unknownRole = { ...merchant, kind: "support-root" as Principal["kind"] };
+    expect(canMonitorAll({ ...owner, kind: "support-root" as Principal["kind"] })).toBe(false);
+    expect(canReadAudit(unknownRole, "store-a")).toBe(false);
+    const audit = new AuditLedger();
+    audit.append(event(), auditAgent);
+    expect(() => audit.read(unknownRole)).toThrow("Audit read is not authorized.");
+  });
+
   test("audit event authorization denies missing tenant scope for non-owners", () => {
     expect(canReadAudit(merchant, "store-a")).toBe(true);
     expect(canReadAudit(merchant, "store-b")).toBe(false);
