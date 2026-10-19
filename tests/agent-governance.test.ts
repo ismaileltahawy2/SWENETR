@@ -50,6 +50,16 @@ describe("SWENETR agent governance policy", () => {
     }, "store-a").allowed).toBe(false);
   });
 
+  test("tenant-bound task fails closed when trusted agent tenant context is missing", () => {
+    const task = {
+      taskId: "t3-missing-context", requesterId: "x", agentId: "MOS-03",
+      action: "catalog:write" as const, risk: "low" as const,
+      tenantId: "store-a", reason: "test",
+    };
+    expect(authorizeAgentTask(task).allowed).toBe(false);
+    expect(authorizeAgentTask(task, "store-a").allowed).toBe(true);
+  });
+
   test("high-impact changes require a separate approval workflow", () => {
     const decision = authorizeAgentTask({
       taskId: "t4", requesterId: "x", agentId: "MOS-01", action: "store:configure",
