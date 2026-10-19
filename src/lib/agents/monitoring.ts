@@ -48,6 +48,12 @@ export function createOwnerMonitoringSnapshot(
   if (!Number.isInteger(recentLimit) || recentLimit < 1 || recentLimit > 200) {
     throw new Error("Recent event limit must be an integer between 1 and 200.");
   }
+  if (!Number.isFinite(Date.parse(generatedAt))) {
+    throw new Error("Monitoring snapshot timestamp must be a valid date-time.");
+  }
+  if (auditEvents.some((event) => !Number.isFinite(Date.parse(event.occurredAt)))) {
+    throw new Error("Monitoring audit events must have valid date-time timestamps.");
+  }
 
   const statuses: TaskStatus[] = [
     "proposed", "validated", "awaiting_approval", "approved", "queued",
@@ -62,7 +68,8 @@ export function createOwnerMonitoringSnapshot(
 
   const recentAuditEvents = auditEvents
     .slice()
-    .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+    .sort((a, b) => Date.parse(b.occurredAt) - Date.parse(a.occurredAt) ||
+      b.eventId.localeCompare(a.eventId))
     .slice(0, recentLimit)
     .map((event) => Object.freeze({
       eventId: event.eventId,
