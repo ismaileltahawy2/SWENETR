@@ -24,7 +24,7 @@ grep -Fq "\"database_id\": \"$TEST_DATABASE_ID\"" "$CONFIG" || {
   exit 1
 }
 test -f "$ROOT/dist/server/index.js" || {
-  echo "Missing dist/server/server.js; run bun run build:cloudflare first." >&2
+  echo "Missing dist/server/index.js; run bun run build:cloudflare first." >&2
   exit 1
 }
 test -d "$ROOT/dist/client" || {
