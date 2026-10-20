@@ -7,7 +7,7 @@ on:
       - 'docs/**'
       - 'README.md'
   pull_request:
-    branches: [main, hosting/cloudflare-staging-prep]
+    branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool]
   workflow_dispatch:
 
 permissions:
