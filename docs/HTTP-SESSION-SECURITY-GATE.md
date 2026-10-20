@@ -38,6 +38,15 @@ All tests must run against disposable local D1 only. Do not use production bindi
 6. Run the full CI workflow on the exact resulting commit; record the run URL and commit SHA here or in the execution register.
 7. Keep PR #15 in draft and do not deploy or merge until this gate and the remaining D1 acceptance criteria pass.
 
+
+## HTTP boundary test result — 2026-10-20 20:09 UTC
+
+- Workflow [39489398359](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39489398359) completed successfully on commit `1b8f35d90739ca8d9a95344553426446b749e96d`.
+- The test exercised the built TanStack server-function HTTP route `/_serverFn/<id>` against disposable local D1 and confirmed both **HTTP-AUTH-01** (no session cookie) and **HTTP-AUTH-02** (unknown session cookie) returned the explicit authentication denial.
+- After each attempt, persisted state remained `stock=5, order=pending, order events=0, commission allocations=0`.
+- The test harness validates the actual Seroval wire response shape rather than attempting to decode it as a plain JSON object.
+- This is a pass for these two scenarios only. **Gate remains OPEN**: authenticated customer role, cross-merchant ownership, valid session transitions, replay/idempotency, login/logout, checkout concurrency, and cancellation/fulfillment races are not yet covered by this HTTP harness. Keep PR #15 draft; no merge or deployment.
+
 ## Current disposition
 
 **Not yet proven.** The successful workflow is evidence for the checks it ran, not a substitute for the HTTP/session boundary tests above. No production test has been performed by this document.
