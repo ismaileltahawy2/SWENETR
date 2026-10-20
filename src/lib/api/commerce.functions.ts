@@ -239,6 +239,36 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 });
 
 
+/** Owner-only canonical product review. Fails closed until SWENETR_ADMIN_USER_ID is configured as a protected server binding. */
+export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" }).validator(z.object({
+  identityId: z.string().min(1).max(120),
+  status: z.enum(["verified","held","rejected"]),
+  note: z.string().trim().min(5).max(500),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const configuredAdminId = bindings().SWENETR_ADMIN_USER_ID?.trim();
+  if (!actor || !configuredAdminId || actor.id !== configuredAdminId) {
+    return { ok: false as const, message: "مراجعة هوية المنتج متاحة للمراجع المخوّل فقط." };
+  }
+  const db = requireDb();
+  const identity = await db.prepare("SELECT id,verification_status FROM canonical_product_identities WHERE id=?")
+    .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
+  if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
+  const verifiedAt = data.status === "verified";
+  const results = await db.batch([
+    db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=?")
+      .bind(data.status,verifiedAt ? 1 : 0,data.identityId),
+    db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
+      .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,data.note),
+  ]);
+  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا." };
+  }
+  return { ok: true as const, status: data.status, message: data.status === "verified"
+    ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
+    : data.status === "held" ? "تم تعليق هوية المنتج للمراجعة." : "تم رفض هوية المنتج." };
+});
+
 export const submitPublicMessage = createServerFn({ method: "POST" }).validator(z.object({ kind: z.enum(["contact", "suggestion"]), name: z.string().trim().max(90).default(""), email: z.string().trim().email().max(180).or(z.literal("")).default(""), subject: z.string().trim().min(3).max(120), message: z.string().trim().min(10).max(3000) })).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
