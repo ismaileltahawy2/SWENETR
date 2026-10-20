@@ -135,3 +135,13 @@ A referral can introduce a buyer **or a seller**, or connect any relevant partie
 - Attribution and reward eligibility must be tied to a qualifying commercial deal and its actual lifecycle/settlement evidence. A click, signup, listing, or introduction alone does not earn commission.
 - The current code path handles fulfilled eligible product orders only. Generalizing referrals across supply, services, seller acquisition, and other deal types is an approved requirement but remains **not implemented / not tested** until deal schemas, qualifying events, commission bases, attribution windows, duplicate/self-referral protections, reversals, ledger isolation, and settlement policy are defined per type.
 - This clarification does not by itself change the approved 1% gross-sale commission or 50/40/10 split for eligible sales. Any new commission basis or rate requires explicit owner approval.
+
+
+## Owner clarification — two distinct referral cases (2026-10-20 23:44:12 UTC)
+
+The owner distinguishes two mechanisms under the approved 40% commission share:
+
+- **Sequential-generation earnings (شجرة الأجيال):** a traceable chain/tree where one participant introduces another, who may introduce the next. Entitlement must follow a separately specified generation-tree policy and qualifying activity.
+- **Sale-by-referral / alternative merchant fulfillment (البيع بالإحالة):** a customer starts an order with Merchant A, the item is unavailable, and Merchant A or SWENETR routes the opportunity to Merchant B who can fulfill it. When the redirected deal qualifies and completes, Merchant A is the originator entitled to the 40% referral share of the commission under the approved policy.
+
+These are different attribution mechanisms, not interchangeable labels for a buyer clicking a link. Each needs its own auditable attribution evidence and lifecycle rules. The same 40% bucket must not be allocated twice to one deal: if both mechanisms appear to qualify, hold the conflict pending an explicit owner-approved stacking/priority rule. This clarification does not change the overall 1% commission or the 50/40/10 split. Implementation and end-to-end tests for both mechanisms remain pending; no reward is payable solely from this documentation.
