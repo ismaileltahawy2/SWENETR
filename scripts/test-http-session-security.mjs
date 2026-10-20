@@ -62,7 +62,7 @@ function queryState(orderId = "http-order-1", productId = "http-product-1") {
   return run([
     "d1", "execute", dbName, "--local", "--persist-to", persistDir,
     "--config", config, "--command",
-    "SELECT (SELECT stock FROM products WHERE id='" + productId + "') || '|' || (SELECT status FROM orders WHERE id='" + orderId + "') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id='" + orderId + "') || '|' || (SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + orderId + "') AS state",
+    "SELECT COALESCE((SELECT stock FROM products WHERE id='" + productId + "'),-999) || '|' || COALESCE((SELECT status FROM orders WHERE id='" + orderId + "'),'missing-order') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id='" + orderId + "') || '|' || (SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + orderId + "') AS state",
   ]);
 }
 
@@ -271,14 +271,14 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     const okIndex = Array.isArray(keys) ? keys.indexOf("ok") : -1;
     const value = okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
     if (value?.t !== 2 || ![2, 3].includes(value?.s)) throw new Error("HTTP-RACE-09 unexpected " + status + " response: " + body.slice(0, 500));
-    return { status, ok: value.s === 2 };
+    return { status, ok: value.s === 2, body: body.slice(0, 500) };
   }));
   const raceWinners = terminalRequests.filter((item) => item.ok).length;
   const raceState = queryState(raceOrderId, raceProductId);
   const cancelWon = raceState.includes("5|cancelled|1|0");
   const fulfillWon = raceState.includes("4|fulfilled|1|1");
   if (raceWinners !== 1 || (!cancelWon && !fulfillWon)) {
-    throw new Error("HTTP-RACE-09 invariant failed: exactly one terminal transition must win; cancellation restores stock once without allocation, fulfillment keeps reserved stock with one allocation. Results=" + JSON.stringify(terminalRequests) + "; D1=" + raceState);
+    throw new Error("HTTP-RACE-09 invariant failed: exactly one terminal transition must win; cancellation restores stock once without allocation, fulfillment keeps reserved stock with one allocation. Results=" + JSON.stringify(terminalRequests) + "; D1=" + raceState + "; responses=" + JSON.stringify(terminalRequests.map((item) => ({status:item.status,ok:item.ok,body:item.body})));
   }
   console.log("HTTP-RACE-09 passed: cancellation/fulfillment race produced one consistent terminal outcome: " + (cancelWon ? "cancelled with one stock restoration and no allocation." : "fulfilled with reserved stock and one commission allocation."));
 
