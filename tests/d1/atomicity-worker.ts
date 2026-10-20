@@ -111,6 +111,52 @@ export default {
       assert(staleOrder?.status === "accepted", "stale eligibility failure must not leave the order fulfilled");
       assert(staleAllocations?.count === 0 && staleRewards?.count === 0 && staleReserves?.count === 0, "stale eligibility failure must roll back allocation, rewards, and reserves");
 
+      // A successful reward keeps a complete immutable eligibility decision after live state changes.
+      await createMerchant(db, "d1-evidence-seller");
+      await createMerchant(db, "d1-evidence-candidate");
+      await run(db, "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,'new',?,'verified',datetime('now'))",
+        ["d1-evidence-identity", "EvidenceBrand", "EvidenceModel", "evidencebrand-evidencemodel"]);
+      await run(db, "UPDATE merchant_association_memberships SET policy_version='association-policy-2026-10' WHERE merchant_id=?",
+        ["d1-evidence-candidate"]);
+      await createProduct(db, "d1-evidence-seller-product", "d1-evidence-seller", "d1-evidence-identity");
+      await createProduct(db, "d1-evidence-candidate-product", "d1-evidence-candidate", "d1-evidence-identity");
+      await createOrder(db, "d1-evidence-order", "d1-evidence-seller-product", "d1-evidence-seller", "d1-evidence-identity");
+      const evidenceFulfillment = await fulfillAcceptedOrder(db, "d1-evidence-seller", "d1-evidence-order");
+      assert(evidenceFulfillment.ok, "eligible Association order should fulfill successfully");
+      const evidenceBefore = await first<{eligibility_snapshot:string;status:string}>(db,
+        "SELECT eligibility_snapshot,status FROM association_pool_rewards WHERE order_id=? AND merchant_id=?",
+        ["d1-evidence-order", "d1-evidence-candidate"]);
+      assert(evidenceBefore?.status === "held", "Association reward must remain held");
+      const evidence = JSON.parse(evidenceBefore.eligibility_snapshot) as Record<string, unknown>;
+      assert(evidence.ruleVersion === "association-v1" && typeof evidence.decisionAt === "string",
+        "eligibility evidence must capture rule version and decision timestamp");
+      assert(evidence.orderId === "d1-evidence-order" && evidence.sellerMerchantId === "d1-evidence-seller" &&
+        evidence.sellerExcluded === true, "eligibility evidence must record order and seller exclusion");
+      assert(evidence.matchedMerchantId === "d1-evidence-candidate" &&
+        evidence.matchedProductId === "d1-evidence-candidate-product" &&
+        evidence.canonicalProductId === "d1-evidence-identity", "eligibility evidence must identify exact qualifying merchant, product, and canonical identity");
+      assert(evidence.canonicalIdentityVerificationStatus === "verified" &&
+        typeof evidence.canonicalIdentityVerifiedAt === "string" &&
+        evidence.membershipStatus === "active" &&
+        evidence.membershipPolicyVersion === "association-policy-2026-10",
+        "eligibility evidence must capture verification and membership policy state");
+      await run(db, "UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id=?", ["d1-evidence-candidate"]);
+      await run(db, "UPDATE canonical_product_identities SET verification_status='held' WHERE id=?", ["d1-evidence-identity"]);
+      const evidenceAfter = await first<{eligibility_snapshot:string;status:string}>(db,
+        "SELECT eligibility_snapshot,status FROM association_pool_rewards WHERE order_id=? AND merchant_id=?",
+        ["d1-evidence-order", "d1-evidence-candidate"]);
+      assert(evidenceAfter?.eligibility_snapshot === evidenceBefore.eligibility_snapshot,
+        "stored eligibility evidence must remain byte-for-byte stable after current eligibility changes");
+      assert(evidenceAfter?.status === "held", "eligibility changes must not release held rewards");
+      let evidenceMutationRejected = false;
+      try {
+        await run(db, "UPDATE association_pool_rewards SET eligibility_snapshot='{}' WHERE order_id=? AND merchant_id=?",
+          ["d1-evidence-order", "d1-evidence-candidate"]);
+      } catch {
+        evidenceMutationRejected = true;
+      }
+      assert(evidenceMutationRejected, "database must reject edits to recorded eligibility evidence");
+
       // Race the actual cancellation and fulfillment services against one reserved unit of stock.
       await createMerchant(db, "d1-race-merchant");
       await createProduct(db, "d1-race-product", "d1-race-merchant");

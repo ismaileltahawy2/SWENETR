@@ -31,16 +31,16 @@ export async function fulfillAcceptedOrder(
   const allocationId = crypto.randomUUID();
   const allocation = calculateCommissionAllocation(order.total_minor);
   const identity = order.canonical_product_id
-    ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?")
-      .bind(order.canonical_product_id).first<{verification_status:string}>()
+    ? await db.prepare("SELECT verification_status,verified_at FROM canonical_product_identities WHERE id=?")
+      .bind(order.canonical_product_id).first<{verification_status:string;verified_at:string|null}>()
     : null;
   const candidates = identity?.verification_status === "verified" && order.canonical_product_id
-    ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN users u ON u.id=p.owner_id AND u.role='merchant' JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id")
-      .bind(order.canonical_product_id, merchantId).all<{merchant_id:string;product_id:string}>()
-    : { results: [] as Array<{merchant_id:string;product_id:string}> };
+    ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id, m.status AS membership_status, m.policy_version AS policy_version FROM products p JOIN users u ON u.id=p.owner_id AND u.role='merchant' JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id,m.status,m.policy_version ORDER BY p.owner_id")
+      .bind(order.canonical_product_id, merchantId).all<{merchant_id:string;product_id:string;membership_status:string;policy_version:string}>()
+    : { results: [] as Array<{merchant_id:string;product_id:string;membership_status:string;policy_version:string}> };
   const candidateRows = candidates.results ?? [];
   const distribution = distributeAssociationPool(allocation.associationPoolMinor, merchantId, candidateRows.map((row) => row.merchant_id));
-  const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id, row.product_id]));
+  const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id, row]));
 
   // Allocation first: duplicate/idempotency conflicts raise a SQL error before fulfillment.
   // Database triggers independently enforce allocation presence and current reward eligibility.
@@ -65,10 +65,24 @@ export async function fulfillAcceptedOrder(
       .bind(crypto.randomUUID(), allocationId, distribution.undistributedMinor, reason, allocationId));
   }
   for (const reward of distribution.rewards) {
-    const matchedProductId = matchedProductByMerchant.get(reward.merchantId);
-    if (reward.amountMinor <= 0 || !matchedProductId) continue;
+    const matchedCandidate = matchedProductByMerchant.get(reward.merchantId);
+    if (reward.amountMinor <= 0 || !matchedCandidate || !order.canonical_product_id) continue;
+    const eligibilitySnapshot = {
+      ruleVersion: "association-v1",
+      decisionAt: new Date().toISOString(),
+      orderId: order.id,
+      sellerMerchantId: merchantId,
+      sellerExcluded: true,
+      matchedMerchantId: reward.merchantId,
+      matchedProductId: matchedCandidate.product_id,
+      canonicalProductId: order.canonical_product_id,
+      canonicalIdentityVerificationStatus: identity?.verification_status ?? "unverified",
+      canonicalIdentityVerifiedAt: identity?.verified_at ?? null,
+      membershipStatus: matchedCandidate.membership_status,
+      membershipPolicyVersion: matchedCandidate.policy_version,
+    };
     statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-      .bind(crypto.randomUUID(), allocationId, order.id, reward.merchantId, matchedProductId, reward.amountMinor, order.currency, JSON.stringify({canonicalProductId:order.canonical_product_id,ruleVersion:"association-v1",sellerExcluded:true}), allocationId));
+      .bind(crypto.randomUUID(), allocationId, order.id, reward.merchantId, matchedCandidate.product_id, reward.amountMinor, order.currency, JSON.stringify(eligibilitySnapshot), allocationId));
   }
   statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .bind(crypto.randomUUID(), order.id, merchantId, allocationId));
