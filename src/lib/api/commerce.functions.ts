@@ -3,6 +3,7 @@ import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/serve
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
+import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -124,7 +125,7 @@ export const createProduct = createServerFn({ method: "POST" }).validator(z.obje
   const id = uuid();
   let canonicalProductId: string | null = null;
   if (data.brand && data.model) {
-    const canonicalKey = JSON.stringify([data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion].map((value) => value.trim().toLowerCase()));
+    const canonicalKey = createCanonicalProductKey(data);
     await db.prepare("INSERT OR IGNORE INTO canonical_product_identities (id,brand,model,variant,capacity_spec,memory_spec,color,condition,region_version,barcode,canonical_key,verification_status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'unverified')").bind(uuid(),data.brand,data.model,data.variant,data.capacitySpec,data.memorySpec,data.color,data.condition,data.regionVersion,data.barcode,canonicalKey).run();
     const identity = await db.prepare("SELECT id FROM canonical_product_identities WHERE canonical_key=?").bind(canonicalKey).first<{id:string}>();
     canonicalProductId = identity?.id ?? null;
