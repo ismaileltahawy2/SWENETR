@@ -97,3 +97,30 @@ describe("equal merchant association distribution", () => {
     expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
   });
 });
+
+
+test("preserves exact allocation for the largest safe gross minor-unit amount", () => {
+  const grossMinor = Number.MAX_SAFE_INTEGER;
+  const allocation = calculateCommissionAllocation(grossMinor);
+  const expectedCommission = Number(
+    (BigInt(grossMinor) * 100n + 5_000n) / 10_000n,
+  );
+
+  expect(allocation.commissionMinor).toBe(expectedCommission);
+  expect(
+    allocation.projectShareMinor +
+      allocation.referralShareMinor +
+      allocation.associationPoolMinor,
+  ).toBe(expectedCommission);
+  expect(allocation.projectShareMinor).toBeGreaterThan(0);
+  expect(allocation.referralShareMinor).toBeGreaterThan(0);
+  expect(allocation.associationPoolMinor).toBeGreaterThan(0);
+  for (const amount of [
+    allocation.commissionMinor,
+    allocation.projectShareMinor,
+    allocation.referralShareMinor,
+    allocation.associationPoolMinor,
+  ]) {
+    expect(Number.isSafeInteger(amount)).toBe(true);
+  }
+});
