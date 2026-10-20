@@ -27,7 +27,7 @@ function findRpcId(functionName) {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {
       const full = join(dir, entry.name);
       if (entry.isDirectory()) walk(full);
-      else if (/\\.(?:js|mjs|cjs)$/.test(entry.name)) files.push(full);
+      else if (/\.(?:js|mjs|cjs)$/.test(entry.name)) files.push(full);
     }
   }
   walk(join(root, "dist/server"));
@@ -63,7 +63,7 @@ try {
     throw new Error("Missing built Worker entry. Run build:cloudflare first.");
   }
 
-  for (const name of readdirSync(join(root, "migrations")).filter((name) => /^000.*\\.sql$/.test(name)).sort()) {
+  for (const name of readdirSync(join(root, "migrations")).filter((name) => /^000.*\.sql$/.test(name)).sort()) {
     run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", join(root, "migrations", name)]);
   }
 
