@@ -174,3 +174,11 @@ Reviewed `src/lib/api/commerce.functions.ts`, `src/lib/commerce/commission-alloc
 
 ### Guardrails
 No code or schema changed in this review. No branch merge, main update, production migration, deployment, secrets change, live order, or money movement was performed. Next execution item: add/execute isolated database integration tests and fix any reproduced defect on a dedicated non-main branch; keep all payouts blocked.
+
+## Follow-up verification attempt — 2026-10-20 14:40 UTC
+
+- Re-read `package.json` and `tests/schema.test.ts`. The repository test command is `bun test tests/*.test.ts`; schema tests use Bun's in-memory SQLite and manually wrap representative SQL in transactions. This is useful schema/SQL coverage but is **not** a test of the deployed Cloudflare D1 batch runtime or the actual server-function handler.
+- Existing schema tests already cover insufficient stock, one-time cancellation restoration in a sequential scenario, ownership/state guards, unique allocation, conserved 50/40/10 allocation, matching active merchants on verified canonical identity, immutable financial facts, and blocked payout/release states.
+- Queried workflow runs associated with documentation commit `ae76342daeb5eee729befede598206f96809b274`; no associated PR-triggered run was returned. Therefore no CI result is claimed for this documentation checkpoint.
+- No code change made: the highest-value remaining test is an isolated Cloudflare D1 integration test exercising the real server-function batch behavior under statement failure and concurrent requests. Bun SQLite tests alone cannot establish that runtime guarantee.
+- Production deployment, live D1 migration, payouts, and main-branch changes remain prohibited until these release gates are satisfied.
