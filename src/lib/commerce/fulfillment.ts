@@ -67,6 +67,8 @@ export async function fulfillAcceptedOrder(
   for (const reward of distribution.rewards) {
     const matchedCandidate = matchedProductByMerchant.get(reward.merchantId);
     if (reward.amountMinor <= 0 || !matchedCandidate || !order.canonical_product_id) continue;
+    // Persist the decision-time facts; the database trigger makes this snapshot immutable.
+    // Live eligibility is rechecked by the reward-insert trigger before the batch can commit.
     const eligibilitySnapshot = {
       ruleVersion: "association-v1",
       decisionAt: new Date().toISOString(),
