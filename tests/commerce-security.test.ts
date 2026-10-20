@@ -23,6 +23,15 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
 
+test("registration persists its initial session and sets the matching cookie", () => {
+  const start = api.indexOf("export const registerAccount");
+  const end = api.indexOf("export const loginAccount", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain('INSERT INTO sessions (id,user_id,expires_at)');
+  expect(handler).toContain("setSessionCookie(token, 60 * 60 * 24 * 30)");
+  expect(handler).toContain("return { ok: true as const, user:");
+});
+
 test("successful login clears only the account limiter, not the shared IP limiter", () => {
   const start = api.indexOf("export const loginAccount");
   const end = api.indexOf("export const logoutAccount", start + 1);
