@@ -296,18 +296,19 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     if (value?.t !== 2 || ![2, 3].includes(value?.s)) throw new Error("HTTP-TERMINAL-CONTROL unexpected " + status + " response: " + body.slice(0, 700));
     return { status: response.status, ok: value.s === 2, body: body.slice(0, 300) };
   }
-  const isolatedFulfill = await postTerminalStatus("http-order-fulfill-alone", "fulfilled");
-  const isolatedFulfillState = queryState("http-order-fulfill-alone", "http-product-fulfill-alone");
-  if (!isolatedFulfill.ok || !isolatedFulfillState.includes("4|fulfilled|1|1")) {
-    throw new Error("HTTP-TERMINAL-CONTROL isolated fulfillment invariant failed: result=" + JSON.stringify(isolatedFulfill) + "; D1=" + isolatedFulfillState);
-  }
-  console.log("HTTP-TERMINAL-CONTROL isolated fulfillment passed: " + isolatedFulfillState.trim());
+  // Run cancellation first so the fulfillment transport failure cannot prevent its independent control from being exercised.
   const isolatedCancel = await postTerminalStatus("http-order-cancel-alone", "cancelled");
   const isolatedCancelState = queryState("http-order-cancel-alone", "http-product-cancel-alone");
   if (!isolatedCancel.ok || !isolatedCancelState.includes("5|cancelled|1|0")) {
     throw new Error("HTTP-TERMINAL-CONTROL isolated cancellation invariant failed: result=" + JSON.stringify(isolatedCancel) + "; D1=" + isolatedCancelState);
   }
   console.log("HTTP-TERMINAL-CONTROL isolated cancellation passed: " + isolatedCancelState.trim());
+  const isolatedFulfill = await postTerminalStatus("http-order-fulfill-alone", "fulfilled");
+  const isolatedFulfillState = queryState("http-order-fulfill-alone", "http-product-fulfill-alone");
+  if (!isolatedFulfill.ok || !isolatedFulfillState.includes("4|fulfilled|1|1")) {
+    throw new Error("HTTP-TERMINAL-CONTROL isolated fulfillment invariant failed: result=" + JSON.stringify(isolatedFulfill) + "; D1=" + isolatedFulfillState);
+  }
+  console.log("HTTP-TERMINAL-CONTROL isolated fulfillment passed: " + isolatedFulfillState.trim());
 
   // Race merchant cancellation against fulfillment on a separate accepted order, over the real HTTP boundary.
   const raceProductId = "http-product-terminal-race";
