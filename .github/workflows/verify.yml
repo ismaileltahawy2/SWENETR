@@ -44,5 +44,8 @@ jobs:
       - name: Smoke-test built Worker HTTP entry against disposable local D1
         if: ${{ !cancelled() }}
         run: bash scripts/test-http-entry.sh
+      - name: Test unauthenticated server-function mutation over real HTTP
+        if: ${{ !cancelled() }}
+        run: node scripts/test-http-session-security.mjs
       - name: Build existing production bundle
         run: bun run build
