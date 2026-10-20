@@ -64,9 +64,19 @@ const builtEntry = files.find((path) => path.endsWith("/index.js"));
 if (builtEntry) {
   const source = await readFile(builtEntry, "utf8");
   for (const target of targetExports) {
-    const pattern = new RegExp('createServerRpc\\\\(\\\\{\\\\s*id:\\\\s*"([a-f0-9]{64})",\\\\s*name:\\\\s*"' + target + '"');
-    const match = source.match(pattern);
-    console.log(`[server-transport-contract] function=${target} id=${match?.[1] ?? "NOT_FOUND"}`);
+    const marker = 'createServerRpc({ id: "';
+    let cursor = 0;
+    let id = null;
+    while ((cursor = source.indexOf(marker, cursor)) !== -1) {
+      const end = Math.min(source.length, cursor + 260);
+      const registration = source.slice(cursor, end);
+      if (registration.includes('name: "' + target + '"')) {
+        id = registration.match(/id: "([a-f0-9]{64})"/)?.[1] ?? null;
+        break;
+      }
+      cursor += marker.length;
+    }
+    console.log(`[server-transport-contract] function=${target} id=${id ?? "NOT_FOUND"}`);
   }
   const start = source.indexOf('const contentType = request.headers.get("Content-Type")');
   if (start >= 0) {
