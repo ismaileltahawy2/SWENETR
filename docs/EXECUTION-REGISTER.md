@@ -292,3 +292,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - These new auth-related tests are **static source-contract assertions**, not real HTTP/session integration tests. The HTTP/session security release gate remains **OPEN** until requests traverse the actual TanStack Start server-function transport and assert both responses and local D1 state.
 - Outstanding coverage includes authenticated HTTP role/ownership checks, session invalidation/replay, concurrent limited-stock checkout, and clean migration-0005 upgrade/idempotency coverage. Do not mark Issue #14 complete until relevant handler-level integration tests pass.
 - PR #15 remains draft/open/unmerged. No production database, deployment, payout, reserve release, or main-branch change was performed.
+
+
+## Registration session-cookie regression assertion — 2026-10-20 18:42 UTC
+
+- Added a focused source-contract regression test asserting the registration handler persists the session row first, issues the matching 30-day session cookie afterward, and only then returns success.
+- Test commit: `fe1addfb84ee9ffbfc5d0aa2ec9f1fed2ca24fe6`; strengthened ordering assertion commit: `ae764389e50e3a2a9e642c5ab505fe38ce107cdf`.
+- The latest PR head was refreshed to `ae764389e50e3a2a9e642c5ab505fe38ce107cdf`. The GitHub workflow-run lookup returned no run for the new commit, and combined commit status returned no checks. Therefore **CI has not been verified for these new commits**; do not infer that the test passed.
+- This is still a source-level test, not a real HTTP integration test. The HTTP/session release gate remains **OPEN**; continue with a local harness that exercises TanStack Start's actual server-function transport before making any release claim.
+- PR #15 remains draft/open/unmerged. No production D1, deployment, payout, reserve release, or `main` change was performed.
