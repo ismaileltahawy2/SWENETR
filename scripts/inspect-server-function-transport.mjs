@@ -16,7 +16,7 @@ async function walk(dir) {
   for (const entry of await readdir(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) await walk(path);
-    else if (/\\.(?:js|mjs|cjs)$/.test(entry.name)) files.push(path);
+    else if (/\.(?:js|mjs|cjs)$/.test(entry.name)) files.push(path);
   }
 }
 await walk(root);
@@ -28,7 +28,7 @@ for (const path of files) {
     while ((from = source.indexOf(needle, from)) !== -1) {
       const start = Math.max(0, from - 180);
       const end = Math.min(source.length, from + needle.length + 260);
-      const snippet = source.slice(start, end).replace(/\\s+/g, " ");
+      const snippet = source.slice(start, end).replace(/\s+/g, " ");
       console.log(`[server-transport-inspect] file=${path} needle=${JSON.stringify(needle)} offset=${from} snippet=${snippet}`);
       matches++;
       from += needle.length;
