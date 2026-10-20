@@ -520,4 +520,4 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 
 - Added `canonical_product_identity_events` to retain previous/new review status, reviewer ID, note and timestamp.
 - Added a server-side review function that permits verified/held/rejected transitions only when the authenticated user ID matches the protected `SWENETR_ADMIN_USER_ID` server binding. The client cannot supply an actor/admin ID. The handler fails closed when the binding is absent and guards concurrent status transitions.
-- This review workflow is code-only until the secret is securely configured in the deployment environment; it is not enabled in production. CI for this addition is running; no deployment or live database migration occurred.
+- This review workflow is code-only until the secret is securely configured in the deployment environment; it is not enabled in production. CI passed on commit `e6a71341275d8f863e5f571c2f8fc61b3d6ed6cc` ([run 39379213207](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379213207)); TypeScript, tests, Worker build and production build succeeded. No deployment or live database migration occurred.
