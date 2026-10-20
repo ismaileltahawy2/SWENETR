@@ -123,3 +123,11 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - **Orphan-order regression guard passed CI:** `57ae88b23b7d52982a1b4839a130e296849ff55b`, run `39370388125` succeeded across all workflow steps.
 - **Commerce behavior change:** order placement now rejects active demo products whose `owner_id` is null. This prevents creating customer orders without a responsible merchant.
 - These are CI/build results, not live database integration or production verification. All commits remain on `hosting/cloudflare-adapter-test`; no merge, Worker deployment, D1 creation, DNS, secrets, or production setting changes were made.
+
+
+## Verification checkpoint — 2026-10-20 04:40 UTC
+
+- The stock reservation and order cancellation regression guard passed the full CI workflow: run `39370638068`, commit `5e365ac51b9c2961b42b0c43e2405acb751e7987`.
+- All workflow steps succeeded, including UI contract, SWENETR adaptation contract, typecheck, automated tests, Cloudflare Worker bundle, and existing production bundle.
+- This validates the current source/build checks only. It does **not** prove concurrency correctness against a live D1 database or production behavior.
+- Deployment remains blocked pending an isolated, explicitly configured D1 database and verified migration/runtime binding. No database, secrets, DNS, Worker deployment, production site, or main branch was changed.
