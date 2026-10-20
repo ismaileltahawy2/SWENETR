@@ -36,3 +36,37 @@ for trigger in \
 done
 
 echo "Isolated local D1 migration smoke test passed."
+
+
+# Start a disposable Worker bound to the same local-only D1 database and exercise batch semantics.
+LOG="/tmp/swenetr-isolated-d1-worker.log"
+RESPONSE="/tmp/swenetr-isolated-d1-response.json"
+WRANGLER_SEND_METRICS=false bunx wrangler dev --local --config "$CONFIG" --ip 127.0.0.1 --port 8799 --log-level error >"$LOG" 2>&1 &
+worker_pid=$!
+trap 'kill "$worker_pid" 2>/dev/null || true' EXIT
+
+ready=false
+for attempt in $(seq 1 30); do
+  code="$(curl -sS -o /dev/null -w "%{http_code}" http://127.0.0.1:8799/not-found || true)"
+  if [ "$code" = "404" ]; then
+    ready=true
+    break
+  fi
+  sleep 1
+done
+if [ "$ready" != "true" ]; then
+  cat "$LOG" >&2
+  echo "Isolated local D1 test Worker did not become ready." >&2
+  exit 1
+fi
+
+curl --fail --silent --show-error http://127.0.0.1:8799/__test/run -o "$RESPONSE" || {
+  cat "$RESPONSE" >&2 || true
+  cat "$LOG" >&2
+  exit 1
+}
+cat "$RESPONSE"
+grep -Fq '"ok":true' "$RESPONSE" || {
+  echo "D1 runtime assertions failed." >&2
+  exit 1
+}
