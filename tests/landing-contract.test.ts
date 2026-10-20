@@ -88,3 +88,19 @@ describe("landing and workspace route contracts", () => {
     expect(layout).toContain("<PromptBox.Root");
   });
 });
+
+
+  test("reapplies the saved language after navigation and translates public information and sign-in pages", () => {
+    const rootRoute = readFileSync(new URL("../src/routes/__root.tsx", import.meta.url), "utf8");
+    const publicPage = readFileSync(new URL("../src/components/public-page.tsx", import.meta.url), "utf8");
+    const loginPage = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
+
+    expect(rootRoute).toContain('window.localStorage.getItem("swenetr-language")');
+    expect(rootRoute).toContain("useRouterState({ select: (state) => state.location.pathname })");
+    expect(rootRoute).toContain("document.documentElement.dir = language === \"ar\" ? \"rtl\" : \"ltr\"");
+    expect(publicPage).toContain('window.localStorage.getItem("swenetr-language")');
+    expect(publicPage).toContain('en: {');
+    expect(publicPage).toContain("Connected trade,");
+    expect(loginPage).toContain('window.localStorage.getItem("swenetr-language")');
+    expect(loginPage).toContain("Every opportunity");
+  });
