@@ -61,6 +61,10 @@ if (!loginHandlerForTiming.includes('digestKey("login-ip:" + ip)') ||
   failures.push("Login must enforce both IP-wide and per-account rate limits to prevent email-cycling bypasses");
 }
 
+if (loginHandlerForTiming.includes('bind(ipRateKey)')) {
+  failures.push("Successful login must not clear the shared IP-wide counter; keep it until its window expires");
+}
+
 const orderStart = commerceApi.indexOf("export const placeOrder");
 const orderEnd = commerceApi.indexOf("export const updateOrderStatus", orderStart + 1);
 const orderHandler = orderStart >= 0
