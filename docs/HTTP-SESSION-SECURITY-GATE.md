@@ -75,3 +75,10 @@ All tests must run against disposable local D1 only. Do not use production bindi
 - Confirmed scenarios now include missing/unknown/expired session denial, customer-role denial, cross-merchant ownership denial, valid owner acceptance, and replayed acceptance without duplicate event/allocation.
 - Logout/session invalidation test is present in the newer branch commit `0a730c77663bb6d05ef807335ed1cb196ae22ce5`; CI runs [39490407347](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490407347) and [39490398758](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490398758) were still in progress at this update. No pass is claimed for logout yet.
 - Remaining release blockers: checkout concurrency and cancellation/fulfillment race. No production bindings, merge, or deployment used.
+
+
+## Logout verification and checkout-race test addition — 2026-10-20 21:16 UTC
+
+- CI runs [39490407347](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490407347) and [39490398758](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490398758) completed successfully on commit `0a730c77663bb6d05ef807335ed1cb196ae22ce5`. The real HTTP test confirmed logout removes the persisted session and reuse of the old cookie is denied; the order, stock, event, and commission-allocation state remains unchanged.
+- Added a new real-HTTP concurrent checkout case in commit `8bc8575e44c4c10c707c4e94bb493454ce756622`: two simultaneous requests each seek quantity 4 from a product seeded with stock 5. Acceptance requires exactly one successful order, final stock 1, total reserved quantity 4, and exactly one order event, all verified against disposable local D1. CI for this commit has not yet been observed; no pass is claimed.
+- Cancellation-versus-fulfillment race remains untested and the gate remains **OPEN**. No production bindings, merge, or deployment used.
