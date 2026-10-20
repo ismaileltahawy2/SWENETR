@@ -521,3 +521,12 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 - Added `canonical_product_identity_events` to retain previous/new review status, reviewer ID, note and timestamp.
 - Added a server-side review function that permits verified/held/rejected transitions only when the authenticated user ID matches the protected `SWENETR_ADMIN_USER_ID` server binding. The client cannot supply an actor/admin ID. The handler fails closed when the binding is absent and guards concurrent status transitions.
 - This review workflow is code-only until the secret is securely configured in the deployment environment; it is not enabled in production. CI passed on commit `e6a71341275d8f863e5f571c2f8fc61b3d6ed6cc` ([run 39379213207](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379213207)); TypeScript, tests, Worker build and production build succeeded. No deployment or live database migration occurred.
+
+
+### Latest verified checkpoint (2026-10-20 06:19 UTC)
+
+- The commission ledger is now wired to the accepted → fulfilled transition; 50/40/10 amounts are computed in integer minor units, and the transition/allocation/reserve/reward/audit writes are submitted in one D1 batch.
+- Exact product specs are captured at product creation; identity records start unverified. A protected, fail-closed review endpoint and append-only identity-review history are added. Fulfillment only distributes held rewards when the identity has been verified; otherwise the Association share remains held.
+- Unverified referral strings remain pending; the 40% share is reserved until a trustworthy referral-to-user attribution flow exists.
+- Regression tests cover commission conservation, reserve accounting, duplicate allocation prevention, exact identity matching, seller exclusion, and audited identity review. CI passed: [run 39379617887](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379617887).
+- Remaining: buyer/self-referral validation; configure the admin ID securely before any review use; refund/chargeback reversals; payout/reconciliation and legal review. No live D1 migration, deployment or merge.
