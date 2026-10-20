@@ -5,6 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain('const expectedStatus = data.status === "accepted" ? "pending" : "accepted"');
+  expect(api).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END");
   expect(api).toContain("AND status=?");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
