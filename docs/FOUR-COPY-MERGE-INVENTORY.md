@@ -72,3 +72,24 @@ Only table names and row counts were queried; no row contents or credentials wer
 ## Change log
 
 - 2026-10-20: Inspected the four Higgsfield website entries, their checkout histories and tracked-file differences, deployment status, and read-only table counts. No production or database mutations performed.
+
+
+## 7. Migration reconciliation findings (read-only source review)
+
+The database schemas are **not interchangeable** yet.
+
+- `swenetr-network` has a single `0002_swenetr_commerce.sql` containing users, sessions, products, orders, order events, public messages and rate limits. It includes `products.deleted_at` and the required lookup indexes, but does not declare the foreign-key relationships present in the trade schema, and its `commission_status` column has no CHECK constraint.
+- `swenetr-trade` has a staged migration history: `0002_commerce_core.sql`, `0003_rate_limits.sql`, and `0004_storefront_taxonomy_feedback.sql`. Its schema adds foreign keys and a CHECK constraint for commission states, and includes a seed/demo product insert. The last migration adds soft deletion and public messages.
+- The network API uses `deleted_at`, rate-limit storage and public-message tables; those exist in its single migration. Therefore, simply copying the trade migrations into network would risk duplicate columns/tables and a broken migration sequence. A new reconciled, fresh-database migration sequence and explicit legacy-data migration plan are required.
+- Do not apply any migration to either deployed database as part of this merge inventory.
+
+## 8. Local source checks (not a production test)
+
+Using the current Higgsfield checkout copies:
+
+- `swenetr-network`: UI contract passed (10 files), adaptation contract passed, TypeScript generation/typecheck passed, and the Vite production build completed successfully.
+- `swenetr-trade`: UI contract passed (14 files) and adaptation contract passed. Typecheck/build were still running when this checkpoint was recorded; no result is claimed for those steps yet.
+- The sandbox does not provide the `bun` executable, so the repositories' `bun test` suites were not run in this local check. This is not a claim that all tests passed.
+- These checks are source/build checks only. They do not verify D1 migrations on the actual Worker, anonymous access, login/session behavior, or end-to-end orders on the live website.
+
+- 2026-10-20 follow-up: documented migration differences and partial local check evidence. No production or database mutation performed.
