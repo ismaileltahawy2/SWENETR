@@ -154,6 +154,8 @@ test("customer and supplier accounts can view and copy their verified referral c
   expect(accountPage).toContain('getAccount, logoutAccount');
   expect(accountPage).toContain('user?.referral_code');
   expect(accountPage).toContain('navigator.clipboard.writeText(user.referral_code)');
+  expect(accountPage).toContain('window.localStorage.getItem("swenetr-language") === "en"');
+  expect(accountPage).toContain("Could not load account details. Please try again.");
   expect(accountPage).toContain('window.location.replace("/dashboard")');
   expect(loginPage).toContain('result.user.role === "merchant" ? "/dashboard" : "/account"');
   expect(loginPage).toContain('r.user.role === "merchant" ? "/dashboard" : "/account"');
