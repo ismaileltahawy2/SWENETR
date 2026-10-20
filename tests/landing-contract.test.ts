@@ -120,6 +120,10 @@ describe("landing and workspace route contracts", () => {
     expect(dashboard).toContain('t("منتجاتي", "My products")');
     expect(dashboard).toContain('t("حذف المنتج", "Delete product")');
     expect(dashboard).toContain('t("الطلبات", "Orders")');
+    expect(dashboard).toContain('t("حاسبة القرار التجاري", "Business decision calculator")');
+    expect(dashboard).toContain('t("قريبًا", "Coming soon")');
+    expect(dashboard).toContain('t("قبول", "Accept")');
+    expect(dashboard).toContain('t("تم تحديث حالة الطلب.", "Order status updated.")');
   });
 
   test("reapplies the saved language after navigation and translates public information and sign-in pages", () => {
