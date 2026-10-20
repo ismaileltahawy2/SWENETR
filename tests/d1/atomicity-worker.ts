@@ -1,3 +1,4 @@
+import { cancelPendingOrder } from "../../src/lib/commerce/cancellation";
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { fulfillAcceptedOrder } from "../../src/lib/commerce/fulfillment";
 
@@ -100,7 +101,35 @@ export default {
       assert(staleOrder?.status === "accepted", "stale eligibility failure must not leave the order fulfilled");
       assert(staleAllocations?.count === 0 && staleRewards?.count === 0 && staleReserves?.count === 0, "stale eligibility failure must roll back allocation, rewards, and reserves");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true });
+      // Race the actual cancellation and fulfillment services against one reserved unit of stock.
+      await createMerchant(db, "d1-race-merchant");
+      await createProduct(db, "d1-race-product", "d1-race-merchant");
+      await createOrder(db, "d1-race-order", "d1-race-product", "d1-race-merchant");
+      await run(db, "UPDATE products SET stock=stock-1 WHERE id=?", ["d1-race-product"]);
+      const [fulfillmentOutcome, cancellationOutcome] = await Promise.allSettled([
+        fulfillAcceptedOrder(db, "d1-race-merchant", "d1-race-order"),
+        cancelPendingOrder(db, "d1-race-merchant", "d1-race-order"),
+      ]);
+      const raceState = await first<{status:string;stock:number}>(db,
+        "SELECT o.status,p.stock FROM orders o JOIN products p ON p.id=o.product_id WHERE o.id=?",
+        ["d1-race-order"]);
+      const raceAllocations = await first<{count:number}>(db,
+        "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?", ["d1-race-order"]);
+      assert(raceState?.status === "cancelled" || raceState?.status === "fulfilled", "race must end in exactly one terminal order state");
+      const cancelRetry = await cancelPendingOrder(db, "d1-race-merchant", "d1-race-order");
+      const stockAfterRetry = await first<{stock:number}>(db, "SELECT stock FROM products WHERE id=?", ["d1-race-product"]);
+      assert(!cancelRetry.ok, "a repeated cancellation must not transition the order again");
+      if (raceState.status === "cancelled") {
+        assert(raceState.stock === 2 && stockAfterRetry?.stock === 2, "cancellation must restore stock exactly once");
+        assert(raceAllocations?.count === 0, "cancelled order must not retain a commission allocation");
+        assert(cancellationOutcome.status === "fulfilled" && cancellationOutcome.value.ok, "cancellation should win the cancelled outcome");
+      } else {
+        assert(raceState.stock === 1 && stockAfterRetry?.stock === 1, "fulfilled order must not restore sold stock");
+        assert(raceAllocations?.count === 1, "fulfilled order must have exactly one allocation");
+        assert(fulfillmentOutcome.status === "fulfilled" && fulfillmentOutcome.value.ok, "fulfillment should win the fulfilled outcome");
+      }
+
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
