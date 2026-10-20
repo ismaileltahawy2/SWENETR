@@ -69,7 +69,7 @@ function DashboardPage() {
       return;
     }
     if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) {
-      setMessage("{t("المخزون", "Stock")} يجب أن يكون عددًا صحيحًا من صفر إلى 1,000,000.");
+      setMessage(t("المخزون يجب أن يكون عددًا صحيحًا من صفر إلى 1,000,000.", "Stock must be a whole number from 0 to 1,000,000."));
       return;
     }
     setBusy(true);
@@ -201,7 +201,7 @@ function DashboardPage() {
             ▦ <span>{t("المنتجات", "Products")}</span>
           </a>
           <a href="#inventory">
-            ▤ <span>{t("{t("المخزون", "Stock")}", "Inventory")}</span>
+            ▤ <span>{t("المخزون", "Inventory")}</span>
           </a>
           <a href="#orders">
             ⇄ <span>{t("الطلبات", "Orders")}</span>
@@ -265,7 +265,7 @@ function DashboardPage() {
                   <small>{t("الطلبات المنفذة فقط", "Fulfilled orders only")}</small>
                 </article>
                 <article>
-                  <span>{t("وحدات {t("المخزون", "Stock")}", "Stock units")}</span>
+                  <span>{t("وحدات المخزون", "Stock units")}</span>
                   <strong>
                     {data.products.reduce((sum, p) => sum + p.stock, 0).toLocaleString("ar-EG")}
                   </strong>
@@ -279,11 +279,11 @@ function DashboardPage() {
               </div>
               <section className="sw-dashboard-panel sw-merchant-scenario" id="analytics">
                 <div className="sw-scenario-heading"><div><p className="sw-overline">PRIVATE WORKSPACE / DECISION TOOLS</p><h2>حاسبة القرار التجاري</h2></div><span className="sw-role-pill">تجربة داخلية</span></div>
-                <p className="sw-scenario-note">غيّر الأرقام لمراجعة هامش الوحدة وفجوة {t("المخزون", "Stock")}. هذه حسبة إرشادية وليست بيانات مؤكدة من الموردين.</p>
+                <p className="sw-scenario-note">{t("غيّر الأرقام لمراجعة هامش الوحدة وفجوة المخزون. هذه حسبة إرشادية وليست بيانات مؤكدة من الموردين.", "Change the values to review unit margin and stock gap. This is an indicative calculation, not verified supplier data.")}</p>
                 <div className="sw-scenario-fields">
                   <label>سعر البيع بالجنيه<input type="number" min="0" value={scenarioPrice} onChange={e => setScenarioPrice(e.target.value)} /></label>
                   <label>تكلفة الوحدة<input type="number" min="0" value={scenarioCost} onChange={e => setScenarioCost(e.target.value)} /></label>
-                  <label>{t("المخزون", "Stock")} الحالي<input type="number" min="0" value={scenarioStock} onChange={e => setScenarioStock(e.target.value)} /></label>
+                  <label>{t("المخزون الحالي", "Current stock")}<input type="number" min="0" value={scenarioStock} onChange={e => setScenarioStock(e.target.value)} /></label>
                   <label>الطلب المتوقع<input type="number" min="0" value={scenarioDemand} onChange={e => setScenarioDemand(e.target.value)} /></label>
                 </div>
                 <div className="sw-scenario-readouts" aria-live="polite">
@@ -336,7 +336,7 @@ function DashboardPage() {
                     </div>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <label className="sw-custom-category-toggle"><input type="checkbox" checked={customCategory} onChange={(event) => { setCustomCategory(event.target.checked); if (event.target.checked) { setCategoryMain("أخرى / صنف جديد"); setCategorySub(""); } else { setCategoryMain(PRODUCT_CATEGORIES[0].name); setCategorySub(PRODUCT_CATEGORIES[0].subs[0]); } }} /> {t("المنتج غير موجود في التصنيف؟ أضف صنفًا جديدًا", "Can’t find the category? Add a new one")}</label>
-                    {customCategory && <label>اسم الصنف الجديد<input name="customCategory" required minLength={2} maxLength={50} placeholder="{t("اكتب اسم الصنف الجديد", "Enter the new category name")}" onChange={(event) => setCategorySub(event.target.value)} /></label>}
+                    {customCategory && <label>اسم الصنف الجديد<input name="customCategory" required minLength={2} maxLength={50} placeholder={t("اكتب اسم الصنف الجديد", "Enter the new category name")} onChange={(event) => setCategorySub(event.target.value)} /></label>}
                     <div className="sw-form-two">
                       <label>
                         {t("المخزون", "Stock")}
@@ -352,7 +352,7 @@ function DashboardPage() {
                       </label>
                       <label>
                         {t("وصف مختصر", "Short description")}
-                        <input name="description" maxLength={600} placeholder="{t("تفاصيل المنتج", "Product details")}" />
+                        <input name="description" maxLength={600} placeholder={t("تفاصيل المنتج", "Product details")} />
                       </label>
                     </div>
                     <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
