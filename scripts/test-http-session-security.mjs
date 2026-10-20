@@ -2,7 +2,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { fromJSON, toJSONAsync } from "seroval";
+import { toJSONAsync } from "seroval";
 
 const root = process.cwd();
 const config = resolve(root, "wrangler.http-test.jsonc");
@@ -117,10 +117,16 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
     });
     const responseText = await response.text();
     if (response.status >= 500) throw new Error(attempt.label + " returned HTTP " + response.status + ": " + responseText);
-    let decoded;
-    try { decoded = fromJSON(responseText); }
-    catch (error) { throw new Error("Could not decode actual server-function response for " + attempt.label + " (HTTP " + response.status + "): " + responseText.slice(0, 500)); }
-    const denied = decoded?.result?.ok === false || decoded?.ok === false;
+    let wire;
+    try { wire = JSON.parse(responseText); }
+    catch (error) { throw new Error("Could not parse actual server-function response for " + attempt.label + " (HTTP " + response.status + "): " + responseText.slice(0, 500)); }
+    // TanStack's HTTP transport returns a Seroval wire graph, not a plain JSON result.
+    // Verify the serialized result shape and the explicit server-side denial message.
+    const resultKeys = wire?.p?.v?.[0]?.p?.k;
+    const resultValues = wire?.p?.v?.[0]?.p?.v;
+    const denied = Array.isArray(resultKeys) && resultKeys.includes("ok")
+      && Array.isArray(resultValues) && resultValues[0]?.t === 2 && resultValues[0]?.s === 3
+      && responseText.includes("سجّل الدخول بحساب تاجر أولًا.");
     if (!denied) throw new Error("Expected mutation denial for " + attempt.label + "; response was: " + responseText.slice(0, 500));
 
     const stateOutput = queryState();
