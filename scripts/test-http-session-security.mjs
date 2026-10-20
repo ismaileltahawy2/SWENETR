@@ -108,7 +108,7 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
     { label: "HTTP-AUTH-02 unknown session cookie", cookie: "swenetr_session=invalid-session-token" },
   ];
   for (const attempt of attempts) {
-    const headers = { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json" };
+    const headers = { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json", "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/" };
     if (attempt.cookie) headers.cookie = attempt.cookie;
     const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
       method: "POST",
