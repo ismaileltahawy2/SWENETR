@@ -151,3 +151,13 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - **CI passed:** run https://github.com/ismaileltahawy2/SWENETR/actions/runs/39373926926 on commit `53912c4927dcde379e006ca1849efa872d3e2ec6`. UI contract, adaptation contract, TypeScript, automated tests, Cloudflare Worker bundle, and existing production bundle all passed.
 - This is isolated SQLite and CI/build verification, not a live Cloudflare D1 integration test or production test. The Wrangler D1 binding is still absent; staging remains blocked until an isolated D1 is provisioned, bound using its real ID, migrated in order, and tested with synthetic data.
 - PR #12 remains draft and unmerged. No deployment, D1 provisioning/migration, DNS, secrets, or production data changed.
+
+
+## Verification checkpoint — 2026-10-20 05:21 UTC
+
+- **Login rate-limit correction:** successful authentication now clears only the hashed per-account limiter. The IP-wide counter remains intact, preventing a successful login from resetting the shared attempt budget across accounts.
+- Added a regression test asserting the login handler deletes the account key but does not delete the IP-wide key.
+- Implementation commit: `979fbd21cea135c4ee5bce7c7cde7538c671056d`; test commit: `bcd7da26047665e0c9aa895fdb08fa426a1d078f`.
+- **CI passed:** run https://github.com/ismaileltahawy2/SWENETR/actions/runs/39374255523 on commit `bcd7da26047665e0c9aa895fdb08fa426a1d078f`. UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle all passed.
+- Earlier checkpoint wording saying successful login cleared both counters describes the prior implementation and is superseded by this correction.
+- PR #12 remains draft/open/unmerged. This remains source/CI verification only; D1 binding, real D1 migration/runtime checks, and public production access are unresolved. No deployment, DNS, secrets, or production-data changes were made.
