@@ -329,3 +329,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Updated both steps to use `if: ${{ !cancelled() }}`, so they run on all non-cancelled verification events rather than depending on branch-context expressions. Change commit: `ee469fa35c457fb310464eee91f8b2443931765b`.
 - Await a fresh run on this exact commit and inspect the Worker build + HTTP smoke test outcomes. The HTTP smoke test still covers only `GET /`, not TanStack server-function sessions or authorization.
 - PR #15 remains draft/open/unmerged; no production changes.
+
+
+## Built Worker HTTP-entry smoke gate passed — 2026-10-20 18:58 UTC
+
+- Verification run [39479179955](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39479179955) completed with **success** on exact head `6b36cb437175359bb46bd122f68f5ad495cfd0ef`.
+- Confirmed all steps passed: UI contract, adaptation contract, TypeScript typecheck, automated tests, isolated local D1 migrations, Cloudflare Worker bundle build, built-Worker HTTP-entry smoke test against disposable local D1, and existing production bundle build.
+- The Worker HTTP smoke test now passes using the corrected built entry `dist/server/index.js`. This verifies only that the built Worker serves `GET /` with expected HTML locally; it does **not** verify TanStack server-function POST transport, authenticated sessions, role/ownership enforcement, checkout races, or production login.
+- Next gate remains open: derive the actual TanStack Start server-function transport from generated build output and add local-only HTTP request/response plus persisted-D1-state tests. Continue to keep PR #15 draft/open/unmerged and do not touch production D1, deploy, release rewards, or pay out.
