@@ -93,3 +93,10 @@ Using the current Higgsfield checkout copies:
 - These checks are source/build checks only. They do not verify D1 migrations on the actual Worker, anonymous access, login/session behavior, or end-to-end orders on the live website.
 
 - 2026-10-20 follow-up: documented migration differences and local source/build check evidence for both deployed code checkouts. No production or database mutation performed.
+
+
+### Isolated migration smoke check
+
+- Applied the network's migration sequence and the trade site's migration sequence separately to fresh in-memory SQLite databases. Both sequences executed without SQL errors.
+- Schema inspection confirmed the key structural differences above: trade has foreign-key declarations for sessions, products, orders and order events; network does not. Trade's migration sequence creates three seed/demo products; network starts with an empty product table.
+- This is an isolated SQLite syntax/schema smoke check, not a Cloudflare D1 runtime test, not a test against either live database, and not proof that the two schemas can share or import records safely.
