@@ -35,6 +35,15 @@ const CATEGORY_LABELS_EN: Record<string, string> = {
   "أدوات وعدد وخردوات": "Tools & Hardware",
   "هدايا وبطاقات وباقات": "Gifts, Cards & Bundles",
   "مستلزمات دينية واحتفالية": "Religious & Celebration Supplies",
+  "رجالي": "Men's",
+  "حريمي": "Women's",
+  "أطفال ورضع": "Kids & Babies",
+  "موبايلات": "Mobile Phones",
+  "تابلت": "Tablets",
+  "لاب توب": "Laptops",
+  "تلاجات وفريزرات": "Refrigerators & Freezers",
+  "سخانات مياه": "Water Heaters",
+  "شاشات وتليفزيونات": "TVs & Displays",
   "أخرى / صنف جديد": "Other / New Category",
 };
 function categoryLabel(value: string, language: string) {
