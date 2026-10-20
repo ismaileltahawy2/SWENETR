@@ -97,3 +97,15 @@ CREATE TABLE IF NOT EXISTS commission_reserves (
 );
 CREATE INDEX IF NOT EXISTS idx_commission_reserves_status
   ON commission_reserves(status, bucket_key, created_at);
+
+CREATE TABLE IF NOT EXISTS canonical_product_identity_events (
+  id TEXT PRIMARY KEY,
+  canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
+  actor_user_id TEXT NOT NULL REFERENCES users(id),
+  previous_status TEXT NOT NULL CHECK (previous_status IN ('unverified','verified','held','rejected')),
+  new_status TEXT NOT NULL CHECK (new_status IN ('unverified','verified','held','rejected')),
+  note TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_product_identity_events_identity
+  ON canonical_product_identity_events(canonical_product_id, created_at);
