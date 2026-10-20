@@ -251,3 +251,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 **CI evidence:** GitHub Actions run [39444348125](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39444348125) passed UI contract, adaptation contract, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle on code tree commit `8a496ef98ca3ef6b85f4f081f2c2aff74e933722`. The later `876309e6f70a1ea493adfcac5e3170f30368a9d3` commit has no file diff and preserves the same tree.
 - These are Bun in-memory SQLite regression tests, not proof of real Cloudflare D1 semantics. The current eligibility guard deliberately fails the batch when stale eligibility is detected; retry must re-query eligibility and create the corresponding current rewards/reserve. Issue #14 remains the gate for real isolated D1 batch rollback, concurrency, cancellation-vs-fulfillment, migration upgrade and exact reward-plus-reserve conservation.
 - No production D1 migration, deployment, payout, reserve release, or merge was performed. Keep PR #15 draft until D1 integration evidence and review are complete.
+
+
+## Local D1 migration smoke gate — 2026-10-20 15:06 UTC
+
+- Added `wrangler.test.jsonc` with a dummy database ID reserved for local tests, plus `scripts/test-d1-migrations.sh`. The script refuses to continue if the dummy ID changes, invokes every migration explicitly with Wrangler `--local`, and verifies that the fulfillment/allocation and Association eligibility guard triggers exist.
+- Added the smoke test as a CI step after the Bun suite. It does not reference `wrangler.jsonc`, a live D1 ID, or any remote database; all commands explicitly use `--local`.
+- CI run [39445274176](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39445274176) passed the isolated local D1 migration smoke test, all 44 automated tests, UI/adaptation checks, TypeScript, Cloudflare Worker build, and production build.
+- Scope limitation: this validates the migration chain and trigger installation in Wrangler's local D1 runtime, but does **not** yet execute the actual server handlers or prove production D1 concurrency semantics. Issue #14 remains open for a handler-level isolated D1 test harness. No production database was touched, and no deployment, payout, reserve release, or merge occurred.
