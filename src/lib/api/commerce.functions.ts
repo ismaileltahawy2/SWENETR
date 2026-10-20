@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { calculateCommissionAllocation } from "../commerce/commission-allocation";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -184,9 +185,24 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     result = results[0];
   } else {
     // Enforce the state machine on the server, not only through the UI.
-    const expectedStatus = data.status === "accepted" ? "pending" : "accepted";
+    if (data.status === "fulfilled") {
+      const order = await db.prepare("SELECT id,total_minor,currency,referral_code,status FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;currency:string;referral_code:string|null;status:string}>();
+      if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      const allocationId = uuid();
+      const allocation = calculateCommissionAllocation(order.total_minor);
+      const results = await db.batch([
+        db.prepare("UPDATE orders SET status='fulfilled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status='accepted'").bind(data.orderId,user.id),
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor,order.id,user.id,order.id),
+        db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId),
+        db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.associationPoolMinor,allocationId),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ الحصص محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),order.id,user.id,allocationId)
+      ]);
+      if (!results[0]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
+      if (!results[1]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
+      return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصتا الإحالة والجمعية محجوزتان لحين التحقق." };
+    }
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status=?, commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status=?").bind(data.status,data.status,data.orderId,user.id,expectedStatus),
+      db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
     result = results[0];
