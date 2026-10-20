@@ -126,6 +126,10 @@ describe("landing and workspace route contracts", () => {
     expect(dashboard).toContain('t("قريبًا", "Coming soon")');
     expect(dashboard).toContain('t("قبول", "Accept")');
     expect(dashboard).toContain('t("تم تحديث حالة الطلب.", "Order status updated.")');
+    expect(dashboard).toContain('const t = useCallback((ar: string, en: string) => language === "en" ? en : ar, [language])');
+    expect(dashboard).toContain('t("قريبًا", "Coming soon")');
+    expect(dashboard).toContain("Account data could not be reached.");
+    expect(dashboard).toContain('language === "ar" ? "ar-EG" : "en-EG"');
   });
 
   test("reapplies the saved language after navigation and translates public information and sign-in pages", () => {
