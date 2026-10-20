@@ -13,7 +13,9 @@ type FulfillmentOrder = {
 type FulfillmentResult = { ok: true; message: string } | { ok: false; message: string };
 
 /**
- * Fulfill one accepted order and write its commission/reward/reserve facts in one D1 batch.
+ * Fulfill one accepted order and write its commission/reward/surplus facts in one D1 batch.
+ * Confirmed unclaimed shares go directly to SWENETR budget surplus. Unresolved Association
+ * eligibility remains held for review and is not misclassified as surplus.
  * Authentication/merchant-role checks belong to the calling server handler.
  */
 export async function fulfillAcceptedOrder(
@@ -51,18 +53,27 @@ export async function fulfillAcceptedOrder(
       .bind(orderId, merchantId),
   ];
 
+  // With no verified referral attribution, no referral recipient is currently entitled.
+  // Therefore this share flows directly to the budget-surplus ledger, not a reserve.
   if (allocation.referralShareMinor > 0) {
-    statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-      .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, allocationId));
+    statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+      .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
   }
+
   if (distribution.undistributedMinor > 0) {
-    const reason = identity?.verification_status !== "verified"
-      ? "held_for_review"
-      : distribution.eligibleMerchantIds.length === 0
+    if (identity?.verification_status !== "verified") {
+      // Identity/reward entitlement is unresolved: hold it for review instead of assuming no one is owed.
+      statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, distribution.undistributedMinor, allocationId));
+    } else {
+      const reason = distribution.eligibleMerchantIds.length === 0
         ? "no_eligible_merchants"
         : "fractional_minor_unit_remainder";
-    statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-      .bind(crypto.randomUUID(), allocationId, distribution.undistributedMinor, reason, allocationId));
+      // Identity is verified and the undistributed portion cannot be assigned to an eligible merchant.
+      // Route it directly to budget surplus; never leave it in a separate Association reserve.
+      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'association',?,?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, distribution.undistributedMinor, order.currency, reason, allocationId));
+    }
   }
   for (const reward of distribution.rewards) {
     const matchedCandidate = matchedProductByMerchant.get(reward.merchantId);
@@ -86,7 +97,7 @@ export async function fulfillAcceptedOrder(
     statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
       .bind(crypto.randomUUID(), allocationId, order.id, reward.merchantId, matchedCandidate.product_id, reward.amountMinor, order.currency, JSON.stringify(eligibilitySnapshot), allocationId));
   }
-  statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+  statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ المبالغ غير المستحقة لأي طرف تؤول لفائض الميزانية، وأي استحقاق غير محسوم يظل قيد المراجعة',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .bind(crypto.randomUUID(), order.id, merchantId, allocationId));
 
   const results = await db.batch(statements);
@@ -98,6 +109,6 @@ export async function fulfillAcceptedOrder(
   }
   return {
     ok: true,
-    message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية.",
+    message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. المبالغ التي لا يستحقها أي طرف تُسجل مباشرة في فائض الميزانية؛ وأي استحقاق غير محسوم يظل قيد المراجعة.",
   };
 }
