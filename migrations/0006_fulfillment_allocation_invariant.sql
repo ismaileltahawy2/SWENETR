@@ -24,3 +24,29 @@ WHEN NEW.status = 'fulfilled'
 BEGIN
   SELECT RAISE(ABORT, 'fulfilled order requires a commission allocation');
 END;
+
+
+-- Revalidate Association eligibility at reward insertion time, not only during pre-batch discovery.
+-- If membership/listing/identity changed after the handler's read, fail the entire batch. The
+-- caller can retry; the next eligibility query will distribute to current matches or reserve the pool.
+CREATE TRIGGER IF NOT EXISTS trg_association_reward_requires_current_eligibility
+BEFORE INSERT ON association_pool_rewards
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM orders o
+  JOIN canonical_product_identities ci ON ci.id = o.canonical_product_id
+  JOIN products p ON p.id = NEW.matched_product_id
+  JOIN merchant_association_memberships m ON m.merchant_id = p.owner_id
+  WHERE o.id = NEW.order_id
+    AND o.status = 'fulfilled'
+    AND ci.verification_status = 'verified'
+    AND p.canonical_product_id = o.canonical_product_id
+    AND p.owner_id = NEW.merchant_id
+    AND p.owner_id <> o.merchant_id
+    AND p.status = 'active'
+    AND p.deleted_at IS NULL
+    AND m.status = 'active'
+)
+BEGIN
+  SELECT RAISE(ABORT, 'Association reward requires currently eligible matching merchant');
+END;
