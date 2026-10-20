@@ -139,3 +139,14 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - This reproduces the reported access blocker at the public URL, but it does not prove the app's own `/login` route or session behavior is faulty; the platform gate prevents reaching that layer.
 - The repository has no deployment/access-control configuration that this source branch can safely change. Do not attempt to bypass the platform gate or claim the production issue is fixed from source-only changes. Resolution requires inspecting the Higgsfield app's access/deployment settings or its authorized platform support path, then re-testing in a real browser.
 - Registration email-scoped limiter and its regression assertion passed CI in run #330 lineage; the latest full verification run for commit `34c3ba3aa1505b2fbe8ad3fcb82b6a8d8ad4d894` completed successfully.
+
+
+
+## Order-handler contract tests — 2026-10-20 15:26 UTC
+
+- Added focused regression assertions against the actual `updateOrderStatus` server-handler source: cancellation is merchant-scoped, order transition and inventory restoration are batched, stock restoration/event insertion are gated on the prior successful status update, and failed transitions return a failure result.
+- Added assertions that normal status transitions enforce pending → accepted and accepted → fulfilled, and only record the event after a successful update.
+- GitHub Actions Verify run #39448173222 passed for commit `cd4ff19393d28f3001efdedbc148b89e0ebd9313`: dependency install, UI/adaptation contracts, typecheck, tests, and production build all completed successfully.
+- These new assertions improve regression coverage but remain handler-source contract tests; they do not execute the handler against D1 or prove real concurrent transaction behavior. Existing SQLite harness limitations remain.
+- Draft PR #9 remains open, based on `main`, and unmerged. No production deployment or production database writes were performed.
+- Remaining release gates: execute production handlers against isolated D1-compatible test bindings; test concurrent last-unit checkout and cancellation idempotency; and resolve the Higgsfield platform-level `login_required` gate through authorized deployment/access settings before re-testing in a real browser.
