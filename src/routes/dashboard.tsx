@@ -236,6 +236,7 @@ function DashboardPage() {
                 {t("مساحة", "Your")} <em>{t("عملك.", "workspace.")}</em>
               </h1>
               <p>{t("أهلًا", "Welcome")} {user?.full_name || t("بك", "back")} — {t("كل شيء واضح في مكان واحد.", "everything in one place.")}</p>
+              {user?.referral_code && <p className="sw-referral-code">{t("كود الإحالة الخاص بك:", "Your referral code:")} <strong>{user.referral_code}</strong></p>}
             </div>
             <span className="sw-role-pill">
               {user?.role === "merchant" ? t("تاجر", "Merchant") : user?.role === "supplier" ? t("مورد", "Supplier") : t("عميل", "Customer")}
