@@ -20,6 +20,14 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
 
+test("successful login clears only the account limiter, not the shared IP limiter", () => {
+  const start = api.indexOf("export const loginAccount");
+  const end = api.indexOf("export const logoutAccount", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain('DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run()');
+  expect(handler).not.toContain('DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey)');
+});
+
 test("cancellation restores stock only when the order transitions once", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
