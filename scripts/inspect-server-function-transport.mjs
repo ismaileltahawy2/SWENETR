@@ -54,10 +54,6 @@ for (const path of files) {
   const source = await readFile(path, "utf8");
   for (const needle of needles) {
     matches += emitMatches(source, path, needle, 5, "transport");
-    if (matches >= 60) {
-      console.log("[server-transport-inspect] transport output capped at 60 matches");
-      process.exit(0);
-    }
   }
 }
 if (!matches) {
