@@ -166,3 +166,47 @@ BEFORE DELETE ON commission_reserves
 BEGIN
   SELECT RAISE(ABORT, 'commission reserves cannot be deleted; use compensating entries');
 END;
+
+-- Fail closed: no payable/paid state is permitted until verified attribution,
+-- reconciliation and a payout ledger/workflow are implemented and reviewed.
+CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_no_payout_insert
+BEFORE INSERT ON commission_allocations
+WHEN NEW.status IN ('eligible','payable','paid')
+BEGIN
+  SELECT RAISE(ABORT, 'commission settlement is disabled until verified attribution and payout controls exist');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_no_payout_update
+BEFORE UPDATE OF status ON commission_allocations
+WHEN NEW.status IN ('eligible','payable','paid')
+BEGIN
+  SELECT RAISE(ABORT, 'commission settlement is disabled until verified attribution and payout controls exist');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_rewards_no_payout_insert
+BEFORE INSERT ON association_pool_rewards
+WHEN NEW.status IN ('eligible','payable','paid')
+BEGIN
+  SELECT RAISE(ABORT, 'Association rewards remain held until payout controls exist');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_rewards_no_payout_update
+BEFORE UPDATE OF status ON association_pool_rewards
+WHEN NEW.status IN ('eligible','payable','paid')
+BEGIN
+  SELECT RAISE(ABORT, 'Association rewards remain held until payout controls exist');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_reserves_no_release_insert
+BEFORE INSERT ON commission_reserves
+WHEN NEW.status = 'released'
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_reserves_no_release_update
+BEFORE UPDATE OF status ON commission_reserves
+WHEN NEW.status = 'released'
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
+END;
