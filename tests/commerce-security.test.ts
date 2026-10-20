@@ -27,9 +27,12 @@ test("registration persists its initial session and sets the matching cookie", (
   const start = api.indexOf("export const registerAccount");
   const end = api.indexOf("export const loginAccount", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain('INSERT INTO sessions (id,user_id,expires_at)');
-  expect(handler).toContain("setSessionCookie(token, 60 * 60 * 24 * 30)");
-  expect(handler).toContain("return { ok: true as const, user:");
+  const persistedSession = handler.indexOf('INSERT INTO sessions (id,user_id,expires_at)');
+  const cookieIssued = handler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)");
+  const successReturned = handler.indexOf("return { ok: true as const, user:");
+  expect(persistedSession).toBeGreaterThan(-1);
+  expect(cookieIssued).toBeGreaterThan(persistedSession);
+  expect(successReturned).toBeGreaterThan(cookieIssued);
 });
 
 test("successful login clears only the account limiter, not the shared IP limiter", () => {
