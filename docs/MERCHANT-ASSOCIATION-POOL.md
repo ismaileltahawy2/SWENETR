@@ -125,3 +125,13 @@ This principle applies to direct sales, referral links/affiliate sales, agency, 
 - Unauthorized configuration changes fail closed; existing transaction snapshots never change when future rates are edited.
 - No participant sees another participant's private financial records without lawful, role-authorized grounds.
 - Each live scheme has independent reconciliation, reversal handling, owner-approved configuration version and release/monitoring checks.
+
+
+## Owner clarification — referral is deal-based, not buyer-only (2026-10-20 23:37:58 UTC)
+
+A referral can introduce a buyer **or a seller**, or connect any relevant parties to a commercial opportunity: merchant, supplier, factory, distributor, service provider, and other approved business roles. SWENETR deals are not limited to a customer purchasing a product.
+
+- A referral URL or code is an attribution method, not the qualifying event itself.
+- Attribution and reward eligibility must be tied to a qualifying commercial deal and its actual lifecycle/settlement evidence. A click, signup, listing, or introduction alone does not earn commission.
+- The current code path handles fulfilled eligible product orders only. Generalizing referrals across supply, services, seller acquisition, and other deal types is an approved requirement but remains **not implemented / not tested** until deal schemas, qualifying events, commission bases, attribution windows, duplicate/self-referral protections, reversals, ledger isolation, and settlement policy are defined per type.
+- This clarification does not by itself change the approved 1% gross-sale commission or 50/40/10 split for eligible sales. Any new commission basis or rate requires explicit owner approval.
