@@ -218,7 +218,7 @@ function DashboardPage() {
           </a>
           <a href="#assistant">
             ✧ <span>{t("مساعد الأعمال", "Business assistant")}</span>
-            <small>قريبًا</small>
+            <small>{t("قريبًا", "Coming soon")}</small>
           </a>
           <a href="#settings">
             ⚙ <span>{t("الإعدادات", "Settings")}</span>
