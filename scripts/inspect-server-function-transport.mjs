@@ -64,17 +64,19 @@ const builtEntry = files.find((path) => path.endsWith("/index.js"));
 if (builtEntry) {
   const source = await readFile(builtEntry, "utf8");
   for (const target of targetExports) {
-    const marker = 'createServerRpc({ id: "';
+    // Match by the generated registration's name, then inspect the preceding
+    // registration window. Bundlers may insert filename/metadata between fields.
+    const nameMarker = 'name: "' + target + '"';
     let cursor = 0;
     let id = null;
-    while ((cursor = source.indexOf(marker, cursor)) !== -1) {
-      const end = Math.min(source.length, cursor + 260);
-      const registration = source.slice(cursor, end);
-      if (registration.includes('name: "' + target + '"')) {
+    while ((cursor = source.indexOf(nameMarker, cursor)) !== -1) {
+      const start = Math.max(0, cursor - 900);
+      const registration = source.slice(start, cursor + nameMarker.length + 180);
+      if (registration.includes("createServerRpc(")) {
         id = registration.match(/id: "([a-f0-9]{64})"/)?.[1] ?? null;
-        break;
+        if (id) break;
       }
-      cursor += marker.length;
+      cursor += nameMarker.length;
     }
     console.log(`[server-transport-contract] function=${target} id=${id ?? "NOT_FOUND"}`);
   }
