@@ -2,7 +2,7 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/fulfillment-allocation-atomicity]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
@@ -34,7 +34,7 @@ jobs:
       - name: Run automated tests
         run: bun run test
       - name: Build Cloudflare Worker bundle
-        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool'
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-allocation-atomicity'
         run: bun run build:cloudflare
       - name: Build existing production bundle
         run: bun run build
