@@ -288,3 +288,26 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("duplicate-allocation", "order-ledger", "duplicate-key", "EGP", 100000, 1000, 500, 400, 100)).toThrow();
 });
+
+test("Association matching includes only active distinct merchants with the same verified canonical identity", () => {
+  const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
+  for (const id of ["seller-match","merchant-a","merchant-b","merchant-c"]) {
+    insertUser.run(id, id, id + "@example.test", "hash", "salt", "merchant");
+  }
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,?)")
+    .run("identity-verified", "Samsung", "Galaxy S26", "new", "samsung-galaxy-s26-black-new", "verified");
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,?)")
+    .run("identity-other", "Samsung", "Galaxy S26", "new", "samsung-galaxy-s26-white-new", "verified");
+  const insertProduct = db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'Electronics',100000,'EGP',1,'active',?)");
+  insertProduct.run("product-seller-match", "seller-match", "Galaxy S26 black", "identity-verified");
+  insertProduct.run("product-a-match-1", "merchant-a", "Galaxy S26 black listing one", "identity-verified");
+  insertProduct.run("product-a-match-2", "merchant-a", "Galaxy S26 black duplicate listing", "identity-verified");
+  insertProduct.run("product-b-match", "merchant-b", "Galaxy S26 black", "identity-verified");
+  insertProduct.run("product-c-different", "merchant-c", "Galaxy S26 white", "identity-other");
+  db.query("UPDATE products SET deleted_at=datetime('now') WHERE id='product-b-match'").run();
+
+  const matches = db.query<{merchant_id:string;product_id:string}, [string,string]>(
+    "SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id",
+  ).all("identity-verified", "seller-match");
+  expect(matches).toEqual([{merchant_id:"merchant-a",product_id:"product-a-match-1"}]);
+});
