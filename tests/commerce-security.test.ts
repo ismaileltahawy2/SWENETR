@@ -60,6 +60,8 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("datetime('now','-15 minutes')");
   expect(api).toContain("incrementRateLimit(db, rateKey) > 10");
   expect(api).toContain('ip && await incrementRateLimit(db, await digestKey("register:" + ip)) > 5');
+  expect(api).toContain('digestKey("register-email:" + email)');
+  expect(api).toContain('incrementRateLimit(db, emailRateKey) > 5');
   expect(api).toContain('ipRateKey && await incrementRateLimit(db, ipRateKey) > 40');
   expect(api).toContain('incrementRateLimit(db, rateKey) > 10');
   expect(api).toContain('getRequestHeader("cf-connecting-ip")?.trim()');
