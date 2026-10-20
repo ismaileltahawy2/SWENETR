@@ -276,3 +276,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Validation status for this new assertion: **CODED — CI result not yet observed**. The previous CI success applies to code-tree commit `070c74784ba16de642a122e4ab6f62190fd610f7`, not this newer test-only change.
 - No production database, deployment, payout, reserve release, or `main` branch was changed.
 
+
+## HTTP/session security release gate documented — 2026-10-20 18:26 UTC
+
+- Reviewed `src/server.ts`, `src/lib/api/commerce.functions.ts`, `tests/commerce-security.test.ts`, `wrangler.test.jsonc`, and the verification workflow on branch `fix/fulfillment-allocation-atomicity`.
+- Confirmed the current security tests include source-contract assertions, while the isolated Worker harness calls D1/service-level logic; neither alone proves the real TanStack Start server-function HTTP boundary rejects missing/expired sessions and cross-merchant requests.
+- Added `docs/HTTP-SESSION-SECURITY-GATE.md` at commit `70ce8f9728a70b19a27525bf5a3970c465a327ef`, defining nine required local-only HTTP/session, ownership, replay, checkout-race, and cancellation-vs-fulfillment scenarios plus database-state acceptance criteria.
+- Workflow caveat: `.github/workflows/verify.yml` has `paths-ignore: docs/**`, so documentation-only commits do not trigger the push workflow. No CI result is claimed for the documentation commit. The latest observed successful run, [39473406165](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39473406165), validates earlier code commit `72a87744d36bb25544fb23abb60c8574ed981c43`, not the documentation-only commit.
+- Status: **RELEASE GATE OPEN**. Actual HTTP-boundary tests are not yet implemented or validated. PR #15 remains draft and unmerged; no production D1, deployment, payout, reserve release, or `main` change was performed.
