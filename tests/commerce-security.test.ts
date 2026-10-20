@@ -4,8 +4,8 @@ import { readFileSync } from "node:fs";
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
-  expect(api).toContain('const expectedStatus = data.status === "accepted" ? "pending" : "accepted"');
-  expect(api).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END");
+  expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
+  expect(api).toContain("UPDATE orders SET status='fulfilled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("AND status=?");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
@@ -44,4 +44,18 @@ test("product prices cannot round down to zero stored minor units", () => {
   const handler = api.slice(start, end);
   expect(handler).toContain("Math.round(price * 100) >= 1");
   expect(handler).toContain("Math.round(data.price * 100)");
+});
+
+test("fulfilled orders allocate the commission once and reserve unverified shares", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  expect(api).toContain('import { calculateCommissionAllocation } from "../commerce/commission-allocation"');
+  expect(handler).toContain("calculateCommissionAllocation(order.total_minor)");
+  expect(handler).toContain("INSERT INTO commission_allocations");
+  expect(handler).toContain('"commission:"+order.id');
+  expect(handler).toContain("AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
+  expect(handler).toContain("no_verified_referral");
+  expect(handler).toContain("held_for_review");
+  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
