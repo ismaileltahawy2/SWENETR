@@ -125,6 +125,9 @@ describe("landing and workspace route contracts", () => {
     expect(dashboard).toContain('t("حاسبة القرار التجاري", "Business decision calculator")');
     expect(dashboard).toContain('t("قريبًا", "Coming soon")');
     expect(dashboard).toContain('"إلكترونيات": "Electronics"');
+    expect(dashboard).toContain('"موبايلات": "Mobile Phones"');
+    expect(dashboard).toContain('"تلاجات وفريزرات": "Refrigerators & Freezers"');
+    expect(dashboard).toContain('value={sub}');
     expect(dashboard).toContain("categoryLabel(item.name, language)");
     expect(dashboard).toContain("categoryLabel(p.category, language)");
     expect(dashboard).toContain('value={item.name}');
