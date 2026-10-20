@@ -213,3 +213,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Current test inventory remains unchanged: Bun in-memory SQLite schema tests exist, but no verified isolated D1 integration harness has been established. No tests were run as part of this checkpoint, and no new CI pass is claimed.
 - Acceptance invariant: for every allocation, persisted Association rewards plus Association reserves must equal the allocation's Association pool. Eligibility checks, reward writes and reserve accounting must not allow stale candidates or lose amounts during a race/failure.
 - Next safe action: inspect Wrangler/runtime options and repository CI constraints, then design a disposable D1 test setup with explicit non-production isolation. Do not use placeholder/shared bindings, run migrations against production, release reserves, pay rewards, merge PRs, or deploy.
+
+
+## Fulfillment batch failure-path review — 2026-10-20 14:50 UTC
+
+**Scope:** read-only review of the current `updateOrderStatus` fulfillment handler in `src/lib/api/commerce.functions.ts` and the migration's uniqueness constraints. No application code or runtime data changed.
+
+- **Additional integrity risk to cover in Issue #14:** the fulfillment batch first conditionally changes an accepted order to `fulfilled`, then inserts the commission allocation with `INSERT ... SELECT ... AND NOT EXISTS`. If the insert affects zero rows because an allocation already exists or the predicate no longer holds, this is a no-op rather than necessarily a SQL error. The handler checks `results[1].meta.changes` only *after* the batch returns and reports an error, but that post-batch check does not itself undo a previously committed order transition. This can leave an order marked fulfilled without a newly recorded allocation if the no-op path is reachable.
+- **Required fix/test:** make the order transition and exactly-one allocation all-or-nothing using a database operation whose failure rolls back the whole state change; explicitly test a pre-existing allocation/idempotency conflict and assert the order remains in its prior state if allocation creation cannot occur. Do not assume a conditional zero-row statement automatically rolls back a D1 batch.
+- The same D1 integration harness must establish actual transaction/rollback behavior for SQL errors versus conditional no-op statements. Until proven and fixed, treat fulfillment/commission conservation as blocked; no payouts or production migrations.
