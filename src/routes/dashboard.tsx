@@ -69,6 +69,15 @@ function DashboardPage() {
           title: String(f.get("title") || ""),
           description: String(f.get("description") || ""),
           category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
+          brand: String(f.get("brand") || "").trim(),
+          model: String(f.get("model") || "").trim(),
+          variant: String(f.get("variant") || "").trim(),
+          capacitySpec: String(f.get("capacitySpec") || "").trim(),
+          memorySpec: String(f.get("memorySpec") || "").trim(),
+          color: String(f.get("color") || "").trim(),
+          condition: String(f.get("condition") || "other") as "new" | "used" | "refurbished" | "other",
+          regionVersion: String(f.get("regionVersion") || "").trim(),
+          barcode: String(f.get("barcode") || "").trim(),
           price,
           stock,
         },
@@ -325,6 +334,25 @@ function DashboardPage() {
                       </label>
                     </div>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
+                    <p className="sw-overline">مطابقة المنتج لجمعية التجار — املأ المواصفات الدقيقة إن توفرت</p>
+                    <div className="sw-form-two">
+                      <label>العلامة التجارية<input name="brand" maxLength={80} placeholder="مثال: Samsung" /></label>
+                      <label>الموديل<input name="model" maxLength={120} placeholder="مثال: Galaxy S26" /></label>
+                      <label>اللون<input name="color" maxLength={60} placeholder="مثال: أسود" /></label>
+                      <label>الحالة
+                        <select name="condition" defaultValue="new">
+                          <option value="new">جديد</option>
+                          <option value="used">مستعمل</option>
+                          <option value="refurbished">مجدّد</option>
+                          <option value="other">غير محدد</option>
+                        </select>
+                      </label>
+                      <label>السعة<input name="capacitySpec" maxLength={80} placeholder="مثال: 256GB" /></label>
+                      <label>الذاكرة<input name="memorySpec" maxLength={80} placeholder="مثال: 12GB RAM" /></label>
+                      <label>الإصدار / المنطقة<input name="regionVersion" maxLength={80} placeholder="اختياري" /></label>
+                      <label>النسخة / المتغير<input name="variant" maxLength={120} placeholder="اختياري" /></label>
+                      <label>الباركود / GTIN<input name="barcode" maxLength={80} placeholder="اختياري" /></label>
+                    </div>
                     <label className="sw-custom-category-toggle"><input type="checkbox" checked={customCategory} onChange={(event) => { setCustomCategory(event.target.checked); if (event.target.checked) { setCategoryMain("أخرى / صنف جديد"); setCategorySub(""); } else { setCategoryMain(PRODUCT_CATEGORIES[0].name); setCategorySub(PRODUCT_CATEGORIES[0].subs[0]); } }} /> المنتج غير موجود في التصنيف؟ أضف صنفًا جديدًا</label>
                     {customCategory && <label>اسم الصنف الجديد<input name="customCategory" required minLength={2} maxLength={50} placeholder="اكتب اسم الصنف الجديد" onChange={(event) => setCategorySub(event.target.value)} /></label>}
                     <div className="sw-form-two">
