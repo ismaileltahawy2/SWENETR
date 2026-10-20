@@ -50,7 +50,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(api).toContain('import { calculateCommissionAllocation } from "../commerce/commission-allocation"');
+  expect(api).toContain('import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation"');
   expect(handler).toContain("calculateCommissionAllocation(order.total_minor)");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
