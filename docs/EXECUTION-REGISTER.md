@@ -418,3 +418,15 @@ The owner clarified that SWENETR has two distinct business mechanisms that can e
 **Accounting guardrail:** both mechanisms need explicit scheme/attribution types, evidence, eligibility windows, idempotency, reversals and independent audit records. They must not each claim the same 40% bucket on the same deal by default; no implicit stacking or double allocation is permitted. If a deal qualifies under both, hold the conflict for review until an owner-approved, versioned priority/stacking rule defines the outcome. This clarification does not change the 1% gross-sale commission or the 50% project / 40% referral / 10% Association split.
 
 **Implementation status:** requirements documented; generation-tree attribution/payout logic and cross-merchant sale-routing attribution remain to be implemented and tested end-to-end. Current code path only wires allocation to fulfilled eligible product orders and does not prove either complete mechanism is production-ready. Rewards remain held; no payout or production deployment is authorized.
+
+
+## Owner-approved overlap rule — generation tree + merchant reroute (2026-10-20 23:47:37 UTC)
+
+The owner clarified that overlap between the two referral mechanisms is expected and approved a deterministic split of the existing 40% referral portion of the platform commission:
+
+- **20 percentage points of the platform commission** are allocated to the eligible generation-tree mechanism.
+- **20 percentage points of the platform commission** are allocated to the original merchant who initiated the sale opportunity and whose unavailable product/order was rerouted to an alternative fulfilling merchant.
+- These are each 20% of the **platform commission**, not 20% of gross sale value. The total referral bucket remains exactly 40% of the platform commission; do not allocate 40% to each mechanism.
+- The platform commission remains 1% of gross sale, with the overall commission split unchanged at 50% SWENETR / 40% referral mechanisms / 10% Merchant Association.
+- This owner-approved rule supersedes the earlier pending-conflict wording for this specific overlap: when both mechanisms are valid for the same eligible deal, split the referral bucket 20/20 rather than holding solely because both apply. Each mechanism still requires verified attribution, qualifying-event evidence, idempotency, reversal handling, and audit.
+- This is an approved business rule, **not proof of implementation**. Code, schema, arithmetic/conservation tests, concurrency/idempotency tests, and end-to-end verification remain pending. Rewards stay held; no payout, production deployment, or live migration is authorized.
