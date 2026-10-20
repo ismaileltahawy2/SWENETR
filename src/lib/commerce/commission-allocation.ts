@@ -37,9 +37,10 @@ function assertMinorAmount(value: number, label: string): void {
 /** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
-  const commissionMinor = Math.floor(
-    (grossMinor * COMMISSION_RATE_BASIS_POINTS + BASIS_POINTS_DENOMINATOR / 2) /
-      BASIS_POINTS_DENOMINATOR,
+  const commissionMinor = Number(
+    (BigInt(grossMinor) * BigInt(COMMISSION_RATE_BASIS_POINTS) +
+      BigInt(BASIS_POINTS_DENOMINATOR / 2)) /
+      BigInt(BASIS_POINTS_DENOMINATOR),
   );
   assertMinorAmount(commissionMinor, "commissionMinor");
 
