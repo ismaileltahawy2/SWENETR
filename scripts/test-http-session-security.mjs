@@ -124,6 +124,7 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     { label: "HTTP-AUTH-02 unknown session cookie", cookie: "swenetr_session=invalid-session-token", expectedMessage: "سجّل الدخول بحساب تاجر أولًا." },
     { label: "HTTP-AUTH-03 authenticated customer attempts merchant mutation", cookie: "swenetr_session=http-session-customer-a", orderId: "http-order-1", productId: "http-product-1" },
     { label: "HTTP-AUTH-04 Merchant B attempts to update Merchant A order", cookie: "swenetr_session=http-session-merchant-b", orderId: "http-order-1", productId: "http-product-1" },
+    { label: "HTTP-AUTH-05 Merchant A updates own pending order", cookie: "swenetr_session=http-session-merchant-a", orderId: "http-order-1", productId: "http-product-1", expectedSuccess: true },
   ];
   for (const attempt of attempts) {
     const orderId = attempt.orderId ?? "http-order-1";
@@ -145,20 +146,26 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     // Verify the serialized result shape and the explicit server-side denial message.
     const resultKeys = wire?.p?.v?.[0]?.p?.k;
     const resultValues = wire?.p?.v?.[0]?.p?.v;
-    const denied = Array.isArray(resultKeys) && resultKeys.includes("ok")
-      && Array.isArray(resultValues) && resultValues[0]?.t === 2 && resultValues[0]?.s === 3
+    const okIndex = Array.isArray(resultKeys) ? resultKeys.indexOf("ok") : -1;
+    const okValue = okIndex >= 0 && Array.isArray(resultValues) ? resultValues[okIndex] : undefined;
+    const acceptedResult = attempt.expectedSuccess === true && okValue?.t === 2 && okValue?.s === 2;
+    const deniedResult = attempt.expectedSuccess !== true && okValue?.t === 2 && okValue?.s === 3
       && (!attempt.expectedMessage || responseText.includes(attempt.expectedMessage));
-    if (!denied) throw new Error("Expected mutation denial for " + attempt.label + "; response was: " + responseText.slice(0, 500));
+    if (!acceptedResult && !deniedResult) {
+      throw new Error("Unexpected server-function result for " + attempt.label + "; response was: " + responseText.slice(0, 500));
+    }
 
     const stateOutput = queryState(orderId, productId);
-    const expectedState = productId === "http-product-2" ? "7|pending|0|0" : "5|pending|0|0";
+    const expectedState = attempt.expectedSuccess
+      ? "5|accepted|1|0"
+      : productId === "http-product-2" ? "7|pending|0|0" : "5|pending|0|0";
     if (!stateOutput.includes(expectedState)) {
-      throw new Error(attempt.label + " changed order/stock/events/allocations. D1 output: " + stateOutput);
+      throw new Error(attempt.label + " produced unexpected persisted state. Expected " + expectedState + "; D1 output: " + stateOutput);
     }
-    console.log(attempt.label + " passed: mutation denied and persisted state unchanged.");
+    console.log(attempt.label + " passed: " + (attempt.expectedSuccess ? "owner mutation accepted exactly once." : "mutation denied and persisted state unchanged."));
   }
-  console.log("Persisted state unchanged after all four cases: both orders pending, stock unchanged, no order events or commission allocations.");
-  console.log("Scope limitation: expired seeded sessions, successful owner mutation, replay, login/logout, checkout race, and cancellation/fulfillment race remain open.");
+  console.log("HTTP-AUTH-01 through HTTP-AUTH-05 passed: unauthorized attempts preserved state; owner acceptance created exactly one event without changing stock or creating commission allocations.");
+  console.log("Scope limitation: expired sessions, replay/idempotency, login/logout, checkout race, and cancellation/fulfillment race remain open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
