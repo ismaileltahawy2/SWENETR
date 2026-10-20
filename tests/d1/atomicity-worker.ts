@@ -1,3 +1,4 @@
+import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { fulfillAcceptedOrder } from "../../src/lib/commerce/fulfillment";
 
 type TestEnv = { DB: D1Database };
