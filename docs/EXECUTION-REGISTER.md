@@ -204,3 +204,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Implementation invariant for the next code change: if a candidate becomes ineligible between discovery and fulfillment, the batch must not pay/create an Association reward for that candidate **and must preserve the corresponding amount in a held reserve**. A guard that merely skips the reward insert is insufficient because it can break the conservation of the Association pool. Eligibility validation, reward writes, and reserve accounting must share a transactionally consistent snapshot; test the sum of rewards + reserve against the allocation's Association pool.
 - Do not implement a superficial test-only SQL guard or claim an emulated SQLite test proves D1 semantics. First establish a disposable local/remote D1 test database configuration that cannot resolve to the shared preview/production database, then exercise actual server-function/database behavior. Keep payouts disabled until refund/reversal and reconciliation flows also exist.
 
+
+
+## D1 integration-test execution gate recorded — 2026-10-20 14:49 UTC
+
+- Opened GitHub Issue [#14](https://github.com/ismaileltahawy2/SWENETR/issues/14) to track isolated Cloudflare D1 integration coverage for actual fulfillment/cancellation handlers, concurrency, statement-failure rollback, stock conservation, idempotency, migration repeatability, and Association eligibility races.
+- Added a linked execution-gate comment to draft PR [#13](https://github.com/ismaileltahawy2/SWENETR/pull/13). The PR remains unmerged and draft; no code or production configuration was changed in this step.
+- Current test inventory remains unchanged: Bun in-memory SQLite schema tests exist, but no verified isolated D1 integration harness has been established. No tests were run as part of this checkpoint, and no new CI pass is claimed.
+- Acceptance invariant: for every allocation, persisted Association rewards plus Association reserves must equal the allocation's Association pool. Eligibility checks, reward writes and reserve accounting must not allow stale candidates or lose amounts during a race/failure.
+- Next safe action: inspect Wrangler/runtime options and repository CI constraints, then design a disposable D1 test setup with explicit non-production isolation. Do not use placeholder/shared bindings, run migrations against production, release reserves, pay rewards, merge PRs, or deploy.
