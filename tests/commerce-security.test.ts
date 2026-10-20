@@ -83,3 +83,25 @@ test("a supplied referral string is not treated as verified referral attribution
   expect(fulfillment).toContain("no_verified_referral");
   expect(fulfillment).not.toContain("referral_code IS NOT NULL THEN 'eligible'");
 });
+
+
+test("checkout creates an order only when its conditional stock reservation succeeds", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const getMerchantDashboard", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?");
+  expect(handler).toContain("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT");
+  expect(handler).toContain("WHERE changes()=1");
+  expect(handler).toContain('SELECT id FROM orders WHERE id=?');
+  expect(handler).toContain("if (!created) return { ok: false as const");
+});
+
+test("merchant order transitions require an authenticated merchant session", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("const user = await currentUser()");
+  expect(handler).toContain('user.role !== "merchant"');
+  expect(handler).toContain("fulfillAcceptedOrder(db, user.id, data.orderId)");
+  expect(handler).toContain("cancelPendingOrder(db, user.id, data.orderId)");
+});
