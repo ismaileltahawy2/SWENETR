@@ -203,3 +203,13 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - This confirms source/CI checks only. It does not confirm the deployed Higgsfield login/access issue is fixed, does not exercise live D1 concurrency, and does not replace an isolated handler integration test.
 - Draft PR #9 remains open and unmerged. No production deployment, production database write, or merge to `main` was performed.
 - Remaining priority gates: test the actual commerce handlers with isolated D1-compatible bindings; prove concurrent last-unit checkout and cancellation idempotency; resolve the Higgsfield `login_required` gate through authorized platform settings/support; and finish remaining non-English/dashboard localization and final original brand audio.
+
+
+## Dashboard and account language regression checkpoint — 2026-10-20 15:55 UTC
+
+- Completed the merchant dashboard's remaining Arabic-only “Coming soon” status label using the saved-language translation helper; scanned the dashboard for remaining unwrapped Arabic copy and found no additional user-facing candidates in the reviewed source.
+- Customer/supplier account load errors now honor the saved `swenetr-language` preference when choosing Arabic or English feedback. Regression contract coverage was added for this behavior.
+- Latest source/test head before this checkpoint: `4dad1c8eff4aa0a69afff2291d991480e2674d66`. GitHub Actions Verify runs #39452629956 and #39452639762 both completed successfully; UI contract, adaptation contract, TypeScript, automated tests, and production build passed.
+- This is a CI/source checkpoint only. It does not establish complete localization for every product category or every route, does not exercise real D1 concurrent transactions, and does not resolve the Higgsfield platform `login_required` issue.
+- Keep PR #9 open as draft and unmerged. No production deploy, production database mutation, or merge to `main` was performed.
+- Next: review current test architecture for a safe path to invoke shared production transaction logic in isolated tests; preserve the distinction between a test harness and true D1 integration. Continue to keep live platform access troubleshooting separate from code changes.
