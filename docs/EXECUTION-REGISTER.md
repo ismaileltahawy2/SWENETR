@@ -149,3 +149,28 @@ Open draft PRs observed: #13 Association pool; #12 minimum product price/referra
 - Branch comparison against `main` reports `feat/merchant-association-pool` diverged (157 commits ahead and 15 behind at comparison time). Do not merge it directly. First reconcile the branch dependency stack and changed files against the current base; preserve all existing branches and PR history.
 - UI review of `hosting/cloudflare-staging-prep/src/landing-content.ts` found explicitly marked template/demo copy and a shared template preview asset. Treat that branch as staging preparation, not a finished SWENETR landing page. Replace only on an isolated UI branch after checking the actual route and responsive behavior; do not publish a community gallery as a workaround.
 - This is a documentation-only checkpoint. It does not claim new tests were run, does not claim production was tested, and does not modify `main`, production D1, secrets, DNS, or deployment.
+
+## Independent order/commission lifecycle review — 2026-10-20 14:36 UTC
+
+**Status: REVIEWED STATICALLY; NO NEW TESTS RUN; NOT PRODUCTION VERIFIED.**
+
+Reviewed `src/lib/api/commerce.functions.ts`, `src/lib/commerce/commission-allocation.ts`, `migrations/0005_merchant_association_pool.sql`, and the pure allocation tests on `feat/merchant-association-pool`.
+
+### Confirmed safeguards in the inspected code
+- Order creation checks that the product is active, merchant-owned, and has enough stock; the stock decrement and order insert are submitted in a database batch.
+- Merchant status changes are owner-scoped and enforce pending → accepted → fulfilled; cancellation is limited to pending/accepted and attempts a single stock restoration.
+- Fulfillment is conditional on the order still being accepted; the allocation is unique per order and guarded by an idempotency key/unique constraints.
+- Commission arithmetic uses integer minor units, records the rule version, and the migration constrains the 50/40/10 shares to conserve the commission amount.
+- Unverified canonical product identities do not produce Association candidates. Referral share is currently reserved rather than paid; Association rewards are created as held, and migration triggers block payable/paid/released states.
+
+### Concrete release blockers / next test targets
+1. **No integration evidence for D1 batch semantics.** The flow relies on `changes()` in subsequent statements, transaction rollback, and `results[0/1].meta.changes` to coordinate stock/order/allocation/event writes. Build an isolated D1 integration suite proving all-or-nothing behavior for insufficient stock, concurrent order attempts, concurrent fulfillment, duplicate retries, and injected statement failures before trusting the money path.
+2. **Cancellation/fulfillment race and stock conservation need concurrency tests.** Confirm exactly one state transition wins, stock is restored exactly once, and no order can be fulfilled after cancellation under real D1 concurrency.
+3. **Referral attribution is intentionally incomplete.** Fulfillment currently stores `referral_user_id` as NULL and reserves the referral share; it does not resolve a referral code to a verified owner. Keep the share reserved; do not imply it has been credited to a referrer.
+4. **Reversal lifecycle is absent from this path.** Refunds, returns, chargebacks and post-fulfillment disputes require compensating entries and a tested reconciliation path before any payable status or actual transfer.
+5. **Association eligibility snapshot needs hardening.** Candidate products/memberships are queried before the fulfillment batch; verify against D1 whether a membership/listing status change between read and commit can make the snapshot stale. Prefer transactional eligibility revalidation or an immutable, auditable snapshot captured consistently with the winning fulfillment.
+6. **Migration compatibility remains unverified.** Migration 0005 uses `ALTER TABLE ... ADD COLUMN` without `IF NOT EXISTS`; confirm the migration runner applies each migration exactly once and test upgrade from a clean copy of the prior schema. Do not apply to production.
+7. **Static tests cover arithmetic only.** The inspected `commission-allocation.test.ts` covers allocation/distribution helper behavior, not the server-function order lifecycle or real database transaction semantics.
+
+### Guardrails
+No code or schema changed in this review. No branch merge, main update, production migration, deployment, secrets change, live order, or money movement was performed. Next execution item: add/execute isolated database integration tests and fix any reproduced defect on a dedicated non-main branch; keep all payouts blocked.
