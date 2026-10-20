@@ -28,14 +28,20 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
-if (!commerceApi.includes('digestKey("order:" + requestIp())')) {
+if (!commerceApi.includes('digestKey("order:" + ip)')) {
   failures.push("src/lib/api/commerce.functions.ts is missing: public order rate limiting");
 }
-if (!commerceApi.includes('digestKey("public-message:" + requestIp())')) {
+if (!commerceApi.includes('digestKey("public-message:" + ip)')) {
   failures.push("src/lib/api/commerce.functions.ts is missing: public message rate limiting");
 }
 if (!commerceApi.includes("incrementRateLimit")) {
   failures.push("src/lib/api/commerce.functions.ts is missing: shared rate-limit helper");
+}
+if (!commerceApi.includes("function requestIp(): string | null") || commerceApi.includes('"unknown-ip"')) {
+  failures.push("src/lib/api/commerce.functions.ts must not use a shared fallback IP rate-limit bucket");
+}
+if ((commerceApi.match(/if \(!ip\) return \{ ok: false as const/g) ?? []).length < 4) {
+  failures.push("src/lib/api/commerce.functions.ts must fail closed when client IP is unavailable on rate-limited endpoints");
 }
 
 const appRoute = read("src/routes/app.tsx");
