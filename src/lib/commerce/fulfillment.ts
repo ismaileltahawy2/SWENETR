@@ -60,7 +60,7 @@ export async function fulfillAcceptedOrder(
       : distribution.eligibleMerchantIds.length === 0
         ? "no_eligible_merchants"
         : "fractional_minor_unit_remainder";
-    statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+    statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
       .bind(crypto.randomUUID(), allocationId, distribution.undistributedMinor, reason, allocationId));
   }
   for (const reward of distribution.rewards) {
