@@ -73,12 +73,14 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   const id = uuid();
   const token = uuid();
   // Account creation and its initial session must succeed or fail together.
+  const referralCode = "SW-" + id.replace(/-/g, "").slice(0, 12).toUpperCase();
   await db.batch([
     db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
+    db.prepare("INSERT INTO referral_codes (code,user_id) VALUES (?,?)").bind(referralCode,id),
     db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
   ]);
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role }, referralCode };
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email().max(180), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const db = requireDb();
@@ -140,12 +142,20 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا أو لم يُربط بحساب تاجر." };
+  const submittedReferralCode = data.referralCode.trim().toUpperCase();
+  let validReferralCode: string | null = null;
+  if (submittedReferralCode) {
+    const referral = await db.prepare("SELECT code,user_id FROM referral_codes WHERE code=? AND status='active'").bind(submittedReferralCode).first<{code:string;user_id:string}>();
+    if (!referral) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل." };
+    if (referral.user_id === product.owner_id) return { ok: false as const, message: "لا يمكن استخدام كود إحالة التاجر على منتجه الخاص." };
+    validReferralCode = referral.code;
+  }
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
   const total = product.price_minor * data.quantity;
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable"),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,validReferralCode,validReferralCode ? "pending" : "not_applicable"),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
   ]);
   const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
