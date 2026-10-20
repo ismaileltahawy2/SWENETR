@@ -150,3 +150,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - These new assertions improve regression coverage but remain handler-source contract tests; they do not execute the handler against D1 or prove real concurrent transaction behavior. Existing SQLite harness limitations remain.
 - Draft PR #9 remains open, based on `main`, and unmerged. No production deployment or production database writes were performed.
 - Remaining release gates: execute production handlers against isolated D1-compatible test bindings; test concurrent last-unit checkout and cancellation idempotency; and resolve the Higgsfield platform-level `login_required` gate through authorized deployment/access settings before re-testing in a real browser.
+
+
+## Server-authoritative checkout regression — 2026-10-20 15:28 UTC
+
+- Added a checkout source-contract test asserting that the server reads price, currency, stock, product status, and merchant owner from the database; computes total from stored unit price × validated quantity; rejects inactive or ownerless products; and does not accept client-provided price/total fields.
+- Verify run #39448568119 completed successfully for commit `026c1721594f18f219ed9016bd8406302443442f`, including the repository's configured typecheck, automated tests, UI/adaptation contracts, and production build.
+- Important scope: these new security assertions inspect production-handler source text; they are regression checks, not runtime invocation of the Cloudflare D1 handler. The SQLite harness separately tests SQL semantics but does not prove real concurrent D1 behavior.
+- Follow-up should add a D1-compatible isolated integration harness and test stock contention/idempotent cancellation without touching production data. PR #9 stays draft and unmerged; no production deployment or database writes were made.
