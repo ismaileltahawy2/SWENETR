@@ -29,19 +29,19 @@ for (const [label, pattern] of [
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
-const publicProductsStart = commerceApi.indexOf("export const listProducts");
-const publicMerchantQuery = publicMerchantStart >= 0 && publicProductsStart > publicMerchantStart
-  ? commerceApi.slice(publicMerchantStart, publicProductsStart)
+const publicProductStart = commerceApi.indexOf("export const listProducts");
+const publicMerchantEnd = commerceApi.indexOf("export const ", publicMerchantStart + 1);
+const publicProductEnd = commerceApi.indexOf("export const ", publicProductStart + 1);
+const publicMerchantQuery = publicMerchantStart >= 0
+  ? commerceApi.slice(publicMerchantStart, publicMerchantEnd > publicMerchantStart ? publicMerchantEnd : undefined)
   : "";
-const publicProductQuery = publicProductsStart >= 0
-  ? commerceApi.slice(publicProductsStart, commerceApi.indexOf("export const ", publicProductsStart + 1) > publicProductsStart
-    ? commerceApi.indexOf("export const ", publicProductsStart + 1)
-    : undefined)
+const publicProductQuery = publicProductStart >= 0
+  ? commerceApi.slice(publicProductStart, publicProductEnd > publicProductStart ? publicProductEnd : undefined)
   : "";
-if (!publicMerchantQuery || publicMerchantQuery.includes("SELECT users.id,")) {
+if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuery)) {
   failures.push("Public merchant listing must not expose internal user IDs");
 }
-if (!publicProductQuery || /SELECT\s+id\s*,\s*owner_id/i.test(publicProductQuery)) {
+if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
 if (!commerceApi.includes('digestKey("order:" + ip)')) {
