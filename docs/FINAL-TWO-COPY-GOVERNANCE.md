@@ -70,3 +70,12 @@ This document records the final instruction and the safe sequence. It does not c
 - The updated master plan was pushed to the primary source at `8f7bd69ced864296a77fea8a499cf36547cb7bf8` and to the emergency source at `1a2ad86`. These are separate repository histories, so commit IDs differ; the checked shared runtime/document files still match by content.
 - The current source branches remain pushed but undeployed. Production URLs and slugs are still `swenetr-trade` and `swenetr-network`; both remain unlisted in Community. Renaming is deferred because the rename operation triggers a production redeploy.
 - Do not retire either prototype yet: backups remain workspace-local and must be exported to durable storage, and the emergency D1 integrity-constraint migration needs a tested, recoverable plan before any deployment.
+
+
+### Integrity-guard migration follow-up — 2026-10-20
+
+- Primary source now includes `0005_integrity_guards.sql` at commit `6582cc4865eab7e84bd5c2c7e5c980d63a06b65f`.
+- Emergency source now includes the equivalent `0003_integrity_guards.sql` at commit `15d99c57453780dc037eeca68627d71f3d31f7be`; numbering differs because its original migration history is preserved.
+- Both migrations were executed against isolated in-memory SQLite databases with valid sample rows and seven invalid-reference/state cases per schema; both passed and preserved the sample rows. No live migration was applied.
+- The source-level merge remains pushed but undeployed. Full Worker-runtime, authenticated commerce-flow, restore, and production privacy verification remain release gates. The prototype websites have not been deleted.
+- Updated source bundles were verified in the editing sandbox. Durable export is still required before any prototype retirement.
