@@ -53,3 +53,12 @@ The generated resolver maps these IDs to the corresponding `*_createServerFn_han
 
 The inspector now emits concise function-ID lines and segmented payload-parser excerpts after the generic marker scan. Latest code head at this checkpoint: `38833c7b24e76d4c71a52924f853a3c4d56d546e`; CI is still running, so this diagnostic revision is not yet marked verified. The HTTP/session release gate remains **OPEN**.
 
+
+
+## Concurrent terminal HTTP request failure checkpoint — 2026-10-20 21:15 UTC
+
+- Test harness now waits for both terminal requests to settle with `Promise.allSettled` before teardown, preserving the strict invariant assertions and preventing the first rejection from immediately triggering cleanup while the other request remains in flight.
+- Two runs on head `7945e98b72109a8d2bbf27b593a272d57e0becc4` both failed at `HTTP-RACE-09`: [39498574336](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39498574336), [39498580036](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39498580036).
+- Detailed logs from run 39498580036 show **both** concurrent terminal requests failing at the HTTP transport with `SocketError: other side closed` / `UND_ERR_SOCKET`. The Wrangler process still reported `exitCode=null` and `signalCode=null`; its info log showed the worker ready and all preceding requests (including checkout) returning HTTP 200, but no terminal-race request completion lines.
+- This narrows the symptom to a concurrent-request transport/handler path, but does **not** identify a proven root cause. Do not infer that cancellation or fulfillment service logic itself is the cause. Next diagnostic should run each terminal action independently against freshly seeded state through the same HTTP harness, capture status/body and persisted state, then compare with concurrent requests. Preserve strict race invariants; do not add retries or weaken assertions.
+- Release gate remains **OPEN**. PR #15 remains draft/unmerged; no production deployment, migration, payout, or reserve release.
