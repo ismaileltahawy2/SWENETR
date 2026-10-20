@@ -39,7 +39,8 @@
 - [ ] Enforce genuinely separate ledgers for direct sales, referral/affiliate, agency, Association, alternative routes and future schemes; shared orchestration must not mean shared or mutable balances.
 - [ ] Add immutable transaction-level scheme attribution and effective-dated configuration versions. Existing transactions must keep their original rules after future configuration changes.
 - [ ] Add owner-authorized change governance for percentages, caps, stacking priorities and new commission-bearing schemes; fail closed without authorization.
-- [ ] Add database-enforced append-only audit/accounting events where appropriate, unique idempotency keys and safe compensating entries for reversals.
+- [x] Add initial database triggers preventing edits/deletes to Association allocation/reward/reserve monetary facts and canonical identity review events; status-only lifecycle updates remain allowed. Added tests. Broader per-scheme ledger and compensating reversal entries remain pending.
+- [ ] Extend database-enforced append-only audit/accounting coverage across all scheme ledgers and add safe compensating entries for reversals.
 - [ ] Verify exact commission conservation, rounding, caps, zero/odd minor units, large safe values, multi-scheme conflicts, retries, concurrent fulfillment and replay.
 - [ ] Build independent accounting reconciliation and second-level audit evidence; no agent may approve its own output.
 - [ ] Build role-scoped financial screens: show each participant only their own attributable amount, basis, scheme, status, reserve/hold reason and settlement history.
@@ -114,3 +115,11 @@ Open draft PRs observed: #13 Association pool; #12 minimum product price/referra
 4. Implement verified attribution and reversals before marking any commission payable.
 5. Re-run full CI on the final candidate branch and report exact run IDs and remaining gates.
 6. Continue investigating Higgsfield 401 from platform evidence while core source work continues.
+
+
+## Execution checkpoint — 2026-10-20 06:32 UTC
+- Created this register on `feat/merchant-association-pool` (commit `ee554cdc458fcdcdf0330056f44c240feeec21cf`).
+- Added database triggers in `migrations/0005_merchant_association_pool.sql` to reject updates/deletes to identity-review events, reject deletes of commission allocations/rewards/reserves, and prevent rewriting their monetary/attribution facts while allowing lifecycle status changes.
+- Added regression test `financial facts and identity-review evidence cannot be rewritten or deleted` in `tests/schema.test.ts`.
+- CI run `39380875718` has passed UI contract, adaptation contract, TypeScript and automated tests as of this checkpoint; Cloudflare and production bundle steps were still running when this line was recorded. Do not mark full CI passed until the run concludes successfully.
+- Feature PR #13 remains draft/open/unmerged, based on `fix/minimum-product-price`; no live migration, deployment, payout, or production change was performed.
