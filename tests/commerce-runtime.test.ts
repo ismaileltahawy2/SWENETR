@@ -16,12 +16,14 @@ function product(id: string, owner: string, stock: number) {
     .run(id, owner, id, stock);
 }
 function order(id: string, productId: string, merchantId: string, quantity: number) {
-  const p = db.prepare("SELECT id,owner_id,price_minor,currency FROM products WHERE id=?").get(productId) as {id:string;owner_id:string;price_minor:number;currency:string} | null;
-  if (!p || !p.owner_id) return false; // Mirrors the handler guard: ownerless seed/demo products cannot create merchantless orders.
+  const p = db.prepare("SELECT id,owner_id,price_minor,currency,status,stock FROM products WHERE id=?").get(productId) as {id:string;owner_id:string|null;price_minor:number;currency:string;status:string;stock:number} | null;
+  // Mirror the production handler's preflight guard. The conditional UPDATE below remains authoritative for stock.
+  if (!p || p.status !== "active" || !p.owner_id || p.stock < quantity) return false;
+  const total = p.price_minor * quantity; // Derive the order amount from the stored price, never a caller-supplied total.
   const tx = db.transaction(() => {
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").run(quantity, p.id, quantity);
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1")
-      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,p.price_minor*quantity,p.currency,null,"not_applicable");
+      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,total,p.currency,null,"not_applicable");
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
       .run("event-"+id,id,id);
   });
@@ -106,4 +108,22 @@ test("isolated SQLite harness rejects invalid and repeated order state transitio
   const cancelFulfilled = db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("state-order", "merchant-a");
   expect(cancelFulfilled.changes).toBe(0);
   expect((db.prepare("SELECT status FROM orders WHERE id='state-order'").get() as {status:string}).status).toBe("fulfilled");
+});
+
+
+test("isolated checkout uses the persisted product price to calculate unit price and total", () => {
+  user("merchant-price"); product("stored-price", "merchant-price", 4);
+  db.prepare("UPDATE products SET price_minor=12345,currency='EGP' WHERE id='stored-price'").run();
+  expect(order("price-order", "stored-price", "merchant-price", 3)).toBe(true);
+  const saved = db.prepare("SELECT unit_price_minor,total_minor,currency FROM orders WHERE id='price-order'").get() as {unit_price_minor:number;total_minor:number;currency:string};
+  expect(saved).toEqual({unit_price_minor:12345,total_minor:37035,currency:"EGP"});
+});
+
+test("isolated checkout rejects paused products without changing stock or creating an order", () => {
+  user("merchant-paused"); product("paused-product", "merchant-paused", 5);
+  db.prepare("UPDATE products SET status='paused' WHERE id='paused-product'").run();
+  expect(order("paused-order", "paused-product", "merchant-paused", 1)).toBe(false);
+  expect((db.prepare("SELECT stock FROM products WHERE id='paused-product'").get() as {stock:number}).stock).toBe(5);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(0);
 });
