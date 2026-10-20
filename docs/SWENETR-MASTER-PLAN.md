@@ -530,3 +530,14 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 - Unverified referral strings remain pending; the 40% share is reserved until a trustworthy referral-to-user attribution flow exists.
 - Regression tests cover commission conservation, reserve accounting, duplicate allocation prevention, exact identity matching, seller exclusion, and audited identity review. CI passed: [run 39379617887](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379617887).
 - Remaining: buyer/self-referral validation; configure the admin ID securely before any review use; refund/chargeback reversals; payout/reconciliation and legal review. No live D1 migration, deployment or merge.
+
+
+## Permanent owner-approved architecture principle — 2026-10-20
+
+**Financial isolation and non-interference is now a core SWENETR requirement.** Direct sales, referral/affiliate, agency, Merchant Association, alternative-route models and every future approved scheme must have separate scheme-specific accounting ledgers, rate versions, eligibility, reserves, reversals, reconciliation and payout records. Shared orchestration is allowed; shared/unattributed balances or implicit commission stacking are not.
+
+Every transaction must carry a versioned attribution snapshot; the same commission component cannot be accrued twice. Any multi-scheme combination requires an explicit, owner-approved stacking rule. Rates, caps, priorities, and new commission-bearing schemes may change only through the owner's personally authorized, versioned and effective-dated change. Historical transactions remain immutable.
+
+The Accounting Agent, Review/Audit Agent, second-level reviewer, and Project Administrative Agent have distinct oversight duties. Participants see role-appropriate amounts and statuses. Legal/policy checks, privacy, append-only audit events, integer-safe calculations, idempotency, reversal workflows, independent reconciliation, pre-release tests and post-release monitoring are mandatory. Ambiguity fails closed into a named reserve rather than triggering a payout or silent reassignment.
+
+This is an architecture constraint, not a claim that all controls are already implemented. The current Association draft is not merged or deployed; all listed release gates remain mandatory.
