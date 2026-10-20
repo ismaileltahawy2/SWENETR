@@ -15,7 +15,7 @@ function product(id: string, owner: string, stock: number) {
   db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,'','General',2500,'EGP',?,'active')")
     .run(id, owner, id, stock);
 }
-function order(id: string, productId: string, merchantId: string, quantity: number) {
+function order(id: string, productId: string, merchantId: string, quantity: number, referralCode: string | null = null) {
   const p = db.prepare("SELECT id,owner_id,price_minor,currency,status,stock FROM products WHERE id=?").get(productId) as {id:string;owner_id:string|null;price_minor:number;currency:string;status:string;stock:number} | null;
   // Mirror the production handler's preflight guard. The conditional UPDATE below remains authoritative for stock.
   if (!p || p.status !== "active" || !p.owner_id || p.stock < quantity) return false;
@@ -23,7 +23,7 @@ function order(id: string, productId: string, merchantId: string, quantity: numb
   const tx = db.transaction(() => {
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").run(quantity, p.id, quantity);
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1")
-      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,total,p.currency,null,"not_applicable");
+      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,total,p.currency,referralCode,referralCode ? "pending" : "not_applicable");
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
       .run("event-"+id,id,id);
   });
@@ -32,7 +32,7 @@ function order(id: string, productId: string, merchantId: string, quantity: numb
 }
 function cancel(id: string, merchantId: string) {
   const tx = db.transaction(() => {
-    db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run(id,merchantId);
+    db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run(id,merchantId);
     db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").run(id,id);
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','test',? WHERE changes()=1").run("cancel-"+crypto.randomUUID(),id,merchantId);
   });
@@ -69,10 +69,11 @@ test("isolated SQLite harness creates no order/event when conditional stock decr
 
 test("isolated SQLite harness restores stock once on cancellation and records one event", () => {
   user("merchant-a"); product("cancel-product","merchant-a",5);
-  expect(order("cancel-order","cancel-product","merchant-a",2)).toBe(true);
+  expect(order("cancel-order","cancel-product","merchant-a",2,"REF-123")).toBe(true);
   cancel("cancel-order","merchant-a"); cancel("cancel-order","merchant-a");
   expect((db.prepare("SELECT stock FROM products WHERE id='cancel-product'").get() as {stock:number}).stock).toBe(5);
   expect((db.prepare("SELECT COUNT(*) AS n FROM order_events WHERE order_id='cancel-order' AND event_type='cancelled'").get() as {n:number}).n).toBe(1);
+  expect((db.prepare("SELECT commission_status FROM orders WHERE id='cancel-order'").get() as {commission_status:string}).commission_status).toBe("cancelled");
 });
 
 test("isolated SQLite harness scopes order status changes to the owning merchant", () => {
