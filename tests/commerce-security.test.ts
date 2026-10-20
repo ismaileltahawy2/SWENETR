@@ -17,3 +17,12 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
+
+test("successful login clears only the account-specific limiter", () => {
+  const start = api.indexOf("export const loginAccount");
+  const end = api.indexOf("export const logoutAccount", start + 1);
+  const login = api.slice(start, end);
+  expect(login).toContain('DELETE FROM rate_limits WHERE rate_key=?');
+  expect(login).toContain('.bind(accountRateKey)');
+  expect(login).not.toContain('.bind(ipRateKey)');
+});
