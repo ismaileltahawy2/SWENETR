@@ -64,9 +64,11 @@ describe("landing and workspace route contracts", () => {
   test("checkout validates quantity bounds and available stock before calling the order API", () => {
     const landingRoute = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
     expect(landingRoute).toContain("const quantity = Number(form.get(\"quantity\") || 1)");
-    expect(landingRoute).toContain("if (!Number.isInteger(quantity) || quantity < 1)");
-    expect(landingRoute).toContain("if (quantity > 100)");
-    expect(landingRoute).toContain("if (quantity > selectedProduct.stock || quantity > maxOrderQuantity)");
+    expect(landingRoute).toContain('import { validateOrderQuantity } from "@/lib/commerce-validation"');
+    expect(landingRoute).toContain("validateOrderQuantity(quantity, selectedProduct.stock)");
+    expect(landingRoute).toContain('quantityError === "invalid"');
+    expect(landingRoute).toContain('quantityError === "per_order_limit"');
+    expect(landingRoute).toContain('quantityError === "stock_limit"');
     expect(landingRoute).toContain("The requested quantity exceeds available stock.");
     expect(landingRoute).toContain("sw-order-quantity-help");
     expect(landingRoute).not.toContain('max={Math.min(100, selectedProduct.stock)}');
