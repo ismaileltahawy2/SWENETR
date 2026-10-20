@@ -93,3 +93,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - The dashboard direction now follows the saved Arabic/English preference. Product category values remain the canonical stored category names; translating category option values is intentionally not mixed into this UI-only pass.
 - Added a regression contract test for dashboard language preference and key translated controls.
 - This is a source-level implementation only. Validate the newest CI run before considering it verified; do not deploy to production without a separate explicit decision and production-safe test plan.
+
+## Checkout validation and dashboard localization — 2026-10-20
+
+- Added client-side order quantity validation before `placeOrder`: quantity must be an integer from 1 through 100 and must not exceed the currently displayed stock; Arabic and English feedback explains invalid quantity and stock shortages.
+- Removed the browser-native dynamic `max=selectedProduct.stock` constraint from the quantity input. That constraint could block form submission with a generic “value must be <=” message before SWENETR's own validation ran. A helper now shows the available stock, while the server-side stock check remains authoritative.
+- Added regression assertions for quantity validation and the quantity helper. CI run #220 passed for commit `8c44e1dd6faa100ff68bfa6909c414b4cdd25bc8`, including UI/adaptation checks; the newest dashboard localization commit's CI is still running and must pass before calling the combined change verified.
+- Expanded Arabic/English translations across merchant dashboard messages, product deletion, order actions, the business decision calculator, and “coming soon” navigation items. The dashboard is improved but still not fully translated; remaining Arabic-only copy must be found and reviewed.
+- No production deploy, merge to `main`, live D1 mutation, or community publication was performed.
+- The Higgsfield platform-level anonymous-access issue remains unresolved: independent fetches of the deployed homepage and static assets still return `login_required`. Follow-up evidence was added to upstream issue https://github.com/higgsfield-ai/cli/issues/63.
