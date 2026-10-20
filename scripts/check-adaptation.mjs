@@ -55,6 +55,12 @@ if (!loginHandlerForTiming.includes('row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAA
   failures.push("Login must hash unknown-email passwords too, reducing account-enumeration timing differences");
 }
 
+if (!loginHandlerForTiming.includes('digestKey("login-ip:" + ip)') ||
+    !loginHandlerForTiming.includes('digestKey("login-account:" + ip + ":" + data.email.toLowerCase())') ||
+    !loginHandlerForTiming.includes("ipAttempts > 30 || accountAttempts > 10")) {
+  failures.push("Login must enforce both IP-wide and per-account rate limits to prevent email-cycling bypasses");
+}
+
 const orderStart = commerceApi.indexOf("export const placeOrder");
 const orderEnd = commerceApi.indexOf("export const updateOrderStatus", orderStart + 1);
 const orderHandler = orderStart >= 0
