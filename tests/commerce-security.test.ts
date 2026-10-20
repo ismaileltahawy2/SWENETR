@@ -13,7 +13,9 @@ test("order transitions are enforced by the server and event writes are conditio
 
 test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("datetime('now','-15 minutes')");
-  expect(api).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(api).toContain("ipAttempts > 30 || accountAttempts > 10");
+  expect(api).toContain('digestKey("login-ip:" + ip)');
+  expect(api).toContain('digestKey("login-account:" + ip + ":" + data.email.toLowerCase())');
   expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
