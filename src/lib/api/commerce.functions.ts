@@ -4,7 +4,7 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 
 type UserRole = "customer" | "merchant" | "supplier";
-type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole; referral_code?: string | null };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
@@ -54,7 +54,7 @@ async function currentUser(): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
   const db = requireDb();
-  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role, referral_codes.code AS referral_code FROM sessions JOIN users ON users.id=sessions.user_id LEFT JOIN referral_codes ON referral_codes.user_id=users.id AND referral_codes.status='active' WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
@@ -91,7 +91,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   // instead of putting every visitor into a shared unknown-IP bucket.
   const rateKey = await digestKey(ip ? "login:" + ip + ":" + data.email.toLowerCase() : "login-email:" + data.email.toLowerCase());
   if (await incrementRateLimit(db, rateKey) > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول لهذا الحساب. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
+  const row = await db.prepare("SELECT users.id,users.full_name,users.email,users.role,users.password_hash,users.password_salt,referral_codes.code AS referral_code FROM users LEFT JOIN referral_codes ON referral_codes.user_id=users.id AND referral_codes.status='active' WHERE users.email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
   const candidateHash = await passwordHash(data.password, row?.password_salt ?? DUMMY_LOGIN_SALT);
   if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
   // Clear only the email-specific counter. Keep the IP-wide budget intact so
@@ -100,7 +100,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   const token = uuid();
   await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
+  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role, referral_code: row.referral_code } satisfies PublicUser };
 });
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
   const token = cookieValue();
