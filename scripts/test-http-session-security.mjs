@@ -238,7 +238,8 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     throw new Error("HTTP-CHECKOUT-08 concurrency invariant failed: expected one successful order, stock 1, total reserved quantity 4, and one event. Results=" + JSON.stringify(checkoutOutcomes) + "; D1=" + checkoutState);
   }
   console.log("HTTP-CHECKOUT-08 passed: concurrent checkout reserved only available stock and created exactly one order/event.");
-\n  console.log("Scope limitation: cancellation/fulfillment race remains open.");
+
+  console.log("Scope limitation: cancellation/fulfillment race remains open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
