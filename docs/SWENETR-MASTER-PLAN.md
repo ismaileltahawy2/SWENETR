@@ -498,3 +498,11 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 - **Not yet integrated:** order fulfillment does not yet create ledger allocations/rewards; product creation does not populate a verified canonical product identity; referral attribution remains unverified; refunds/chargebacks, payout, dispute and reconciliation services are not implemented. No real reward is payable.
 - CI **passed**: [Verify SWENETR source](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39376985334) on commit `a42008f402b0ed5d11112ac276bd33da7544b735`; UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle and production bundle all succeeded.
 - Safety: no live D1 migration, production deployment, main-branch change or merge occurred. Keep the feature behind an inactive/unsettled state until integration, legal/policy review and all acceptance gates pass.
+
+
+### 2026-10-20 — fulfillment ledger integration checkpoint
+
+- The merchant `fulfilled` transition now calculates the 1% commission from the saved order total in integer minor units and writes a unique `commission_allocations` row with the approved 50/40/10 split in the same database batch as the order transition.
+- It writes explicit reserve rows for the 40% referral share (`no_verified_referral`) and 10% Association share (`held_for_review`) and an audit event. This prevents the current implementation from paying an unverified referral code or unverified product match.
+- Added source-contract tests for the fulfillment ledger and reserve guard. The first CI attempt failed because an existing source test expected the old state-machine expression; the test was updated to reflect the new explicit transition and a new run is being checked.
+- **Remaining:** actual D1 batch behavior/integration test; referral code ownership/validation; product-creation canonical identity fields and verification/moderation; distribution/release of the held Association pool to exact matching eligible merchants; refund/chargeback reversal/reconciliation; legal/policy gates. No real payout, live D1 migration, production deploy or merge.
