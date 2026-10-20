@@ -254,7 +254,7 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + raceProductId + "','http-merchant-a','Terminal race fixture','','Test',1000,'EGP',4,'active')"]);
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
     "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + raceOrderId + "','" + raceProductId + "','http-merchant-a','Race Buyer','01000000000','Isolated race test address',1,1000,1000,'EGP','accepted','not_applicable')"]);
-  const terminalRequests = await Promise.all(["fulfilled", "cancelled"].map(async (status) => {
+  const terminalSettled = await Promise.allSettled(["fulfilled", "cancelled"].map(async (status) => {
     const payload = await toJSONAsync({ data: { orderId: raceOrderId, status } });
     let response;
     let body;
@@ -288,6 +288,11 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     if (value?.t !== 2 || ![2, 3].includes(value?.s)) throw new Error("HTTP-RACE-09 unexpected " + status + " response: " + body.slice(0, 500));
     return { status, ok: value.s === 2, body: body.slice(0, 500) };
   }));
+  const transportFailures = terminalSettled.filter((item) => item.status === "rejected").map((item) => String(item.reason?.message ?? item.reason));
+  if (transportFailures.length) {
+    throw new Error("HTTP-RACE-09 one or more terminal HTTP requests failed after both settled: " + JSON.stringify(transportFailures));
+  }
+  const terminalRequests = terminalSettled.map((item) => item.value);
   const raceWinners = terminalRequests.filter((item) => item.ok).length;
   const raceState = queryState(raceOrderId, raceProductId);
   const cancelWon = raceState.includes("5|cancelled|1|0");
