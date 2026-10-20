@@ -161,3 +161,12 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - **CI passed:** run https://github.com/ismaileltahawy2/SWENETR/actions/runs/39374255523 on commit `bcd7da26047665e0c9aa895fdb08fa426a1d078f`. UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle all passed.
 - Earlier checkpoint wording saying successful login cleared both counters describes the prior implementation and is superseded by this correction.
 - PR #12 remains draft/open/unmerged. This remains source/CI verification only; D1 binding, real D1 migration/runtime checks, and public production access are unresolved. No deployment, DNS, secrets, or production-data changes were made.
+
+
+## Verification checkpoint — 2026-10-20 05:28 UTC
+
+- **Referral commission lifecycle correction:** when a merchant transitions an order from `accepted` to `fulfilled`, the same conditional update marks commission `eligible` only when a referral code exists. Cancellation continues to mark referred commissions `cancelled`; non-referral orders remain `not_applicable`.
+- Added an isolated SQLite schema-flow test for pending → accepted → fulfilled and the resulting `eligible` commission state. The test also keeps the duplicate-cancellation inventory assertion correct with a separate fulfilled order holding one unit.
+- Implementation commit: `77ae7c0dc130356599fb5512c3eb7e6e35d1a691`; regression guard: `1b49f3e32cd20271e4dbf62a8e6ba50986200f4f`; schema-flow test and inventory expectation commits: `bca0e20bf6de4ee8cc2a0f3baf6c25d9d4e2d2c6`, `f5dd76dc2796cde3dd610fd3b617e5082ee66473`.
+- An initial CI run caught a stale expected-stock assertion in the expanded test; the test was corrected to account for the separate fulfilled order. The corrected run **passed**: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39374923610 on commit `f5dd76dc2796cde3dd610fd3b617e5082ee66473`. UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle passed.
+- PR #12 remains draft/open/unmerged. Verification remains CI/source-level with isolated SQLite tests; no live D1 integration or production access has been confirmed. No deployment, D1 provisioning/migration, DNS, secrets, or production-data changes were made.
