@@ -85,3 +85,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Improved the synthesized prototype with layered harmonics, gentle left/right stereo panning, and a softer low-pass tone to create more spatial depth. This remains a synthesized prototype, not the final original recorded SWENETR brand soundtrack.
 - Added a landing contract test for the autoplay fallback, persisted preference, stereo effect and toggle labels.
 - Browser policy still may require a first interaction; autoplay cannot be guaranteed on every browser/device. No production deployment was performed. Check the newest CI run before treating the code as verified.
+
+
+## Merchant dashboard language follow-up — 2026-10-20
+
+- Added saved-language reading to the merchant dashboard and bilingual labels for the primary navigation, loading/error states, overview metrics, product creation/inventory actions, and order actions.
+- The dashboard direction now follows the saved Arabic/English preference. Product category values remain the canonical stored category names; translating category option values is intentionally not mixed into this UI-only pass.
+- Added a regression contract test for dashboard language preference and key translated controls.
+- This is a source-level implementation only. Validate the newest CI run before considering it verified; do not deploy to production without a separate explicit decision and production-safe test plan.
