@@ -140,7 +140,30 @@ export default {
         assert(cancellationOutcome.status === "fulfilled" && !cancellationOutcome.value.ok, "cancellation must lose cleanly after fulfillment");
       }
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true });
+      // Race two independent checkout batches against one remaining unit of stock.
+      // This mirrors placeOrder's conditional decrement + INSERT ... SELECT WHERE changes()=1.
+      await createMerchant(db, "d1-checkout-race-merchant");
+      await createProduct(db, "d1-checkout-race-product", "d1-checkout-race-merchant");
+      await run(db, "UPDATE products SET stock=1 WHERE id=?", ["d1-checkout-race-product"]);
+      const checkout = (orderId: string, customerName: string) => db.batch([
+        db.prepare("UPDATE products SET stock=stock-1 WHERE id=? AND status='active' AND stock>=1").bind("d1-checkout-race-product"),
+        db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) SELECT ?,? ,? ,? ,'01000000000','Isolated concurrent checkout',1,10000,10000,'EGP','pending','not_applicable' WHERE changes()=1")
+          .bind(orderId, "d1-checkout-race-product", "d1-checkout-race-merchant", customerName),
+      ]);
+      const checkoutOutcomes = await Promise.allSettled([
+        checkout("d1-checkout-race-order-a", "Buyer A"),
+        checkout("d1-checkout-race-order-b", "Buyer B"),
+      ]);
+      const checkoutStock = await first<{stock:number}>(db, "SELECT stock FROM products WHERE id=?", ["d1-checkout-race-product"]);
+      const checkoutOrders = await first<{count:number;quantity:number}>(db,
+        "SELECT COUNT(*) AS count, COALESCE(SUM(quantity),0) AS quantity FROM orders WHERE product_id=?",
+        ["d1-checkout-race-product"]);
+      assert(checkoutOutcomes.every((outcome) => outcome.status === "fulfilled"), "both concurrent checkout attempts should complete without unhandled database errors");
+      assert(checkoutStock?.stock === 0, "concurrent checkout must never drive stock below zero");
+      assert(checkoutOrders?.count === 1 && checkoutOrders.quantity === 1,
+        "only one checkout may reserve the single remaining unit");
+
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
