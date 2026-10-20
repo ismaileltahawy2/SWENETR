@@ -279,8 +279,11 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
       try { diagnostics = readFileSync(workerLog, "utf8").slice(-16000); } catch {}
       const cause = error?.cause;
       const causeDetails = cause ? JSON.stringify({ name: cause.name, message: cause.message, code: cause.code, errno: cause.errno, syscall: cause.syscall, address: cause.address, port: cause.port }) : "none";
+      let databaseState = "";
+      try { databaseState = queryState(orderId, status === "fulfilled" ? "http-product-fulfill-alone" : status === "cancelled" ? "http-product-cancel-alone" : "http-product-terminal-race"); } catch (stateError) { databaseState = "state query failed: " + String(stateError); }
       throw new Error("HTTP-TERMINAL-CONTROL transport failure for " + status + ": " + String(error) +
         "; cause=" + causeDetails + "; worker exitCode=" + worker?.exitCode + "; worker signalCode=" + worker?.signalCode + "; worker pid=" + worker?.pid +
+        "; post-failure D1 state=" + databaseState +
         (diagnostics ? "\\n--- local Worker log tail ---\\n" + diagnostics : "\\nLocal Worker log was empty or unavailable."));
     }
     if (response.status >= 500) throw new Error("HTTP-TERMINAL-CONTROL " + status + " returned HTTP " + response.status + ": " + body.slice(0, 700));
