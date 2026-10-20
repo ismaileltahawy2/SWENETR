@@ -406,3 +406,15 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Added a regression test for Number.MAX_SAFE_INTEGER gross minor units and exact commission/conservation.
 - GitHub Actions run [39515974799](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39515974799) completed successfully on exact head eb1a82b0f4f2db62e14ffa66c4ff8d5fd1002c96; all verification steps passed, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke tests, security/commerce HTTP checks and production bundle build.
 - PR #15 remains draft/open/unmerged. This is CI verification only; it does not prove live-site behavior or authorize production migration, deployment, payout or reserve release.
+
+
+## Owner clarification — two distinct 40% referral mechanisms (2026-10-20 23:44:12 UTC)
+
+The owner clarified that SWENETR has two distinct business mechanisms that can each be associated with the approved 40% share of the 1% commission, depending on the qualifying case. They must not be conflated as one generic buyer referral:
+
+1. **Sequential-generation earnings (شجرة الأجيال / ربح متسلسل):** person A introduces person B, B introduces C, and so on, forming a traceable generation tree. Eligibility follows the separately defined generation-tree policy and its qualifying activity; it is not automatically earned merely because a link was clicked or an account registered.
+2. **Sale-by-referral / alternative merchant fulfillment (البيع بالإحالة):** a customer places an order with Merchant A, but the product is unavailable. Merchant A or SWENETR routes the opportunity to Merchant B who can fulfill it. If the resulting deal qualifies and is completed under policy, Merchant A—the originator of the customer/order opportunity—receives the 40% referral share of the commission for preserving and redirecting the sale. This is distinct from generation-tree earnings.
+
+**Accounting guardrail:** both mechanisms need explicit scheme/attribution types, evidence, eligibility windows, idempotency, reversals and independent audit records. They must not each claim the same 40% bucket on the same deal by default; no implicit stacking or double allocation is permitted. If a deal qualifies under both, hold the conflict for review until an owner-approved, versioned priority/stacking rule defines the outcome. This clarification does not change the 1% gross-sale commission or the 50% project / 40% referral / 10% Association split.
+
+**Implementation status:** requirements documented; generation-tree attribution/payout logic and cross-merchant sale-routing attribution remain to be implemented and tested end-to-end. Current code path only wires allocation to fulfilled eligible product orders and does not prove either complete mechanism is production-ready. Rewards remain held; no payout or production deployment is authorized.
