@@ -53,11 +53,17 @@ export async function fulfillAcceptedOrder(
       .bind(orderId, merchantId),
   ];
 
-  // With no verified referral attribution, no referral recipient is currently entitled.
-  // Therefore this share flows directly to the budget-surplus ledger, not a reserve.
+  // No referral code means there is no claimant under the current attribution policy, so the
+  // share flows directly to budget surplus. A supplied but unverified code may represent an
+  // unresolved claim, so keep that amount held until the claim is decided.
   if (allocation.referralShareMinor > 0) {
-    statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-      .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
+    if (order.referral_code?.trim()) {
+      statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, allocationId));
+    } else {
+      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
+    }
   }
 
   if (distribution.undistributedMinor > 0) {
