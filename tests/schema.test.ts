@@ -10,6 +10,7 @@ const migrationPaths = [
   "../migrations/0003_rate_limits.sql",
   "../migrations/0004_storefront_taxonomy_feedback.sql",
   "../migrations/0005_merchant_association_pool.sql",
+  "../migrations/0006_fulfillment_allocation_invariant.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -269,10 +270,10 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   const allocation = calculateCommissionAllocation(100000);
 
   db.exec("BEGIN IMMEDIATE");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')")
+    .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
   db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")
     .run("order-ledger", "merchant-ledger");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-    .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "order-ledger", "merchant-ledger", "order-ledger");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .run("reserve-referral", allocationId, allocation.referralShareMinor, allocationId);
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
@@ -401,4 +402,45 @@ test("no commission, Association reward, or reserve can be released before payou
   expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='held-reserve'").run()).toThrow();
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,'paid')")
     .run("bypass-allocation", "held-order", "bypass:commission", "EGP", 10000, 100, 50, 40, 10)).toThrow();
+});
+
+
+test("database blocks fulfillment when its commission allocation is absent", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("atomic-merchant", "Atomic Merchant", "atomic@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("atomic-product", "atomic-merchant", "Atomic Product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("atomic-order", "atomic-product", "atomic-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+
+  expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='atomic-order'").run()).toThrow();
+  expect(db.query("SELECT status FROM orders WHERE id='atomic-order'").get()).toEqual({ status: "accepted" });
+});
+
+test("duplicate allocation conflict occurs before fulfillment and preserves accepted state", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("conflict-merchant", "Conflict Merchant", "conflict@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("conflict-product", "conflict-merchant", "Conflict Product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("conflict-order", "conflict-product", "conflict-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+
+  const allocation = calculateCommissionAllocation(10000);
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')")
+    .run("conflict-existing-allocation", "conflict-order", "commission:conflict-order", "EGP", 10000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
+
+  expect(() => {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')")
+        .run("conflict-duplicate-allocation", "conflict-order", "commission:conflict-order", "EGP", 10000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='conflict-order' AND status='accepted'").run();
+      db.exec("COMMIT");
+    } catch (error) {
+      db.exec("ROLLBACK");
+      throw error;
+    }
+  }).toThrow();
+  expect(db.query("SELECT status FROM orders WHERE id='conflict-order'").get()).toEqual({ status: "accepted" });
+  expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='conflict-order'").get()).toEqual({ count: 1 });
 });
