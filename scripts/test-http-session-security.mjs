@@ -261,16 +261,28 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   }
   async function postTerminalStatus(orderId, status) {
     const payload = await toJSONAsync({ data: { orderId, status } });
-    const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
-        "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
-        "cookie": "swenetr_session=http-session-race-merchant-a"
-      },
-      body: JSON.stringify(payload)
-    });
-    const body = await response.text();
+    let response;
+    let body;
+    try {
+      response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
+          "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
+          "cookie": "swenetr_session=http-session-race-merchant-a"
+        },
+        body: JSON.stringify(payload)
+      });
+      body = await response.text();
+    } catch (error) {
+      let diagnostics = "";
+      try { diagnostics = readFileSync(workerLog, "utf8").slice(-16000); } catch {}
+      const cause = error?.cause;
+      const causeDetails = cause ? JSON.stringify({ name: cause.name, message: cause.message, code: cause.code, errno: cause.errno, syscall: cause.syscall, address: cause.address, port: cause.port }) : "none";
+      throw new Error("HTTP-TERMINAL-CONTROL transport failure for " + status + ": " + String(error) +
+        "; cause=" + causeDetails + "; worker exitCode=" + worker?.exitCode + "; worker signalCode=" + worker?.signalCode + "; worker pid=" + worker?.pid +
+        (diagnostics ? "\\n--- local Worker log tail ---\\n" + diagnostics : "\\nLocal Worker log was empty or unavailable."));
+    }
     if (response.status >= 500) throw new Error("HTTP-TERMINAL-CONTROL " + status + " returned HTTP " + response.status + ": " + body.slice(0, 700));
     let graph;
     try { graph = JSON.parse(body); } catch { throw new Error("HTTP-TERMINAL-CONTROL invalid " + status + " response: " + body.slice(0, 700)); }
