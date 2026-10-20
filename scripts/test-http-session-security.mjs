@@ -97,26 +97,34 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + readFileSync(workerLog, "utf8"));
 
   const payload = await toJSONAsync({ data: { orderId: "http-order-1", status: "accepted" } });
-  const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
-    method: "POST",
-    headers: { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const responseText = await response.text();
-  if (response.status >= 500) throw new Error("Unauthenticated mutation returned HTTP " + response.status + ": " + responseText);
-  let decoded;
-  try { decoded = fromJSON(JSON.parse(responseText)); }
-  catch (error) { throw new Error("Could not decode actual server-function response (HTTP " + response.status + "): " + responseText.slice(0, 500)); }
-  const denied = decoded?.result?.ok === false || decoded?.ok === false;
-  if (!denied) throw new Error("Expected unauthenticated merchant mutation to be denied; response was: " + responseText.slice(0, 500));
+  const attempts = [
+    { label: "HTTP-AUTH-01 no session cookie", cookie: undefined },
+    { label: "HTTP-AUTH-02 unknown session cookie", cookie: "swenetr_session=invalid-session-token" },
+  ];
+  for (const attempt of attempts) {
+    const headers = { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json" };
+    if (attempt.cookie) headers.cookie = attempt.cookie;
+    const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+    });
+    const responseText = await response.text();
+    if (response.status >= 500) throw new Error(attempt.label + " returned HTTP " + response.status + ": " + responseText);
+    let decoded;
+    try { decoded = fromJSON(JSON.parse(responseText)); }
+    catch (error) { throw new Error("Could not decode actual server-function response for " + attempt.label + " (HTTP " + response.status + "): " + responseText.slice(0, 500)); }
+    const denied = decoded?.result?.ok === false || decoded?.ok === false;
+    if (!denied) throw new Error("Expected mutation denial for " + attempt.label + "; response was: " + responseText.slice(0, 500));
 
-  const stateOutput = queryState();
-  if (!stateOutput.includes("5|pending|0|0")) {
-    throw new Error("Unauthenticated HTTP mutation changed order/stock/events/allocations. D1 output: " + stateOutput);
+    const stateOutput = queryState();
+    if (!stateOutput.includes("5|pending|0|0")) {
+      throw new Error(attempt.label + " changed order/stock/events/allocations. D1 output: " + stateOutput);
+    }
+    console.log(attempt.label + " passed: mutation denied and persisted state unchanged.");
   }
-  console.log("HTTP-AUTH-01 passed: unauthenticated updateOrderStatus was denied through the built TanStack HTTP route.");
-  console.log("Persisted state unchanged: stock=5, order=pending, order events=0, commission allocations=0.");
-  console.log("Scope limitation: this is the first HTTP boundary case only; expiry, role/ownership, replay, login/logout, checkout race, and cancellation/fulfillment race remain open.");
+  console.log("Persisted state unchanged after both cases: stock=5, order=pending, order events=0, commission allocations=0.");
+  console.log("Scope limitation: valid/expired seeded sessions, role/ownership, replay, login/logout, checkout race, and cancellation/fulfillment race remain open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   await new Promise((resolve) => setTimeout(resolve, 300));
