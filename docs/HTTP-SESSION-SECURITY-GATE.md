@@ -3,11 +3,11 @@
 Status: **OPEN — required before release**  
 Scope: SWENETR commerce server functions, authenticated sessions, and merchant order ownership.  
 Branch reviewed: `fix/fulfillment-allocation-atomicity`  
-Reviewed commit: `72a87744d36bb25544fb23abb60c8574ed981c43`
+Reviewed code head: `4b94d43f39952307594e21f32fc0088ea32f26b6` (2026-10-20)
 
 ## Evidence currently available
 
-- GitHub Actions run [39473406165](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39473406165) completed successfully. Its `verify` job passed.
+- GitHub Actions run [39475616673](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39475616673) completed successfully on code head `4b94d43f39952307594e21f32fc0088ea32f26b6`. Its checks passed, including typecheck, automated tests, isolated local D1 tests, Worker build, and production bundle build. This still does not close the HTTP/session gate.
 - Existing `tests/commerce-security.test.ts` includes static source-contract assertions for authentication checks, ownership predicates, state transitions, conditional stock reservation, cancellation restoration, and commission allocation.
 - Existing `tests/d1/atomicity-worker.ts` exercises D1 batch rollback and commerce invariants using Wrangler's local Worker/D1 runtime.
 - These checks are useful but do **not** establish that the real TanStack Start server-function HTTP boundary correctly rejects missing/expired sessions or unauthorized callers.
@@ -41,3 +41,11 @@ All tests must run against disposable local D1 only. Do not use production bindi
 ## Current disposition
 
 **Not yet proven.** The successful workflow is evidence for the checks it ran, not a substitute for the HTTP/session boundary tests above. No production test has been performed by this document.
+
+
+## Follow-up review — 2026-10-20 18:39 UTC
+
+- Re-read the current `src/server.ts`, `src/lib/api/commerce.functions.ts`, `tests/commerce-security.test.ts`, and `.github/workflows/verify.yml` on the current branch head.
+- Confirmed the production entry delegates incoming requests to TanStack Start's generated `server-entry`; the actual HTTP test harness must exercise this entry/transport rather than calling handler helpers directly.
+- Confirmed the latest successful CI covers the current code head, but the auth tests still inspect source strings. No test was added or claimed in this follow-up; the HTTP/session release gate remains **OPEN**.
+- The workflow supports manual dispatch, but dispatching a workflow alone would not create missing HTTP integration coverage. Keep PR #15 draft and unmerged; no production action performed.
