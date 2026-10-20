@@ -131,3 +131,12 @@ Open draft PRs observed: #13 Association pool; #12 minimum product price/referra
 - CI passed for the database constraint commit `48a4337842f61a72da37720b41c01f2e42754d00` (run [39381679866](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39381679866)) and the new regression-test commit `596f4be810c718f1c4129cd3cc7737b874c713b1` (run [39381698519](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39381698519)). Both completed successfully including automated tests, Worker bundle and production bundle.
 - PR #13 remains draft/open/unmerged on `feat/merchant-association-pool`, based on `fix/minimum-product-price`; mergeable at the last status check. No production migration or payout occurred.
 - PR inventory check: #2 remains non-mergeable; #4, #5, #7–#13 are open drafts and unmerged. PRs #10/#11 overlap in login-IP limiter and workflow coverage and need dependency/diff reconciliation; do not merge both blindly. #9 is based on `main`; #10–#13 depend on the adapter/price-fix stack. Keep all branches intact pending review.
+
+
+## Further fail-closed work — 2026-10-20 06:47 UTC
+- Added database triggers that block commission allocations from entering `eligible`, `payable` or `paid` states, block Association rewards from entering those states, and block reserve release until verified attribution, reconciliation and payout controls exist.
+- Added schema tests for blocked payout/release transitions. CI runs for this code were still in progress at the time of this note; do not call these latest changes verified until their runs finish successfully.
+- Replaced inline product identity-key generation with `src/lib/commerce/canonical-product-identity.ts`. Matching now uses Unicode NFKC normalization, whitespace/case normalization for textual specifications, and includes the barcode while preserving leading zeros. This intentionally favors a missed match over incorrectly matching unlike products.
+- Added tests for normalized equivalent specs, different model/memory/region, missing barcode and significant barcode leading zeros. CI is still pending for these commits at this checkpoint.
+- A source review found PR #10 and PR #11 have the same successful-login IP limiter fix in their handler. PR #11 also syncs the fix to the adapter workflow. Updated PR #10's description to document the overlap; neither PR was merged or closed.
+- Production remains unchanged. No actual payout, reserve release, live D1 migration or deployment occurred.
