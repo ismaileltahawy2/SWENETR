@@ -5,11 +5,13 @@ import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 
 let db: Database;
-const migrationFiles = ["0001_init.sql", "0002_commerce_core.sql", "0003_rate_limits.sql", "0004_storefront_taxonomy_feedback.sql"];
+const migrationFiles = ["0001_init.sql", "0002_commerce_core.sql", "0003_rate_limits.sql", "0004_storefront_taxonomy_feedback.sql", "0005_referral_codes.sql"];
 
 function user(id: string) {
   db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run(id, id, id + "@example.test", "hash", "salt", "merchant");
+  db.prepare("INSERT INTO referral_codes (code,user_id) VALUES (?,?)")
+    .run("SW-" + id.replace(/-/g, "").slice(0, 12).toUpperCase(), id);
 }
 function product(id: string, owner: string, stock: number) {
   db.prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,'','General',2500,'EGP',?,'active')")
@@ -19,11 +21,17 @@ function order(id: string, productId: string, merchantId: string, quantity: numb
   const p = db.prepare("SELECT id,owner_id,price_minor,currency,status,stock FROM products WHERE id=?").get(productId) as {id:string;owner_id:string|null;price_minor:number;currency:string;status:string;stock:number} | null;
   // Mirror the production handler's preflight guard. The conditional UPDATE below remains authoritative for stock.
   if (!p || p.status !== "active" || !p.owner_id || p.stock < quantity) return false;
+  let validReferralCode: string | null = null;
+  if (referralCode) {
+    const referral = db.prepare("SELECT code,user_id FROM referral_codes WHERE code=? AND status='active'").get(referralCode.toUpperCase()) as {code:string;user_id:string} | null;
+    if (!referral || referral.user_id === p.owner_id) return false;
+    validReferralCode = referral.code;
+  }
   const total = p.price_minor * quantity; // Derive the order amount from the stored price, never a caller-supplied total.
   const tx = db.transaction(() => {
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").run(quantity, p.id, quantity);
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1")
-      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,total,p.currency,referralCode,referralCode ? "pending" : "not_applicable");
+      .run(id,p.id,merchantId,"Test Customer","01000000000","Test Address",quantity,p.price_minor,total,p.currency,validReferralCode,validReferralCode ? "pending" : "not_applicable");
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
       .run("event-"+id,id,id);
   });
@@ -69,7 +77,8 @@ test("isolated SQLite harness creates no order/event when conditional stock decr
 
 test("isolated SQLite harness restores stock once on cancellation and records one event", () => {
   user("merchant-a"); product("cancel-product","merchant-a",5);
-  expect(order("cancel-order","cancel-product","merchant-a",2,"REF-123")).toBe(true);
+  user("referrer");
+  expect(order("cancel-order","cancel-product","merchant-a",2,"SW-REFERRER")).toBe(true);
   cancel("cancel-order","merchant-a"); cancel("cancel-order","merchant-a");
   expect((db.prepare("SELECT stock FROM products WHERE id='cancel-product'").get() as {stock:number}).stock).toBe(5);
   expect((db.prepare("SELECT COUNT(*) AS n FROM order_events WHERE order_id='cancel-order' AND event_type='cancelled'").get() as {n:number}).n).toBe(1);
@@ -127,4 +136,13 @@ test("isolated checkout rejects paused products without changing stock or creati
   expect((db.prepare("SELECT stock FROM products WHERE id='paused-product'").get() as {stock:number}).stock).toBe(5);
   expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
   expect((db.prepare("SELECT COUNT(*) AS n FROM order_events").get() as {n:number}).n).toBe(0);
+});
+
+
+test("isolated checkout rejects unknown and self-referral codes without touching stock", () => {
+  user("merchant-code"); product("referral-product", "merchant-code", 5);
+  expect(order("unknown-referral-order", "referral-product", "merchant-code", 1, "SW-UNKNOWN")).toBe(false);
+  expect(order("self-referral-order", "referral-product", "merchant-code", 1, "SW-MERCHANTCODE")).toBe(false);
+  expect((db.prepare("SELECT stock FROM products WHERE id='referral-product'").get() as {stock:number}).stock).toBe(5);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
 });
