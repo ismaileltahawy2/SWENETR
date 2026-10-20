@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
+import { fulfillAcceptedOrder } from "../commerce/fulfillment";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -195,42 +195,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
-      if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      const allocationId = uuid();
-      const allocation = calculateCommissionAllocation(order.total_minor);
-      const identity = order.canonical_product_id
-        ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
-        : null;
-      const candidates = identity?.verification_status === "verified" && order.canonical_product_id
-        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN users u ON u.id=p.owner_id AND u.role='merchant' JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id")
-            .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
-        : { results: [] as Array<{merchant_id:string;product_id:string}> };
-      const candidateRows = candidates.results ?? [];
-      const distribution = distributeAssociationPool(allocation.associationPoolMinor,user.id,candidateRows.map((row) => row.merchant_id));
-      const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id,row.product_id]));
-      // Insert the unique allocation first. A duplicate/idempotency conflict must raise a SQL
-      // error before the order can become fulfilled; the DB trigger also blocks fulfillment
-      // without an allocation. D1 batch rollback semantics must still be verified by Issue #14.
-      const statements = [
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor),
-        db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").bind(data.orderId,user.id),
-      ];
-      if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));
-      if (distribution.undistributedMinor > 0) {
-        const reason = identity?.verification_status !== "verified" ? "held_for_review" : distribution.eligibleMerchantIds.length === 0 ? "no_eligible_merchants" : "fractional_minor_unit_remainder";
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,distribution.undistributedMinor,reason,allocationId));
-      }
-      for (const reward of distribution.rewards) {
-        const matchedProductId = matchedProductByMerchant.get(reward.merchantId);
-        if (reward.amountMinor <= 0 || !matchedProductId) continue;
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,JSON.stringify({canonicalProductId:order.canonical_product_id,ruleVersion:"association-v1",sellerExcluded:true}),allocationId));
-      }
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),order.id,user.id,allocationId));
-      const results = await db.batch(statements);
-      if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
-      if (!results[1]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية." };
+      return await fulfillAcceptedOrder(db, user.id, data.orderId);
     }
     const results = await db.batch([
       db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
