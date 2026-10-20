@@ -66,8 +66,9 @@ try {
   for (const name of readdirSync(join(root, "migrations")).filter((name) => /^000.*\.sql$/.test(name)).sort()) {
     const migrationPath = join(root, "migrations", name);
     const migrationSql = readFileSync(migrationPath, "utf8");
-    // Some numbered files are documentation/empty placeholders; execute only files with SQL statements.
-    if (!/^[\\t ]*(?:CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)[\\t ]/im.test(migrationSql)) continue;
+    // Strip SQL line/block comments before checking; a commented example must not count as a migration statement.
+    const executableSql = migrationSql.replace(/--[^\\n]*/g, "").replace(/\\/\\*[\\s\\S]*?\\*\\//g, "").trim();
+    if (!/\\b(?:CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)\\b/i.test(executableSql)) continue;
     run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", migrationPath]);
   }
 
