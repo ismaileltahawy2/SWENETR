@@ -101,6 +101,22 @@ export default {
       assert(surplusAmounts?.association === 10, "verified Association pool with no eligible merchants must flow directly to budget surplus");
       assert(surplusReserveCount?.count === 0, "confirmed unclaimed shares must not remain in a separate reserve");
 
+      // A supplied but unverified referral code is an unresolved claim, not budget surplus.
+      await createMerchant(db, "d1-referral-review-seller");
+      await createProduct(db, "d1-referral-review-product", "d1-referral-review-seller");
+      await createOrder(db, "d1-referral-review-order", "d1-referral-review-product", "d1-referral-review-seller");
+      await run(db, "UPDATE orders SET referral_code=? WHERE id=?", ["UNVERIFIED-CLAIM", "d1-referral-review-order"]);
+      const referralReviewFulfillment = await fulfillAcceptedOrder(db, "d1-referral-review-seller", "d1-referral-review-order");
+      assert(referralReviewFulfillment.ok, "order with unresolved referral claim should fulfill while keeping the share held");
+      const referralReviewReserve = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral'",
+        ["d1-referral-review-order"]);
+      const referralReviewSurplus = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='referral'",
+        ["d1-referral-review-order"]);
+      assert(referralReviewReserve?.amount === 40, "unverified referral claim must remain held pending a decision");
+      assert(referralReviewSurplus?.amount === 0, "unresolved referral claim must not be classified as surplus");
+
       // Stale Association eligibility must be rejected at the exact reward-write boundary.
       await createMerchant(db, "d1-eligibility-seller");
       await createMerchant(db, "d1-eligibility-candidate");
