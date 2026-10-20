@@ -174,3 +174,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Added a regression assertion to the handler source-contract test and an isolated SQLite-semantics test for cancelled referral orders, alongside the existing stock-restoration-once and single-cancellation-event assertions.
 - Verify runs #39449436371 and #39449447299 completed successfully for the handler/test changes. The two earlier runs #39449403206 and #39449413501 failed on the intermediate handler-only commit before the corresponding contract test was updated; the later current-head run passed.
 - Scope remains limited: this harness reimplements the SQL sequence in local SQLite. It is not a production D1 integration test, and it does not prove concurrent-request behavior. PR #9 remains draft/unmerged; no production deploy or database mutation.
+
+
+## Referral-code validation and commission guard — 2026-10-20 15:38 UTC
+
+- Added additive migration `0005_referral_codes.sql`: a unique, active/disabled referral-code registry, with deterministic codes backfilled for existing user IDs.
+- Registration now creates a referral code in the same D1 batch as the user and initial session; authenticated account context/login returns the active code, and the merchant dashboard displays it.
+- Checkout normalizes submitted codes to uppercase, rejects unknown/disabled codes before stock changes, rejects a merchant's own code on their own product, and sets referral commission status to pending only after registry validation. A checkout without a code remains a normal order.
+- Added source-contract checks plus isolated SQLite-semantics cases for unknown, self-referral, and disabled codes. These are not production D1 integration tests and do not establish concurrency correctness.
+- CI for the preceding dashboard/backend revision passed in runs #39450390467 and #39450399047. The newest runtime-test update is still pending final CI verification. PR #9 remains draft and unmerged; no production deploy or database writes were performed.
