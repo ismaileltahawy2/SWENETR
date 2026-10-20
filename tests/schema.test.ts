@@ -364,3 +364,19 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   expect(db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='immutable-reward'").run().changes).toBe(1);
   expect(db.query("UPDATE commission_reserves SET status='reversed' WHERE id='immutable-reserve'").run().changes).toBe(1);
 });
+
+
+test("database rejects allocations that violate the approved 1% gross-sale rate", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("rate-check-merchant", "Rate Check Merchant", "rate-check@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("rate-check-product", "rate-check-merchant", "Rate Check Product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+    .run("rate-check-order", "rate-check-product", "rate-check-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+
+  expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("bad-rate-allocation", "rate-check-order", "bad-rate", "EGP", 10000, 99, 50, 39, 10)).toThrow();
+
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("good-rate-allocation", "rate-check-order", "good-rate", "EGP", 10000, 100, 50, 40, 10);
+});
