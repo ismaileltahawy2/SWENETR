@@ -111,3 +111,14 @@ This checkpoint is intentionally written before the user closes the session. Con
   4. Inspect the HTTP race fixture/schema and response parser for robustness; validate both possible outcomes against persisted D1 state.
   5. Update this gate with exact successful commit SHA/run URLs only after successful runs.
   6. Keep the release gate **OPEN**; no merge or deployment until checkout concurrency, cancellation/fulfillment race, and the remaining acceptance criteria are verified.
+
+
+## Verification follow-up — 2026-10-20 20:54 UTC
+
+- The RPC-ID correction now allows **HTTP-CHECKOUT-08** to pass in CI run [39491551053](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39491551053): two concurrent quantity-4 checkout requests against stock 5 yielded one successful order, stock 1, reserved quantity 4, and one event.
+- **HTTP-RACE-09 is still failing** in that run. Both terminal requests reported `ok:false` (`fulfilled` and `cancelled`), and the test's D1 state output was empty. Do not interpret this as a valid race outcome; inspect why neither request wins and why the state query yields no readable state before modifying the invariant.
+- Run [39491331000](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39491331000) also reaches the race test and fails the same invariant. The earlier GET-vs-POST checkout failure is superseded for checkout by the passing HTTP-CHECKOUT-08 in run 39491551053.
+- Relevant current implementation files: `src/lib/api/commerce.functions.ts` routes `fulfilled` to `fulfillAcceptedOrder` and `cancelled` to `cancelPendingOrder`; `src/lib/commerce/fulfillment.ts` batches guarded commission allocation then the accepted-to-fulfilled transition; `src/lib/commerce/cancellation.ts` conditionally cancels pending/accepted orders and restores stock once.
+- Migration `0006_fulfillment_allocation_invariant.sql` has a trigger requiring an accepted/fulfilled order before allocation insertion and another trigger requiring allocation before fulfillment. Review this trigger + D1 batch interaction against the cancellation race. Preserve atomicity and do not weaken the test to force green.
+- Next: capture the exact response wire and persisted D1 query output for both race requests; make the test fail with those diagnostics rather than an empty state; fix the underlying transition conflict safely; rerun CI.
+- Release gate remains **OPEN**. PR #15 remains draft/unmerged. No production bindings, merge, or deployment used.
