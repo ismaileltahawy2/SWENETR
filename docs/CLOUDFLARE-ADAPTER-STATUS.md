@@ -192,3 +192,10 @@ Added an append-only identity review event table and server-side moderation func
 ## Latest verified Association checkpoint (2026-10-20 06:19 UTC)
 
 CI passed on commit `d1a1b51e5ae9d50cc278f00531872c5dd3bcbdef` ([run 39379617887](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379617887)): TypeScript, automated tests, Cloudflare Worker bundle and production bundle passed. The branch captures product specs, creates unverified canonical identities, uses verified identity matching to create held association rewards/reserves, and has an audited fail-closed identity review endpoint. A raw referral code is not treated as verified and its 40% remains reserved. Live D1 semantics, refunds/reversals, payout, secure admin binding configuration and legal gates remain unresolved; no live migration, production deployment or merge.
+
+
+## Permanent financial isolation principle (2026-10-20)
+
+Owner-approved core constraint: each commerce scheme (direct sale, referral/affiliate, agency, Merchant Association and future approved systems) must have its own ledger, rate version, eligibility, reserves, reversal, reconciliation and settlement lifecycle. No implicit commission stacking, duplicate accrual, cross-scheme balance use or silent rate changes. Scheme combinations require explicit owner-approved rules; rates/configuration changes require personal owner authorization, effective-dated versions and immutable historical snapshots. Accounting, first-level audit, second-level audit and project administration remain distinct roles. Role-based financial transparency, legal/privacy checks, pre-release tests and post-release monitoring are mandatory. Ambiguity fails closed into a named reserve.
+
+This principle is documented as a permanent requirement; it is not yet fully enforced by the application. No production deployment, migration or merge was performed by this documentation update.
