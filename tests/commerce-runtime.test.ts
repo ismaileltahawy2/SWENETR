@@ -146,3 +146,13 @@ test("isolated checkout rejects unknown and self-referral codes without touching
   expect((db.prepare("SELECT stock FROM products WHERE id='referral-product'").get() as {stock:number}).stock).toBe(5);
   expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
 });
+
+
+test("isolated checkout rejects disabled referral codes without touching stock", () => {
+  user("merchant-disabled"); user("referrer-disabled");
+  product("disabled-referral-product", "merchant-disabled", 5);
+  db.prepare("UPDATE referral_codes SET status='disabled' WHERE user_id='referrer-disabled'").run();
+  expect(order("disabled-referral-order", "disabled-referral-product", "merchant-disabled", 1, "SW-REFERRERDIS")).toBe(false);
+  expect((db.prepare("SELECT stock FROM products WHERE id='disabled-referral-product'").get() as {stock:number}).stock).toBe(5);
+  expect((db.prepare("SELECT COUNT(*) AS n FROM orders").get() as {n:number}).n).toBe(0);
+});
