@@ -351,3 +351,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Built Worker `GET /` smoke test and existing production bundle build also passed in this run.
 - **Release gate remains OPEN.** No real HTTP invocation of the three server functions has yet been asserted with persisted state across auth/ownership/replay cases. Next implement an isolated harness against the actual TanStack Start Worker transport; derive request URL/headers/body from generated client/server output, not assumptions.
 - PR #15 remains draft/open/unmerged. No production database, deployment, payout, reserve release, or `main` change was performed.
+
+
+## Real HTTP session and commerce-transition gate passed — 2026-10-20 23:10 UTC
+
+- Verification run [39512944484](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39512944484), run 553, completed with **success** on commit `cc6445dca6ef04ea7fc2805cbde4ebf967630af8`.
+- Confirmed the full workflow passed: UI/adaptation contracts, TypeScript typecheck, automated tests, isolated D1 migrations, Cloudflare Worker build, generated server-function transport inspection, built Worker HTTP smoke test, real HTTP session/security test, and production bundle build.
+- The real HTTP test log explicitly confirms: logout/replay denial passed; concurrent checkout reserved only available stock and created one order/event; isolated cancellation restored stock exactly once with no allocation; isolated fulfillment retained reserved stock with one commission allocation; cancellation-vs-fulfillment race produced exactly one consistent winner. In this run, fulfillment won and the order remained fulfilled with reserved stock and one commission allocation.
+- This is CI evidence for the tested commit and local disposable D1 only. It is not a production deployment/login test and does not authorize production migration, payouts, or reserve releases.
+- PR #15 remains draft/open/unmerged pending review. Keep production untouched.
