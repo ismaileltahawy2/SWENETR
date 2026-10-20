@@ -71,6 +71,16 @@ export default {
       assert(safeOrder?.status === "fulfilled", "allocation-first fulfillment should complete the order");
       assert(safeAllocationCount?.count === 1, "actual fulfillment service should write exactly one allocation");
 
+      // Every Association pool unit must be either rewarded or explicitly reserved.
+      const safePool = await first<{association_pool_minor:number}>(db,
+        "SELECT association_pool_minor FROM commission_allocations WHERE order_id=?", ["d1-safe-order"]);
+      const safeRewards = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE order_id=?", ["d1-safe-order"]);
+      const safeAssociationReserve = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='association'", ["d1-safe-order"]);
+      assert(safePool?.association_pool_minor === (safeRewards?.amount ?? 0) + (safeAssociationReserve?.amount ?? 0),
+        "Association rewards plus Association reserve must equal the allocation pool exactly");
+
       // Stale Association eligibility must be rejected at the exact reward-write boundary.
       await createMerchant(db, "d1-eligibility-seller");
       await createMerchant(db, "d1-eligibility-candidate");
