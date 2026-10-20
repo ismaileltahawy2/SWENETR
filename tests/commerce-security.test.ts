@@ -9,6 +9,7 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
   expect(fulfillment).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(fulfillment).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
+  expect(fulfillment).toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')");
   expect(cancellation).toContain("WHERE changes()=1");
   expect(cancellation).toContain("status IN ('pending','accepted')");
   expect(cancellation).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
@@ -72,7 +73,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(fulfillment).toContain("calculateCommissionAllocation(order.total_minor)");
   expect(fulfillment).toContain("INSERT INTO commission_allocations");
   expect(fulfillment).toContain('"commission:" + order.id');
-  expect(fulfillment).toContain("VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')");
+  expect(fulfillment).toContain("SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')");
   expect(fulfillment.indexOf("INSERT INTO commission_allocations")).toBeLessThan(fulfillment.indexOf("UPDATE orders SET status='fulfilled'"));
   expect(fulfillment).toContain("no_verified_referral");
   expect(fulfillment).toContain("held_for_review");
