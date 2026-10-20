@@ -72,3 +72,12 @@ The inspector now emits concise function-ID lines and segmented payload-parser e
 - Earlier authentication, session/logout, checkout concurrency, local migrations, typecheck, automated tests, Worker bundle build, generated transport inspection, and HTTP-entry smoke checks all passed in this run. The production bundle step was skipped because the HTTP test failed.
 - Current diagnostic narrows the next investigation to the real server-function request/handler path triggered by `fulfilled`, before any persisted fulfillment writes. It does not prove whether the defect is in TanStack/Worker transport, runtime exception handling, or service invocation. Next step: instrument the handler/service boundary in a test-safe way to capture the thrown exception and verify the generated server-function request, then rerun isolated fulfillment and cancellation before the race test.
 - Release gate remains **OPEN**. PR #15 remains draft/unmerged; no production binding, migration, deployment, payout, or reserve release was used.
+
+## Independent cancellation transport failure checkpoint — 2026-10-20 21:27 UTC
+
+- The isolated-control order was changed to exercise cancellation before fulfillment, so one action's failure cannot hide the other action's result.
+- CI run [39500268842](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39500268842) failed at the independent **cancelled** request, before fulfillment or the terminal race ran. The request failed with `SocketError: other side closed` / `UND_ERR_SOCKET`; Wrangler remained alive.
+- The post-failure local D1 state remained `4|accepted|0|0`: no cancellation, stock restoration, event, or allocation was committed. Earlier auth/session/logout and concurrent checkout checks passed in this run.
+- This result broadens the failure beyond fulfillment-specific accounting: both terminal statuses can fail before a logged HTTP completion. It still does not prove the root cause, and the available worker log tail contains no completion line for the failed request.
+- Added test-only exception logging at the fulfillment and cancellation service boundaries, rethrowing original errors unchanged. The next CI run should determine whether either service is entered and throws; do not suppress exceptions, retry mutations, or weaken invariants.
+- Release gate remains **OPEN**; PR #15 remains draft/unmerged. All tests use disposable local D1; no production resources were touched.
