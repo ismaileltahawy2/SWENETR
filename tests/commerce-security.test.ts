@@ -59,3 +59,15 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("held_for_review");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
+
+test("canonical identity review is fail-closed and server-authorized", () => {
+  const start = api.indexOf("export const reviewCanonicalProductIdentity");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("bindings().SWENETR_ADMIN_USER_ID?.trim()");
+  expect(handler).toContain("!configuredAdminId || actor.id !== configuredAdminId");
+  expect(handler).toContain("UPDATE canonical_product_identities SET verification_status=?");
+  expect(handler).toContain("AND verification_status=?");
+  expect(handler).toContain("canonical_product_identity_events");
+  expect(handler).not.toContain("adminUserId: z.string()");
+});
