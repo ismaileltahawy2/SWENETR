@@ -284,3 +284,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Added `docs/HTTP-SESSION-SECURITY-GATE.md` at commit `70ce8f9728a70b19a27525bf5a3970c465a327ef`, defining nine required local-only HTTP/session, ownership, replay, checkout-race, and cancellation-vs-fulfillment scenarios plus database-state acceptance criteria.
 - Workflow caveat: `.github/workflows/verify.yml` has `paths-ignore: docs/**`, so documentation-only commits do not trigger the push workflow. No CI result is claimed for the documentation commit. The latest observed successful run, [39473406165](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39473406165), validates earlier code commit `72a87744d36bb25544fb23abb60c8574ed981c43`, not the documentation-only commit.
 - Status: **RELEASE GATE OPEN**. Actual HTTP-boundary tests are not yet implemented or validated. PR #15 remains draft and unmerged; no production D1, deployment, payout, reserve release, or `main` change was performed.
+
+## Security source-contract checks and latest CI — 2026-10-20 18:37 UTC
+
+- Added three source-contract assertions in `tests/commerce-security.test.ts` for session token/expiry and hardened cookie/logout behavior, owner-scoped merchant product deletion, and merchant-only order mutation.
+- Latest observed CI run [39475616673](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39475616673) passed on head `4b94d43f39952307594e21f32fc0088ea32f26b6`, including UI/adaptation checks, typecheck, automated tests, isolated local D1 migration/runtime checks, Cloudflare Worker build, and production bundle build.
+- These new auth-related tests are **static source-contract assertions**, not real HTTP/session integration tests. The HTTP/session security release gate remains **OPEN** until requests traverse the actual TanStack Start server-function transport and assert both responses and local D1 state.
+- Outstanding coverage includes authenticated HTTP role/ownership checks, session invalidation/replay, concurrent limited-stock checkout, and clean migration-0005 upgrade/idempotency coverage. Do not mark Issue #14 complete until relevant handler-level integration tests pass.
+- PR #15 remains draft/open/unmerged. No production database, deployment, payout, reserve release, or main-branch change was performed.
