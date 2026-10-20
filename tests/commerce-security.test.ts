@@ -11,7 +11,7 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(fulfillment).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(cancellation).toContain("WHERE changes()=1");
   expect(cancellation).toContain("status IN ('pending','accepted')");
-  expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+  expect(cancellation).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
 test("login and registration use bounded attempt windows", () => {
