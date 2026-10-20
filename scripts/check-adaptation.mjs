@@ -28,6 +28,14 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
+const publicMerchantQuery = commerceApi.match(/export const listPublicMerchants[\\s\\S]*?\\n\\});/)?.[0] ?? "";
+const publicProductQuery = commerceApi.match(/export const listProducts[\\s\\S]*?\\n\\});/)?.[0] ?? "";
+if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuery)) {
+  failures.push("Public merchant listing must not expose internal user IDs");
+}
+if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
+  failures.push("Public product listing must not expose internal owner IDs");
+}
 if (!commerceApi.includes('digestKey("order:" + ip)')) {
   failures.push("src/lib/api/commerce.functions.ts is missing: public order rate limiting");
 }
