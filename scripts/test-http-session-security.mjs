@@ -248,7 +248,8 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   const raceProductId = "http-product-terminal-race";
   const raceOrderId = "http-order-terminal-race";
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
-    "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + raceProductId + "','http-merchant-a','Terminal race fixture','','Test',1000,'EGP',4,'active'); " +
+    "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + raceProductId + "','http-merchant-a','Terminal race fixture','','Test',1000,'EGP',4,'active')"]);
+  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
     "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + raceOrderId + "','" + raceProductId + "','http-merchant-a','Race Buyer','01000000000','Isolated race test address',1,1000,1000,'EGP','accepted','not_applicable')"]);
   const terminalRequests = await Promise.all(["fulfilled", "cancelled"].map(async (status) => {
     const payload = await toJSONAsync({ data: { orderId: raceOrderId, status } });
