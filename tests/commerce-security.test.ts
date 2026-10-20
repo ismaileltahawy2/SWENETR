@@ -116,6 +116,22 @@ test("login bounds email input and performs PBKDF2 work for unknown emails", () 
 });
 
 
+test("public checkout validates referral codes against active registry entries", () => {
+  const body = section("placeOrder", "getMerchantDashboard");
+  expect(body).toContain("SELECT code,user_id FROM referral_codes WHERE code=? AND status='active'");
+  expect(body).toContain("if (!referral) return { ok: false as const, message: \"كود الإحالة غير صحيح أو غير مفعّل.\" }");
+  expect(body).toContain("if (referral.user_id === product.owner_id)");
+  expect(body).toContain("validReferralCode ? \"pending\" : \"not_applicable\"");
+  expect(body).not.toContain("data.referralCode ? \"pending\" : \"not_applicable\"");
+});
+
+test("registration creates an account referral code and session atomically", () => {
+  const body = section("registerAccount", "loginAccount");
+  expect(body).toContain('const referralCode = "SW-" + id.replace(/-/g, "").slice(0, 12).toUpperCase()');
+  expect(body).toContain('INSERT INTO referral_codes (code,user_id) VALUES (?,?)');
+  expect(body).toContain('referral_code: row.referral_code');
+});
+
 test("public checkout rejects active products without a merchant owner", () => {
   const body = section("placeOrder", "getMerchantDashboard");
   expect(body).toContain('product.status !== "active" || !product.owner_id');
