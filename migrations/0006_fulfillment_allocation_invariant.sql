@@ -36,6 +36,7 @@ WHEN NOT EXISTS (
   FROM orders o
   JOIN canonical_product_identities ci ON ci.id = o.canonical_product_id
   JOIN products p ON p.id = NEW.matched_product_id
+  JOIN users u ON u.id = p.owner_id AND u.role = 'merchant'
   JOIN merchant_association_memberships m ON m.merchant_id = p.owner_id
   WHERE o.id = NEW.order_id
     AND o.status = 'fulfilled'
