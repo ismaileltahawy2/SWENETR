@@ -96,10 +96,10 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
   const candidateHash = await passwordHash(data.password, saltForCheck);
   if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
-  await db.batch([
-    db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey),
-    db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey),
-  ]);
+  // Clear the account-specific counter after success, but retain the IP-wide
+  // counter until its 15-minute window expires. Otherwise a successful login
+  // could reset the shared IP budget and weaken protection against email cycling.
+  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
   const token = uuid();
   await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
   setSessionCookie(token, 60 * 60 * 24 * 30);
