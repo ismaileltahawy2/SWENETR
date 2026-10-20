@@ -337,3 +337,17 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Confirmed all steps passed: UI contract, adaptation contract, TypeScript typecheck, automated tests, isolated local D1 migrations, Cloudflare Worker bundle build, built-Worker HTTP-entry smoke test against disposable local D1, and existing production bundle build.
 - The Worker HTTP smoke test now passes using the corrected built entry `dist/server/index.js`. This verifies only that the built Worker serves `GET /` with expected HTML locally; it does **not** verify TanStack server-function POST transport, authenticated sessions, role/ownership enforcement, checkout races, or production login.
 - Next gate remains open: derive the actual TanStack Start server-function transport from generated build output and add local-only HTTP request/response plus persisted-D1-state tests. Continue to keep PR #15 draft/open/unmerged and do not touch production D1, deploy, release rewards, or pay out.
+
+
+
+## Generated server-function transport confirmed — 2026-10-20 19:45 UTC
+
+- Verification run [39486026225](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39486026225) completed with **success** on exact commit `7743ac71e539c3972e914c3daddf1dfa77e05e7e`.
+- The generated-bundle inspector now extracts these actual `createServerRpc` IDs from `dist/server/index.js`:
+  - `loginAccount`: `6230e0f03e2a4d6e2dd7e65595648e2cf664944ed17a92ba153a30074e130348`
+  - `logoutAccount`: `28acfbaea77e69acb969f4dbaf3ede2129c8b84a84b4dc7a518211401f7d4b1d4`
+  - `updateOrderStatus`: `59c1ec2dc44bc1ee6575011430670d766b2fa952a398b020d5a0bdc2e3036819`
+- The same generated bundle confirms JSON POST payload parsing and the server-function transport's `x-tsr-serverFn` marker. The isolated D1 invariants reported success for batch rollback, first-fulfillment allocation, stale association eligibility rejection, cancellation/fulfillment stock conservation, and concurrent checkout stock conservation.
+- Built Worker `GET /` smoke test and existing production bundle build also passed in this run.
+- **Release gate remains OPEN.** No real HTTP invocation of the three server functions has yet been asserted with persisted state across auth/ownership/replay cases. Next implement an isolated harness against the actual TanStack Start Worker transport; derive request URL/headers/body from generated client/server output, not assumptions.
+- PR #15 remains draft/open/unmerged. No production database, deployment, payout, reserve release, or `main` change was performed.
