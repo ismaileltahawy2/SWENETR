@@ -256,16 +256,25 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + raceOrderId + "','" + raceProductId + "','http-merchant-a','Race Buyer','01000000000','Isolated race test address',1,1000,1000,'EGP','accepted','not_applicable')"]);
   const terminalRequests = await Promise.all(["fulfilled", "cancelled"].map(async (status) => {
     const payload = await toJSONAsync({ data: { orderId: raceOrderId, status } });
-    const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
-      method: "POST",
-      headers: {
-        "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
-        "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
-        "cookie": "swenetr_session=http-session-race-merchant-a"
-      },
-      body: JSON.stringify(payload)
-    });
-    const body = await response.text();
+    let response;
+    let body;
+    try {
+      response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
+          "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
+          "cookie": "swenetr_session=http-session-race-merchant-a"
+        },
+        body: JSON.stringify(payload)
+      });
+      body = await response.text();
+    } catch (error) {
+      let diagnostics = "";
+      try { diagnostics = readFileSync(workerLog, "utf8").slice(-12000); } catch {}
+      throw new Error("HTTP-RACE-09 transport failure for " + status + ": " + String(error) +
+        (diagnostics ? "\\n--- local Worker log tail ---\\n" + diagnostics : "\\nLocal Worker log was empty or unavailable."));
+    }
     if (response.status >= 500) throw new Error("HTTP-RACE-09 " + status + " returned HTTP " + response.status + ": " + body.slice(0, 500));
     let graph;
     try { graph = JSON.parse(body); } catch { throw new Error("HTTP-RACE-09 invalid response for " + status + ": " + body.slice(0, 500)); }
