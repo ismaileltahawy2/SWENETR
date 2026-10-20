@@ -142,3 +142,15 @@ describe("landing and workspace route contracts", () => {
     expect(loginPage).toContain('window.localStorage.getItem("swenetr-language")');
     expect(loginPage).toContain("Every opportunity");
   });
+
+
+test("customer and supplier accounts can view and copy their verified referral code", () => {
+  const accountPage = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
+  const loginPage = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
+  expect(accountPage).toContain('getAccount, logoutAccount');
+  expect(accountPage).toContain('user?.referral_code');
+  expect(accountPage).toContain('navigator.clipboard.writeText(user.referral_code)');
+  expect(accountPage).toContain('window.location.replace("/dashboard")');
+  expect(loginPage).toContain('result.user.role === "merchant" ? "/dashboard" : "/account"');
+  expect(loginPage).toContain('r.user.role === "merchant" ? "/dashboard" : "/account"');
+});
