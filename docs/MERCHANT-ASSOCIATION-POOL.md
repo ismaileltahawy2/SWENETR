@@ -33,9 +33,11 @@ The commission remains 1% of the eligible gross sale value, consistent with the 
 - Allocate the commission to the 50/40/10 buckets using a deterministic integer-minor-unit algorithm (largest-remainder or equivalent), with a strict conservation invariant: project + referral/reserve + association pool = commission total.
 - Create a unique, immutable commission allocation record per qualifying order, with currency, basis, rule version, component amounts, status, timestamps and references. Prevent duplicate processing using a unique order/idempotency key.
 - Create one association reward record per qualifying merchant per order/product identity. Store the matching evidence and the eligibility snapshot needed for audit.
-- Divide the association pool equally in minor units. Any indivisible remainder must follow a documented deterministic fairness rule and remain fully accounted for; do not silently discard or transfer it. A merchant must never receive duplicate shares for duplicate listings.
-- If no valid referral is attributed, keep the 40% referral bucket unallocated/reserved pending an approved policy; do not silently transfer it to the project or association.
-- If no eligible matching merchants exist, keep the 10% association bucket in a visible, reconciled reserve/undistributed state; do not silently reassign it.
+- Divide the association pool equally in minor units. Any indivisible remainder is recorded directly in budget surplus and remains fully accounted for; never silently discard it. A merchant must never receive duplicate shares for duplicate listings.
+- **Owner-approved rule (2026-10-20 23:27 UTC):** any amount confirmed not to be owed to any transaction/project party, however small, flows directly to SWENETR budget surplus. It is not retained in a separate unclaimed reserve.
+- If no verified referral recipient is entitled under the active referral policy, route that referral share directly to the budget-surplus ledger with a source/reason record; never silently assign it to the project or Association.
+- If the canonical product identity is verified and no eligible matching merchants exist, route the entire undistributed Association pool directly to budget surplus. Any indivisible minor-unit remainder also flows directly to surplus.
+- If entitlement remains unresolved (for example, the product identity is still unverified), keep the amount held for review; uncertainty alone does not prove that nobody is entitled. When review establishes that no party is owed the amount, move it to surplus through an auditable accounting entry.
 - Commission and reward states must be explicit (e.g. pending, eligible, held_for_review, cancelled/reversed, payable, paid) and separate from order state. Only the verified fulfillment/settlement policy may move them toward payable.
 - Cancellation, refund, return, chargeback or a reversed/invalid fulfillment must reverse or hold the relevant allocations exactly once. Every transition needs an append-only audit event. Never pay solely because a client reports an order as fulfilled.
 
@@ -65,8 +67,8 @@ Before any real payouts or public claim of financial benefit:
 
 1. 1,000 EGP qualifying sale → 10 EGP commission, 5 EGP project, 4 EGP referral, 1 EGP association pool.
 2. Twenty distinct eligible matching merchants → 5 piastres each; shares sum to exactly 1 EGP.
-3. Zero matching merchants → 1 EGP remains visible as undistributed reserve.
-4. No valid referral → referral 4 EGP is reserved and not silently reallocated.
+3. Verified identity with zero matching merchants → 1 EGP goes directly to budget surplus.
+4. No verified/entitled referral recipient → referral 4 EGP goes directly to budget surplus; unresolved attribution is held only until entitlement is decided.
 5. Seller is excluded; a merchant with two matching listings counts once; different color/storage/condition/model/version does not match.
 6. Same canonical product identity with unvalidated/ambiguous attributes is held for review, not auto-rewarded.
 7. Duplicate fulfillment events/retries cannot create duplicate commission or rewards (idempotency).
