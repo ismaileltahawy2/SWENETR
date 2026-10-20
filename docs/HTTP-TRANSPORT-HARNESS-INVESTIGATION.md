@@ -31,3 +31,12 @@ A test that guesses TanStack Start's generated server-function URL or payload fo
 - Keep PR #15 draft and unmerged until the HTTP/session gate and remaining commerce acceptance checks pass.
 - Do not use `wrangler.cloudflare.jsonc` or any preview/production binding for tests; use only the test config and explicit local execution.
 - No production migration, deployment, payout, reserve release, secrets/DNS changes, or `main` changes are authorized by this investigation.
+
+
+## Generated transport inspection checkpoint — 2026-10-20 19:04 UTC
+
+- Added `scripts/inspect-server-function-transport.mjs` to inspect the actual Cloudflare build output under `dist/server`. The first draft had over-escaped regular expressions; corrected them in commit `2a68bb66206ed475eea1ade6bdfed9a8ad3c5b57`.
+- CI run [39480155654](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39480155654) passed on that commit. Its logs confirm the built server entry is `dist/server/index.js`, the server-function route prefix is `/_serverFn/`, and the generated handler reads the `x-tsr-serverFn` header. The same run passed local D1 rollback/concurrency checks, the Worker HTTP-entry smoke test, and the production bundle build.
+- This is discovery evidence, **not yet a complete request contract**: the inspector has not extracted the per-function IDs and payload serialization shape needed to safely invoke `loginAccount` or `updateOrderStatus`. Do not treat transport inspection as HTTP/session authorization coverage.
+- Next step: extend the diagnostic to extract the generated manifest entries for the known exports (`loginAccount`, `logoutAccount`, `updateOrderStatus`) and their function IDs, then build the isolated HTTP test harness only from the verified manifest and serialization code. Keep the test bound to local disposable D1 and fail closed if it detects remote configuration.
+- Release gate remains **OPEN**; PR #15 remains draft/unmerged. No production data, migration, deployment, payout, or reserve release was touched.
