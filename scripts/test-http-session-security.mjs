@@ -107,6 +107,21 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000000000','Test address',1,1000,1000,'EGP','pending','not_applicable');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
 VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000000000','Test address',1,1000,1000,'EGP','pending','not_applicable');
+-- Seed terminal-transition fixtures before starting Wrangler; avoid D1 CLI writes while the Worker is serving requests.
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('http-session-race-merchant-a','http-merchant-a',datetime('now','+1 day'));
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-fulfill-alone','http-merchant-a','Isolated fulfillment fixture','','Test',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-cancel-alone','http-merchant-a','Isolated cancellation fixture','','Test',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-terminal-race','http-merchant-a','Terminal race fixture','','Test',1000,'EGP',4,'active');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
+VALUES ('http-order-fulfill-alone','http-product-fulfill-alone','http-merchant-a','Control Buyer','01000000000','Isolated control address',1,1000,1000,'EGP','accepted','not_applicable');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
+VALUES ('http-order-cancel-alone','http-product-cancel-alone','http-merchant-a','Control Buyer','01000000000','Isolated control address',1,1000,1000,'EGP','accepted','not_applicable');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
+VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a','Race Buyer','01000000000','Isolated race test address',1,1000,1000,'EGP','accepted','not_applicable');
 `);
 
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", sqlFile]);
@@ -244,21 +259,11 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   console.log("HTTP-CHECKOUT-08 passed: concurrent checkout reserved only available stock and created exactly one order/event.");
 
 
-  // Use a fresh, dedicated merchant session because HTTP-SESSION-07 intentionally revoked the original cookie.
-  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "INSERT INTO sessions (id,user_id,expires_at) VALUES ('http-session-race-merchant-a','http-merchant-a',datetime('now','+1 day'))"]);
+  // Dedicated terminal-transition session was seeded before Wrangler started, avoiding live D1 CLI writes.
 
   // First isolate each terminal transition over HTTP on independent accepted orders.
   // These controls distinguish a handler/fixture failure from a failure that only appears under concurrency.
-  const isolatedFixtures = [
-    { product: "http-product-fulfill-alone", order: "http-order-fulfill-alone" },
-    { product: "http-product-cancel-alone", order: "http-order-cancel-alone" },
-  ];
-  for (const fixture of isolatedFixtures) {
-    run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
-      "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + fixture.product + "','http-merchant-a','Isolated terminal control','','Test',1000,'EGP',4,'active')"]);
-    run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + fixture.order + "','" + fixture.product + "','http-merchant-a','Control Buyer','01000000000','Isolated control address',1,1000,1000,'EGP','accepted','not_applicable')"]);
-  }
+  // Fixtures are pre-seeded before Wrangler starts; no D1 CLI writes occur while it serves HTTP requests.
   async function postTerminalStatus(orderId, status) {
     // Probe the same listener immediately before each terminal mutation. This separates
     // a dead/unreachable local HTTP listener from a POST-specific transport failure.
@@ -322,10 +327,6 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   // Race merchant cancellation against fulfillment on a separate accepted order, over the real HTTP boundary.
   const raceProductId = "http-product-terminal-race";
   const raceOrderId = "http-order-terminal-race";
-  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
-    "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + raceProductId + "','http-merchant-a','Terminal race fixture','','Test',1000,'EGP',4,'active')"]);
-  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
-    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + raceOrderId + "','" + raceProductId + "','http-merchant-a','Race Buyer','01000000000','Isolated race test address',1,1000,1000,'EGP','accepted','not_applicable')"]);
   const terminalSettled = await Promise.allSettled(["fulfilled", "cancelled"].map(async (status) => {
     const payload = await toJSONAsync({ data: { orderId: raceOrderId, status } });
     let response;
