@@ -24,6 +24,8 @@ type AppEnv = {
   CONTAINER?: DurableObjectNamespace;
   HF_ENV?: string;
   APP_SLUG?: string;
+  // Configure as a protected Worker secret/variable; never accept admin identity from client input.
+  SWENETR_ADMIN_USER_ID?: string;
 };
 
 export function bindings(): AppEnv {
