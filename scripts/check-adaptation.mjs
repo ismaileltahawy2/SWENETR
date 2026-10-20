@@ -44,6 +44,17 @@ if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuer
 if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
+const registerStart = commerceApi.indexOf("export const registerAccount");
+const loginStart = commerceApi.indexOf("export const loginAccount");
+const registerHandler = registerStart >= 0 && loginStart > registerStart
+  ? commerceApi.slice(registerStart, loginStart)
+  : "";
+if (!registerHandler.includes("await db.batch([") ||
+    !registerHandler.includes('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)') ||
+    !registerHandler.includes('INSERT INTO sessions (id,user_id,expires_at)')) {
+  failures.push("Account creation and initial session must be persisted atomically");
+}
+
 if (!commerceApi.includes('digestKey("order:" + ip)')) {
   failures.push("src/lib/api/commerce.functions.ts is missing: public order rate limiting");
 }
