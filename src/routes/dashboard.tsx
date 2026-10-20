@@ -9,6 +9,38 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
+const CATEGORY_LABELS_EN: Record<string, string> = {
+  "ملابس وأزياء": "Clothing & Fashion",
+  "إلكترونيات": "Electronics",
+  "أجهزة كهربائية ومنزلية": "Home Appliances",
+  "أثاث وديكور": "Furniture & Decor",
+  "المنزل والمطبخ": "Home & Kitchen",
+  "صحة وجمال وعناية شخصية": "Health, Beauty & Personal Care",
+  "الأطفال والألعاب": "Kids & Toys",
+  "رياضة ولياقة": "Sports & Fitness",
+  "سيارات ومركبات": "Cars & Vehicles",
+  "معدات صناعية وتجارية": "Industrial & Commercial Equipment",
+  "مواد بناء وتشطيب": "Building & Finishing Materials",
+  "زراعة وحدائق": "Agriculture & Gardening",
+  "أغذية ومشروبات": "Food & Beverages",
+  "مكتبات ومدارس ومكاتب": "Books, School & Office Supplies",
+  "مجوهرات وساعات": "Jewelry & Watches",
+  "حيوانات أليفة": "Pet Supplies",
+  "مستلزمات أعمال وتغليف": "Business & Packaging Supplies",
+  "طاقة وكهرباء": "Energy & Electrical",
+  "خدمات ومنتجات رقمية": "Digital Products & Services",
+  "مستلزمات سفر ومناسبات": "Travel & Events",
+  "فنون وترفيه وهوايات": "Arts, Entertainment & Hobbies",
+  "تحف ومقتنيات ومجموعات": "Antiques & Collectibles",
+  "أدوات وعدد وخردوات": "Tools & Hardware",
+  "هدايا وبطاقات وباقات": "Gifts, Cards & Bundles",
+  "مستلزمات دينية واحتفالية": "Religious & Celebration Supplies",
+  "أخرى / صنف جديد": "Other / New Category",
+};
+function categoryLabel(value: string, language: string) {
+  if (language !== "en") return value;
+  return value.split(" / ").map((part) => CATEGORY_LABELS_EN[part] || part).join(" / ");
+}
 function money(minor: number, currency = "EGP", locale = "ar-EG") {
   return new Intl.NumberFormat(locale, {
     style: "currency",
@@ -312,13 +344,13 @@ function DashboardPage() {
                       <label>
                         {t("الصنف الرئيسي", "Main category")}
                         <select value={categoryMain} onChange={(event) => { setCategoryMain(event.target.value); setCategorySub(PRODUCT_CATEGORIES.find((item) => item.name === event.target.value)?.subs[0] || "منتج غير مصنف"); }} disabled={customCategory}>
-                          {PRODUCT_CATEGORIES.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+                          {PRODUCT_CATEGORIES.map((item) => <option key={item.name} value={item.name}>{categoryLabel(item.name, language)}</option>)}
                         </select>
                       </label>
                       <label>
                         {t("الصنف الفرعي", "Subcategory")}
                         <select value={categorySub} onChange={(event) => setCategorySub(event.target.value)} disabled={customCategory}>
-                          {(PRODUCT_CATEGORIES.find((item) => item.name === categoryMain)?.subs || []).map((sub) => <option key={sub} value={sub}>{sub}</option>)}
+                          {(PRODUCT_CATEGORIES.find((item) => item.name === categoryMain)?.subs || []).map((sub) => <option key={sub} value={sub}>{categoryLabel(sub, language)}</option>)}
                         </select>
                       </label>
                       <label>
@@ -369,7 +401,7 @@ function DashboardPage() {
                         <div>
                           <strong>{p.title}</strong>
                           <small>
-                            {p.category} · {t("مخزون", "Stock")}: {p.stock}
+                            {categoryLabel(p.category, language)} · {t("مخزون", "Stock")}: {p.stock}
                           </small>
                         </div>
                         <div className="sw-inventory-actions"><b>{money(p.price_minor, p.currency, language === "ar" ? "ar-EG" : "en-EG")}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>{t("حذف المنتج", "Delete product")}</button></div>
