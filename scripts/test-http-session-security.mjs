@@ -278,7 +278,7 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   const cancelWon = raceState.includes("5|cancelled|1|0");
   const fulfillWon = raceState.includes("4|fulfilled|1|1");
   if (raceWinners !== 1 || (!cancelWon && !fulfillWon)) {
-    throw new Error("HTTP-RACE-09 invariant failed: exactly one terminal transition must win; cancellation restores stock once without allocation, fulfillment keeps reserved stock with one allocation. Results=" + JSON.stringify(terminalRequests) + "; D1=" + raceState + "; responses=" + JSON.stringify(terminalRequests.map((item) => ({status:item.status,ok:item.ok,body:item.body})));
+    throw new Error("HTTP-RACE-09 invariant failed: exactly one terminal transition must win; cancellation restores stock once without allocation, fulfillment keeps reserved stock with one allocation. Results=" + JSON.stringify(terminalRequests) + "; D1=" + raceState + "; responses=" + JSON.stringify(terminalRequests.map((item) => ({status:item.status,ok:item.ok,body:item.body}))));
   }
   console.log("HTTP-RACE-09 passed: cancellation/fulfillment race produced one consistent terminal outcome: " + (cancelWon ? "cancelled with one stock restoration and no allocation." : "fulfilled with reserved stock and one commission allocation."));
 
