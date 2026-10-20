@@ -141,3 +141,12 @@ if (failures.length > 0) {
 }
 
 console.log("SWENETR commerce-route adaptation check passed.");
+
+const createProductStart = commerceApi.indexOf("export const createProduct");
+const createProductEnd = commerceApi.indexOf("export const deleteMerchantProduct", createProductStart + 1);
+const createProductHandler = createProductStart >= 0
+  ? commerceApi.slice(createProductStart, createProductEnd > createProductStart ? createProductEnd : undefined)
+  : "";
+if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
+  failures.push("Product prices must remain at least one minor currency unit after conversion to stored cents");
+}
