@@ -1,3 +1,5 @@
+import { fulfillAcceptedOrder } from "../../src/lib/commerce/fulfillment";
+
 type TestEnv = { DB: D1Database };
 type BindValue = string | number | null;
 
@@ -60,14 +62,12 @@ export default {
       await createMerchant(db, "d1-safe-merchant");
       await createProduct(db, "d1-safe-product", "d1-safe-merchant");
       await createOrder(db, "d1-safe-order", "d1-safe-product", "d1-safe-merchant");
-      const safeResults = await db.batch([
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,'EGP',10000,100,50,40,10,NULL,'pending')")
-          .bind("d1-safe-allocation", "d1-safe-order", "commission:d1-safe-order"),
-        db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").bind("d1-safe-order"),
-      ]);
-      assert(safeResults[0]?.meta?.changes === 1 && safeResults[1]?.meta?.changes === 1, "safe allocation-first fulfillment should affect one row per statement");
+      const safeResult = await fulfillAcceptedOrder(db, "d1-safe-merchant", "d1-safe-order");
+      assert(safeResult.ok, "actual fulfillment service should succeed on an accepted order");
       const safeOrder = await first<{status:string}>(db, "SELECT status FROM orders WHERE id=?", ["d1-safe-order"]);
+      const safeAllocationCount = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?", ["d1-safe-order"]);
       assert(safeOrder?.status === "fulfilled", "allocation-first fulfillment should complete the order");
+      assert(safeAllocationCount?.count === 1, "actual fulfillment service should write exactly one allocation");
 
       // Stale Association eligibility must be rejected at the exact reward-write boundary.
       await createMerchant(db, "d1-eligibility-seller");
@@ -77,18 +77,27 @@ export default {
       await createProduct(db, "d1-eligibility-seller-product", "d1-eligibility-seller", "d1-eligibility-identity");
       await createProduct(db, "d1-eligibility-candidate-product", "d1-eligibility-candidate", "d1-eligibility-identity");
       await createOrder(db, "d1-eligibility-order", "d1-eligibility-seller-product", "d1-eligibility-seller", "d1-eligibility-identity");
-      await createAllocation(db, "d1-eligibility-allocation", "d1-eligibility-order");
-      await run(db, "UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'", ["d1-eligibility-order"]);
-      await run(db, "UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id=?", ["d1-eligibility-candidate"]);
+      const racingDb = {
+        prepare: (sql: string) => db.prepare(sql),
+        batch: async (statements: D1PreparedStatement[]) => {
+          // Inject the eligibility change after the real service's candidate read and immediately before its D1 batch.
+          await run(db, "UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id=?", ["d1-eligibility-candidate"]);
+          return db.batch(statements);
+        },
+      } as unknown as D1Database;
       let staleRewardRejected = false;
       try {
-        await run(db, "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
-          ["d1-stale-reward", "d1-eligibility-allocation", "d1-eligibility-order", "d1-eligibility-candidate", "d1-eligibility-candidate-product", 10, "EGP", "{\"canonicalProductId\":\"d1-eligibility-identity\"}"]);
+        await fulfillAcceptedOrder(racingDb, "d1-eligibility-seller", "d1-eligibility-order");
       } catch {
         staleRewardRejected = true;
       }
+      const staleOrder = await first<{status:string}>(db, "SELECT status FROM orders WHERE id=?", ["d1-eligibility-order"]);
+      const staleAllocations = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?", ["d1-eligibility-order"]);
       const staleRewards = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id=?", ["d1-eligibility-order"]);
-      assert(staleRewardRejected && staleRewards?.count === 0, "stale Association candidate must not receive a reward");
+      const staleReserves = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)", ["d1-eligibility-order"]);
+      assert(staleRewardRejected, "stale Association eligibility should abort the actual fulfillment service batch");
+      assert(staleOrder?.status === "accepted", "stale eligibility failure must not leave the order fulfilled");
+      assert(staleAllocations?.count === 0 && staleRewards?.count === 0 && staleReserves?.count === 0, "stale eligibility failure must roll back allocation, rewards, and reserves");
 
       return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true });
     } catch (error) {
