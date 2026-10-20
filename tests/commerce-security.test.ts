@@ -2,11 +2,12 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+const fulfillment = readFileSync(new URL("../src/lib/commerce/fulfillment.ts", import.meta.url), "utf8");
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'");
-  expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
+  expect(fulfillment).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'");
+  expect(fulfillment).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
@@ -50,15 +51,17 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(api).toContain('import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation"');
-  expect(handler).toContain("calculateCommissionAllocation(order.total_minor)");
-  expect(handler).toContain("INSERT INTO commission_allocations");
-  expect(handler).toContain('"commission:"+order.id');
-  expect(handler).toContain("VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')");
-  expect(handler.indexOf("INSERT INTO commission_allocations")).toBeLessThan(handler.indexOf("UPDATE orders SET status='fulfilled'"));
-  expect(handler).toContain("no_verified_referral");
-  expect(handler).toContain("held_for_review");
-  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
+  expect(api).toContain('import { fulfillAcceptedOrder } from "../commerce/fulfillment"');
+  expect(handler).toContain("fulfillAcceptedOrder(db, user.id, data.orderId)");
+  expect(fulfillment).toContain('import { calculateCommissionAllocation, distributeAssociationPool } from "./commission-allocation"');
+  expect(fulfillment).toContain("calculateCommissionAllocation(order.total_minor)");
+  expect(fulfillment).toContain("INSERT INTO commission_allocations");
+  expect(fulfillment).toContain('"commission:" + order.id');
+  expect(fulfillment).toContain("VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')");
+  expect(fulfillment.indexOf("INSERT INTO commission_allocations")).toBeLessThan(fulfillment.indexOf("UPDATE orders SET status='fulfilled'"));
+  expect(fulfillment).toContain("no_verified_referral");
+  expect(fulfillment).toContain("held_for_review");
+  expect(fulfillment).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
 
 test("canonical identity review is fail-closed and server-authorized", () => {
@@ -74,9 +77,6 @@ test("canonical identity review is fail-closed and server-authorized", () => {
 });
 
 test("a supplied referral string is not treated as verified referral attribution", () => {
-  const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const submitPublicMessage", start + 1);
-  const handler = api.slice(start, end);
-  expect(handler).toContain("no_verified_referral");
-  expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
+  expect(fulfillment).toContain("no_verified_referral");
+  expect(fulfillment).not.toContain("referral_code IS NOT NULL THEN 'eligible'");
 });
