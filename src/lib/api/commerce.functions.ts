@@ -190,7 +190,16 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      return await fulfillAcceptedOrder(db, user.id, data.orderId);
+      try {
+        return await fulfillAcceptedOrder(db, user.id, data.orderId);
+      } catch (error) {
+        // Diagnostic boundary: retain the original failure semantics while making
+        // Worker-side exceptions visible in disposable HTTP integration logs.
+        console.error("[SWENETR fulfillment handler exception]", error instanceof Error
+          ? { name: error.name, message: error.message, stack: error.stack }
+          : String(error));
+        throw error;
+      }
     }
     const results = await db.batch([
       db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
