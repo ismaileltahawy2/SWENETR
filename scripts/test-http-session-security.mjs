@@ -47,6 +47,10 @@ function findRpcId(functionName) {
   }
   throw new Error("Could not derive the built server-function ID for " + functionName);
 }
+function querySessionCount(sessionId) {
+  if (!/^http-session-[a-z0-9-]+$/.test(sessionId)) throw new Error("Refusing unexpected session fixture identifier.");
+  return run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "SELECT COUNT(*) AS sessions FROM sessions WHERE id='" + sessionId + "'"]);
+}
 function queryState(orderId = "http-order-1", productId = "http-product-1") {
   if (!/^http-[a-z0-9-]+$/.test(orderId) || !/^http-[a-z0-9-]+$/.test(productId)) {
     throw new Error("Refusing unexpected test fixture identifiers.");
@@ -169,7 +173,35 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     console.log(attempt.label + " passed: " + (attempt.expectedSuccess ? "owner mutation accepted exactly once." : "mutation denied and persisted state unchanged."));
   }
   console.log("HTTP-AUTH-01 through HTTP-AUTH-06 passed: unauthorized/expired/replayed attempts preserved state; owner acceptance created exactly one event without changing stock or creating commission allocations.");
-  console.log("Scope limitation: login/logout lifecycle, checkout race, and cancellation/fulfillment race remain open.");
+
+  // Exercise logout through the actual HTTP server-function transport, then prove the same cookie is unusable.
+  const logoutId = findRpcId("logoutAccount");
+  const logoutPayload = await toJSONAsync({ data: {} });
+  const logoutResponse = await fetch("http://127.0.0.1:8802/_serverFn/" + logoutId, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json", "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/", "cookie": "swenetr_session=http-session-merchant-a" },
+    body: JSON.stringify(logoutPayload),
+  });
+  const logoutText = await logoutResponse.text();
+  if (logoutResponse.status >= 500) throw new Error("HTTP-SESSION-07 logout failed with HTTP " + logoutResponse.status + ": " + logoutText.slice(0, 500));
+  if (!querySessionCount("http-session-merchant-a").includes("0")) throw new Error("HTTP-SESSION-07 logout did not remove the persisted session.");
+  const replayPayload = await toJSONAsync({ data: { orderId: "http-order-1", status: "fulfilled" } });
+  const replayResponse = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json", "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/", "cookie": "swenetr_session=http-session-merchant-a" },
+    body: JSON.stringify(replayPayload),
+  });
+  const replayText = await replayResponse.text();
+  let replayWire;
+  try { replayWire = JSON.parse(replayText); } catch { throw new Error("HTTP-SESSION-07 could not parse post-logout replay response: " + replayText.slice(0, 500)); }
+  const replayKeys = replayWire?.p?.v?.[0]?.p?.k;
+  const replayValues = replayWire?.p?.v?.[0]?.p?.v;
+  const replayOkIndex = Array.isArray(replayKeys) ? replayKeys.indexOf("ok") : -1;
+  const replayOk = replayOkIndex >= 0 && Array.isArray(replayValues) ? replayValues[replayOkIndex] : undefined;
+  if (replayResponse.status >= 500 || replayOk?.t !== 2 || replayOk?.s !== 3) throw new Error("HTTP-SESSION-07 stale cookie was not rejected after logout: " + replayText.slice(0, 500));
+  if (!queryState("http-order-1", "http-product-1").includes("5|accepted|1|0")) throw new Error("HTTP-SESSION-07 stale cookie changed order/stock/event/allocation state.");
+  console.log("HTTP-SESSION-07 passed: logout removed the session and replaying the old cookie was denied without changing commerce state.");
+  console.log("Scope limitation: checkout concurrency and cancellation/fulfillment race remain open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
