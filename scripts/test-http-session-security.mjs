@@ -247,6 +247,53 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   // Use a fresh, dedicated merchant session because HTTP-SESSION-07 intentionally revoked the original cookie.
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "INSERT INTO sessions (id,user_id,expires_at) VALUES ('http-session-race-merchant-a','http-merchant-a',datetime('now','+1 day'))"]);
 
+  // First isolate each terminal transition over HTTP on independent accepted orders.
+  // These controls distinguish a handler/fixture failure from a failure that only appears under concurrency.
+  const isolatedFixtures = [
+    { product: "http-product-fulfill-alone", order: "http-order-fulfill-alone" },
+    { product: "http-product-cancel-alone", order: "http-order-cancel-alone" },
+  ];
+  for (const fixture of isolatedFixtures) {
+    run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+      "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + fixture.product + "','http-merchant-a','Isolated terminal control','','Test',1000,'EGP',4,'active')"]);
+    run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + fixture.order + "','" + fixture.product + "','http-merchant-a','Control Buyer','01000000000','Isolated control address',1,1000,1000,'EGP','accepted','not_applicable')"]);
+  }
+  async function postTerminalStatus(orderId, status) {
+    const payload = await toJSONAsync({ data: { orderId, status } });
+    const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
+        "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
+        "cookie": "swenetr_session=http-session-race-merchant-a"
+      },
+      body: JSON.stringify(payload)
+    });
+    const body = await response.text();
+    if (response.status >= 500) throw new Error("HTTP-TERMINAL-CONTROL " + status + " returned HTTP " + response.status + ": " + body.slice(0, 700));
+    let graph;
+    try { graph = JSON.parse(body); } catch { throw new Error("HTTP-TERMINAL-CONTROL invalid " + status + " response: " + body.slice(0, 700)); }
+    const keys = graph?.p?.v?.[0]?.p?.k;
+    const values = graph?.p?.v?.[0]?.p?.v;
+    const okIndex = Array.isArray(keys) ? keys.indexOf("ok") : -1;
+    const value = okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
+    if (value?.t !== 2 || ![2, 3].includes(value?.s)) throw new Error("HTTP-TERMINAL-CONTROL unexpected " + status + " response: " + body.slice(0, 700));
+    return { status: response.status, ok: value.s === 2, body: body.slice(0, 300) };
+  }
+  const isolatedFulfill = await postTerminalStatus("http-order-fulfill-alone", "fulfilled");
+  const isolatedFulfillState = queryState("http-order-fulfill-alone", "http-product-fulfill-alone");
+  if (!isolatedFulfill.ok || !isolatedFulfillState.includes("4|fulfilled|1|1")) {
+    throw new Error("HTTP-TERMINAL-CONTROL isolated fulfillment invariant failed: result=" + JSON.stringify(isolatedFulfill) + "; D1=" + isolatedFulfillState);
+  }
+  console.log("HTTP-TERMINAL-CONTROL isolated fulfillment passed: " + isolatedFulfillState.trim());
+  const isolatedCancel = await postTerminalStatus("http-order-cancel-alone", "cancelled");
+  const isolatedCancelState = queryState("http-order-cancel-alone", "http-product-cancel-alone");
+  if (!isolatedCancel.ok || !isolatedCancelState.includes("5|cancelled|1|0")) {
+    throw new Error("HTTP-TERMINAL-CONTROL isolated cancellation invariant failed: result=" + JSON.stringify(isolatedCancel) + "; D1=" + isolatedCancelState);
+  }
+  console.log("HTTP-TERMINAL-CONTROL isolated cancellation passed: " + isolatedCancelState.trim());
+
   // Race merchant cancellation against fulfillment on a separate accepted order, over the real HTTP boundary.
   const raceProductId = "http-product-terminal-race";
   const raceOrderId = "http-order-terminal-race";
