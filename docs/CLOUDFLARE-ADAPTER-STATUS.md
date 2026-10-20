@@ -140,3 +140,33 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - Commits: `da7a0126dfbf49de4a03df3993e32ec9d5b9e314` (implementation), `f39b219245febeeadaa8509c2524874f08e829a7` (regression guard).
 - **Verification status:** no CI run/status was returned for the new head at the time of this note. Do not treat this patch as CI-verified until the workflow is observed completing successfully. This is a source-level security correction, not a live runtime test.
 - No merge, deployment, D1 provisioning/migration, secret/DNS change, or production-data operation was performed.
+
+
+## Verification checkpoint — 2026-10-20 05:16 UTC
+
+- **Minimum stored-price guard and referral-cancellation behavior:** PR #12, branch `fix/minimum-product-price`.
+- Product validation rejects values where `Math.round(price * 100) < 1`, preventing a positive input from becoming zero minor currency units.
+- Cancellation now changes `commission_status` to `cancelled` when `referral_code` exists; non-referral orders retain their existing `not_applicable` state.
+- Added an isolated SQLite schema-flow assertion that creates a referred pending order, cancels it, and verifies its commission status is `cancelled`.
+- **CI passed:** run https://github.com/ismaileltahawy2/SWENETR/actions/runs/39373926926 on commit `53912c4927dcde379e006ca1849efa872d3e2ec6`. UI contract, adaptation contract, TypeScript, automated tests, Cloudflare Worker bundle, and existing production bundle all passed.
+- This is isolated SQLite and CI/build verification, not a live Cloudflare D1 integration test or production test. The Wrangler D1 binding is still absent; staging remains blocked until an isolated D1 is provisioned, bound using its real ID, migrated in order, and tested with synthetic data.
+- PR #12 remains draft and unmerged. No deployment, D1 provisioning/migration, DNS, secrets, or production data changed.
+
+
+## Verification checkpoint — 2026-10-20 05:21 UTC
+
+- **Login rate-limit correction:** successful authentication now clears only the hashed per-account limiter. The IP-wide counter remains intact, preventing a successful login from resetting the shared attempt budget across accounts.
+- Added a regression test asserting the login handler deletes the account key but does not delete the IP-wide key.
+- Implementation commit: `979fbd21cea135c4ee5bce7c7cde7538c671056d`; test commit: `bcd7da26047665e0c9aa895fdb08fa426a1d078f`.
+- **CI passed:** run https://github.com/ismaileltahawy2/SWENETR/actions/runs/39374255523 on commit `bcd7da26047665e0c9aa895fdb08fa426a1d078f`. UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle all passed.
+- Earlier checkpoint wording saying successful login cleared both counters describes the prior implementation and is superseded by this correction.
+- PR #12 remains draft/open/unmerged. This remains source/CI verification only; D1 binding, real D1 migration/runtime checks, and public production access are unresolved. No deployment, DNS, secrets, or production-data changes were made.
+
+
+## Verification checkpoint — 2026-10-20 05:28 UTC
+
+- **Referral commission lifecycle correction:** when a merchant transitions an order from `accepted` to `fulfilled`, the same conditional update marks commission `eligible` only when a referral code exists. Cancellation continues to mark referred commissions `cancelled`; non-referral orders remain `not_applicable`.
+- Added an isolated SQLite schema-flow test for pending → accepted → fulfilled and the resulting `eligible` commission state. The test also keeps the duplicate-cancellation inventory assertion correct with a separate fulfilled order holding one unit.
+- Implementation commit: `77ae7c0dc130356599fb5512c3eb7e6e35d1a691`; regression guard: `1b49f3e32cd20271e4dbf62a8e6ba50986200f4f`; schema-flow test and inventory expectation commits: `bca0e20bf6de4ee8cc2a0f3baf6c25d9d4e2d2c6`, `f5dd76dc2796cde3dd610fd3b617e5082ee66473`.
+- An initial CI run caught a stale expected-stock assertion in the expanded test; the test was corrected to account for the separate fulfilled order. The corrected run **passed**: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39374923610 on commit `f5dd76dc2796cde3dd610fd3b617e5082ee66473`. UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle passed.
+- PR #12 remains draft/open/unmerged. Verification remains CI/source-level with isolated SQLite tests; no live D1 integration or production access has been confirmed. No deployment, D1 provisioning/migration, DNS, secrets, or production-data changes were made.

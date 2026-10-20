@@ -96,10 +96,9 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
   const candidateHash = await passwordHash(data.password, saltForCheck);
   if (!row || candidateHash !== row.password_hash) return { ok: false as const, message: "بيانات الدخول غير صحيحة." };
-  await db.batch([
-    db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey),
-    db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey),
-  ]);
+  // Clear only this account's limiter. Keep the IP-wide counter so a successful
+  // login cannot reset the shared budget and enable repeated attempts against other accounts.
+  await db.prepare("DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run();
   const token = uuid();
   await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
   setSessionCookie(token, 60 * 60 * 24 * 30);
@@ -117,7 +116,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
   return { products: products.results ?? [] };
 });
-export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
+export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => Math.round(price * 100) >= 1, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
   const id = uuid();
@@ -178,7 +177,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   if (data.status === "cancelled") {
     // A single atomic batch enforces valid transitions, restores stock once, and records the event.
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
+      db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
       db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
@@ -187,7 +186,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     // Enforce the state machine on the server, not only through the UI.
     const expectedStatus = data.status === "accepted" ? "pending" : "accepted";
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?").bind(data.status,data.orderId,user.id,expectedStatus),
+      db.prepare("UPDATE orders SET status=?, commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status=?").bind(data.status,data.status,data.orderId,user.id,expectedStatus),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
     result = results[0];

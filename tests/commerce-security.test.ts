@@ -5,6 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain('const expectedStatus = data.status === "accepted" ? "pending" : "accepted"');
+  expect(api).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END");
   expect(api).toContain("AND status=?");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
@@ -13,7 +14,34 @@ test("order transitions are enforced by the server and event writes are conditio
 
 test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("datetime('now','-15 minutes')");
-  expect(api).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(api).toContain("ipAttempts > 30 || accountAttempts > 10");
+  expect(api).toContain('digestKey("login-ip:" + ip)');
+  expect(api).toContain('digestKey("login-account:" + ip + ":" + data.email.toLowerCase())');
   expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
+});
+
+test("successful login clears only the account limiter, not the shared IP limiter", () => {
+  const start = api.indexOf("export const loginAccount");
+  const end = api.indexOf("export const logoutAccount", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain('DELETE FROM rate_limits WHERE rate_key=?").bind(accountRateKey).run()');
+  expect(handler).not.toContain('DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey)');
+});
+
+test("cancellation restores stock only when the order transitions once", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+  expect(handler).toContain("AND changes()=1");
+  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
+});
+
+test("product prices cannot round down to zero stored minor units", () => {
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("Math.round(price * 100) >= 1");
+  expect(handler).toContain("Math.round(data.price * 100)");
 });
