@@ -28,12 +28,20 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
-const publicMerchantQuery = commerceApi.match(/export const listPublicMerchants[\\s\\S]*?\\n\\});/)?.[0] ?? "";
-const publicProductQuery = commerceApi.match(/export const listProducts[\\s\\S]*?\\n\\});/)?.[0] ?? "";
-if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuery)) {
+const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
+const publicProductsStart = commerceApi.indexOf("export const listProducts");
+const publicMerchantQuery = publicMerchantStart >= 0 && publicProductsStart > publicMerchantStart
+  ? commerceApi.slice(publicMerchantStart, publicProductsStart)
+  : "";
+const publicProductQuery = publicProductsStart >= 0
+  ? commerceApi.slice(publicProductsStart, commerceApi.indexOf("export const ", publicProductsStart + 1) > publicProductsStart
+    ? commerceApi.indexOf("export const ", publicProductsStart + 1)
+    : undefined)
+  : "";
+if (!publicMerchantQuery || publicMerchantQuery.includes("SELECT users.id,")) {
   failures.push("Public merchant listing must not expose internal user IDs");
 }
-if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
+if (!publicProductQuery || /SELECT\s+id\s*,\s*owner_id/i.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
 if (!commerceApi.includes('digestKey("order:" + ip)')) {
