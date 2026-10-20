@@ -49,7 +49,7 @@ function DashboardPage() {
       else if (d.user.role !== "merchant") window.location.replace("/");
     } catch {
       if (!hasLoadedData.current) setLoadError(true);
-      setMessage("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.");
+      setMessage(t("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.", "Could not connect to workspace data. We did not present an empty dashboard as your account data."));
     } finally {
       setInitialLoading(false);
     }
@@ -65,7 +65,7 @@ function DashboardPage() {
     const stock = Number(f.get("stock") || 0);
     setMessage("");
     if (!Number.isFinite(price) || price < 0.01 || price > 100000000) {
-      setMessage("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.");
+      setMessage(t("السعر يجب أن يكون أكبر من صفر ولا يتجاوز 100,000,000 جنيه.", "Price must be greater than zero and no more than EGP 100,000,000."));
       return;
     }
     if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) {
@@ -84,26 +84,26 @@ function DashboardPage() {
         },
       });
       if (r.ok) {
-        setMessage("تمت إضافة المنتج بنجاح.");
+        setMessage(t("تمت إضافة المنتج بنجاح.", "Product added successfully."));
         el.reset();
         await refresh();
       } else setMessage(r.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج.");
+      setMessage(err instanceof Error ? err.message : t("تعذر إضافة المنتج.", "Could not add product."));
     } finally {
       setBusy(false);
     }
   }
   async function removeProduct(id: string, title: string) {
-    if (!window.confirm(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`)) return;
+    if (!window.confirm(t(`هل تريد حذف «${title}» من قائمة منتجات متجرك؟`, `Delete “${title}” from your store products?`))) return;
     setBusy(true);
     setMessage("");
     try {
       const r = await deleteMerchantProduct({ data: { productId: id } });
-      setMessage(r.ok ? "تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض." : r.message);
+      setMessage(r.ok ? t("تم حذف المنتج من متجرك وإخفاؤه من واجهة العرض.", "Product removed from your store and hidden from public view.") : r.message);
       if (r.ok) await refresh();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر حذف المنتج.");
+      setMessage(err instanceof Error ? err.message : t("تعذر حذف المنتج.", "Could not delete product."));
     } finally {
       setBusy(false);
     }
@@ -112,10 +112,10 @@ function DashboardPage() {
     setBusy(true);
     try {
       const r = await updateOrderStatus({ data: { orderId: id, status } });
-      setMessage(r.ok ? "تم تحديث حالة الطلب." : r.message);
+      setMessage(r.ok ? t("تم تحديث حالة الطلب.", "Order status updated.") : r.message);
       await refresh();
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر تحديث الطلب.");
+      setMessage(err instanceof Error ? err.message : t("تعذر تحديث الطلب.", "Could not update order."));
     } finally {
       setBusy(false);
     }
@@ -184,7 +184,7 @@ function DashboardPage() {
           <img className="sw-wordmark-image" src="/brand/swenetr-wordmark.svg" alt="SWENETR — Smart Trade Network" />
         </a>
         <nav>
-          <a href="/">الرئيسية</a>
+          <a href="/">{t("الرئيسية", "Home")}</a>
           <a href="/dashboard">{t("لوحة التحكم", "Dashboard")}</a>
         </nav>
         <button className="sw-nav-cta" onClick={() => void logout()}>
@@ -208,7 +208,7 @@ function DashboardPage() {
           </a>
           <a href="#channels">
             ⌘ <span>{t("قنوات البيع", "Sales channels")}</span>
-            <small>قريبًا</small>
+            <small>{t("قريبًا", "Coming soon")}</small>
           </a>
           <a href="#network">
             ◇ <span>{t("الشبكة", "Network")}</span>
@@ -278,19 +278,19 @@ function DashboardPage() {
                 </article>
               </div>
               <section className="sw-dashboard-panel sw-merchant-scenario" id="analytics">
-                <div className="sw-scenario-heading"><div><p className="sw-overline">PRIVATE WORKSPACE / DECISION TOOLS</p><h2>حاسبة القرار التجاري</h2></div><span className="sw-role-pill">تجربة داخلية</span></div>
+                <div className="sw-scenario-heading"><div><p className="sw-overline">PRIVATE WORKSPACE / DECISION TOOLS</p><h2>{t("حاسبة القرار التجاري", "Business decision calculator")}</h2></div><span className="sw-role-pill">{t("تجربة داخلية", "Internal preview")}</span></div>
                 <p className="sw-scenario-note">{t("غيّر الأرقام لمراجعة هامش الوحدة وفجوة المخزون. هذه حسبة إرشادية وليست بيانات مؤكدة من الموردين.", "Change the values to review unit margin and stock gap. This is an indicative calculation, not verified supplier data.")}</p>
                 <div className="sw-scenario-fields">
-                  <label>سعر البيع بالجنيه<input type="number" min="0" value={scenarioPrice} onChange={e => setScenarioPrice(e.target.value)} /></label>
-                  <label>تكلفة الوحدة<input type="number" min="0" value={scenarioCost} onChange={e => setScenarioCost(e.target.value)} /></label>
+                  <label>{t("سعر البيع بالجنيه", "Selling price (EGP)")}<input type="number" min="0" value={scenarioPrice} onChange={e => setScenarioPrice(e.target.value)} /></label>
+                  <label>{t("تكلفة الوحدة", "Unit cost")}<input type="number" min="0" value={scenarioCost} onChange={e => setScenarioCost(e.target.value)} /></label>
                   <label>{t("المخزون الحالي", "Current stock")}<input type="number" min="0" value={scenarioStock} onChange={e => setScenarioStock(e.target.value)} /></label>
-                  <label>الطلب المتوقع<input type="number" min="0" value={scenarioDemand} onChange={e => setScenarioDemand(e.target.value)} /></label>
+                  <label>{t("الطلب المتوقع", "Expected demand")}<input type="number" min="0" value={scenarioDemand} onChange={e => setScenarioDemand(e.target.value)} /></label>
                 </div>
                 <div className="sw-scenario-readouts" aria-live="polite">
-                  <article><span>هامش الوحدة</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100)}</strong></article>
-                  <article><span>نسبة الهامش</span><strong>{(Number(scenarioPrice)>0?((Number(scenarioPrice)-Number(scenarioCost))/Number(scenarioPrice))*100:0).toLocaleString("ar-EG",{maximumFractionDigits:1})}%</strong></article>
+                  <article><span>{t("هامش الوحدة", "Unit margin")}</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100)}</strong></article>
+                  <article><span>{t("نسبة الهامش", "Margin rate")}</span><strong>{(Number(scenarioPrice)>0?((Number(scenarioPrice)-Number(scenarioCost))/Number(scenarioPrice))*100:0).toLocaleString(language === "ar" ? "ar-EG" : "en-EG",{maximumFractionDigits:1})}%</strong></article>
                   <article><span>فجوة {t("المخزون", "Stock")}</span><strong>{Math.max(0,Math.floor(Number(scenarioDemand)||0)-Math.floor(Number(scenarioStock)||0)).toLocaleString("ar-EG")}</strong></article>
-                  <article><span>الإيراد المحتمل للمخزون</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100)}</strong></article>
+                  <article><span>{t("الإيراد المحتمل للمخزون", "Potential inventory revenue")}</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100)}</strong></article>
                 </div>
               </section>
               <div className="sw-dashboard-columns">
@@ -305,7 +305,7 @@ function DashboardPage() {
                         required
                         minLength={2}
                         maxLength={100}
-                        placeholder="مثال: حقيبة سفر"
+                        placeholder={t("مثال: حقيبة سفر", "Example: travel bag")}
                       />
                     </label>
                     <div className="sw-form-two">
@@ -336,7 +336,7 @@ function DashboardPage() {
                     </div>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <label className="sw-custom-category-toggle"><input type="checkbox" checked={customCategory} onChange={(event) => { setCustomCategory(event.target.checked); if (event.target.checked) { setCategoryMain("أخرى / صنف جديد"); setCategorySub(""); } else { setCategoryMain(PRODUCT_CATEGORIES[0].name); setCategorySub(PRODUCT_CATEGORIES[0].subs[0]); } }} /> {t("المنتج غير موجود في التصنيف؟ أضف صنفًا جديدًا", "Can’t find the category? Add a new one")}</label>
-                    {customCategory && <label>اسم الصنف الجديد<input name="customCategory" required minLength={2} maxLength={50} placeholder={t("اكتب اسم الصنف الجديد", "Enter the new category name")} onChange={(event) => setCategorySub(event.target.value)} /></label>}
+                    {customCategory && <label>{t("اسم الصنف الجديد", "New category name")}<input name="customCategory" required minLength={2} maxLength={50} placeholder={t("اكتب اسم الصنف الجديد", "Enter the new category name")} onChange={(event) => setCategorySub(event.target.value)} /></label>}
                     <div className="sw-form-two">
                       <label>
                         {t("المخزون", "Stock")}
@@ -389,7 +389,7 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {money(o.total_minor, o.currency)}
+                          {o.customer_name} · {o.quantity} {t("قطعة", "items")} · {money(o.total_minor, o.currency)}
                         </span>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
@@ -398,12 +398,12 @@ function DashboardPage() {
                       <div className="sw-order-actions">
                         {o.status === "pending" && (
                           <button disabled={busy} onClick={() => void status(o.id, "accepted")}>
-                            قبول
+                            {t("قبول", "Accept")}
                           </button>
                         )}
                         {o.status === "accepted" && (
                           <button disabled={busy} onClick={() => void status(o.id, "fulfilled")}>
-                            تم التنفيذ
+                            {t("تم التنفيذ", "Fulfill")}
                           </button>
                         )}
                         {(o.status === "pending" || o.status === "accepted") && (
@@ -412,7 +412,7 @@ function DashboardPage() {
                             disabled={busy}
                             onClick={() => void status(o.id, "cancelled")}
                           >
-                            إلغاء
+                            {t("إلغاء", "Cancel")}
                           </button>
                         )}
                       </div>
