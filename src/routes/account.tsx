@@ -25,7 +25,7 @@ function AccountPage() {
         return;
       }
       setUser(result.user);
-    }).catch(() => setMessage(en ? "Could not load account details. Please try again." : "تعذر تحميل بيانات الحساب. حاول مرة أخرى."))
+    }).catch(() => { let useEnglish = false; try { useEnglish = window.localStorage.getItem("swenetr-language") === "en"; } catch { /* Keep Arabic fallback. */ } setMessage(useEnglish ? "Could not load account details. Please try again." : "تعذر تحميل بيانات الحساب. حاول مرة أخرى."); })
       .finally(() => setLoading(false));
   }, []);
   async function copyCode() {
