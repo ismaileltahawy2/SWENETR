@@ -21,7 +21,7 @@ test("actual cancellation handler scopes the transition to the merchant and batc
   const body = section("updateOrderStatus", "submitPublicMessage");
   expect(body).toContain('if (data.status === "cancelled")');
   expect(body).toContain("await db.batch([");
-  expect(body).toContain("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+  expect(body).toContain("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
   expect(body).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
   expect(body).toContain("AND changes()=1");
   expect(body).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT");
