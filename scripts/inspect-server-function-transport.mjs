@@ -58,24 +58,22 @@ for (const path of files) {
 }
 if (!matches) {
   console.log("[server-transport-inspect] No known transport markers found; inspect generated server entry manually.");
-  // Diagnostic only: an unknown marker must not mask the existing verification results.
 }
-
 
 const builtEntry = files.find((path) => path.endsWith("/index.js"));
 if (builtEntry) {
   const source = await readFile(builtEntry, "utf8");
   for (const target of targetExports) {
-    const pattern = new RegExp('createServerRpc\\\\(\\\\{ id: "([a-f0-9]{64})", name: "' + target + '"');
+    const pattern = new RegExp('createServerRpc\\(\\{ id: "([a-f0-9]{64})", name: "' + target + '"');
     const match = source.match(pattern);
     console.log(`[server-transport-contract] function=${target} id=${match?.[1] ?? "NOT_FOUND"}`);
   }
-  const start = source.indexOf("const contentType = request.headers.get(\\"Content-Type\\")");
+  const start = source.indexOf('const contentType = request.headers.get("Content-Type")');
   if (start >= 0) {
-    const end = Math.min(source.length, start + 2600);
+    const end = Math.min(source.length, start + 3200);
     const contract = source.slice(start, end);
     for (let offset = 0; offset < contract.length; offset += 700) {
-      console.log(`[server-transport-contract] payload-code-part=${Math.floor(offset / 700) + 1} ${contract.slice(offset, offset + 700).replace(/\\s+/g, " ")}`);
+      console.log(`[server-transport-contract] payload-code-part=${Math.floor(offset / 700) + 1} ${contract.slice(offset, offset + 700).replace(/\s+/g, " ")}`);
     }
   } else {
     console.log("[server-transport-contract] Content-Type parser block NOT_FOUND");
