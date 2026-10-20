@@ -101,6 +101,15 @@ describe("landing and workspace route contracts", () => {
 });
 
 
+  test("merchant dashboard follows the saved Arabic/English preference", () => {
+    const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+    expect(dashboard).toContain('window.localStorage.getItem("swenetr-language")');
+    expect(dashboard).toContain('dir={language === "ar" ? "rtl" : "ltr"}');
+    expect(dashboard).toContain('t("منتجاتي", "My products")');
+    expect(dashboard).toContain('t("حذف المنتج", "Delete product")');
+    expect(dashboard).toContain('t("الطلبات", "Orders")');
+  });
+
   test("reapplies the saved language after navigation and translates public information and sign-in pages", () => {
     const rootRoute = readFileSync(new URL("../src/routes/__root.tsx", import.meta.url), "utf8");
     const publicPage = readFileSync(new URL("../src/components/public-page.tsx", import.meta.url), "utf8");
