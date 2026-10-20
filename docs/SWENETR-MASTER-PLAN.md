@@ -541,3 +541,7 @@ Every transaction must carry a versioned attribution snapshot; the same commissi
 The Accounting Agent, Review/Audit Agent, second-level reviewer, and Project Administrative Agent have distinct oversight duties. Participants see role-appropriate amounts and statuses. Legal/policy checks, privacy, append-only audit events, integer-safe calculations, idempotency, reversal workflows, independent reconciliation, pre-release tests and post-release monitoring are mandatory. Ambiguity fails closed into a named reserve rather than triggering a payout or silent reassignment.
 
 This is an architecture constraint, not a claim that all controls are already implemented. The current Association draft is not merged or deployed; all listed release gates remain mandatory.
+
+
+## Execution register link — 2026-10-20
+The dependency-aware task queue, all major accepted workstreams, current PR inventory, owner constraints, and immediate execution order are tracked in [`docs/EXECUTION-REGISTER.md`](EXECUTION-REGISTER.md). It is additive to this master plan and does not replace any approved requirements.
