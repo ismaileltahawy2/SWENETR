@@ -28,3 +28,11 @@ test("cancellation restores stock only when the order transitions once", () => {
   expect(handler).toContain("AND changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
 });
+
+test("product prices cannot round down to zero stored minor units", () => {
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("Math.round(price * 100) >= 1");
+  expect(handler).toContain("Math.round(data.price * 100)");
+});
