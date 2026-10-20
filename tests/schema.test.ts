@@ -158,7 +158,7 @@ describe("ordered D1 commerce migrations", () => {
     expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
     expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-1")?.commission_status).toBe("cancelled");
 
-    // Referral commission becomes eligible only when the referred order is fulfilled.
+    // A referral string is not verified attribution; its share remains pending after fulfillment.
     db.exec("BEGIN IMMEDIATE");
     db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND status='active' AND stock>=1").run();
     db.query(
@@ -167,8 +167,8 @@ describe("ordered D1 commerce migrations", () => {
     db.query("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
       .run("order-fulfilled", "merchant-1");
     db.query(
-      "UPDATE orders SET status=?, commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status=?",
-    ).run("fulfilled", "fulfilled", "order-fulfilled", "merchant-1", "accepted");
+      "UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?",
+    ).run("fulfilled", "order-fulfilled", "merchant-1", "accepted");
     db.exec("COMMIT");
     expect(db.query<{ status: string }, [string]>("SELECT status FROM orders WHERE id=?").get("order-fulfilled")?.status).toBe("fulfilled");
     // A supplied referral string is not verified attribution; keep the share pending until code ownership is resolved.
@@ -269,7 +269,7 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   const allocation = calculateCommissionAllocation(100000);
 
   db.exec("BEGIN IMMEDIATE");
-  db.query("UPDATE orders SET status='fulfilled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status='accepted'")
+  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")
     .run("order-ledger", "merchant-ledger");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "order-ledger", "merchant-ledger", "order-ledger");
