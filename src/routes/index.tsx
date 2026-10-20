@@ -4,10 +4,9 @@ import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
-type PublicMerchant = { id: string; full_name: string; product_count: number };
+type PublicMerchant = { full_name: string; product_count: number };
 type Product = {
   id: string;
-  owner_id: string | null;
   title: string;
   description: string;
   category: string;
@@ -675,7 +674,7 @@ function HomePage() {
             {productsAvailable ? t("لا توجد منتجات تطابق البحث أو الصنف المحدد.", "No products match this search or category.") : <>{t("تعذر تحميل المنتجات من قاعدة البيانات.", "Products could not be loaded from the database.")} <button type="button" onClick={() => void refreshProducts()}>{t("إعادة المحاولة", "Try again")}</button></>}
           </div>
         ))}
-        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={merchant.id}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.")}</p>}</section>}
+        {searchScope !== "products" && (storeSearch.trim() || searchScope === "merchants") && <section className="sw-merchant-search-results"><div className="sw-category-heading"><strong>{t("التجار", "Merchants")}</strong><span>{visibleMerchants.length} {t("حسابًا تجاريًا", "merchant accounts")}</span></div>{visibleMerchants.length ? <div className="sw-merchant-results-grid">{visibleMerchants.map((merchant) => <article key={`${merchant.full_name}:${merchant.product_count}`}><span className="sw-merchant-avatar" aria-hidden="true">{merchant.full_name.trim().slice(0,1) || "ت"}</span><div><strong>{merchant.full_name}</strong><small>{merchant.product_count} {t("منتجات نشطة", "active products")}</small></div><a href="/login">{t("تواصل / دخول", "Connect / sign in")} ↗</a></article>)}</div> : <p className="sw-empty-small">{t("لا يوجد تجار مطابقون للبحث.", "No merchants match this search.")}</p>}</section>}
       </section>
 
       <section className="sw-path-section sw-section" id="how">
