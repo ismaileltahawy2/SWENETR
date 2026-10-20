@@ -13,7 +13,18 @@ test("order transitions are enforced by the server and event writes are conditio
 
 test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("datetime('now','-15 minutes')");
-  expect(api).toContain("incrementRateLimit(db, rateKey) > 10");
+  expect(api).toContain("ipAttempts > 30 || accountAttempts > 10");
+  expect(api).toContain('digestKey("login-ip:" + ip)');
+  expect(api).toContain('digestKey("login-account:" + ip + ":" + data.email.toLowerCase())');
   expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
+});
+
+test("cancellation restores stock only when the order transitions once", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+  expect(handler).toContain("AND changes()=1");
+  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
 });
