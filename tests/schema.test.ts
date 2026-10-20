@@ -8,6 +8,7 @@ const migrationPaths = [
   "../migrations/0002_commerce_core.sql",
   "../migrations/0003_rate_limits.sql",
   "../migrations/0004_storefront_taxonomy_feedback.sql",
+  "../migrations/0005_merchant_association_pool.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -37,12 +38,60 @@ describe("ordered D1 commerce migrations", () => {
       "orders",
       "order_events",
       "public_messages",
+      "merchant_association_memberships",
+      "canonical_product_identities",
+      "commission_allocations",
+      "association_pool_rewards",
+      "association_pool_reserves",
     ]) {
       expect(names).toContain(table);
     }
 
     const productColumns = db.query<{ name: string }, []>("PRAGMA table_info(products)").all();
     expect(productColumns.map((column) => column.name)).toContain("deleted_at");
+    expect(productColumns.map((column) => column.name)).toContain("canonical_product_id");
+
+    const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all();
+    expect(orderColumns.map((column) => column.name)).toContain("canonical_product_id");
+  });
+
+  test("automatically enrolls merchants and enforces commission ledger conservation", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-association", "Association Merchant", "association@example.test", "hash", "salt", "merchant");
+
+    const membership = db.query<{ merchant_id: string; status: string }, [string]>(
+      "SELECT merchant_id,status FROM merchant_association_memberships WHERE merchant_id=?",
+    ).get("merchant-association");
+    expect(membership).toEqual({ merchant_id: "merchant-association", status: "active" });
+
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("customer-association", "Association Customer", "association-customer@example.test", "hash", "salt", "customer");
+    expect(
+      db.query("SELECT merchant_id FROM merchant_association_memberships WHERE merchant_id='customer-association'").get(),
+    ).toBeNull();
+
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("association-product", "merchant-association", "Association product", "General", 100000, 1);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')",
+    ).run("association-order", "association-product", "merchant-association", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP");
+
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run("allocation-valid", "association-order", "commission:association-order", "EGP", 100000, 1000, 500, 400, 100);
+    expect(() =>
+      db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run("allocation-invalid", "association-order", "commission:other-order", "EGP", 100000, 1000, 500, 400, 99),
+    ).toThrow();
+    expect(() =>
+      db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run("allocation-duplicate", "association-order", "commission:duplicate-order", "EGP", 100000, 1000, 500, 400, 100),
+    ).toThrow();
   });
 
   test("supports registration, session, product creation, and public counter queries", () => {
