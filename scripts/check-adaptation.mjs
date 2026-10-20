@@ -39,11 +39,15 @@ for (const marker of ["createProduct", "deleteMerchantProduct", "getMerchantDash
 }
 
 const login = readFileSync(join(root, "src/routes/login.tsx"), "utf8");
-if (!login.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
-  failures.push("Successful login must route users according to account role");
+if (!login.includes('result.user.role === "merchant" ? "/dashboard" : "/account"')) {
+  failures.push("Successful login must route merchants to the dashboard and customers/suppliers to their account page");
 }
-if (!login.includes('r.user.role === "merchant" ? "/dashboard" : "/"')) {
-  failures.push("Existing sessions must route users according to account role");
+if (!login.includes('r.user.role === "merchant" ? "/dashboard" : "/account"')) {
+  failures.push("Existing sessions must route merchants to the dashboard and customers/suppliers to their account page");
+}
+const account = readFileSync(join(root, "src/routes/account.tsx"), "utf8");
+for (const marker of ["getAccount", "user?.referral_code", "navigator.clipboard.writeText(user.referral_code)"]) {
+  if (!account.includes(marker)) failures.push(`Customer/supplier account page is missing referral access: ${marker}`);
 }
 
 const commerce = readFileSync(join(root, "src/lib/api/commerce.functions.ts"), "utf8");
