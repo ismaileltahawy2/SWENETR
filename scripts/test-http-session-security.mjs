@@ -64,7 +64,11 @@ try {
   }
 
   for (const name of readdirSync(join(root, "migrations")).filter((name) => /^000.*\.sql$/.test(name)).sort()) {
-    run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", join(root, "migrations", name)]);
+    const migrationPath = join(root, "migrations", name);
+    const migrationSql = readFileSync(migrationPath, "utf8");
+    // Some numbered files are documentation/empty placeholders; execute only files with SQL statements.
+    if (!/^[\\t ]*(?:CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)[\\t ]/im.test(migrationSql)) continue;
+    run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", migrationPath]);
   }
 
   writeFileSync(sqlFile, `
