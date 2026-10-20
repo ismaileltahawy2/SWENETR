@@ -239,7 +239,45 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   }
   console.log("HTTP-CHECKOUT-08 passed: concurrent checkout reserved only available stock and created exactly one order/event.");
 
-  console.log("Scope limitation: cancellation/fulfillment race remains open.");
+
+  // Race merchant cancellation against fulfillment on a separate accepted order, over the real HTTP boundary.
+  const raceProductId = "http-product-terminal-race";
+  const raceOrderId = "http-order-terminal-race";
+  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+    "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + raceProductId + "','http-merchant-a','Terminal race fixture','','Test',1000,'EGP',4,'active'); " +
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + raceOrderId + "','" + raceProductId + "','http-merchant-a','Race Buyer','01000000000','Isolated race test address',1,1000,1000,'EGP','accepted','not_applicable')"]);
+  const terminalRequests = await Promise.all(["fulfilled", "cancelled"].map(async (status) => {
+    const payload = await toJSONAsync({ data: { orderId: raceOrderId, status } });
+    const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
+        "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
+        "cookie": "swenetr_session=http-session-merchant-a"
+      },
+      body: JSON.stringify(payload)
+    });
+    const body = await response.text();
+    if (response.status >= 500) throw new Error("HTTP-RACE-09 " + status + " returned HTTP " + response.status + ": " + body.slice(0, 500));
+    let graph;
+    try { graph = JSON.parse(body); } catch { throw new Error("HTTP-RACE-09 invalid response for " + status + ": " + body.slice(0, 500)); }
+    const keys = graph?.p?.v?.[0]?.p?.k;
+    const values = graph?.p?.v?.[0]?.p?.v;
+    const okIndex = Array.isArray(keys) ? keys.indexOf("ok") : -1;
+    const value = okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
+    if (value?.t !== 2 || ![2, 3].includes(value?.s)) throw new Error("HTTP-RACE-09 unexpected " + status + " response: " + body.slice(0, 500));
+    return { status, ok: value.s === 2 };
+  }));
+  const raceWinners = terminalRequests.filter((item) => item.ok).length;
+  const raceState = queryState(raceOrderId, raceProductId);
+  const cancelWon = raceState.includes("5|cancelled|1|0");
+  const fulfillWon = raceState.includes("4|fulfilled|1|1");
+  if (raceWinners !== 1 || (!cancelWon && !fulfillWon)) {
+    throw new Error("HTTP-RACE-09 invariant failed: exactly one terminal transition must win; cancellation restores stock once without allocation, fulfillment keeps reserved stock with one allocation. Results=" + JSON.stringify(terminalRequests) + "; D1=" + raceState);
+  }
+  console.log("HTTP-RACE-09 passed: cancellation/fulfillment race produced one consistent terminal outcome: " + (cancelWon ? "cancelled with one stock restoration and no allocation." : "fulfilled with reserved stock and one commission allocation."));
+
+  console.log("HTTP-RACE-09 tested; CI must pass before closing the release gate.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
