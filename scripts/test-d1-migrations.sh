@@ -14,6 +14,11 @@ grep -Fq "\"database_id\": \"$TEST_DATABASE_ID\"" "$CONFIG" || {
 
 # Every command is explicitly local. Never change these calls to --remote.
 for migration in "$ROOT"/migrations/000*.sql; do
+  # Some historical migration files are intentionally comment-only placeholders.
+  if ! grep -Eq '^[[:space:]]*(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)[[:space:]]' "$migration"; then
+    echo "Skipping comment-only migration: $(basename "$migration")"
+    continue
+  fi
   echo "Applying isolated local migration: $(basename "$migration")"
   bunx wrangler d1 execute "$DB_NAME" --local --config "$CONFIG" --file "$migration"
 done
