@@ -83,6 +83,40 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
   };
 }
 
+export type ReferralMechanismSplit = {
+  generationTreeMinor: number;
+  merchantRerouteMinor: number;
+  roundingRemainderMinor: number;
+};
+
+/**
+ * Split the already-calculated 40% referral bucket when BOTH approved mechanisms
+ * qualify for the same deal. The amounts are integer minor units. If the bucket
+ * contains an indivisible minor unit, assign that unit deterministically to the
+ * generation-tree side and expose the one-unit difference for audit.
+ *
+ * This is an arithmetic helper only: callers must establish both entitlements,
+ * persist separate attribution evidence/ledger facts, and preserve the overall
+ * referral bucket. It does not verify eligibility or authorize settlement.
+ */
+export function splitReferralShareForDualAttribution(
+  referralShareMinor: number,
+  generationTreeQualifies: boolean,
+  merchantRerouteQualifies: boolean,
+): ReferralMechanismSplit {
+  assertMinorAmount(referralShareMinor, "referralShareMinor");
+  if (!generationTreeQualifies || !merchantRerouteQualifies) {
+    throw new Error("Dual-attribution split requires both mechanisms to qualify");
+  }
+  const merchantRerouteMinor = Math.floor(referralShareMinor / 2);
+  const generationTreeMinor = referralShareMinor - merchantRerouteMinor;
+  return {
+    generationTreeMinor,
+    merchantRerouteMinor,
+    roundingRemainderMinor: generationTreeMinor - merchantRerouteMinor,
+  };
+}
+
 export type AssociationDistribution = {
   eligibleMerchantIds: string[];
   rewardPerMerchantMinor: number;
