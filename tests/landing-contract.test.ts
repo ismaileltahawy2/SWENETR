@@ -61,6 +61,17 @@ describe("landing and workspace route contracts", () => {
     expect(landingRoute).toContain('dir={language === "ar" ? "rtl" : "ltr"}');
   });
 
+  test("welcome music attempts autoplay, remembers the toggle, and uses stereo layering", () => {
+    const landingRoute = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+    expect(landingRoute).toContain('localStorage.getItem("swenetr-music-enabled")');
+    expect(landingRoute).toContain('localStorage.setItem("swenetr-music-enabled", "true")');
+    expect(landingRoute).toContain('localStorage.setItem("swenetr-music-enabled", "false")');
+    expect(landingRoute).toContain("window.addEventListener(\"pointerdown\", unlockMusic");
+    expect(landingRoute).toContain("createStereoPanner");
+    expect(landingRoute).toContain('t("إغلاق الموسيقى", "Music off")');
+    expect(landingRoute).toContain('t("تشغيل الموسيقى", "Music on")');
+  });
+
   test("does not disguise unavailable live commerce data as an empty store", () => {
     const landingRoute = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
     const dashboardRoute = readFileSync(
