@@ -42,10 +42,10 @@ All tests must run against disposable local D1 only. Do not use production bindi
 ## HTTP boundary test result — 2026-10-20 20:09 UTC
 
 - Workflow [39489398359](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39489398359) completed successfully on commit `1b8f35d90739ca8d9a95344553426446b749e96d`.
-- The test exercised the built TanStack server-function HTTP route `/_serverFn/<id>` against disposable local D1 and confirmed both **HTTP-AUTH-01** (no session cookie) and **HTTP-AUTH-02** (unknown session cookie) returned the explicit authentication denial.
-- After each attempt, persisted state remained `stock=5, order=pending, order events=0, commission allocations=0`.
-- The test harness validates the actual Seroval wire response shape rather than attempting to decode it as a plain JSON object.
-- This is a pass for these two scenarios only. **Gate remains OPEN**: authenticated customer role, cross-merchant ownership, valid session transitions, replay/idempotency, login/logout, checkout concurrency, and cancellation/fulfillment races are not yet covered by this HTTP harness. Keep PR #15 draft; no merge or deployment.
+- The first HTTP integration run exercised the built TanStack server-function route `/_serverFn/<id>` against disposable local D1 and confirmed **HTTP-AUTH-01** (no cookie) and **HTTP-AUTH-02** (unknown cookie).
+- Subsequent passing runs [39489762817](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39489762817) and [39489971502](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39489971502) expanded coverage to **HTTP-AUTH-03** (customer denied merchant mutation), **HTTP-AUTH-04** (cross-merchant order access denied), and **HTTP-AUTH-05** (owner accepts own pending order exactly once).
+- Runs [39490153322](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490153322) and [39490160349](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490160349) passed on commit `62bd2bb7ad37dfeffa3e0b2ae26d846d1ab66aed`, adding **HTTP-AUTH-02b** (expired session denied) and **HTTP-AUTH-06** (replayed acceptance does not add a second event or allocation). Persisted state assertions include stock, order status, event count, and commission allocation count.
+- The harness validates the actual Seroval wire response and persisted local D1 state. **Gate remains OPEN**: logout invalidation/replay, concurrent checkout, and cancellation/fulfillment races remain to be proven. Keep PR #15 draft; no merge or deployment.
 
 ## Current disposition
 
@@ -67,3 +67,11 @@ All tests must run against disposable local D1 only. Do not use production bindi
 - The built Worker homepage smoke test, local D1 invariant tests, and existing production bundle build passed.
 - This run **does not** close the HTTP/session gate: the harness still only makes `GET /` and has not issued the server-function POST requests or asserted persisted state for the nine scenarios above.
 - Next: inspect generated client call sites for the exact URL, headers, and serialized body; then implement an HTTP-only integration harness bound to the disposable local D1 runtime and add response plus persisted-state assertions. No remote bindings.
+
+
+## Expanded HTTP verification — 2026-10-20 20:55 UTC
+
+- Passing CI on `62bd2bb7ad37dfeffa3e0b2ae26d846d1ab66aed`: [39490153322](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490153322) and [39490160349](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490160349).
+- Confirmed scenarios now include missing/unknown/expired session denial, customer-role denial, cross-merchant ownership denial, valid owner acceptance, and replayed acceptance without duplicate event/allocation.
+- Logout/session invalidation test is present in the newer branch commit `0a730c77663bb6d05ef807335ed1cb196ae22ce5`; CI runs [39490407347](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490407347) and [39490398758](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490398758) were still in progress at this update. No pass is claimed for logout yet.
+- Remaining release blockers: checkout concurrency and cancellation/fulfillment race. No production bindings, merge, or deployment used.
