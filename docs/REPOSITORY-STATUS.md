@@ -130,7 +130,7 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Review found registration's attempt ceiling depended solely on a trusted Cloudflare edge IP. When no such header exists, repeated registration attempts had no registration-specific limiter.
 - Added an email-scoped registration attempt budget (five attempts per 15-minute window) in addition to the IP budget when an IP is available. The email is normalized before deriving the hashed limiter key; the limiter stores only the digest, not the raw email or IP.
 - Added a regression assertion for the no-edge-IP protection.
-- CI for prior checkout-boundary tests passed on commit `3370d31d56e2077286999d6f67744de41e6e048a` (run #330). The newest registration fix is a subsequent commit and is awaiting its own full CI result; do not treat it as verified until that run completes.
+- CI for prior checkout-boundary tests passed on commit `3370d31d56e2077286999d6f67744de41e6e048a` (run #330). The registration limiter and its regression assertion are included in the subsequent full verification run, which completed successfully on commit `34c3ba3aa1505b2fbe8ad3fcb82b6a8d8ad4d894`.
 
 
 ## Production access smoke check — 2026-10-20 15:22 UTC
