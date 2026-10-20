@@ -82,3 +82,32 @@ All tests must run against disposable local D1 only. Do not use production bindi
 - CI runs [39490407347](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490407347) and [39490398758](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39490398758) completed successfully on commit `0a730c77663bb6d05ef807335ed1cb196ae22ce5`. The real HTTP test confirmed logout removes the persisted session and reuse of the old cookie is denied; the order, stock, event, and commission-allocation state remains unchanged.
 - Added a new real-HTTP concurrent checkout case in commit `8bc8575e44c4c10c707c4e94bb493454ce756622`: two simultaneous requests each seek quantity 4 from a product seeded with stock 5. Acceptance requires exactly one successful order, final stock 1, total reserved quantity 4, and exactly one order event, all verified against disposable local D1. CI for this commit has not yet been observed; no pass is claimed.
 - Cancellation-versus-fulfillment race remains untested and the gate remains **OPEN**. No production bindings, merge, or deployment used.
+
+
+## Continuation checkpoint — 2026-10-20 20:23 UTC
+
+This checkpoint is intentionally written before the user closes the session. Continue from the exact branch state below; do not assume any in-progress CI run has passed.
+
+- Working repository: `ismaileltahawy2/SWENETR`.
+- Working branch: `fix/fulfillment-allocation-atomicity`.
+- PR #15 remains draft/open/unmerged. No production deployment or production-data operation was performed.
+- Latest code commit observed when recording this checkpoint: `9db55dcb69dbdde76c2129db57e1daa51149488d` — [resolve exact server-function IDs for HTTP coverage](https://github.com/ismaileltahawy2/SWENETR/commit/9db55dcb69dbdde76c2129db57e1daa51149488d).
+- Previous changes in this sequence:
+  - `44c7e8c85e77f93967f7c2b5951718854f32f3b6`: corrected a literal newline/escape syntax issue in the HTTP test.
+  - `17503b2e45930253d3ed91c7973eacb474f37437`: guarded commission-allocation insertion with an `EXISTS` predicate requiring the same merchant's order to remain `accepted`.
+  - `ccca995fc4609d073aed40dbfc714a3ca241b1b6`: added real-HTTP cancellation-versus-fulfillment race coverage.
+  - `e60e23afe0395640e63cc6fed19bd3d8ad636dc6`: updated source-contract assertions to match the new guarded allocation SQL.
+- Failure found from CI: the HTTP checkout test reported `HTTP-CHECKOUT-08 invalid wire response: expected GET method. Got POST`. This indicates the harness selected a GET server-function ID instead of the intended POST function; it is a test-harness discovery/mapping defect, not evidence that checkout concurrency passed or failed.
+- The ID finder was then changed in `9db55dcb69dbdde76c2129db57e1daa51149488d` to associate a marker with its nearest server-function registration. This correction is awaiting CI confirmation.
+- CI runs observed at checkpoint:
+  - [39491324488](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39491324488) — commit `9db55dcb...`, in progress.
+  - [39491331000](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39491331000) — commit `9db55dcb...`, in progress.
+  - [39491275226](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39491275226) — commit `e60e23a...`, failed; inspect logs for the precise assertion before changing anything.
+  - [39491117910](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39491117910) — commit `ccca995...`, failed at the HTTP transport test due to the GET-vs-POST ID selection described above.
+- Next actions on return:
+  1. Poll runs `39491324488` and `39491331000`; inspect the failing job/logs if either fails.
+  2. Confirm the ID finder actually returns the POST function IDs for both `placeOrder` and `updateOrderStatus`. Avoid treating the race test as meaningful until the HTTP requests reach the intended handlers.
+  3. Fix the remaining source-contract assertion/any new failures and rerun CI on the exact new commit.
+  4. Inspect the HTTP race fixture/schema and response parser for robustness; validate both possible outcomes against persisted D1 state.
+  5. Update this gate with exact successful commit SHA/run URLs only after successful runs.
+  6. Keep the release gate **OPEN**; no merge or deployment until checkout concurrency, cancellation/fulfillment race, and the remaining acceptance criteria are verified.
