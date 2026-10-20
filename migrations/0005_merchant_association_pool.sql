@@ -85,10 +85,15 @@ CREATE INDEX IF NOT EXISTS idx_association_rewards_merchant_status
 CREATE INDEX IF NOT EXISTS idx_association_rewards_allocation
   ON association_pool_rewards(allocation_id);
 
-CREATE TABLE IF NOT EXISTS association_pool_reserves (
-  allocation_id TEXT PRIMARY KEY REFERENCES commission_allocations(id),
+CREATE TABLE IF NOT EXISTS commission_reserves (
+  id TEXT PRIMARY KEY,
+  allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+  bucket_key TEXT NOT NULL CHECK (bucket_key IN ('referral','association','rounding')),
   amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
-  reason TEXT NOT NULL CHECK (reason IN ('no_eligible_merchants','fractional_minor_unit_remainder','held_for_review')),
+  reason TEXT NOT NULL CHECK (reason IN ('no_verified_referral','no_eligible_merchants','fractional_minor_unit_remainder','held_for_review')),
   status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','released','reversed')),
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (allocation_id, bucket_key, reason)
 );
+CREATE INDEX IF NOT EXISTS idx_commission_reserves_status
+  ON commission_reserves(status, bucket_key, created_at);
