@@ -122,7 +122,7 @@ for (const path of clientFiles) {
     while ((cursor = source.indexOf(id, cursor)) !== -1 && found < 3) {
       const start = Math.max(0, cursor - 700);
       const end = Math.min(source.length, cursor + id.length + 1100);
-      console.log(`[server-transport-client] function=${name} file=${path} snippet=${source.slice(start, end).replace(/\\s+/g, " ")}`);
+      console.log(`[server-transport-client] function=${name} file=${path} snippet=${source.slice(start, end).replace(/\s+/g, " ")}`);
       found++;
       cursor += id.length;
     }
