@@ -41,6 +41,7 @@ describe("ordered D1 commerce migrations", () => {
       "public_messages",
       "merchant_association_memberships",
       "canonical_product_identities",
+      "canonical_product_identity_events",
       "commission_allocations",
       "association_pool_rewards",
       "commission_reserves",
@@ -310,4 +311,21 @@ test("Association matching includes only active distinct merchants with the same
     "SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id",
   ).all("identity-verified", "seller-match");
   expect(matches).toEqual([{merchant_id:"merchant-a",product_id:"product-a-match-1"}]);
+});
+
+test("canonical product identity reviews preserve an auditable state transition", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("reviewer-test", "Reviewer", "reviewer@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,?)")
+    .run("identity-review", "Samsung", "Galaxy S26", "new", "review-samsung-galaxy-s26", "unverified");
+  db.exec("BEGIN IMMEDIATE");
+  db.query("UPDATE canonical_product_identities SET verification_status='verified', verified_at=datetime('now') WHERE id=? AND verification_status='unverified'")
+    .run("identity-review");
+  db.query("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
+    .run("review-event-1", "identity-review", "reviewer-test", "unverified", "verified", "Reviewed product brand and model");
+  db.exec("COMMIT");
+  expect(db.query("SELECT verification_status FROM canonical_product_identities WHERE id='identity-review'").get())
+    .toEqual({ verification_status: "verified" });
+  expect(db.query("SELECT previous_status,new_status,note FROM canonical_product_identity_events WHERE canonical_product_id='identity-review'").get())
+    .toEqual({ previous_status: "unverified", new_status: "verified", note: "Reviewed product brand and model" });
 });
