@@ -1,3 +1,4 @@
+import type { D1Database } from "@cloudflare/workers-types";
 import { calculateCommissionAllocation, distributeAssociationPool } from "./commission-allocation";
 
 type FulfillmentOrder = {
