@@ -47,11 +47,14 @@ function findRpcId(functionName) {
   }
   throw new Error("Could not derive the built server-function ID for " + functionName);
 }
-function queryState() {
+function queryState(orderId = "http-order-1", productId = "http-product-1") {
+  if (!/^http-[a-z0-9-]+$/.test(orderId) || !/^http-[a-z0-9-]+$/.test(productId)) {
+    throw new Error("Refusing unexpected test fixture identifiers.");
+  }
   return run([
     "d1", "execute", dbName, "--local", "--persist-to", persistDir,
     "--config", config, "--command",
-    "SELECT (SELECT stock FROM products WHERE id='http-product-1') || '|' || (SELECT status FROM orders WHERE id='http-order-1') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id='http-order-1') || '|' || (SELECT COUNT(*) FROM commission_allocations WHERE order_id='http-order-1') AS state",
+    "SELECT (SELECT stock FROM products WHERE id='" + productId + "') || '|' || (SELECT status FROM orders WHERE id='" + orderId + "') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id='" + orderId + "') || '|' || (SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + orderId + "') AS state",
   ]);
 }
 
@@ -75,11 +78,25 @@ try {
 
   writeFileSync(sqlFile, `
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
-VALUES ('http-merchant-a','HTTP Test Merchant','http-merchant-a@example.invalid','not-used','not-used','merchant');
+VALUES ('http-merchant-a','HTTP Test Merchant A','http-merchant-a@example.invalid','not-used','not-used','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('http-merchant-b','HTTP Test Merchant B','http-merchant-b@example.invalid','not-used','not-used','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('http-customer-a','HTTP Test Customer','http-customer-a@example.invalid','not-used','not-used','customer');
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('http-session-merchant-a','http-merchant-a',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('http-session-merchant-b','http-merchant-b',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('http-session-customer-a','http-customer-a',datetime('now','+1 day'));
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
-VALUES ('http-product-1','http-merchant-a','HTTP Auth Test Product','','Test',1000,'EGP',5,'active');
+VALUES ('http-product-1','http-merchant-a','HTTP Auth Test Product A','','Test',1000,'EGP',5,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-2','http-merchant-b','HTTP Auth Test Product B','','Test',1000,'EGP',7,'active');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
 VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000000000','Test address',1,1000,1000,'EGP','pending','not_applicable');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
+VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000000000','Test address',1,1000,1000,'EGP','pending','not_applicable');
 `);
 
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", sqlFile]);
@@ -102,12 +119,16 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + readFileSync(workerLog, "utf8"));
 
-  const payload = await toJSONAsync({ data: { orderId: "http-order-1", status: "accepted" } });
   const attempts = [
-    { label: "HTTP-AUTH-01 no session cookie", cookie: undefined },
-    { label: "HTTP-AUTH-02 unknown session cookie", cookie: "swenetr_session=invalid-session-token" },
+    { label: "HTTP-AUTH-01 no session cookie", cookie: undefined, expectedMessage: "سجّل الدخول بحساب تاجر أولًا." },
+    { label: "HTTP-AUTH-02 unknown session cookie", cookie: "swenetr_session=invalid-session-token", expectedMessage: "سجّل الدخول بحساب تاجر أولًا." },
+    { label: "HTTP-AUTH-03 authenticated customer attempts merchant mutation", cookie: "swenetr_session=http-session-customer-a", orderId: "http-order-1", productId: "http-product-1" },
+    { label: "HTTP-AUTH-04 Merchant B attempts to update Merchant A order", cookie: "swenetr_session=http-session-merchant-b", orderId: "http-order-1", productId: "http-product-1" },
   ];
   for (const attempt of attempts) {
+    const orderId = attempt.orderId ?? "http-order-1";
+    const productId = attempt.productId ?? "http-product-1";
+    const payload = await toJSONAsync({ data: { orderId, status: "accepted" } });
     const headers = { "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json", "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/" };
     if (attempt.cookie) headers.cookie = attempt.cookie;
     const response = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
@@ -126,17 +147,18 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
     const resultValues = wire?.p?.v?.[0]?.p?.v;
     const denied = Array.isArray(resultKeys) && resultKeys.includes("ok")
       && Array.isArray(resultValues) && resultValues[0]?.t === 2 && resultValues[0]?.s === 3
-      && responseText.includes("سجّل الدخول بحساب تاجر أولًا.");
+      && (!attempt.expectedMessage || responseText.includes(attempt.expectedMessage));
     if (!denied) throw new Error("Expected mutation denial for " + attempt.label + "; response was: " + responseText.slice(0, 500));
 
-    const stateOutput = queryState();
-    if (!stateOutput.includes("5|pending|0|0")) {
+    const stateOutput = queryState(orderId, productId);
+    const expectedState = productId === "http-product-2" ? "7|pending|0|0" : "5|pending|0|0";
+    if (!stateOutput.includes(expectedState)) {
       throw new Error(attempt.label + " changed order/stock/events/allocations. D1 output: " + stateOutput);
     }
     console.log(attempt.label + " passed: mutation denied and persisted state unchanged.");
   }
-  console.log("Persisted state unchanged after both cases: stock=5, order=pending, order events=0, commission allocations=0.");
-  console.log("Scope limitation: valid/expired seeded sessions, role/ownership, replay, login/logout, checkout race, and cancellation/fulfillment race remain open.");
+  console.log("Persisted state unchanged after all four cases: both orders pending, stock unchanged, no order events or commission allocations.");
+  console.log("Scope limitation: expired seeded sessions, successful owner mutation, replay, login/logout, checkout race, and cancellation/fulfillment race remain open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
