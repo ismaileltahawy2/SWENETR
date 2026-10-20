@@ -456,3 +456,24 @@ test("duplicate allocation conflict occurs before fulfillment and preserves acce
   expect(db.query("SELECT status FROM orders WHERE id='conflict-order'").get()).toEqual({ status: "accepted" });
   expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='conflict-order'").get()).toEqual({ count: 1 });
 });
+
+
+test("Association reward insert rejects stale membership eligibility", () => {
+  const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
+  insertUser.run("race-seller", "Race Seller", "race-seller@example.test", "hash", "salt", "merchant");
+  insertUser.run("race-candidate", "Race Candidate", "race-candidate@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,'verified')")
+    .run("race-identity", "Brand", "Exact Model", "new", "race-brand-exact-model");
+  const insertProduct = db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',1,'active',?)");
+  insertProduct.run("race-seller-product", "race-seller", "Seller listing", "race-identity");
+  insertProduct.run("race-candidate-product", "race-candidate", "Candidate listing", "race-identity");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled',?)")
+    .run("race-order", "race-seller-product", "race-seller", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP", "race-identity");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("race-allocation", "race-order", "commission:race-order", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='race-candidate'").run();
+
+  expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
+    .run("race-stale-reward", "race-allocation", "race-order", "race-candidate", "race-candidate-product", 10, "EGP", "{\\"canonicalProductId\\":\\"race-identity\\"}")).toThrow();
+  expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='race-order'").get()).toEqual({ count: 0 });
+});
