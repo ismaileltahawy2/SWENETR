@@ -390,3 +390,19 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Status: **CI VERIFIED on this exact branch head; PR #15 still draft/open/unmerged.** This is isolated CI evidence, not live-site verification. No production migration, deployment, payout, reserve release, or main-branch change occurred.
 - Current `fulfillment.ts` writes a richer Association eligibility snapshot including decision timestamp, seller exclusion, matched merchant/product, canonical identity verification status/time, membership status and policy version. The earlier auditability note above describes an earlier code state; review that snapshot against the database trigger and tests before any release decision.
 - Remaining financial release gates: verified referral attribution, reversals/refunds/chargebacks, reconciliation, safe payout approval, legal/tax review, and production sign-in-loop diagnosis. Rewards remain held; no actual money is moved by the surplus ledger.
+
+
+## Owner clarification — referral covers commercial deals, not buyer-only events (2026-10-20 23:37:58 UTC)
+
+- **Approved scope clarification:** In SWENETR, a referral may introduce a buyer, seller, supplier, merchant, factory, distributor, service provider, or connect multiple parties to a commercial opportunity. It is not limited to a customer buying a product.
+- The referral mechanism may use a referral URL, referral code, or another authorized attribution method. The attribution record must identify the referred party/parties, referring participant, qualifying commercial opportunity/deal, applicable policy version, and evidence/time of attribution.
+- Referral eligibility must be evaluated against the actual qualifying deal lifecycle and settlement rules—not merely a link click, signup, listing, buyer purchase, or seller introduction. The deal may involve buying, selling, supply, services, or other approved commercial transaction types.
+- **Scope boundary:** the current commission implementation is wired to fulfilled eligible product orders. This owner-approved broader referral scope is a product/architecture requirement, **not yet implemented or tested** for every deal type. Before expanding accruals, define each qualifying deal type, its commission basis, party roles, attribution window, duplicate/self-referral rules, reversals, stacking/isolation, and settlement evidence. Do not infer a new rate or change the approved 1% gross-sale model without explicit approval.
+- Referral claims that remain unresolved stay held for review; amounts confirmed not owed to any party flow directly to budget surplus under the existing approved rule.
+
+## Large-value commission arithmetic — CI verified (2026-10-20 23:35 UTC)
+
+- Replaced intermediate Number multiplication/division with BigInt in commission and weighted-share calculations to avoid precision loss for valid large safe-integer inputs.
+- Added a regression test for Number.MAX_SAFE_INTEGER gross minor units and exact commission/conservation.
+- GitHub Actions run [39515974799](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39515974799) completed successfully on exact head eb1a82b0f4f2db62e14ffa66c4ff8d5fd1002c96; all verification steps passed, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke tests, security/commerce HTTP checks and production bundle build.
+- PR #15 remains draft/open/unmerged. This is CI verification only; it does not prove live-site behavior or authorize production migration, deployment, payout or reserve release.
