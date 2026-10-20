@@ -45,8 +45,8 @@ export async function fulfillAcceptedOrder(
   // Allocation first: duplicate/idempotency conflicts raise a SQL error before fulfillment.
   // Database triggers independently enforce allocation presence and current reward eligibility.
   const statements = [
-    db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')")
-      .bind(allocationId, order.id, "commission:" + order.id, order.currency, order.total_minor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor),
+    db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')")
+      .bind(allocationId, order.id, "commission:" + order.id, order.currency, order.total_minor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, orderId, merchantId),
     db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")
       .bind(orderId, merchantId),
   ];
