@@ -222,3 +222,17 @@ No code or schema changed in this review. No branch merge, main update, producti
 - **Additional integrity risk to cover in Issue #14:** the fulfillment batch first conditionally changes an accepted order to `fulfilled`, then inserts the commission allocation with `INSERT ... SELECT ... AND NOT EXISTS`. If the insert affects zero rows because an allocation already exists or the predicate no longer holds, this is a no-op rather than necessarily a SQL error. The handler checks `results[1].meta.changes` only *after* the batch returns and reports an error, but that post-batch check does not itself undo a previously committed order transition. This can leave an order marked fulfilled without a newly recorded allocation if the no-op path is reachable.
 - **Required fix/test:** make the order transition and exactly-one allocation all-or-nothing using a database operation whose failure rolls back the whole state change; explicitly test a pre-existing allocation/idempotency conflict and assert the order remains in its prior state if allocation creation cannot occur. Do not assume a conditional zero-row statement automatically rolls back a D1 batch.
 - The same D1 integration harness must establish actual transaction/rollback behavior for SQL errors versus conditional no-op statements. Until proven and fixed, treat fulfillment/commission conservation as blocked; no payouts or production migrations.
+
+
+## Fulfillment no-op reproduction — 2026-10-20 14:52 UTC
+
+**Reproduction scope:** isolated, disposable in-memory SQLite experiment only; not Cloudflare D1, not the application handler, and not production.
+
+- Seeded an order in `accepted` state and an existing commission allocation for that order.
+- Executed the same essential SQL shape used by the reviewed fulfillment path: conditionally update `accepted` to `fulfilled`, then `INSERT ... SELECT` guarded by `changes()=1` and `NOT EXISTS`.
+- Observed: order update affected 1 row; allocation insert affected 0 rows; after commit, order remained `fulfilled` while the pre-existing allocation was the only allocation. This demonstrates that a conditional zero-row insert is not itself a rollback signal in SQLite.
+- This is a concrete SQLite reproduction of the no-op failure shape, **not proof of identical Cloudflare D1 batch behavior**. Issue #14 still requires the same case against an isolated D1 runtime and the real handler.
+- Safety note: the experiment used a fresh in-memory database and no repository or production data. The repository's Wrangler config still cannot be used as a safe D1 integration target because its bindings are placeholders and preview/production may share a database.
+- Workflow check: the current CI workflow ignores documentation-only pushes, and the available GitHub connector actions do not expose a workflow-dispatch operation. No CI run is claimed for this documentation checkpoint.
+
+**Required implementation direction to evaluate:** enforce an all-or-nothing database invariant for the fulfilled state and its commission allocation, so a missing/duplicate allocation causes a database error that rolls back the whole batch rather than merely producing a zero-row insert. Design and test the invariant against actual D1 semantics before changing handler ordering or adding triggers. Keep PR #13 draft/unmerged and payouts/reserve releases disabled.
