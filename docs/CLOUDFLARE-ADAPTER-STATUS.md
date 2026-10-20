@@ -170,3 +170,10 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - Implementation commit: `77ae7c0dc130356599fb5512c3eb7e6e35d1a691`; regression guard: `1b49f3e32cd20271e4dbf62a8e6ba50986200f4f`; schema-flow test and inventory expectation commits: `bca0e20bf6de4ee8cc2a0f3baf6c25d9d4e2d2c6`, `f5dd76dc2796cde3dd610fd3b617e5082ee66473`.
 - An initial CI run caught a stale expected-stock assertion in the expanded test; the test was corrected to account for the separate fulfilled order. The corrected run **passed**: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39374923610 on commit `f5dd76dc2796cde3dd610fd3b617e5082ee66473`. UI/adaptation contracts, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle passed.
 - PR #12 remains draft/open/unmerged. Verification remains CI/source-level with isolated SQLite tests; no live D1 integration or production access has been confirmed. No deployment, D1 provisioning/migration, DNS, secrets, or production-data changes were made.
+
+
+## Approved design addendum — Merchant Association Pool (2026-10-20 05:43:58 UTC)
+
+Owner approved a 50% project / 40% referral-user / 10% Association split of the total 1% commission on a qualifying completed sale. A new branch, `feat/merchant-association-pool`, was created from `fix/minimum-product-price` for isolated work. The full approved concept and pre-implementation audit are in [`docs/MERCHANT-ASSOCIATION-POOL.md`](MERCHANT-ASSOCIATION-POOL.md).
+
+Read-only audit result: current schema/code only track a referral-code string and coarse commission status; no money amount allocation ledger, validated referral attribution, canonical product identity, association membership, equal distribution, reversals or payout reconciliation exists. Current tests do not cover the new 50/40/10 arithmetic or eligibility rules. This is **documented and approved, not implemented or production-enabled**. No migration was applied to live D1; no deployment or merge was performed. Legal/policy review and the full test gate are required before any real-money payout.
