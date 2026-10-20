@@ -236,3 +236,18 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Workflow check: the current CI workflow ignores documentation-only pushes, and the available GitHub connector actions do not expose a workflow-dispatch operation. No CI run is claimed for this documentation checkpoint.
 
 **Required implementation direction to evaluate:** enforce an all-or-nothing database invariant for the fulfilled state and its commission allocation, so a missing/duplicate allocation causes a database error that rolls back the whole batch rather than merely producing a zero-row insert. Design and test the invariant against actual D1 semantics before changing handler ordering or adding triggers. Keep PR #13 draft/unmerged and payouts/reserve releases disabled.
+
+
+## Fulfillment atomicity guard implementation — 2026-10-20 15:00 UTC
+
+**Isolated code branch:** `fix/fulfillment-allocation-atomicity`  
+**Draft review:** [PR #15](https://github.com/ismaileltahawy2/SWENETR/pull/15), targeting `feat/merchant-association-pool`; not merged and not targeting `main`.
+
+- Added migration `0006_fulfillment_allocation_invariant.sql`. Database guards reject a new transition to `fulfilled` unless a commission allocation already exists, and reject allocation inserts for orders outside the accepted/fulfilled states.
+- Reordered the fulfillment handler to insert the unique commission allocation before updating the order to `fulfilled`. A duplicate order/idempotency conflict therefore raises a database error before the order state transition. The order-state trigger also blocks any alternate code path that tries to fulfill without an allocation.
+- Added a reward-insert eligibility trigger that rechecks the order's verified canonical identity, active Association membership, active/non-deleted exact-identity listing, and seller exclusion. A stale candidate causes the reward insert to fail closed; the batch must roll back, and a retry recomputes current eligibility before creating rewards or reserves.
+- Added regression tests for fulfillment without an allocation, duplicate allocation conflict preserving the accepted state, and stale/suspended Association membership. Adjusted existing fixtures to represent a valid exact-product reward.
+
+**CI evidence:** GitHub Actions run [39444348125](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39444348125) passed UI contract, adaptation contract, TypeScript, automated tests, Cloudflare Worker bundle, and production bundle on code tree commit `8a496ef98ca3ef6b85f4f081f2c2aff74e933722`. The later `876309e6f70a1ea493adfcac5e3170f30368a9d3` commit has no file diff and preserves the same tree.
+- These are Bun in-memory SQLite regression tests, not proof of real Cloudflare D1 semantics. The current eligibility guard deliberately fails the batch when stale eligibility is detected; retry must re-query eligibility and create the corresponding current rewards/reserve. Issue #14 remains the gate for real isolated D1 batch rollback, concurrency, cancellation-vs-fulfillment, migration upgrade and exact reward-plus-reserve conservation.
+- No production D1 migration, deployment, payout, reserve release, or merge was performed. Keep PR #15 draft until D1 integration evidence and review are complete.
