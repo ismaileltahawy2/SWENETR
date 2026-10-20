@@ -100,6 +100,24 @@ export default {
       assert(surplusAmounts?.referral === 40, "unclaimed referral share must flow directly to budget surplus");
       assert(surplusAmounts?.association === 10, "verified Association pool with no eligible merchants must flow directly to budget surplus");
       assert(surplusReserveCount?.count === 0, "confirmed unclaimed shares must not remain in a separate reserve");
+      const surplusEntry = await first<{id:string}>(db,
+        "SELECT id FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='association'",
+        ["d1-surplus-order"]);
+      assert(!!surplusEntry?.id, "budget surplus must have an auditable ledger entry");
+      let surplusUpdateRejected = false;
+      try {
+        await run(db, "UPDATE budget_surplus_entries SET amount_minor=1 WHERE id=?", [surplusEntry!.id]);
+      } catch {
+        surplusUpdateRejected = true;
+      }
+      assert(surplusUpdateRejected, "budget surplus financial entries must be immutable");
+      let surplusDeleteRejected = false;
+      try {
+        await run(db, "DELETE FROM budget_surplus_entries WHERE id=?", [surplusEntry!.id]);
+      } catch {
+        surplusDeleteRejected = true;
+      }
+      assert(surplusDeleteRejected, "budget surplus ledger entries must not be deletable");
 
       // A supplied but unverified referral code is an unresolved claim, not budget surplus.
       await createMerchant(db, "d1-referral-review-seller");
