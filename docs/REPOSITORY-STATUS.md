@@ -67,3 +67,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - GitHub PR #9 head `a0c975a945cbf22c67b762f0f8b06b60f3b64c5b` has a completed successful Verify workflow run #187: install, UI contract, adaptation contract, typecheck, automated tests, and production bundle build all passed. This validates that commit's CI, not production behavior.
 - Keep PR #9 as draft/unmerged and do not deploy or touch production data. Continue on `fix/p0-security-and-commerce` only. The planned new independent cinematic website has not been verified as created/deployed; preserve the current live version and do not represent it as the new version.
 - Next gates: inspect the public-stats endpoint and its relation to the product list; improve runtime tests so they exercise actual handlers rather than only reimplementing query semantics; then validate auth/session and order lifecycle on isolated test data. Re-check the validation error with the exact field/value before changing limits.
+
+
+## Language persistence remediation — 2026-10-20
+
+- Root cause confirmed in source: the language choice was local state in the homepage, while public info and sign-in pages had hard-coded Arabic copy; the merchant dashboard is also still largely Arabic-only.
+- Implemented on `fix/p0-security-and-commerce`: root route reapplies saved `swenetr-language` to document language/direction after route changes; About, Contact, Suggestions, and Policies pages read the saved preference and have Arabic/English copy; sign-in/register page reads the saved preference and has bilingual UI copy; regression assertions were added.
+- The merchant dashboard has not yet received full English translations. Do not describe all routes as fully translated until that work is completed and tested.
+- Verification: CI runs for the updated commits are in progress as of this entry; earlier typecheck failures occurred on intermediate commit `8a2f5c38dcce2376783c6b09263cde3c84c649d9` before its syntax correction. Do not treat the language fix as verified until the newest run for the latest branch head completes successfully.
+- No production deploy was performed; all changes remain on the draft PR branch, not `main`.
