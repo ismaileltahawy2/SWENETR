@@ -514,3 +514,10 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 - Merchant product entry now accepts brand, model, variant, capacity, memory, color, condition, region/version and optional barcode. When brand and model are present, it creates/reuses a canonical identity key and attaches the product; new identities default to **unverified**.
 - Order creation snapshots the product's canonical identity. On fulfillment, the allocation code checks that the identity is verified, selects active non-deleted matching listings from active Association members, groups by distinct merchant (so duplicate listings count once), excludes the selling merchant, and creates held reward-ledger rows using the equal-share helper. Any undistributed remainder is explicitly reserved.
 - **No automatic verification or payout is enabled.** There is not yet a trusted moderation workflow to promote an identity to verified, a verified referral-code-to-user mapping, or a release/payout workflow. Until those exist, new products remain unverified and the Association bucket remains reserved; no earnings are guaranteed.
+
+
+### 2026-10-20 — controlled product identity review
+
+- Added `canonical_product_identity_events` to retain previous/new review status, reviewer ID, note and timestamp.
+- Added a server-side review function that permits verified/held/rejected transitions only when the authenticated user ID matches the protected `SWENETR_ADMIN_USER_ID` server binding. The client cannot supply an actor/admin ID. The handler fails closed when the binding is absent and guards concurrent status transitions.
+- This review workflow is code-only until the secret is securely configured in the deployment environment; it is not enabled in production. CI for this addition is running; no deployment or live database migration occurred.
