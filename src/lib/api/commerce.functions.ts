@@ -128,7 +128,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
-  if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
+  // Seed/demo products have no merchant owner; never create an orphan order for them.
+  if (!product || product.status !== "active" || !product.owner_id) {
+    return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
+  }
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
   const total = product.price_minor * data.quantity;
