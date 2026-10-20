@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { validateOrderQuantity } from "@/lib/commerce-validation";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
@@ -425,16 +426,16 @@ function HomePage() {
     setMessage("");
     const form = new FormData(event.currentTarget);
     const quantity = Number(form.get("quantity") || 1);
-    const maxOrderQuantity = Math.min(100, selectedProduct.stock);
-    if (!Number.isInteger(quantity) || quantity < 1) {
+    const quantityError = validateOrderQuantity(quantity, selectedProduct.stock);
+    if (quantityError === "invalid") {
       setMessage(t("أدخل كمية صحيحة لا تقل عن 1.", "Enter a whole-number quantity of at least 1."));
       return;
     }
-    if (quantity > 100) {
+    if (quantityError === "per_order_limit") {
       setMessage(t("الحد الأقصى للطلب الواحد هو 100 قطعة.", "The maximum quantity per order is 100 items."));
       return;
     }
-    if (quantity > selectedProduct.stock || quantity > maxOrderQuantity) {
+    if (quantityError === "stock_limit") {
       setMessage(t("الكمية المطلوبة أكبر من المخزون المتاح.", "The requested quantity exceeds available stock."));
       return;
     }
