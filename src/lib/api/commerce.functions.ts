@@ -203,7 +203,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
         : null;
       const candidates = identity?.verification_status === "verified" && order.canonical_product_id
-        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id")
+        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN users u ON u.id=p.owner_id AND u.role='merchant' JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id")
             .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
         : { results: [] as Array<{merchant_id:string;product_id:string}> };
       const candidateRows = candidates.results ?? [];
