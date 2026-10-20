@@ -474,6 +474,6 @@ test("Association reward insert rejects stale membership eligibility", () => {
   db.query("UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='race-candidate'").run();
 
   expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
-    .run("race-stale-reward", "race-allocation", "race-order", "race-candidate", "race-candidate-product", 10, "EGP", "{\\"canonicalProductId\\":\\"race-identity\\"}")).toThrow();
+    .run("race-stale-reward", "race-allocation", "race-order", "race-candidate", "race-candidate-product", 10, "EGP", "{\"canonicalProductId\":\"race-identity\"}")).toThrow();
   expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='race-order'").get()).toEqual({ count: 0 });
 });
