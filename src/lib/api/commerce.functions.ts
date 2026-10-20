@@ -256,8 +256,8 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
   const verifiedAt = data.status === "verified";
   const results = await db.batch([
-    db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=?")
-      .bind(data.status,verifiedAt ? 1 : 0,data.identityId),
+    db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
+      .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
     db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
       .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,data.note),
   ]);
