@@ -356,7 +356,7 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
-    .run("immutable-reward", "immutable-allocation", "immutable-order", "immutable-merchant", "immutable-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
+    .run("immutable-reward", "immutable-allocation", "immutable-order", "immutable-reward-merchant", "immutable-reward-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("immutable-reserve", "immutable-allocation", 40);
 
@@ -405,7 +405,7 @@ test("no commission, Association reward, or reserve can be released before payou
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("held-allocation", "held-order", "held:commission", "EGP", 10000, 100, 50, 40, 10);
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
-    .run("held-reward", "held-allocation", "held-order", "held-merchant", "held-product", 10, "EGP", "{\"status\":\"held\"}");
+    .run("held-reward", "held-allocation", "held-order", "held-reward-merchant", "held-reward-product", 10, "EGP", "{\"status\":\"held\"}");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("held-reserve", "held-allocation", 40);
 
