@@ -122,3 +122,11 @@ This checkpoint is intentionally written before the user closes the session. Con
 - Migration `0006_fulfillment_allocation_invariant.sql` has a trigger requiring an accepted/fulfilled order before allocation insertion and another trigger requiring allocation before fulfillment. Review this trigger + D1 batch interaction against the cancellation race. Preserve atomicity and do not weaken the test to force green.
 - Next: capture the exact response wire and persisted D1 query output for both race requests; make the test fail with those diagnostics rather than an empty state; fix the underlying transition conflict safely; rerun CI.
 - Release gate remains **OPEN**. PR #15 remains draft/unmerged. No production bindings, merge, or deployment used.
+
+
+## HTTP terminal-race verification — 2026-10-20 21:02 UTC
+
+- Workflow run [39496884988](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39496884988) completed successfully on commit `a459320201be4dcbff641bee0a9da2fa80b19ef8`.
+- The HTTP-only harness passed authentication/session cases, logout invalidation, concurrent checkout, and `HTTP-RACE-09` cancellation-versus-fulfillment on disposable local D1.
+- The race outcome recorded in this run was **fulfilled** with reserved stock and exactly one commission allocation; the assertion also accepts the valid cancellation outcome (stock restored once, no allocation).
+- This is CI evidence for the tested local build, not production verification. A second CI run for the same code commit remains in progress at the time of this checkpoint. Keep PR #15 draft/unmerged and do not deploy until that run and the wider release criteria are reviewed.
