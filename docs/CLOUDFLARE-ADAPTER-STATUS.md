@@ -140,3 +140,14 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - Commits: `da7a0126dfbf49de4a03df3993e32ec9d5b9e314` (implementation), `f39b219245febeeadaa8509c2524874f08e829a7` (regression guard).
 - **Verification status:** no CI run/status was returned for the new head at the time of this note. Do not treat this patch as CI-verified until the workflow is observed completing successfully. This is a source-level security correction, not a live runtime test.
 - No merge, deployment, D1 provisioning/migration, secret/DNS change, or production-data operation was performed.
+
+
+## Verification checkpoint — 2026-10-20 05:16 UTC
+
+- **Minimum stored-price guard and referral-cancellation behavior:** PR #12, branch `fix/minimum-product-price`.
+- Product validation rejects values where `Math.round(price * 100) < 1`, preventing a positive input from becoming zero minor currency units.
+- Cancellation now changes `commission_status` to `cancelled` when `referral_code` exists; non-referral orders retain their existing `not_applicable` state.
+- Added an isolated SQLite schema-flow assertion that creates a referred pending order, cancels it, and verifies its commission status is `cancelled`.
+- **CI passed:** run https://github.com/ismaileltahawy2/SWENETR/actions/runs/39373926926 on commit `53912c4927dcde379e006ca1849efa872d3e2ec6`. UI contract, adaptation contract, TypeScript, automated tests, Cloudflare Worker bundle, and existing production bundle all passed.
+- This is isolated SQLite and CI/build verification, not a live Cloudflare D1 integration test or production test. The Wrangler D1 binding is still absent; staging remains blocked until an isolated D1 is provisioned, bound using its real ID, migrated in order, and tested with synthetic data.
+- PR #12 remains draft and unmerged. No deployment, D1 provisioning/migration, DNS, secrets, or production data changed.
