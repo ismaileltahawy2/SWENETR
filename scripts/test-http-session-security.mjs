@@ -272,8 +272,10 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     } catch (error) {
       let diagnostics = "";
       try { diagnostics = readFileSync(workerLog, "utf8").slice(-12000); } catch {}
+      const cause = error?.cause;
+      const causeDetails = cause ? JSON.stringify({ name: cause.name, message: cause.message, code: cause.code, errno: cause.errno, syscall: cause.syscall, address: cause.address, port: cause.port }) : "none";
       throw new Error("HTTP-RACE-09 transport failure for " + status + ": " + String(error) +
-        "; worker exitCode=" + worker?.exitCode + "; worker signalCode=" + worker?.signalCode + "; worker pid=" + worker?.pid +
+        "; cause=" + causeDetails + "; worker exitCode=" + worker?.exitCode + "; worker signalCode=" + worker?.signalCode + "; worker pid=" + worker?.pid +
         (diagnostics ? "\\n--- local Worker log tail ---\\n" + diagnostics : "\\nLocal Worker log was empty or unavailable."));
     }
     if (response.status >= 500) throw new Error("HTTP-RACE-09 " + status + " returned HTTP " + response.status + ": " + body.slice(0, 500));
