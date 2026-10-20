@@ -63,3 +63,10 @@ This document records the final instruction and the safe sequence. It does not c
 - Both production status records still report their existing deployed URLs, and neither is listed in Community. No deployment, rename, access change, database write, migration, or deletion was performed. The current production code may therefore differ from the newly pushed source.
 - The four original source bundles plus the merged candidate bundle were verified in the editing sandbox and checksums recorded. These backups are still workspace-local; export them to durable storage before permanently retiring any website.
 - The two original undeployed prototypes remain present. Do not delete them until the full merge, database recovery strategy, and backup export have passed verification.
+
+
+### Follow-up documentation synchronization — 2026-10-20
+
+- The updated master plan was pushed to the primary source at `8f7bd69ced864296a77fea8a499cf36547cb7bf8` and to the emergency source at `1a2ad86`. These are separate repository histories, so commit IDs differ; the checked shared runtime/document files still match by content.
+- The current source branches remain pushed but undeployed. Production URLs and slugs are still `swenetr-trade` and `swenetr-network`; both remain unlisted in Community. Renaming is deferred because the rename operation triggers a production redeploy.
+- Do not retire either prototype yet: backups remain workspace-local and must be exported to durable storage, and the emergency D1 integrity-constraint migration needs a tested, recoverable plan before any deployment.
