@@ -268,3 +268,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The observed response was `{"ok":true,"d1BatchRollback":true,"allocationFirstFulfillment":true,"staleAssociationEligibilityRejected":true}`. This exercises Wrangler's local D1/Worker runtime rather than only Bun's SQLite connection.
 - Full CI passed on commit `070c74784ba16de642a122e4ab6f62190fd610f7`: 44 automated tests, isolated local D1 migrations and Worker-runtime assertions, UI/adaptation checks, TypeScript, Cloudflare Worker build, and production build. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39446067794
 - Remaining gate: the test Worker exercises the database invariants directly, not the actual TanStack `updateOrderStatus` server handler. Issue #14 remains open for handler-level tests and concurrent cancellation/fulfillment and stock scenarios. No production data was touched; no deployment, payout, reserve release, or merge occurred.
+
+## Association pool conservation regression assertion — 2026-10-20 16:49 UTC
+
+- Added an assertion to `tests/d1/atomicity-worker.ts` that the Association pool in the successful no-eligible-merchant path equals Association rewards plus Association reserves exactly.
+- Commit: `4b71a3be50f6f7ad902cf90b107a36c2e1d54c5b`, on isolated branch `fix/fulfillment-allocation-atomicity`; draft PR #15 remains open and unmerged.
+- Validation status for this new assertion: **CODED — CI result not yet observed**. The previous CI success applies to code-tree commit `070c74784ba16de642a122e4ab6f62190fd610f7`, not this newer test-only change.
+- No production database, deployment, payout, reserve release, or `main` branch was changed.
+
