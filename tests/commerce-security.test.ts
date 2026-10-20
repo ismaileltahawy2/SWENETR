@@ -6,7 +6,7 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
   expect(api).toContain("UPDATE orders SET status='fulfilled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status='accepted'");
-  expect(api).toContain("AND status=?");
+  expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
