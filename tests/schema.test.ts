@@ -171,7 +171,8 @@ describe("ordered D1 commerce migrations", () => {
     ).run("fulfilled", "fulfilled", "order-fulfilled", "merchant-1", "accepted");
     db.exec("COMMIT");
     expect(db.query<{ status: string }, [string]>("SELECT status FROM orders WHERE id=?").get("order-fulfilled")?.status).toBe("fulfilled");
-    expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-fulfilled")?.commission_status).toBe("eligible");
+    // A supplied referral string is not verified attribution; keep the share pending until code ownership is resolved.
+    expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-fulfilled")?.commission_status).toBe("pending");
 
     db.exec("BEGIN IMMEDIATE");
     db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
