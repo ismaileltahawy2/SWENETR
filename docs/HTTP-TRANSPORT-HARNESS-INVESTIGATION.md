@@ -40,3 +40,16 @@ A test that guesses TanStack Start's generated server-function URL or payload fo
 - This is discovery evidence, **not yet a complete request contract**: the inspector has not extracted the per-function IDs and payload serialization shape needed to safely invoke `loginAccount` or `updateOrderStatus`. Do not treat transport inspection as HTTP/session authorization coverage.
 - Next step: extend the diagnostic to extract the generated manifest entries for the known exports (`loginAccount`, `logoutAccount`, `updateOrderStatus`) and their function IDs, then build the isolated HTTP test harness only from the verified manifest and serialization code. Keep the test bound to local disposable D1 and fail closed if it detects remote configuration.
 - Release gate remains **OPEN**; PR #15 remains draft/unmerged. No production data, migration, deployment, payout, or reserve release was touched.
+
+## Server-function ID extraction checkpoint — 2026-10-20 19:10 UTC
+
+The generated Cloudflare bundle from the successful transport-inspection run exposed the registered handler IDs below. These are build-derived values, not guessed endpoint identifiers:
+
+- `loginAccount`: `6230e0f03e2a4d6e2dd7e65595648e2cf664944ed17a92ba153a30074e130348`
+- `logoutAccount`: `28acfbaea77e69acb969f4dbaf3ede212c9b84a84b4dc7a518211401f7d4b1d4`
+- `updateOrderStatus`: `59c1ec2dc44bc1ee6575011430670d766b2fa952a398b020d5a0bdc2e3036819`
+
+The generated resolver maps these IDs to the corresponding `*_createServerFn_handler` exports, and the handler path parses a request body through TanStack's Seroval payload parser. The exact accepted content-type branches and serialized payload framing still need to be captured cleanly from the generated handler before issuing test mutations. IDs must be re-derived from each built bundle rather than assumed stable across source changes.
+
+The inspector now emits concise function-ID lines and segmented payload-parser excerpts after the generic marker scan. Latest code head at this checkpoint: `38833c7b24e76d4c71a52924f853a3c4d56d546e`; CI is still running, so this diagnostic revision is not yet marked verified. The HTTP/session release gate remains **OPEN**.
+
