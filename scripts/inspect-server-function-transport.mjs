@@ -2,13 +2,14 @@ import { readdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const root = "dist/server";
+const targetExports = ["loginAccount", "logoutAccount", "updateOrderStatus"];
 const needles = [
   "/_serverFn",
-  "_serverFn",
-  "x-tsr",
+  "x-tsr-serverFn",
   "serverFnId",
   "serverFnPayload",
-  "serverFn",
+  "handleServerAction",
+  "getServerFnById",
   "content-type",
 ];
 const files = [];
@@ -20,22 +21,42 @@ async function walk(dir) {
   }
 }
 await walk(root);
+
+function emitMatches(source, path, needle, cap, label) {
+  let from = 0;
+  let emitted = 0;
+  while ((from = source.indexOf(needle, from)) !== -1 && emitted < cap) {
+    const start = Math.max(0, from - 420);
+    const end = Math.min(source.length, from + needle.length + 520);
+    const snippet = source.slice(start, end).replace(/\s+/g, " ");
+    console.log(`[server-transport-inspect] type=${label} file=${path} needle=${JSON.stringify(needle)} offset=${from} snippet=${snippet}`);
+    emitted++;
+    from += needle.length;
+  }
+  return emitted;
+}
+
+// Search known exported functions first so generic transport markers cannot
+// consume the diagnostic output cap before their generated manifest context.
+let targetMatches = 0;
+for (const path of files) {
+  const source = await readFile(path, "utf8");
+  for (const target of targetExports) {
+    targetMatches += emitMatches(source, path, target, 8, "target-export");
+  }
+}
+if (!targetMatches) {
+  console.log("[server-transport-inspect] No target export names found verbatim in generated server JS; names may be transformed or represented only by IDs.");
+}
+
 let matches = 0;
 for (const path of files) {
   const source = await readFile(path, "utf8");
   for (const needle of needles) {
-    let from = 0;
-    while ((from = source.indexOf(needle, from)) !== -1) {
-      const start = Math.max(0, from - 180);
-      const end = Math.min(source.length, from + needle.length + 260);
-      const snippet = source.slice(start, end).replace(/\s+/g, " ");
-      console.log(`[server-transport-inspect] file=${path} needle=${JSON.stringify(needle)} offset=${from} snippet=${snippet}`);
-      matches++;
-      from += needle.length;
-      if (matches >= 100) {
-        console.log("[server-transport-inspect] output capped at 100 matches");
-        process.exit(0);
-      }
+    matches += emitMatches(source, path, needle, 5, "transport");
+    if (matches >= 60) {
+      console.log("[server-transport-inspect] transport output capped at 60 matches");
+      process.exit(0);
     }
   }
 }
