@@ -13,7 +13,7 @@ function LoginPage() {
     event.preventDefault(); setBusy(true); setMessage(""); const f = new FormData(event.currentTarget);
     try { const result = mode === "register" ? await registerAccount({data:{fullName:String(f.get("fullName")||""),email:String(f.get("email")||""),password:String(f.get("password")||""),role}}) : await loginAccount({data:{email:String(f.get("email")||""),password:String(f.get("password")||"")}});
       if (result.ok) { window.location.assign(result.user.role === "merchant" ? "/dashboard" : "/"); } else setMessage(result.message);
-    } catch (e) { setMessage(e instanceof Error ? e.message : "{en ? "Could not complete the operation. Please try again." : "تعذر إتمام العملية. حاول مرة أخرى."}"); } finally { setBusy(false); }
+    } catch (e) { setMessage(e instanceof Error ? e.message : (en ? "Could not complete the operation. Please try again." : "تعذر إتمام العملية. حاول مرة أخرى.")); } finally { setBusy(false); }
   }
   useEffect(()=>{
     try { const saved = window.localStorage.getItem("swenetr-language"); if (saved === "en" || saved === "ar") setLanguage(saved); } catch { /* retain Arabic default */ }
