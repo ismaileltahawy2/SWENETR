@@ -301,3 +301,13 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The latest PR head was refreshed to `ae764389e50e3a2a9e642c5ab505fe38ce107cdf`. The GitHub workflow-run lookup returned no run for the new commit, and combined commit status returned no checks. Therefore **CI has not been verified for these new commits**; do not infer that the test passed.
 - This is still a source-level test, not a real HTTP integration test. The HTTP/session release gate remains **OPEN**; continue with a local harness that exercises TanStack Start's actual server-function transport before making any release claim.
 - PR #15 remains draft/open/unmerged. No production D1, deployment, payout, reserve release, or `main` change was performed.
+
+
+## Built Worker HTTP-entry smoke harness — 2026-10-20 18:46 UTC
+
+- Added `wrangler.http-test.jsonc` with the built Worker entry `dist/server/server.js`, client assets from `dist/client`, and only a dummy D1 ID (`00000000-0000-0000-0000-000000000001`).
+- Added `scripts/test-http-entry.sh`. It refuses to run if the dummy ID or built artifacts are missing, creates a disposable local persistence directory, applies migrations with explicit Wrangler `--local`, starts the built Worker on loopback, and asserts that `GET /` returns HTML containing SWENETR.
+- Wired this smoke test after the Cloudflare Worker build in `.github/workflows/verify.yml` for the isolated branch/build configurations.
+- Commits: config `15e30ee72bc12007663d13add8e0fda4b1980432`; script `2126fa27c3e7d566781a6db3fe3a644904ddfc9e`; workflow `89e0467dfc18bea78d9774d56270f2c466df23e0`.
+- **Not yet executed/validated in CI.** The harness checks that the real built Worker entry can serve the homepage with isolated local D1. It does not yet invoke TanStack server-function POST transport and is not a session/authorization integration test.
+- Next gate: run CI on this exact branch head, repair any build/harness issue shown by logs, then derive the actual server-function transport from generated build output and add request/response + persisted-state auth tests. Keep PR #15 draft/unmerged and do not deploy or use production D1.
