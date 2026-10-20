@@ -131,3 +131,12 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - All workflow steps succeeded, including UI contract, SWENETR adaptation contract, typecheck, automated tests, Cloudflare Worker bundle, and existing production bundle.
 - This validates the current source/build checks only. It does **not** prove concurrency correctness against a live D1 database or production behavior.
 - Deployment remains blocked pending an isolated, explicitly configured D1 database and verified migration/runtime binding. No database, secrets, DNS, Worker deployment, production site, or main branch was changed.
+
+## Security follow-up — 2026-10-20
+
+- **Login throttling bypass found and patched on the adapter test branch:** the prior key was scoped to both IP and email, so a client could evade the limit by cycling through different email addresses from the same IP.
+- `src/lib/api/commerce.functions.ts` now applies both an IP-wide limit (30 attempts per 15-minute window) and a per-IP/per-account limit (10 per 15-minute window). Successful login clears both counters. The account-specific counter remains hashed, as before.
+- `scripts/check-adaptation.mjs` now includes a regression guard requiring both limits and the combined threshold condition.
+- Commits: `da7a0126dfbf49de4a03df3993e32ec9d5b9e314` (implementation), `f39b219245febeeadaa8509c2524874f08e829a7` (regression guard).
+- **Verification status:** no CI run/status was returned for the new head at the time of this note. Do not treat this patch as CI-verified until the workflow is observed completing successfully. This is a source-level security correction, not a live runtime test.
+- No merge, deployment, D1 provisioning/migration, secret/DNS change, or production-data operation was performed.
