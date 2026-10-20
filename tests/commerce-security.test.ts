@@ -54,7 +54,8 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("calculateCommissionAllocation(order.total_minor)");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
-  expect(handler).toContain("AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
+  expect(handler).toContain("VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')");
+  expect(handler.indexOf("INSERT INTO commission_allocations")).toBeLessThan(handler.indexOf("UPDATE orders SET status='fulfilled'"));
   expect(handler).toContain("no_verified_referral");
   expect(handler).toContain("held_for_review");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
