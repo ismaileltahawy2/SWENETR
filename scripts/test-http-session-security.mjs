@@ -118,7 +118,7 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
     const responseText = await response.text();
     if (response.status >= 500) throw new Error(attempt.label + " returned HTTP " + response.status + ": " + responseText);
     let decoded;
-    try { decoded = fromJSON(JSON.parse(responseText)); }
+    try { decoded = fromJSON(responseText); }
     catch (error) { throw new Error("Could not decode actual server-function response for " + attempt.label + " (HTTP " + response.status + "): " + responseText.slice(0, 500)); }
     const denied = decoded?.result?.ok === false || decoded?.ok === false;
     if (!denied) throw new Error("Expected mutation denial for " + attempt.label + "; response was: " + responseText.slice(0, 500));
