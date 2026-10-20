@@ -244,6 +244,9 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   console.log("HTTP-CHECKOUT-08 passed: concurrent checkout reserved only available stock and created exactly one order/event.");
 
 
+  // Use a fresh, dedicated merchant session because HTTP-SESSION-07 intentionally revoked the original cookie.
+  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "INSERT INTO sessions (id,user_id,expires_at) VALUES ('http-session-race-merchant-a','http-merchant-a',datetime('now','+1 day'))"]);
+
   // Race merchant cancellation against fulfillment on a separate accepted order, over the real HTTP boundary.
   const raceProductId = "http-product-terminal-race";
   const raceOrderId = "http-order-terminal-race";
@@ -258,7 +261,7 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
       headers: {
         "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
         "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
-        "cookie": "swenetr_session=http-session-merchant-a"
+        "cookie": "swenetr_session=http-session-race-merchant-a"
       },
       body: JSON.stringify(payload)
     });
