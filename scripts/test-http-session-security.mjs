@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fromJSON, toJSONAsync } from "seroval";
@@ -12,6 +12,7 @@ const persistDir = mkdtempSync(join(tmpdir(), "swenetr-http-auth-"));
 const sqlFile = join(persistDir, "seed.sql");
 const workerLog = join(persistDir, "worker.log");
 let worker;
+let workerLogFd;
 
 function run(args) {
   return execFileSync("bunx", ["wrangler", ...args], {
@@ -84,11 +85,11 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", sqlFile]);
 
   const id = findRpcId("updateOrderStatus");
-  const logStream = (await import("node:fs")).createWriteStream(workerLog);
+  workerLogFd = openSync(workerLog, "a");
   worker = spawn("bunx", [
     "wrangler", "dev", "--local", "--persist-to", persistDir, "--config", config,
     "--ip", "127.0.0.1", "--port", "8802", "--log-level", "error",
-  ], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, stdio: ["ignore", logStream, logStream] });
+  ], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, stdio: ["ignore", workerLogFd, workerLogFd] });
 
   let ready = false;
   for (let attempt = 0; attempt < 45; attempt++) {
@@ -132,6 +133,7 @@ VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000
   console.log("Scope limitation: valid/expired seeded sessions, role/ownership, replay, login/logout, checkout race, and cancellation/fulfillment race remain open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
+  if (workerLogFd !== undefined) closeSync(workerLogFd);
   await new Promise((resolve) => setTimeout(resolve, 300));
   rmSync(persistDir, { recursive: true, force: true });
 }
