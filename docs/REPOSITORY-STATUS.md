@@ -183,3 +183,10 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Checkout normalizes submitted codes to uppercase, rejects unknown/disabled codes before stock changes, rejects a merchant's own code on their own product, and sets referral commission status to pending only after registry validation. A checkout without a code remains a normal order.
 - Added source-contract checks plus isolated SQLite-semantics cases for unknown, self-referral, and disabled codes. These are not production D1 integration tests and do not establish concurrency correctness.
 - CI passed for the dashboard/backend revision in runs #39450390467 and #39450399047, and for the referral-runtime tests in run #39450541167 (commit `d51d6c0afeb2a13f91ebd78c758d121966f07f93`). The current documentation-only commit has its own CI run in progress. PR #9 remains draft and unmerged; no production deploy or database writes were performed.
+
+
+## Customer/supplier referral-code access — 2026-10-20
+
+- Added `/account` for signed-in customers and suppliers to view and copy their active referral code; merchant accounts continue to use `/dashboard`.
+- Updated login and existing-session redirects so customer/supplier accounts land on `/account` instead of the public homepage. The account page uses the authenticated server context, not a code supplied by the browser.
+- Added a UI contract test for the account route and redirects. CI verification is pending for this newest commit; no production deploy or merge.
