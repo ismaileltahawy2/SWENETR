@@ -209,9 +209,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const candidateRows = candidates.results ?? [];
       const distribution = distributeAssociationPool(allocation.associationPoolMinor,user.id,candidateRows.map((row) => row.merchant_id));
       const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id,row.product_id]));
+      // Insert the unique allocation first. A duplicate/idempotency conflict must raise a SQL
+      // error before the order can become fulfilled; the DB trigger also blocks fulfillment
+      // without an allocation. D1 batch rollback semantics must still be verified by Issue #14.
       const statements = [
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,?,?,?,?,?,?,NULL,'pending')").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor),
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").bind(data.orderId,user.id),
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor,order.id,user.id,order.id),
       ];
       if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));
       if (distribution.undistributedMinor > 0) {
@@ -225,8 +228,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),order.id,user.id,allocationId));
       const results = await db.batch(statements);
-      if (!results[0]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      if (!results[1]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
+      if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
+      if (!results[1]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
       return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية." };
     }
     const results = await db.batch([
