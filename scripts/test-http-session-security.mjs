@@ -260,6 +260,15 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status) VALUES ('" + fixture.order + "','" + fixture.product + "','http-merchant-a','Control Buyer','01000000000','Isolated control address',1,1000,1000,'EGP','accepted','not_applicable')"]);
   }
   async function postTerminalStatus(orderId, status) {
+    // Probe the same listener immediately before each terminal mutation. This separates
+    // a dead/unreachable local HTTP listener from a POST-specific transport failure.
+    let probe;
+    try { probe = await fetch("http://127.0.0.1:8802/"); }
+    catch (error) {
+      throw new Error("HTTP-TERMINAL-CONTROL preflight GET failed before " + status + ": " + String(error) + "; worker exitCode=" + worker?.exitCode + "; worker signalCode=" + worker?.signalCode + "; worker log tail=" + readFileSync(workerLog, "utf8").slice(-5000));
+    }
+    if (probe.status !== 200) throw new Error("HTTP-TERMINAL-CONTROL preflight GET returned " + probe.status + " before " + status + "; worker log tail=" + readFileSync(workerLog, "utf8").slice(-5000));
+    console.log("HTTP-TERMINAL-CONTROL preflight GET passed before " + status + ".");
     const payload = await toJSONAsync({ data: { orderId, status } });
     let response;
     let body;
