@@ -182,3 +182,8 @@ Read-only audit result: the pre-change schema/code only tracked a referral-code 
 ## Product identity / Association distribution checkpoint (2026-10-20)
 
 The isolated feature branch now collects product brand/model/variant/capacity/memory/color/condition/region/barcode, creates/reuses a canonical identity with status `unverified`, and snapshots that identity onto orders. Fulfillment checks for verified identity before matching active, non-deleted listings of active members, groups by distinct merchant, excludes the seller, and records held reward rows or explicit undistributed reserves. There is no trusted identity-moderation flow or reward-release/payout service yet; all rewards remain held. Referral code ownership is still unverified, so the 40% share is reserved. No live D1 migration, production deployment or merge.
+
+
+## Controlled product identity review (2026-10-20)
+
+Added an append-only identity review event table and server-side moderation function protected by the `SWENETR_ADMIN_USER_ID` binding. The function fails closed unless the current authenticated user matches that protected server-side ID, logs previous/new status and note, and guards concurrent review transitions. The binding must be configured securely before use; this change does not configure secrets, migrate live D1 or deploy the app. CI is pending for this latest change.
