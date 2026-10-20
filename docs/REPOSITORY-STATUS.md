@@ -76,3 +76,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - The merchant dashboard has not yet received full English translations. Do not describe all routes as fully translated until that work is completed and tested.
 - Verification: CI runs for the updated commits are in progress as of this entry; earlier typecheck failures occurred on intermediate commit `8a2f5c38dcce2376783c6b09263cde3c84c649d9` before its syntax correction. Do not treat the language fix as verified until the newest run for the latest branch head completes successfully.
 - No production deploy was performed; all changes remain on the draft PR branch, not `main`.
+
+
+## Welcome music interaction update — 2026-10-20
+
+- Implemented on `fix/p0-security-and-commerce`: the homepage welcome-music prototype attempts autoplay by default; if browser autoplay policy blocks audio, it retries after the first pointer or keyboard interaction.
+- The single music control now clearly toggles music on/off. The preference is stored as `swenetr-music-enabled` and respected on later homepage visits.
+- Improved the synthesized prototype with layered harmonics, gentle left/right stereo panning, and a softer low-pass tone to create more spatial depth. This remains a synthesized prototype, not the final original recorded SWENETR brand soundtrack.
+- Added a landing contract test for the autoplay fallback, persisted preference, stereo effect and toggle labels.
+- Browser policy still may require a first interaction; autoplay cannot be guaranteed on every browser/device. No production deployment was performed. Check the newest CI run before treating the code as verified.
