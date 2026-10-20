@@ -129,7 +129,9 @@ test("registration creates an account referral code and session atomically", () 
   const body = section("registerAccount", "loginAccount");
   expect(body).toContain('const referralCode = "SW-" + id.replace(/-/g, "").slice(0, 12).toUpperCase()');
   expect(body).toContain('INSERT INTO referral_codes (code,user_id) VALUES (?,?)');
-  expect(body).toContain('referral_code: row.referral_code');
+  const login = section("loginAccount", "logoutAccount");
+  expect(login).toContain('referral_codes.code AS referral_code');
+  expect(login).toContain('referral_code: row.referral_code');
 });
 
 test("public checkout rejects active products without a merchant owner", () => {
