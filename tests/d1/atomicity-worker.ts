@@ -71,15 +71,35 @@ export default {
       assert(safeOrder?.status === "fulfilled", "allocation-first fulfillment should complete the order");
       assert(safeAllocationCount?.count === 1, "actual fulfillment service should write exactly one allocation");
 
-      // Every Association pool unit must be either rewarded or explicitly reserved.
+      // Every Association pool unit must be rewarded, held for unresolved review, or sent to budget surplus.
       const safePool = await first<{association_pool_minor:number}>(db,
         "SELECT association_pool_minor FROM commission_allocations WHERE order_id=?", ["d1-safe-order"]);
       const safeRewards = await first<{amount:number}>(db,
         "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE order_id=?", ["d1-safe-order"]);
       const safeAssociationReserve = await first<{amount:number}>(db,
         "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='association'", ["d1-safe-order"]);
-      assert(safePool?.association_pool_minor === (safeRewards?.amount ?? 0) + (safeAssociationReserve?.amount ?? 0),
-        "Association rewards plus Association reserve must equal the allocation pool exactly");
+      const safeAssociationSurplus = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='association'", ["d1-safe-order"]);
+      assert(safePool?.association_pool_minor === (safeRewards?.amount ?? 0) + (safeAssociationReserve?.amount ?? 0) + (safeAssociationSurplus?.amount ?? 0),
+        "Association rewards, unresolved-review reserve, and budget surplus must conserve the pool exactly");
+
+      // Confirmed unclaimed shares go directly to budget surplus, never a separate reserve.
+      await createMerchant(db, "d1-surplus-seller");
+      await run(db, "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,'new',?,'verified')",
+        ["d1-surplus-identity", "SurplusBrand", "SurplusModel", "surplusbrand-surplusmodel"]);
+      await createProduct(db, "d1-surplus-product", "d1-surplus-seller", "d1-surplus-identity");
+      await createOrder(db, "d1-surplus-order", "d1-surplus-product", "d1-surplus-seller", "d1-surplus-identity");
+      const surplusFulfillment = await fulfillAcceptedOrder(db, "d1-surplus-seller", "d1-surplus-order");
+      assert(surplusFulfillment.ok, "verified product with no eligible Association peers should fulfill");
+      const surplusAmounts = await first<{referral:number;association:number}>(db,
+        "SELECT COALESCE(SUM(CASE WHEN source_bucket='referral' THEN amount_minor ELSE 0 END),0) AS referral, COALESCE(SUM(CASE WHEN source_bucket='association' THEN amount_minor ELSE 0 END),0) AS association FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)",
+        ["d1-surplus-order"]);
+      const surplusReserveCount = await first<{count:number}>(db,
+        "SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)",
+        ["d1-surplus-order"]);
+      assert(surplusAmounts?.referral === 40, "unclaimed referral share must flow directly to budget surplus");
+      assert(surplusAmounts?.association === 10, "verified Association pool with no eligible merchants must flow directly to budget surplus");
+      assert(surplusReserveCount?.count === 0, "confirmed unclaimed shares must not remain in a separate reserve");
 
       // Stale Association eligibility must be rejected at the exact reward-write boundary.
       await createMerchant(db, "d1-eligibility-seller");
