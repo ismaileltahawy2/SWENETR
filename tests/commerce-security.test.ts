@@ -105,3 +105,34 @@ test("merchant order transitions require an authenticated merchant session", () 
   expect(handler).toContain("fulfillAcceptedOrder(db, user.id, data.orderId)");
   expect(handler).toContain("cancelPendingOrder(db, user.id, data.orderId)");
 });
+
+test("sessions reject missing and expired database tokens and cookies are hardened", () => {
+  expect(api).toContain("async function currentUser()");
+  expect(api).toContain("if (!token) return null");
+  expect(api).toContain("sessions.expires_at > datetime('now')");
+  expect(api).toContain("HttpOnly; Secure; SameSite=Lax; Max-Age=");
+  expect(api).toContain("export const logoutAccount");
+  expect(api).toContain('DELETE FROM sessions WHERE id=?');
+});
+
+test("merchant product deletion is scoped to the authenticated owner", () => {
+  const start = api.indexOf("export const deleteMerchantProduct");
+  const end = api.indexOf("export const listPublicMerchants", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("const user = await currentUser()");
+  expect(handler).toContain('user.role !== "merchant"');
+  expect(handler).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(handler).toContain(".bind(data.productId, user.id)");
+  expect(handler).toContain("if (!result.meta.changes)");
+});
+
+test("order mutation cannot proceed for a missing session or non-merchant role", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const reviewCanonicalProductIdentity", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("const user = await currentUser()");
+  expect(handler).toContain('if (!user || user.role !== "merchant")');
+  expect(handler).toContain("cancelPendingOrder(db, user.id, data.orderId)");
+  expect(handler).toContain("fulfillAcceptedOrder(db, user.id, data.orderId)");
+});
+
