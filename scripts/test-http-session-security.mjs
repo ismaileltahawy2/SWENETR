@@ -37,8 +37,12 @@ function findRpcId(functionName) {
     const marker = 'name: "' + functionName + '"';
     let cursor = 0;
     while ((cursor = source.indexOf(marker, cursor)) !== -1) {
-      const registration = source.slice(Math.max(0, cursor - 1000), cursor + marker.length + 200);
-      if (registration.includes("createServerRpc(")) {
+      const registrationStart = source.lastIndexOf("createServerRpc(", cursor);
+      const nextRegistrationStart = source.indexOf("createServerRpc(", cursor + marker.length);
+      const registration = registrationStart >= 0
+        ? source.slice(registrationStart, nextRegistrationStart >= 0 ? nextRegistrationStart : cursor + marker.length + 1200)
+        : "";
+      if (registration.includes(marker)) {
         const id = registration.match(/id: "([a-f0-9]{64})"/)?.[1];
         if (id) return id;
       }
