@@ -1,0 +1,99 @@
+import { describe, expect, test } from "bun:test";
+import {
+  calculateCommissionAllocation,
+  distributeAssociationPool,
+} from "../src/lib/commerce/commission-allocation";
+
+describe("SWENETR 1% commission allocation", () => {
+  test("splits a 1,000 EGP sale into 5 EGP project, 4 EGP referral and 1 EGP association", () => {
+    // EGP uses piastres: gross 100,000 piastres; 1% commission = 1,000 piastres.
+    expect(calculateCommissionAllocation(100_000)).toEqual({
+      grossMinor: 100_000,
+      commissionMinor: 1_000,
+      projectShareMinor: 500,
+      referralShareMinor: 400,
+      associationPoolMinor: 100,
+      ruleVersion: "commission-split-v1-50-40-10",
+    });
+  });
+
+  test("uses integer minor units and conserves odd commission amounts", () => {
+    for (let grossMinor = 0; grossMinor <= 100_000; grossMinor += 1) {
+      const allocation = calculateCommissionAllocation(grossMinor);
+      expect(
+        allocation.projectShareMinor +
+          allocation.referralShareMinor +
+          allocation.associationPoolMinor,
+      ).toBe(allocation.commissionMinor);
+      for (const amount of [
+        allocation.commissionMinor,
+        allocation.projectShareMinor,
+        allocation.referralShareMinor,
+        allocation.associationPoolMinor,
+      ]) {
+        expect(Number.isSafeInteger(amount)).toBe(true);
+        expect(amount).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  test("rejects negative, fractional and unsafe monetary inputs", () => {
+    expect(() => calculateCommissionAllocation(-1)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(1.5)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  });
+});
+
+describe("equal merchant association distribution", () => {
+  test("splits one EGP equally among 20 distinct merchants (5 piastres each)", () => {
+    const candidates = Array.from({ length: 20 }, (_, i) => `merchant-${String(i + 1).padStart(2, "0")}`);
+    const distribution = distributeAssociationPool(100, "selling-merchant", candidates);
+    expect(distribution.rewards).toHaveLength(20);
+    expect(distribution.rewards.every((reward) => reward.amountMinor === 5)).toBe(true);
+    expect(distribution.undistributedMinor).toBe(0);
+    expect(distribution.rewards.reduce((sum, reward) => sum + reward.amountMinor, 0)).toBe(100);
+  });
+
+  test("excludes the seller and deduplicates multiple listings for one merchant", () => {
+    const distribution = distributeAssociationPool(100, "seller", [
+      "seller",
+      "merchant-b",
+      "merchant-a",
+      "merchant-a",
+      "merchant-b",
+    ]);
+    expect(distribution.eligibleMerchantIds).toEqual(["merchant-a", "merchant-b"]);
+    expect(distribution.rewards).toEqual([
+      { merchantId: "merchant-a", amountMinor: 50 },
+      { merchantId: "merchant-b", amountMinor: 50 },
+    ]);
+    expect(distribution.undistributedMinor).toBe(0);
+  });
+
+  test("keeps the entire pool reserved when no eligible merchants exist", () => {
+    expect(distributeAssociationPool(100, "seller", [])).toEqual({
+      eligibleMerchantIds: [],
+      rewardPerMerchantMinor: 0,
+      rewards: [],
+      undistributedMinor: 100,
+    });
+  });
+
+  test("keeps indivisible minor-unit remainder visible rather than losing it", () => {
+    const distribution = distributeAssociationPool(101, "seller", ["merchant-a", "merchant-b"]);
+    expect(distribution.rewards).toEqual([
+      { merchantId: "merchant-a", amountMinor: 50 },
+      { merchantId: "merchant-b", amountMinor: 50 },
+    ]);
+    expect(distribution.undistributedMinor).toBe(1);
+    expect(
+      distribution.rewards.reduce((sum, reward) => sum + reward.amountMinor, 0) +
+        distribution.undistributedMinor,
+    ).toBe(101);
+  });
+
+  test("rejects invalid pool values and missing seller identity", () => {
+    expect(() => distributeAssociationPool(-1, "seller", ["merchant-a"])).toThrow(RangeError);
+    expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
+  });
+});
