@@ -158,3 +158,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Verify run #39448568119 completed successfully for commit `026c1721594f18f219ed9016bd8406302443442f`, including the repository's configured typecheck, automated tests, UI/adaptation contracts, and production build.
 - Important scope: these new security assertions inspect production-handler source text; they are regression checks, not runtime invocation of the Cloudflare D1 handler. The SQLite harness separately tests SQL semantics but does not prove real concurrent D1 behavior.
 - Follow-up should add a D1-compatible isolated integration harness and test stock contention/idempotent cancellation without touching production data. PR #9 stays draft and unmerged; no production deployment or database writes were made.
+
+
+## Checkout runtime regression coverage — 2026-10-20 15:30 UTC
+
+- Added isolated SQLite-harness cases confirming order unit price and total are derived from the persisted product price, and that a paused product cannot create an order, event, or stock change.
+- The harness now also performs the active-status and owner preflight checks before its SQL sequence. This is still a test harness that reimplements the sequence, not a direct call to the production D1 server handler.
+- Verify run #39449006062 completed successfully for commit `9052769604c1f3a59aa4e76c12061ff45ee41d56`, including configured typecheck, automated tests, UI/adaptation checks, and production build.
+- Remaining gap: no true Cloudflare D1 integration test or concurrent-request contention proof has been run. Do not treat local SQLite sequential tests as concurrency assurance. Draft PR #9 remains unmerged; no production deployment or production database changes were made.
