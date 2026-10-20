@@ -1,0 +1,94 @@
+-- SWENETR Merchant Association Pool foundation. Additive only; not applied to live D1.
+CREATE TABLE IF NOT EXISTS merchant_association_memberships (
+  merchant_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','suspended','withdrawn')),
+  policy_version TEXT NOT NULL DEFAULT 'association-v1',
+  joined_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Enroll new merchant accounts automatically at database level.
+CREATE TRIGGER IF NOT EXISTS trg_association_membership_on_merchant_insert
+AFTER INSERT ON users
+WHEN NEW.role = 'merchant'
+BEGIN
+  INSERT OR IGNORE INTO merchant_association_memberships (merchant_id) VALUES (NEW.id);
+END;
+
+-- Backfill existing merchant accounts in this database.
+INSERT OR IGNORE INTO merchant_association_memberships (merchant_id)
+SELECT id FROM users WHERE role = 'merchant';
+
+CREATE TABLE IF NOT EXISTS canonical_product_identities (
+  id TEXT PRIMARY KEY,
+  brand TEXT NOT NULL,
+  model TEXT NOT NULL,
+  variant TEXT NOT NULL DEFAULT '',
+  capacity_spec TEXT NOT NULL DEFAULT '',
+  memory_spec TEXT NOT NULL DEFAULT '',
+  color TEXT NOT NULL DEFAULT '',
+  condition TEXT NOT NULL CHECK (condition IN ('new','used','refurbished','other')),
+  region_version TEXT NOT NULL DEFAULT '',
+  barcode TEXT NOT NULL DEFAULT '',
+  canonical_key TEXT NOT NULL UNIQUE,
+  verification_status TEXT NOT NULL DEFAULT 'unverified'
+    CHECK (verification_status IN ('unverified','verified','held','rejected')),
+  verified_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_product_identity_verification
+  ON canonical_product_identities(verification_status, canonical_key);
+
+ALTER TABLE products ADD COLUMN canonical_product_id TEXT REFERENCES canonical_product_identities(id);
+CREATE INDEX IF NOT EXISTS idx_products_canonical_identity
+  ON products(canonical_product_id, owner_id, status, deleted_at);
+
+ALTER TABLE orders ADD COLUMN canonical_product_id TEXT REFERENCES canonical_product_identities(id);
+CREATE INDEX IF NOT EXISTS idx_orders_canonical_identity
+  ON orders(canonical_product_id, status, created_at);
+
+CREATE TABLE IF NOT EXISTS commission_allocations (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  currency TEXT NOT NULL,
+  gross_minor INTEGER NOT NULL CHECK (gross_minor >= 0),
+  commission_minor INTEGER NOT NULL CHECK (commission_minor >= 0),
+  project_share_minor INTEGER NOT NULL CHECK (project_share_minor >= 0),
+  referral_share_minor INTEGER NOT NULL CHECK (referral_share_minor >= 0),
+  association_pool_minor INTEGER NOT NULL CHECK (association_pool_minor >= 0),
+  referral_user_id TEXT REFERENCES users(id),
+  rule_version TEXT NOT NULL DEFAULT 'commission-split-v1-50-40-10',
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','eligible','held','payable','paid','cancelled','reversed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  CHECK (project_share_minor + referral_share_minor + association_pool_minor = commission_minor)
+);
+CREATE INDEX IF NOT EXISTS idx_commission_allocations_status_created
+  ON commission_allocations(status, created_at);
+
+CREATE TABLE IF NOT EXISTS association_pool_rewards (
+  id TEXT PRIMARY KEY,
+  allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  merchant_id TEXT NOT NULL REFERENCES users(id),
+  matched_product_id TEXT NOT NULL REFERENCES products(id),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+  currency TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','eligible','held','payable','paid','cancelled','reversed')),
+  eligibility_snapshot TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (order_id, merchant_id)
+);
+CREATE INDEX IF NOT EXISTS idx_association_rewards_merchant_status
+  ON association_pool_rewards(merchant_id, status, created_at);
+CREATE INDEX IF NOT EXISTS idx_association_rewards_allocation
+  ON association_pool_rewards(allocation_id);
+
+CREATE TABLE IF NOT EXISTS association_pool_reserves (
+  allocation_id TEXT PRIMARY KEY REFERENCES commission_allocations(id),
+  amount_minor INTEGER NOT NULL CHECK (amount_minor >= 0),
+  reason TEXT NOT NULL CHECK (reason IN ('no_eligible_merchants','fractional_minor_unit_remainder','held_for_review')),
+  status TEXT NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','released','reversed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
