@@ -115,7 +115,7 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   workerLogFd = openSync(workerLog, "a");
   worker = spawn("bunx", [
     "wrangler", "dev", "--local", "--persist-to", persistDir, "--config", config,
-    "--ip", "127.0.0.1", "--port", "8802", "--log-level", "error",
+    "--ip", "127.0.0.1", "--port", "8802", "--log-level", "info",
   ], { cwd: root, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, stdio: ["ignore", workerLogFd, workerLogFd] });
 
   let ready = false;
@@ -273,6 +273,7 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
       let diagnostics = "";
       try { diagnostics = readFileSync(workerLog, "utf8").slice(-12000); } catch {}
       throw new Error("HTTP-RACE-09 transport failure for " + status + ": " + String(error) +
+        "; worker exitCode=" + worker?.exitCode + "; worker signalCode=" + worker?.signalCode + "; worker pid=" + worker?.pid +
         (diagnostics ? "\\n--- local Worker log tail ---\\n" + diagnostics : "\\nLocal Worker log was empty or unavailable."));
     }
     if (response.status >= 500) throw new Error("HTTP-RACE-09 " + status + " returned HTTP " + response.status + ": " + body.slice(0, 500));
