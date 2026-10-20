@@ -36,6 +36,18 @@ test("actual order transition handler only accepts pending-to-accepted and accep
   expect(body).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
 });
 
+test("checkout trusts server-side product price and merchant ownership, not client-supplied totals", () => {
+  const body = section("placeOrder", "getMerchantDashboard");
+  expect(body).toContain("quantity: z.number().int().min(1).max(100)");
+  expect(body).toContain("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?");
+  expect(body).toContain("const total = product.price_minor * data.quantity");
+  expect(body).toContain(".bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency");
+  expect(body).not.toContain("data.price");
+  expect(body).not.toContain("data.total");
+  expect(body).toContain("product.stock < data.quantity");
+  expect(body).toContain("product.status !== \"active\" || !product.owner_id");
+});
+
 test("order placement conditionally decrements stock before inserting order and event", () => {
   expect(api).toContain("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?");
   expect(api).toContain("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT");
