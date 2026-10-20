@@ -38,6 +38,9 @@ jobs:
       - name: Build Cloudflare Worker bundle
         if: ${{ !cancelled() }}
         run: bun run build:cloudflare
+      - name: Inspect generated TanStack server-function transport
+        if: ${{ !cancelled() }}
+        run: node scripts/inspect-server-function-transport.mjs
       - name: Smoke-test built Worker HTTP entry against disposable local D1
         if: ${{ !cancelled() }}
         run: bash scripts/test-http-entry.sh
