@@ -37,20 +37,21 @@ function assertMinorAmount(value: number, label: string): void {
 /** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
-  const commissionMinor = Number(
-    (BigInt(grossMinor) * BigInt(COMMISSION_RATE_BASIS_POINTS) +
-      BigInt(BASIS_POINTS_DENOMINATOR / 2)) /
-      BigInt(BASIS_POINTS_DENOMINATOR),
-  );
+  const gross = BigInt(grossMinor);
+  const commissionBig = (gross * BigInt(COMMISSION_RATE_BASIS_POINTS) +
+    BigInt(BASIS_POINTS_DENOMINATOR / 2)) / BigInt(BASIS_POINTS_DENOMINATOR);
+  const commissionMinor = Number(commissionBig);
   assertMinorAmount(commissionMinor, "commissionMinor");
 
+  // Use BigInt for the weighted products too: a valid safe-integer commission multiplied
+  // by 50 can exceed Number.MAX_SAFE_INTEGER before division, corrupting large allocations.
   const allocated = SHARES.map((share, order) => {
-    const numerator = commissionMinor * share.weight;
+    const numerator = commissionBig * BigInt(share.weight);
     return {
       ...share,
       order,
-      amount: Math.floor(numerator / 100),
-      remainder: numerator % 100,
+      amount: Number(numerator / 100n),
+      remainder: Number(numerator % 100n),
     };
   });
 
