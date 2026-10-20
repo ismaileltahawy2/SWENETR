@@ -49,3 +49,12 @@ All tests must run against disposable local D1 only. Do not use production bindi
 - Confirmed the production entry delegates incoming requests to TanStack Start's generated `server-entry`; the actual HTTP test harness must exercise this entry/transport rather than calling handler helpers directly.
 - Confirmed the latest successful CI covers the current code head, but the auth tests still inspect source strings. No test was added or claimed in this follow-up; the HTTP/session release gate remains **OPEN**.
 - The workflow supports manual dispatch, but dispatching a workflow alone would not create missing HTTP integration coverage. Keep PR #15 draft and unmerged; no production action performed.
+
+
+## Follow-up verification — 2026-10-20 19:45 UTC
+
+- Verification run [39486026225](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39486026225) passed on commit `7743ac71e539c3972e914c3daddf1dfa77e05e7e`.
+- Generated Worker inspection confirmed the server-function IDs for `loginAccount`, `logoutAccount`, and `updateOrderStatus`; it also exposed the JSON payload parser and `x-tsr-serverFn` request marker.
+- The built Worker homepage smoke test, local D1 invariant tests, and existing production bundle build passed.
+- This run **does not** close the HTTP/session gate: the harness still only makes `GET /` and has not issued the server-function POST requests or asserted persisted state for the nine scenarios above.
+- Next: inspect generated client call sites for the exact URL, headers, and serialized body; then implement an HTTP-only integration harness bound to the disposable local D1 runtime and add response plus persisted-state assertions. No remote bindings.
