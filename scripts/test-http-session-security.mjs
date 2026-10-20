@@ -89,6 +89,8 @@ INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('http-session-merchant-b','http-merchant-b',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('http-session-customer-a','http-customer-a',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('http-session-expired','http-merchant-a',datetime('now','-1 minute'));
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-1','http-merchant-a','HTTP Auth Test Product A','','Test',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
@@ -122,9 +124,11 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   const attempts = [
     { label: "HTTP-AUTH-01 no session cookie", cookie: undefined, expectedMessage: "سجّل الدخول بحساب تاجر أولًا." },
     { label: "HTTP-AUTH-02 unknown session cookie", cookie: "swenetr_session=invalid-session-token", expectedMessage: "سجّل الدخول بحساب تاجر أولًا." },
+    { label: "HTTP-AUTH-02b expired session cookie", cookie: "swenetr_session=http-session-expired", expectedMessage: "سجّل الدخول بحساب تاجر أولًا." },
     { label: "HTTP-AUTH-03 authenticated customer attempts merchant mutation", cookie: "swenetr_session=http-session-customer-a", orderId: "http-order-1", productId: "http-product-1" },
     { label: "HTTP-AUTH-04 Merchant B attempts to update Merchant A order", cookie: "swenetr_session=http-session-merchant-b", orderId: "http-order-1", productId: "http-product-1" },
     { label: "HTTP-AUTH-05 Merchant A updates own pending order", cookie: "swenetr_session=http-session-merchant-a", orderId: "http-order-1", productId: "http-product-1", expectedSuccess: true },
+    { label: "HTTP-AUTH-06 replay owner acceptance", cookie: "swenetr_session=http-session-merchant-a", orderId: "http-order-1", productId: "http-product-1", expectedState: "5|accepted|1|0" },
   ];
   for (const attempt of attempts) {
     const orderId = attempt.orderId ?? "http-order-1";
@@ -156,16 +160,16 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
     }
 
     const stateOutput = queryState(orderId, productId);
-    const expectedState = attempt.expectedSuccess
+    const expectedState = attempt.expectedState ?? (attempt.expectedSuccess
       ? "5|accepted|1|0"
-      : productId === "http-product-2" ? "7|pending|0|0" : "5|pending|0|0";
+      : productId === "http-product-2" ? "7|pending|0|0" : "5|pending|0|0");
     if (!stateOutput.includes(expectedState)) {
       throw new Error(attempt.label + " produced unexpected persisted state. Expected " + expectedState + "; D1 output: " + stateOutput);
     }
     console.log(attempt.label + " passed: " + (attempt.expectedSuccess ? "owner mutation accepted exactly once." : "mutation denied and persisted state unchanged."));
   }
-  console.log("HTTP-AUTH-01 through HTTP-AUTH-05 passed: unauthorized attempts preserved state; owner acceptance created exactly one event without changing stock or creating commission allocations.");
-  console.log("Scope limitation: expired sessions, replay/idempotency, login/logout, checkout race, and cancellation/fulfillment race remain open.");
+  console.log("HTTP-AUTH-01 through HTTP-AUTH-06 passed: unauthorized/expired/replayed attempts preserved state; owner acceptance created exactly one event without changing stock or creating commission allocations.");
+  console.log("Scope limitation: login/logout lifecycle, checkout race, and cancellation/fulfillment race remain open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
