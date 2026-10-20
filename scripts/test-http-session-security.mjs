@@ -201,7 +201,44 @@ VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000
   if (replayResponse.status >= 500 || replayOk?.t !== 2 || replayOk?.s !== 3) throw new Error("HTTP-SESSION-07 stale cookie was not rejected after logout: " + replayText.slice(0, 500));
   if (!queryState("http-order-1", "http-product-1").includes("5|accepted|1|0")) throw new Error("HTTP-SESSION-07 stale cookie changed order/stock/event/allocation state.");
   console.log("HTTP-SESSION-07 passed: logout removed the session and replaying the old cookie was denied without changing commerce state.");
-  console.log("Scope limitation: checkout concurrency and cancellation/fulfillment race remain open.");
+
+  // Exercise two simultaneous real HTTP checkout requests against only disposable local D1.
+  const checkoutProductId = "http-product-checkout-race";
+  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+    "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + checkoutProductId + "','http-merchant-a','Checkout race fixture','','Test',1000,'EGP',5,'active')"]);
+  const placeOrderId = findRpcId("placeOrder");
+  const checkoutPayload = await toJSONAsync({ data: {
+    productId: checkoutProductId, customerName: "Race Test Buyer", phone: "01000000000",
+    address: "Isolated concurrency test address", quantity: 4, referralCode: ""
+  }});
+  const checkoutHeaders = {
+    "content-type": "application/json", "x-tsr-serverFn": "true", "accept": "application/json",
+    "origin": "http://127.0.0.1:8802", "referer": "http://127.0.0.1:8802/",
+    "cf-connecting-ip": "198.51.100.77"
+  };
+  const checkoutResponses = await Promise.all([1, 2].map(() => fetch("http://127.0.0.1:8802/_serverFn/" + placeOrderId, {
+    method: "POST", headers: checkoutHeaders, body: JSON.stringify(checkoutPayload)
+  })));
+  const checkoutBodies = await Promise.all(checkoutResponses.map((response) => response.text()));
+  const checkoutOutcomes = checkoutBodies.map((body, index) => {
+    if (checkoutResponses[index].status >= 500) throw new Error("HTTP-CHECKOUT-08 request " + index + " returned HTTP " + checkoutResponses[index].status + ": " + body.slice(0, 500));
+    let graph;
+    try { graph = JSON.parse(body); } catch { throw new Error("HTTP-CHECKOUT-08 invalid wire response: " + body.slice(0, 500)); }
+    const keys = graph?.p?.v?.[0]?.p?.k;
+    const values = graph?.p?.v?.[0]?.p?.v;
+    const okIndex = Array.isArray(keys) ? keys.indexOf("ok") : -1;
+    const value = okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
+    if (value?.t !== 2 || ![2, 3].includes(value?.s)) throw new Error("HTTP-CHECKOUT-08 unexpected result graph: " + body.slice(0, 500));
+    return value.s === 2;
+  });
+  const checkoutState = run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+    "SELECT (SELECT stock FROM products WHERE id='" + checkoutProductId + "') || '|' || (SELECT COUNT(*) FROM orders WHERE product_id='" + checkoutProductId + "') || '|' || (SELECT COALESCE(SUM(quantity),0) FROM orders WHERE product_id='" + checkoutProductId + "') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE product_id='" + checkoutProductId + "')) AS state"]);
+  const successCount = checkoutOutcomes.filter(Boolean).length;
+  if (successCount !== 1 || !checkoutState.includes("1|1|4|1")) {
+    throw new Error("HTTP-CHECKOUT-08 concurrency invariant failed: expected one successful order, stock 1, total reserved quantity 4, and one event. Results=" + JSON.stringify(checkoutOutcomes) + "; D1=" + checkoutState);
+  }
+  console.log("HTTP-CHECKOUT-08 passed: concurrent checkout reserved only available stock and created exactly one order/event.");
+\n  console.log("Scope limitation: cancellation/fulfillment race remains open.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   if (workerLogFd !== undefined) closeSync(workerLogFd);
