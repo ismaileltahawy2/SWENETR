@@ -186,7 +186,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    return await cancelPendingOrder(db, user.id, data.orderId);
+    try {
+      return await cancelPendingOrder(db, user.id, data.orderId);
+    } catch (error) {
+      // Preserve the original failure while exposing the service boundary in local HTTP tests.
+      console.error("[SWENETR cancellation handler exception]", error instanceof Error
+        ? { name: error.name, message: error.message, stack: error.stack }
+        : String(error));
+      throw error;
+    }
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
