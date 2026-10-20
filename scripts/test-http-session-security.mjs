@@ -67,8 +67,8 @@ try {
     const migrationPath = join(root, "migrations", name);
     const migrationSql = readFileSync(migrationPath, "utf8");
     // Strip SQL line/block comments before checking; a commented example must not count as a migration statement.
-    const executableSql = migrationSql.replace(/--[^\\n]*/g, "").replace(/\\/\\*[\\s\\S]*?\\*\\//g, "").trim();
-    if (!/\\b(?:CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)\\b/i.test(executableSql)) continue;
+    const executableSql = migrationSql.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").trim();
+    if (!/\b(?:CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)\b/i.test(executableSql)) continue;
     run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", migrationPath]);
   }
 
