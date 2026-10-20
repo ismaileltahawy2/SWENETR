@@ -61,7 +61,8 @@ CREATE TABLE IF NOT EXISTS commission_allocations (
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','eligible','held','payable','paid','cancelled','reversed')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK (project_share_minor + referral_share_minor + association_pool_minor = commission_minor)
+  CHECK (project_share_minor + referral_share_minor + association_pool_minor = commission_minor),
+  CHECK (commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER))
 );
 CREATE INDEX IF NOT EXISTS idx_commission_allocations_status_created
   ON commission_allocations(status, created_at);
