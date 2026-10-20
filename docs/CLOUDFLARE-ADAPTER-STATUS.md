@@ -187,3 +187,8 @@ The isolated feature branch now collects product brand/model/variant/capacity/me
 ## Controlled product identity review (2026-10-20)
 
 Added an append-only identity review event table and server-side moderation function protected by the `SWENETR_ADMIN_USER_ID` binding. The function fails closed unless the current authenticated user matches that protected server-side ID, logs previous/new status and note, and guards concurrent review transitions. The binding must be configured securely before use; this change does not configure secrets, migrate live D1 or deploy the app. CI passed on commit `e6a71341275d8f863e5f571c2f8fc61b3d6ed6cc` ([run 39379213207](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379213207)): TypeScript, automated tests, Worker build and production build succeeded.
+
+
+## Latest verified Association checkpoint (2026-10-20 06:19 UTC)
+
+CI passed on commit `d1a1b51e5ae9d50cc278f00531872c5dd3bcbdef` ([run 39379617887](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39379617887)): TypeScript, automated tests, Cloudflare Worker bundle and production bundle passed. The branch captures product specs, creates unverified canonical identities, uses verified identity matching to create held association rewards/reserves, and has an audited fail-closed identity review endpoint. A raw referral code is not treated as verified and its 40% remains reserved. Live D1 semantics, refunds/reversals, payout, secure admin binding configuration and legal gates remain unresolved; no live migration, production deployment or merge.
