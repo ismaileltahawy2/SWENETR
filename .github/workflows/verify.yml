@@ -33,6 +33,8 @@ jobs:
         run: bun run typecheck
       - name: Run automated tests
         run: bun run test
+      - name: Smoke-test migrations on isolated local D1
+        run: bash scripts/test-d1-migrations.sh
       - name: Build Cloudflare Worker bundle
         if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-allocation-atomicity'
         run: bun run build:cloudflare
