@@ -131,3 +131,13 @@ for (const path of clientFiles) {
 if (!clientFiles.length) {
   console.log("[server-transport-client] no generated client JS files found");
 }
+
+
+// Capture client-side transport implementation around the actual request markers.
+for (const path of clientFiles) {
+  const source = await readFile(path, "utf8");
+  for (const needle of ["x-tsr-serverFn", "application/json", "/_serverFn/"]) {
+    const count = emitMatches(source, path, needle, 2, "client-request-contract");
+    if (count) console.log(`[server-transport-client-contract] marker=${needle} matches=${count}`);
+  }
+}
