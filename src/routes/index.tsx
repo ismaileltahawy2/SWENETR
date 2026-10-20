@@ -993,11 +993,16 @@ function HomePage() {
                     name="quantity"
                     type="number"
                     required
-                    min="1"
-                    max={Math.min(100, selectedProduct.stock)}
                     defaultValue="1"
+                    aria-describedby="sw-order-quantity-help"
                   />
                 </label>
+                <p id="sw-order-quantity-help" className="sw-form-foot">
+                  {t(
+                    `الحد الأقصى 100 قطعة، وبشرط توافر الكمية في المخزون (المتاح: ${selectedProduct.stock}).`,
+                    `Maximum 100 items, subject to available stock (available: ${selectedProduct.stock}).`,
+                  )}
+                </p>
                 <label>
                   {t("كود الإحالة (اختياري)", "Referral code (optional)")}
                   <input name="referralCode" maxLength={80} placeholder="SW-REF..." />
