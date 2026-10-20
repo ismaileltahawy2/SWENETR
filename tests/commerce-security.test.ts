@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 const fulfillment = readFileSync(new URL("../src/lib/commerce/fulfillment.ts", import.meta.url), "utf8");
+const cancellation = readFileSync(new URL("../src/lib/commerce/cancellation.ts", import.meta.url), "utf8");
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
@@ -31,12 +32,14 @@ test("successful login clears only the account limiter, not the shared IP limite
 });
 
 test("cancellation restores stock only when the order transitions once", () => {
+  expect(api).toContain('import { cancelPendingOrder } from "../commerce/cancellation"');
   const start = api.indexOf("export const updateOrderStatus");
-  const end = api.indexOf("export const ", start + 1);
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
-  expect(handler).toContain("AND changes()=1");
-  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
+  expect(handler).toContain("cancelPendingOrder(db, user.id, data.orderId)");
+  expect(cancellation).toContain("status IN ('pending','accepted')");
+  expect(cancellation).toContain("AND changes()=1");
+  expect(cancellation).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
 });
 
 test("product prices cannot round down to zero stored minor units", () => {
