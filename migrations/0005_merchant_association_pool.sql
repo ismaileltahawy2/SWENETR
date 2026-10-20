@@ -109,3 +109,59 @@ CREATE TABLE IF NOT EXISTS canonical_product_identity_events (
 );
 CREATE INDEX IF NOT EXISTS idx_product_identity_events_identity
   ON canonical_product_identity_events(canonical_product_id, created_at);
+
+-- Financial integrity guardrails: monetary facts and review evidence are append-only.
+-- Status fields may evolve through authorized workflows; amounts/attribution may not be rewritten.
+CREATE TRIGGER IF NOT EXISTS trg_identity_review_events_no_update
+BEFORE UPDATE ON canonical_product_identity_events
+BEGIN
+  SELECT RAISE(ABORT, 'canonical product identity review events are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_identity_review_events_no_delete
+BEFORE DELETE ON canonical_product_identity_events
+BEGIN
+  SELECT RAISE(ABORT, 'canonical product identity review events cannot be deleted');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_financial_facts_immutable
+BEFORE UPDATE OF order_id, idempotency_key, currency, gross_minor, commission_minor,
+  project_share_minor, referral_share_minor, association_pool_minor, referral_user_id,
+  rule_version, created_at
+ON commission_allocations
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation financial facts are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_no_delete
+BEFORE DELETE ON commission_allocations
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocations cannot be deleted; use compensating entries');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_rewards_financial_facts_immutable
+BEFORE UPDATE OF allocation_id, order_id, merchant_id, matched_product_id, amount_minor,
+  currency, eligibility_snapshot, created_at
+ON association_pool_rewards
+BEGIN
+  SELECT RAISE(ABORT, 'Association reward financial facts are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_association_rewards_no_delete
+BEFORE DELETE ON association_pool_rewards
+BEGIN
+  SELECT RAISE(ABORT, 'Association rewards cannot be deleted; use compensating entries');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_reserves_financial_facts_immutable
+BEFORE UPDATE OF allocation_id, bucket_key, amount_minor, reason, created_at
+ON commission_reserves
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserve financial facts are immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_commission_reserves_no_delete
+BEFORE DELETE ON commission_reserves
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserves cannot be deleted; use compensating entries');
+END;
