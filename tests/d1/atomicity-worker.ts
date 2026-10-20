@@ -1,0 +1,98 @@
+type TestEnv = { DB: D1Database };
+type BindValue = string | number | null;
+
+async function run(db: D1Database, sql: string, values: BindValue[] = []) {
+  return db.prepare(sql).bind(...values).run();
+}
+async function first<T>(db: D1Database, sql: string, values: BindValue[] = []) {
+  return db.prepare(sql).bind(...values).first<T>();
+}
+function assert(condition: unknown, message: string): asserts condition {
+  if (!condition) throw new Error(message);
+}
+async function createMerchant(db: D1Database, id: string) {
+  await run(db, "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,'merchant')",
+    [id, id, id + "@example.test", "test-hash", "test-salt"]);
+}
+async function createProduct(db: D1Database, id: string, ownerId: string, identityId: string | null = null) {
+  await run(db, "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'Test',10000,'EGP',2,'active',?)",
+    [id, ownerId, id, identityId]);
+}
+async function createOrder(db: D1Database, id: string, productId: string, merchantId: string, identityId: string | null = null) {
+  await run(db, "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,1,10000,10000,'EGP','accepted',?)",
+    [id, productId, merchantId, "Test Buyer", "01000000000", "Isolated D1 test", identityId]);
+}
+async function createAllocation(db: D1Database, id: string, orderId: string) {
+  await run(db, "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,'EGP',10000,100,50,40,10,NULL,'pending')",
+    [id, orderId, "commission:" + orderId]);
+}
+
+export default {
+  async fetch(request: Request, env: TestEnv): Promise<Response> {
+    if (new URL(request.url).pathname !== "/__test/run") {
+      return new Response("not found", { status: 404 });
+    }
+    try {
+      const db = env.DB;
+
+      // D1 batch rollback: first statement can succeed, second must fail on unique order allocation.
+      await createMerchant(db, "d1-rollback-merchant");
+      await createProduct(db, "d1-rollback-product", "d1-rollback-merchant");
+      await createOrder(db, "d1-rollback-order", "d1-rollback-product", "d1-rollback-merchant");
+      await createAllocation(db, "d1-rollback-allocation", "d1-rollback-order");
+      let batchFailed = false;
+      try {
+        await db.batch([
+          db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").bind("d1-rollback-order"),
+          db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,'EGP',10000,100,50,40,10,NULL,'pending')")
+            .bind("d1-rollback-duplicate", "d1-rollback-order", "commission:d1-rollback-order"),
+        ]);
+      } catch {
+        batchFailed = true;
+      }
+      const rollbackOrder = await first<{status:string}>(db, "SELECT status FROM orders WHERE id=?", ["d1-rollback-order"]);
+      const rollbackAllocations = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?", ["d1-rollback-order"]);
+      assert(batchFailed, "duplicate allocation should fail the D1 batch");
+      assert(rollbackOrder?.status === "accepted", "D1 batch failure must roll back the earlier fulfillment update");
+      assert(rollbackAllocations?.count === 1, "failed batch must not add a duplicate allocation");
+
+      // The safe sequence: allocation first, then fulfillment, with the DB trigger enforcing the invariant.
+      await createMerchant(db, "d1-safe-merchant");
+      await createProduct(db, "d1-safe-product", "d1-safe-merchant");
+      await createOrder(db, "d1-safe-order", "d1-safe-product", "d1-safe-merchant");
+      const safeResults = await db.batch([
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,'EGP',10000,100,50,40,10,NULL,'pending')")
+          .bind("d1-safe-allocation", "d1-safe-order", "commission:d1-safe-order"),
+        db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'").bind("d1-safe-order"),
+      ]);
+      assert(safeResults[0]?.meta?.changes === 1 && safeResults[1]?.meta?.changes === 1, "safe allocation-first fulfillment should affect one row per statement");
+      const safeOrder = await first<{status:string}>(db, "SELECT status FROM orders WHERE id=?", ["d1-safe-order"]);
+      assert(safeOrder?.status === "fulfilled", "allocation-first fulfillment should complete the order");
+
+      // Stale Association eligibility must be rejected at the exact reward-write boundary.
+      await createMerchant(db, "d1-eligibility-seller");
+      await createMerchant(db, "d1-eligibility-candidate");
+      await run(db, "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,'new',?,'verified')",
+        ["d1-eligibility-identity", "TestBrand", "ExactModel", "testbrand-exactmodel"]);
+      await createProduct(db, "d1-eligibility-seller-product", "d1-eligibility-seller", "d1-eligibility-identity");
+      await createProduct(db, "d1-eligibility-candidate-product", "d1-eligibility-candidate", "d1-eligibility-identity");
+      await createOrder(db, "d1-eligibility-order", "d1-eligibility-seller-product", "d1-eligibility-seller", "d1-eligibility-identity");
+      await createAllocation(db, "d1-eligibility-allocation", "d1-eligibility-order");
+      await run(db, "UPDATE orders SET status='fulfilled' WHERE id=? AND status='accepted'", ["d1-eligibility-order"]);
+      await run(db, "UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id=?", ["d1-eligibility-candidate"]);
+      let staleRewardRejected = false;
+      try {
+        await run(db, "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)",
+          ["d1-stale-reward", "d1-eligibility-allocation", "d1-eligibility-order", "d1-eligibility-candidate", "d1-eligibility-candidate-product", 10, "EGP", "{\"canonicalProductId\":\"d1-eligibility-identity\"}"]);
+      } catch {
+        staleRewardRejected = true;
+      }
+      const staleRewards = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id=?", ["d1-eligibility-order"]);
+      assert(staleRewardRejected && staleRewards?.count === 0, "stale Association candidate must not receive a reward");
+
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true });
+    } catch (error) {
+      return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
+    }
+  },
+};
