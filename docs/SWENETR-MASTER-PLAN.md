@@ -477,3 +477,14 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 - Before applying migrations to staging or production, explicitly review the three demo products inserted by `migrations/0002_commerce_core.sql`; keep them only in clearly labeled synthetic environments unless approved for public display.
 - Full Higgsfield source/configuration/assets/bindings parity is still incomplete per `README.md`; the branch is not yet an approved replacement deployment.
 - No Cloudflare Worker or D1 was provisioned and no live data or settings were changed.
+
+
+## 18. Owner-approved feature — جمعية SWENETR Merchant Association Pool (2026-10-20)
+
+- **Approved by owner at 2026-10-20 05:43:58 UTC.** Official split of the total 1% transaction commission: **50% SWENETR project / 40% valid referral-user share / 10% Merchant Association Pool**. This supersedes the previous 60/40 split for the commission policy going forward; it does not change the 1% gross-sale commission basis.
+- Example: 1,000 EGP completed sale → 10 EGP commission → 5 EGP project, 4 EGP referral share, 1 EGP Association pool; 20 distinct eligible merchants with the same exact canonical product/specifications receive 0.05 EGP each.
+- The Association is a distinct accounting/reward subsystem. Merchant enrollment is automatic at merchant onboarding, but membership is not a guarantee of earnings. Only eligible distinct merchants listing the same validated product identity before the qualifying sale may share; exclude the selling merchant, duplicate listings/accounts and invalid or inactive listings.
+- Detailed design, ledger invariants, legal/policy gates and acceptance tests: [Merchant Association Pool Architecture Addendum](MERCHANT-ASSOCIATION-POOL.md).
+- **Roadmap:** add canonical product identity/validation; merchant membership; immutable 50/40/10 commission ledger; idempotent equal-pool rewards; reserves, reversals, reconciliation and audit; then security/legal review and full acceptance tests. This is approved/planned, not shipped.
+- **Open policy gates:** when no valid referral exists, the 40% bucket stays reserved rather than silently reassigned; when no eligible matching merchants exist, the 10% stays in an undistributed reserve. Integer minor-unit rounding/remainder handling, fulfillment evidence, refund window, payout/KYC/tax terms and legal review must be resolved before real payouts.
+- **Code audit on 2026-10-20:** current commerce code has order/referral status bookkeeping but no commission amount ledger, verified referral attribution, canonical product matching, Association membership, distribution/reversal ledger or payout reconciliation. Existing tests do not test 50/40/10 arithmetic. Implementation is explicitly pending; no production changes or merge occurred.
