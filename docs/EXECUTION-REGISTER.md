@@ -259,3 +259,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Added the smoke test as a CI step after the Bun suite. It does not reference `wrangler.jsonc`, a live D1 ID, or any remote database; all commands explicitly use `--local`.
 - CI run [39445274176](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39445274176) passed the isolated local D1 migration smoke test, all 44 automated tests, UI/adaptation checks, TypeScript, Cloudflare Worker build, and production build.
 - Scope limitation: this validates the migration chain and trigger installation in Wrangler's local D1 runtime, but does **not** yet execute the actual server handlers or prove production D1 concurrency semantics. Issue #14 remains open for a handler-level isolated D1 test harness. No production database was touched, and no deployment, payout, reserve release, or merge occurred.
+
+
+## Local D1 Worker-runtime batch tests — 2026-10-20 15:12 UTC
+
+- Expanded the isolated local D1 test harness with `tests/d1/atomicity-worker.ts`, launched only through the test-only `wrangler.test.jsonc` and Wrangler `--local`.
+- The Worker test now uses the D1 binding and `DB.batch()` to verify that a later duplicate-allocation SQL error rolls back an earlier `accepted → fulfilled` update; it also verifies the safe allocation-first fulfillment sequence and that a suspended Association member cannot receive a stale reward.
+- The observed response was `{"ok":true,"d1BatchRollback":true,"allocationFirstFulfillment":true,"staleAssociationEligibilityRejected":true}`. This exercises Wrangler's local D1/Worker runtime rather than only Bun's SQLite connection.
+- Full CI passed on commit `070c74784ba16de642a122e4ab6f62190fd610f7`: 44 automated tests, isolated local D1 migrations and Worker-runtime assertions, UI/adaptation checks, TypeScript, Cloudflare Worker build, and production build. Run: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39446067794
+- Remaining gate: the test Worker exercises the database invariants directly, not the actual TanStack `updateOrderStatus` server handler. Issue #14 remains open for handler-level tests and concurrent cancellation/fulfillment and stock scenarios. No production data was touched; no deployment, payout, reserve release, or merge occurred.
