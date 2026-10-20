@@ -190,3 +190,6 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Added `/account` for signed-in customers and suppliers to view and copy their active referral code; merchant accounts continue to use `/dashboard`.
 - Updated login and existing-session redirects so customer/supplier accounts land on `/account` instead of the public homepage. The account page uses the authenticated server context, not a code supplied by the browser.
 - Added a UI contract test for the account route and redirects. CI verification is pending for this newest commit; no production deploy or merge.
+
+
+- CI caught an outdated repository adaptation assertion that still expected customer/supplier login to redirect to the public home page. Updated `scripts/check-adaptation.mjs` to require the new `/account` flow and check the account referral-code access. This was a test-contract mismatch, not a production code failure; latest CI run is pending.
