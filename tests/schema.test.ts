@@ -130,7 +130,8 @@ describe("ordered D1 commerce migrations", () => {
     ).run("order-1", "order-1");
     db.exec("COMMIT");
 
-    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+    // The fulfilled test order still holds one unit; duplicate cancellation must not restore the cancelled order twice.
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(4);
   });
 
   test("supports isolated per-endpoint rate-limit counters and a 15-minute reset", () => {
