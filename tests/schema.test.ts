@@ -42,7 +42,7 @@ describe("ordered D1 commerce migrations", () => {
       "canonical_product_identities",
       "commission_allocations",
       "association_pool_rewards",
-      "association_pool_reserves",
+      "commission_reserves",
     ]) {
       expect(names).toContain(table);
     }
