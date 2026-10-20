@@ -102,3 +102,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Expanded Arabic/English translations across merchant dashboard messages, product deletion, order actions, the business decision calculator, and “coming soon” navigation items. The dashboard is improved but still not fully translated; remaining Arabic-only copy must be found and reviewed.
 - No production deploy, merge to `main`, live D1 mutation, or community publication was performed.
 - The Higgsfield platform-level anonymous-access issue remains unresolved: independent fetches of the deployed homepage and static assets still return `login_required`. Follow-up evidence was added to upstream issue https://github.com/higgsfield-ai/cli/issues/63.
+
+## Verification checkpoint — 2026-10-20 00:46 UTC
+
+- Draft PR #9 head `01a72ca8cab7a4b71abdad1dfd63badf677c3d8b` completed GitHub Actions run #225 successfully: dependency install, UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build all passed.
+- The CI workflow already includes `bun run check:adapted`; no duplicate workflow step is needed.
+- Source review confirms server-side role/ownership checks, bounded login and registration attempts, conditional stock decrement, and merchant-owned product deletion are present in the reviewed branch.
+- This evidence is source/CI-only. It does not resolve the production 401/login-loop report, prove end-to-end session stability, or validate checkout/cancellation against an isolated live database.
+- Keep PR #9 draft and unmerged. Do not deploy, apply production migrations, or run destructive tests against the shared production D1 database.
+- Next verification priorities: inspect actual order validation schemas against the reported `value must be <=` error; strengthen handler-level tests beyond source-string assertions; verify role-aware login/session and order create/cancel on isolated test data. Full English coverage of the merchant dashboard and final original brand soundtrack remain unfinished.
