@@ -64,6 +64,24 @@ if (!orderHandler.includes("!product.owner_id")) {
   failures.push("Orders must not be created for unowned demo products");
 }
 
+if (!orderHandler.includes("await db.batch([") ||
+    !orderHandler.includes("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?") ||
+    !orderHandler.includes("WHERE changes()=1")) {
+  failures.push("Order creation must atomically reserve available stock and create the order only when reservation succeeds");
+}
+
+const statusStart = commerceApi.indexOf("export const updateOrderStatus");
+const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
+const statusHandler = statusStart >= 0
+  ? commerceApi.slice(statusStart, statusEnd > statusStart ? statusEnd : undefined)
+  : "";
+if (!statusHandler.includes("merchant_id=?") ||
+    !statusHandler.includes("status IN ('pending','accepted')") ||
+    !statusHandler.includes("stock=stock+(SELECT quantity FROM orders") ||
+    !statusHandler.includes("WHERE changes()=1")) {
+  failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
+}
+
 const registerStart = commerceApi.indexOf("export const registerAccount");
 const loginStart = commerceApi.indexOf("export const loginAccount");
 const registerHandler = registerStart >= 0 && loginStart > registerStart
