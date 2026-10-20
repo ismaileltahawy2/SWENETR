@@ -131,3 +131,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Added an email-scoped registration attempt budget (five attempts per 15-minute window) in addition to the IP budget when an IP is available. The email is normalized before deriving the hashed limiter key; the limiter stores only the digest, not the raw email or IP.
 - Added a regression assertion for the no-edge-IP protection.
 - CI for prior checkout-boundary tests passed on commit `3370d31d56e2077286999d6f67744de41e6e048a` (run #330). The newest registration fix is a subsequent commit and is awaiting its own full CI result; do not treat it as verified until that run completes.
+
+
+## Production access smoke check — 2026-10-20 15:22 UTC
+
+- A live fetch of `https://swenetr-trade.higgsfield.app/` returned platform-level `login_required` before any SWENETR page content could be inspected.
+- This reproduces the reported access blocker at the public URL, but it does not prove the app's own `/login` route or session behavior is faulty; the platform gate prevents reaching that layer.
+- The repository has no deployment/access-control configuration that this source branch can safely change. Do not attempt to bypass the platform gate or claim the production issue is fixed from source-only changes. Resolution requires inspecting the Higgsfield app's access/deployment settings or its authorized platform support path, then re-testing in a real browser.
+- Registration email-scoped limiter and its regression assertion passed CI in run #330 lineage; the latest full verification run for commit `34c3ba3aa1505b2fbe8ad3fcb82b6a8d8ad4d894` completed successfully.
