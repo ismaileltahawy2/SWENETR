@@ -60,9 +60,12 @@ async function currentUser(): Promise<PublicUser | null> {
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const db = requireDb();
+  const email = data.email.toLowerCase();
   const ip = requestIp();
   if (ip && await incrementRateLimit(db, await digestKey("register:" + ip)) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب من هذا الاتصال. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const email = data.email.toLowerCase();
+  // Always apply an email-scoped budget, including deployments without a trusted edge IP.
+  const emailRateKey = await digestKey("register-email:" + email);
+  if (await incrementRateLimit(db, emailRateKey) > 5) return { ok: false as const, message: "تم تجاوز عدد محاولات إنشاء الحساب لهذا البريد. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
   if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
   const salt = randomSalt();
