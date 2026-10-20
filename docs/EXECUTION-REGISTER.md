@@ -320,3 +320,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Workflow change commit: `4ea1a3f96532c5dff3446f30b0a6410030403e24`.
 - This fixes the PR-trigger configuration gap; it is **not evidence that CI has passed**. Recheck the PR and exact head checks after GitHub Actions starts. The HTTP-entry smoke test remains limited to GET /; server-function HTTP session/authorization coverage is still open.
 - PR #15 remains draft/open/unmerged. No production database, deployment, payout, reserve release, or `main` change was performed.
+
+
+## Verification run result and unconditional Worker checks — 2026-10-20 18:52 UTC
+
+- Workflow run `39478241894` for commit `d25b900972f3f60cf5160ab4dd2b25829e254a02` completed with overall success. UI contract, adaptation contract, typecheck, automated tests, isolated local D1 migration tests, and the normal production bundle build succeeded.
+- Important qualification: the Cloudflare Worker build and built-Worker HTTP smoke test steps were **skipped**, despite being expected for this branch. Therefore that run does not verify those two checks.
+- Updated both steps to use `if: ${{ !cancelled() }}`, so they run on all non-cancelled verification events rather than depending on branch-context expressions. Change commit: `ee469fa35c457fb310464eee91f8b2443931765b`.
+- Await a fresh run on this exact commit and inspect the Worker build + HTTP smoke test outcomes. The HTTP smoke test still covers only `GET /`, not TanStack server-function sessions or authorization.
+- PR #15 remains draft/open/unmerged; no production changes.
