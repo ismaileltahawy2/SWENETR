@@ -130,3 +130,11 @@ This checkpoint is intentionally written before the user closes the session. Con
 - The HTTP-only harness passed authentication/session cases, logout invalidation, concurrent checkout, and `HTTP-RACE-09` cancellation-versus-fulfillment on disposable local D1.
 - The race outcome recorded in this run was **fulfilled** with reserved stock and exactly one commission allocation; the assertion also accepts the valid cancellation outcome (stock restored once, no allocation).
 - This is CI evidence for the tested local build, not production verification. A second CI run for the same code commit remains in progress at the time of this checkpoint. Keep PR #15 draft/unmerged and do not deploy until that run and the wider release criteria are reviewed.
+
+
+## Repeatability follow-up — 2026-10-20 21:05 UTC
+
+- Follow-up workflow [39497131671](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39497131671) completed successfully on documentation checkpoint commit `53798b8a209a4a214de5cae393e3eb6091f2d68e`. The `verify` job passed typecheck, automated tests, isolated local D1 migration smoke tests, Worker build/transport checks, the HTTP mutation smoke test, and the HTTP session-security script.
+- The HTTP script log explicitly confirms **HTTP-AUTH-01 through 06**, **HTTP-SESSION-07**, **HTTP-CHECKOUT-08**, and **HTTP-RACE-09** passed. The race outcome in this run was fulfillment with reserved stock and exactly one commission allocation.
+- Repeatability is improved by this successful follow-up, but the earlier same-code run [39496875430](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39496875430) failed at the concurrent race request with `TypeError: fetch failed` / `SocketError: other side closed`, after checkout had passed. The available log does not establish whether the local Worker transport or another process condition caused the socket close. Do not dismiss that failure or add blind retries; improve failure diagnostics and rerun if changing the harness.
+- These are isolated local CI checks, not a live-site test. **Release gate remains OPEN**; PR #15 remains draft/unmerged. No production deployment or live login-fix claim is authorized by these runs.
