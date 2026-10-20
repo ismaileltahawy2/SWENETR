@@ -422,9 +422,23 @@ function HomePage() {
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedProduct) return;
-    setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
+    const quantity = Number(form.get("quantity") || 1);
+    const maxOrderQuantity = Math.min(100, selectedProduct.stock);
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setMessage(t("أدخل كمية صحيحة لا تقل عن 1.", "Enter a whole-number quantity of at least 1."));
+      return;
+    }
+    if (quantity > 100) {
+      setMessage(t("الحد الأقصى للطلب الواحد هو 100 قطعة.", "The maximum quantity per order is 100 items."));
+      return;
+    }
+    if (quantity > selectedProduct.stock || quantity > maxOrderQuantity) {
+      setMessage(t("الكمية المطلوبة أكبر من المخزون المتاح.", "The requested quantity exceeds available stock."));
+      return;
+    }
+    setBusy(true);
     try {
       const result = await placeOrder({
         data: {
@@ -432,7 +446,7 @@ function HomePage() {
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
           address: String(form.get("address") || ""),
-          quantity: Number(form.get("quantity") || 1),
+          quantity,
           referralCode: String(form.get("referralCode") || ""),
         },
       });
