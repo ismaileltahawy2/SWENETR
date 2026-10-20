@@ -17,6 +17,25 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
+test("actual cancellation handler scopes the transition to the merchant and batches stock restoration", () => {
+  const body = section("updateOrderStatus", "submitPublicMessage");
+  expect(body).toContain('if (data.status === "cancelled")');
+  expect(body).toContain("await db.batch([");
+  expect(body).toContain("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+  expect(body).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+  expect(body).toContain("AND changes()=1");
+  expect(body).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT");
+  expect(body).toContain("if (!result.meta.changes)");
+  expect(body).toContain('user.role !== "merchant"');
+});
+
+test("actual order transition handler only accepts pending-to-accepted and accepted-to-fulfilled", () => {
+  const body = section("updateOrderStatus", "submitPublicMessage");
+  expect(body).toContain('const expectedStatus = data.status === "accepted" ? "pending" : "accepted"');
+  expect(body).toContain("UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?");
+  expect(body).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
+});
+
 test("order placement conditionally decrements stock before inserting order and event", () => {
   expect(api).toContain("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?");
   expect(api).toContain("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT");
