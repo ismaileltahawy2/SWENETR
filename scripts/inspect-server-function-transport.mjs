@@ -91,3 +91,43 @@ if (builtEntry) {
     console.log("[server-transport-contract] Content-Type parser block NOT_FOUND");
   }
 }
+
+
+// Inspect generated browser call sites as well: the HTTP request contract must
+// be derived from the matching client bundle, not guessed from server internals.
+const clientRoot = "dist/client";
+const clientFiles = [];
+try {
+  await walkClient(clientRoot);
+} catch (error) {
+  console.log(`[server-transport-client] unable to scan client bundle: ${error instanceof Error ? error.message : String(error)}`);
+}
+async function walkClient(dir) {
+  for (const entry of await readdir(dir, { withFileTypes: true })) {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) await walkClient(path);
+    else if (/\.(?:js|mjs|cjs)$/.test(entry.name)) clientFiles.push(path);
+  }
+}
+const rpcIds = {
+  loginAccount: "6230e0f03e2a4d6e2dd7e65595648e2cf664944ed17a92ba153a30074e130348",
+  logoutAccount: "28acfbaea77e69acb969f4dbaf3ede212c9b84a84b4dc7a518211401f7d4b1d4",
+  updateOrderStatus: "59c1ec2dc44bc1ee6575011430670d766b2fa952a398b020d5a0bdc2e3036819",
+};
+for (const path of clientFiles) {
+  const source = await readFile(path, "utf8");
+  for (const [name, id] of Object.entries(rpcIds)) {
+    let cursor = 0;
+    let found = 0;
+    while ((cursor = source.indexOf(id, cursor)) !== -1 && found < 3) {
+      const start = Math.max(0, cursor - 700);
+      const end = Math.min(source.length, cursor + id.length + 1100);
+      console.log(`[server-transport-client] function=${name} file=${path} snippet=${source.slice(start, end).replace(/\\s+/g, " ")}`);
+      found++;
+      cursor += id.length;
+    }
+  }
+}
+if (!clientFiles.length) {
+  console.log("[server-transport-client] no generated client JS files found");
+}
