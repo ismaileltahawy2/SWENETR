@@ -35,7 +35,6 @@ for trigger in \
   }
 done
 
-echo "Isolated local D1 migration smoke test passed."
 
 
 # Start a disposable Worker bound to the same local-only D1 database and exercise batch semantics.
@@ -70,3 +69,5 @@ grep -Fq '"ok":true' "$RESPONSE" || {
   echo "D1 runtime assertions failed." >&2
   exit 1
 }
+
+echo "Isolated local D1 migration and batch/eligibility tests passed."
