@@ -68,6 +68,8 @@ describe("landing and workspace route contracts", () => {
     expect(landingRoute).toContain("if (quantity > 100)");
     expect(landingRoute).toContain("if (quantity > selectedProduct.stock || quantity > maxOrderQuantity)");
     expect(landingRoute).toContain("The requested quantity exceeds available stock.");
+    expect(landingRoute).toContain("sw-order-quantity-help");
+    expect(landingRoute).not.toContain('max={Math.min(100, selectedProduct.stock)}');
     expect(landingRoute).toContain("quantity,");
   });
 
