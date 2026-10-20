@@ -9,8 +9,8 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
-function money(minor: number, currency = "EGP") {
-  return new Intl.NumberFormat("ar-EG", {
+function money(minor: number, currency = "EGP", locale = "ar-EG") {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
     maximumFractionDigits: 2,
@@ -23,7 +23,7 @@ function DashboardPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [language, setLanguage] = useState<"ar" | "en">("ar");
-  const t = (ar: string, en: string) => language === "en" ? en : ar;
+  const t = useCallback((ar: string, en: string) => language === "en" ? en : ar, [language]);
   useEffect(() => {
     try {
       setLanguage(window.localStorage.getItem("swenetr-language") === "en" ? "en" : "ar");
@@ -53,7 +53,7 @@ function DashboardPage() {
     } finally {
       setInitialLoading(false);
     }
-  }, []);
+  }, [t]);
   useEffect(() => {
     void refresh();
   }, [refresh]);
@@ -163,8 +163,7 @@ function DashboardPage() {
             {t("تعذر تحميل", "Could not load")} <em>{t("مساحة العمل.", "workspace.")}</em>
           </h1>
           <p>
-            تعذر الوصول إلى بيانات الحساب. بياناتك لم تُعرض على أنها فارغة، ولم يتم تغيير أي طلب أو
-            مخزون.
+            {t("تعذر الوصول إلى بيانات الحساب. بياناتك لم تُعرض على أنها فارغة، ولم يتم تغيير أي طلب أو مخزون.", "Account data could not be reached. Your data was not shown as empty, and no orders or inventory were changed.")}
           </p>
           <div className="sw-dashboard-state-actions">
             <button className="sw-button sw-button-gold" onClick={() => void refresh()}>
@@ -212,7 +211,7 @@ function DashboardPage() {
           </a>
           <a href="#network">
             ◇ <span>{t("الشبكة", "Network")}</span>
-            <small>قريبًا</small>
+            <small>{t("قريبًا", "Coming soon")}</small>
           </a>
           <a href="#analytics">
             ▥ <span>{t("التحليلات", "Analytics")}</span>
@@ -262,13 +261,13 @@ function DashboardPage() {
                 </article>
                 <article>
                   <span>{t("المبيعات المكتملة", "Completed sales")}</span>
-                  <strong>{money(data.stats.salesMinor)}</strong>
+                  <strong>{money(data.stats.salesMinor, "EGP", language === "ar" ? "ar-EG" : "en-EG")}</strong>
                   <small>{t("الطلبات المنفذة فقط", "Fulfilled orders only")}</small>
                 </article>
                 <article>
                   <span>{t("وحدات المخزون", "Stock units")}</span>
                   <strong>
-                    {data.products.reduce((sum, p) => sum + p.stock, 0).toLocaleString("ar-EG")}
+                    {data.products.reduce((sum, p) => sum + p.stock, 0).toLocaleString(language === "ar" ? "ar-EG" : "en-EG")}
                   </strong>
                   <small>{t("إجمالي مخزون منتجاتك", "Total product inventory")}</small>
                 </article>
@@ -288,10 +287,10 @@ function DashboardPage() {
                   <label>{t("الطلب المتوقع", "Expected demand")}<input type="number" min="0" value={scenarioDemand} onChange={e => setScenarioDemand(e.target.value)} /></label>
                 </div>
                 <div className="sw-scenario-readouts" aria-live="polite">
-                  <article><span>{t("هامش الوحدة", "Unit margin")}</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100)}</strong></article>
+                  <article><span>{t("هامش الوحدة", "Unit margin")}</span><strong>{money((Number(scenarioPrice)||0)*100-(Number(scenarioCost)||0)*100, "EGP", language === "ar" ? "ar-EG" : "en-EG")}</strong></article>
                   <article><span>{t("نسبة الهامش", "Margin rate")}</span><strong>{(Number(scenarioPrice)>0?((Number(scenarioPrice)-Number(scenarioCost))/Number(scenarioPrice))*100:0).toLocaleString(language === "ar" ? "ar-EG" : "en-EG",{maximumFractionDigits:1})}%</strong></article>
-                  <article><span>فجوة {t("المخزون", "Stock")}</span><strong>{Math.max(0,Math.floor(Number(scenarioDemand)||0)-Math.floor(Number(scenarioStock)||0)).toLocaleString("ar-EG")}</strong></article>
-                  <article><span>{t("الإيراد المحتمل للمخزون", "Potential inventory revenue")}</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100)}</strong></article>
+                  <article><span>فجوة {t("المخزون", "Stock")}</span><strong>{Math.max(0,Math.floor(Number(scenarioDemand)||0)-Math.floor(Number(scenarioStock)||0)).toLocaleString(language === "ar" ? "ar-EG" : "en-EG")}</strong></article>
+                  <article><span>{t("الإيراد المحتمل للمخزون", "Potential inventory revenue")}</span><strong>{money(Math.min(Math.max(0,Math.floor(Number(scenarioStock)||0)),Math.max(0,Math.floor(Number(scenarioDemand)||0)))*Math.max(0,Number(scenarioPrice)||0)*100, "EGP", language === "ar" ? "ar-EG" : "en-EG")}</strong></article>
                 </div>
               </section>
               <div className="sw-dashboard-columns">
@@ -373,7 +372,7 @@ function DashboardPage() {
                             {p.category} · {t("مخزون", "Stock")}: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(p.price_minor, p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>{t("حذف المنتج", "Delete product")}</button></div>
+                        <div className="sw-inventory-actions"><b>{money(p.price_minor, p.currency, language === "ar" ? "ar-EG" : "en-EG")}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>{t("حذف المنتج", "Delete product")}</button></div>
                       </div>
                     ))
                   ) : (
@@ -431,8 +430,7 @@ function DashboardPage() {
               <p className="sw-overline">WORKSPACE</p>
               <h2>{user?.role === "supplier" ? t("مساحة المورد", "Supplier workspace") : t("مساحة العميل", "Customer workspace")}</h2>
               <p className="sw-body">
-                تم تسجيل الدخول بنجاح. أدوات إدارة الموردين والعملاء المتقدمة ستظهر هنا عند تفعيلها
-                ضمن مراحل المشروع.
+                {t("تم تسجيل الدخول بنجاح. أدوات إدارة الموردين والعملاء المتقدمة ستظهر هنا عند تفعيلها ضمن مراحل المشروع.", "You are signed in. Advanced supplier and customer tools will appear here as they are enabled in later project phases.")}
               </p>
               <a className="sw-button sw-button-gold" href="/#catalog">
                 {t("استكشاف المنتجات ↗", "Explore products ↗")}
