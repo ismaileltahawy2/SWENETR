@@ -51,3 +51,15 @@ Every approved code, design, feature, configuration, dependency, or documentatio
 ## Current implementation boundary
 
 This document records the final instruction and the safe sequence. It does not claim that the copies have already been merged, renamed, synchronized, made inaccessible, or deleted. Current tool inventory shows the two deployed copies and two undeployed prototypes above. The available website tools expose list, checkout/push, deploy, rename, status, secrets-name, and read-only database operations, but no confirmed website-delete or visitor-access-management action. Therefore no rename, deploy, access change, database write, or deletion is performed by this record update.
+
+
+## 2026-10-20 execution update — source-level merge only
+
+- Pushed the merged primary source to the existing `swenetr-trade` website repository, commit `67d3eff08320d5a4c46df46cbd99030895ed2dca`. No deployment was triggered.
+- Pushed the merged emergency source to the existing `swenetr-network` website repository, commit `57f6a3e7e8279ec2144e9fec11c7bf98634409fe`. No deployment was triggered.
+- Compared 628 shared runtime/document source files across the two hosted-source checkouts, excluding intentionally different package/lock files, repository instructions, migration histories, and archived legacy migrations. Result: no missing files and no content hash mismatches in the checked set.
+- Primary and emergency source builds passed, including UI/adaptation checks, TypeScript, production build, structural tests, and targeted ESLint. The browser check returned HTTP 200 for the homepage at desktop and mobile sizes without horizontal overflow; the local sandbox blocked two linked font requests with 403 and its Node SSR preview cannot execute the Cloudflare `cloudflare:workers` runtime. Full Worker-runtime and authenticated commerce-flow tests remain outstanding.
+- Read-only D1 schema comparison confirmed the network database has the same main table/column shape but fewer integrity constraints than trade (notably foreign keys and commission-status checks). The original network migration history was preserved and the trade migrations were archived, not applied to the network database. `app/docs/EMERGENCY-D1-MIGRATION-BLOCKER.md` records the deployment gate.
+- Both production status records still report their existing deployed URLs, and neither is listed in Community. No deployment, rename, access change, database write, migration, or deletion was performed. The current production code may therefore differ from the newly pushed source.
+- The four original source bundles plus the merged candidate bundle were verified in the editing sandbox and checksums recorded. These backups are still workspace-local; export them to durable storage before permanently retiring any website.
+- The two original undeployed prototypes remain present. Do not delete them until the full merge, database recovery strategy, and backup export have passed verification.
