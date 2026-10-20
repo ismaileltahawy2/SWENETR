@@ -5,7 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status='accepted'");
+  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
@@ -70,4 +70,12 @@ test("canonical identity review is fail-closed and server-authorized", () => {
   expect(handler).toContain("AND verification_status=?");
   expect(handler).toContain("canonical_product_identity_events");
   expect(handler).not.toContain("adminUserId: z.string()");
+});
+
+test("a supplied referral string is not treated as verified referral attribution", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("no_verified_referral");
+  expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
 });
