@@ -111,3 +111,15 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - This evidence is source/CI-only. It does not resolve the production 401/login-loop report, prove end-to-end session stability, or validate checkout/cancellation against an isolated live database.
 - Keep PR #9 draft and unmerged. Do not deploy, apply production migrations, or run destructive tests against the shared production D1 database.
 - Next verification priorities: inspect actual order validation schemas against the reported `value must be <=` error; strengthen handler-level tests beyond source-string assertions; verify role-aware login/session and order create/cancel on isolated test data. Full English coverage of the merchant dashboard and final original brand soundtrack remain unfinished.
+
+
+## Resume checkpoint — 2026-10-20 15:20 UTC
+
+- Verified current draft PR #9 head: `a2ab2b204462d4db80e07ffa6f03a5af933c9ad1` on `fix/p0-security-and-commerce`, based on `main`; PR remains open, draft, unmerged, and mergeable.
+- GitHub Actions Verify run #226 for that exact head completed successfully. Steps passed: dependency install, UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build.
+- Reviewed the committed `tests/commerce-runtime.test.ts`: it is an isolated SQLite SQL-semantics harness that reimplements the intended order/cancel query sequence. It does not invoke production server handlers, Cloudflare D1, or concurrent requests. Therefore this is useful SQL-level coverage, not end-to-end handler or race-condition proof.
+- Current source includes bounded auth attempts, HttpOnly/Secure/SameSite session cookies, merchant role/ownership checks, conditional inventory decrement, guarded order state transitions, and owner-scoped product deletion. These remain source-reviewed controls; handler-level negative tests and actual isolated D1 concurrency tests are still release gates.
+- The reported generic checkout validation error has a source-level mitigation: the dynamic native `max` attribute was removed and client-side quantity/stock validation now provides localized feedback. Production reproduction and verification remain outstanding.
+- Production access/login-loop issue remains unresolved. A green build does not establish anonymous access or a stable authenticated browser session.
+- Continue on the feature branch only. Keep PR #9 draft/unmerged; no production deployment, production database migration/write, secret change, or financial action is authorized by this checkpoint.
+- Next execution gate: build tests around actual handler logic (or extract transaction/state-transition helpers that production handlers and tests both call), then cover invalid role/ownership, stock exhaustion, cancellation idempotency, and concurrent last-unit orders on isolated test data. Re-run the full CI suite on the resulting exact head.
