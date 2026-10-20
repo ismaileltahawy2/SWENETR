@@ -38,5 +38,8 @@ jobs:
       - name: Build Cloudflare Worker bundle
         if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-allocation-atomicity'
         run: bun run build:cloudflare
+      - name: Smoke-test built Worker HTTP entry against disposable local D1
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-allocation-atomicity'
+        run: bash scripts/test-http-entry.sh
       - name: Build existing production bundle
         run: bun run build
