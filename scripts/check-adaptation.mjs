@@ -44,6 +44,17 @@ if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuer
 if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
+const loginStartForTiming = commerceApi.indexOf("export const loginAccount");
+const loginEndForTiming = commerceApi.indexOf("export const logoutAccount", loginStartForTiming + 1);
+const loginHandlerForTiming = loginStartForTiming >= 0
+  ? commerceApi.slice(loginStartForTiming, loginEndForTiming > loginStartForTiming ? loginEndForTiming : undefined)
+  : "";
+if (!loginHandlerForTiming.includes('row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA=="') ||
+    !loginHandlerForTiming.includes("const candidateHash = await passwordHash(data.password, saltForCheck)") ||
+    !loginHandlerForTiming.includes("if (!row || candidateHash !== row.password_hash)")) {
+  failures.push("Login must hash unknown-email passwords too, reducing account-enumeration timing differences");
+}
+
 const orderStart = commerceApi.indexOf("export const placeOrder");
 const orderEnd = commerceApi.indexOf("export const updateOrderStatus", orderStart + 1);
 const orderHandler = orderStart >= 0
