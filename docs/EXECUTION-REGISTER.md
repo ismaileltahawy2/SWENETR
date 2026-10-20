@@ -1,0 +1,116 @@
+# SWENETR — Master Execution Register
+**Baseline checkpoint:** 2026-10-20  
+**Status:** Living execution ledger; additive to the Master Project Plan.  
+**Owner constraints:** zero-cash unless separately approved; preserve every accepted requirement and its provenance; no public Higgsfield gallery publishing; do not delete project versions; do not merge to `main`, deploy, change production secrets/data/DNS/access controls, or move money without the required explicit authorization.
+
+## Operating rules
+1. This register orders execution; it does not cancel, replace, or downgrade approved ideas.
+2. Each task must carry a status: `NOT STARTED`, `IN PROGRESS`, `CODED`, `TESTED`, `BLOCKED`, or `PRODUCTION VERIFIED`. A green CI run is not production verification.
+3. No work item is complete without evidence appropriate to the claim: code/commit, tests, review, and (where relevant) authenticated production evidence.
+4. New owner-approved requirements are recorded with approval date and source; assistant proposals remain unapproved until the owner accepts them.
+5. Money, legal eligibility, user identity, attribution, and commission changes fail closed when ambiguous. Reserve/hold rather than guess or pay.
+6. Financial isolation is a permanent architecture invariant: each approved sales scheme has its own ledger, eligibility rules, versioned rates, reversals, reconciliation and settlement; any allowed scheme stacking requires an explicit owner-approved rule.
+7. Every change must preserve the historical milestone **“ولادة الفكرة واختيار الاسم” — 1 October 2026**.
+
+## Priority order
+
+### P0 — Preserve, inventory, secure, and establish a truthful baseline
+- [x] Keep the GitHub source repository and living Master Project Plan.
+- [x] Record the permanent financial-isolation principle in architecture, master plan, and adapter status docs (2026-10-20).
+- [ ] Inventory every open PR/branch, base/head relationship, code overlap, checks, and merge conflicts. No PR is merged by this register.
+- [ ] Establish one dependency-aware change queue; identify duplicated or superseded branches without deleting them.
+- [ ] Reproduce and document the public Higgsfield access failure for `swenetr-network.higgsfield.app` and `swenetr-trade.higgsfield.app` (`/`, `/login`, `/api/health`, `/favicon.ico` previously returned HTTP 401 `unauthenticated`). Diagnose from platform/edge evidence; never disable protection based on guesswork.
+- [ ] Verify the complete source/config/platform-binding migration from Higgsfield into GitHub; current README says migration is incomplete.
+- [ ] Keep secrets, customer records and production database exports out of source control.
+- [ ] Keep zero-cash constraints, no community gallery publication, and no deletion of project versions.
+
+### P0 — Security and release gate
+- [ ] Review and consolidate the security fixes represented by draft PRs #9, #10, #11, #12, and #13 without losing any fix. Resolve branch dependencies and rerun checks on the final candidate.
+- [ ] Verify authentication/session lifecycle, role checks, password handling, login/registration rate limits, edge-IP trust boundaries, owner-scoped products, and guest/public endpoint throttles.
+- [ ] Add/verify tests for server-side authorization, direct object references, concurrent requests, duplicate order submission, stock reservation/restoration, rollback and invalid state transitions.
+- [ ] Separate demo/seed inventory from genuine merchant offers and make demo status unmistakable.
+- [ ] Validate UI contract, lint, TypeScript, full automated tests, standard production build, Cloudflare build, dependency/adaptation checks and migration/schema tests.
+- [ ] Test actual authenticated production flows only when access is available and safe. Do not create destructive or unnecessary live test data.
+
+### P1 — Financial constitution and isolated commission architecture
+- [x] Owner approved the 1% gross-sale commission split: 50% project, 40% referral participant, 10% Merchant Association pool (2026-10-20).
+- [x] Add an integer-minor-unit calculator, deterministic allocation and Association distribution helper on the draft branch; CI passed on code commit `d1a1b51e5ae9d50cc278f00531872c5dd3bcbdef`.
+- [x] Add draft schema for scheme allocation, Association rewards, reserves and canonical product identity.
+- [ ] Enforce genuinely separate ledgers for direct sales, referral/affiliate, agency, Association, alternative routes and future schemes; shared orchestration must not mean shared or mutable balances.
+- [ ] Add immutable transaction-level scheme attribution and effective-dated configuration versions. Existing transactions must keep their original rules after future configuration changes.
+- [ ] Add owner-authorized change governance for percentages, caps, stacking priorities and new commission-bearing schemes; fail closed without authorization.
+- [ ] Add database-enforced append-only audit/accounting events where appropriate, unique idempotency keys and safe compensating entries for reversals.
+- [ ] Verify exact commission conservation, rounding, caps, zero/odd minor units, large safe values, multi-scheme conflicts, retries, concurrent fulfillment and replay.
+- [ ] Build independent accounting reconciliation and second-level audit evidence; no agent may approve its own output.
+- [ ] Build role-scoped financial screens: show each participant only their own attributable amount, basis, scheme, status, reserve/hold reason and settlement history.
+- [ ] Keep all rewards held/not payable until identity, attribution, legal, reversal, reconciliation and payout gates are met.
+
+### P1 — Close Association and referral eligibility gates
+- [ ] Implement verified referral-code ownership/attribution and buyer identity, anti-self-referral, fraud checks and attribution windows. Until then the 40% share remains reserved.
+- [ ] Implement authorized Association product-identity review UI and securely configure the admin binding; identities remain unverified by default.
+- [ ] Add exact-product/specification matching tests and moderation for duplicate/incorrect identities, seller exclusion, active Association membership, deleted/hidden/inactive listings, and merchant deduplication.
+- [ ] Implement cancellation, refund, return, chargeback, dispute and reversal lifecycles with auditable compensating entries.
+- [ ] Implement payout approval, reconciliation, reserve release rules, payout idempotency and lawful/tax treatment before any actual payout.
+- [ ] Verify migration compatibility and batch/transaction semantics against an isolated real D1 test database before any production migration.
+
+### P1 — Core commerce readiness and production access
+- [ ] Verify merchant registration/login/logout and role-aware redirects.
+- [ ] Verify create/edit/delete own product; reject deletion/modification of another merchant's products.
+- [ ] Verify customer order lifecycle, merchant acceptance/fulfillment/cancellation, stock decrement/restoration and duplicate submissions.
+- [ ] Diagnose the validation error `value must be <=` using a reproducible request and exact field; add a regression test.
+- [ ] Verify product prices cannot round down to zero minor units.
+- [ ] Verify merchant-specific accounting and order history without leaking other merchants' data.
+- [ ] Do not call the website production-ready until live login and commerce flows are authenticated and externally tested.
+
+### P2 — Responsible pilot, policy, legal and operational support
+- [ ] Complete privacy notice, terms, contact/support, data retention/deletion and complaint/dispute handling.
+- [ ] Review customer phone/address access and data minimization.
+- [ ] Define merchant/supplier terms, referral/agency/Association terms, consumer disclosures, tax/accounting and jurisdiction-specific requirements with qualified review.
+- [ ] Establish manual supplier/order confirmation, inventory freshness, fulfillment evidence, cancellations and customer communications.
+- [ ] Review business verification thresholds and obligations; do not turn a discussion example into a legal rule without jurisdiction-specific review.
+- [ ] Establish backup/restore procedures and test restoration before launch.
+
+### P2 — Approved storefront and brand requirements
+- [ ] Preserve premium cinematic scroll-reactive design, black/gold Egyptian/Arabic identity, mobile-first responsive behavior and equivalent feature parity on mobile.
+- [ ] Verify public counters, product search, merchant search, compact product cards and “Store/المتجر” naming.
+- [ ] Verify category hierarchy plus merchant-controlled new category creation.
+- [ ] Verify merchant-only product deletion, footer links (Contact, About, Suggestions, Terms), wordmark styling and curved controls.
+- [ ] Implement and test global language selector and font fallback per language/role; verify Arabic RTL and English and all supported languages.
+- [ ] Keep login/join choices consistent with approved flow; do not add a separate sign-in button if it conflicts with the approved join design.
+- [ ] Treat welcome music as a future original branded audio feature; respect autoplay/browser restrictions and user controls. No third-party soundtrack copying.
+- [ ] Re-run accessibility, performance, responsive and visual QA after implementation; no generic/basic placeholder design presented as final.
+
+### P3 — Approved commerce differentiators and integrations
+- [ ] Referral links/affiliate sales with verified attribution, separate books, anti-fraud and reversals.
+- [ ] Agency model, alternate supplier/route fallback and customer consent where required; one active order route at a time unless explicit policy says otherwise.
+- [ ] Dropshipping, alternative suppliers, Local Brand Launchpad and supplier onboarding.
+- [ ] Opportunity Exchange, Reverse Marketplace, Collective Buying, Dead Stock Recovery, Product Substitution Graph, Digital Twin, Deal Passport, Offline Continuity, Unified Platform Bridge, exportable merchant data, safe testing, cost/feasibility engine.
+- [ ] Authorized external commerce/social/job/service/investment connectors only where legal and technically permitted; prioritize by value, cost and permission.
+- [ ] ContactCars-style vehicle lead/sales routes and other verticals only with verified data/consent and a clear partner model.
+- [ ] Preserve merchant choice for named partner/system route/disable settings and auditable referral-after-sale rules.
+
+### P3 — Unified Store OS and AI governance
+- [ ] Unified product, inventory, order, merchant and channel core; product entered once and propagated only through authorized connectors.
+- [ ] POS, QR/barcode, online/in-store sales, merchant accounting, daily reporting and sales/profit/channel dashboards.
+- [ ] Multi-activity Adaptive Store OS and role-aware interfaces for customer, merchant, factory, importer, farmer and other approved roles.
+- [ ] Executive AI Office and distinct accounting, legal/commercial, development, quality, reviewer, second-level reviewer and administrative agents.
+- [ ] Zero-Trust privacy/security/transaction integrity; configurable autonomy, least privilege, human approvals for high-impact actions, logs and emergency stop.
+- [ ] Government/trade gateway and global legal/regulatory/dispute workflows only after authoritative sources and jurisdiction are defined.
+
+### P4 — Scale, resilience and globalization
+- [ ] Select and verify independent hosting path only after full source/config/bindings, cost, account access and D1 migration readiness are established.
+- [ ] Custom domain only when DNS access and cost are confirmed; no unapproved paid services.
+- [ ] Internationalization, currencies, localized taxes, legal terms, suppliers, shipping/payment providers and dispute processes.
+- [ ] Performance, accessibility, backups, restore drills, incident response and post-release monitoring.
+- [ ] Ongoing daily/weekly release review: compare accepted requirements, source code, tests, production evidence, outstanding risks and versioned decisions.
+
+## Current repository snapshot (2026-10-20)
+Open draft PRs observed: #13 Association pool; #12 minimum product price/referral commission fixes; #11 and #10 IP-wide login limiter; #9 auth/public commerce security; #8 documentation/account network/referral economics; #7 role-aware auth redirect; #5 and #4 AI agent governance/architecture; #2 isolated Cloudflare adapter. All remain unmerged at this checkpoint. PR #4 and #2 were reported as not mergeable in the initial snapshot; inspect actual conflict details before changing them. No branch or PR should be deleted as a cleanup shortcut.
+
+## Immediate next work order
+1. Inspect and reconcile PR dependency graph and branch diffs; preserve fixes and avoid duplicate/conflicting changes.
+2. Audit migration `0005_merchant_association_pool.sql`, accounting write paths and order transitions; add focused schema/accounting isolation tests.
+3. Add database enforcement/tests for immutable audit events and idempotent allocations without blocking legitimate status transitions.
+4. Implement verified attribution and reversals before marking any commission payable.
+5. Re-run full CI on the final candidate branch and report exact run IDs and remaining gates.
+6. Continue investigating Higgsfield 401 from platform evidence while core source work continues.
