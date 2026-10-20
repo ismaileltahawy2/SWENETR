@@ -215,7 +215,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));
       if (distribution.undistributedMinor > 0) {
         const reason = identity?.verification_status !== "verified" ? "held_for_review" : distribution.eligibleMerchantIds.length === 0 ? "no_eligible_merchants" : "fractional_minor_unit_remainder";
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,distribution.undistributedMinor,reason,allocationId));
+        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,distribution.undistributedMinor,reason,allocationId));
       }
       for (const reward of distribution.rewards) {
         const matchedProductId = matchedProductByMerchant.get(reward.merchantId);
