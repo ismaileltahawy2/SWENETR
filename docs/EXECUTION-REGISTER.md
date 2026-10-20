@@ -123,3 +123,11 @@ Open draft PRs observed: #13 Association pool; #12 minimum product price/referra
 - Added regression test `financial facts and identity-review evidence cannot be rewritten or deleted` in `tests/schema.test.ts`.
 - CI run `39380875718` completed successfully on code commit `6b64dcc506fd571b72bd4df2655080c5a47f9137`: UI contract, adaptation contract, TypeScript, automated tests, Cloudflare Worker bundle and production bundle all passed. The later commits only update documentation; no live D1 integration or production test is implied.
 - Feature PR #13 remains draft/open/unmerged, based on `fix/minimum-product-price`; no live migration, deployment, payout, or production change was performed.
+
+
+## Follow-up checkpoint — 2026-10-20 06:41 UTC
+- Added a database-level constraint requiring `commission_minor = round(gross_minor × 1%)` using integer minor units, in addition to requiring the three allocation components to sum exactly to the commission.
+- Added a schema regression test that rejects a 99-minor commission for a 10,000-minor gross order and accepts the correct 100-minor amount with a 50/40/10 split.
+- CI passed for the database constraint commit `48a4337842f61a72da37720b41c01f2e42754d00` (run [39381679866](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39381679866)) and the new regression-test commit `596f4be810c718f1c4129cd3cc7737b874c713b1` (run [39381698519](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39381698519)). Both completed successfully including automated tests, Worker bundle and production bundle.
+- PR #13 remains draft/open/unmerged on `feat/merchant-association-pool`, based on `fix/minimum-product-price`; mergeable at the last status check. No production migration or payout occurred.
+- PR inventory check: #2 remains non-mergeable; #4, #5, #7–#13 are open drafts and unmerged. PRs #10/#11 overlap in login-IP limiter and workflow coverage and need dependency/diff reconciliation; do not merge both blindly. #9 is based on `main`; #10–#13 depend on the adapter/price-fix stack. Keep all branches intact pending review.
