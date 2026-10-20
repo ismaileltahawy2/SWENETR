@@ -58,3 +58,12 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 
 
 - Next hosting step documented at docs/SAFE-HOSTING-NEXT-STEP.md. Cloudflare Workers/D1 is a technically plausible free-tier candidate, but no destination database or credentials are configured; production remains untouched pending isolated staging and rollback.
+
+
+## Live check-in — 2026-10-20
+
+- User-reported production smoke observation: `https://swenetr-trade.higgsfield.app/` opened to the homepage; the public counters, Store/product area, and product search appeared to work during the user's check.
+- Scope is limited to those homepage checks. Login/session stability, order creation/cancellation, merchant permissions, the earlier `value must be <=` validation error, and repeatable anonymous access remain unverified; do not mark the authentication/access P0 resolved from the homepage load alone.
+- GitHub PR #9 head `a0c975a945cbf22c67b762f0f8b06b60f3b64c5b` has a completed successful Verify workflow run #187: install, UI contract, adaptation contract, typecheck, automated tests, and production bundle build all passed. This validates that commit's CI, not production behavior.
+- Keep PR #9 as draft/unmerged and do not deploy or touch production data. Continue on `fix/p0-security-and-commerce` only. The planned new independent cinematic website has not been verified as created/deployed; preserve the current live version and do not represent it as the new version.
+- Next gates: inspect the public-stats endpoint and its relation to the product list; improve runtime tests so they exercise actual handlers rather than only reimplementing query semantics; then validate auth/session and order lifecycle on isolated test data. Re-check the validation error with the exact field/value before changing limits.
