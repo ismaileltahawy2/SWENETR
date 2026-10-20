@@ -84,7 +84,7 @@ describe("ordered D1 commerce migrations", () => {
       .run(2, "product-1", 2);
     db.query(
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1",
-    ).run("order-1", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 2, 2500, 5000, "EGP", null, "not_applicable");
+    ).run("order-1", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", 2, 2500, 5000, "EGP", "REF-TEST", "pending");
     db.query(
       "INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test order' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)",
     ).run("event-1", "order-1", "order-1");
@@ -94,7 +94,7 @@ describe("ordered D1 commerce migrations", () => {
     expect(db.query<{ total_minor: number }, [string]>("SELECT total_minor FROM orders WHERE id=?").get("order-1")?.total_minor).toBe(5000);
 
     db.exec("BEGIN IMMEDIATE");
-    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-1", "merchant-1");
     db.query(
       "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
@@ -105,6 +105,7 @@ describe("ordered D1 commerce migrations", () => {
     db.exec("COMMIT");
 
     expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+    expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-1")?.commission_status).toBe("cancelled");
 
     db.exec("BEGIN IMMEDIATE");
     db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
