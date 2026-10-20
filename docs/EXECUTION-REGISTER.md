@@ -311,3 +311,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Commits: config `15e30ee72bc12007663d13add8e0fda4b1980432`; script `2126fa27c3e7d566781a6db3fe3a644904ddfc9e`; workflow `89e0467dfc18bea78d9774d56270f2c466df23e0`.
 - **Not yet executed/validated in CI.** The harness checks that the real built Worker entry can serve the homepage with isolated local D1. It does not yet invoke TanStack server-function POST transport and is not a session/authorization integration test.
 - Next gate: run CI on this exact branch head, repair any build/harness issue shown by logs, then derive the actual server-function transport from generated build output and add request/response + persisted-state auth tests. Keep PR #15 draft/unmerged and do not deploy or use production D1.
+
+
+## CI trigger coverage for PR #15 base — 2026-10-20 18:49 UTC
+
+- Found a workflow coverage gap: PR #15 targets `feat/merchant-association-pool`, but the `pull_request.branches` filter did not include that base branch. Push-triggered runs may exist, but the available commit-run wrapper only returns pull-request-triggered runs, so its empty result did not prove no workflow had run.
+- Updated `.github/workflows/verify.yml` to include `feat/merchant-association-pool` as a pull-request target, so future PR updates can trigger the verification workflow for this actual base.
+- Workflow change commit: `4ea1a3f96532c5dff3446f30b0a6410030403e24`.
+- This fixes the PR-trigger configuration gap; it is **not evidence that CI has passed**. Recheck the PR and exact head checks after GitHub Actions starts. The HTTP-entry smoke test remains limited to GET /; server-function HTTP session/authorization coverage is still open.
+- PR #15 remains draft/open/unmerged. No production database, deployment, payout, reserve release, or `main` change was performed.
