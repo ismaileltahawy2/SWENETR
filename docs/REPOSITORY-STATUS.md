@@ -166,3 +166,11 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - The harness now also performs the active-status and owner preflight checks before its SQL sequence. This is still a test harness that reimplements the sequence, not a direct call to the production D1 server handler.
 - Verify run #39449006062 completed successfully for commit `9052769604c1f3a59aa4e76c12061ff45ee41d56`, including configured typecheck, automated tests, UI/adaptation checks, and production build.
 - Remaining gap: no true Cloudflare D1 integration test or concurrent-request contention proof has been run. Do not treat local SQLite sequential tests as concurrency assurance. Draft PR #9 remains unmerged; no production deployment or production database changes were made.
+
+
+## Referral cancellation consistency — 2026-10-20 15:34 UTC
+
+- Cancellation now marks `commission_status='cancelled'` for orders with a referral code in the same guarded status transition. Orders without a referral code preserve their existing commission status.
+- Added a regression assertion to the handler source-contract test and an isolated SQLite-semantics test for cancelled referral orders, alongside the existing stock-restoration-once and single-cancellation-event assertions.
+- Verify runs #39449436371 and #39449447299 completed successfully for the handler/test changes. The two earlier runs #39449403206 and #39449413501 failed on the intermediate handler-only commit before the corresponding contract test was updated; the later current-head run passed.
+- Scope remains limited: this harness reimplements the SQL sequence in local SQLite. It is not a production D1 integration test, and it does not prove concurrent-request behavior. PR #9 remains draft/unmerged; no production deploy or database mutation.
