@@ -44,6 +44,15 @@ if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuer
 if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
+const orderStart = commerceApi.indexOf("export const placeOrder");
+const orderEnd = commerceApi.indexOf("export const updateOrderStatus", orderStart + 1);
+const orderHandler = orderStart >= 0
+  ? commerceApi.slice(orderStart, orderEnd > orderStart ? orderEnd : undefined)
+  : "";
+if (!orderHandler.includes("!product.owner_id")) {
+  failures.push("Orders must not be created for unowned demo products");
+}
+
 const registerStart = commerceApi.indexOf("export const registerAccount");
 const loginStart = commerceApi.indexOf("export const loginAccount");
 const registerHandler = registerStart >= 0 && loginStart > registerStart
