@@ -127,6 +127,7 @@ export default {
         assert(raceState.stock === 1 && stockAfterRetry?.stock === 1, "fulfilled order must not restore sold stock");
         assert(raceAllocations?.count === 1, "fulfilled order must have exactly one allocation");
         assert(fulfillmentOutcome.status === "fulfilled" && fulfillmentOutcome.value.ok, "fulfillment should win the fulfilled outcome");
+        assert(cancellationOutcome.status === "fulfilled" && !cancellationOutcome.value.ok, "cancellation must lose cleanly after fulfillment");
       }
 
       return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true });
