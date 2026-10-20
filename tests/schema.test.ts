@@ -380,3 +380,25 @@ test("database rejects allocations that violate the approved 1% gross-sale rate"
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("good-rate-allocation", "rate-check-order", "good-rate", "EGP", 10000, 100, 50, 40, 10);
 });
+
+
+test("no commission, Association reward, or reserve can be released before payout controls exist", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("held-merchant", "Held Merchant", "held@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("held-product", "held-merchant", "Held Product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+    .run("held-order", "held-product", "held-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("held-allocation", "held-order", "held:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
+    .run("held-reward", "held-allocation", "held-order", "held-merchant", "held-product", 10, "EGP", "{\"status\":\"held\"}");
+  db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
+    .run("held-reserve", "held-allocation", 40);
+
+  expect(() => db.query("UPDATE commission_allocations SET status='payable' WHERE id='held-allocation'").run()).toThrow();
+  expect(() => db.query("UPDATE association_pool_rewards SET status='payable' WHERE id='held-reward'").run()).toThrow();
+  expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='held-reserve'").run()).toThrow();
+  expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,'paid')")
+    .run("bypass-allocation", "held-order", "bypass:commission", "EGP", 10000, 100, 50, 40, 10)).toThrow();
+});
