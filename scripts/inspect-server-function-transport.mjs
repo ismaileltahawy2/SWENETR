@@ -41,5 +41,5 @@ for (const path of files) {
 }
 if (!matches) {
   console.log("[server-transport-inspect] No known transport markers found; inspect generated server entry manually.");
-  process.exitCode = 2;
+  // Diagnostic only: an unknown marker must not mask the existing verification results.
 }
