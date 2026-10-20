@@ -192,4 +192,14 @@ Historical first milestone: «ولادة الفكرة واختيار الاسم�
 - Added a UI contract test for the account route and redirects. CI verification is pending for this newest commit; no production deploy or merge.
 
 
-- CI caught an outdated repository adaptation assertion that still expected customer/supplier login to redirect to the public home page. Updated `scripts/check-adaptation.mjs` to require the new `/account` flow and check the account referral-code access. This was a test-contract mismatch, not a production code failure; latest CI run is pending.
+- CI caught an outdated repository adaptation assertion that still expected customer/supplier login to redirect to the public home page. Updated `scripts/check-adaptation.mjs` to require the new `/account` flow and check the account referral-code access. This was a test-contract mismatch, not a production code failure; the latest CI run completed successfully.
+
+
+## Customer/supplier account route verification — 2026-10-20 15:47 UTC
+
+- Latest branch head checked: `c712d0658de3f76e37a731a348dc3659d2c1411d` on `fix/p0-security-and-commerce`.
+- GitHub Actions Verify run #39451263141 completed successfully for that exact commit. Dependency installation, UI contract, adaptation contract, TypeScript typecheck, automated tests, and production bundle build all passed.
+- The preceding run #39451221221 for the account-route/adaptation-checker fix also passed. The earlier failures were caused by the outdated adaptation assertion and were followed by the corrected passing runs.
+- This confirms source/CI checks only. It does not confirm the deployed Higgsfield login/access issue is fixed, does not exercise live D1 concurrency, and does not replace an isolated handler integration test.
+- Draft PR #9 remains open and unmerged. No production deployment, production database write, or merge to `main` was performed.
+- Remaining priority gates: test the actual commerce handlers with isolated D1-compatible bindings; prove concurrent last-unit checkout and cancellation idempotency; resolve the Higgsfield `login_required` gate through authorized platform settings/support; and finish remaining non-English/dashboard localization and final original brand audio.
