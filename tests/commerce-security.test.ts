@@ -88,3 +88,9 @@ test("public checkout rejects active products without a merchant owner", () => {
   expect(body).toContain('product.status !== "active" || !product.owner_id');
   expect(body).toContain("لم يُربط بحساب تاجر");
 });
+
+
+test("public product counter excludes ownerless demo products", () => {
+  const stats = section("getPublicStats", "");
+  expect(stats).toContain("COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL AND owner_id IS NOT NULL");
+});
