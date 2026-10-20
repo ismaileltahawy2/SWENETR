@@ -117,3 +117,11 @@ This section supersedes the earlier *proposed* target in section 5. The user app
 - The two undeployed prototypes remain intact. Do not retire them until backups are exported to durable storage, the unique-content review is closed, and the emergency recovery/migration gate is verified.
 
 Next: resolve and test the emergency database strategy without production writes, complete Worker-runtime/browser/commerce acceptance, export backups, then obtain the user's explicit release approval before any rename/deployment. 
+
+
+### Integrity-guard migration follow-up — 2026-10-20
+
+- Latest primary source commit: `6582cc4865eab7e84bd5c2c7e5c980d63a06b65f`, with `0005_integrity_guards.sql`.
+- Latest emergency source commit: `15d99c57453780dc037eeca68627d71f3d31f7be`, with the equivalent `0003_integrity_guards.sql` while retaining the network's original `0001`/`0002` migration history.
+- Both migrations passed isolated SQLite tests for valid inserts and seven invalid reference/state cases; no live migration was applied. The deployment gate remains until the actual Worker migration history and restore path are verified.
+- Updated primary and emergency source bundles were verified locally. They remain workspace-local pending durable export.
