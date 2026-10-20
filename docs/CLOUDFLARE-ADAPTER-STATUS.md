@@ -105,3 +105,11 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - **New deployment blocker — D1 binding is not configured in Wrangler:** `src/lib/bindings.server.ts` requires `env.DB` for all commerce persistence, and `app.manifest.json` describes the platform DB binding, but `wrangler.cloudflare.jsonc` currently has no `d1_databases` entry. Therefore a successful Worker bundle build does **not** mean registration, login, products, orders, or counters can work on a deployed Worker. Do not deploy this as a functioning commerce site until an isolated staging D1 is deliberately created, bound by its real database ID, and the ordered migrations are applied and tested.
 - **Migration safety:** `0001_init.sql` is comment-only; apply `0002`, `0003`, and `0004` in order only to a dedicated test database first. `0002` inserts sample products; label them as test data and never import real merchant records without a reviewed export/backup.
 - **Current gate:** no Worker/D1 was provisioned and no DNS, secrets, production database, or Higgsfield access settings were changed. PR #2 remains draft/unmerged. Next safe step is a dedicated Cloudflare staging account/database with confirmed owner authorization, then authenticated HTTP smoke tests using synthetic data.
+
+
+## Verification checkpoint — 2026-10-20 04:33 UTC
+
+- **Public-listing privacy changes passed CI:** commit `c7615e0fc5796ed19960720646a45137eee632dc` passed run `39369899155`, including TypeScript, tests, and both bundle builds.
+- **Privacy regression guard passed:** commit `484cefb2e24eedecaba0cabea1f1fe8082a6e21b` passed run `39370090696` across all workflow steps: UI contract, SWENETR adaptation contract, typecheck, automated tests, Cloudflare Worker build, and existing production build.
+- **Public data minimization:** public merchant listing now returns only merchant display name and product count; public product listing no longer selects `owner_id`. A regression check guards against reintroducing the internal IDs.
+- **Not a deployment:** these results are repository CI/build evidence only. No live Worker, D1 database, DNS, secrets, or production settings were changed. The missing isolated D1 binding remains a hard deployment gate; PR #2 remains draft/unmerged.
