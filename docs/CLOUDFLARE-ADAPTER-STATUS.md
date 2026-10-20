@@ -113,3 +113,13 @@ Audit tracking issue: https://github.com/ismaileltahawy2/SWENETR/issues/3
 - **Privacy regression guard passed:** commit `484cefb2e24eedecaba0cabea1f1fe8082a6e21b` passed run `39370090696` across all workflow steps: UI contract, SWENETR adaptation contract, typecheck, automated tests, Cloudflare Worker build, and existing production build.
 - **Public data minimization:** public merchant listing now returns only merchant display name and product count; public product listing no longer selects `owner_id`. A regression check guards against reintroducing the internal IDs.
 - **Not a deployment:** these results are repository CI/build evidence only. No live Worker, D1 database, DNS, secrets, or production settings were changed. The missing isolated D1 binding remains a hard deployment gate; PR #2 remains draft/unmerged.
+
+
+## Verification checkpoint — 2026-10-20 04:37 UTC
+
+- **Atomic registration change passed CI:** `7e6a71150d84edac7297003503a355bab7948d26`, run `39370316207` succeeded across all workflow steps.
+- **Registration regression guard passed CI:** `9638c8b4e29eb0139edb2d070b85cf56d5e64cc4`, run `39370326801` succeeded across all workflow steps.
+- **Orphan-order protection passed CI:** `2e2b78f040cd53f641f418f8a3e79ba00c597775`, run `39370377856` succeeded across all workflow steps.
+- **Orphan-order regression guard passed CI:** `57ae88b23b7d52982a1b4839a130e296849ff55b`, run `39370388125` succeeded across all workflow steps.
+- **Commerce behavior change:** order placement now rejects active demo products whose `owner_id` is null. This prevents creating customer orders without a responsible merchant.
+- These are CI/build results, not live database integration or production verification. All commits remain on `hosting/cloudflare-adapter-test`; no merge, Worker deployment, D1 creation, DNS, secrets, or production setting changes were made.
