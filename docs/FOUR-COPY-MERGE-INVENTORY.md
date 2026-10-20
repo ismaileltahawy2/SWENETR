@@ -88,8 +88,8 @@ The database schemas are **not interchangeable** yet.
 Using the current Higgsfield checkout copies:
 
 - `swenetr-network`: UI contract passed (10 files), adaptation contract passed, TypeScript generation/typecheck passed, and the Vite production build completed successfully.
-- `swenetr-trade`: UI contract passed (14 files) and adaptation contract passed. Typecheck/build were still running when this checkpoint was recorded; no result is claimed for those steps yet.
+- `swenetr-trade`: UI contract passed (14 files), adaptation contract passed, TypeScript generation/typecheck passed, and the Vite production build completed successfully.
 - The sandbox does not provide the `bun` executable, so the repositories' `bun test` suites were not run in this local check. This is not a claim that all tests passed.
 - These checks are source/build checks only. They do not verify D1 migrations on the actual Worker, anonymous access, login/session behavior, or end-to-end orders on the live website.
 
-- 2026-10-20 follow-up: documented migration differences and partial local check evidence. No production or database mutation performed.
+- 2026-10-20 follow-up: documented migration differences and local source/build check evidence for both deployed code checkouts. No production or database mutation performed.
