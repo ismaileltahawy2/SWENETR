@@ -9,8 +9,8 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
   expect(fulfillment).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(fulfillment).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
-  expect(api).toContain("WHERE changes()=1");
-  expect(api).toContain("status IN ('pending','accepted')");
+  expect(cancellation).toContain("WHERE changes()=1");
+  expect(cancellation).toContain("status IN ('pending','accepted')");
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
