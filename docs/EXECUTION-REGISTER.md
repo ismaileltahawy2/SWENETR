@@ -431,6 +431,13 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - This owner-approved rule supersedes the earlier pending-conflict wording for this specific overlap: when both mechanisms are valid for the same eligible deal, split the referral bucket 20/20 rather than holding solely because both apply. Each mechanism still requires verified attribution, qualifying-event evidence, idempotency, reversal handling, and audit.
 - This is an approved business rule, **not proof of implementation**. Code, schema, arithmetic/conservation tests, concurrency/idempotency tests, and end-to-end verification remain pending. Rewards stay held; no payout, production deployment, or live migration is authorized.
 
+### Precision-unit helper prototype — coded, verification pending (2026-10-21)
+- Added `src/lib/commerce/precision-units.ts` with exact BigInt arithmetic and canonical decimal-string outputs for the approved 100,000,000 internal units per minor currency unit.
+- Added tests to `tests/commission-allocation.test.ts` for EGP-style scale conversion, values beyond Number's safe integer range supplied as strings, malformed/fractional inputs, and exact dual-mechanism split conservation at internal-unit precision.
+- The helper is intentionally not connected to fulfillment, existing `*_minor` columns, D1 writes, monthly close, or payouts. It is a pure arithmetic prototype only.
+- Commits: helper `a545fddb14213cde21ca1f5bf86a063f1eb590b2`; tests `a6650022842b38be04e11e8a2f2edf3023792ae9`.
+- Status: CODED; automated CI status has not yet been confirmed for this exact test commit. Do not label it tested until the matching run passes.
+
 ### P1 — Precision-aware fractional beneficiary ledger (owner-approved design principle, 2026-10-21)
 - [x] Owner approved a Bitcoin-inspired global precision target: 100,000,000 internal units per currency minor unit, applying to EGP, USD, EUR and other currencies SWENETR may support. Currency metadata must define the minor-unit exponent explicitly; do not assume every currency has 2 decimal places.
 - [x] Record the precision and carry-forward design without changing existing money columns or historical financial facts: [Fractional Ledger Design](FRACTIONAL-LEDGER-DESIGN.md). Approval is for the design principle, not for a production migration, deployment or payout.
