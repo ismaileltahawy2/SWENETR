@@ -720,3 +720,13 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [!] Do not treat this as an acceptable state or as proof the future writer is safe. No writer, guard table, or production migration was added in this step.
 - [ ] Next implementation gate: introduce a fail-closed guard/token schema and writer together with isolated D1 tests, then prove aggregate-overrun, exact-cap, stale compare-and-swap, duplicate idempotency, payload-conflict, direct-bypass rejection, identity mismatch, and whole-batch rollback. Verify statement metadata/change counts explicitly.
 - [ ] PR #15 remains open/draft; no merge, deployment, or payout.
+
+
+## Guard/token ordering prototype review — 2026-10-21
+
+- [x] Reviewed the candidate token/guard sequence and exercised a disposable in-memory SQLite prototype (not repository runtime code and not a Cloudflare D1 concurrency test).
+- [x] The prototype accepted 60 against earning 100, rejected a following 41 without changing durable state, accepted 60 followed by 40, rejected a direct reversal insert without an active matching token, and rejected a stale-version attempt without changing the guard/ledger.
+- [!] The prototype only validates candidate transaction ordering and selected SQL trigger conditions. It does not prove actual D1 batch metadata, concurrent Worker scheduling, historical guard initialization/reconciliation, or every retry/failure path.
+- [x] Added the protocol ordering and its limitations to `docs/FRACTIONAL-LEDGER-DESIGN.md` in commit `0abb92b32647d4e1f04b83aeb8e90599aed24f78`.
+- [ ] Next gate remains implementation of the guard/token schema and trusted BigInt writer together, followed by repeated isolated D1 concurrency/retry/rollback tests on the exact code head.
+- [ ] PR #15 is still open/draft/unmerged. No merge, deployment, or payout.
