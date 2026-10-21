@@ -761,3 +761,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Commit: `c080f3f5fd176c24223a4c14df625ed54fc80784`.
 - [!] Recent PR runs `39548076651` and `39548100740` have failed before executing any workflow steps (empty step arrays; runner ID/name absent on the inspected job). The new test commit itself must not be reported as verified until a run on its exact SHA executes steps and passes.
 - [ ] Still outstanding: actual D1 guard/token migration and trusted writer, cumulative reversal concurrency and rollback tests, and a clean full CI run. PR #15 remains draft/open; no payouts or deployment.
+
+
+## Reversal-link order independence — 2026-10-21 05:12 UTC
+
+- [x] Added a pure-validator test proving a reversal can appear before its referenced earning in the supplied complete slice; links are resolved from the full set, not array order.
+- [x] Commit: `dd81a2562b80823dfabd8258d653045660e37a08`.
+- [!] This is a test-only change and is not verified by a successful CI run. The latest observed PR runs on earlier code heads failed before any workflow steps; no test result should be inferred for this commit.
+- [ ] D1 guard/token migration and trusted writer, true concurrent overrun/rollback tests, and successful CI on the exact head remain open. PR #15 stays draft/open; no payout or deployment.
