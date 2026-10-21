@@ -100,6 +100,16 @@ if (!statusHandler.includes("merchant_id=?") ||
   failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
 }
 
+const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
+const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
+if (!fulfillmentTransition.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")) {
+  failures.push("Fulfillment must not transition an order that already has a commission allocation");
+}
+if (!allocationInsert.includes("WHERE changes()=1") ||
+    !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
+  failures.push("Commission allocation creation must be conditional on a successful transition and idempotent per order");
+}
+
 const registerStart = commerceApi.indexOf("export const registerAccount");
 const loginStart = commerceApi.indexOf("export const loginAccount");
 const registerHandler = registerStart >= 0 && loginStart > registerStart
