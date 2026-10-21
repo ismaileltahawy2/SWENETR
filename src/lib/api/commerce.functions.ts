@@ -5,6 +5,7 @@ import { bindings } from "../bindings.server";
 import { fulfillAcceptedOrder } from "../commerce/fulfillment";
 import { cancelPendingOrder } from "../commerce/cancellation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { resolveOrderReferral } from "../commerce/order-referral";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole; referral_code?: string };
@@ -165,14 +166,13 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id">>();
-  const normalizedOrderReferralCode = data.referralCode.trim().toUpperCase();
-  const referralOwner = normalizedOrderReferralCode
-    ? await db.prepare("SELECT id,referral_code FROM users WHERE referral_code=?")
-      .bind(normalizedOrderReferralCode).first<{id:string;referral_code:string}>()
-    : null;
-  if (normalizedOrderReferralCode && !referralOwner) {
+  const referralResolution = await resolveOrderReferral(db, data.referralCode);
+  if (!referralResolution.ok) {
     return { ok: false as const, message: "كود الإحالة غير صحيح؛ راجع الكود أو أرسل الطلب بدونه." };
   }
+  const referralOwner = referralResolution.referralUserId
+    ? { id: referralResolution.referralUserId, referral_code: referralResolution.referralCode! }
+    : null;
   // Seed/demo products have no merchant owner; never create an orphan order for them.
   if (!product || product.status !== "active" || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
