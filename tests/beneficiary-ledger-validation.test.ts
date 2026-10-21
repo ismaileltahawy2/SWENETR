@@ -33,23 +33,34 @@ function reversal(overrides: Partial<BeneficiaryLedgerValidationEntry> = {}): Be
 }
 
 describe("beneficiary ledger reversal validation", () => {
-  test("requires a full reversal matching the original earning", () => {
+  test("accepts one full reversal or multiple partial reversals within the original amount", () => {
     expect(validateBeneficiaryLedgerReversals([
       earning(),
       reversal({ amountUnits: "100" }),
     ])).toEqual({ entryCount: 2, reversalCount: 1 });
-    expect(() => validateBeneficiaryLedgerReversals([
+
+    expect(validateBeneficiaryLedgerReversals([
       earning(),
-      reversal({ amountUnits: "40" }),
-    ])).toThrow();
+      reversal({ amountUnits: "15" }),
+      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "25" }),
+      reversal({ id: "reverse-3", idempotencyKey: "reverse-key-3", amountUnits: "60" }),
+    ])).toEqual({ entryCount: 4, reversalCount: 3 });
   });
 
-  test("rejects duplicate reversals for one earning", () => {
+  test("rejects cumulative partial reversals above the original earning", () => {
     expect(() => validateBeneficiaryLedgerReversals([
       earning(),
-      reversal({ amountUnits: "100" }),
-      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "100" }),
-    ])).toThrow("earning already has a reversal");
+      reversal({ amountUnits: "60" }),
+      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "41" }),
+    ])).toThrow("cumulative reversal amount must not exceed original earning");
+  });
+
+  test("uses exact BigInt arithmetic for very large reversal totals", () => {
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning({ amountUnits: "900719925474099300000" }),
+      reversal({ amountUnits: "900719925474099300000" }),
+      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "1" }),
+    ])).toThrow("cumulative reversal amount must not exceed original earning");
   });
 
   test("rejects missing or non-earning reversal targets", () => {
