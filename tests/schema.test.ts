@@ -605,8 +605,8 @@ test("beneficiary ledger entries are immutable and reversals must match the orig
   insertEntry.run("beneficiary-ledger-earning", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "earning", "100000000", "EGP", 2, "generation-tree-v1", "earning:beneficiary-ledger-order:owner", null);
 
   // Partial reversals are append-only, preserve beneficiary/scale, and each row cannot exceed the original.
-  insertEntry.run("beneficiary-ledger-reversal-part-1", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "40000000", "EGP", 2, "generation-tree-v1", "reversal:part-1", "beneficiary-ledger-earning");
-  insertEntry.run("beneficiary-ledger-reversal-part-2", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "60000000", "EGP", 2, "generation-tree-v1", "reversal:part-2", "beneficiary-ledger-earning");
+  insertEntry.run("beneficiary-ledger-reversal-part-1", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "reversal", "40000000", "EGP", 2, "generation-tree-v1", "reversal:part-1", "beneficiary-ledger-earning");
+  insertEntry.run("beneficiary-ledger-reversal-part-2", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "reversal", "60000000", "EGP", 2, "generation-tree-v1", "reversal:part-2", "beneficiary-ledger-earning");
   expect(() => insertEntry.run("beneficiary-ledger-reversal-above-original", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000001", "EGP", 2, "generation-tree-v1", "reversal:above-original", "beneficiary-ledger-earning")).toThrow();
   // Adjustments remain blocked until the project defines and audits their authorization/linkage rules.
   expect(() => insertEntry.run("beneficiary-ledger-unapproved-adjustment", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "adjustment", "10000000", "EGP", 2, "generation-tree-v1", "adjustment:unapproved", "beneficiary-ledger-earning")).toThrow();
