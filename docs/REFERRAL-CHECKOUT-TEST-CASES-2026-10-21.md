@@ -1,10 +1,10 @@
 # Referral checkout integration acceptance cases — 2026-10-21
 
-Status: test specification with partial execution evidence. GitHub Actions run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164) completed successfully, including built `placeOrder` real-HTTP tests for valid, invalid, and absent referral codes, cancellation/fulfillment and their race, plus a forced order-insert failure case intended to verify atomic rollback. Run [39527215460 (run 732)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460) completed successfully for its checked-out snapshot, including the dual-attribution arithmetic tests from commit `cc93f45e`. Two further HTTP terminal-state checks were then added: duplicate fulfillment retry and cancellation after fulfillment. Those additions in commits `279f8d95` and `db267b90` are not covered by run 732 and still require a new completed CI run. Remaining cases below are not claimed as complete unless explicitly noted in the integration gap register.
+Status: test specification with partial execution evidence. GitHub Actions run [39527441954 (run 737)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527441954) completed successfully on commit `db267b901d39457c409aac05eaa612317c1ef2ae`. It includes the real-HTTP duplicate-fulfillment retry and cancellation-after-fulfillment checks, as well as typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke test, and production bundle build. Run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164) covered the forced order-insert failure rollback scenario; run [39527215460 (run 732)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460) covered dual-attribution arithmetic conservation. Passing CI does not establish live deployment health or prove that referral entitlements and financial settlement are integrated.
 
 ## Scope
 
-The current `placeOrder` server function normalizes an optional referral code, resolves the owner from `users.referral_code`, and conditionally inserts the order after stock decrement. The built Worker real-HTTP script now exercises the actual `placeOrder` server-function transport against disposable D1 for valid, invalid, and absent referral codes. This file remains the complete acceptance specification; cases beyond those scenarios are still pending unless separately marked verified.
+The current `placeOrder` server function normalizes an optional referral code, resolves the owner from `users.referral_code`, and conditionally inserts the order after stock decrement. The built Worker real-HTTP script exercises the actual `placeOrder` server-function transport against disposable D1 for valid, invalid, and absent referral codes. Cases beyond these scenarios remain pending unless explicitly marked verified below or in the integration gap register.
 
 ## Required cases
 
@@ -18,8 +18,9 @@ The current `placeOrder` server function normalizes an optional referral code, r
 | Insufficient stock | Valid code but requested quantity exceeds current stock | Request fails; no order or financial records |
 | Insert failure after stock statement | Force the order insert to fail in a disposable D1 test | D1 batch rolls back stock decrement; no partial order/event |
 | Concurrent final-unit checkout | Two requests compete for one unit | At most one order is created and stock never becomes negative |
-| Duplicate fulfillment retry | Repeat fulfillment request for same order | At most one commission allocation due to the idempotency key |
+| Duplicate fulfillment retry | Repeat fulfillment request for same order | Second request is rejected; no duplicate allocation/event/reward is created |
 | Cancel before fulfillment | Referral-attributed pending/accepted order is cancelled | Stock restored once; no allocation, reserve, surplus, or reward for cancelled order |
+| Cancel after fulfillment | Attempt cancellation after successful fulfillment | Cancellation rejected; fulfilled state and financial facts remain unchanged |
 | Dual attribution | Both independent mechanisms have persisted eligible evidence for same completed sale | Only the existing 40% referral bucket is split between them; no second 1% charge |
 | Single / unresolved attribution | One mechanism qualifies or entitlement remains unclear | No assumed full-bucket award; unresolved portion remains held for review |
 
@@ -35,15 +36,14 @@ For each eligible fulfilled order:
 
 ## Implementation boundary
 
-Prefer extracting the order-creation/database work into a small shared service used by `placeOrder` and disposable-D1 integration tests, rather than copying SQL into a test-only imitation. Keep the HTTP handler responsible for request validation, rate limiting, and user-facing messages. Re-run the complete CI workflow on the branch head after implementation.
+Prefer extracting the order-creation/database work into a small shared service used by `placeOrder` and disposable-D1 integration tests, rather than copying SQL into a test-only imitation. Keep the HTTP handler responsible for request validation, rate limiting, and user-facing messages. The existing precision-aware `beneficiary_ledger_entries` schema is not yet proof that referral earning/reversal entries are written correctly; integration and conservation tests are still required.
 
-
-## Execution record — run 723
+## Execution record
 
 - **Passed:** valid referral code with whitespace/mixed case resolves to the canonical database code and owner ID and persists both on the order.
 - **Passed:** unknown non-empty code rejects without changing stock or creating an order/event/attribution.
 - **Passed:** absent/empty code creates an order without referral attribution.
 - **Passed in run 729:** isolated cancellation and fulfillment controls, cancellation-versus-fulfillment race, and forced order-insert failure scenario against disposable D1.
 - **Passed in run 732:** exhaustive dual-attribution arithmetic conservation checks for referral bucket values 0–10,000 minor units and the 1,000 EGP example.
-- **Added, awaiting CI verification:** HTTP duplicate-fulfillment retry test and cancellation-after-fulfillment test. Both require the second terminal mutation to be rejected and the existing fulfilled state/event/allocation counts to remain unchanged. These do not prove full referral entitlement evidence or payout behavior.
-- **Still open:** role matrix for referral owners; explicit self-referral policy; immutable generation-tree/reroute eligibility evidence; persisted ledger conservation; dedicated reversal and duplicate-retry coverage.
+- **Passed in run 737:** duplicate-fulfillment retry and cancellation-after-fulfillment HTTP checks; second terminal mutation rejected and fulfilled allocation/event counts remain unchanged.
+- **Still open:** role matrix for referral owners; explicit self-referral policy; immutable generation-tree/reroute eligibility evidence; integration of the beneficiary ledger with entitlement decisions; full persisted-ledger conservation; dedicated reversal/reconciliation coverage.
