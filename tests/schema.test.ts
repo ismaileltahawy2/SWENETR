@@ -414,8 +414,11 @@ test("fulfillment guard refuses an already-allocated order and preserves its sta
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("fulfillment-guard-allocation", "fulfillment-guard-order", "commission:fulfillment-guard-order", "EGP", 10000, 100, 50, 40, 10);
 
-  const result = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")
-    .run("fulfillment-guard-order", "fulfillment-guard-merchant");
+  const attemptedAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+    .run("fulfillment-guard-second-allocation", "fulfillment-guard-order", "commission:fulfillment-guard-second-attempt", "EGP", 10000, 100, 50, 40, 10, "fulfillment-guard-order", "fulfillment-guard-merchant", "fulfillment-guard-order");
+  expect(attemptedAllocation.changes).toBe(0);
+  const result = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+    .run("fulfillment-guard-order", "fulfillment-guard-merchant", "fulfillment-guard-second-allocation");
   expect(result.changes).toBe(0);
   expect(db.query("SELECT status FROM orders WHERE id='fulfillment-guard-order'").get())
     .toEqual({ status: "accepted" });
