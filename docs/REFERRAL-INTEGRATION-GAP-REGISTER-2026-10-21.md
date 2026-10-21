@@ -55,3 +55,12 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - **Safety boundary:** uncertain referral claims remain held for review; only confirmed unearned amounts go to budget surplus. No production deployment, merge, or payout was performed.
 
 This document records implementation and verification based on code review and the exact CI results above. Passing CI does not by itself establish that every unchecked business-rule or financial-ledger requirement is complete.
+
+
+## Exact-head verification checkpoint — 2026-10-21 02:58 UTC
+
+CI run `39535615733` completed with conclusion `success` on exact code head `0f8bb4599b6c9e3a23486ef95c2cabe0196d9ba5`. All 14 workflow verification steps passed, including UI/adaptation contracts, TypeScript, automated tests, isolated local D1 migrations, Cloudflare Worker bundle build, generated server-function transport inspection, built Worker HTTP smoke test against disposable local D1, unauthenticated server-function mutation over real HTTP, and production bundle build.
+
+This checkpoint supersedes any earlier “CI pending” wording above for this exact head only. It verifies CI and an isolated disposable database, not live deployment, production D1, or business entitlement readiness.
+
+The referral integration remains blocked on trusted, server-derived and persisted evidence for generation-tree and merchant-reroute sale eligibility; explicit self-referral policy; atomic evidence-backed decision-to-beneficiary-ledger writes; complete conservation/idempotency/reversal/reconciliation tests; and separate live login/deployment verification. Fulfillment continues to create audit-only unresolved decision rows and hold the entire referral share. No merge, production deployment/migration, reserve release, or payout is authorized.
