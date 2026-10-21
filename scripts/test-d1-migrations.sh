@@ -73,6 +73,17 @@ for invariant in referral_entitlement_decisions trg_referral_entitlement_decisio
   }
 done
 
+# Migrations 0015–0016 must preserve sequential, auditable decision history.
+echo "Checking referral decision revision and audit metadata guards"
+referral_audit_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'trg_referral_entitlement_revision_sequential' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_referral_entitlement_revision_sequential') UNION ALL SELECT 'trg_referral_entitlement_audit_metadata_nonempty' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_referral_entitlement_audit_metadata_nonempty');")"
+printf '%s\\n' "$referral_audit_schema"
+for invariant in trg_referral_entitlement_revision_sequential trg_referral_entitlement_audit_metadata_nonempty; do
+  grep -Fq "$invariant" <<<"$referral_audit_schema" || {
+    echo "Referral decision audit invariant missing: $invariant" >&2
+    exit 1
+  }
+done
+
 # Migration 0011 must persist resolved referral ownership and make attribution immutable.
 order_referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'orders.referral_user_id' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('orders') WHERE name='referral_user_id') UNION ALL SELECT 'idx_orders_referral_user_created' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_orders_referral_user_created') UNION ALL SELECT 'trg_orders_referral_attribution_immutable' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_referral_attribution_immutable');")"
 printf '%s\\n' "$order_referral_schema"
