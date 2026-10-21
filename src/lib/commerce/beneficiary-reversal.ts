@@ -26,6 +26,7 @@ type GuardRow = {
 type OperationRow = {
   operation_id: string;
   amount_units: string;
+  proposed_reversed_units: string;
   status: "pending" | "committed";
   original_entry_id: string;
   idempotency_key: string;
@@ -66,7 +67,7 @@ export async function reverseBeneficiaryEarning(
   }
 
   const priorOperation = await db.prepare(
-    "SELECT operation_id,amount_units,status,original_entry_id,idempotency_key FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+    "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key FROM beneficiary_reversal_operations WHERE idempotency_key=?",
   ).bind(input.idempotencyKey).first<OperationRow>();
   if (priorOperation) {
     if (priorOperation.original_entry_id !== input.originalEntryId ||
@@ -80,11 +81,7 @@ export async function reverseBeneficiaryEarning(
       "SELECT id FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
     ).bind(input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
     if (!priorLedger) throw new Error("committed operation has no matching immutable reversal row");
-    const guard = await db.prepare(
-      "SELECT reversed_units FROM beneficiary_reversal_guards WHERE original_entry_id=?",
-    ).bind(input.originalEntryId).first<{reversed_units:string}>();
-    if (!guard) throw new Error("committed reversal guard is missing");
-    return { ok: true, alreadyProcessed: true, reversalEntryId: priorLedger.id, cumulativeReversedUnits: guard.reversed_units };
+    return { ok: true, alreadyProcessed: true, reversalEntryId: priorLedger.id, cumulativeReversedUnits: priorOperation.proposed_reversed_units };
   }
 
   const original = await db.prepare(
@@ -180,7 +177,7 @@ export async function reverseBeneficiaryEarning(
     // A simultaneous same-key request may lose the unique-key race. Resolve it
     // only if the winning transaction committed the exact same payload.
     const winner = await db.prepare(
-      "SELECT operation_id,amount_units,status,original_entry_id,idempotency_key FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+      "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key FROM beneficiary_reversal_operations WHERE idempotency_key=?",
     ).bind(input.idempotencyKey).first<OperationRow>();
     if (winner?.status === "committed" &&
         winner.original_entry_id === input.originalEntryId &&
@@ -188,11 +185,8 @@ export async function reverseBeneficiaryEarning(
       const winnerLedger = await db.prepare(
         "SELECT id FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
       ).bind(input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
-      const currentGuard = await db.prepare(
-        "SELECT reversed_units FROM beneficiary_reversal_guards WHERE original_entry_id=?",
-      ).bind(input.originalEntryId).first<{reversed_units:string}>();
-      if (winnerLedger && currentGuard) {
-        return { ok: true, alreadyProcessed: true, reversalEntryId: winnerLedger.id, cumulativeReversedUnits: currentGuard.reversed_units };
+      if (winnerLedger) {
+        return { ok: true, alreadyProcessed: true, reversalEntryId: winnerLedger.id, cumulativeReversedUnits: winner.proposed_reversed_units };
       }
     }
     throw error;
