@@ -59,8 +59,8 @@ export async function fulfillAcceptedOrder(
   // With no resolved claimant, the share is unclaimed under current policy and flows to surplus.
   if (allocation.referralShareMinor > 0) {
     if (order.referral_user_id) {
-      statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, allocationId));
+      statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.referral_user_id ? "held_for_review" : "no_verified_referral", allocationId));
     } else {
       statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
