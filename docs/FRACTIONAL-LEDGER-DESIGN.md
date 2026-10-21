@@ -1,6 +1,6 @@
 # SWENETR — Fractional Commission Ledger Design
 
-**Status:** TECHNICAL DESIGN / OWNER CONFIRMATION REQUIRED  
+**Status:** OWNER-APPROVED ACCOUNTING DESIGN PRINCIPLE; IMPLEMENTATION AND TECHNICAL VALIDATION PENDING  
 **Prepared:** 2026-10-21  
 **Scope:** Proposed sub-piastre accounting precision and beneficiary balance carry-forward. This document does not authorize production settlement, a schema migration, or payouts.
 
@@ -8,12 +8,12 @@
 
 The existing commission and reward implementation records integer minor currency units (for EGP, piastres). The existing rule remains the active implementation until a separately reviewed, owner-approved migration changes it. Existing financial rows must never be reinterpreted using a new scale.
 
-The owner has proposed using 1,000 internal units per piastre (100,000 units per EGP), accumulating each beneficiary's fractional entitlement over time and carrying balances forward until payout eligibility. The proposal is recorded here for design work; it is not yet marked as an approved financial rule.
+**Owner approval (2026-10-21):** establish a Bitcoin-inspired precision design using 100,000,000 internal units per currency minor unit (for example, per Egyptian piastre, US cent, or euro cent), for EGP, USD, EUR and any other currency SWENETR may support globally. Accumulate each beneficiary's fractional entitlement over time and carry balances forward until payout eligibility. This is an approved design principle, not authorization to migrate production data, initiate payouts, or assume that every currency has the same number of minor-unit decimal places.
 
 ## 2. Proposed representation
 
 - Currency amounts in the new precision-aware ledger are non-negative or signed **integer internal units**, never JavaScript floating-point amounts.
-- Proposed EGP scale: 1 piastre = 1,000 internal units; 1 EGP = 100,000 internal units.
+- Approved target scale: 1 currency minor unit = 100,000,000 internal units. For currencies with 2 minor-unit decimal places, 1 major unit = 10,000,000,000 internal units. Currency metadata must explicitly define each currency's minor-unit exponent; never assume all currencies use 2 decimal places or that every currency has a minor unit.
 - Every ledger amount must be interpretable with an explicit currency and scale/rule version. Do not silently mix \`amount_minor\` and \`amount_units\`.
 - Keep the original order gross/price snapshot and legacy minor-unit facts intact. Any conversion into the new scale must be explicit, deterministic, and lossless for old whole-piastre values.
 - Use \`BigInt\` for intermediate products and division, and range-check before persisting to D1 integer columns.
@@ -22,7 +22,7 @@ The owner has proposed using 1,000 internal units per piastre (100,000 units per
 
 - The 1% commission and 50% project / 40% referral / 10% Merchant Association split remain the current approved commercial policy.
 - Under the separately documented dual-attribution rule, when both mechanisms qualify for the same transaction, split the **40% referral bucket** equally: 20% of the platform commission to the generation-tree mechanism and 20% to the original merchant's reroute/referral mechanism.
-- With the proposed 1,000-unit-per-piastre scale, half-piastre allocations can be represented exactly. This removes the need to assign an odd piastre to one mechanism solely because of minor-unit rounding.
+- With the approved target scale of 100,000,000 units per minor currency unit, very small fractional allocations such as half a piastre can be represented exactly. This removes the need to assign an odd piastre to one mechanism solely because of minor-unit rounding.
 - Eligibility must be verified independently for each mechanism. If only one qualifies, do not apply the dual split by assumption; use an explicitly approved single-mechanism policy or hold the disputed amount pending a decision.
 - Preserve conservation: project share + generation-tree share + merchant-reroute share + Association rewards + held amounts + confirmed surplus must reconcile exactly to the platform commission, using the same currency and scale.
 - The arithmetic helper alone is not sufficient. Fulfillment must persist distinct attribution facts and ledger entries atomically, with unique idempotency keys and audit evidence.
@@ -61,7 +61,7 @@ Before coding a production schema migration:
 
 ## 7. Required acceptance tests
 
-1. 1 piastre converts to exactly 1,000 internal units; 1 EGP converts to exactly 100,000 units.
+1. For EGP, USD and EUR, each minor unit converts to exactly 100,000,000 internal units; the major-unit conversion follows that currency's explicit metadata (e.g. 1 EGP = 10,000,000,000 units if 1 EGP = 100 piastres).
 2. A 101-piastre referral bucket can split into 50.5 piastres per mechanism when both mechanisms qualify, with no residual piastre assigned arbitrarily.
 3. If either mechanism is ineligible or unresolved, the dual-attribution path fails closed.
 4. Every transaction reconciles exactly across project, referral mechanisms, Association, beneficiary balances, holds and confirmed surplus.
@@ -76,4 +76,4 @@ Before coding a production schema migration:
 
 ## 8. Implementation gate
 
-Do not wire this design into fulfillment or change database scale until the owner explicitly confirms the proposed precision rule and carry-forward policy. After confirmation, implement the additive schema and pure integer helpers first, then integrate the two attribution ledgers in a separate reviewed change. Keep the PR draft/open and do not deploy or pay.
+The owner approved the target precision principle on 2026-10-21. Before wiring it into fulfillment or changing database schema, validate SQLite/D1 integer limits, JavaScript/TypeScript BigInt boundaries, the D1 binding's supported value types, and all conversions to/from stored values. Never convert a large BigInt to Number before checking exact representability. If a precision amount cannot be safely stored as a SQLite signed 64-bit INTEGER through the actual D1 interface, evaluate canonical decimal-string TEXT storage with strict digit/range validation rather than silently rounding. First implement additive schema and pure integer helpers with boundary tests, then integrate the two attribution ledgers in a separately reviewed change. Preserve legacy minor-unit records without reinterpretation, keep the PR draft/open, and do not deploy or pay.
