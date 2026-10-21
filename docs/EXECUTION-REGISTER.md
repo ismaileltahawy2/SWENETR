@@ -445,6 +445,11 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - Commits: migration `f1bdd5605b1cca3d1c1bb1b5437663d210c6d7ac`, zero-value validation `0018318524cd626b89725a877aa9560cdad2e05b`.
 - Status: CODED; isolated D1 migration and schema-constraint tests plus CI verification are still required before calling this migration validated.
 
+### Currency exponent test correction (2026-10-21)
+- CI run `39521809809` failed in the new currency-exponent test because two expected values were incorrectly calculated in the test (the helper's returned values were consistent with 100,000,000 internal units per minor unit).
+- Corrected the expectations for a zero-decimal currency and a three-decimal currency in commit `37a9f8ac2f117a37e1bf06c642c2d270253f5751`.
+- Re-run is queued: [CI run](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39521969845). Do not call the corrected test passing until that run completes successfully.
+
 ### Monthly beneficiary carry-forward schema — coded, verification pending (2026-10-21)
 - Added `migrations/0009_beneficiary_ledger_periods.sql` to record beneficiary-specific monthly opening/earned/reversed/closing balances using canonical decimal strings and explicit currency/scale/rule versions.
 - Unique beneficiary/currency/period and close-idempotency constraints are intended to prevent duplicate monthly close records. Status can be `open`, `closed`, or `review_required`; closed periods require a close timestamp. A trigger now prevents changing a closed period; corrections must use a new corrective period/entry.
