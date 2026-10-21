@@ -745,3 +745,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Checked the retry of run `39547486331` after it left the queue: the run again concluded `failure`; its replacement job `119049754319` also has an empty step list and no downloadable log blob.
 - [!] The repeated pre-step failure remains unexplained by the available GitHub job payload. This is not evidence that application tests failed, nor enough evidence to label it a GitHub infrastructure incident.
 - [ ] Do not retry indefinitely or change workflow policy to hide the result. Keep the code head unchanged while deciding whether to wait for a naturally triggered run or continue the isolated-D1 implementation review. Runtime reversal writes, payouts, merge, and deployment remain blocked.
+
+
+## Additional pure reversal-validator edge cases — 2026-10-21 05:10 UTC
+
+- [x] Extended the existing `tests/schema.test.ts` pure-validator suite to reject a reversal whose earning is missing from the supplied history slice, a reversal with a mismatched scale version, non-canonical decimal strings with leading zeroes, and unapproved adjustment entries.
+- [x] Change committed as `532775b89beedab4c7aacb9c494ec89335eb5e33`.
+- [!] PR check run `39548076651` on that exact SHA again failed before any workflow step; job `119050694332` has `steps: []`, no runner ID/name, and no logs URL. This leaves the test changes unverified by this run; do not infer a source-code test failure from a job that never began steps.
+- [ ] The substantive runtime gate remains open: no D1 cumulative-reversal guard/writer, no concurrent reversal test, and no payout, merge, or deployment.
