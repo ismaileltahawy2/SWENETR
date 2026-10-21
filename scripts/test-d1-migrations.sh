@@ -119,7 +119,7 @@ echo "Reapplying migration 0014 to verify referral decision guard idempotency"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0014_referral_entitlement_decisions.sql"
 entitlement_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_referral_entitlement_decision_amount_valid','trg_referral_entitlement_latest_amounts_conserved','trg_referral_entitlement_decisions_no_update','trg_referral_entitlement_decisions_no_delete');")"
 printf '%s\\n' "$entitlement_guard_count"
-grep -Eq '4([[:space:]]|$)' <<<"$entitlement_guard_count" || {
+grep -Eq '"count"[[:space:]]*:[[:space:]]*4' <<<"$entitlement_guard_count" || {
   echo "Referral entitlement decision guards were not preserved after reapplying migration 0014." >&2
   exit 1
 }
