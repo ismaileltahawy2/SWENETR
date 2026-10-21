@@ -63,7 +63,7 @@ export async function fulfillAcceptedOrder(
       statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, reserveReason, allocationId));
     } else {
-      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_referral_claim' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
     }
   }
