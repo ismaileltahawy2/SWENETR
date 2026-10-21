@@ -730,3 +730,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Added the protocol ordering and its limitations to `docs/FRACTIONAL-LEDGER-DESIGN.md` in commit `0abb92b32647d4e1f04b83aeb8e90599aed24f78`.
 - [ ] Next gate remains implementation of the guard/token schema and trusted BigInt writer together, followed by repeated isolated D1 concurrency/retry/rollback tests on the exact code head.
 - [ ] PR #15 is still open/draft/unmerged. No merge, deployment, or payout.
+
+
+## CI runner failure retry — 2026-10-21 05:07 UTC
+
+- [x] Re-ran failed jobs for workflow run `39547486331` on the unchanged commit `aa408ff636b62b60e871eb44b47f69d7d4283ff5` to distinguish a transient runner startup failure from a code/test failure.
+- [x] The retry again completed as `failure` with an empty step list; the job has no runner name/ID and no downloadable log blob. The available evidence therefore still does not identify a source-code failure, but it also does not prove the cause is infrastructure.
+- [!] Do not change workflow configuration or code to mask this result. A future clean run must report its exact commit and actual executed steps.
+- [ ] Resume the substantive gate with the isolated D1 guard/token writer and race/rollback tests. No runtime reversal writer, payout, merge, or deployment is authorized by this checkpoint.
