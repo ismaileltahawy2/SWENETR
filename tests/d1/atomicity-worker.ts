@@ -543,7 +543,17 @@ export default {
       }
       assert(directBypassRejected, "direct reversal insert without an active guard token must be rejected");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalBatchRollback: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true });
+      let guardDeletionRejected = false;
+      try {
+        await run(db, "DELETE FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+          ["d1-reversal-earning"]);
+      } catch {
+        guardDeletionRejected = true;
+      }
+      assert(guardDeletionRejected,
+        "reversal guard state must not be deletable outside an approved reconciliation procedure");
+
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalBatchRollback: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true, guardDeletionRejected: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
