@@ -489,3 +489,10 @@ The owner clarified that overlap between the two referral mechanisms is expected
 
 ### Approved rule: referral-link type is independent of account role (2026-10-21)
 A merchant may sign up through a customer referral link and a customer may sign up through a merchant referral link; same-role links are also valid. The account role remains authoritative and is not changed by the link type. Signup link type alone creates no commission entitlement and does not change commissions on online or direct/offline deals. Existing qualifying-deal, verification, attribution, idempotency, reversal and 1% / 50-40-10 commission rules remain in force. This is an approved rule; implementation and end-to-end tests are still pending. No payout or production change is authorized.
+
+
+### Financial policy consistency gate — reversal rules (2026-10-21 03:49 UTC)
+- **OPEN / BLOCKING:** `src/lib/commerce/beneficiary-ledger-validation.ts` and `tests/beneficiary-ledger-validation.test.ts` enforce exactly one full reversal per earning; the test rejects a partial reversal and rejects a second reversal for the same earning.
+- The same execution register/design notes elsewhere describe partial reversals as allowed when cumulative reversals do not exceed the original earning. Migration `0008_beneficiary_precision_ledger.sql` validates the reversal target and matching beneficiary/currency scale, but does not enforce a cumulative exact amount ceiling or a matching one-full-reversal-only rule.
+- Do not integrate this helper into production accounting until one policy is explicitly selected and all application, schema, retry/idempotency, and test layers agree. If partial reversals are retained, cumulative limits must be concurrency-safe and exact for decimal-string TEXT amounts; SQLite numeric coercion or JavaScript Number conversion is not acceptable for arbitrary precision.
+- Recorded follow-up: GitHub issue `[P1][Finance] Reconcile reversal policy across ledger code, schema, tests, and execution register` created on 2026-10-21. No code/schema change, deployment, payout, or production migration was performed in this checkpoint.
