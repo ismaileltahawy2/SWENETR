@@ -119,6 +119,29 @@ describe("equal merchant association distribution", () => {
     ).toBe(101);
   });
 
+  test("conserves every association-pool unit across varied pool sizes and merchant counts", () => {
+    for (let poolMinor = 0; poolMinor <= 500; poolMinor += 1) {
+      for (let merchantCount = 0; merchantCount <= 20; merchantCount += 1) {
+        const candidates = Array.from(
+          { length: merchantCount },
+          (_, index) => `merchant-${String(index).padStart(2, "0")}`,
+        );
+        const distribution = distributeAssociationPool(poolMinor, "seller", [
+          ...candidates,
+          ...candidates.slice(0, 3),
+          "seller",
+        ]);
+        const rewarded = distribution.rewards.reduce((sum, reward) => sum + reward.amountMinor, 0);
+        expect(rewarded + distribution.undistributedMinor).toBe(poolMinor);
+        expect(new Set(distribution.eligibleMerchantIds).size).toBe(
+          distribution.eligibleMerchantIds.length,
+        );
+        expect(distribution.eligibleMerchantIds).not.toContain("seller");
+        expect(distribution.rewards.every((reward) => reward.amountMinor >= 0)).toBe(true);
+      }
+    }
+  });
+
   test("rejects invalid pool values and missing seller identity", () => {
     expect(() => distributeAssociationPool(-1, "seller", ["merchant-a"])).toThrow(RangeError);
     expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
