@@ -151,6 +151,47 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
 
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--file", sqlFile]);
 
+  // Database-level regression tests for reversal allocation/mechanism binding.
+  // These run after every migration has been applied to disposable local D1 and before the Worker starts.
+  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", `
+    INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status)
+    VALUES ('ledger-test-allocation-a','http-order-1','ledger-test-commission-a','EGP',1000,10,5,4,1,NULL,'pending');
+    INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status)
+    VALUES ('ledger-test-allocation-b','http-order-2','ledger-test-commission-b','EGP',1000,10,5,4,1,NULL,'pending');
+    INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
+    VALUES ('ledger-test-earning-a','ledger-test-allocation-a','http-customer-a','generation_tree','earning','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-earning-key-a');
+    INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
+    VALUES ('ledger-test-earning-b','ledger-test-allocation-b','http-customer-a','generation_tree','earning','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-earning-key-b');
+    INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
+    VALUES ('ledger-test-earning-c','ledger-test-allocation-a','http-customer-a','merchant_reroute','earning','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-earning-key-c');
+    INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
+    VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key');
+  `.replace("VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key');", "VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key');")]);
+  const expectedLedgerRejections = [
+    {
+      label: "LEDGER-REVERSAL-ALLOCATION-MISMATCH",
+      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-bad-allocation','ledger-test-allocation-b','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-bad-allocation-key','ledger-test-earning-a')",
+    },
+    {
+      label: "LEDGER-REVERSAL-MECHANISM-MISMATCH",
+      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-bad-mechanism','ledger-test-allocation-b','http-customer-a','merchant_reroute','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-bad-mechanism-key','ledger-test-earning-b')",
+    },
+  ];
+  for (const testCase of expectedLedgerRejections) {
+    let rejected = false;
+    try {
+      run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", testCase.sql]);
+    } catch {
+      rejected = true;
+    }
+    if (!rejected) throw new Error(testCase.label + " unexpectedly succeeded against migrated local D1.");
+    console.log(testCase.label + " passed: database trigger rejected the invalid reversal.");
+  }
+  const ledgerRows = run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+    "SELECT COUNT(*) AS entries FROM beneficiary_ledger_entries WHERE id LIKE 'ledger-test-%'"]);
+  if (!ledgerRows.includes("4")) throw new Error("Ledger reversal regression fixture changed after rejected inserts; expected 4 valid entries. D1: " + ledgerRows);
+  console.log("LEDGER-REVERSAL-VALID passed: a full matching reversal was accepted; rejected attempts left the ledger unchanged.");
+
   const id = findRpcId("updateOrderStatus");
   workerLogFd = openSync(workerLog, "a");
   worker = spawn("bunx", [
