@@ -10,6 +10,7 @@ const migrationPaths = [
   "../migrations/0003_rate_limits.sql",
   "../migrations/0004_storefront_taxonomy_feedback.sql",
   "../migrations/0005_merchant_association_pool.sql",
+  "../migrations/0006_fulfillment_ledger_invariant.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
