@@ -453,8 +453,8 @@ export default {
       const raceGuard = await first<{reversed_units:string;version:number;pending_operation_id:string|null}>(
         db, "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
         ["d1-reversal-race-earning"]);
-      const raceLedger = await first<{count:number;total:string}>(
-        db, "SELECT COUNT(*) AS count, COALESCE(SUM(CAST(amount_units AS INTEGER)),0) AS total FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?",
+      const raceLedger = await first<{count:number}>(
+        db, "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?",
         ["d1-reversal-race-earning"]);
       assert(raceReversals.filter((result) => result.status === "fulfilled").length === 1,
         "concurrent 60 and 50 reversal requests must allow exactly one transaction to commit");
