@@ -84,3 +84,12 @@ The migration has been authored but these exact migration-level cases have not y
 ### Regression fixture correction and expanded cases
 
 The local-D1 fixture now explicitly links the accepted reversal to its original earning via `reverses_entry_id`. Additional negative cases require rejection of partial reversals and duplicate reversals, alongside the allocation and mechanism mismatch cases. These changes improve coverage, but the harness still needs to be executed on the branch head before any passing status can be claimed.
+
+
+## Exact-head verification update — 2026-10-21 02:59 UTC
+
+CI run `39535615733` passed all 14 workflow verification steps on code head `0f8bb4599b6c9e3a23486ef95c2cabe0196d9ba5`. This includes the isolated D1 migration suite, built Worker HTTP entry, actual server-function transport, unauthenticated mutation/session tests, reversal constraints, and production bundle build.
+
+The concurrent checkout gate is already implemented as `HTTP-CHECKOUT-08` in `scripts/test-http-session-security.mjs`: two concurrent real HTTP checkout requests each request quantity 4 against stock 5; the test requires exactly one success and persisted state of stock 1, one order, total ordered quantity 4, and one order event. It passed on that exact CI head. This closes the test-coverage gap for this particular scenario, but does not establish live production behavior.
+
+The remaining financial release blockers are unchanged: trusted persisted sale-level evidence for both mechanisms; an owner-approved self-referral policy; atomic evidence-backed entitlement decisions and beneficiary-ledger earnings; complete conservation, idempotency, reversal and reconciliation coverage; and separate live deployment/login verification. Keep uncertain referral funds held. No merge, deployment, reserve release, or payout is authorized by this verification.
