@@ -432,6 +432,37 @@ export default {
       assert(duplicateRetry.alreadyProcessed && duplicateRetry.reversalEntryId === "d1-reversal-exact-entry-40",
         "same-key retry must return the existing immutable reversal row");
 
+      // Concurrent overrun: both requests start from the same guard version.
+      await createProduct(db, "d1-reversal-race-product", "d1-reversal-merchant");
+      await createOrder(db, "d1-reversal-race-order", "d1-reversal-race-product", "d1-reversal-merchant");
+      await createAllocation(db, "d1-reversal-race-allocation", "d1-reversal-race-order");
+      await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,'merchant_reroute','earning','100','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','earning:d1-reversal-race',NULL)",
+        ["d1-reversal-race-earning", "d1-reversal-race-allocation", "d1-reversal-merchant"]);
+      const raceReversals = await Promise.allSettled([
+        reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-race-earning", amountUnits: "60",
+          idempotencyKey: "reversal:d1-reversal-race:60", reversalEntryId: "d1-reversal-race-entry-60",
+          ruleVersion: "test-reversal-v1",
+        }),
+        reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-race-earning", amountUnits: "50",
+          idempotencyKey: "reversal:d1-reversal-race:50", reversalEntryId: "d1-reversal-race-entry-50",
+          ruleVersion: "test-reversal-v1",
+        }),
+      ]);
+      const raceGuard = await first<{reversed_units:string;version:number;pending_operation_id:string|null}>(
+        db, "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+        ["d1-reversal-race-earning"]);
+      const raceLedger = await first<{count:number;total:string}>(
+        db, "SELECT COUNT(*) AS count, COALESCE(SUM(CAST(amount_units AS INTEGER)),0) AS total FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?",
+        ["d1-reversal-race-earning"]);
+      assert(raceReversals.filter((result) => result.status === "fulfilled").length === 1,
+        "concurrent 60 and 50 reversal requests must allow exactly one transaction to commit");
+      assert(raceGuard?.pending_operation_id === null &&
+        (raceGuard.reversed_units === "60" || raceGuard.reversed_units === "50") &&
+        raceGuard.version === 1 && raceLedger?.count === 1,
+        "concurrent reversal overrun must preserve one matching guard and ledger entry");
+
       let directBypassRejected = false;
       try {
         await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('d1-reversal-bypass','d1-reversal-allocation','d1-reversal-merchant','merchant_reroute','reversal','1','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','reversal:bypass','d1-reversal-earning')");
@@ -440,7 +471,7 @@ export default {
       }
       assert(directBypassRejected, "direct reversal insert without an active guard token must be rejected");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, reversalIdempotentRetry: true, directReversalBypassRejected: true });
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, directReversalBypassRejected: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
