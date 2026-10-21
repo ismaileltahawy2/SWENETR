@@ -692,6 +692,13 @@ describe("pure beneficiary ledger reversal validation", () => {
       makeEntry({ id: "validation-reversal-60-over", entryKind: "reversal", amountUnits: "60" }),
       makeEntry({ id: "validation-reversal-41-over", entryKind: "reversal", amountUnits: "41" }),
     ])).toThrow("cumulative reversal amount must not exceed original earning");
+
+    // The validator must resolve links against the complete slice, not require
+    // callers to order earning rows before their reversal rows.
+    expect(validateBeneficiaryLedgerReversals([
+      makeEntry({ id: "validation-reversal-before-earning", entryKind: "reversal", amountUnits: "100", reversesEntryId: earning.id }),
+      earning,
+    ])).toEqual({ entryCount: 2, reversalCount: 1 });
   });
 
   test("uses exact BigInt arithmetic for amounts beyond Number safe integer range", () => {
