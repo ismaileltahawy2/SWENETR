@@ -9,5 +9,13 @@
     "directory": "./dist/client",
     "binding": "ASSETS",
     "not_found_handling": "none"
-  }
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "swenetr-staging",
+      "database_id": "e36cab97-5646-488c-b4a5-c20f3296b20e",
+      "migrations_dir": "migrations"
+    }
+  ]
 }
