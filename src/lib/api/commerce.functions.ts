@@ -81,15 +81,15 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   // The share code is independent from account role and from the optional incoming referral.
   const ownReferralCode = "SWN-" + uuid().replaceAll("-", "").slice(0, 20).toUpperCase();
   // Keep account, session, share code, and incoming attribution atomic.
-  const statements = [
-    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role,referral_code) VALUES (?,?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role,ownReferralCode),
+  await db.batch([
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
     db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id),
-  ];
-  if (referralOwner) {
-    statements.push(db.prepare("INSERT INTO signup_referral_attributions (referred_user_id,referral_owner_user_id,referral_code_snapshot,referral_owner_role_snapshot) VALUES (?,?,?,?)")
-      .bind(id,referralOwner.id,referralOwner.referral_code,referralOwner.role));
-  }
-  await db.batch(statements);
+    db.prepare("UPDATE users SET referral_code=? WHERE id=? AND referral_code IS NULL").bind(ownReferralCode,id),
+    ...(referralOwner ? [
+      db.prepare("INSERT INTO signup_referral_attributions (referred_user_id,referral_owner_user_id,referral_code_snapshot,referral_owner_role_snapshot) VALUES (?,?,?,?)")
+        .bind(id,referralOwner.id,referralOwner.referral_code,referralOwner.role),
+    ] : []),
+  ]);
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role, referral_code: ownReferralCode } satisfies PublicUser };
 });
