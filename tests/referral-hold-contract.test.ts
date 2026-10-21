@@ -27,9 +27,12 @@ describe("referral settlement fail-closed boundary", () => {
   });
 
   test("fulfillment cannot silently treat absent attribution as ineligibility or settle referral funds", () => {
-    // Intentional release gate: replace this only when trusted per-mechanism evidence
-    // and atomic ledger integration are implemented and exercised by isolated-D1 tests.
-    expect(fulfillmentSource).not.toContain("INSERT INTO referral_entitlement_decisions");
+    // Unresolved decision rows are audit-only: they carry no beneficiary or earnings.
+    // Trusted evidence adapters and atomic beneficiary-ledger integration remain a release gate.
+    expect(fulfillmentSource).toContain("INSERT INTO referral_entitlement_decisions");
+    expect(fulfillmentSource).toContain("'unresolved',NULL,0");
+    expect(fulfillmentSource).toContain("trusted_evidence_adapter_not_implemented");
+    expect(fulfillmentSource).toContain("referral-decision:");
     expect(fulfillmentSource).toContain(
       "cannot prove that merchant-reroute eligibility is absent",
     );
