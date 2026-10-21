@@ -183,12 +183,12 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
       sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-bad-mechanism','ledger-test-allocation-b','http-customer-a','merchant_reroute','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-bad-mechanism-key','ledger-test-earning-b')",
     },
     {
-      label: "LEDGER-REVERSAL-PARTIAL-AMOUNT",
-      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-partial-reversal','ledger-test-allocation-a','http-customer-a','merchant_reroute','reversal','50000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-partial-reversal-key','ledger-test-earning-c')",
+      label: "LEDGER-REVERSAL-OVER-ORIGINAL-AMOUNT",
+      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-over-original-reversal','ledger-test-allocation-a','http-customer-a','merchant_reroute','reversal','100000001','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-over-original-reversal-key','ledger-test-earning-c')",
     },
     {
-      label: "LEDGER-REVERSAL-DUPLICATE",
-      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-duplicate-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-duplicate-reversal-key','ledger-test-earning-a')",
+      label: "LEDGER-REVERSAL-DUPLICATE-IDEMPOTENCY-KEY",
+      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-duplicate-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key','ledger-test-earning-a')",
     },
   ];
   for (const testCase of expectedLedgerRejections) {
@@ -201,10 +201,15 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
     if (!rejected) throw new Error(testCase.label + " unexpectedly succeeded against migrated local D1.");
     console.log(testCase.label + " passed: database trigger rejected the invalid reversal.");
   }
+  // Partial reversal is intentionally valid when it does not exceed the original earning.
+  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+    "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-valid-partial-reversal','ledger-test-allocation-a','http-customer-a','merchant_reroute','reversal','50000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-partial-reversal-key','ledger-test-earning-c')"]);
+  console.log("LEDGER-REVERSAL-PARTIAL-VALID passed: a partial reversal not exceeding its earning was accepted.");
+
   const ledgerRows = run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
     "SELECT COUNT(*) AS entries FROM beneficiary_ledger_entries WHERE id LIKE 'ledger-test-%'"]);
-  if (!ledgerRows.includes("4")) throw new Error("Ledger reversal regression fixture changed after rejected inserts; expected 4 valid entries. D1: " + ledgerRows);
-  console.log("LEDGER-REVERSAL-VALID passed: a full matching reversal was accepted; rejected attempts left the ledger unchanged.");
+  if (!ledgerRows.includes("5")) throw new Error("Ledger reversal regression fixture changed after rejected inserts and valid partial reversal; expected 5 valid entries. D1: " + ledgerRows);
+  console.log("LEDGER-REVERSAL-VALID passed: full and partial matching reversals were accepted; invalid attempts left the ledger unchanged.");
 
   const id = findRpcId("updateOrderStatus");
   workerLogFd = openSync(workerLog, "a");
