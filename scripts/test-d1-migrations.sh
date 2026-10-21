@@ -44,6 +44,16 @@ for invariant in users.referral_code signup_referral_attributions idx_users_refe
   }
 done
 
+# Migration 0011 must persist resolved referral ownership and make attribution immutable.
+order_referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'orders.referral_user_id' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('orders') WHERE name='referral_user_id') UNION ALL SELECT 'idx_orders_referral_user_created' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_orders_referral_user_created') UNION ALL SELECT 'trg_orders_referral_attribution_immutable' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_referral_attribution_immutable');")"
+printf '%s\\n' "$order_referral_schema"
+for invariant in orders.referral_user_id idx_orders_referral_user_created trg_orders_referral_attribution_immutable; do
+  grep -Fq "$invariant" <<<"$order_referral_schema" || {
+    echo "Order referral ownership invariant missing: $invariant" >&2
+    exit 1
+  }
+done
+
 # Migration 0006 uses guarded CREATE TRIGGER IF NOT EXISTS statements; reapplying
 # it must be safe and must leave all three invariants installed exactly once.
 echo "Reapplying migration 0006 to verify trigger-install idempotency"
