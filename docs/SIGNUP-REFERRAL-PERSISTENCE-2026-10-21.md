@@ -32,3 +32,11 @@ GitHub Actions verification was triggered by these commits. The latest result mu
 - The same test asserts the 40% referral share stays in a review reserve and does not become budget surplus while entitlement rules remain unresolved.
 - A cancellation scenario reserves one inventory unit, cancels a referral-attributed pending order, and asserts stock is restored exactly once, order commission status is cancelled, and no commission allocation, referral reserve, or budget-surplus entry is created.
 - These are committed test changes, not a claim that the new CI run has passed. Verify the latest branch-head workflow before treating the added coverage as green.
+
+
+## Additional hardening — 2026-10-21
+
+- Checkout now rejects a calculated order total unless it is a non-negative safe integer in minor currency units. This prevents an order from being accepted with an amount that the exact-integer commission ledger cannot represent safely.
+- The isolated migration test now exercises immutability for both `orders.referral_user_id` and `orders.referral_code`, not just the owner ID.
+- Latest code commits: `121dea5` (referral-code immutability assertion), `4c16010` (safe integer checkout total guard).
+- CI status for these new commits has not yet been confirmed; no claim of a passing run is made.
