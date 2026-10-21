@@ -1,4 +1,4 @@
-import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type { D1Database, D1PreparedStatement, D1Result } from "@cloudflare/workers-types";
 import {
   validateBeneficiaryLedgerReversals,
   type BeneficiaryLedgerValidationEntry,
@@ -170,7 +170,7 @@ export async function reverseBeneficiaryEarning(
       "UPDATE beneficiary_reversal_guards SET pending_operation_id=NULL,updated_at=datetime('now') WHERE original_entry_id=? AND pending_operation_id=? AND version=? AND reversed_units=?",
     ).bind(input.originalEntryId, operationId, guard.version + 1, cumulativeAfter.toString()),
   ];
-  let results;
+  let results: D1Result[];
   try {
     results = await db.batch(statements);
   } catch (error) {
