@@ -253,6 +253,7 @@ WHEN NEW.status = 'committed'
 BEGIN
   SELECT CASE
     WHEN OLD.status <> 'pending'
+      OR NEW.committed_at IS NULL
       OR NOT EXISTS (
         SELECT 1 FROM beneficiary_ledger_entries e
         WHERE e.entry_kind = 'reversal'
