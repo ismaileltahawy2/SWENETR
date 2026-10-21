@@ -269,10 +269,10 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   const allocation = calculateCommissionAllocation(100000);
 
   db.exec("BEGIN IMMEDIATE");
-  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")
-    .run("order-ledger", "merchant-ledger");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "order-ledger", "merchant-ledger", "order-ledger");
+  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+    .run("order-ledger", "merchant-ledger", "order-ledger");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .run("reserve-referral", allocationId, allocation.referralShareMinor, allocationId);
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
