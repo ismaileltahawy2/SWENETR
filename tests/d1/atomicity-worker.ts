@@ -582,6 +582,41 @@ export default {
         raceGuard.version === 1 && raceLedger?.count === 1,
         "concurrent reversal overrun must preserve one matching guard and ledger entry");
 
+      // Concurrent retries using one idempotency key must converge on one
+      // immutable reversal row even when callers propose different row IDs.
+      await createProduct(db, "d1-reversal-same-key-product", "d1-reversal-merchant");
+      await createOrder(db, "d1-reversal-same-key-order", "d1-reversal-same-key-product", "d1-reversal-merchant");
+      await createAllocation(db, "d1-reversal-same-key-allocation", "d1-reversal-same-key-order");
+      await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,'merchant_reroute','earning','100','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','earning:d1-reversal-same-key',NULL)",
+        ["d1-reversal-same-key-earning", "d1-reversal-same-key-allocation", "d1-reversal-merchant"]);
+      const sameKeyRace = await Promise.allSettled([
+        reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-same-key-earning", amountUnits: "35",
+          idempotencyKey: "reversal:d1-reversal-same-key:35", reversalEntryId: "d1-reversal-same-key-entry-a",
+          ruleVersion: "test-reversal-v1",
+        }),
+        reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-same-key-earning", amountUnits: "35",
+          idempotencyKey: "reversal:d1-reversal-same-key:35", reversalEntryId: "d1-reversal-same-key-entry-b",
+          ruleVersion: "test-reversal-v1",
+        }),
+      ]);
+      const sameKeyGuard = await first<{reversed_units:string;version:number;pending_operation_id:string|null}>(
+        db, "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+        ["d1-reversal-same-key-earning"]);
+      const sameKeyRows = await first<{count:number}>(
+        db, "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?",
+        ["d1-reversal-same-key-earning"]);
+      const sameKeySuccesses = sameKeyRace.filter((result) => result.status === "fulfilled");
+      assert(sameKeySuccesses.length === 2,
+        "concurrent retries with the same idempotency key and payload must both resolve successfully");
+      const sameKeyResults = sameKeySuccesses.map((result) => result.status === "fulfilled" ? result.value : null);
+      assert(sameKeyResults[0]?.reversalEntryId === sameKeyResults[1]?.reversalEntryId &&
+        sameKeyResults.every((result) => result?.cumulativeReversedUnits === "35") &&
+        sameKeyGuard?.reversed_units === "35" && sameKeyGuard.version === 1 &&
+        sameKeyGuard.pending_operation_id === null && sameKeyRows?.count === 1,
+        "same-key concurrent retries must converge on one committed ledger row and one guard advance");
+
       let forgedCumulativeRejected = false;
       try {
         await run(db, "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,reversal_entry_id,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
