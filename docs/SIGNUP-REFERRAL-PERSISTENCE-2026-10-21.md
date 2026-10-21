@@ -21,4 +21,6 @@
 
 ## Verification
 
+The first full HTTP verification run exposed a test-harness gap: the isolated migration script only applied `000*.sql`, so it skipped migration `0010` and then failed when runtime code selected `users.referral_code`. The migration runner now applies all four-digit numbered migrations and explicitly asserts the referral column, attribution table, and unique-code index exist before proceeding. The next CI run must confirm this correction; the earlier failure is not treated as a successful test.
+
 GitHub Actions verification was triggered by these commits. The latest result must be checked on the final commit before this work is considered verified. The live Higgsfield login issue is a separate deployment/runtime issue and is not claimed as fixed by this change.
