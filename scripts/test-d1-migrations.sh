@@ -109,7 +109,7 @@ echo "Reapplying migrations 0012 and 0013 to verify financial-guard idempotency"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0012_full_earning_reversal_once.sql"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0013_disable_unimplemented_ledger_adjustments.sql"
 financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_full_once','trg_beneficiary_ledger_adjustment_requires_policy');")"
-printf '%s\\n' "$financial_guard_count"
+printf '%s\n' "$financial_guard_count"
 grep -Eq '2([[:space:]]|$)' <<<"$financial_guard_count" || {
   echo "Financial guard triggers were not preserved after reapplying migrations." >&2
   exit 1
