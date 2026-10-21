@@ -771,4 +771,51 @@ describe("pure beneficiary ledger reversal validation", () => {
       }),
     ])).toThrow("duplicate idempotency key");
   });
+
+  test("rejects incomplete history, mismatched scale, and non-canonical amounts", () => {
+    const earning = makeEntry({
+      id: "validation-history-earning",
+      entryKind: "earning",
+      amountUnits: "100",
+      reversesEntryId: null,
+    });
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      makeEntry({
+        id: "validation-orphan-reversal",
+        entryKind: "reversal",
+        amountUnits: "1",
+        reversesEntryId: "earning-not-in-slice",
+      }),
+    ])).toThrow("reversal must reference an earning in the supplied ledger slice");
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({
+        id: "validation-scale-mismatch",
+        entryKind: "reversal",
+        amountUnits: "1",
+        reversesEntryId: earning.id,
+        scaleVersion: "different-scale-version",
+      }),
+    ])).toThrow("reversal must match original allocation, mechanism, beneficiary, and currency scale");
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      makeEntry({
+        id: "validation-noncanonical-earning",
+        entryKind: "earning",
+        amountUnits: "0100",
+        reversesEntryId: null,
+      }),
+    ])).toThrow("canonical positive decimal integer string");
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      makeEntry({
+        id: "validation-adjustment",
+        entryKind: "adjustment",
+        amountUnits: "1",
+        reversesEntryId: null,
+      }),
+    ])).toThrow("adjustment entries require an approved policy");
+  });
 });
