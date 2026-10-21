@@ -100,6 +100,8 @@ describe("ordered D1 commerce migrations", () => {
     expect(() => insertDecision.run("entitlement-no-evidence", "entitlement-allocation", "generation_tree", 2, "qualifies", "entitlement-owner", 400, "EGP", null, "verified_generation_path", "referral-v1", "entitlement:generation:2")).toThrow();
     expect(() => insertDecision.run("entitlement-too-large", "entitlement-allocation", "generation_tree", 2, "qualifies", "entitlement-owner", 401, "EGP", "evidence:generation:2", "verified_generation_path", "referral-v1", "entitlement:generation:3")).toThrow();
     expect(() => insertDecision.run("entitlement-wrong-currency", "entitlement-allocation", "generation_tree", 2, "qualifies", "entitlement-owner", 400, "USD", "evidence:generation:3", "verified_generation_path", "referral-v1", "entitlement:generation:4")).toThrow();
+    expect(() => insertDecision.run("entitlement-overbooked", "entitlement-allocation", "merchant_reroute", 2, "qualifies", "entitlement-owner", 1, "EGP", "evidence:reroute:2", "verified_reroute", "referral-v1", "entitlement:reroute:2")).toThrow();
+    expect(() => insertDecision.run("entitlement-ineligible-positive", "entitlement-allocation", "merchant_reroute", 2, "does_not_qualify", null, 1, "EGP", "evidence:reroute:3", "no_qualifying_reroute", "referral-v1", "entitlement:reroute:3")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM referral_entitlement_decisions").get()).toEqual({ count: 2 });
   });
 
