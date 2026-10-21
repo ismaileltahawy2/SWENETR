@@ -12,6 +12,16 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
+test("order placement rejects unsafe stored prices and multiplication overflow", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
+  expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
+  expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
+  expect(handler).toContain("const total = product.price_minor * data.quantity");
+});
+
 test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("datetime('now','-15 minutes')");
   expect(api).toContain("ipAttempts > 30 || accountAttempts > 10");
