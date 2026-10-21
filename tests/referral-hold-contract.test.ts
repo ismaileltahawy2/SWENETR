@@ -31,7 +31,10 @@ describe("referral settlement fail-closed boundary", () => {
     // and atomic ledger integration are implemented and exercised by isolated-D1 tests.
     expect(fulfillmentSource).not.toContain("INSERT INTO referral_entitlement_decisions");
     expect(fulfillmentSource).toContain(
-      "A missing signup/order referral code cannot prove that merchant-reroute eligibility is absent.",
+      "cannot prove that merchant-reroute eligibility is absent",
+    );
+    expect(fulfillmentSource).toContain(
+      "keep the entire existing referral bucket held",
     );
     expect(fulfillmentSource).not.toContain("status='paid'");
   });
