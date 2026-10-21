@@ -1,41 +1,36 @@
 # Referral decision audit implementation checkpoint — 2026-10-21
 
 ## Purpose
-Define the next minimal, fail-closed improvement before any beneficiary earning or payout is enabled.
+Record the implemented, fail-closed referral-decision audit path and distinguish it from actual entitlement, earnings, and payout release.
 
-## Verified current behavior
-- `fulfillAcceptedOrder` calculates the 1% commission and 50/40/10 allocation, inserts a unique allocation, fulfills the order in the same D1 batch, and reserves the referral bucket as `held_for_review` while both mechanisms remain unresolved.
-- The database has `referral_entitlement_decisions` with immutable rows, sequential revisions per mechanism, nonempty audit metadata, and amount/currency guards.
-- The fulfillment handler does not currently insert those decision rows.
-- Signup attribution and an order's referral-code owner are attribution facts, not independent proof of sale-level generation-tree or merchant-reroute entitlement.
+## Verified current behavior in the branch
+- `fulfillAcceptedOrder` calculates the 1% commission and 50/40/10 allocation, inserts a unique allocation before transitioning the accepted order to fulfilled, and writes the reserve in the same D1 batch.
+- When the referral bucket is positive, fulfillment inserts two revision-1 audit rows in that same batch: `generation_tree` and `merchant_reroute`.
+- Both rows are `unresolved`, have no beneficiary, zero decision amount, no evidence reference, a nonempty reason code, a rule version, and deterministic idempotency keys.
+- The referral bucket remains held for review. These audit rows do not create beneficiary-ledger earnings and do not authorize payouts.
+- Database migrations enforce immutable decision rows, sequential revisions per allocation/mechanism, nonempty audit metadata, and decision amount/currency constraints.
+- Signup attribution and an order's referral-code owner remain attribution facts, not independent proof of sale-level generation-tree or merchant-reroute entitlement.
 - Beneficiary ledger entries are immutable and idempotent; adjustments remain disabled; full reversals are allowed only once.
 
-## Safe intermediate change (not yet implemented)
-For each allocation with a positive referral bucket, append one revision-1 decision for each mechanism:
-- mechanism: `generation_tree` and `merchant_reroute`
-- decision: `unresolved`
-- beneficiary: null
-- amount: zero
-- evidence reference: null
-- reason: `trusted_evidence_adapter_not_implemented`
-- explicit rule version and deterministic idempotency key based on allocation + mechanism + revision
+## Regression coverage present
+1. Successful fulfillment creates exactly two unresolved decision rows for the two mechanisms.
+2. Both rows have zero amount, no beneficiary, no evidence reference, required audit metadata, and distinct mechanisms.
+3. A failed/stale Association eligibility path rolls back allocation, decision rows, reward/reserve writes, and the fulfillment transition.
+4. A repeated fulfillment attempt is rejected and does not duplicate allocation, decision revisions, or reserve.
+5. The unresolved path creates no beneficiary-ledger earnings.
+6. Isolated local D1 migrations, generated Worker transport inspection, built Worker HTTP smoke tests, unauthenticated mutation over HTTP, and the production bundle are included in CI.
 
-These rows must be inserted in the same D1 batch as the allocation and reserve, and must not change the held amount or create ledger earnings. If a batch fails, none of the rows or state changes should commit.
+## Latest verified CI
+GitHub Actions run [39533482141](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39533482141) completed successfully on branch head `d9cbd7b553372eea7db1dd78691870fe28f02bbb`. All 14 workflow steps passed, including typecheck, automated tests, isolated local D1 migrations, Worker build, transport inspection, disposable-D1 HTTP smoke test, unauthenticated mutation security test, and production bundle build.
 
-## Required tests
-1. Successful fulfillment creates exactly two unresolved decision rows and one held referral reserve.
-2. A repeated fulfillment attempt does not create a second allocation, decision revision, or reserve.
-3. A forced failure after the decision inserts rolls back the decision rows, reserve, allocation, and fulfillment transition.
-4. Each decision row has nonempty reason, rule version, and idempotency key.
-5. Both mechanisms remain unresolved until independent trusted evidence is defined and verified.
-6. No beneficiary ledger earning is created by the unresolved decision path.
-7. Existing isolated-D1 migration, HTTP security, cancellation/fulfillment, and build gates still pass.
+This is CI evidence on an isolated test environment only. It is not a production deployment test, and it does not prove production D1 behavior or payout readiness.
 
-## Release blockers after this intermediate change
-- Define and persist trusted server-created evidence for merchant reroute events.
-- Define the generation-tree relationship/evidence source and the approved self-referral policy.
-- Implement an atomic evidence -> immutable decision -> beneficiary-ledger workflow with idempotency, reversal, and reconciliation tests.
-- Keep payouts, deployment, and merge disabled until the full gates pass and explicit authorization is provided.
+## Remaining release blockers
+- Define and persist trusted server-created evidence for merchant-reroute events.
+- Define the generation-tree relationship/evidence source and approved self-referral policy.
+- Implement an atomic evidence -> immutable decision -> beneficiary-ledger workflow with idempotency, reversal, reconciliation, and tests.
+- Add direct HTTP integration coverage for concurrent checkout attempts against limited stock and verify order/stock invariants at the server-handler boundary.
+- Keep payouts disabled; do not merge or deploy without explicit authorization.
 
-## Verification boundary
-This is a design checkpoint only. It does not claim code implementation, CI success for this document commit, production verification, or payout readiness.
+## Status
+The audit-only unresolved decision rows are implemented and covered by the current successful CI run. Entitlement determination, beneficiary earnings, full refund/reversal workflow, reconciliation, and payout release are still incomplete.
