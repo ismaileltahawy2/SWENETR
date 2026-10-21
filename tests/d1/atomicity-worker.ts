@@ -545,8 +545,8 @@ export default {
 
       let forgedCumulativeRejected = false;
       try {
-        await run(db, "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
-          ["forged-reversal-op", "d1-reversal-earning", "forged-reversal-key", "1", "99", 1,
+        await run(db, "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,reversal_entry_id,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
+          ["forged-reversal-op", "d1-reversal-earning", "forged-reversal-key", "d1-forged-reversal-entry", "1", "99", 1,
             "d1-reversal-merchant", "d1-reversal-allocation", "merchant_reroute", "EGP", 2,
             "100000000", "internal-units-per-minor-v1"]);
       } catch {
@@ -592,6 +592,16 @@ export default {
       }
       assert(committedOperationMutationRejected,
         "a committed reversal operation must not be reverted to pending");
+
+      let reversalIdentityMutationRejected = false;
+      try {
+        await run(db, "UPDATE beneficiary_reversal_operations SET reversal_entry_id='d1-reversal-forged-entry' WHERE idempotency_key=?",
+          ["reversal:d1-reversal:60"]);
+      } catch {
+        reversalIdentityMutationRejected = true;
+      }
+      assert(reversalIdentityMutationRejected,
+        "a committed reversal operation must not be retargeted to a different ledger entry");
 
       return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalBatchRollback: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true, guardDeletionRejected: true, operationDeletionRejected: true, committedOperationMutationRejected: true });
     } catch (error) {
