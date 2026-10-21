@@ -20,7 +20,7 @@ describe("exact beneficiary monthly carry-forward arithmetic", () => {
       openingBalanceUnits: "900719925474099312345678",
       earnedAmountsUnits: ["999999999999999999999999", "1"],
       reversedAmountsUnits: ["123456789012345678901234"],
-    }).closingBalanceUnits).toBe("1777263136461759634444444");
+    }).closingBalanceUnits).toBe("1777263136461753633444444");
   });
 
   test("keeps separate calls independent so beneficiaries or currencies cannot be mixed by this helper", () => {
