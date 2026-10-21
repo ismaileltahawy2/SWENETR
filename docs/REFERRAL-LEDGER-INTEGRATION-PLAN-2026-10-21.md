@@ -64,3 +64,15 @@ Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until tr
 - Added migration `0017_canonical_ledger_currency.sql`: D1 now rejects new beneficiary-ledger rows whose currency is not exactly three uppercase ASCII letters, matching the pure validator. Existing immutable rows are not rewritten. The migration and recent validator changes still require exact-head CI and migration-suite verification before merge/deploy.
 
 - Added migration `0018_reversal_allocation_mechanism_match.sql`: a new reversal must match the original earning's exact allocation and mechanism, in addition to existing beneficiary, currency-scale, full-amount, and once-only checks. This closes a cross-allocation/mechanism mismatch at the database boundary. Exact-head migration/CI verification remains required; no release is authorized.
+
+## Added database-level reversal mismatch regression gate
+
+Before migration `0018_reversal_allocation_mechanism_match.sql` can be accepted, isolated-D1 migration tests must prove:
+
+- a full reversal matching the original earning's beneficiary, currency scale, allocation, and mechanism is accepted once;
+- a reversal referencing an earning from a different allocation is rejected;
+- a reversal using a different mechanism from its original earning is rejected;
+- mismatched beneficiary/currency, partial amount, and duplicate reversal remain rejected by the existing triggers;
+- a rejected reversal leaves the original earning and all other ledger rows unchanged.
+
+The migration has been authored but these exact migration-level cases have not yet been executed against the current branch head. Treat the control as implemented in source, not verified in runtime, until the migration suite and CI pass.
