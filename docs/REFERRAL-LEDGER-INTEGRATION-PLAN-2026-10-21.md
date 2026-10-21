@@ -1,0 +1,49 @@
+# Referral decision → beneficiary ledger integration plan — 2026-10-21
+
+Status: implementation gate; not a payout authorization.
+
+## Current verified baseline
+
+- CI run [39532166302](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39532166302) passed all 14 verification steps on `01a685158ecf19619072a169600c9088c166539b`, including the real-HTTP session/security suite and production bundle build.
+- Referral decision matrix is implemented as pure arithmetic and covered by unit tests.
+- Migrations 0014–0016 provide append-only decision records, evidence constraints, per-mechanism sequential revisions, and nonblank audit metadata.
+- Current fulfillment intentionally records the entire referral share as held. It does not insert decision records or beneficiary-ledger earnings.
+- This plan does not mark the financial lifecycle complete and does not authorize settlement or payout.
+
+## Blocker that must not be guessed
+
+The repository currently does not establish a trusted, persisted source of evidence for both:
+1. generation-tree sale entitlement; and
+2. merchant-reroute / alternative-route sale entitlement.
+
+A signup referral code is not sale-level proof. Missing attribution is not proof of ineligibility. The implementation must identify the authoritative order/reroute event and beneficiary for each mechanism before it can write a qualifying decision. If either source is missing, stale, contradictory, or not independently verifiable, keep the existing referral bucket held.
+
+## Required implementation sequence
+
+Within the same atomic D1 batch as the allocation and fulfillment transition:
+
+1. Derive a versioned decision for each mechanism from authoritative persisted order/reroute evidence. Do not accept client-submitted beneficiary IDs or decision values.
+2. Append revision 1 (or the next sequential revision for an explicit reviewed correction) to `referral_entitlement_decisions`, with a nonempty source evidence reference, reason code, rule version, currency, and unique idempotency key.
+3. Apply the approved decision matrix to the single existing `referral_share_minor` bucket. When either mechanism remains unresolved, write one referral reserve for the whole bucket and no earning entries.
+4. When one or both mechanisms qualify and the other is conclusively ineligible, create only the entitled earning entries. When both qualify, split the one bucket equally; give an indivisible minor unit to generation-tree. When both are conclusively ineligible, record one surplus entry. Never create a second commission bucket.
+5. Convert minor units to ledger internal units exactly using integer/BigInt arithmetic and the schema's fixed `100000000` units-per-minor-unit rule. Never use floating-point currency arithmetic.
+6. Use deterministic idempotency keys tied to allocation + mechanism + decision revision/ledger fact. Duplicate requests must not duplicate decisions, ledger earnings, reserves, surplus entries, or order events.
+7. Keep ledger rows immutable. Refund/return/dispute handling must use separately governed compensating reversals linked to the original earning and must prevent repeated or cross-beneficiary reversals.
+
+## Required isolated-D1 acceptance tests
+
+- Valid evidence for both mechanisms: exactly one commission allocation; the two earnings sum to the existing referral bucket; platform shares still sum to the single 1% commission.
+- Only generation-tree qualifies and merchant reroute is conclusively ineligible: generation-tree receives the entire existing referral bucket.
+- Only merchant reroute qualifies and generation-tree is conclusively ineligible: merchant reroute receives the entire existing referral bucket.
+- Either mechanism unresolved: whole referral bucket held; no referral earning or surplus entry.
+- Both mechanisms conclusively ineligible: one surplus entry for the full bucket, no beneficiary earning.
+- Missing/contradictory evidence: held, never inferred ineligible.
+- Replayed fulfillment and concurrent fulfillment: one allocation and one set of decision/ledger facts.
+- A failed later statement rolls back earlier decisions, ledger rows, reserve/surplus rows, and the order transition.
+- Sequential reviewed revision preserves prior evidence and cannot cause cumulative latest entitlements to exceed the bucket.
+- Full refund/reversal can occur once only, to the original beneficiary and currency scale; a second or mismatched reversal fails.
+- Self-referral remains blocked from automatic settlement until the project owner approves an explicit policy.
+
+## Release gate
+
+Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until trusted evidence adapters, atomic decision + ledger writes, and the isolated-D1 tests above are implemented and pass CI on the exact head. Do not merge PR #15, deploy production migrations, release reserves, or pay beneficiaries as a side effect of this plan.
