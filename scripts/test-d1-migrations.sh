@@ -59,6 +59,16 @@ grep -Fq "trg_beneficiary_ledger_adjustment_requires_policy" <<<"$adjustment_sch
   exit 1
 }
 
+# Migration 0014 must persist immutable, evidence-backed per-mechanism referral decisions.
+entitlement_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'referral_entitlement_decisions' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='referral_entitlement_decisions') UNION ALL SELECT 'trg_referral_entitlement_decision_amount_valid' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_referral_entitlement_decision_amount_valid') UNION ALL SELECT 'trg_referral_entitlement_decisions_no_update' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_referral_entitlement_decisions_no_update') UNION ALL SELECT 'trg_referral_entitlement_decisions_no_delete' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_referral_entitlement_decisions_no_delete');")"
+printf '%s\\n' "$entitlement_schema"
+for invariant in referral_entitlement_decisions trg_referral_entitlement_decision_amount_valid trg_referral_entitlement_decisions_no_update trg_referral_entitlement_decisions_no_delete; do
+  grep -Fq "$invariant" <<<"$entitlement_schema" || {
+    echo "Referral entitlement evidence invariant missing: $invariant" >&2
+    exit 1
+  }
+done
+
 # Migration 0011 must persist resolved referral ownership and make attribution immutable.
 order_referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'orders.referral_user_id' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('orders') WHERE name='referral_user_id') UNION ALL SELECT 'idx_orders_referral_user_created' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_orders_referral_user_created') UNION ALL SELECT 'trg_orders_referral_attribution_immutable' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_referral_attribution_immutable');")"
 printf '%s\\n' "$order_referral_schema"
@@ -103,6 +113,16 @@ for trigger in \
     exit 1
   }
 done
+
+# Reapplying migration 0014 must preserve the immutable referral decision guards.
+echo "Reapplying migration 0014 to verify referral decision guard idempotency"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0014_referral_entitlement_decisions.sql"
+entitlement_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_referral_entitlement_decision_amount_valid','trg_referral_entitlement_decisions_no_update','trg_referral_entitlement_decisions_no_delete');")"
+printf '%s\\n' "$entitlement_guard_count"
+grep -Eq '3([[:space:]]|$)' <<<"$entitlement_guard_count" || {
+  echo "Referral entitlement decision guards were not preserved after reapplying migration 0014." >&2
+  exit 1
+}
 
 # Reapplying the new financial guards must be idempotent and must not weaken the installed triggers.
 echo "Reapplying migrations 0012 and 0013 to verify financial-guard idempotency"
