@@ -21,7 +21,9 @@ const migrationPaths = [
   "../migrations/0014_referral_entitlement_decisions.sql",
   "../migrations/0015_sequential_referral_decision_revisions.sql",
   "../migrations/0016_referral_decision_audit_metadata.sql",
+  "../migrations/0017_canonical_ledger_currency.sql",
   "../migrations/0017_partial_beneficiary_reversals.sql",
+  "../migrations/0018_reversal_allocation_mechanism_match.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -38,6 +40,32 @@ afterEach(() => {
 });
 
 describe("ordered D1 commerce migrations", () => {
+  test("partial reversal guard binds reversals to the original allocation and mechanism", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("ledger-merchant", "Ledger Merchant", "ledger-merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("ledger-beneficiary", "Ledger Beneficiary", "ledger-beneficiary@example.test", "hash", "salt", "customer");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("ledger-product", "ledger-merchant", "Ledger product", "General", 100000, 1);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')",
+    ).run("ledger-order", "ledger-product", "ledger-merchant", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP");
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run("ledger-allocation", "ledger-order", "commission:ledger-order", "EGP", 100000, 1000, 500, 400, 100);
+    db.query(
+      "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,rule_version,idempotency_key) VALUES (?,?,?,?, 'earning',?,'EGP',2,?,?)",
+    ).run("ledger-earning", "ledger-allocation", "ledger-beneficiary", "generation_tree", "100", "test-v1", "ledger-earning-key");
+
+    expect(() => db.query(
+      "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,?, 'reversal',?,'EGP',2,?,?,?)",
+    ).run("ledger-reversal-bad-mechanism", "ledger-allocation", "ledger-beneficiary", "merchant_reroute", "25", "test-v1", "ledger-reversal-key", "ledger-earning"))
+      .toThrow("reversal must match original earning allocation and mechanism");
+  });
+
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
