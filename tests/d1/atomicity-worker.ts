@@ -454,6 +454,36 @@ export default {
       assert(largeExact.cumulativeReversedUnits === "999999999999999999999999",
         "large exact reversal cap must use arbitrary-precision decimal addition");
 
+      // Force a late failure inside the five-statement D1 batch and assert that
+      // guard advancement, ledger insertion, and operation state all roll back.
+      await createProduct(db, "d1-reversal-rollback-product", "d1-reversal-merchant");
+      await createOrder(db, "d1-reversal-rollback-order", "d1-reversal-rollback-product", "d1-reversal-merchant");
+      await createAllocation(db, "d1-reversal-rollback-allocation", "d1-reversal-rollback-order");
+      await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,'merchant_reroute','earning','100','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','earning:d1-reversal-rollback',NULL)",
+        ["d1-reversal-rollback-earning", "d1-reversal-rollback-allocation", "d1-reversal-merchant"]);
+      await run(db, "CREATE TRIGGER test_force_reversal_batch_rollback BEFORE UPDATE OF status ON beneficiary_reversal_operations WHEN NEW.idempotency_key='reversal:rollback:forced' BEGIN SELECT RAISE(ABORT,'forced rollback test'); END");
+      let forcedBatchFailure = false;
+      try {
+        await reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-rollback-earning", amountUnits: "25",
+          idempotencyKey: "reversal:rollback:forced", reversalEntryId: "d1-reversal-rollback-entry",
+          ruleVersion: "test-reversal-v1",
+        });
+      } catch {
+        forcedBatchFailure = true;
+      }
+      await run(db, "DROP TRIGGER test_force_reversal_batch_rollback");
+      const rollbackGuard = await first<{reversed_units:string;version:number;pending_operation_id:string|null}>(
+        db, "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+        ["d1-reversal-rollback-earning"]);
+      const rollbackRows = await first<{reversals:number;operations:number}>(
+        db, "SELECT (SELECT COUNT(*) FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?) AS reversals, (SELECT COUNT(*) FROM beneficiary_reversal_operations WHERE idempotency_key=?) AS operations",
+        ["d1-reversal-rollback-earning", "reversal:rollback:forced"]);
+      assert(forcedBatchFailure && rollbackGuard?.reversed_units === "0" &&
+        rollbackGuard.version === 0 && rollbackGuard.pending_operation_id === null &&
+        rollbackRows?.reversals === 0 && rollbackRows.operations === 0,
+        "late D1 batch failure must roll back guard advancement, reversal row, and operation row");
+
       const duplicateRetry = await reverseBeneficiaryEarning(db, {
         originalEntryId: "d1-reversal-exact-earning", amountUnits: "40",
         idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "different-retry-id-is-ignored",
@@ -513,7 +543,7 @@ export default {
       }
       assert(directBypassRejected, "direct reversal insert without an active guard token must be rejected");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true });
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalBatchRollback: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
