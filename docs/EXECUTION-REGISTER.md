@@ -683,3 +683,13 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] All 14 verification steps completed successfully: setup/checkout/dependencies, UI contract, SWENETR adaptation contract, TypeScript, automated tests, isolated local D1 migration smoke test, Cloudflare Worker bundle, generated TanStack server-function transport inspection, disposable-D1 Worker HTTP smoke test, unauthenticated server-function mutation over real HTTP, and existing production bundle build.
 - [!] This run validates only the tested commit and current test suite. It does not prove live deployment behavior or concurrency-safe cumulative partial reversals.
 - [ ] Continue to block cumulative reversal writes, settlement/payout, merge, and deployment until the isolated D1 race/idempotency/rollback test matrix passes on the exact tested head.
+
+
+## Next-step test boundary — 2026-10-21 04:48 UTC
+
+- [x] Re-read the exact schema test and isolated Worker harness on the current branch.
+- [x] Confirmed `tests/schema.test.ts` uses Bun's in-memory SQLite (`bun:sqlite`) and applies migrations sequentially. It is suitable for schema/trigger fixtures, but it does not model independent concurrent D1 Worker requests or prove D1 batch compare-and-swap behavior.
+- [x] Confirmed `tests/d1/atomicity-worker.ts` is an existing Worker entry harness for disposable local D1 and currently exercises fulfillment/cancellation-related atomicity, not beneficiary-ledger reversal races.
+- [!] Do not label the schema fixture as a D1 concurrency test, and do not claim the existing atomicity Worker covers reversal writes.
+- [ ] Next implementation task: extend the disposable-D1 Worker harness with dedicated earning/guard/reversal fixtures and concurrent HTTP request orchestration; add a fail-closed historical reconciliation test path before adding any production guard migration.
+- [ ] Keep runtime reversal writes, settlement/payout, merge, and deployment blocked until the exact-head D1 matrix passes.
