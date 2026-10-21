@@ -178,8 +178,13 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
-  const orderId = uuid();
   const total = product.price_minor * data.quantity;
+  // Keep persisted integer-minor-unit amounts within JavaScript's exact integer range.
+  // Otherwise checkout could create an order that the commission ledger must later reject.
+  if (!Number.isSafeInteger(total) || total < 0) {
+    return { ok: false as const, message: "قيمة الطلب تتجاوز الحد الآمن للحساب الدقيق. تواصل مع الدعم قبل إتمام الطلب." };
+  }
+  const orderId = uuid();
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id,referral_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,referralOwner?.referral_code ?? null,referralOwner ? "pending" : "not_applicable",product.canonical_product_id ?? null,referralOwner?.id ?? null),
