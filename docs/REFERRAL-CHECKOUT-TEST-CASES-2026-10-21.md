@@ -1,6 +1,6 @@
 # Referral checkout integration acceptance cases — 2026-10-21
 
-Status: test specification with partial execution evidence. On GitHub Actions run [39526368884 (run 723)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526368884), the built `placeOrder` server-function transport passed valid, invalid, and absent referral-code scenarios against disposable local D1, including persisted owner/code and unchanged stock/order/event state for invalid codes. The same run passed the scripted cancellation, fulfillment, and terminal-race checks. Remaining cases below are not claimed as complete unless explicitly noted in the integration gap register.
+Status: test specification with partial execution evidence. GitHub Actions run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164) completed successfully, including built `placeOrder` real-HTTP tests for valid, invalid, and absent referral codes, cancellation/fulfillment and their race, plus a forced order-insert failure case intended to verify atomic rollback. New dual-attribution conservation tests were added in commit `cc93f45e`; run [39527215460 (run 732)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460) is now running to validate the updated branch snapshot. Remaining cases below are not claimed as complete unless explicitly noted in the integration gap register.
 
 ## Scope
 
@@ -43,5 +43,6 @@ Prefer extracting the order-creation/database work into a small shared service u
 - **Passed:** valid referral code with whitespace/mixed case resolves to the canonical database code and owner ID and persists both on the order.
 - **Passed:** unknown non-empty code rejects without changing stock or creating an order/event/attribution.
 - **Passed:** absent/empty code creates an order without referral attribution.
-- **Passed:** isolated cancellation and fulfillment controls and a cancellation-versus-fulfillment race over the real HTTP boundary.
-- **Still open:** forced insert-failure rollback; role matrix for referral owners; explicit self-referral policy; immutable generation-tree/reroute eligibility evidence; referral-bucket split and ledger conservation; dedicated reversal and duplicate-retry coverage.
+- **Passed in run 729:** isolated cancellation and fulfillment controls, cancellation-versus-fulfillment race, and forced order-insert failure scenario against disposable D1.
+- **Added, awaiting run 732:** exhaustive dual-attribution arithmetic conservation checks for referral bucket values 0–10,000 minor units and the 1,000 EGP example. This tests the pure arithmetic helper, not persisted entitlement evidence or payout behavior.
+- **Still open:** role matrix for referral owners; explicit self-referral policy; immutable generation-tree/reroute eligibility evidence; persisted ledger conservation; dedicated reversal and duplicate-retry coverage.
