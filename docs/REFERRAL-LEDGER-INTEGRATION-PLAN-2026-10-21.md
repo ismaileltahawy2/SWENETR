@@ -80,3 +80,7 @@ The migration has been authored but these exact migration-level cases have not y
 ### Local-D1 regression harness added (execution pending)
 
 `scripts/test-http-session-security.mjs` now includes a migration-backed local-D1 regression section. It seeds isolated ledger fixtures, requires a valid full matching reversal to succeed, requires cross-allocation and cross-mechanism reversals to fail, and checks the rejected attempts leave the fixture row count unchanged. The test code is committed; it has **not yet been executed** against the current branch head, so it is not a passing test result.
+
+### Regression fixture correction and expanded cases
+
+The local-D1 fixture now explicitly links the accepted reversal to its original earning via `reverses_entry_id`. Additional negative cases require rejection of partial reversals and duplicate reversals, alongside the allocation and mechanism mismatch cases. These changes improve coverage, but the harness still needs to be executed on the branch head before any passing status can be claimed.
