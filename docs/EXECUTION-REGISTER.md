@@ -596,3 +596,13 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Re-read migrations `0008`, `0013`, `0017_partial_beneficiary_reversals.sql`, and `0018`: ledger rows are append-only; adjustments fail closed; an individual reversal is bounded by its original earning and must match allocation/mechanism, beneficiary and currency scale.
 - [ ] Open implementation gap: no reviewed transactional D1 writer was found in these audited commerce paths; cumulative cap is still not enforced by the SQL triggers. Do not describe partial reversals as operationally available.
 - [ ] Next gate: define one trusted write boundary and implement a single idempotent reversal service with database-enforced concurrency guard/token lifecycle, then exercise the full concurrency and rollback matrix against isolated D1/Worker. No production writes, payout, merge or deployment.
+
+
+## Reversal test-surface audit — 2026-10-21 04:30 UTC
+
+- [x] Re-read `tests/beneficiary-ledger-validation.test.ts`: current cases cover complete-slice cumulative arithmetic with `BigInt`, over-cap rejection, target/identity mismatch, idempotency-key uniqueness in the supplied slice, canonical amount/schema validation, and fail-closed adjustments.
+- [x] Re-read `tests/d1/atomicity-worker.ts`: existing isolated D1/Worker atomicity coverage proves rollback for a failing batch in fulfillment and tests fulfillment/reserve/surplus invariants, but the inspected section contains no beneficiary-ledger reversal writer or concurrent reversal requests.
+- [x] Re-read migration `0008_beneficiary_precision_ledger.sql`: the schema rejects zero amounts and non-digit characters, makes ledger entries append-only, and checks reversal target identity/scale; migration `0017` adds a per-entry upper bound, and `0018` adds allocation/mechanism matching.
+- [ ] Confirmed missing proof: current tests do not establish cumulative reversal safety at the D1 boundary, simultaneous-request serialization, token-gated direct-insert prevention, same-key/different-payload conflict behavior, or rollback of guard state together with a failed reversal insert.
+- [ ] Next step remains implementation design—not enabling writes: specify the smallest DB-enforced guard/token schema and exact statement/result checks, then add disposable D1 tests before implementing the production-facing service. Keep reversal writes unavailable until the race and rollback matrix passes on the exact head.
+- [ ] No code/schema changes, merge, deployment, production migration, reserve release, or payout were performed in this audit.
