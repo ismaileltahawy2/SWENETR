@@ -47,7 +47,8 @@ Prefer extracting the order-creation/database work into a small shared service u
 - **Passed in run 729:** isolated cancellation and fulfillment controls, cancellation-versus-fulfillment race, and forced order-insert failure scenario against disposable D1.
 - **Passed in run 732:** exhaustive dual-attribution arithmetic conservation checks for referral bucket values 0–10,000 minor units and the 1,000 EGP example.
 - **Passed in run 737:** duplicate-fulfillment retry and cancellation-after-fulfillment HTTP checks; second terminal mutation rejected and fulfilled allocation/event counts remain unchanged.
-- **Still open:** referral-owner role matrix (customer/merchant/supplier), explicit self-referral policy, immutable generation-tree/reroute eligibility evidence, integration of the beneficiary ledger with entitlement decisions, full persisted-ledger conservation, and dedicated reversal/reconciliation coverage.
+- **Added, awaiting CI verification (commit `a42add385742ed47673e791b86f084616ad1de07`):** extended the real-HTTP disposable-D1 checkout suite with merchant-owned and supplier-owned referral codes alongside the existing customer-owned case. Each case asserts the canonical referral code and exact owner ID persist unchanged. Do not mark the role matrix passed until a CI run for this commit completes successfully.
+- **Still open:** explicit self-referral policy, immutable generation-tree/reroute eligibility evidence, integration of the beneficiary ledger with entitlement decisions, full persisted-ledger conservation, and dedicated reversal/reconciliation coverage.
 
 ## Next implementation order
 
