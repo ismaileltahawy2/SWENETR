@@ -525,6 +525,32 @@ export default {
       assert(ruleVersionMismatchRejected,
         "same-key retry with a different rule version must be rejected rather than silently accepted");
 
+      let amountMismatchRejected = false;
+      try {
+        await reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-exact-earning", amountUnits: "39",
+          idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "ignored-amount-mismatch-id",
+          ruleVersion: "test-reversal-v1",
+        });
+      } catch {
+        amountMismatchRejected = true;
+      }
+      assert(amountMismatchRejected,
+        "same-key retry with a different amount must be rejected");
+
+      let originalMismatchRejected = false;
+      try {
+        await reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-large-earning", amountUnits: "40",
+          idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "ignored-original-mismatch-id",
+          ruleVersion: "test-reversal-v1",
+        });
+      } catch {
+        originalMismatchRejected = true;
+      }
+      assert(originalMismatchRejected,
+        "same-key retry against a different original earning must be rejected");
+
       // Concurrent overrun: both requests start from the same guard version.
       await createProduct(db, "d1-reversal-race-product", "d1-reversal-merchant");
       await createOrder(db, "d1-reversal-race-order", "d1-reversal-race-product", "d1-reversal-merchant");
