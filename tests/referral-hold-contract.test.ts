@@ -33,8 +33,8 @@ describe("referral settlement fail-closed boundary", () => {
     expect(fulfillmentSource).toContain(
       "cannot prove that merchant-reroute eligibility is absent",
     );
-    expect(fulfillmentSource).toContain(
-      "keep the entire existing referral bucket held",
+    expect(fulfillmentSource).toMatch(
+      /keep the entire existing referral bucket\\s+held/,
     );
     expect(fulfillmentSource).not.toContain("status='paid'");
   });
