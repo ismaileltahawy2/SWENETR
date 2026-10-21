@@ -160,12 +160,17 @@ if [ "$ready" != "true" ]; then
   exit 1
 fi
 
-curl --fail --silent --show-error http://127.0.0.1:8799/__test/run -o "$RESPONSE" || {
-  cat "$RESPONSE" >&2 || true
+# Preserve the response body even on HTTP 500 so the failing runtime assertion is visible in CI.
+http_code="$(curl --silent --show-error -o "$RESPONSE" -w "%{http_code}" http://127.0.0.1:8799/__test/run)" || {
   cat "$LOG" >&2
   exit 1
 }
 cat "$RESPONSE"
+if [ "$http_code" != "200" ]; then
+  echo "D1 runtime Worker returned HTTP $http_code; response body and Worker log are shown above." >&2
+  cat "$LOG" >&2
+  exit 1
+fi
 grep -Fq '"ok":true' "$RESPONSE" || {
   echo "D1 runtime assertions failed." >&2
   exit 1
