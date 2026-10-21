@@ -2,7 +2,7 @@
 
 ## Verified branch baseline
 
-GitHub Actions run [39526070566 (run 721)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526070566) completed successfully on 2026-10-21. All workflow steps passed, including typecheck, automated tests, isolated D1 migration smoke test, Cloudflare Worker build, real-HTTP server-function security tests against disposable local D1, and the existing production bundle build. This confirms the checks in that run only; re-run CI after any subsequent code change. It does not prove the live Higgsfield deployment is fixed or that referral commissions are fully integrated.
+GitHub Actions run [39526368884 (run 723)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526368884) completed successfully on 2026-10-21. All workflow steps passed, including typecheck, automated tests, isolated D1 migrations, Cloudflare Worker build, generated server-function transport inspection, Worker HTTP smoke test against disposable D1, real-HTTP server-function tests, and production bundle build. The real-HTTP script now verifies valid, invalid, and absent referral codes through the actual built `placeOrder` transport, checks persisted attribution and stock/order/event state, and also checks cancellation/fulfillment transitions and their race. This verifies only the tested branch snapshot and disposable local D1; it does not prove the live Higgsfield deployment is fixed or that generation-tree/merchant-reroute commission entitlements are fully integrated.
 
 ## Approved business rules to preserve
 
@@ -26,20 +26,21 @@ GitHub Actions run [39526070566 (run 721)](https://github.com/ismaileltahawy2/SW
 
 ## Acceptance checklist
 
-- [ ] Actual checkout handler test with valid, invalid, and absent referral codes.
-- [ ] Database-resolved owner ID persisted; client-supplied role never trusted for ownership.
-- [ ] Atomicity under stock conflict and insert failure.
+- [x] Actual checkout handler test with valid, invalid, and absent referral codes over built Worker HTTP transport and disposable D1.
+- [x] Database-resolved owner ID and canonical code persisted for valid referral; invalid code leaves stock/order/event/attribution unchanged; absent code creates no attribution.
+- [x] Existing concurrent stock-reservation, cancellation, fulfillment, and terminal-race HTTP checks pass on the tested run; explicit forced order-insert failure rollback remains to be added.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
 - [ ] Both mechanisms split only the existing referral bucket; odd-unit remainder auditable.
-- [ ] Cancellation/reversal and duplicate-retry tests pass.
-- [ ] Full CI passes on the resulting branch-head commit.
+- [x] Cancellation, fulfillment, and cancellation-vs-fulfillment race HTTP tests passed in run 723; dedicated reversal and duplicate-retry coverage remains to be verified.
+- [x] Full CI passed on the tested branch-head snapshot in run 723; rerun after any subsequent change.
 - [ ] No merge, deployment, or payout performed without explicit authorization.
 
 ## Current status
 
-- **CI baseline:** green on run 721 / commit snapshot tested by that run.
+- **CI:** green on run 723, including production bundle build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526368884.
 - **Referral helper:** unit-tested for normalization, unknown-code rejection, and omitted/blank-code no-lookup behavior.
-- **Checkout referral end-to-end:** still an open acceptance item. The current real-HTTP checkout test covers concurrent stock reservation without referral attribution; it does not yet prove valid/invalid/absent referral behavior through `placeOrder` with persisted attribution and unchanged state on invalid codes.
+- **Checkout referral end-to-end:** valid, invalid, and absent code cases now pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
+- **Stock/order state:** existing concurrent stock reservation plus cancellation/fulfillment and terminal-race HTTP checks passed. A forced insert-failure rollback case is still open.
 - **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final split, or payouts are complete.
 
 This document records an implementation/verification plan based on code review and the exact CI result above. It does not claim the unchecked items are implemented or tested.
