@@ -24,7 +24,7 @@ function units(value: string, label: string): bigint {
 }
 
 /**
- * Validates uniqueness, reversal links, and cumulative reversal limits for the
+ * Validates schema-level invariants, uniqueness, and reversal links for the
  * supplied ledger slice. A reversal must fully match its original earning and
  * may occur only once, matching the database trigger. Adjustment entries fail
  * closed pending policy.
@@ -35,6 +35,18 @@ export function validateBeneficiaryLedgerReversals(
   const ids = new Map<string, BeneficiaryLedgerValidationEntry>();
   const idempotencyKeys = new Set<string>();
   for (const [index, entry] of entries.entries()) {
+    if (!entry.id.trim()) throw new TypeError(`entries[${index}].id must not be empty`);
+    if (!entry.beneficiaryId.trim()) throw new TypeError(`entries[${index}].beneficiaryId must not be empty`);
+    if (entry.currency.length !== 3) throw new TypeError(`entries[${index}].currency must contain 3 characters`);
+    if (!Number.isInteger(entry.currencyMinorExponent) || entry.currencyMinorExponent < 0 || entry.currencyMinorExponent > 4) {
+      throw new RangeError(`entries[${index}].currencyMinorExponent must be an integer from 0 to 4`);
+    }
+    if (entry.unitsPerMinorUnit !== "100000000") throw new TypeError(`entries[${index}].unitsPerMinorUnit must be 100000000`);
+    if (!entry.scaleVersion.trim()) throw new TypeError(`entries[${index}].scaleVersion must not be empty`);
+    if (!entry.idempotencyKey.trim()) throw new TypeError(`entries[${index}].idempotencyKey must not be empty`);
+    if (!["earning", "reversal", "adjustment"].includes(entry.entryKind)) {
+      throw new TypeError(`entries[${index}].entryKind is not recognized`);
+    }
     if (ids.has(entry.id)) throw new Error(`duplicate ledger entry id at index ${index}`);
     if (idempotencyKeys.has(entry.idempotencyKey)) {
       throw new Error(`duplicate idempotency key at index ${index}`);
