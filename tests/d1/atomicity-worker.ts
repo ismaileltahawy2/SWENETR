@@ -553,7 +553,27 @@ export default {
       assert(guardDeletionRejected,
         "reversal guard state must not be deletable outside an approved reconciliation procedure");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalBatchRollback: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true, guardDeletionRejected: true });
+      let operationDeletionRejected = false;
+      try {
+        await run(db, "DELETE FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+          ["reversal:d1-reversal:60"]);
+      } catch {
+        operationDeletionRejected = true;
+      }
+      assert(operationDeletionRejected,
+        "committed reversal operation audit rows must not be deletable");
+
+      let committedOperationMutationRejected = false;
+      try {
+        await run(db, "UPDATE beneficiary_reversal_operations SET status='pending',committed_at=NULL WHERE idempotency_key=?",
+          ["reversal:d1-reversal:60"]);
+      } catch {
+        committedOperationMutationRejected = true;
+      }
+      assert(committedOperationMutationRejected,
+        "a committed reversal operation must not be reverted to pending");
+
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalBatchRollback: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true, guardDeletionRejected: true, operationDeletionRejected: true, committedOperationMutationRejected: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
