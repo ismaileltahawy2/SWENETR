@@ -211,14 +211,3 @@ BEGIN
   SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
 END;
 
-
--- Database-level invariant: an order cannot transition to fulfilled without its
--- immutable commission allocation already being present in the same transaction.
-CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation
-BEFORE UPDATE OF status ON orders
-WHEN NEW.status = 'fulfilled'
-  AND OLD.status <> 'fulfilled'
-  AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
-BEGIN
-  SELECT RAISE(ABORT, 'fulfilled orders require a commission allocation');
-END;
