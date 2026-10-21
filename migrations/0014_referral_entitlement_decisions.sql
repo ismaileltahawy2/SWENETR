@@ -28,7 +28,7 @@ CREATE TABLE IF NOT EXISTS referral_entitlement_decisions (
     OR
     (decision = 'unresolved' AND beneficiary_id IS NULL)
   ),
-  CHECK (decision != 'unresolved' OR amount_minor = 0)
+  CHECK (decision NOT IN ('does_not_qualify', 'unresolved') OR amount_minor = 0)
 );
 
 CREATE INDEX IF NOT EXISTS idx_referral_entitlement_allocation
@@ -44,6 +44,32 @@ BEGIN
         AND a.currency = NEW.currency
         AND NEW.amount_minor <= a.referral_share_minor
     ) THEN RAISE(ABORT, 'referral decision amount exceeds allocation bucket or currency differs')
+  END;
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_referral_entitlement_latest_amounts_conserved
+BEFORE INSERT ON referral_entitlement_decisions
+WHEN NEW.decision = 'qualifies'
+BEGIN
+  SELECT CASE
+    WHEN NEW.amount_minor + COALESCE((
+      SELECT d.amount_minor
+      FROM referral_entitlement_decisions d
+      WHERE d.allocation_id = NEW.allocation_id
+        AND d.mechanism != NEW.mechanism
+        AND d.revision = (
+          SELECT MAX(latest.revision)
+          FROM referral_entitlement_decisions latest
+          WHERE latest.allocation_id = d.allocation_id
+            AND latest.mechanism = d.mechanism
+        )
+        AND d.decision = 'qualifies'
+    ), 0) > (
+      SELECT a.referral_share_minor
+      FROM commission_allocations a
+      WHERE a.id = NEW.allocation_id
+    )
+    THEN RAISE(ABORT, 'latest referral entitlement amounts exceed referral bucket')
   END;
 END;
 
