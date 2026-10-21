@@ -100,6 +100,10 @@ export default {
       assert(surplusAmounts?.referral === 40, "unclaimed referral share must flow directly to budget surplus");
       assert(surplusAmounts?.association === 10, "verified Association pool with no eligible merchants must flow directly to budget surplus");
       assert(surplusReserveCount?.count === 0, "confirmed unclaimed shares must not remain in a separate reserve");
+       const unclaimedReferralReason = await first<{reason:string}>(db,
+         "SELECT reason FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='referral'",
+         ["d1-surplus-order"]);
+       assert(unclaimedReferralReason?.reason === "no_referral_claim", "only an order with no referral claim may send the referral share to surplus");
       const surplusEntry = await first<{id:string}>(db,
         "SELECT id FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='association'",
         ["d1-surplus-order"]);
@@ -133,6 +137,10 @@ export default {
         ["d1-referral-review-order"]);
       assert(referralReviewReserve?.amount === 40, "unverified referral claim must remain held pending a decision");
       assert(referralReviewSurplus?.amount === 0, "unresolved referral claim must not be classified as surplus");
+       const referralReviewReason = await first<{reason:string}>(db,
+         "SELECT reason FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral'",
+         ["d1-referral-review-order"]);
+       assert(referralReviewReason?.reason === "unresolved_referral_claim", "unresolved referral claim must have an explicit review reason");
 
       // Stale Association eligibility must be rejected at the exact reward-write boundary.
       await createMerchant(db, "d1-eligibility-seller");
