@@ -125,6 +125,8 @@ VALUES ('http-session-customer-a','http-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('http-session-expired','http-merchant-a',datetime('now','-1 minute'));
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-checkout-race','http-merchant-a','Checkout race fixture','','Test',1000,'EGP',5,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-1','http-merchant-a','HTTP Auth Test Product A','','Test',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-2','http-merchant-b','HTTP Auth Test Product B','','Test',1000,'EGP',7,'active');
@@ -308,8 +310,6 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
 
   // Exercise two simultaneous real HTTP checkout requests against only disposable local D1.
   const checkoutProductId = "http-product-checkout-race";
-  run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
-    "INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES ('" + checkoutProductId + "','http-merchant-a','Checkout race fixture','','Test',1000,'EGP',5,'active')"]);
   const placeOrderId = findRpcId("placeOrder");
   const checkoutPayload = await toJSONAsync({ data: {
     productId: checkoutProductId, customerName: "Race Test Buyer", phone: "01000000000",
