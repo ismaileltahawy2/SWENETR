@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { calculateCommissionAllocation, distributeAssociationPool } from "./commission-allocation";
+import { decideReferralEntitlementDisposition } from "./referral-entitlement";
 
 type FulfillmentOrder = {
   id: string;
@@ -54,17 +55,25 @@ export async function fulfillAcceptedOrder(
       .bind(orderId, merchantId),
   ];
 
-  // Attribution is immutable evidence, not commission eligibility. A resolved owner stays held
-  // until the generation-tree/reroute rules prove entitlement. A supplied but unresolved code is
-  // also a live claim and must stay in review; only an order with no referral claim is unclaimed.
+  // Attribution is immutable evidence, not commission eligibility. Until per-mechanism
+  // qualification evidence is persisted, a referral claim is unresolved and the existing bucket
+  // remains held. With no referral claim, neither mechanism is entitled and the bucket goes to
+  // budget surplus. The pure decision helper also encodes the approved full-bucket rule for the
+  // future case where one mechanism qualifies and the other is conclusively ineligible.
   if (allocation.referralShareMinor > 0) {
-    if (order.referral_user_id || order.referral_code) {
-      const reserveReason = "held_for_review";
-      statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, reserveReason, allocationId));
-    } else {
-      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
+    const hasReferralClaim = Boolean(order.referral_user_id || order.referral_code);
+    const referralDisposition = decideReferralEntitlementDisposition(
+      allocation.referralShareMinor,
+      hasReferralClaim ? "unresolved" : "does_not_qualify",
+      hasReferralClaim ? "unresolved" : "does_not_qualify",
+    );
+    if (referralDisposition.heldForReviewMinor > 0) {
+      statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, referralDisposition.heldForReviewMinor, allocationId));
+    }
+    if (referralDisposition.budgetSurplusMinor > 0) {
+      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .bind(crypto.randomUUID(), allocationId, referralDisposition.budgetSurplusMinor, order.currency, "no_qualifying_referral_mechanism", allocationId));
     }
   }
 
