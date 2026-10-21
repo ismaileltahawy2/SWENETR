@@ -130,3 +130,20 @@ The writer must not be considered safe from unit tests of the pure validator alo
 - Verify all failures roll back the entire operation and that retry after an ambiguous network failure reuses the same idempotency key.
 - Run the same concurrency cases repeatedly to expose scheduling-dependent defects.
 - Preserve test logs and exact commit SHA in the execution register. Until all cases pass on the exact head, keep cumulative reversal writes disabled.
+
+
+## D1 batch semantics clarification — 2026-10-21
+
+Official Cloudflare D1 documentation states that `D1Database.batch()` executes statements sequentially as a transaction and rolls back the batch when a statement **fails**. A conditional `UPDATE` that successfully affects zero rows is not itself a SQL error, so a zero-row compare-and-swap must not be treated as an automatic batch abort.
+
+Source: https://developers.cloudflare.com/d1/worker-api/d1-database/#batch
+
+Implementation consequences for the future cumulative-reversal writer:
+
+- A version-checked guard update returning `meta.changes === 0` is not sufficient by itself to stop later statements in the same batch.
+- The reversal insert must have a database-enforced predicate/trigger requiring the exact operation token to be active for the original earning and expected guard version; a missing, stale, or already-consumed token must cause the insert statement itself to fail, so D1 rolls back the whole batch.
+- The writer must inspect the result metadata for every conditional statement and fail closed on unexpected change counts. Do not report success merely because the batch promise resolved.
+- A token table or guard row must be protected against direct insert bypasses and token reuse. Same-key retries must return the existing deterministic outcome; reusing a key with a different amount must conflict.
+- This clarification is design research only. No writer, migration, production change, or payout is authorized by this note.
+
+This tightens the previously listed test requirement: explicitly test a stale/zero-row guard update followed by an attempted reversal insert and prove the trigger rejects the insert and the entire batch leaves both guard and ledger unchanged.
