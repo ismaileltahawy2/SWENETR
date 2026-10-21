@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { minorToInternalUnits, splitInternalUnitsEqually } from "../src/lib/commerce/precision-units";
 import {
   calculateCommissionAllocation,
   distributeAssociationPool,
@@ -108,4 +109,44 @@ test("preserves exact allocation for the largest safe gross minor-unit amount", 
   for (const amount of [allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor]) {
     expect(Number.isSafeInteger(amount)).toBe(true);
   }
+});
+
+
+describe("precision-aware internal currency units", () => {
+  test("converts whole minor units exactly at 100 million internal units per minor unit", () => {
+    expect(minorToInternalUnits(1)).toBe("100000000");
+    expect(minorToInternalUnits("100")).toBe("10000000000");
+    expect(minorToInternalUnits(-1)).toBe("-100000000");
+  });
+
+  test("preserves values larger than Number.MAX_SAFE_INTEGER when provided as decimal strings", () => {
+    expect(minorToInternalUnits("9007199254740993")).toBe("900719925474099300000000");
+    expect(() => minorToInternalUnits(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  });
+
+  test("rejects fractional, non-canonical and malformed inputs", () => {
+    expect(() => minorToInternalUnits(1.25)).toThrow(RangeError);
+    expect(() => minorToInternalUnits("01")).toThrow(TypeError);
+    expect(() => minorToInternalUnits("1.0")).toThrow(TypeError);
+    expect(() => minorToInternalUnits("1e6")).toThrow(TypeError);
+  });
+
+  test("splits internal units exactly and conserves odd-unit remainders", () => {
+    expect(splitInternalUnitsEqually("100000000")).toEqual({
+      generationTreeUnits: "50000000",
+      merchantRerouteUnits: "50000000",
+      remainderUnits: "0",
+    });
+    const odd = splitInternalUnitsEqually("101");
+    expect(odd).toEqual({
+      generationTreeUnits: "51",
+      merchantRerouteUnits: "50",
+      remainderUnits: "1",
+    });
+    expect(BigInt(odd.generationTreeUnits) + BigInt(odd.merchantRerouteUnits)).toBe(101n);
+  });
+
+  test("rejects negative split amounts", () => {
+    expect(() => splitInternalUnitsEqually("-1")).toThrow(RangeError);
+  });
 });
