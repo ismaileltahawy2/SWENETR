@@ -421,4 +421,6 @@ test("fulfillment guard refuses an already-allocated order and preserves its sta
     .toEqual({ status: "accepted" });
   expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='fulfillment-guard-order'").get())
     .toEqual({ count: 1 });
+  expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("fulfillment-guard-duplicate", "fulfillment-guard-order", "commission:duplicate-attempt", "EGP", 10000, 100, 50, 40, 10)).toThrow();
 });
