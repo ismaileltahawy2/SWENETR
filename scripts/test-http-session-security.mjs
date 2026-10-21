@@ -53,7 +53,7 @@ function findRpcId(functionName) {
 }
 function querySessionCount(sessionId) {
   if (!/^http-session-[a-z0-9-]+$/.test(sessionId)) throw new Error("Refusing unexpected session fixture identifier.");
-  return run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "SELECT COUNT(*) AS sessions FROM sessions WHERE id='" + sessionId + "'"]);
+  return run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "SELECT CASE WHEN COUNT(*) = 0 THEN 'session_count_zero' ELSE 'session_count_nonzero' END AS assertion FROM sessions WHERE id='" + sessionId + "'"]);
 }
 function queryState(orderId = "http-order-1", productId = "http-product-1") {
   if (!/^http-[a-z0-9-]+$/.test(orderId) || !/^http-[a-z0-9-]+$/.test(productId)) {
@@ -290,7 +290,7 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
   });
   const logoutText = await logoutResponse.text();
   if (logoutResponse.status >= 500) throw new Error("HTTP-SESSION-07 logout failed with HTTP " + logoutResponse.status + ": " + logoutText.slice(0, 500));
-  if (!querySessionCount("http-session-merchant-a").includes("0")) throw new Error("HTTP-SESSION-07 logout did not remove the persisted session.");
+  if (!querySessionCount("http-session-merchant-a").includes("session_count_zero")) throw new Error("HTTP-SESSION-07 logout did not remove the persisted session.");
   const replayPayload = await toJSONAsync({ data: { orderId: "http-order-1", status: "fulfilled" } });
   const replayResponse = await fetch("http://127.0.0.1:8802/_serverFn/" + id, {
     method: "POST",
