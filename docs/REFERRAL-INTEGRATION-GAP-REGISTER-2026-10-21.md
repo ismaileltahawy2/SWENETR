@@ -37,7 +37,8 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - [x] Full CI workflow passed on that tested snapshot, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke test, mutation tests, and production bundle build.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
 - [ ] Explicit self-referral policy and role-matrix coverage.
-- [ ] Persisted commission ledger conservation and reversal/reconciliation tests.
+- [ ] Persisted commission ledger conservation and full reversal/reconciliation workflow tests.
+- [x] Added database guard migration 0012 and schema tests requiring a full earning reversal to match the original amount and rejecting a second reversal; CI verification pending.
 - [ ] Live deployment/login-loop verified separately; no production deploy was performed.
 - [ ] No merge or payout performed without explicit authorization.
 
@@ -47,7 +48,8 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - **Checkout referral end-to-end:** valid, invalid, and absent code cases pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
 - **Atomicity evidence:** earlier disposable-D1 tests cover a forced order-insert failure and terminal-state races. These are test-environment results, not proof of production deployment behavior.
 - **Commission arithmetic:** exact integer allocation and dual-attribution split conservation have tests; the split helper does not establish who qualifies.
-- **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final entitlement decisions, reversals, reconciliation, or payouts are complete.
+- **Ledger reversal guard:** migration 0012 adds a fail-closed database trigger so a reversal must exactly match the original earning and an earning cannot be reversed twice. Schema tests cover partial reversal, duplicate reversal, wrong beneficiary, reversal-of-reversal, immutable rows, and duplicate idempotency key; latest CI is pending.
+- **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final entitlement decisions, complete ledger conservation, reconciliation, or payouts are complete.
 - **Safety boundary:** uncertain referral claims remain held for review; only confirmed unearned amounts go to budget surplus. No production deployment, merge, or payout was performed.
 
 This document records implementation and verification based on code review and the exact CI results above. Passing CI does not by itself establish that every unchecked business-rule or financial-ledger requirement is complete.
