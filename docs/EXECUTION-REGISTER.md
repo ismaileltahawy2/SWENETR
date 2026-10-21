@@ -675,3 +675,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] The run validates the current test suite and build at that run's commit only; it is not evidence of live production behavior.
 - [!] The partial-reversal schema fixture covers a valid exact-cap split (60 + 40 against 100) and rejects an allocation/mechanism mismatch. It does not yet prove cumulative over-cap rejection under concurrent requests, idempotency payload-conflict behavior, or atomic guard/ledger rollback.
 - [ ] Keep the reversal writer, payout, merge, and deployment blocked until the isolated D1 concurrency/rollback matrix passes on the exact tested head.
+
+
+## CI run 39545246721 completion — 2026-10-21
+
+- [x] Re-queried the exact GitHub Actions run after it had been pending: run `39545246721` completed with conclusion `success`.
+- [x] All 14 verification steps completed successfully: setup/checkout/dependencies, UI contract, SWENETR adaptation contract, TypeScript, automated tests, isolated local D1 migration smoke test, Cloudflare Worker bundle, generated TanStack server-function transport inspection, disposable-D1 Worker HTTP smoke test, unauthenticated server-function mutation over real HTTP, and existing production bundle build.
+- [!] This run validates only the tested commit and current test suite. It does not prove live deployment behavior or concurrency-safe cumulative partial reversals.
+- [ ] Continue to block cumulative reversal writes, settlement/payout, merge, and deployment until the isolated D1 race/idempotency/rollback test matrix passes on the exact tested head.
