@@ -48,3 +48,10 @@ Within the same atomic D1 batch as the allocation and fulfillment transition:
 ## Release gate
 
 Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until trusted evidence adapters, atomic evidence-backed decision + ledger writes, and the isolated-D1 tests above are implemented and pass CI on the exact head. The current unresolved placeholder records are audit evidence of the hold, not proof of entitlement. Do not merge PR #15, deploy production migrations, release reserves, or pay beneficiaries as a side effect of this plan.
+
+## Reversal policy consistency hardening — awaiting CI
+
+- The pure ledger-slice validator now matches migration `0012_full_earning_reversal_once.sql`: a reversal must equal the original earning amount and may occur only once for that earning.
+- Partial reversals are not accepted by this path. The database policy reserves corrections for a separately approved adjustment workflow, and adjustment entries remain fail-closed until that workflow is implemented.
+- Regression tests were updated to cover one full reversal, rejection of a partial amount, and rejection of a second reversal against the same earning.
+- Changes are on the current draft PR branch (latest test commit `72c39646f1a61b863e5efff1929029d6abd1dd3b`). No CI run or combined status is available for that exact commit yet; this hardening must not be marked verified until CI passes.
