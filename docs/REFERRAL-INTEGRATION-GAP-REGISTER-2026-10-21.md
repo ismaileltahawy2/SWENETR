@@ -12,7 +12,7 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - Signup attribution alone never creates an earning or payout.
 - Platform commission remains 1% of eligible gross sale value, allocated 50% project / 40% referral mechanisms / 10% merchant association pool.
 - When both generation-tree and merchant-reroute mechanisms qualify for the same completed eligible deal, split the existing 40% referral bucket evenly between them. Never charge the platform commission twice.
-- If only one referral mechanism qualifies, do not assume that it receives the entire 40% bucket; hold unresolved allocation for review until a specific policy is approved.
+- If only one referral mechanism qualifies and the other is conclusively ineligible, the qualifying mechanism receives the entire existing 40% referral bucket. If both qualify, split that bucket evenly; if both are conclusively ineligible, send it to budget surplus once. If either decision is unresolved or lacks independent evidence, hold the bucket for review.
 - A cancelled order creates no commission allocation, reserve, or surplus entry. Proven unearned amounts go directly to budget surplus; unresolved eligibility remains held for review.
 - No payouts, production migration/deployment, or merge without explicit authorization.
 
@@ -51,7 +51,7 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - **Atomicity evidence:** earlier disposable-D1 tests cover a forced order-insert failure and terminal-state races. These are test-environment results, not proof of production deployment behavior.
 - **Commission arithmetic:** exact integer allocation and dual-attribution split conservation have tests; the split helper does not establish who qualifies.
 - **Ledger reversal guard:** migration 0012 adds a fail-closed database trigger so a reversal must exactly match the original earning and an earning cannot be reversed twice. Schema tests cover partial reversal, duplicate reversal, wrong beneficiary, reversal-of-reversal, immutable rows, and duplicate idempotency key; latest CI is pending.
-- **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final entitlement decisions, complete ledger conservation, reconciliation, or payouts are complete.
+- **Commission mechanism integration:** still open. The approved single-mechanism/full-bucket rule is documented and covered by pure arithmetic tests, but fulfillment still supplies `unresolved` for both mechanisms until independent evidence is persisted and connected to beneficiary-ledger entries. No claim is made that final entitlement decisions, complete ledger conservation, reconciliation, or payouts are complete.
 - **Safety boundary:** uncertain referral claims remain held for review; only confirmed unearned amounts go to budget surplus. No production deployment, merge, or payout was performed.
 
 This document records implementation and verification based on code review and the exact CI results above. Passing CI does not by itself establish that every unchecked business-rule or financial-ledger requirement is complete.
