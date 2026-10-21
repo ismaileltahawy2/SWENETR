@@ -55,17 +55,16 @@ export async function fulfillAcceptedOrder(
       .bind(orderId, merchantId),
   ];
 
-  // Attribution is immutable evidence, not commission eligibility. Until per-mechanism
-  // qualification evidence is persisted, a referral claim is unresolved and the existing bucket
-  // remains held. With no referral claim, neither mechanism is entitled and the bucket goes to
-  // budget surplus. The pure decision helper also encodes the approved full-bucket rule for the
-  // future case where one mechanism qualifies and the other is conclusively ineligible.
+  // Attribution is immutable evidence, not commission eligibility. A missing signup/order
+  // referral code cannot prove that merchant-reroute eligibility is absent. Until both mechanisms
+  // have persisted, independently evidenced decisions, keep the entire existing referral bucket
+  // held; never infer "no entitlement" from missing attribution alone. The pure helper implements
+  // the approved full-bucket rule once one mechanism qualifies and the other is conclusively ineligible.
   if (allocation.referralShareMinor > 0) {
-    const hasReferralClaim = Boolean(order.referral_user_id || order.referral_code);
     const referralDisposition = decideReferralEntitlementDisposition(
       allocation.referralShareMinor,
-      hasReferralClaim ? "unresolved" : "does_not_qualify",
-      hasReferralClaim ? "unresolved" : "does_not_qualify",
+      "unresolved",
+      "unresolved",
     );
     if (referralDisposition.heldForReviewMinor > 0) {
       statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
