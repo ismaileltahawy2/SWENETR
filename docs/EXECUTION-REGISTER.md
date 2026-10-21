@@ -776,3 +776,10 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - Rationale: avoid a test-fixture write competing with the live local Worker and make setup deterministic; the test still exercises two simultaneous real HTTP checkout requests against disposable local D1.
 - Verification status: change confirmed in the GitHub commit diff and file re-read. No CI run was returned for this commit by the available PR-run query; the HTTP integration script has **not** been executed locally in this turn. Do not mark the test or release gate as passed until CI evidence is available.
 - PR #15 remains draft/open/unmerged. No production database, deployment, payout, or billing setting was changed.
+
+
+## CI observation — 2026-10-21 15:45 UTC
+- [x] A PR-triggered workflow run was subsequently returned for the test-fixture commit: run `39628377468`, tested head associated with documentation checkpoint commit `a6df904f9dc371d56c7ff648a70d765d12a1f023`.
+- [!] The run concluded `failure`, but the GitHub job endpoint returned no step summaries and no job log artifact was available (BlobNotFound). Therefore the failure stage and cause remain unknown; it is not evidence that application tests failed, nor proof of a platform outage.
+- [ ] Do not retry repeatedly or change billing/workflow settings to force a result. Re-check Actions later for a run that actually starts steps; if a job with logs becomes available, diagnose its first failing step before changing source.
+- [ ] The deterministic HTTP fixture change remains unverified by a successful run on its exact code head. PR #15 remains draft/open/unmerged; no production DB, deployment, payout, or billing setting was changed.
