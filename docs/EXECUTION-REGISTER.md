@@ -485,3 +485,7 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - Added `tests/beneficiary-ledger-validation.test.ts` covering partial reversals, over-reversal, missing/wrong targets, beneficiary/currency mismatch, duplicates, invalid amounts and unresolved adjustments.
 - Commits: helper `4d41863f2eec3e69f931efb012edc2c9e411e258`; tests `e71f69b8cb2950d34cb4a770a713683507a54076`.
 - **Boundary:** this validates only the complete ledger slice passed by its caller. It is not yet wired to D1 reads/writes, does not by itself make a multi-row write atomic, and cannot replace D1 uniqueness constraints or transaction-level reconciliation. CI and isolated D1 migration checks are pending. No payout, production migration or deployment.
+
+
+### Approved rule: referral-link type is independent of account role (2026-10-21)
+A merchant may sign up through a customer referral link and a customer may sign up through a merchant referral link; same-role links are also valid. The account role remains authoritative and is not changed by the link type. Signup link type alone creates no commission entitlement and does not change commissions on online or direct/offline deals. Existing qualifying-deal, verification, attribution, idempotency, reversal and 1% / 50-40-10 commission rules remain in force. This is an approved rule; implementation and end-to-end tests are still pending. No payout or production change is authorized.
