@@ -59,7 +59,7 @@ export async function fulfillAcceptedOrder(
   // also a live claim and must stay in review; only an order with no referral claim is unclaimed.
   if (allocation.referralShareMinor > 0) {
     if (order.referral_user_id || order.referral_code) {
-      const reserveReason = order.referral_user_id ? "held_for_review" : "unresolved_referral_claim";
+      const reserveReason = "held_for_review";
       statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, reserveReason, allocationId));
     } else {
