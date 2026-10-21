@@ -424,6 +424,26 @@ export default {
       assert(exact.cumulativeReversedUnits === "100",
         "60 + 40 must commit and exactly exhaust the original earning");
 
+      // Arbitrary-precision decimal addition in the database trigger must not
+      // rely on SQLite INTEGER, REAL, SUM, or CAST for ledger-sized amounts.
+      await createProduct(db, "d1-reversal-large-product", "d1-reversal-merchant");
+      await createOrder(db, "d1-reversal-large-order", "d1-reversal-large-product", "d1-reversal-merchant");
+      await createAllocation(db, "d1-reversal-large-allocation", "d1-reversal-large-order");
+      await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,'merchant_reroute','earning','999999999999999999999999','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','earning:d1-reversal-large',NULL)",
+        ["d1-reversal-large-earning", "d1-reversal-large-allocation", "d1-reversal-merchant"]);
+      await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-large-earning", amountUnits: "999999999999999999999998",
+        idempotencyKey: "reversal:d1-reversal-large:almost", reversalEntryId: "d1-reversal-large-entry-almost",
+        ruleVersion: "test-reversal-v1",
+      });
+      const largeExact = await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-large-earning", amountUnits: "1",
+        idempotencyKey: "reversal:d1-reversal-large:final", reversalEntryId: "d1-reversal-large-entry-final",
+        ruleVersion: "test-reversal-v1",
+      });
+      assert(largeExact.cumulativeReversedUnits === "999999999999999999999999",
+        "large exact reversal cap must use arbitrary-precision decimal addition");
+
       const duplicateRetry = await reverseBeneficiaryEarning(db, {
         originalEntryId: "d1-reversal-exact-earning", amountUnits: "40",
         idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "different-retry-id-is-ignored",
@@ -483,7 +503,7 @@ export default {
       }
       assert(directBypassRejected, "direct reversal insert without an active guard token must be rejected");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true });
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, largeExactReversalCapAccepted: true, reversalIdempotentRetry: true, concurrentReversalOverrunRejected: true, forgedCumulativeRejected: true, directReversalBypassRejected: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
