@@ -75,7 +75,7 @@ try {
     throw new Error("Missing built Worker entry. Run build:cloudflare first.");
   }
 
-  for (const name of readdirSync(join(root, "migrations")).filter((name) => /^000.*\.sql$/.test(name)).sort()) {
+  for (const name of readdirSync(join(root, "migrations")).filter((name) => /^\d{4}_.*\.sql$/.test(name)).sort()) {
     const migrationPath = join(root, "migrations", name);
     const migrationSql = readFileSync(migrationPath, "utf8");
     // Strip SQL line/block comments before checking; a commented example must not count as a migration statement.
