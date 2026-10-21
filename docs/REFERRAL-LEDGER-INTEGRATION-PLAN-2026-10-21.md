@@ -42,7 +42,7 @@ Within the same atomic D1 batch as the allocation and fulfillment transition:
 - Replayed fulfillment and concurrent fulfillment: one allocation and one set of decision/ledger facts.
 - A failed later statement rolls back earlier decisions, ledger rows, reserve/surplus rows, and the order transition.
 - Sequential reviewed revision preserves prior evidence and cannot cause cumulative latest entitlements to exceed the bucket.
-- Full refund/reversal can occur once only, to the original beneficiary and currency scale; a second or mismatched reversal fails.
+- Multiple partial reversals may reference one original earning, but their cumulative amount must never exceed that earning. Each reversal is a separate append-only, idempotent entry and must match the original beneficiary, currency scale, allocation, and mechanism. A full reversal is valid only when the cumulative reversed amount equals the original earning.
 - Self-referral remains blocked from automatic settlement until the project owner approves an explicit policy.
 
 ## Release gate
@@ -51,10 +51,10 @@ Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until tr
 
 ## Reversal policy consistency hardening — awaiting CI
 
-- The pure ledger-slice validator now matches migration `0012_full_earning_reversal_once.sql`: a reversal must equal the original earning amount and may occur only once for that earning.
-- Partial reversals are not accepted by this path. The database policy reserves corrections for a separately approved adjustment workflow, and adjustment entries remain fail-closed until that workflow is implemented.
-- Regression tests were updated to cover one full reversal, rejection of a partial amount, and rejection of a second reversal against the same earning.
-- Changes are on the current draft PR branch (latest test commit `72c39646f1a61b863e5efff1929029d6abd1dd3b`). No CI run or combined status is available for that exact commit yet; this hardening must not be marked verified until CI passes.
+- **Historical note — superseded by the owner-approved policy below:** this earlier implementation required one full reversal and rejected partial amounts. Do not treat that rule as current policy.
+- The current pure ledger-slice validator permits multiple partial reversals and uses exact `BigInt` arithmetic to reject a cumulative total above the original earning. This validator is not a transaction or concurrency guard; callers must load the complete slice and make validation plus insertion atomic.
+- The current migration `0017_partial_beneficiary_reversals.sql` replaces the full-only trigger with a single-reversal upper-bound and identity/scale guard. Migration `0018_reversal_allocation_mechanism_match.sql` also requires matching allocation and mechanism. Neither trigger alone enforces the cumulative cap across prior reversals.
+- The earlier tests rejecting partial and second reversals are historical and must be replaced by cases covering valid partial reversals, exact-total reversal, over-cumulative rejection, idempotency, and concurrent attempts. Do not claim those new writer-level cases pass until implemented and run on the exact branch head.
 
 - Follow-up hardening also makes the pure validator reject blank entry/beneficiary IDs, blank idempotency keys or scale versions, malformed currency/exponent values, noncanonical units-per-minor-unit, and unknown runtime entry kinds. This mirrors key database constraints before reconciliation; exact-head CI remains pending.
 
@@ -72,7 +72,7 @@ Before migration `0018_reversal_allocation_mechanism_match.sql` can be accepted,
 - a full reversal matching the original earning's beneficiary, currency scale, allocation, and mechanism is accepted once;
 - a reversal referencing an earning from a different allocation is rejected;
 - a reversal using a different mechanism from its original earning is rejected;
-- mismatched beneficiary/currency, partial amount, and duplicate reversal remain rejected by the existing triggers;
+- mismatched beneficiary/currency, a single reversal larger than the original, mismatched allocation/mechanism, and duplicate idempotency keys are rejected; partial amounts are allowed;
 - a rejected reversal leaves the original earning and all other ledger rows unchanged.
 
 The migration has been authored but these exact migration-level cases have not yet been executed against the current branch head. Treat the control as implemented in source, not verified in runtime, until the migration suite and CI pass.
@@ -83,7 +83,7 @@ The migration has been authored but these exact migration-level cases have not y
 
 ### Regression fixture correction and expanded cases
 
-The local-D1 fixture now explicitly links the accepted reversal to its original earning via `reverses_entry_id`. Additional negative cases require rejection of partial reversals and duplicate reversals, alongside the allocation and mechanism mismatch cases. These changes improve coverage, but the harness still needs to be executed on the branch head before any passing status can be claimed.
+The local-D1 fixture now explicitly links the accepted reversal to its original earning via `reverses_entry_id`. Additional negative cases require rejection of over-original amounts and allocation/mechanism mismatches; partial amounts are allowed, and duplicate reversal attempts must be governed by idempotency keys and the cumulative cap. The harness still needs exact-head execution before any passing status can be claimed.
 
 
 ## Exact-head verification update — 2026-10-21 02:59 UTC
@@ -93,3 +93,18 @@ CI run `39535615733` passed all 14 workflow verification steps on code head `0f8
 The concurrent checkout gate is already implemented as `HTTP-CHECKOUT-08` in `scripts/test-http-session-security.mjs`: two concurrent real HTTP checkout requests each request quantity 4 against stock 5; the test requires exactly one success and persisted state of stock 1, one order, total ordered quantity 4, and one order event. It passed on that exact CI head. This closes the test-coverage gap for this particular scenario, but does not establish live production behavior.
 
 The remaining financial release blockers are unchanged: trusted persisted sale-level evidence for both mechanisms; an owner-approved self-referral policy; atomic evidence-backed entitlement decisions and beneficiary-ledger earnings; complete conservation, idempotency, reversal and reconciliation coverage; and separate live deployment/login verification. Keep uncertain referral funds held. No merge, deployment, reserve release, or payout is authorized by this verification.
+
+
+## Owner-approved partial-reversal policy and implementation gap — 2026-10-21 04:04 UTC
+
+The project owner explicitly approved multiple partial reversals. For each original earning, the sum of all reversal entries must be no greater than the original amount. Each reversal is a separate append-only record with its own idempotency key and must match the original beneficiary, currency scale, allocation, and mechanism. This policy supersedes earlier statements in this document that required full-only reversals.
+
+Verified source facts on branch `fix/fulfillment-allocation-atomicity`:
+- `validateBeneficiaryLedgerReversals` checks cumulative amounts with `BigInt` for the complete supplied slice.
+- Migrations `0017_partial_beneficiary_reversals.sql` and `0018_reversal_allocation_mechanism_match.sql` guard single-reversal amount/identity/scale and allocation/mechanism matching.
+- `fulfillAcceptedOrder` currently creates commission allocations and unresolved referral decisions/reserves; it does not write beneficiary-ledger earnings or reversals.
+- The pure validator and the two database triggers do **not** establish a concurrency-safe cumulative cap. No completed transactional beneficiary-ledger reversal writer has been identified in the reviewed fulfillment path.
+
+Latest checked CI run `39541419649` completed successfully with all 14 verification steps. This verifies the checked build/test suite at that run's head, not the missing cumulative-cap writer or its concurrent execution behavior.
+
+Next implementation gate: identify the authoritative original-earning write path and D1 transaction boundary; implement idempotent append-only reversal insertion with a concurrency-safe cumulative cap using exact integer arithmetic (never SQLite `SUM/CAST` on arbitrary-precision `amount_units` text); add tests for partials, exact-total, over-cumulative, duplicate retries, concurrent reversals, and rollback; then rerun CI on the exact resulting head. No merge, deployment, reserve release, or payout is authorized.
