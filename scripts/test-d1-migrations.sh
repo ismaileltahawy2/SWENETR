@@ -64,6 +64,14 @@ else
   echo "Order referral attribution immutability trigger rejected rewrite as expected."
 fi
 
+# The same database guard must also reject changing the human-readable referral code.
+if bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "UPDATE orders SET referral_code='SWN-CHANGED-CODE' WHERE id='test-referral-order';"; then
+  echo "Order referral-code trigger allowed a forbidden rewrite." >&2
+  exit 1
+else
+  echo "Order referral-code immutability trigger rejected rewrite as expected."
+fi
+
 # Migration 0006 uses guarded CREATE TRIGGER IF NOT EXISTS statements; reapplying
 # it must be safe and must leave all three invariants installed exactly once.
 echo "Reapplying migration 0006 to verify trigger-install idempotency"
