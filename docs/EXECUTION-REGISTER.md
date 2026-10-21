@@ -546,3 +546,13 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Updated those assertions to match the current shared validation error text.
 - [ ] CI run 39542253555 was in progress on the preceding commit when inspected; it does not include this follow-up assertion fix. Confirm a CI run for the resulting branch head before calling tests green.
 - [ ] No D1 reversal writer or concurrency-safe cumulative cap has been added. No merge, deployment, production migration, or payout.
+
+
+## Database-boundary regression coverage — 2026-10-21 04:08 UTC
+
+- [x] The earlier CI run reported the automated test step failed because two validator assertions still expected the previous error message; those assertions were corrected.
+- [x] The subsequent run (run 917, commit before the newest migration-coverage additions) passed typecheck and automated tests; isolated local D1 migration smoke test was still running when inspected.
+- [x] Expanded tests/schema.test.ts to apply both 0017_canonical_ledger_currency.sql and 0018_reversal_allocation_mechanism_match.sql, and added a regression test proving a reversal with a different mechanism is rejected by the D1 trigger.
+- [x] Expanded scripts/test-d1-migrations.sh to assert migration 0018's identity guard exists after reapplication.
+- [ ] These newest schema/smoke-test additions still need their own CI result; do not treat them as verified until that run completes.
+- [ ] Cumulative partial-reversal concurrency protection and the D1 writer remain unimplemented. No payout, merge, or deployment.
