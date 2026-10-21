@@ -486,8 +486,8 @@ export default {
 
       // Even with a valid pending operation, a guard may never be retargeted to
       // another earning while its version advances.
-      await run(db, "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
-        ["d1-reversal-identity-op", "d1-reversal-rollback-earning", "reversal:identity:guard", "25", "25", 0,
+      await run(db, "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,reversal_entry_id,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
+        ["d1-reversal-identity-op", "d1-reversal-rollback-earning", "reversal:identity:guard", "d1-reversal-identity-entry", "25", "25", 0,
           "d1-reversal-merchant", "d1-reversal-rollback-allocation", "merchant_reroute", "EGP", 2,
           "100000000", "internal-units-per-minor-v1"]);
       let guardRetargetRejected = false;
