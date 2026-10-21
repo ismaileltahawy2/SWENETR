@@ -91,13 +91,23 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('http-merchant-b','HTTP Test Merchant B','http-merchant-b@example.invalid','not-used','not-used','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('http-customer-a','HTTP Test Customer','http-customer-a@example.invalid','not-used','not-used','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('http-referrer-merchant','HTTP Referrer Merchant','http-referrer-merchant@example.invalid','not-used','not-used','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('http-referrer-supplier','HTTP Referrer Supplier','http-referrer-supplier@example.invalid','not-used','not-used','supplier');
 UPDATE users SET referral_code='SWN-HTTP-REFERRER' WHERE id='http-customer-a';
+UPDATE users SET referral_code='SWN-HTTP-MERCHANT-REFERRER' WHERE id='http-referrer-merchant';
+UPDATE users SET referral_code='SWN-HTTP-SUPPLIER-REFERRER' WHERE id='http-referrer-supplier';
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-referral-valid','http-merchant-a','Referral valid fixture','','Test',1250,'EGP',6,'active');
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-referral-invalid','http-merchant-a','Referral invalid fixture','','Test',1250,'EGP',6,'active');
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-referral-none','http-merchant-a','Referral absent fixture','','Test',1250,'EGP',6,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-referral-merchant-owner','http-merchant-a','Merchant referrer fixture','','Test',1250,'EGP',6,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-referral-supplier-owner','http-merchant-a','Supplier referrer fixture','','Test',1250,'EGP',6,'active');
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-insert-failure','http-merchant-a','Forced insert failure fixture','','Test',1250,'EGP',6,'active');
 CREATE TRIGGER http_force_order_insert_failure
@@ -281,6 +291,8 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
     { label: "HTTP-REFERRAL-VALID", productId: "http-product-referral-valid", code: "  swn-http-referrer  ", expectedSuccess: true, expectedStock: 5, expectedOrders: 1, expectedEvents: 1, expectedOwner: "http-customer-a", expectedCode: "SWN-HTTP-REFERRER" },
     { label: "HTTP-REFERRAL-INVALID", productId: "http-product-referral-invalid", code: "SWN-DOES-NOT-EXIST", expectedSuccess: false, expectedStock: 6, expectedOrders: 0, expectedEvents: 0, expectedOwner: "", expectedCode: "" },
     { label: "HTTP-REFERRAL-ABSENT", productId: "http-product-referral-none", code: "", expectedSuccess: true, expectedStock: 5, expectedOrders: 1, expectedEvents: 1, expectedOwner: "", expectedCode: "" },
+    { label: "HTTP-REFERRAL-MERCHANT-OWNER", productId: "http-product-referral-merchant-owner", code: "swn-http-merchant-referrer", expectedSuccess: true, expectedStock: 5, expectedOrders: 1, expectedEvents: 1, expectedOwner: "http-referrer-merchant", expectedCode: "SWN-HTTP-MERCHANT-REFERRER" },
+    { label: "HTTP-REFERRAL-SUPPLIER-OWNER", productId: "http-product-referral-supplier-owner", code: "swn-http-supplier-referrer", expectedSuccess: true, expectedStock: 5, expectedOrders: 1, expectedEvents: 1, expectedOwner: "http-referrer-supplier", expectedCode: "SWN-HTTP-SUPPLIER-REFERRER" },
   ];
   for (const testCase of referralCases) {
     const payload = await toJSONAsync({ data: {
@@ -309,7 +321,7 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
     if (!state.includes(expected)) throw new Error(testCase.label + " persisted state mismatch. Expected " + expected + "; D1=" + state);
     console.log(testCase.label + " passed: " + (testCase.expectedSuccess ? "checkout persisted expected attribution/state." : "invalid code was rejected without order, event, or stock reservation."));
   }
-  console.log("HTTP-REFERRAL-VALID/INVALID/ABSENT passed against actual built placeOrder transport and disposable local D1.");
+  console.log("HTTP-REFERRAL-VALID/INVALID/ABSENT and CUSTOMER/MERCHANT/SUPPLIER owner-role cases passed against actual built placeOrder transport and disposable local D1.");
 
   // Force the order INSERT to fail after the checkout's stock-decrement statement.
   // The trigger and product fixture were installed before Wrangler started, so this remains an
