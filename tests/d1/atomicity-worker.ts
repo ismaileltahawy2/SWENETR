@@ -160,6 +160,17 @@ export default {
         "SELECT COUNT(DISTINCT mechanism) AS count FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND mechanism IN ('generation_tree','merchant_reroute')",
         ["d1-valid-referral-order"]);
       assert(decisionMechanisms?.count === 2, "both independent referral mechanisms must be recorded");
+      const unresolvedEarnings = await first<{count:number}>(db,
+        "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND mechanism IN ('generation_tree','merchant_reroute')",
+        ["d1-valid-referral-order"]);
+      assert(unresolvedEarnings?.count === 0, "unresolved referral decisions must not create beneficiary ledger earnings");
+      const retryReferralFulfillment = await fulfillAcceptedOrder(db, "d1-valid-referral-seller", "d1-valid-referral-order");
+      assert(!retryReferralFulfillment.ok, "a repeated fulfillment call must not allocate or decide a fulfilled order again");
+      const retryCounts = await first<{allocations:number;decisions:number;reserves:number}>(db,
+        "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id=?) AS allocations, (SELECT COUNT(*) FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)) AS decisions, (SELECT COUNT(*) FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral' AS reserves",
+        ["d1-valid-referral-order","d1-valid-referral-order","d1-valid-referral-order"]);
+      assert(retryCounts?.allocations === 1 && retryCounts.decisions === 2 && retryCounts.reserves === 1,
+        "fulfillment retry must not duplicate allocation, unresolved decisions, or held referral reserve");
 
       // Cancellation of a referral-attributed order restores stock once and creates no financial allocation.
       await createMerchant(db, "d1-cancel-referral-owner");
