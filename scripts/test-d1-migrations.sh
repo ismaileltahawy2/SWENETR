@@ -218,11 +218,11 @@ grep -Fq "REVERSAL_GUARD_SCHEMA_OK" <<<"$reversal_guard_count" || {
 # and its CHECK vocabulary must include the reason emitted by fulfillment.
 echo "Checking migration 0020 budget-surplus schema and guards"
 surplus_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'no_qualifying_referral_mechanism' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='budget_surplus_entries' AND sql LIKE '%no_qualifying_referral_mechanism%') UNION ALL SELECT name FROM sqlite_master WHERE type IN ('index','trigger') AND name IN ('idx_budget_surplus_allocation','trg_budget_surplus_financial_facts_immutable','trg_budget_surplus_no_delete') ORDER BY name;")"
-printf '%s\\n' "$surplus_schema"
-for invariant in \\
-  no_qualifying_referral_mechanism \\
-  idx_budget_surplus_allocation \\
-  trg_budget_surplus_financial_facts_immutable \\
+printf '%s\n' "$surplus_schema"
+for invariant in \
+  no_qualifying_referral_mechanism \
+  idx_budget_surplus_allocation \
+  trg_budget_surplus_financial_facts_immutable \
   trg_budget_surplus_no_delete; do
   grep -Fq "$invariant" <<<"$surplus_schema" || {
     echo "Budget-surplus schema invariant missing after migration 0020: $invariant" >&2
