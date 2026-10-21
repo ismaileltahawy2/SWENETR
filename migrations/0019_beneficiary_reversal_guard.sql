@@ -145,13 +145,13 @@ BEGIN
             SELECT
               i + 1,
               CASE WHEN
-                COALESCE(CAST(substr(g.reversed_units, length(g.reversed_units) - i + 1, 1) AS INTEGER), 0)
-                + COALESCE(CAST(substr(NEW.amount_units, length(NEW.amount_units) - i + 1, 1) AS INTEGER), 0)
+                CAST(CASE WHEN i <= length(g.reversed_units) THEN substr(g.reversed_units, length(g.reversed_units) - i + 1, 1) ELSE '0' END AS INTEGER)
+                + CAST(CASE WHEN i <= length(NEW.amount_units) THEN substr(NEW.amount_units, length(NEW.amount_units) - i + 1, 1) ELSE '0' END AS INTEGER)
                 + carry >= 10
               THEN 1 ELSE 0 END,
               CAST((
-                COALESCE(CAST(substr(g.reversed_units, length(g.reversed_units) - i + 1, 1) AS INTEGER), 0)
-                + COALESCE(CAST(substr(NEW.amount_units, length(NEW.amount_units) - i + 1, 1) AS INTEGER), 0)
+                CAST(CASE WHEN i <= length(g.reversed_units) THEN substr(g.reversed_units, length(g.reversed_units) - i + 1, 1) ELSE '0' END AS INTEGER)
+                + CAST(CASE WHEN i <= length(NEW.amount_units) THEN substr(NEW.amount_units, length(NEW.amount_units) - i + 1, 1) ELSE '0' END AS INTEGER)
                 + carry
               ) % 10 AS TEXT) || digits
             FROM decimal_add
