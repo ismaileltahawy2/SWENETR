@@ -37,10 +37,20 @@ describe("SWENETR 1% commission allocation", () => {
     }
   });
 
+
+  test("rounds the 1% fee to the nearest piastre with half-up ties", () => {
+    expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
+    expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
+    expect(calculateCommissionAllocation(149).commissionMinor).toBe(1);
+    expect(calculateCommissionAllocation(150).commissionMinor).toBe(2);
+  });
+
   test("rejects negative, fractional and unsafe monetary inputs", () => {
     expect(() => calculateCommissionAllocation(-1)).toThrow(RangeError);
     expect(() => calculateCommissionAllocation(1.5)).toThrow(RangeError);
     expect(() => calculateCommissionAllocation(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.NaN)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.POSITIVE_INFINITY)).toThrow(RangeError);
   });
 });
 
