@@ -210,4 +210,3 @@ WHEN NEW.status = 'released'
 BEGIN
   SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
 END;
-
