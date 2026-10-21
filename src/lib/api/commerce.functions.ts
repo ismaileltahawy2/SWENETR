@@ -7,7 +7,7 @@ import { cancelPendingOrder } from "../commerce/cancellation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 
 type UserRole = "customer" | "merchant" | "supplier";
-type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole; referral_code?: string };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
@@ -54,7 +54,7 @@ async function currentUser(): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
   const db = requireDb();
-  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role, users.referral_code FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(64).optional() });
@@ -91,7 +91,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   }
   await db.batch(statements);
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role, referral_code: ownReferralCode } satisfies PublicUser };
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const ip = requestIp();
