@@ -2,7 +2,9 @@
 
 ## Verified branch baseline
 
-GitHub Actions run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164) completed successfully on 2026-10-21. All workflow steps passed, including typecheck, automated tests, isolated D1 migrations, Cloudflare Worker build, generated server-function transport inspection, Worker HTTP smoke test against disposable D1, real-HTTP server-function tests, and production bundle build. The real-HTTP script verifies valid, invalid, and absent referral codes through the actual built `placeOrder` transport, persisted attribution and stock/order/event state, cancellation/fulfillment transitions and their race, plus a forced order-insert failure intended to prove stock/order/event rollback. This verifies the snapshot used by run 729 and disposable local D1; it does not prove the live Higgsfield deployment is fixed or that generation-tree/merchant-reroute commission entitlements are fully integrated. Commit `cc93f45e` subsequently added more dual-attribution arithmetic tests; those newest tests are not covered by run 729 and need a new run.
+GitHub Actions run [39527441954 (run 737)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527441954) completed successfully on commit `db267b901d39457c409aac05eaa612317c1ef2ae`. All workflow steps passed, including typecheck, automated tests, isolated D1 migrations, Cloudflare Worker build, generated server-function transport inspection, Worker HTTP smoke test against disposable D1, real-HTTP server-function mutation tests, and production bundle build. This run includes the duplicate-fulfillment retry and cancellation-after-fulfillment checks added to the test script. It verifies the tested branch snapshot and disposable local D1; it does not prove the live Higgsfield deployment is fixed or that generation-tree/merchant-reroute commission entitlements are fully integrated.
+
+Earlier runs remain useful for their own checked-out snapshots: [run 729](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164) covered the forced order-insert failure rollback scenario, and [run 732](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460) covered the exhaustive dual-attribution arithmetic tests. Do not imply a run covers commits newer than its checked-out SHA.
 
 ## Approved business rules to preserve
 
@@ -16,34 +18,36 @@ GitHub Actions run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SW
 
 ## Integration gaps requiring implementation and tests
 
-1. **Real checkout handler coverage:** Exercise the actual `placeOrder` server function (or an extracted shared service called by it) against disposable D1. Verify valid referral code stores the database-resolved owner ID and normalized code; invalid code rejects without reserving stock or creating an order; absent code creates no attribution; referral owner role does not alter buyer/account role.
-2. **Atomic checkout result:** Verify conditional stock decrement, order insert, and event creation are atomic. Failed insert must not consume stock. Concurrent checkouts must never oversell.
-3. **Signup-to-sale relationship:** Keep signup introduction records distinct from per-deal attribution. Define and test the approved evidence needed before a signup referrer can qualify for a specific completed sale; do not infer entitlement from signup alone.
-4. **Generation-tree and merchant-reroute evidence:** Persist separate, immutable per-order attribution facts with rule version and qualification decision. Test each mechanism alone, both together, neither, repeated fulfillment, cancellation, and reversal. The arithmetic helper alone is not integration.
-5. **Ledger conservation and idempotency:** For each eligible fulfilled order, prove allocations equal the 1% commission exactly, the 50/40/10 buckets conserve every minor unit, and retries do not create duplicate allocations/reserves/rewards.
+1. **Role matrix and self-referral policy:** Test referral owners with customer, merchant, and supplier roles without rewriting the buyer's role. Decide and explicitly encode the self-referral rule before enabling rewards; do not infer it.
+2. **Signup-to-sale relationship:** Keep signup introduction records distinct from per-deal attribution. Define and test the approved evidence needed before a signup referrer can qualify for a specific completed sale; do not infer entitlement from signup alone.
+3. **Generation-tree and merchant-reroute evidence:** Persist separate, immutable per-order attribution facts with rule version and qualification decision. Test each mechanism alone, both together, neither, cancellation, and reversal. The arithmetic helper alone is not integration.
+4. **Ledger conservation and idempotency:** For each eligible fulfilled order, prove allocations equal the 1% commission exactly, the 50/40/10 buckets conserve every minor unit, and retries do not create duplicate allocations/reserves/rewards.
+5. **Reversal and reconciliation:** Define how a refunded, returned, disputed, or otherwise reversed completed sale reverses or adjusts each commission/reward/reserve/surplus ledger entry without duplicate effects.
 6. **Review and surplus boundaries:** Keep uncertain claims held. Transfer to budget surplus only when the amount is confirmed unearned by every party under the approved rules.
-7. **Production separation:** Run CI on the latest branch head before considering the branch verified. Test deployment/login-loop separately; a successful build is not a live-site smoke test.
+7. **Production separation:** Test deployment/login-loop separately; a successful build is not a live-site smoke test.
 
 ## Acceptance checklist
 
 - [x] Actual checkout handler test with valid, invalid, and absent referral codes over built Worker HTTP transport and disposable D1.
 - [x] Database-resolved owner ID and canonical code persisted for valid referral; invalid code leaves stock/order/event/attribution unchanged; absent code creates no attribution.
-- [x] Existing concurrent stock-reservation, cancellation, fulfillment, terminal-race, and forced order-insert failure rollback HTTP checks passed in run 729.
+- [x] Forced order-insert failure rollback scenario passed in run 729.
+- [x] Cancellation/fulfillment terminal-race and stock restoration checks passed in the earlier disposable-D1 HTTP test run.
+- [x] Dual-attribution arithmetic helper tests exhaustively verify conservation and odd-unit remainder; covered by successful CI run 732.
+- [x] Duplicate fulfillment retry and cancellation-after-fulfillment HTTP checks passed in run 737 on commit `db267b901d39457c409aac05eaa612317c1ef2ae`.
+- [x] Full CI workflow passed on that tested snapshot, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke test, mutation tests, and production bundle build.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
-- [x] Dual-attribution helper tests exhaustively verify conservation and odd-unit remainder; covered by successful CI run 732: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460.
-- [x] Cancellation, fulfillment, and cancellation-vs-fulfillment race HTTP tests passed in run 723.
-- [ ] New HTTP checks for duplicate fulfillment retry and cancellation-after-fulfillment were added in commits `279f8d95` and `db267b90`; they are not covered by run 732 and need a CI run on the latest branch head.
-- [x] Full CI passed on the tested branch snapshot in run 729.
-- [x] CI run 732 passed, including dual-attribution arithmetic conservation tests.
-- [ ] Run CI against latest branch head after the additional terminal-state HTTP tests.
-- [ ] No merge, deployment, or payout performed without explicit authorization.
+- [ ] Explicit self-referral policy and role-matrix coverage.
+- [ ] Persisted commission ledger conservation and reversal/reconciliation tests.
+- [ ] Live deployment/login-loop verified separately; no production deploy was performed.
+- [ ] No merge or payout performed without explicit authorization.
 
 ## Current status
 
-- **CI:** run 729 passed, including forced insert-failure HTTP test and production bundle build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164. Run 732 also passed, covering the dual-attribution arithmetic tests: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460. The two newer HTTP terminal-state tests are not covered by either run yet.
-- **Referral helper:** unit-tested for normalization, unknown-code rejection, and omitted/blank-code no-lookup behavior.
-- **Checkout referral end-to-end:** valid, invalid, and absent code cases now pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
-- **Stock/order state:** concurrent stock reservation, cancellation/fulfillment and terminal-race HTTP checks passed; the forced insert-failure case also passed in run 729.
-- **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final split, or payouts are complete.
+- **CI / terminal-state safety:** run 737 passed on commit `db267b901d39457c409aac05eaa612317c1ef2ae`: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527441954. This includes duplicate fulfillment retry and cancellation after fulfillment checks.
+- **Checkout referral end-to-end:** valid, invalid, and absent code cases pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
+- **Atomicity evidence:** earlier disposable-D1 tests cover a forced order-insert failure and terminal-state races. These are test-environment results, not proof of production deployment behavior.
+- **Commission arithmetic:** exact integer allocation and dual-attribution split conservation have tests; the split helper does not establish who qualifies.
+- **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final entitlement decisions, reversals, reconciliation, or payouts are complete.
+- **Safety boundary:** uncertain referral claims remain held for review; only confirmed unearned amounts go to budget surplus. No production deployment, merge, or payout was performed.
 
-This document records an implementation/verification plan based on code review and the exact CI result above. It does not claim the unchecked items are implemented or tested.
+This document records implementation and verification based on code review and the exact CI results above. Passing CI does not by itself establish that every unchecked business-rule or financial-ledger requirement is complete.
