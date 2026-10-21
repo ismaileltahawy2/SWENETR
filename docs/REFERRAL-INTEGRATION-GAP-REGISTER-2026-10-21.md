@@ -36,7 +36,8 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - [x] Duplicate fulfillment retry and cancellation-after-fulfillment HTTP checks passed in run 737 on commit `db267b901d39457c409aac05eaa612317c1ef2ae`.
 - [x] Full CI workflow passed on that tested snapshot, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke test, mutation tests, and production bundle build.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
-- [ ] Explicit self-referral policy and role-matrix coverage.
+- [ ] Explicit self-referral policy (business rule not yet decided; do not infer).
+- [x] Added schema test that customer, merchant, and supplier referral owners can introduce accounts without changing the referred account role, and signup attribution alone creates no commission allocation/earning; CI verification pending.
 - [ ] Persisted commission ledger conservation and full reversal/reconciliation workflow tests.
 - [x] Added database guard migration 0012 and schema tests requiring a full earning reversal to match the original amount and rejecting a second reversal; CI verification pending.
 - [ ] Live deployment/login-loop verified separately; no production deploy was performed.
