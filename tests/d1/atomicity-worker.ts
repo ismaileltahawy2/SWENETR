@@ -148,6 +148,28 @@ export default {
       assert(validReferralReserve?.amount === 40, "valid referral owner remains held until the entitlement rules are verified");
       assert(validReferralSurplus?.amount === 0, "valid referral owner must not be misclassified as surplus");
 
+      // Cancellation of a referral-attributed order restores stock once and creates no financial allocation.
+      await createMerchant(db, "d1-cancel-referral-owner");
+      await run(db, "UPDATE users SET referral_code=? WHERE id=?", ["SWN-CANCEL-OWNER", "d1-cancel-referral-owner"]);
+      await createMerchant(db, "d1-cancel-referral-seller");
+      await createProduct(db, "d1-cancel-referral-product", "d1-cancel-referral-seller");
+      await createOrder(db, "d1-cancel-referral-order", "d1-cancel-referral-product", "d1-cancel-referral-seller", null, "SWN-CANCEL-OWNER", "d1-cancel-referral-owner");
+      await run(db, "UPDATE products SET stock=stock-1 WHERE id=?", ["d1-cancel-referral-product"]);
+      const cancelReferralResult = await cancelPendingOrder(db, "d1-cancel-referral-seller", "d1-cancel-referral-order");
+      assert(cancelReferralResult.ok, "a pending referral-attributed order should be cancellable by its seller");
+      const cancelledReferralOrder = await first<{status:string;commission_status:string}>(db,
+        "SELECT status,commission_status FROM orders WHERE id=?", ["d1-cancel-referral-order"]);
+      const cancelledReferralStock = await first<{stock:number}>(db,
+        "SELECT stock FROM products WHERE id=?", ["d1-cancel-referral-product"]);
+      const cancelledReferralFinancials = await first<{allocations:number;reserves:number;surplus:number}>(db,
+        "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id=?) AS allocations, (SELECT COUNT(*) FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)) AS reserves, (SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)) AS surplus",
+        ["d1-cancel-referral-order", "d1-cancel-referral-order", "d1-cancel-referral-order"]);
+      assert(cancelledReferralOrder?.status === "cancelled" && cancelledReferralOrder.commission_status === "cancelled",
+        "cancelling a referral-attributed order must mark its commission status cancelled");
+      assert(cancelledReferralStock?.stock === 2, "cancelling a referral-attributed order must restore reserved stock exactly once");
+      assert(cancelledReferralFinancials?.allocations === 0 && cancelledReferralFinancials.reserves === 0 && cancelledReferralFinancials.surplus === 0,
+        "a cancelled order must not create commission allocations, referral reserves, or surplus entries");
+
       // A supplied but unverified referral code is an unresolved claim, not budget surplus.
       await createMerchant(db, "d1-referral-review-seller");
       await createProduct(db, "d1-referral-review-product", "d1-referral-review-seller");
@@ -295,7 +317,7 @@ export default {
       assert(checkoutOrders?.count === 1 && checkoutOrders.quantity === 1,
         "only one checkout may reserve the single remaining unit");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true });
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
