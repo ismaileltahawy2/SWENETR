@@ -37,7 +37,7 @@ export function validateBeneficiaryLedgerReversals(
   for (const [index, entry] of entries.entries()) {
     if (!entry.id.trim()) throw new TypeError(`entries[${index}].id must not be empty`);
     if (!entry.beneficiaryId.trim()) throw new TypeError(`entries[${index}].beneficiaryId must not be empty`);
-    if (entry.currency.length !== 3) throw new TypeError(`entries[${index}].currency must contain 3 characters`);
+    if (!/^[A-Z]{3}$/.test(entry.currency)) throw new TypeError(`entries[${index}].currency must be a 3-letter uppercase currency code`);
     if (!Number.isInteger(entry.currencyMinorExponent) || entry.currencyMinorExponent < 0 || entry.currencyMinorExponent > 4) {
       throw new RangeError(`entries[${index}].currencyMinorExponent must be an integer from 0 to 4`);
     }
