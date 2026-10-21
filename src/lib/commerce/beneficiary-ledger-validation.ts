@@ -5,6 +5,8 @@
  */
 export type BeneficiaryLedgerValidationEntry = {
   id: string;
+  allocationId: string;
+  mechanism: "generation_tree" | "merchant_reroute" | "association" | "project" | "compensation";
   beneficiaryId: string;
   currency: string;
   currencyMinorExponent: number;
@@ -37,6 +39,10 @@ export function validateBeneficiaryLedgerReversals(
   const idempotencyKeys = new Set<string>();
   for (const [index, entry] of entries.entries()) {
     if (!entry.id.trim()) throw new TypeError(`entries[${index}].id must not be empty`);
+    if (!entry.allocationId.trim()) throw new TypeError(`entries[${index}].allocationId must not be empty`);
+    if (!["generation_tree", "merchant_reroute", "association", "project", "compensation"].includes(entry.mechanism)) {
+      throw new TypeError(`entries[${index}].mechanism is not recognized`);
+    }
     if (!entry.beneficiaryId.trim()) throw new TypeError(`entries[${index}].beneficiaryId must not be empty`);
     if (!/^[A-Z]{3}$/.test(entry.currency)) throw new TypeError(`entries[${index}].currency must be a 3-letter uppercase currency code`);
     if (!Number.isInteger(entry.currencyMinorExponent) || entry.currencyMinorExponent < 0 || entry.currencyMinorExponent > 4) {
@@ -76,13 +82,15 @@ export function validateBeneficiaryLedgerReversals(
       throw new Error("reversal must reference an earning in the supplied ledger slice");
     }
     if (
+      original.allocationId !== entry.allocationId ||
+      original.mechanism !== entry.mechanism ||
       original.beneficiaryId !== entry.beneficiaryId ||
       original.currency !== entry.currency ||
       original.currencyMinorExponent !== entry.currencyMinorExponent ||
       original.unitsPerMinorUnit !== entry.unitsPerMinorUnit ||
       original.scaleVersion !== entry.scaleVersion
     ) {
-      throw new Error("reversal must match original beneficiary and currency scale");
+      throw new Error("reversal must match original allocation, mechanism, beneficiary, and currency scale");
     }
 
     const originalUnits = units(original.amountUnits, `earning ${original.id}.amountUnits`);
