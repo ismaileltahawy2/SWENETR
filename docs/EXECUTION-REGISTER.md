@@ -566,3 +566,14 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [ ] Still blocked: implement and test a D1-safe, concurrency-safe cumulative partial-reversal writer with exact `BigInt` arithmetic, idempotent retries, and full rollback tests. The current migration caps each reversal individually; the pure validator only caps cumulative reversals when given the complete slice.
 - [ ] Still blocked: authoritative sale-level entitlement evidence, ledger integration, reconciliation, legal/tax review, and payout controls.
 - PR #15 remains draft/open/unmerged. This successful CI run is isolated automated evidence only; it is not production verification and does not authorize merge, production migration, deployment, reserve release, or payout.
+
+
+## Exact-head CI verification — 2026-10-21 (run 927)
+
+- [x] CI run `39543303267` completed successfully for tested head `823cfc39094d4353ec7588f3d8b642938e3274e8`.
+- [x] Confirmed all steps succeeded, including the real-HTTP unauthenticated server-function mutation test and the existing production bundle build, in addition to typecheck, automated tests, isolated D1 migrations, Worker bundle, transport inspection, and Worker HTTP entry smoke test.
+- [x] Scope boundary: this is isolated automated CI evidence for the tested commit, not production verification and not evidence that cumulative partial reversals are concurrency-safe.
+- [x] A subsequent documentation-only commit `19d5c65df66361b68a45e6690040e76c36ca1faf` clarifies D1 batch semantics: a conditional update affecting zero rows does not itself fail the batch, so the reversal insert must be independently guarded at the database boundary. This later documentation commit has no separate CI result; the successful run above is for `823cfc39094d4353ec7588f3d8b642938e3274e8`.
+- [ ] Still blocked: implement and run the isolated concurrency-safe cumulative-reversal writer/test matrix, including CAS zero-row behavior, database-enforced token gating, idempotency, and full rollback.
+- [ ] Still blocked: authoritative sale-level entitlement evidence, ledger integration, reconciliation, legal/tax review, and payout controls.
+- PR #15 remains draft/open/unmerged. No production migration, deployment, reserve release, or payout is authorized.
