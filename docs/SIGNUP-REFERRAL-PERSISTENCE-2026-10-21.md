@@ -1,0 +1,24 @@
+# Signup referral attribution — 2026-10-21
+
+## Implemented on `fix/fulfillment-allocation-atomicity`
+
+- Migration `0010_signup_referral_attributions.sql` adds a unique referral-code column to accounts, assigns codes to existing accounts, and adds an append-only-by-application signup-attribution table keyed by the newly registered account.
+- Registration accepts an optional referral code. The code is normalized and resolved against the database; the submitted link-owner role is never trusted from the client.
+- Account role remains selected independently. Referral signup does not qualify a commission or alter the 1% sale commission and 50% / 40% / 10% allocation.
+- Account creation, initial session, own share code, and optional incoming attribution are persisted in one D1 batch.
+- The registration page accepts `?ref=...` or `?referralCode=...` and also allows manual entry.
+- The dashboard displays the user's share code and offers to copy a shareable registration link.
+
+## Safety and scope boundaries
+
+- Signup attribution records who introduced the account; it is not proof of a sale and creates no ledger earning or payout.
+- The recorded owner role is a database-resolved snapshot for auditability. It does not decide the new account's role.
+- The table prevents duplicate attribution for the same referred account and prevents self-referral through a database check.
+- Invalid referral codes fail registration with a user-facing message. Leaving the field blank remains supported.
+- This change does not yet connect signup attribution to online or direct/in-person completed-sale attribution, referral commission eligibility, reversal processing, or payout.
+- The company/business-entity role remains deferred; current account roles are customer, merchant, and supplier.
+- No production migration, deployment, merge, or payment has been performed.
+
+## Verification
+
+GitHub Actions verification was triggered by these commits. The latest result must be checked on the final commit before this work is considered verified. The live Higgsfield login issue is a separate deployment/runtime issue and is not claimed as fixed by this change.
