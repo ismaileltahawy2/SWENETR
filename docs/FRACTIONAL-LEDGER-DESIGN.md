@@ -104,3 +104,29 @@ Candidate protocol to validate before coding the production writer:
 6. Prove in isolated D1 with concurrent tests that two individually valid reversals whose sum exceeds the original cannot both commit; two reversals whose sum equals the original can commit serially; stale-version requests cannot insert; duplicate retries do not duplicate entries; malformed/oversized values fail closed; and any trigger/insert error rolls back guard and ledger together.
 
 **Critical review questions:** prove that the compare-and-swap update, token-gated insert, trigger and cleanup run in one D1 batch; verify result metadata and behavior on zero-row conditional statements; test real concurrent Worker requests against the disposable local D1/appropriate D1 test harness, not just sequential unit calls. If these guarantees cannot be demonstrated, keep the writer blocked and evaluate a stronger database-side transaction mechanism instead. Do not use SQLite `SUM/CAST` or JavaScript `Number` for arbitrary-precision `amount_units`. No production migration, payout, deployment, or merge is authorized by this design note.
+
+
+## Required isolated concurrency test matrix (before implementation approval)
+
+The writer must not be considered safe from unit tests of the pure validator alone. The implementation PR must demonstrate all cases below against the actual D1-compatible Worker/database path, with every test using disposable local data:
+
+| Case | Starting state | Concurrent/action pattern | Required result |
+|---|---|---|---|
+| Aggregate overrun | earning = 100; reversed = 0 | Two distinct requests attempt 60 and 50 | At most one commits; final reversed total <= 100 |
+| Exact exhaustion | earning = 100; reversed = 0 | Two distinct requests attempt 60 and 40 | Both may commit serially; final total = 100 |
+| Stale version | guard version = v | Two requests read v and race | One compare-and-swap wins; stale request refreshes and revalidates before retry |
+| Duplicate retry | same idempotency key submitted twice | concurrent duplicate requests | Exactly one ledger row; both responses are deterministic |
+| Same key, different payload | key already bound to amount 40 | retry same key with amount 41 | Conflict/fail closed; no second row |
+| Insert/trigger failure | valid guard update followed by forced invalid reversal | one batch | Full rollback; guard/version and ledger unchanged |
+| Direct bypass | no active matching guard token | attempt direct reversal insert | Trigger rejects the insert |
+| Identity mismatch | target earning belongs to another beneficiary/allocation/mechanism/scale | attempted reversal | Rejected; no guard balance consumed |
+| Huge amounts | canonical decimal strings beyond Number safe range | normal and concurrent cases | Exact BigInt arithmetic; no numeric SQL aggregate/cast |
+| Invalid amount | zero, leading zero, sign, decimal point, whitespace, non-digit | attempted reversal | Rejected before any durable change |
+
+### Required assertions and evidence
+
+- Assert the exact number of inserted rows and the final guard state after each race, not just HTTP status codes.
+- Capture D1 batch statement metadata and prove that a failed conditional update cannot be followed by a successful insert; if D1 continues later batch statements after a zero-row update, the insert must be gated by a database condition/token rather than application assumptions.
+- Verify all failures roll back the entire operation and that retry after an ambiguous network failure reuses the same idempotency key.
+- Run the same concurrency cases repeatedly to expose scheduling-dependent defects.
+- Preserve test logs and exact commit SHA in the execution register. Until all cases pass on the exact head, keep cumulative reversal writes disabled.
