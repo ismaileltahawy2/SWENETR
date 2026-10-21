@@ -87,11 +87,11 @@ describe("beneficiary ledger reversal validation", () => {
     expect(() => validateBeneficiaryLedgerReversals([
       earning(),
       reversal({ beneficiaryId: "person-2" }),
-    ])).toThrow("match original beneficiary");
+    ])).toThrow("match original allocation, mechanism, beneficiary, and currency scale");
     expect(() => validateBeneficiaryLedgerReversals([
       earning(),
       reversal({ currency: "USD" }),
-    ])).toThrow("match original beneficiary");
+    ])).toThrow("match original allocation, mechanism, beneficiary, and currency scale");
   });
 
   test("rejects duplicate ids, idempotency keys, and non-canonical amounts", () => {
