@@ -38,10 +38,22 @@ const publicMerchantQuery = publicMerchantStart >= 0
 const publicProductQuery = publicProductStart >= 0
   ? commerceApi.slice(publicProductStart, publicProductEnd > publicProductStart ? publicProductEnd : undefined)
   : "";
-if (!publicMerchantQuery || /SELECT\s+users\.id\s*,/i.test(publicMerchantQuery)) {
+const merchantInternalIdProjection = /SELECT\s+users\.id\s*,/i;
+const productInternalOwnerProjection = /SELECT\s+id\s*,\s*owner_id/i;
+
+// Regression checks: prove the guards match unsafe SQL and ignore safe projections.
+if (!merchantInternalIdProjection.test("SELECT users.id, users.full_name") ||
+    merchantInternalIdProjection.test("SELECT users.full_name, users.email")) {
+  failures.push("Merchant internal-ID guard regex does not distinguish unsafe and safe SQL projections");
+}
+if (!productInternalOwnerProjection.test("SELECT id, owner_id, title") ||
+    productInternalOwnerProjection.test("SELECT title, price_minor, stock")) {
+  failures.push("Product internal-owner-ID guard regex does not distinguish unsafe and safe SQL projections");
+}
+if (!publicMerchantQuery || merchantInternalIdProjection.test(publicMerchantQuery)) {
   failures.push("Public merchant listing must not expose internal user IDs");
 }
-if (!publicProductQuery || /SELECT\s+id\s*,\s*owner_id/i.test(publicProductQuery)) {
+if (!publicProductQuery || productInternalOwnerProjection.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
 const loginStartForTiming = commerceApi.indexOf("export const loginAccount");
