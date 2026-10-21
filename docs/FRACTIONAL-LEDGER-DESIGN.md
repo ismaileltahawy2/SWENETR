@@ -147,3 +147,32 @@ Implementation consequences for the future cumulative-reversal writer:
 - This clarification is design research only. No writer, migration, production change, or payout is authorized by this note.
 
 This tightens the previously listed test requirement: explicitly test a stale/zero-row guard update followed by an attempted reversal insert and prove the trigger rejects the insert and the entire batch leaves both guard and ledger unchanged.
+
+
+## Guard/token protocol ordering review — 2026-10-21
+
+A disposable in-memory SQLite prototype was used to exercise the proposed transaction ordering before any migration or production writer is introduced. The prototype is design evidence only; it is not committed application code and is not a Cloudflare D1 concurrency proof.
+
+### Ordering that survived the prototype
+
+1. Read the canonical guard state and complete ledger slice; validate every decimal string and calculate `old cumulative + proposed amount` with `BigInt`. Confirm the result is at or below the original earning and matches the observed guard version.
+2. In one D1 batch, insert a unique pending operation-intent row bound to the earning, idempotency key, amount, proposed cumulative value, and expected version. A database trigger rejects an intent whose expected guard version is already stale or whose proposed cumulative value exceeds the original earning.
+3. Conditionally advance the guard using the observed version and empty pending-token field, setting the exact intent token and incrementing the version. Never infer success from the batch promise alone; inspect the update's change count.
+4. Insert the immutable reversal only if a trigger can find that exact pending intent and active guard token, with matching earning, beneficiary, allocation, mechanism, currency/scale, amount, and idempotency key.
+5. Mark the intent committed only after the reversal row exists, then clear the pending token in the same batch. Any SQL/trigger failure must roll back intent, guard, and reversal together.
+6. If a conditional guard update affects zero rows, a later insert must still fail at the database trigger; D1 does not promise to abort a batch merely because an UPDATE changed zero rows.
+
+### Prototype outcomes
+
+- [x] A reversal of 60 against earning 100 committed; a subsequent 41 was rejected and left the guard at 60 with exactly one reversal row.
+- [x] Reversals of 60 and then 40 committed serially; the final guard reached exactly 100 with two reversal rows.
+- [x] A direct reversal insert without a matching active token was rejected.
+- [x] A stale-version attempt was rejected without changing the guard or ledger.
+- [x] The transaction ordering is compatible with rollback-on-trigger-failure in the SQLite prototype.
+- [!] This prototype did not test true concurrent Worker requests, Cloudflare D1's returned metadata, historical guard reconciliation, or every retry/error path. Those remain mandatory acceptance tests.
+
+### Important limitation and implementation gate
+
+The database can validate canonical strings, identity, version/token linkage, and the upper bound. It cannot safely calculate arbitrary-precision decimal-string addition using ordinary SQLite `SUM`/`CAST`. The trusted writer must therefore use `BigInt` to prove that the proposed cumulative string equals the exact prior cumulative value plus the proposed amount, and must fail closed if the ledger slice and guard disagree. A guard must never be initialized from an incomplete or inconsistent history.
+
+Do not consider this protocol implemented or safe for settlement until the real Worker/D1 test harness proves concurrent overrun prevention, exact-cap completion, same-key same-payload idempotency, same-key different-payload conflict, stale/zero-row CAS failure, direct bypass rejection, identity mismatch rejection, forced insert/trigger rollback, huge amounts, and full historical reconciliation. Keep PR #15 draft/open; no merge, deployment, or payout is authorized.
