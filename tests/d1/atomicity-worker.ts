@@ -512,6 +512,19 @@ export default {
       assert(duplicateRetry.alreadyProcessed && duplicateRetry.reversalEntryId === "d1-reversal-exact-entry-40",
         "same-key retry must return the existing immutable reversal row");
 
+      let ruleVersionMismatchRejected = false;
+      try {
+        await reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-exact-earning", amountUnits: "40",
+          idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "ignored-rule-version-retry-id",
+          ruleVersion: "different-rule-version",
+        });
+      } catch {
+        ruleVersionMismatchRejected = true;
+      }
+      assert(ruleVersionMismatchRejected,
+        "same-key retry with a different rule version must be rejected rather than silently accepted");
+
       // Concurrent overrun: both requests start from the same guard version.
       await createProduct(db, "d1-reversal-race-product", "d1-reversal-merchant");
       await createOrder(db, "d1-reversal-race-order", "d1-reversal-race-product", "d1-reversal-merchant");
