@@ -20,7 +20,6 @@ const migrationsBefore0020 = [
   "0014_referral_entitlement_decisions.sql",
   "0015_sequential_referral_decision_revisions.sql",
   "0016_referral_decision_audit_metadata.sql",
-  "0017_canonical_ledger_currency.sql",
   "0017_partial_beneficiary_reversals.sql",
   "0018_reversal_allocation_mechanism_match.sql",
   "0019_beneficiary_reversal_guard.sql",
