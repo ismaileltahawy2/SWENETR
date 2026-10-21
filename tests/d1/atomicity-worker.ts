@@ -22,9 +22,9 @@ async function createProduct(db: D1Database, id: string, ownerId: string, identi
   await run(db, "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'Test',10000,'EGP',2,'active',?)",
     [id, ownerId, id, identityId]);
 }
-async function createOrder(db: D1Database, id: string, productId: string, merchantId: string, identityId: string | null = null) {
-  await run(db, "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,1,10000,10000,'EGP','accepted',?)",
-    [id, productId, merchantId, "Test Buyer", "01000000000", "Isolated D1 test", identityId]);
+async function createOrder(db: D1Database, id: string, productId: string, merchantId: string, identityId: string | null = null, referralCode: string | null = null) {
+  await run(db, "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id,referral_code) VALUES (?,?,?,?,?,?,1,10000,10000,'EGP','accepted',?,?)",
+    [id, productId, merchantId, "Test Buyer", "01000000000", "Isolated D1 test", identityId, referralCode]);
 }
 async function createAllocation(db: D1Database, id: string, orderId: string) {
   await run(db, "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,'EGP',10000,100,50,40,10,NULL,'pending')",
@@ -122,8 +122,7 @@ export default {
       // A supplied but unverified referral code is an unresolved claim, not budget surplus.
       await createMerchant(db, "d1-referral-review-seller");
       await createProduct(db, "d1-referral-review-product", "d1-referral-review-seller");
-      await createOrder(db, "d1-referral-review-order", "d1-referral-review-product", "d1-referral-review-seller");
-      await run(db, "UPDATE orders SET referral_code=? WHERE id=?", ["UNVERIFIED-CLAIM", "d1-referral-review-order"]);
+      await createOrder(db, "d1-referral-review-order", "d1-referral-review-product", "d1-referral-review-seller", null, "UNVERIFIED-CLAIM");
       const referralReviewFulfillment = await fulfillAcceptedOrder(db, "d1-referral-review-seller", "d1-referral-review-order");
       assert(referralReviewFulfillment.ok, "order with unresolved referral claim should fulfill while keeping the share held");
       const referralReviewReserve = await first<{amount:number}>(db,
