@@ -538,3 +538,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Added regression cases for mismatched allocation and mechanism.
 - [ ] CI for these latest validator/test commits has not yet been observed; do not mark this change tested until a run for the exact branch head completes.
 - [ ] This is slice-level validation only. No D1 reversal writer, concurrency-safe cumulative cap, or payout path has been implemented or authorized.
+
+
+## Reversal validator test assertion correction — 2026-10-21 04:07 UTC
+
+- [x] During review, found two test assertions still expected the validator's previous mismatch message after the allocation/mechanism checks expanded it.
+- [x] Updated those assertions to match the current shared validation error text.
+- [ ] CI run 39542253555 was in progress on the preceding commit when inspected; it does not include this follow-up assertion fix. Confirm a CI run for the resulting branch head before calling tests green.
+- [ ] No D1 reversal writer or concurrency-safe cumulative cap has been added. No merge, deployment, production migration, or payout.
