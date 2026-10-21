@@ -12,6 +12,11 @@ Record the implemented, fail-closed referral-decision audit path and distinguish
 - Signup attribution and an order's referral-code owner remain attribution facts, not independent proof of sale-level generation-tree or merchant-reroute entitlement.
 - Beneficiary ledger entries are immutable and idempotent; adjustments remain disabled; full reversals are allowed only once.
 
+## Latest hardening change (awaiting CI verification)
+- `decideReferralEntitlementDisposition` now rejects unrecognized runtime eligibility states with `RangeError`. This prevents an unexpected value from falling through to the default “both ineligible” path and incorrectly moving the referral bucket to budget surplus.
+- Added regression cases for unknown states in either mechanism.
+- Commit `d14691df95ef11ed9c823cfec5754bfbf6d03843` includes the guard and tests on the branch. No CI run or combined status is available for this commit yet; do not treat the new cases as passing until CI confirms them.
+
 ## Regression coverage present
 1. Successful fulfillment creates exactly two unresolved decision rows for the two mechanisms.
 2. Both rows have zero amount, no beneficiary, no evidence reference, required audit metadata, and distinct mechanisms.
