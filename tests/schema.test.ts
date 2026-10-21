@@ -21,6 +21,7 @@ const migrationPaths = [
   "../migrations/0014_referral_entitlement_decisions.sql",
   "../migrations/0015_sequential_referral_decision_revisions.sql",
   "../migrations/0016_referral_decision_audit_metadata.sql",
+  "../migrations/0017_partial_beneficiary_reversals.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -575,11 +576,10 @@ test("beneficiary ledger entries are immutable and reversals must match the orig
   const insertEntry = db.query("INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
   insertEntry.run("beneficiary-ledger-earning", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "earning", "100000000", "EGP", 2, "generation-tree-v1", "earning:beneficiary-ledger-order:owner", null);
 
-  // A valid compensating reversal references the original earning and preserves beneficiary/scale.
-  insertEntry.run("beneficiary-ledger-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:beneficiary-ledger-order:owner", "beneficiary-ledger-earning");
-  // A full reversal must match the original amount exactly and can happen only once.
-  expect(() => insertEntry.run("beneficiary-ledger-partial-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "50000000", "EGP", 2, "generation-tree-v1", "reversal:partial", "beneficiary-ledger-earning")).toThrow();
-  expect(() => insertEntry.run("beneficiary-ledger-second-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:second", "beneficiary-ledger-earning")).toThrow();
+  // Partial reversals are append-only, preserve beneficiary/scale, and each row cannot exceed the original.
+  insertEntry.run("beneficiary-ledger-reversal-part-1", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "40000000", "EGP", 2, "generation-tree-v1", "reversal:part-1", "beneficiary-ledger-earning");
+  insertEntry.run("beneficiary-ledger-reversal-part-2", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "60000000", "EGP", 2, "generation-tree-v1", "reversal:part-2", "beneficiary-ledger-earning");
+  expect(() => insertEntry.run("beneficiary-ledger-reversal-above-original", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000001", "EGP", 2, "generation-tree-v1", "reversal:above-original", "beneficiary-ledger-earning")).toThrow();
   // Adjustments remain blocked until the project defines and audits their authorization/linkage rules.
   expect(() => insertEntry.run("beneficiary-ledger-unapproved-adjustment", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "adjustment", "10000000", "EGP", 2, "generation-tree-v1", "adjustment:unapproved", "beneficiary-ledger-earning")).toThrow();
   expect(() => db.query("UPDATE beneficiary_ledger_entries SET amount_units='200000000' WHERE id='beneficiary-ledger-earning'").run()).toThrow();
@@ -587,7 +587,7 @@ test("beneficiary ledger entries are immutable and reversals must match the orig
   expect(() => insertEntry.run("beneficiary-ledger-wrong-owner-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-other", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:wrong-owner", "beneficiary-ledger-earning")).toThrow();
   expect(() => insertEntry.run("beneficiary-ledger-reversal-of-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:reversal", "beneficiary-ledger-reversal")).toThrow();
   expect(() => insertEntry.run("beneficiary-ledger-duplicate-key", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "earning", "100000000", "EGP", 2, "generation-tree-v1", "earning:beneficiary-ledger-order:owner", null)).toThrow();
-  expect(db.query("SELECT COUNT(*) AS count FROM beneficiary_ledger_entries").get()).toEqual({ count: 2 });
+  expect(db.query("SELECT COUNT(*) AS count FROM beneficiary_ledger_entries").get()).toEqual({ count: 3 });
 });
 
 test("signup referral attribution is role-independent metadata and creates no earning", () => {
