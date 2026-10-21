@@ -530,3 +530,27 @@ test("beneficiary ledger entries are immutable and reversals must match the orig
   expect(() => insertEntry.run("beneficiary-ledger-duplicate-key", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "earning", "100000000", "EGP", 2, "generation-tree-v1", "earning:beneficiary-ledger-order:owner", null)).toThrow();
   expect(db.query("SELECT COUNT(*) AS count FROM beneficiary_ledger_entries").get()).toEqual({ count: 2 });
 });
+
+test("signup referral attribution is role-independent metadata and creates no earning", () => {
+  const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role,referral_code) VALUES (?,?,?,?,?,?,?)");
+  insertUser.run("signup-ref-owner-customer", "Customer Referrer", "signup-customer@test.invalid", "hash", "salt", "customer", "SWN-ROLE-CUSTOMER");
+  insertUser.run("signup-ref-owner-merchant", "Merchant Referrer", "signup-merchant@test.invalid", "hash", "salt", "merchant", "SWN-ROLE-MERCHANT");
+  insertUser.run("signup-ref-owner-supplier", "Supplier Referrer", "signup-supplier@test.invalid", "hash", "salt", "supplier", "SWN-ROLE-SUPPLIER");
+  insertUser.run("signup-referred-customer", "Referred Customer", "referred-customer@test.invalid", "hash", "salt", "customer", "SWN-REFERRED-CUSTOMER");
+  insertUser.run("signup-referred-merchant", "Referred Merchant", "referred-merchant@test.invalid", "hash", "salt", "merchant", "SWN-REFERRED-MERCHANT");
+  insertUser.run("signup-referred-supplier", "Referred Supplier", "referred-supplier@test.invalid", "hash", "salt", "supplier", "SWN-REFERRED-SUPPLIER");
+
+  const insertAttribution = db.query("INSERT INTO signup_referral_attributions (referred_user_id,referral_owner_user_id,referral_code_snapshot,referral_owner_role_snapshot) VALUES (?,?,?,?)");
+  insertAttribution.run("signup-referred-customer", "signup-ref-owner-merchant", "SWN-ROLE-MERCHANT", "merchant");
+  insertAttribution.run("signup-referred-merchant", "signup-ref-owner-supplier", "SWN-ROLE-SUPPLIER", "supplier");
+  insertAttribution.run("signup-referred-supplier", "signup-ref-owner-customer", "SWN-ROLE-CUSTOMER", "customer");
+
+  expect(db.query("SELECT id,role FROM users WHERE id LIKE 'signup-referred-%' ORDER BY id").all()).toEqual([
+    { id: "signup-referred-customer", role: "customer" },
+    { id: "signup-referred-merchant", role: "merchant" },
+    { id: "signup-referred-supplier", role: "supplier" },
+  ]);
+  expect(db.query("SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE beneficiary_id IN ('signup-ref-owner-customer','signup-ref-owner-merchant','signup-ref-owner-supplier')").get()).toEqual({ count: 0 });
+  expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations").get()).toEqual({ count: 0 });
+  expect(db.query("SELECT COUNT(*) AS count FROM signup_referral_attributions").get()).toEqual({ count: 3 });
+});
