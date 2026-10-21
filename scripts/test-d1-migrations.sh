@@ -84,6 +84,17 @@ for invariant in trg_referral_entitlement_revision_sequential trg_referral_entit
   }
 done
 
+# Reapplying migrations 0015–0016 must be safe and preserve both audit guards.
+echo "Reapplying migrations 0015 and 0016 to verify referral audit-guard idempotency"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0015_sequential_referral_decision_revisions.sql"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0016_referral_decision_audit_metadata.sql"
+referral_audit_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'REFERRAL_AUDIT_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_referral_entitlement_revision_sequential','trg_referral_entitlement_audit_metadata_nonempty')) = 2;")"
+printf '%s\\n' "$referral_audit_guard_count"
+grep -Fq 'REFERRAL_AUDIT_GUARDS_OK' <<<"$referral_audit_guard_count" || {
+  echo "Referral decision audit guards were not preserved after reapplying migrations 0015–0016." >&2
+  exit 1
+}
+
 # Migration 0011 must persist resolved referral ownership and make attribution immutable.
 order_referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'orders.referral_user_id' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('orders') WHERE name='referral_user_id') UNION ALL SELECT 'idx_orders_referral_user_created' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_orders_referral_user_created') UNION ALL SELECT 'trg_orders_referral_attribution_immutable' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_referral_attribution_immutable');")"
 printf '%s\\n' "$order_referral_schema"
