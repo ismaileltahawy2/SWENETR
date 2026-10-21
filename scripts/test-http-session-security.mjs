@@ -176,6 +176,14 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
       label: "LEDGER-REVERSAL-MECHANISM-MISMATCH",
       sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-bad-mechanism','ledger-test-allocation-b','http-customer-a','merchant_reroute','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-bad-mechanism-key','ledger-test-earning-b')",
     },
+    {
+      label: "LEDGER-REVERSAL-PARTIAL-AMOUNT",
+      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-partial-reversal','ledger-test-allocation-a','http-customer-a','merchant_reroute','reversal','50000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-partial-reversal-key','ledger-test-earning-c')",
+    },
+    {
+      label: "LEDGER-REVERSAL-DUPLICATE",
+      sql: "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('ledger-test-duplicate-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-duplicate-reversal-key','ledger-test-earning-a')",
+    },
   ];
   for (const testCase of expectedLedgerRejections) {
     let rejected = false;
