@@ -817,5 +817,27 @@ describe("pure beneficiary ledger reversal validation", () => {
         reversesEntryId: null,
       }),
     ])).toThrow("adjustment entries require an approved policy");
+
+    for (const [id, amountUnits] of [
+      ["validation-zero-amount", "0"],
+      ["validation-negative-amount", "-1"],
+      ["validation-decimal-amount", "1.0"],
+      ["validation-spaced-amount", " 1"],
+    ]) {
+      expect(() => validateBeneficiaryLedgerReversals([
+        makeEntry({ id, entryKind: "earning", amountUnits, reversesEntryId: null }),
+      ])).toThrow("canonical positive decimal integer string");
+    }
+
+    const duplicateId = makeEntry({
+      id: "validation-duplicate-id",
+      entryKind: "earning",
+      amountUnits: "100",
+      reversesEntryId: null,
+    });
+    expect(() => validateBeneficiaryLedgerReversals([
+      duplicateId,
+      { ...duplicateId, idempotencyKey: "validation-duplicate-id-other-key" },
+    ])).toThrow("duplicate ledger entry id");
   });
 });
