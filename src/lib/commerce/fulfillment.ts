@@ -6,6 +6,7 @@ type FulfillmentOrder = {
   total_minor: number;
   currency: string;
   referral_code: string | null;
+  referral_user_id: string | null;
   status: string;
   canonical_product_id: string | null;
 };
@@ -24,7 +25,7 @@ export async function fulfillAcceptedOrder(
   orderId: string,
 ): Promise<FulfillmentResult> {
   const order = await db.prepare(
-    "SELECT id,total_minor,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?",
+    "SELECT id,total_minor,currency,referral_code,referral_user_id,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?",
   ).bind(orderId, merchantId).first<FulfillmentOrder>();
   if (!order || order.status !== "accepted") {
     return { ok: false, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
@@ -47,17 +48,17 @@ export async function fulfillAcceptedOrder(
   // Allocation first: duplicate/idempotency conflicts raise a SQL error before fulfillment.
   // Database triggers independently enforce allocation presence and current reward eligibility.
   const statements = [
-    db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')")
-      .bind(allocationId, order.id, "commission:" + order.id, order.currency, order.total_minor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, orderId, merchantId),
+    db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')")
+      .bind(allocationId, order.id, "commission:" + order.id, order.currency, order.total_minor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, order.referral_user_id, orderId, merchantId),
     db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")
       .bind(orderId, merchantId),
   ];
 
-  // No referral code means there is no claimant under the current attribution policy, so the
-  // share flows directly to budget surplus. A supplied but unverified code may represent an
-  // unresolved claim, so keep that amount held until the claim is decided.
+  // A database-resolved referral owner is attribution evidence, not commission eligibility.
+  // Keep the referral bucket held until the generation-tree/reroute rules prove who is owed.
+  // With no resolved claimant, the share is unclaimed under current policy and flows to surplus.
   if (allocation.referralShareMinor > 0) {
-    if (order.referral_code?.trim()) {
+    if (order.referral_user_id) {
       statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, allocationId));
     } else {
