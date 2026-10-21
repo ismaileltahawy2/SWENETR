@@ -48,3 +48,10 @@ BEFORE DELETE ON beneficiary_ledger_periods
 BEGIN
   SELECT RAISE(ABORT, 'ledger period records cannot be deleted; use a corrective period');
 END;
+
+CREATE TRIGGER IF NOT EXISTS trg_beneficiary_ledger_periods_closed_immutable
+BEFORE UPDATE ON beneficiary_ledger_periods
+WHEN OLD.status = 'closed'
+BEGIN
+  SELECT RAISE(ABORT, 'closed ledger periods are immutable; create a corrective period');
+END;
