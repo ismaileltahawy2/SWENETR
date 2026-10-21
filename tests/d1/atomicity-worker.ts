@@ -484,6 +484,26 @@ export default {
         rollbackRows?.reversals === 0 && rollbackRows.operations === 0,
         "late D1 batch failure must roll back guard advancement, reversal row, and operation row");
 
+      // Even with a valid pending operation, a guard may never be retargeted to
+      // another earning while its version advances.
+      await run(db, "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
+        ["d1-reversal-identity-op", "d1-reversal-rollback-earning", "reversal:identity:guard", "25", "25", 0,
+          "d1-reversal-merchant", "d1-reversal-rollback-allocation", "merchant_reroute", "EGP", 2,
+          "100000000", "internal-units-per-minor-v1"]);
+      let guardRetargetRejected = false;
+      try {
+        await run(db, "UPDATE beneficiary_reversal_guards SET original_entry_id=?,reversed_units='25',version=version+1,pending_operation_id=? WHERE original_entry_id=?",
+          ["d1-reversal-exact-earning", "d1-reversal-identity-op", "d1-reversal-rollback-earning"]);
+      } catch {
+        guardRetargetRejected = true;
+      }
+      const identityGuard = await first<{original_entry_id:string;reversed_units:string;version:number;pending_operation_id:string|null}>(
+        db, "SELECT original_entry_id,reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+        ["d1-reversal-rollback-earning"]);
+      assert(guardRetargetRejected && identityGuard?.original_entry_id === "d1-reversal-rollback-earning" &&
+        identityGuard.reversed_units === "0" && identityGuard.version === 0 && identityGuard.pending_operation_id === null,
+        "guard original earning identity must remain immutable during version advancement");
+
       const duplicateRetry = await reverseBeneficiaryEarning(db, {
         originalEntryId: "d1-reversal-exact-earning", amountUnits: "40",
         idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "different-retry-id-is-ignored",
