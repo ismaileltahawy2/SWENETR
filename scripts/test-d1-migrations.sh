@@ -177,6 +177,36 @@ grep -Fq 'REVERSAL_IDENTITY_GUARD_OK' <<<"$reversal_identity_guard" || {
   exit 1
 }
 
+# Migration 0019 must install the cumulative-reversal guard/operation schema and
+# all fail-closed triggers. Presence checks do not prove a trusted writer exists.
+echo "Checking migration 0019 cumulative reversal guard schema"
+reversal_guard_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'beneficiary_reversal_guards' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='beneficiary_reversal_guards') UNION ALL SELECT 'beneficiary_reversal_operations' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='beneficiary_reversal_operations') UNION ALL SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_reversal_guard_initialize_clean','trg_beneficiary_reversal_guard_state_integrity','trg_beneficiary_reversal_operation_validate','trg_beneficiary_reversal_guard_advance','trg_beneficiary_ledger_reversal_requires_guard','trg_beneficiary_reversal_operation_commit','trg_beneficiary_reversal_operation_immutable','trg_beneficiary_reversal_operation_no_delete') ORDER BY name;")"
+printf '%s\\n' "$reversal_guard_schema"
+for invariant in \
+  beneficiary_reversal_guards \
+  beneficiary_reversal_operations \
+  trg_beneficiary_reversal_guard_initialize_clean \
+  trg_beneficiary_reversal_guard_state_integrity \
+  trg_beneficiary_reversal_operation_validate \
+  trg_beneficiary_reversal_guard_advance \
+  trg_beneficiary_ledger_reversal_requires_guard \
+  trg_beneficiary_reversal_operation_commit \
+  trg_beneficiary_reversal_operation_immutable \
+  trg_beneficiary_reversal_operation_no_delete; do
+  grep -Fq "$invariant" <<<"$reversal_guard_schema" || {
+    echo "Cumulative reversal guard invariant missing after migration 0019: $invariant" >&2
+    exit 1
+  }
+done
+echo "Reapplying migration 0019 to verify cumulative reversal guard idempotency"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0019_beneficiary_reversal_guard.sql"
+reversal_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'REVERSAL_GUARD_SCHEMA_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_reversal_guard_initialize_clean','trg_beneficiary_reversal_guard_state_integrity','trg_beneficiary_reversal_operation_validate','trg_beneficiary_reversal_guard_advance','trg_beneficiary_ledger_reversal_requires_guard','trg_beneficiary_reversal_operation_commit','trg_beneficiary_reversal_operation_immutable','trg_beneficiary_reversal_operation_no_delete')) = 8;")"
+printf '%s\\n' "$reversal_guard_count"
+grep -Fq "REVERSAL_GUARD_SCHEMA_OK" <<<"$reversal_guard_count" || {
+  echo "Cumulative reversal guard triggers were not preserved after reapplying migration 0019." >&2
+  exit 1
+}
+
 # Start a disposable Worker against the same local-only D1 store.
 WRANGLER_SEND_METRICS=false bunx wrangler dev --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --ip 127.0.0.1 --port 8799 --log-level error >"$LOG" 2>&1 &
 worker_pid=$!
