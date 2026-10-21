@@ -1,10 +1,10 @@
 # Referral checkout integration acceptance cases — 2026-10-21
 
-Status: test specification created; these cases are not claimed as executed.
+Status: test specification with partial execution evidence. On GitHub Actions run [39526368884 (run 723)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526368884), the built `placeOrder` server-function transport passed valid, invalid, and absent referral-code scenarios against disposable local D1, including persisted owner/code and unchanged stock/order/event state for invalid codes. The same run passed the scripted cancellation, fulfillment, and terminal-race checks. Remaining cases below are not claimed as complete unless explicitly noted in the integration gap register.
 
 ## Scope
 
-The current `placeOrder` server function normalizes an optional referral code, resolves the owner from `users.referral_code`, and conditionally inserts the order after stock decrement. Existing isolated D1 tests cover concurrency/fulfillment/cancellation paths, but this file defines the missing tests against the real checkout handler or an extracted service shared by that handler.
+The current `placeOrder` server function normalizes an optional referral code, resolves the owner from `users.referral_code`, and conditionally inserts the order after stock decrement. The built Worker real-HTTP script now exercises the actual `placeOrder` server-function transport against disposable D1 for valid, invalid, and absent referral codes. This file remains the complete acceptance specification; cases beyond those scenarios are still pending unless separately marked verified.
 
 ## Required cases
 
@@ -36,3 +36,12 @@ For each eligible fulfilled order:
 ## Implementation boundary
 
 Prefer extracting the order-creation/database work into a small shared service used by `placeOrder` and disposable-D1 integration tests, rather than copying SQL into a test-only imitation. Keep the HTTP handler responsible for request validation, rate limiting, and user-facing messages. Re-run the complete CI workflow on the branch head after implementation.
+
+
+## Execution record — run 723
+
+- **Passed:** valid referral code with whitespace/mixed case resolves to the canonical database code and owner ID and persists both on the order.
+- **Passed:** unknown non-empty code rejects without changing stock or creating an order/event/attribution.
+- **Passed:** absent/empty code creates an order without referral attribution.
+- **Passed:** isolated cancellation and fulfillment controls and a cancellation-versus-fulfillment race over the real HTTP boundary.
+- **Still open:** forced insert-failure rollback; role matrix for referral owners; explicit self-referral policy; immutable generation-tree/reroute eligibility evidence; referral-bucket split and ledger conservation; dedicated reversal and duplicate-retry coverage.
