@@ -265,6 +265,12 @@ BEGIN
   END;
 END;
 
+CREATE TRIGGER IF NOT EXISTS trg_beneficiary_reversal_guard_no_delete
+BEFORE DELETE ON beneficiary_reversal_guards
+BEGIN
+  SELECT RAISE(ABORT, 'reversal guard rows are immutable; reconcile through an approved maintenance procedure');
+END;
+
 CREATE TRIGGER IF NOT EXISTS trg_beneficiary_reversal_operation_no_delete
 BEFORE DELETE ON beneficiary_reversal_operations
 BEGIN
