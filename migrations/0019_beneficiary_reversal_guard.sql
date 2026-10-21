@@ -138,11 +138,35 @@ BEGIN
         AND e.entry_kind = 'earning'
         AND g.version = NEW.expected_version
         AND g.pending_operation_id IS NULL
+        AND NEW.proposed_reversed_units = (
+          WITH RECURSIVE decimal_add(i, carry, digits) AS (
+            SELECT 1, 0, ''
+            UNION ALL
+            SELECT
+              i + 1,
+              CASE WHEN
+                COALESCE(CAST(substr(g.reversed_units, length(g.reversed_units) - i + 1, 1) AS INTEGER), 0)
+                + COALESCE(CAST(substr(NEW.amount_units, length(NEW.amount_units) - i + 1, 1) AS INTEGER), 0)
+                + carry >= 10
+              THEN 1 ELSE 0 END,
+              CAST((
+                COALESCE(CAST(substr(g.reversed_units, length(g.reversed_units) - i + 1, 1) AS INTEGER), 0)
+                + COALESCE(CAST(substr(NEW.amount_units, length(NEW.amount_units) - i + 1, 1) AS INTEGER), 0)
+                + carry
+              ) % 10 AS TEXT) || digits
+            FROM decimal_add
+            WHERE i <= max(length(g.reversed_units), length(NEW.amount_units))
+          )
+          SELECT CASE WHEN carry = 1 THEN '1' || digits ELSE digits END
+          FROM decimal_add
+          ORDER BY i DESC
+          LIMIT 1
+        )
         AND (
-          length(NEW.proposed_reversed_units) > length(g.reversed_units)
+          length(NEW.proposed_reversed_units) < length(e.amount_units)
           OR (
-            length(NEW.proposed_reversed_units) = length(g.reversed_units)
-            AND NEW.proposed_reversed_units > g.reversed_units COLLATE BINARY
+            length(NEW.proposed_reversed_units) = length(e.amount_units)
+            AND NEW.proposed_reversed_units <= e.amount_units COLLATE BINARY
           )
         )
         AND e.beneficiary_id = NEW.beneficiary_id
