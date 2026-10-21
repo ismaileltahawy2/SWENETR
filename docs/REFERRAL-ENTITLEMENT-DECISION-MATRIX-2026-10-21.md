@@ -30,8 +30,8 @@ Evidence for one mechanism must not automatically qualify the other.
 | Generation-tree evidence | Merchant-reroute evidence | Required disposition |
 |---|---|---|
 | Qualifies | Qualifies | Split the existing referral bucket equally between both mechanisms. Any indivisible minor unit follows the documented deterministic rounding rule; total must remain exactly equal to the referral bucket. |
-| Qualifies | Does not qualify | Do not automatically award the full referral bucket to the generation-tree mechanism. Hold the unresolved share until an approved single-mechanism allocation policy exists. |
-| Does not qualify | Qualifies | Do not automatically award the full referral bucket to merchant reroute. Hold the unresolved share until an approved single-mechanism allocation policy exists. |
+| Qualifies | Does not qualify conclusively | Award the full existing referral bucket to the generation-tree mechanism. |
+| Does not qualify conclusively | Qualifies | Award the full existing referral bucket to merchant reroute. |
 | Does not qualify | Does not qualify | If both non-entitlements are conclusively established under the approved rules, send the unearned referral bucket to budget surplus. If either result is uncertain, hold it for review. |
 | Evidence missing, conflicting, or stale | Any result | Treat the affected mechanism as unresolved; do not pay it or silently reassign its share. |
 
@@ -47,8 +47,9 @@ Evidence for one mechanism must not automatically qualify the other.
 ## Acceptance tests before integration can be called complete
 
 - Valid evidence for both mechanisms: split the one 40% bucket; prove all platform buckets still sum to exactly 1% commission.
-- Only generation-tree qualifies: unresolved share held; no payout or automatic reassignment.
-- Only merchant reroute qualifies: unresolved share held; no payout or automatic reassignment.
+- Only generation-tree qualifies and merchant reroute is conclusively ineligible: award the full existing referral bucket to generation-tree.
+- Only merchant reroute qualifies and generation-tree is conclusively ineligible: award the full existing referral bucket to merchant reroute.
+- Either mechanism unresolved: hold the entire referral bucket until the decision is resolved.
 - Neither qualifies conclusively: referral bucket sent to surplus exactly once.
 - Neither qualifies conclusively only after review; missing or contradictory evidence remains held.
 - Repeated evaluation and concurrent fulfillment: one allocation and one mechanism decision per idempotency key.
@@ -58,4 +59,4 @@ Evidence for one mechanism must not automatically qualify the other.
 
 ## Current implementation boundary
 
-The current code includes integer-minor-unit 1% calculation, 50/40/10 conservation, a dual-mechanism split arithmetic helper, and held referral reserves. It does not yet persist complete generation-tree and merchant-reroute qualification evidence or implement the full lifecycle above. This contract is a test/implementation checklist, not a statement that those gaps are closed.
+The current code includes integer-minor-unit 1% calculation, 50/40/10 conservation, a dual-mechanism split arithmetic helper, and a pure decision helper that awards the full bucket to the sole qualifying mechanism only when the other is conclusively ineligible; unresolved evidence holds the whole bucket. Unit tests cover the approved decision matrix and minor-unit conservation. The decision helper is not yet integrated with persisted generation-tree and merchant-reroute qualification evidence, the beneficiary ledger, or the full lifecycle above. This contract is a test/implementation checklist, not a statement that those gaps are closed.
