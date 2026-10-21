@@ -34,6 +34,16 @@ for migration in "$ROOT"/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$migration"
 done
 
+# Migration 0010 must be applied in the clean-upgrade path, not silently skipped.
+referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'users.referral_code' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('users') WHERE name='referral_code') UNION ALL SELECT 'signup_referral_attributions' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='table' AND name='signup_referral_attributions') UNION ALL SELECT 'idx_users_referral_code' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_users_referral_code');")"
+printf '%s\n' "$referral_schema"
+for invariant in users.referral_code signup_referral_attributions idx_users_referral_code; do
+  grep -Fq "$invariant" <<<"$referral_schema" || {
+    echo "Signup referral migration invariant missing: $invariant" >&2
+    exit 1
+  }
+done
+
 # Migration 0006 uses guarded CREATE TRIGGER IF NOT EXISTS statements; reapplying
 # it must be safe and must leave all three invariants installed exactly once.
 echo "Reapplying migration 0006 to verify trigger-install idempotency"
