@@ -44,6 +44,14 @@ for invariant in users.referral_code signup_referral_attributions idx_users_refe
   }
 done
 
+# Migration 0012 must install the full, one-time earning reversal guard.
+reversal_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'trg_beneficiary_ledger_reversal_full_once' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_reversal_full_once');")"
+printf '%s\\n' "$reversal_schema"
+grep -Fq "trg_beneficiary_ledger_reversal_full_once" <<<"$reversal_schema" || {
+  echo "Full earning reversal guard trigger is missing after migrations." >&2
+  exit 1
+}
+
 # Migration 0011 must persist resolved referral ownership and make attribution immutable.
 order_referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'orders.referral_user_id' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('orders') WHERE name='referral_user_id') UNION ALL SELECT 'idx_orders_referral_user_created' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_orders_referral_user_created') UNION ALL SELECT 'trg_orders_referral_attribution_immutable' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_referral_attribution_immutable');")"
 printf '%s\\n' "$order_referral_schema"
