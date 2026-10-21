@@ -25,7 +25,7 @@ grep -Fq "\"database_id\": \"$TEST_DATABASE_ID\"" "$CONFIG" || {
 }
 
 # Every command is explicitly local and uses disposable persistence.
-for migration in "$ROOT"/migrations/000*.sql; do
+for migration in "$ROOT"/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   if ! grep -Eq '^[[:space:]]*(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)[[:space:]]' "$migration"; then
     echo "Skipping comment-only migration: $(basename "$migration")"
     continue
