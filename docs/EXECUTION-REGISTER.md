@@ -445,6 +445,13 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - Commits: migration `f1bdd5605b1cca3d1c1bb1b5437663d210c6d7ac`, zero-value validation `0018318524cd626b89725a877aa9560cdad2e05b`.
 - Status: CODED; isolated D1 migration and schema-constraint tests plus CI verification are still required before calling this migration validated.
 
+### Exact monthly carry-forward calculator — coded, CI verification pending (2026-10-21)
+- Added `src/lib/commerce/beneficiary-period.ts`: pure BigInt-based calculation of opening + earnings - reversals using canonical decimal strings, with fail-closed rejection if reversals exceed available balance. It performs no database writes and cannot initiate payouts.
+- Added `tests/beneficiary-period.test.ts` for carry-forward, large values beyond Number.MAX_SAFE_INTEGER, independent calls, over-reversal rejection, malformed inputs and empty periods.
+- Important boundary: callers must group entries by beneficiary + currency + exponent + scale version and deduplicate by ledger idempotency key before calculation. This helper does not yet implement D1 monthly close or enforce deduplication itself.
+- Commits: calculator `6f0d1d0dac0b990a17723b29cded2d75e2d0794d`; tests `1bb7caf77397cc94e8a257b139a485ae01c9c1d1`.
+- Verification: CI is pending; not integrated into fulfillment, not deployed, and no payouts are authorized.
+
 ### Currency exponent test correction (2026-10-21)
 - CI run `39521809809` failed in the new currency-exponent test because two expected values were incorrectly calculated in the test (the helper's returned values were consistent with 100,000,000 internal units per minor unit).
 - Corrected the expectations for a zero-decimal currency and a three-decimal currency in commit `37a9f8ac2f117a37e1bf06c642c2d270253f5751`.
