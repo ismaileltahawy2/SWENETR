@@ -84,7 +84,8 @@ BEFORE UPDATE ON beneficiary_reversal_guards
 WHEN NEW.version = OLD.version
 BEGIN
   SELECT CASE
-    WHEN NEW.reversed_units <> OLD.reversed_units
+    WHEN NEW.original_entry_id IS NOT OLD.original_entry_id
+      OR NEW.reversed_units <> OLD.reversed_units
       OR OLD.pending_operation_id IS NULL
       OR NEW.pending_operation_id IS NOT NULL
       OR NOT EXISTS (
@@ -196,7 +197,8 @@ BEFORE UPDATE ON beneficiary_reversal_guards
 WHEN NEW.version <> OLD.version
 BEGIN
   SELECT CASE
-    WHEN NEW.version <> OLD.version + 1
+    WHEN NEW.original_entry_id IS NOT OLD.original_entry_id
+      OR NEW.version <> OLD.version + 1
       OR OLD.pending_operation_id IS NOT NULL
       OR NEW.pending_operation_id IS NULL
       OR NOT EXISTS (
