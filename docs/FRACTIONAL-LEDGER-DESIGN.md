@@ -14,9 +14,9 @@ The existing commission and reward implementation records integer minor currency
 
 - Currency amounts in the new precision-aware ledger are non-negative or signed **integer internal units**, never JavaScript floating-point amounts.
 - Approved target scale: 1 currency minor unit = 100,000,000 internal units. For currencies with 2 minor-unit decimal places, 1 major unit = 10,000,000,000 internal units. Currency metadata must explicitly define each currency's minor-unit exponent; never assume all currencies use 2 decimal places or that every currency has a minor unit.
-- Every ledger amount must be interpretable with an explicit currency and scale/rule version. Do not silently mix \`amount_minor\` and \`amount_units\`.
+- Every ledger amount must be interpretable with an explicit currency and scale/rule version. Do not silently mix `amount_minor` and `amount_units`.
 - Keep the original order gross/price snapshot and legacy minor-unit facts intact. Any conversion into the new scale must be explicit, deterministic, and lossless for old whole-piastre values.
-- Use \`BigInt\` for intermediate products and division, and range-check before persisting to D1 integer columns.
+- Use `BigInt` for intermediate products and division, and range-check before persisting to D1 integer columns.
 
 ## 3. Commission and dual attribution
 
@@ -45,14 +45,14 @@ The 1 EGP threshold is only a proposed product rule; payment-provider limits, fe
 - A beneficiary's small but valid earned balance remains that beneficiary's liability/entitlement and is not budget surplus.
 - A balance with unresolved entitlement remains held for review.
 - Only an amount confirmed not to be owed to any party may enter the budget-surplus ledger, with source, reason, currency, scale/rule version, event reference and audit trail.
-- The current legacy reason \`fractional_minor_unit_remainder\` may remain valid for historical allocations. Do not rewrite historical surplus entries. New precision-aware transactions should not use this reason merely because an amount is smaller than one piastre if the new scale can represent it.
+- The current legacy reason `fractional_minor_unit_remainder` may remain valid for historical allocations. Do not rewrite historical surplus entries. New precision-aware transactions should not use this reason merely because an amount is smaller than one piastre if the new scale can represent it.
 
 ## 6. Migration and compatibility requirements
 
 Before coding a production schema migration:
 
-- Add new tables/columns through an additive migration; do not alter the meaning of existing \`*_minor\` columns or historical rows.
-- Define a precision-aware ledger with beneficiary ID, mechanism, order/allocation reference, integer \`amount_units\`, currency, units-per-major/scale version, status, idempotency key, timestamps and reversal/compensation linkage.
+- Add new tables/columns through an additive migration; do not alter the meaning of existing `*_minor` columns or historical rows.
+- Define a precision-aware ledger with beneficiary ID, mechanism, order/allocation reference, integer `amount_units`, currency, units-per-major/scale version, status, idempotency key, timestamps and reversal/compensation linkage.
 - Add uniqueness constraints for transaction/mechanism/beneficiary/rule combinations and append-only accounting facts. Lifecycle changes should use audited events or explicit compensating entries.
 - Decide how the new ledger links to existing commission allocations, reserves, Association rewards and budget-surplus entries; all links must preserve exact reconciliation.
 - Version commission, attribution, precision and payout policies independently where needed.
@@ -70,10 +70,10 @@ Before coding a production schema migration:
 7. Below-threshold valid balances carry forward and never enter surplus merely for being small.
 8. Unknown entitlement stays held; only confirmed unowed amounts flow to surplus.
 9. Refunds, cancellations and chargebacks produce exact, idempotent compensating entries.
-10. Legacy \`amount_minor\` records retain their historical scale and interpretation.
+10. Legacy `amount_minor` records retain their historical scale and interpretation.
 11. Large-value arithmetic stays within checked integer bounds; no float arithmetic is used.
 12. No payout occurs until the separate identity, policy, reconciliation and authorization gates pass.
 
 ## 8. Implementation gate
 
-The owner approved the target precision principle on 2026-10-21. Before wiring it into fulfillment or changing database schema, validate SQLite/D1 integer limits, JavaScript/TypeScript BigInt boundaries, the D1 binding's supported value types, and all conversions to/from stored values. Never convert a large BigInt to Number before checking exact representability. If a precision amount cannot be safely stored as a SQLite signed 64-bit INTEGER through the actual D1 interface, evaluate canonical decimal-string TEXT storage with strict digit/range validation rather than silently rounding. First implement additive schema and pure integer helpers with boundary tests, then integrate the two attribution ledgers in a separately reviewed change. Preserve legacy minor-unit records without reinterpretation, keep the PR draft/open, and do not deploy or pay.
+The owner approved the target precision principle on 2026-10-21. A documentation review of Cloudflare D1's Workers Binding API confirms that D1 supports signed 64-bit SQLite INTEGER values internally, but the binding does not currently support JavaScript BigInt values; JavaScript Number integers are safe only through Number.MAX_SAFE_INTEGER (Cloudflare D1 Workers Binding API: https://developers.cloudflare.com/d1/worker-api/; SQLite 64-bit integer range: https://sqlite.org/c3ref/int64.html). Therefore, do not bind BigInt directly and never convert a large BigInt to Number before checking exact representability. With 10,000,000,000 internal units per major currency unit for currencies with two decimal places, the Number-safe range would cover only about 900,719 major currency units per single amount, so Number-backed INTEGER storage alone is not a sufficient global design. Evaluate canonical decimal-string TEXT storage with strict digit/range validation and app-side BigInt arithmetic, or a separately proven safe representation; do not rely on SQLite numeric coercion/aggregation for values outside exact integer bounds. Before schema changes, test the exact D1 binding and read-back behavior in isolated D1. First implement additive schema and pure integer helpers with boundary tests, then integrate the two attribution ledgers in a separately reviewed change. Preserve legacy minor-unit records without reinterpretation, keep the PR draft/open, and do not deploy or pay.
