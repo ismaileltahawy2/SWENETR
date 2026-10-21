@@ -89,7 +89,7 @@ describe("migration 0020 budget surplus preservation", () => {
 
     db.query(
       "INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
-    ).run("migrate-surplus-new-reason", "migrate-allocation", "association", 1, "EGP", "no_qualifying_referral_mechanism");
+    ).run("migrate-surplus-new-reason", "migrate-allocation", "referral", 1, "EGP", "no_qualifying_referral_mechanism");
 
     expect(
       db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get() as { count: number },
