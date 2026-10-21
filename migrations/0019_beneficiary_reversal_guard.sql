@@ -56,6 +56,72 @@ CREATE TABLE IF NOT EXISTS beneficiary_reversal_operations (
 CREATE INDEX IF NOT EXISTS idx_beneficiary_reversal_operations_original
   ON beneficiary_reversal_operations(original_entry_id, expected_version);
 
+-- A guard may be initialized automatically only for an earning with no existing
+-- reversal history. Historical reversal rows require explicit exact reconciliation.
+CREATE TRIGGER IF NOT EXISTS trg_beneficiary_reversal_guard_initialize_clean
+BEFORE INSERT ON beneficiary_reversal_guards
+BEGIN
+  SELECT CASE
+    WHEN NOT EXISTS (
+      SELECT 1 FROM beneficiary_ledger_entries e
+      WHERE e.id = NEW.original_entry_id AND e.entry_kind = 'earning'
+    )
+      OR EXISTS (
+        SELECT 1 FROM beneficiary_ledger_entries r
+        WHERE r.entry_kind = 'reversal' AND r.reverses_entry_id = NEW.original_entry_id
+      )
+      OR NEW.reversed_units <> '0'
+      OR NEW.version <> 0
+      OR NEW.pending_operation_id IS NOT NULL
+      THEN RAISE(ABORT, 'guard initialization requires an earning with no reversal history and a zero baseline')
+  END;
+END;
+
+-- Guard state may only advance for a matching operation, or clear a token after
+-- that exact operation commits. This also blocks same-version balance edits.
+CREATE TRIGGER IF NOT EXISTS trg_beneficiary_reversal_guard_state_integrity
+BEFORE UPDATE ON beneficiary_reversal_guards
+WHEN NEW.version = OLD.version
+BEGIN
+  SELECT CASE
+    WHEN NEW.reversed_units <> OLD.reversed_units
+      OR OLD.pending_operation_id IS NULL
+      OR NEW.pending_operation_id IS NOT NULL
+      OR NOT EXISTS (
+        SELECT 1 FROM beneficiary_reversal_operations op
+        WHERE op.operation_id = OLD.pending_operation_id
+          AND op.original_entry_id = OLD.original_entry_id
+          AND op.status = 'committed'
+          AND op.proposed_reversed_units = OLD.reversed_units
+      )
+      THEN RAISE(ABORT, 'guard token may only be cleared after its matching operation commits')
+  END;
+END;
+
+-- Operation payload is immutable. The only allowed update is pending -> committed
+-- after the matching reversal exists; no operation may be deleted.
+CREATE TRIGGER IF NOT EXISTS trg_beneficiary_reversal_operation_immutable
+BEFORE UPDATE ON beneficiary_reversal_operations
+WHEN NEW.operation_id IS NOT OLD.operation_id
+  OR NEW.original_entry_id IS NOT OLD.original_entry_id
+  OR NEW.idempotency_key IS NOT OLD.idempotency_key
+  OR NEW.amount_units IS NOT OLD.amount_units
+  OR NEW.proposed_reversed_units IS NOT OLD.proposed_reversed_units
+  OR NEW.expected_version IS NOT OLD.expected_version
+  OR NEW.beneficiary_id IS NOT OLD.beneficiary_id
+  OR NEW.allocation_id IS NOT OLD.allocation_id
+  OR NEW.mechanism IS NOT OLD.mechanism
+  OR NEW.currency IS NOT OLD.currency
+  OR NEW.currency_minor_exponent IS NOT OLD.currency_minor_exponent
+  OR NEW.units_per_minor_unit IS NOT OLD.units_per_minor_unit
+  OR NEW.scale_version IS NOT OLD.scale_version
+  OR NEW.created_at IS NOT OLD.created_at
+  OR (NEW.status = OLD.status AND NEW.committed_at IS NOT OLD.committed_at)
+  OR (NEW.status <> OLD.status AND NOT (OLD.status = 'pending' AND NEW.status = 'committed'))
+BEGIN
+  SELECT RAISE(ABORT, 'reversal operation payload is immutable');
+END;
+
 -- An operation can only be prepared against a reconciled guard for the exact
 -- original earning and current version. The trusted writer must calculate the
 -- proposed cumulative decimal string with BigInt and must check the exact
@@ -72,6 +138,13 @@ BEGIN
         AND e.entry_kind = 'earning'
         AND g.version = NEW.expected_version
         AND g.pending_operation_id IS NULL
+        AND (
+          length(NEW.proposed_reversed_units) > length(g.reversed_units)
+          OR (
+            length(NEW.proposed_reversed_units) = length(g.reversed_units)
+            AND NEW.proposed_reversed_units > g.reversed_units COLLATE BINARY
+          )
+        )
         AND e.beneficiary_id = NEW.beneficiary_id
         AND e.allocation_id = NEW.allocation_id
         AND e.mechanism = NEW.mechanism
