@@ -38,10 +38,10 @@ const publicMerchantQuery = publicMerchantStart >= 0
 const publicProductQuery = publicProductStart >= 0
   ? commerceApi.slice(publicProductStart, publicProductEnd > publicProductStart ? publicProductEnd : undefined)
   : "";
-if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuery)) {
+if (!publicMerchantQuery || /SELECT\s+users\.id\s*,/i.test(publicMerchantQuery)) {
   failures.push("Public merchant listing must not expose internal user IDs");
 }
-if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
+if (!publicProductQuery || /SELECT\s+id\s*,\s*owner_id/i.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
 const loginStartForTiming = commerceApi.indexOf("export const loginAccount");
