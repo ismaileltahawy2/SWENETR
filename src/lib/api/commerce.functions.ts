@@ -155,9 +155,17 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!product || product.status !== "active" || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
-  if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
-  const orderId = uuid();
+  if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
+    return { ok: false as const, message: "تعذر التحقق من سعر المنتج بشكل آمن. تواصل مع التاجر." };
+  }
+  if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
+    return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
+  }
   const total = product.price_minor * data.quantity;
+  if (!Number.isSafeInteger(total) || total < 1) {
+    return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
+  }
+  const orderId = uuid();
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null),
@@ -210,7 +218,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const distribution = distributeAssociationPool(allocation.associationPoolMinor,user.id,candidateRows.map((row) => row.merchant_id));
       const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id,row.product_id]));
       const statements = [
-        db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").bind(data.orderId,user.id),
+        db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)").bind(data.orderId,user.id),
         db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor,order.id,user.id,order.id),
       ];
       if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));

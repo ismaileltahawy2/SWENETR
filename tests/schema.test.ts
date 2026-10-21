@@ -402,3 +402,25 @@ test("no commission, Association reward, or reserve can be released before payou
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,'paid')")
     .run("bypass-allocation", "held-order", "bypass:commission", "EGP", 10000, 100, 50, 40, 10)).toThrow();
 });
+
+
+test("fulfillment guard refuses an already-allocated order and preserves its status", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("fulfillment-guard-merchant", "Fulfillment Guard", "fulfillment-guard@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("fulfillment-guard-product", "fulfillment-guard-merchant", "Guard product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("fulfillment-guard-order", "fulfillment-guard-product", "fulfillment-guard-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("fulfillment-guard-allocation", "fulfillment-guard-order", "commission:fulfillment-guard-order", "EGP", 10000, 100, 50, 40, 10);
+
+  const result = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")
+    .run("fulfillment-guard-order", "fulfillment-guard-merchant");
+  expect(result.changes).toBe(0);
+  expect(db.query("SELECT status FROM orders WHERE id='fulfillment-guard-order'").get())
+    .toEqual({ status: "accepted" });
+  expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='fulfillment-guard-order'").get())
+    .toEqual({ count: 1 });
+  expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("fulfillment-guard-duplicate", "fulfillment-guard-order", "commission:duplicate-attempt", "EGP", 10000, 100, 50, 40, 10)).toThrow();
+});

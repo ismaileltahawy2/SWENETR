@@ -5,11 +5,21 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'");
+  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)");
   expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
+});
+
+test("order placement rejects unsafe stored prices and multiplication overflow", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
+  expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
+  expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
+  expect(handler).toContain("const total = product.price_minor * data.quantity");
 });
 
 test("login and registration use bounded attempt windows", () => {

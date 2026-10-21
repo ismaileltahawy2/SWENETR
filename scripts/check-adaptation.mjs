@@ -38,10 +38,22 @@ const publicMerchantQuery = publicMerchantStart >= 0
 const publicProductQuery = publicProductStart >= 0
   ? commerceApi.slice(publicProductStart, publicProductEnd > publicProductStart ? publicProductEnd : undefined)
   : "";
-if (!publicMerchantQuery || /SELECT\\s+users\\.id\\s*,/i.test(publicMerchantQuery)) {
+const merchantInternalIdProjection = /SELECT\s+users\.id\s*,/i;
+const productInternalOwnerProjection = /SELECT\s+id\s*,\s*owner_id/i;
+
+// Regression checks: prove the guards match unsafe SQL and ignore safe projections.
+if (!merchantInternalIdProjection.test("SELECT users.id, users.full_name") ||
+    merchantInternalIdProjection.test("SELECT users.full_name, users.email")) {
+  failures.push("Merchant internal-ID guard regex does not distinguish unsafe and safe SQL projections");
+}
+if (!productInternalOwnerProjection.test("SELECT id, owner_id, title") ||
+    productInternalOwnerProjection.test("SELECT title, price_minor, stock")) {
+  failures.push("Product internal-owner-ID guard regex does not distinguish unsafe and safe SQL projections");
+}
+if (!publicMerchantQuery || merchantInternalIdProjection.test(publicMerchantQuery)) {
   failures.push("Public merchant listing must not expose internal user IDs");
 }
-if (!publicProductQuery || /SELECT\\s+id\\s*,\\s*owner_id/i.test(publicProductQuery)) {
+if (!publicProductQuery || productInternalOwnerProjection.test(publicProductQuery)) {
   failures.push("Public product listing must not expose internal owner IDs");
 }
 const loginStartForTiming = commerceApi.indexOf("export const loginAccount");
@@ -86,6 +98,16 @@ if (!statusHandler.includes("merchant_id=?") ||
     !statusHandler.includes("stock=stock+(SELECT quantity FROM orders") ||
     !statusHandler.includes("WHERE changes()=1")) {
   failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
+}
+
+const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
+const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
+if (!fulfillmentTransition.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")) {
+  failures.push("Fulfillment must not transition an order that already has a commission allocation");
+}
+if (!allocationInsert.includes("WHERE changes()=1") ||
+    !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
+  failures.push("Commission allocation creation must be conditional on a successful transition and idempotent per order");
 }
 
 const registerStart = commerceApi.indexOf("export const registerAccount");

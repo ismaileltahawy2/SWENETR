@@ -37,10 +37,37 @@ describe("SWENETR 1% commission allocation", () => {
     }
   });
 
+
+  test("rounds the 1% fee to the nearest piastre with half-up ties", () => {
+    expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
+    expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
+    expect(calculateCommissionAllocation(149).commissionMinor).toBe(1);
+    expect(calculateCommissionAllocation(150).commissionMinor).toBe(2);
+  });
+
+
+  test("rejects non-finite gross amounts", () => {
+    expect(() => calculateCommissionAllocation(Number.NaN)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.NEGATIVE_INFINITY)).toThrow(RangeError);
+  });
+
   test("rejects negative, fractional and unsafe monetary inputs", () => {
     expect(() => calculateCommissionAllocation(-1)).toThrow(RangeError);
     expect(() => calculateCommissionAllocation(1.5)).toThrow(RangeError);
     expect(() => calculateCommissionAllocation(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.NaN)).toThrow(RangeError);
+    expect(() => calculateCommissionAllocation(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+  });
+
+  test("conserves the commission at the largest accepted gross amount", () => {
+    const allocation = calculateCommissionAllocation(Number.MAX_SAFE_INTEGER);
+    expect(Number.isSafeInteger(allocation.commissionMinor)).toBe(true);
+    expect(
+      allocation.projectShareMinor +
+        allocation.referralShareMinor +
+        allocation.associationPoolMinor,
+    ).toBe(allocation.commissionMinor);
   });
 });
 
@@ -90,6 +117,29 @@ describe("equal merchant association distribution", () => {
       distribution.rewards.reduce((sum, reward) => sum + reward.amountMinor, 0) +
         distribution.undistributedMinor,
     ).toBe(101);
+  });
+
+  test("conserves every association-pool unit across varied pool sizes and merchant counts", () => {
+    for (let poolMinor = 0; poolMinor <= 500; poolMinor += 1) {
+      for (let merchantCount = 0; merchantCount <= 20; merchantCount += 1) {
+        const candidates = Array.from(
+          { length: merchantCount },
+          (_, index) => `merchant-${String(index).padStart(2, "0")}`,
+        );
+        const distribution = distributeAssociationPool(poolMinor, "seller", [
+          ...candidates,
+          ...candidates.slice(0, 3),
+          "seller",
+        ]);
+        const rewarded = distribution.rewards.reduce((sum, reward) => sum + reward.amountMinor, 0);
+        expect(rewarded + distribution.undistributedMinor).toBe(poolMinor);
+        expect(new Set(distribution.eligibleMerchantIds).size).toBe(
+          distribution.eligibleMerchantIds.length,
+        );
+        expect(distribution.eligibleMerchantIds).not.toContain("seller");
+        expect(distribution.rewards.every((reward) => reward.amountMinor >= 0)).toBe(true);
+      }
+    }
   });
 
   test("rejects invalid pool values and missing seller identity", () => {
