@@ -84,3 +84,23 @@ The owner approved the target precision principle on 2026-10-21. A documentation
 The owner explicitly approved **partial reversals**: every reversal must be a separately recorded immutable ledger entry linked to the original earning, and the cumulative reversed amount for that earning must never exceed the original amount. Multiple partial reversals may eventually total the original earning exactly. Duplicate retries must be rejected by unique idempotency keys.
 
 This policy does not authorize payouts or production integration. The pure BigInt validator checks the cumulative amount only when the caller supplies the complete earning/reversal history. The additive schema migration rejects an individual reversal larger than its earning, but a transactional D1 writer that serializes cumulative validation and insertion is still required. Do not treat the cumulative ceiling as production-enforced until that writer and isolated D1 concurrency/retry tests exist. Do not use SQLite numeric SUM/CAST or JavaScript Number to aggregate arbitrary-precision `amount_units` TEXT.
+
+
+## Candidate D1 atomic cumulative-reversal protocol — design only (2026-10-21)
+
+**Status: NOT IMPLEMENTED; requires isolated concurrency proof before use.**
+
+The current CI run `39542770027` passed all workflow checks, including local D1 migrations and HTTP authorization smoke tests. That verifies the present branch state, not cumulative reversal safety.
+
+Cloudflare's D1 Workers Binding documentation states that `batch()` statements execute sequentially and non-concurrently as a SQL transaction, with rollback of the whole batch if a statement fails ([D1 Database API](https://developers.cloudflare.com/d1/worker-api/d1-database/)). D1 also processes an individual database's queries one at a time ([D1 FAQ](https://developers.cloudflare.com/d1/reference/faq/)). These semantics are a promising foundation, but do not make a prior JavaScript read + later write atomic by themselves.
+
+Candidate protocol to validate before coding the production writer:
+
+1. Maintain an indexed guard row per original earning, with canonical decimal-string cumulative reversed units, a monotonically increasing version, and narrowly scoped pending-operation fields. Initialize/reconcile the guard from a verified complete ledger slice; do not infer or silently repair inconsistent historical state.
+2. Read the guard version and complete reversal slice from the primary/consistent D1 view. Validate canonical decimal strings and compute the proposed cumulative amount only with `BigInt`; reject if it exceeds the original earning.
+3. Submit one `db.batch()` that conditionally advances the guard only when its observed version still matches, binds a unique operation/idempotency token to that successful compare-and-swap, inserts the immutable reversal only when the same token is active, and clears pending-operation fields only after the insert succeeds. A stale version or failed predicate must not insert a reversal; the caller must check statement change counts and retry from a fresh consistent read.
+4. Add a database trigger so direct reversal inserts without the matching active guard token fail closed. The trigger must also enforce original-earning identity (beneficiary, currency scale, allocation and mechanism). Ensure any failure after guard advancement rolls back the entire batch.
+5. Make idempotency explicit: a duplicate key must return a deterministic already-processed result or a safe conflict, never create a second reversal. Never treat a retry as a new operation with a new key.
+6. Prove in isolated D1 with concurrent tests that two individually valid reversals whose sum exceeds the original cannot both commit; two reversals whose sum equals the original can commit serially; stale-version requests cannot insert; duplicate retries do not duplicate entries; malformed/oversized values fail closed; and any trigger/insert error rolls back guard and ledger together.
+
+**Critical review questions:** prove that the compare-and-swap update, token-gated insert, trigger and cleanup run in one D1 batch; verify result metadata and behavior on zero-row conditional statements; test real concurrent Worker requests against the disposable local D1/appropriate D1 test harness, not just sequential unit calls. If these guarantees cannot be demonstrated, keep the writer blocked and evaluate a stronger database-side transaction mechanism instead. Do not use SQLite `SUM/CAST` or JavaScript `Number` for arbitrary-precision `amount_units`. No production migration, payout, deployment, or merge is authorized by this design note.
