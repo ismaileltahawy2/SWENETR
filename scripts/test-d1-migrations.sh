@@ -117,9 +117,9 @@ done
 # Reapplying migration 0014 must preserve the immutable referral decision guards.
 echo "Reapplying migration 0014 to verify referral decision guard idempotency"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0014_referral_entitlement_decisions.sql"
-entitlement_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_referral_entitlement_decision_amount_valid','trg_referral_entitlement_latest_amounts_conserved','trg_referral_entitlement_decisions_no_update','trg_referral_entitlement_decisions_no_delete');")"
+entitlement_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'REFERRAL_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_referral_entitlement_decision_amount_valid','trg_referral_entitlement_latest_amounts_conserved','trg_referral_entitlement_decisions_no_update','trg_referral_entitlement_decisions_no_delete')) = 4;")"
 printf '%s\\n' "$entitlement_guard_count"
-grep -Eq '"count"[[:space:]]*:[[:space:]]*4' <<<"$entitlement_guard_count" || {
+grep -Fq 'REFERRAL_GUARDS_OK' <<<"$entitlement_guard_count" || {
   echo "Referral entitlement decision guards were not preserved after reapplying migration 0014." >&2
   exit 1
 }
@@ -128,9 +128,9 @@ grep -Eq '"count"[[:space:]]*:[[:space:]]*4' <<<"$entitlement_guard_count" || {
 echo "Reapplying migrations 0012 and 0013 to verify financial-guard idempotency"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0012_full_earning_reversal_once.sql"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0013_disable_unimplemented_ledger_adjustments.sql"
-financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT COUNT(*) AS count FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_full_once','trg_beneficiary_ledger_adjustment_requires_policy');")"
+financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'FINANCIAL_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_full_once','trg_beneficiary_ledger_adjustment_requires_policy')) = 2;")"
 printf '%s\n' "$financial_guard_count"
-grep -Eq '2([[:space:]]|$)' <<<"$financial_guard_count" || {
+grep -Fq 'FINANCIAL_GUARDS_OK' <<<"$financial_guard_count" || {
   echo "Financial guard triggers were not preserved after reapplying migrations." >&2
   exit 1
 }
