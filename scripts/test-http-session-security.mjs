@@ -98,6 +98,14 @@ INSERT INTO products (id,owner_id,title,description,category,price_minor,currenc
 VALUES ('http-product-referral-invalid','http-merchant-a','Referral invalid fixture','','Test',1250,'EGP',6,'active');
 INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
 VALUES ('http-product-referral-none','http-merchant-a','Referral absent fixture','','Test',1250,'EGP',6,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-insert-failure','http-merchant-a','Forced insert failure fixture','','Test',1250,'EGP',6,'active');
+CREATE TRIGGER http_force_order_insert_failure
+BEFORE INSERT ON orders
+WHEN NEW.product_id = 'http-product-insert-failure'
+BEGIN
+  SELECT RAISE(ABORT, 'forced checkout insert failure');
+END;
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('http-session-merchant-a','http-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -302,6 +310,37 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
     console.log(testCase.label + " passed: " + (testCase.expectedSuccess ? "checkout persisted expected attribution/state." : "invalid code was rejected without order, event, or stock reservation."));
   }
   console.log("HTTP-REFERRAL-VALID/INVALID/ABSENT passed against actual built placeOrder transport and disposable local D1.");
+
+  // Force the order INSERT to fail after the checkout's stock-decrement statement.
+  // The trigger and product fixture were installed before Wrangler started, so this remains an
+  // isolated real-HTTP test without concurrent D1 CLI writes against the running Worker.
+  const forcedInsertPayload = await toJSONAsync({ data: {
+    productId: "http-product-insert-failure", customerName: "Rollback Test Buyer", phone: "01000000000",
+    address: "Isolated forced-insert-failure address", quantity: 2, referralCode: ""
+  }});
+  const forcedInsertResponse = await fetch("http://127.0.0.1:8802/_serverFn/" + placeOrderId, {
+    method: "POST", headers: checkoutHeaders, body: JSON.stringify(forcedInsertPayload)
+  });
+  const forcedInsertBody = await forcedInsertResponse.text();
+  let forcedInsertAccepted = false;
+  if (forcedInsertResponse.status < 500) {
+    try {
+      const forcedGraph = JSON.parse(forcedInsertBody);
+      const forcedKeys = forcedGraph?.p?.v?.[0]?.p?.k;
+      const forcedValues = forcedGraph?.p?.v?.[0]?.p?.v;
+      const forcedOkIndex = Array.isArray(forcedKeys) ? forcedKeys.indexOf("ok") : -1;
+      const forcedOkValue = forcedOkIndex >= 0 && Array.isArray(forcedValues) ? forcedValues[forcedOkIndex] : undefined;
+      forcedInsertAccepted = forcedOkValue?.t === 2 && forcedOkValue?.s === 2;
+    } catch {
+      throw new Error("HTTP-CHECKOUT-INSERT-FAILURE returned an unreadable response: " + forcedInsertBody.slice(0, 500));
+    }
+  }
+  const forcedInsertState = run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+    "SELECT (SELECT stock FROM products WHERE id='http-product-insert-failure') || '|' || (SELECT COUNT(*) FROM orders WHERE product_id='http-product-insert-failure') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE product_id='http-product-insert-failure')) AS state"]);
+  if (forcedInsertAccepted || !forcedInsertState.includes("6|0|0")) {
+    throw new Error("HTTP-CHECKOUT-INSERT-FAILURE violated rollback invariant; expected stock 6, zero orders, zero events. Response=" + forcedInsertResponse.status + " " + forcedInsertBody.slice(0, 500) + "; D1=" + forcedInsertState);
+  }
+  console.log("HTTP-CHECKOUT-INSERT-FAILURE passed: forced order INSERT failure left stock unchanged and created no order/event.");
 
   // Dedicated terminal-transition session was seeded before Wrangler started, avoiding live D1 CLI writes.
 
