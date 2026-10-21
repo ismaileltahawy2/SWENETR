@@ -88,7 +88,9 @@ describe("beneficiary ledger reversal validation", () => {
   test("rejects entries that violate ledger schema invariants", () => {
     expect(() => validateBeneficiaryLedgerReversals([earning({ id: "" })])).toThrow("id must not be empty");
     expect(() => validateBeneficiaryLedgerReversals([earning({ idempotencyKey: " " })])).toThrow("idempotencyKey must not be empty");
-    expect(() => validateBeneficiaryLedgerReversals([earning({ currency: "EG" })])).toThrow("currency must contain 3 characters");
+    expect(() => validateBeneficiaryLedgerReversals([earning({ currency: "EG" })])).toThrow("3-letter uppercase currency code");
+    expect(() => validateBeneficiaryLedgerReversals([earning({ currency: "egp" })])).toThrow("3-letter uppercase currency code");
+    expect(() => validateBeneficiaryLedgerReversals([earning({ currency: " E " })])).toThrow("3-letter uppercase currency code");
     expect(() => validateBeneficiaryLedgerReversals([earning({ currencyMinorExponent: 5 })])).toThrow("must be an integer from 0 to 4");
     expect(() => validateBeneficiaryLedgerReversals([earning({ unitsPerMinorUnit: "100" })])).toThrow("must be 100000000");
   });
