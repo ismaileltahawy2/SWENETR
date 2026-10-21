@@ -30,6 +30,7 @@ type OperationRow = {
   status: "pending" | "committed";
   original_entry_id: string;
   idempotency_key: string;
+  reversal_entry_id: string;
 };
 
 export type ReverseBeneficiaryEarningInput = {
@@ -67,7 +68,7 @@ export async function reverseBeneficiaryEarning(
   }
 
   const priorOperation = await db.prepare(
-    "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+    "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key,reversal_entry_id FROM beneficiary_reversal_operations WHERE idempotency_key=?",
   ).bind(input.idempotencyKey).first<OperationRow>();
   if (priorOperation) {
     if (priorOperation.original_entry_id !== input.originalEntryId ||
@@ -149,8 +150,8 @@ export async function reverseBeneficiaryEarning(
   const operationId = `reversal-op:${input.idempotencyKey}`;
   const statements: D1PreparedStatement[] = [
     db.prepare(
-      "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
-    ).bind(operationId, input.originalEntryId, input.idempotencyKey, input.amountUnits,
+      "INSERT INTO beneficiary_reversal_operations (operation_id,original_entry_id,idempotency_key,reversal_entry_id,amount_units,proposed_reversed_units,expected_version,beneficiary_id,allocation_id,mechanism,currency,currency_minor_exponent,units_per_minor_unit,scale_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')",
+    ).bind(operationId, input.originalEntryId, input.idempotencyKey, input.reversalEntryId, input.amountUnits,
       cumulativeAfter.toString(), guard.version, original.beneficiary_id, original.allocation_id,
       original.mechanism, original.currency, original.currency_minor_exponent,
       original.units_per_minor_unit, original.scale_version),
