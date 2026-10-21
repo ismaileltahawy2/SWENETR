@@ -51,3 +51,27 @@ BEFORE DELETE ON beneficiary_ledger_entries
 BEGIN
   SELECT RAISE(ABORT, 'beneficiary ledger entries cannot be deleted; use compensating entries');
 END;
+
+-- A reversal must point to an existing earning for the same beneficiary and
+-- currency scale. It cannot reverse another reversal or an unrelated ledger entry.
+CREATE TRIGGER IF NOT EXISTS trg_beneficiary_ledger_reversal_valid
+BEFORE INSERT ON beneficiary_ledger_entries
+WHEN NEW.entry_kind = 'reversal'
+BEGIN
+  SELECT CASE
+    WHEN NEW.reverses_entry_id IS NULL
+      THEN RAISE(ABORT, 'reversal requires reverses_entry_id')
+    WHEN NOT EXISTS (
+      SELECT 1
+      FROM beneficiary_ledger_entries original
+      WHERE original.id = NEW.reverses_entry_id
+        AND original.entry_kind = 'earning'
+        AND original.beneficiary_id = NEW.beneficiary_id
+        AND original.currency = NEW.currency
+        AND original.currency_minor_exponent = NEW.currency_minor_exponent
+        AND original.units_per_minor_unit = NEW.units_per_minor_unit
+        AND original.scale_version = NEW.scale_version
+      )
+      THEN RAISE(ABORT, 'reversal must reference an earning for the same beneficiary and currency scale')
+  END;
+END;
