@@ -447,7 +447,7 @@ The owner clarified that overlap between the two referral mechanisms is expected
 
 ### Monthly beneficiary carry-forward schema — coded, verification pending (2026-10-21)
 - Added `migrations/0009_beneficiary_ledger_periods.sql` to record beneficiary-specific monthly opening/earned/reversed/closing balances using canonical decimal strings and explicit currency/scale/rule versions.
-- Unique beneficiary/currency/period and close-idempotency constraints are intended to prevent duplicate monthly close records. Status can be `open`, `closed`, or `review_required`; closed periods require a close timestamp.
+- Unique beneficiary/currency/period and close-idempotency constraints are intended to prevent duplicate monthly close records. Status can be `open`, `closed`, or `review_required`; closed periods require a close timestamp. A trigger now prevents changing a closed period; corrections must use a new corrective period/entry.
 - This is a ledger-period record only: no automatic payout, no balance release, and no assumption that a small balance is budget surplus. The period-close computation and reconciliation tests remain to be implemented.
 - Commit: `4c7347f19ee1c7f641ca75e1149a42611c5c384b`. Isolated D1 migration/constraint verification is pending.
 
