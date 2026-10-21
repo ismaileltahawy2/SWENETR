@@ -124,6 +124,16 @@ function DashboardPage() {
     window.location.assign("/login");
   }
   const user = data?.user;
+  async function copyReferralLink() {
+    if (!user?.referral_code) return;
+    const link = `${window.location.origin}/login?ref=${encodeURIComponent(user.referral_code)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      setMessage("تم نسخ رابط الإحالة. الرابط لا يغيّر نوع حساب المسجّل ولا ينشئ عمولة بمفرده.");
+    } catch {
+      setMessage("تعذر النسخ التلقائي. كود الإحالة الخاص بك: " + user.referral_code);
+    }
+  }
   if (initialLoading && !data)
     return (
       <main className="sw-page sw-dashboard-page" dir="rtl">
@@ -240,6 +250,17 @@ function DashboardPage() {
               {user?.role === "merchant" ? "تاجر" : user?.role === "supplier" ? "مورد" : "عميل"}
             </span>
           </div>
+          <section className="sw-console-panel" aria-label="رابط الإحالة">
+            <div>
+              <p className="sw-overline">YOUR NETWORK LINK</p>
+              <strong>كود الإحالة الخاص بك</strong>
+              <p>{user?.referral_code || "سيظهر الكود بعد تفعيل ترحيل قاعدة البيانات."}</p>
+              <small>رابط التسجيل لا يغيّر نوع الحساب ولا يمنح عمولة بمجرد التسجيل.</small>
+            </div>
+            <button className="sw-button sw-button-quiet" type="button" onClick={() => void copyReferralLink()} disabled={!user?.referral_code}>
+              نسخ رابط الإحالة ↗
+            </button>
+          </section>
           {data && user?.role === "merchant" ? (
             <>
               <div className="sw-dashboard-metrics">
