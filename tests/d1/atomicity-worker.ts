@@ -72,6 +72,30 @@ export default {
       assert(safeOrder?.status === "fulfilled", "allocation-first fulfillment should complete the order");
       assert(safeAllocationCount?.count === 1, "actual fulfillment service should write exactly one allocation");
 
+      // The referral-surplus reason used by fulfillment must be accepted by the DB CHECK,
+      // while preserving the one-entry-per-allocation/bucket/reason idempotency constraint.
+      await createMerchant(db, "d1-referral-surplus-merchant");
+      await createProduct(db, "d1-referral-surplus-product", "d1-referral-surplus-merchant");
+      await createOrder(db, "d1-referral-surplus-order", "d1-referral-surplus-product", "d1-referral-surplus-merchant");
+      await createAllocation(db, "d1-referral-surplus-allocation", "d1-referral-surplus-order");
+      await run(db,
+        "INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) VALUES (?,?,'referral',40,'EGP','no_qualifying_referral_mechanism')",
+        ["d1-referral-surplus-entry", "d1-referral-surplus-allocation"]);
+      const referralSurplusReason = await first<{reason:string;amount:number}>(db,
+        "SELECT reason,amount_minor AS amount FROM budget_surplus_entries WHERE id=?", ["d1-referral-surplus-entry"]);
+      assert(referralSurplusReason?.reason === "no_qualifying_referral_mechanism" && referralSurplusReason.amount === 40,
+        "the database must accept the explicit reason for a conclusively ineligible referral bucket");
+      let duplicateReferralSurplusRejected = false;
+      try {
+        await run(db,
+          "INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) VALUES (?,?,'referral',40,'EGP','no_qualifying_referral_mechanism')",
+          ["d1-referral-surplus-duplicate", "d1-referral-surplus-allocation"]);
+      } catch {
+        duplicateReferralSurplusRejected = true;
+      }
+      assert(duplicateReferralSurplusRejected,
+        "the same referral surplus reason must not be recorded twice for one allocation");
+
       // Every Association pool unit must be rewarded, held for unresolved review, or sent to budget surplus.
       const safePool = await first<{association_pool_minor:number}>(db,
         "SELECT association_pool_minor FROM commission_allocations WHERE order_id=?", ["d1-safe-order"]);
