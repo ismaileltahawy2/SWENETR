@@ -54,6 +54,16 @@ for invariant in orders.referral_user_id idx_orders_referral_user_created trg_or
   }
 done
 
+# Exercise the order-referral immutability trigger, not merely its existence.
+# Use disposable fixture rows and require an attempted attribution rewrite to fail.
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "INSERT INTO users (id,full_name,email,password_hash,password_salt,role,referral_code) VALUES ('test-referral-owner','Referral Owner','referral-owner@test.invalid','test-hash','test-salt','customer','SWN-TEST-OWNER'); INSERT INTO orders (id,product_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,referral_user_id) VALUES ('test-referral-order','seed-product-phone','Test Customer','0000000000','Test Address',1,100,100,'EGP','pending','SWN-TEST-OWNER','pending','test-referral-owner');"
+if bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "UPDATE orders SET referral_user_id=NULL WHERE id='test-referral-order';"; then
+  echo "Order referral attribution trigger allowed a forbidden rewrite." >&2
+  exit 1
+else
+  echo "Order referral attribution immutability trigger rejected rewrite as expected."
+fi
+
 # Migration 0006 uses guarded CREATE TRIGGER IF NOT EXISTS statements; reapplying
 # it must be safe and must leave all three invariants installed exactly once.
 echo "Reapplying migration 0006 to verify trigger-install idempotency"
