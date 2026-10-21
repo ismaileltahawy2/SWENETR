@@ -769,3 +769,10 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Commit: `dd81a2562b80823dfabd8258d653045660e37a08`.
 - [!] This is a test-only change and is not verified by a successful CI run. The latest observed PR runs on earlier code heads failed before any workflow steps; no test result should be inferred for this commit.
 - [ ] D1 guard/token migration and trusted writer, true concurrent overrun/rollback tests, and successful CI on the exact head remain open. PR #15 stays draft/open; no payout or deployment.
+
+
+## Execution checkpoint — 2026-10-21 15:44 UTC
+- Updated `scripts/test-http-session-security.mjs` in commit `7d907681ae267636353b1ecd7643ce393be21beb` to seed `http-product-checkout-race` before starting the local Wrangler Worker, rather than mutating the same persisted local D1 database through the Wrangler CLI while the Worker is running.
+- Rationale: avoid a test-fixture write competing with the live local Worker and make setup deterministic; the test still exercises two simultaneous real HTTP checkout requests against disposable local D1.
+- Verification status: change confirmed in the GitHub commit diff and file re-read. No CI run was returned for this commit by the available PR-run query; the HTTP integration script has **not** been executed locally in this turn. Do not mark the test or release gate as passed until CI evidence is available.
+- PR #15 remains draft/open/unmerged. No production database, deployment, payout, or billing setting was changed.
