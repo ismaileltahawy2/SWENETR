@@ -108,3 +108,12 @@ Verified source facts on branch `fix/fulfillment-allocation-atomicity`:
 Latest checked CI run `39541419649` completed successfully with all 14 verification steps. This verifies the checked build/test suite at that run's head, not the missing cumulative-cap writer or its concurrent execution behavior.
 
 Next implementation gate: identify the authoritative original-earning write path and D1 transaction boundary; implement idempotent append-only reversal insertion with a concurrency-safe cumulative cap using exact integer arithmetic (never SQLite `SUM/CAST` on arbitrary-precision `amount_units` text); add tests for partials, exact-total, over-cumulative, duplicate retries, concurrent reversals, and rollback; then rerun CI on the exact resulting head. No merge, deployment, reserve release, or payout is authorized.
+
+
+## Follow-up verification and D1 batch guard requirement — 2026-10-21
+
+- Exact tested commit `823cfc39094d4353ec7588f3d8b642938e3274e8` passed CI run `39543303267`, including the unauthenticated server-function mutation over real HTTP and the existing production bundle build. This is isolated automated evidence, not production verification.
+- A later documentation-only commit `19d5c65df66361b68a45e6690040e76c36ca1faf` clarified the D1 batch edge case: a conditional statement that affects zero rows does not itself throw an SQL error and therefore does not guarantee later statements are skipped.
+- The future reversal writer must make the reversal INSERT itself conditional on a database-enforced active operation token tied to the exact original earning and expected guard version. A stale/absent/consumed token must cause the INSERT to fail and roll back the entire batch. The writer must inspect each statement's metadata and fail closed on unexpected change counts.
+- The newer clarification is documentation-only and has not received its own CI run. The exact-head CI result above refers to the earlier tested commit, not the later docs commit.
+- Required before implementation approval: an isolated Worker/D1 concurrency test proving competing partial reversals cannot exceed the original earning, same-key retries are deterministic, mismatched payloads conflict, direct insert bypasses fail, and failed batches leave guard and ledger unchanged.
