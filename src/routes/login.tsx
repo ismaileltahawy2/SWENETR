@@ -14,7 +14,9 @@ function LoginPage() {
     } catch (e) { setMessage(e instanceof Error ? e.message : "تعذر إتمام العملية. حاول مرة أخرى."); } finally { setBusy(false); }
   }
   useEffect(()=>{
-    const params = new URLSearchParams(window.location.search);\n    const requestedRole = params.get("role");\n    setReferralCode((params.get("ref") || params.get("referralCode") || "").trim().toUpperCase());
+    const params = new URLSearchParams(window.location.search);
+    const requestedRole = params.get("role");
+    setReferralCode((params.get("ref") || params.get("referralCode") || "").trim().toUpperCase());
     if (requestedRole === "merchant" || requestedRole === "customer" || requestedRole === "supplier") setRole(requestedRole);
     void getAccount().then(r=>{ if(r.user) window.location.replace("/dashboard"); }).catch(()=>undefined);
   },[]);
