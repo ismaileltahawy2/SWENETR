@@ -63,6 +63,16 @@ describe("migration 0020 budget surplus preservation", () => {
     );
     db.exec(migration0020);
 
+    // Rebuilding the table must preserve its index and append-only guards, not just its rows.
+    const retainedSchemaObjects = db.query(
+      "SELECT name FROM sqlite_master WHERE name IN ('idx_budget_surplus_allocation','trg_budget_surplus_financial_facts_immutable','trg_budget_surplus_no_delete') ORDER BY name",
+    ).all() as { name: string }[];
+    expect(retainedSchemaObjects.map((item) => item.name)).toEqual([
+      "idx_budget_surplus_allocation",
+      "trg_budget_surplus_financial_facts_immutable",
+      "trg_budget_surplus_no_delete",
+    ]);
+
     const preserved = db.query(
       "SELECT id,allocation_id,source_bucket,amount_minor,currency,reason FROM budget_surplus_entries WHERE id=?",
     ).get("migrate-surplus-existing") as {
