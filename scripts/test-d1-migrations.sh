@@ -167,6 +167,16 @@ grep -Fq 'FINANCIAL_GUARDS_OK' <<<"$financial_guard_count" || {
   exit 1
 }
 
+# Migration 0018 must install the allocation/mechanism identity guard and be safe to reapply.
+echo "Checking migration 0018 reversal allocation/mechanism guard"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0018_reversal_allocation_mechanism_match.sql"
+reversal_identity_guard="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'REVERSAL_IDENTITY_GUARD_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_reversal_same_allocation_mechanism') = 1;")"
+printf '%s\\n' "$reversal_identity_guard"
+grep -Fq 'REVERSAL_IDENTITY_GUARD_OK' <<<"$reversal_identity_guard" || {
+  echo "Reversal allocation/mechanism identity guard is missing after migration 0018." >&2
+  exit 1
+}
+
 # Start a disposable Worker against the same local-only D1 store.
 WRANGLER_SEND_METRICS=false bunx wrangler dev --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --ip 127.0.0.1 --port 8799 --log-level error >"$LOG" 2>&1 &
 worker_pid=$!
