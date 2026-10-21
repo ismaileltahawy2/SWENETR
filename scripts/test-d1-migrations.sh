@@ -155,15 +155,16 @@ grep -Fq 'REFERRAL_GUARDS_OK' <<<"$entitlement_guard_count" || {
   exit 1
 }
 
-# Reapplying migrations 0017 and 0013 must preserve the approved reversal guard and fail-closed adjustment policy.
-echo "Reapplying migrations 0017 and 0013 to verify financial-guard idempotency"
+# Reapplying migrations 0017, 0013, and 0021 must preserve all approved financial guards.
+echo "Reapplying migrations 0017, 0013, and 0021 to verify financial-guard idempotency"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0017_partial_beneficiary_reversals.sql"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0013_disable_unimplemented_ledger_adjustments.sql"
-echo "Checking migration 0017/0013 financial guard idempotency"
-financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'FINANCIAL_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_not_above_earning','trg_beneficiary_ledger_adjustment_requires_policy')) = 2 AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_reversal_full_once');")"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0021_canonical_ledger_currency.sql"
+echo "Checking migration 0017/0013/0021 financial guard idempotency"
+financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'FINANCIAL_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_not_above_earning','trg_beneficiary_ledger_adjustment_requires_policy','trg_beneficiary_ledger_currency_canonical')) = 3 AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_reversal_full_once');")"
 printf '%s\n' "$financial_guard_count"
 grep -Fq 'FINANCIAL_GUARDS_OK' <<<"$financial_guard_count" || {
-  echo "Financial guard triggers were not preserved after reapplying migrations." >&2
+  echo "Financial guard triggers (including canonical currency guard) were not preserved after reapplying migrations." >&2
   exit 1
 }
 
