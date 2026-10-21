@@ -79,9 +79,11 @@ export async function reverseBeneficiaryEarning(
       throw new Error("matching reversal operation is not committed; refusing ambiguous retry");
     }
     const priorLedger = await db.prepare(
-      "SELECT id FROM beneficiary_ledger_entries WHERE id=? AND entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
-    ).bind(priorOperation.reversal_entry_id, input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
-    if (!priorLedger) throw new Error("committed operation has no matching immutable reversal row");
+      "SELECT id,rule_version FROM beneficiary_ledger_entries WHERE id=? AND entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
+    ).bind(priorOperation.reversal_entry_id, input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string;rule_version:string}>();
+    if (!priorLedger || priorLedger.rule_version !== input.ruleVersion) {
+      throw new Error("committed operation does not match the immutable reversal payload or rule version");
+    }
     return { ok: true, alreadyProcessed: true, reversalEntryId: priorLedger.id, cumulativeReversedUnits: priorOperation.proposed_reversed_units };
   }
 
@@ -176,19 +178,24 @@ export async function reverseBeneficiaryEarning(
     results = await db.batch(statements);
   } catch (error) {
     // A simultaneous same-key request may lose the unique-key race. Resolve it
-    // only if the winning transaction committed the exact same payload.
-    const winner = await db.prepare(
-      "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key,reversal_entry_id FROM beneficiary_reversal_operations WHERE idempotency_key=?",
-    ).bind(input.idempotencyKey).first<OperationRow>();
-    if (winner?.status === "committed" &&
-        winner.original_entry_id === input.originalEntryId &&
-        winner.amount_units === input.amountUnits) {
-      const winnerLedger = await db.prepare(
-        "SELECT id FROM beneficiary_ledger_entries WHERE id=? AND entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
-      ).bind(winner.reversal_entry_id, input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
-      if (winnerLedger) {
-        return { ok: true, alreadyProcessed: true, reversalEntryId: winnerLedger.id, cumulativeReversedUnits: winner.proposed_reversed_units };
+    // only if the winning transaction committed the exact same payload. A
+    // diagnostic read must never replace the original batch failure.
+    try {
+      const winner = await db.prepare(
+        "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key,reversal_entry_id FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+      ).bind(input.idempotencyKey).first<OperationRow>();
+      if (winner?.status === "committed" &&
+          winner.original_entry_id === input.originalEntryId &&
+          winner.amount_units === input.amountUnits) {
+        const winnerLedger = await db.prepare(
+          "SELECT id,rule_version FROM beneficiary_ledger_entries WHERE id=? AND entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
+        ).bind(winner.reversal_entry_id, input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string;rule_version:string}>();
+        if (winnerLedger && winnerLedger.rule_version === input.ruleVersion) {
+          return { ok: true, alreadyProcessed: true, reversalEntryId: winnerLedger.id, cumulativeReversedUnits: winner.proposed_reversed_units };
+        }
       }
+    } catch {
+      // Preserve the transaction error; this read was best-effort diagnosis.
     }
     throw error;
   }
