@@ -132,6 +132,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 VALUES ('http-order-1','http-product-1','http-merchant-a','Test Customer','01000000000','Test address',1,1000,1000,'EGP','pending','not_applicable');
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
 VALUES ('http-order-2','http-product-2','http-merchant-b','Test Customer','01000000000','Test address',1,1000,1000,'EGP','pending','not_applicable');
+-- Ledger-trigger fixtures use separate accepted orders so they cannot mutate the HTTP authorization fixtures.
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
+VALUES ('ledger-test-order-a','http-product-1','http-merchant-a','Ledger Test','01000000000','Ledger test address',1,1000,1000,'EGP','accepted','not_applicable');
+INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,commission_status)
+VALUES ('ledger-test-order-b','http-product-2','http-merchant-b','Ledger Test','01000000000','Ledger test address',1,1000,1000,'EGP','accepted','not_applicable');
 -- Seed terminal-transition fixtures before starting Wrangler; avoid D1 CLI writes while the Worker is serving requests.
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('http-session-race-merchant-a','http-merchant-a',datetime('now','+1 day'));
@@ -155,11 +160,10 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
   // These run after every migration has been applied to disposable local D1 and before the Worker starts.
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", `
     -- Commission allocations are guarded by a database trigger requiring accepted orders.
-    UPDATE orders SET status = 'accepted' WHERE id IN ('http-order-1', 'http-order-2');
     INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status)
-    VALUES ('ledger-test-allocation-a','http-order-1','ledger-test-commission-a','EGP',1000,10,5,4,1,NULL,'pending');
+    VALUES ('ledger-test-allocation-a','ledger-test-order-a','ledger-test-commission-a','EGP',1000,10,5,4,1,NULL,'pending');
     INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status)
-    VALUES ('ledger-test-allocation-b','http-order-2','ledger-test-commission-b','EGP',1000,10,5,4,1,NULL,'pending');
+    VALUES ('ledger-test-allocation-b','ledger-test-order-b','ledger-test-commission-b','EGP',1000,10,5,4,1,NULL,'pending');
     INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
     VALUES ('ledger-test-earning-a','ledger-test-allocation-a','http-customer-a','generation_tree','earning','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-earning-key-a');
     INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
