@@ -79,7 +79,7 @@ describe("ordered D1 commerce migrations", () => {
       "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
     ).run("association-product", "merchant-association", "Association product", "General", 100000, 1);
     db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')",
     ).run("association-order", "association-product", "merchant-association", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP");
 
     db.query(
@@ -345,7 +345,7 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
 
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',1,'active',?)")
     .run("immutable-product", "immutable-merchant", "Product", "immutable-identity");
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("immutable-order", "immutable-product", "immutable-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
@@ -372,7 +372,7 @@ test("database rejects allocations that violate the approved 1% gross-sale rate"
     .run("rate-check-merchant", "Rate Check Merchant", "rate-check@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
     .run("rate-check-product", "rate-check-merchant", "Rate Check Product");
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("rate-check-order", "rate-check-product", "rate-check-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
 
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -388,7 +388,7 @@ test("no commission, Association reward, or reserve can be released before payou
     .run("held-merchant", "Held Merchant", "held@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
     .run("held-product", "held-merchant", "Held Product");
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("held-order", "held-product", "held-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("held-allocation", "held-order", "held:commission", "EGP", 10000, 100, 50, 40, 10);
@@ -448,3 +448,20 @@ test("database rejects fulfillment until the commission allocation exists", () =
   expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
     .toEqual({ status: "fulfilled" });
 });
+
+
+test("database rejects direct insertion of fulfilled orders without a commission allocation", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("direct-fulfillment-merchant", "Direct Fulfillment", "direct-fulfillment@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("direct-fulfillment-product", "direct-fulfillment-merchant", "Guard product");
+
+  expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+    .run("direct-fulfillment-order", "direct-fulfillment-product", "direct-fulfillment-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP")).toThrow();
+
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("accepted-fulfillment-order", "direct-fulfillment-product", "direct-fulfillment-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  expect(db.query("SELECT status FROM orders WHERE id='accepted-fulfillment-order'").get())
+    .toEqual({ status: "accepted" });
+});
+
