@@ -15,6 +15,7 @@ CREATE TABLE IF NOT EXISTS beneficiary_ledger_entries (
   entry_kind TEXT NOT NULL CHECK (entry_kind IN ('earning','reversal','adjustment')),
   amount_units TEXT NOT NULL CHECK (
     amount_units <> ''
+    AND amount_units <> '0'
     AND amount_units NOT GLOB '*[^0-9]*'
     AND (amount_units = '0' OR substr(amount_units, 1, 1) BETWEEN '1' AND '9')
   ),
