@@ -160,6 +160,33 @@ export default {
         "SELECT COUNT(DISTINCT mechanism) AS count FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND mechanism IN ('generation_tree','merchant_reroute')",
         ["d1-valid-referral-order"]);
       assert(decisionMechanisms?.count === 2, "both independent referral mechanisms must be recorded");
+      const firstDecision = await first<{id:string;allocation_id:string;mechanism:string;currency:string}>(db,
+        "SELECT id,allocation_id,mechanism,currency FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) ORDER BY mechanism LIMIT 1",
+        ["d1-valid-referral-order"]);
+      assert(!!firstDecision?.id, "an audit decision row must be available for immutability checks");
+      let decisionUpdateRejected = false;
+      try {
+        await run(db, "UPDATE referral_entitlement_decisions SET decision='qualifies' WHERE id=?", [firstDecision!.id]);
+      } catch {
+        decisionUpdateRejected = true;
+      }
+      assert(decisionUpdateRejected, "audit-only decision rows must be immutable; reviewed outcomes require a new revision");
+      let decisionDeleteRejected = false;
+      try {
+        await run(db, "DELETE FROM referral_entitlement_decisions WHERE id=?", [firstDecision!.id]);
+      } catch {
+        decisionDeleteRejected = true;
+      }
+      assert(decisionDeleteRejected, "referral decision history must not be deletable");
+      let skippedRevisionRejected = false;
+      try {
+        await run(db,
+          "INSERT INTO referral_entitlement_decisions (id,allocation_id,mechanism,revision,decision,beneficiary_id,amount_minor,currency,source_evidence_ref,reason_code,rule_version,idempotency_key) VALUES (?,?,?,3,'unresolved',NULL,0,?,NULL,'test_revision_gap','referral-entitlement-v1','d1-invalid-revision-gap')",
+          ["d1-invalid-revision", firstDecision!.allocation_id, firstDecision!.mechanism, firstDecision!.currency]);
+      } catch {
+        skippedRevisionRejected = true;
+      }
+      assert(skippedRevisionRejected, "reviewed referral decisions must append strictly sequential revisions without skipping history");
       const unresolvedEarnings = await first<{count:number}>(db,
         "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND mechanism IN ('generation_tree','merchant_reroute')",
         ["d1-valid-referral-order"]);
