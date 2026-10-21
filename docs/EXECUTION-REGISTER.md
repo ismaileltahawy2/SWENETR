@@ -738,3 +738,10 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] The retry again completed as `failure` with an empty step list; the job has no runner name/ID and no downloadable log blob. The available evidence therefore still does not identify a source-code failure, but it also does not prove the cause is infrastructure.
 - [!] Do not change workflow configuration or code to mask this result. A future clean run must report its exact commit and actual executed steps.
 - [ ] Resume the substantive gate with the isolated D1 guard/token writer and race/rollback tests. No runtime reversal writer, payout, merge, or deployment is authorized by this checkpoint.
+
+
+## CI retry result confirmation — 2026-10-21 05:08 UTC
+
+- [x] Checked the retry of run `39547486331` after it left the queue: the run again concluded `failure`; its replacement job `119049754319` also has an empty step list and no downloadable log blob.
+- [!] The repeated pre-step failure remains unexplained by the available GitHub job payload. This is not evidence that application tests failed, nor enough evidence to label it a GitHub infrastructure incident.
+- [ ] Do not retry indefinitely or change workflow policy to hide the result. Keep the code head unchanged while deciding whether to wait for a naturally triggered run or continue the isolated-D1 implementation review. Runtime reversal writes, payouts, merge, and deployment remain blocked.
