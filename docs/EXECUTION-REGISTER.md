@@ -517,3 +517,15 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - PR #15 remains draft and unmerged. No production migration, deployment, payout, or reserve release occurred.
 - Owner-approved partial-reversal policy (2026-10-21): multiple append-only partial reversal rows may point to one original earning, with idempotency per reversal; the cumulative reversal total must not exceed the original earning. The pure BigInt validator enforces this only when given the complete earning/reversal slice. Migration 0017 checks a single reversal against the original earning but does not enforce the cumulative total at the database boundary. Therefore the cumulative/concurrent reversal writer remains BLOCKED and must not be represented as production-safe.
 - Next financial gate: design and test a D1-safe atomic cumulative-reversal guard/writer without SQLite numeric casts or SUM over arbitrary-precision `amount_units` TEXT. Also still blocked: trusted sale-level evidence for generation-tree and merchant-reroute entitlements, ledger integration, reconciliation, legal/tax review, and payout controls.
+
+
+## Owner-approved partial beneficiary reversals — 2026-10-21 04:04 UTC
+
+- [x] Record the owner-approved rule: multiple partial reversals are permitted; the cumulative amount for an original earning must not exceed that earning; each reversal is append-only and idempotent, and must match the original beneficiary, currency scale, allocation, and mechanism.
+- [x] Reconcile the referral-ledger integration plan so earlier full-only reversal statements are explicitly marked historical/superseded.
+- [x] Recheck CI run `39541419649`: all 14 workflow verification steps completed successfully.
+- [x] Confirm source-level gap: `fulfillAcceptedOrder` writes allocation/fulfillment and unresolved referral holds, but no completed beneficiary-ledger earning/reversal writer was identified in that path.
+- [ ] Implement a transaction-safe reversal writer after locating the authoritative original-earning creation path and confirming the D1 atomicity/serialization boundary.
+- [ ] Enforce cumulative reversal cap under concurrent requests using exact integer arithmetic; never use SQLite `SUM/CAST` on arbitrary-precision `amount_units` text.
+- [ ] Add exact-head tests for partial reversal, exact cumulative total, over-cumulative rejection, duplicate idempotency/retries, simultaneous reversals, and full batch rollback.
+- [ ] Rerun CI on the exact implementation head. No merge, production migration, reserve release, or payout is authorized by these checklist items.
