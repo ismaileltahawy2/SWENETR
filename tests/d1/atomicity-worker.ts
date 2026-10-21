@@ -22,9 +22,9 @@ async function createProduct(db: D1Database, id: string, ownerId: string, identi
   await run(db, "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'Test',10000,'EGP',2,'active',?)",
     [id, ownerId, id, identityId]);
 }
-async function createOrder(db: D1Database, id: string, productId: string, merchantId: string, identityId: string | null = null, referralCode: string | null = null) {
-  await run(db, "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id,referral_code) VALUES (?,?,?,?,?,?,1,10000,10000,'EGP','accepted',?,?)",
-    [id, productId, merchantId, "Test Buyer", "01000000000", "Isolated D1 test", identityId, referralCode]);
+async function createOrder(db: D1Database, id: string, productId: string, merchantId: string, identityId: string | null = null, referralCode: string | null = null, referralUserId: string | null = null) {
+  await run(db, "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id,referral_code,referral_user_id) VALUES (?,?,?,?,?,?,1,10000,10000,'EGP','accepted',?,?,?)",
+    [id, productId, merchantId, "Test Buyer", "01000000000", "Isolated D1 test", identityId, referralCode, referralUserId]);
 }
 async function createAllocation(db: D1Database, id: string, orderId: string) {
   await run(db, "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) VALUES (?,?,?,'EGP',10000,100,50,40,10,NULL,'pending')",
@@ -122,6 +122,31 @@ export default {
         surplusDeleteRejected = true;
       }
       assert(surplusDeleteRejected, "budget surplus ledger entries must not be deletable");
+
+      // A database-resolved referral owner is persisted on the order and retained for review,
+      // not paid merely because a valid code was supplied.
+      await createMerchant(db, "d1-valid-referral-owner");
+      await run(db, "UPDATE users SET referral_code=? WHERE id=?", ["SWN-VALID-OWNER", "d1-valid-referral-owner"]);
+      await createMerchant(db, "d1-valid-referral-seller");
+      await createProduct(db, "d1-valid-referral-product", "d1-valid-referral-seller");
+      await createOrder(db, "d1-valid-referral-order", "d1-valid-referral-product", "d1-valid-referral-seller", null, "SWN-VALID-OWNER", "d1-valid-referral-owner");
+      const persistedReferral = await first<{referral_code:string|null;referral_user_id:string|null}>(db,
+        "SELECT referral_code,referral_user_id FROM orders WHERE id=?", ["d1-valid-referral-order"]);
+      assert(persistedReferral?.referral_code === "SWN-VALID-OWNER", "order must snapshot the normalized referral code");
+      assert(persistedReferral?.referral_user_id === "d1-valid-referral-owner", "order must persist the database-resolved referral owner id");
+      const validReferralFulfillment = await fulfillAcceptedOrder(db, "d1-valid-referral-seller", "d1-valid-referral-order");
+      assert(validReferralFulfillment.ok, "order with a valid resolved referral owner should fulfill");
+      const validReferralAllocation = await first<{referral_user_id:string|null}>(db,
+        "SELECT referral_user_id FROM commission_allocations WHERE order_id=?", ["d1-valid-referral-order"]);
+      assert(validReferralAllocation?.referral_user_id === "d1-valid-referral-owner", "commission allocation must snapshot the resolved referral owner");
+      const validReferralReserve = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral'",
+        ["d1-valid-referral-order"]);
+      const validReferralSurplus = await first<{amount:number}>(db,
+        "SELECT COALESCE(SUM(amount_minor),0) AS amount FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='referral'",
+        ["d1-valid-referral-order"]);
+      assert(validReferralReserve?.amount === 40, "valid referral owner remains held until the entitlement rules are verified");
+      assert(validReferralSurplus?.amount === 0, "valid referral owner must not be misclassified as surplus");
 
       // A supplied but unverified referral code is an unresolved claim, not budget surplus.
       await createMerchant(db, "d1-referral-review-seller");
