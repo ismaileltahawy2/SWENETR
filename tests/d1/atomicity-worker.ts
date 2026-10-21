@@ -385,6 +385,16 @@ export default {
       });
       assert(partial.cumulativeReversedUnits === "60" && !partial.alreadyProcessed,
         "first partial reversal should commit 60 of 100");
+      const partialRetry = await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-earning", amountUnits: "60",
+        idempotencyKey: "reversal:d1-reversal:60", reversalEntryId: "different-retry-id",
+        ruleVersion: "test-reversal-v1",
+      });
+      assert(partialRetry.alreadyProcessed &&
+        partialRetry.reversalEntryId === "d1-reversal-entry-60" &&
+        partialRetry.cumulativeReversedUnits === "60",
+        "idempotent retry must return the original operation result and must not create a second reversal");
+
       let cumulativeOverrunRejected = false;
       try {
         await reverseBeneficiaryEarning(db, {
