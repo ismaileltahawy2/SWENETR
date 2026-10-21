@@ -54,15 +54,16 @@ export async function fulfillAcceptedOrder(
       .bind(orderId, merchantId),
   ];
 
-  // A database-resolved referral owner is attribution evidence, not commission eligibility.
-  // Keep the referral bucket held until the generation-tree/reroute rules prove who is owed.
-  // With no resolved claimant, the share is unclaimed under current policy and flows to surplus.
+  // Attribution is immutable evidence, not commission eligibility. A resolved owner stays held
+  // until the generation-tree/reroute rules prove entitlement. A supplied but unresolved code is
+  // also a live claim and must stay in review; only an order with no referral claim is unclaimed.
   if (allocation.referralShareMinor > 0) {
-    if (order.referral_user_id) {
+    if (order.referral_user_id || order.referral_code) {
+      const reserveReason = order.referral_user_id ? "held_for_review" : "unresolved_referral_claim";
       statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.referral_user_id ? "held_for_review" : "no_verified_referral", allocationId));
+        .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, reserveReason, allocationId));
     } else {
-      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+      statements.push(db.prepare("INSERT INTO budget_surplus_entries (id,allocation_id,source_bucket,amount_minor,currency,reason) SELECT ?,?,'referral',?,?,'no_referral_claim' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .bind(crypto.randomUUID(), allocationId, allocation.referralShareMinor, order.currency, allocationId));
     }
   }
