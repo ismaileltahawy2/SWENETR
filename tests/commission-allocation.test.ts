@@ -122,8 +122,8 @@ describe("precision-aware internal currency units", () => {
   test("uses explicit currency exponents for EGP/USD/EUR-style and zero/three-decimal currencies", () => {
     expect(majorAmountToInternalUnits("1.23", 2)).toBe("12300000000");
     expect(majorAmountToInternalUnits("1", 2)).toBe("10000000000");
-    expect(majorAmountToInternalUnits("123", 0)).toBe("123000000");
-    expect(majorAmountToInternalUnits("1.234", 3)).toBe("123400000");
+    expect(majorAmountToInternalUnits("123", 0)).toBe("12300000000");
+    expect(majorAmountToInternalUnits("1.234", 3)).toBe("123400000000");
     expect(majorAmountToInternalUnits("-1.23", 2)).toBe("-12300000000");
   });
 
