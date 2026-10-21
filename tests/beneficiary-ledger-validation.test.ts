@@ -74,6 +74,7 @@ describe("beneficiary ledger reversal validation", () => {
     expect(() => validateBeneficiaryLedgerReversals([earning(), earning()])).toThrow("duplicate ledger entry id");
     expect(() => validateBeneficiaryLedgerReversals([
       earning(),
+      reversal(),
       reversal({ id: "reverse-2" }),
     ])).toThrow("duplicate idempotency key");
     expect(() => validateBeneficiaryLedgerReversals([
