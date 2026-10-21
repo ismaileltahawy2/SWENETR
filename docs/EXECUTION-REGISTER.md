@@ -693,3 +693,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [!] Do not label the schema fixture as a D1 concurrency test, and do not claim the existing atomicity Worker covers reversal writes.
 - [ ] Next implementation task: extend the disposable-D1 Worker harness with dedicated earning/guard/reversal fixtures and concurrent HTTP request orchestration; add a fail-closed historical reconciliation test path before adding any production guard migration.
 - [ ] Keep runtime reversal writes, settlement/payout, merge, and deployment blocked until the exact-head D1 matrix passes.
+
+
+## CI trigger scope clarification — 2026-10-21 04:49 UTC
+
+- [x] Inspected `.github/workflows/verify.yml`: pushes to the feature branch trigger verification, but paths under `docs/**` are explicitly ignored.
+- [!] Therefore the successful CI run `39545246721` validates the source commit that triggered it, not the later documentation-only commits `a9507b47cd0b68911e4dc29ac4bac4c9d4061fee` or `a9648904ab691062a6941ff12924a566bb9caa74`. These commits changed documentation only; they did not change runtime code or migrations.
+- [x] Reconfirmed PR #15 remains open and draft; no merge or deployment occurred.
+- [ ] When code changes are eventually made for the cumulative-reversal guard, verify CI against the exact code head and preserve the resulting run/commit pair in this register. Documentation-only CI silence must not be described as a code verification failure or as fresh passing evidence.
