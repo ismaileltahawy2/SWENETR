@@ -35,6 +35,11 @@ export function decideReferralEntitlementDisposition(
 ): ReferralEntitlementDisposition {
   assertReferralMinorAmount(referralShareMinor);
 
+  const validDecisions: readonly string[] = ["qualifies", "does_not_qualify", "unresolved"];
+  if (!validDecisions.includes(generationTree) || !validDecisions.includes(merchantReroute)) {
+    throw new RangeError("referral eligibility decisions must use a recognized decision state");
+  }
+
   if (generationTree === "unresolved" || merchantReroute === "unresolved") {
     return {
       generationTreeMinor: 0,
