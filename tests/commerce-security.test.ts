@@ -70,13 +70,15 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(api).toContain('import { fulfillAcceptedOrder } from "../commerce/fulfillment"');
   expect(handler).toContain("fulfillAcceptedOrder(db, user.id, data.orderId)");
   expect(fulfillment).toContain('import { calculateCommissionAllocation, distributeAssociationPool } from "./commission-allocation"');
+  expect(fulfillment).toContain('import { decideReferralEntitlementDisposition } from "./referral-entitlement"');
   expect(fulfillment).toContain("calculateCommissionAllocation(order.total_minor)");
   expect(fulfillment).toContain("INSERT INTO commission_allocations");
   expect(fulfillment).toContain('"commission:" + order.id');
   expect(fulfillment).toContain("SELECT ?,?,?,?,?,?,?,?,?,?,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')");
   expect(fulfillment).toContain("order.referral_user_id");
   expect(fulfillment.indexOf("INSERT INTO commission_allocations")).toBeLessThan(fulfillment.indexOf("UPDATE orders SET status='fulfilled'"));
-  expect(fulfillment).toContain("no_verified_referral");
+  expect(fulfillment).toContain('"unresolved",\n      "unresolved",');
+  expect(fulfillment).toContain("referralDisposition.heldForReviewMinor");
   expect(fulfillment).toContain("held_for_review");
   expect(fulfillment).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
@@ -94,7 +96,9 @@ test("canonical identity review is fail-closed and server-authorized", () => {
 });
 
 test("a supplied referral string is not treated as verified referral attribution", () => {
-  expect(fulfillment).toContain("no_verified_referral");
+  expect(fulfillment).not.toContain("no_verified_referral");
+  expect(fulfillment).toContain("missing signup/order");
+  expect(fulfillment).toContain('"unresolved",\n      "unresolved",');
   expect(fulfillment).not.toContain("referral_code IS NOT NULL THEN 'eligible'");
 });
 
