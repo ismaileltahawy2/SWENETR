@@ -83,7 +83,7 @@ export default {
       assert(safePool?.association_pool_minor === (safeRewards?.amount ?? 0) + (safeAssociationReserve?.amount ?? 0) + (safeAssociationSurplus?.amount ?? 0),
         "Association rewards, unresolved-review reserve, and budget surplus must conserve the pool exactly");
 
-      // Confirmed unclaimed shares go directly to budget surplus, never a separate reserve.
+      // The Association share is confirmed unclaimed and goes to surplus; missing referral code alone does not prove both referral mechanisms ineligible.
       await createMerchant(db, "d1-surplus-seller");
       await run(db, "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,'new',?,'verified')",
         ["d1-surplus-identity", "SurplusBrand", "SurplusModel", "surplusbrand-surplusmodel"]);
@@ -97,13 +97,14 @@ export default {
       const surplusReserveCount = await first<{count:number}>(db,
         "SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)",
         ["d1-surplus-order"]);
-      assert(surplusAmounts?.referral === 40, "unclaimed referral share must flow directly to budget surplus");
+      assert(surplusAmounts?.referral === 0, "missing referral code alone must not classify the referral share as surplus");
       assert(surplusAmounts?.association === 10, "verified Association pool with no eligible merchants must flow directly to budget surplus");
-      assert(surplusReserveCount?.count === 0, "confirmed unclaimed shares must not remain in a separate reserve");
-       const unclaimedReferralReason = await first<{reason:string}>(db,
-         "SELECT reason FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='referral'",
+      assert(surplusReserveCount?.count === 1, "unresolved referral share must remain held for review while confirmed Association surplus is settled");
+       const unclaimedReferralReserve = await first<{amount:number;reason:string}>(db,
+         "SELECT amount_minor AS amount, reason FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral'",
          ["d1-surplus-order"]);
-       assert(unclaimedReferralReason?.reason === "no_verified_referral", "only an order with no referral claim may send the referral share to surplus");
+       assert(unclaimedReferralReserve?.amount === 40 && unclaimedReferralReserve.reason === "held_for_review",
+         "missing referral code must leave the referral share held because merchant-reroute eligibility is not independently resolved");
       const surplusEntry = await first<{id:string}>(db,
         "SELECT id FROM budget_surplus_entries WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND source_bucket='association'",
         ["d1-surplus-order"]);
