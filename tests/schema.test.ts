@@ -501,3 +501,28 @@ test("Association reward insert rejects stale membership eligibility", () => {
     .run("race-stale-reward", "race-allocation", "race-order", "race-candidate", "race-candidate-product", 10, "EGP", "{\"canonicalProductId\":\"race-identity\"}")).toThrow();
   expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='race-order'").get()).toEqual({ count: 0 });
 });
+
+test("beneficiary ledger entries are immutable and reversals must match the original earning", () => {
+  const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
+  insertUser.run("beneficiary-ledger-owner", "Ledger Owner", "ledger-owner@example.test", "hash", "salt", "customer");
+  insertUser.run("beneficiary-ledger-other", "Other Beneficiary", "ledger-other@example.test", "hash", "salt", "customer");
+  insertUser.run("beneficiary-ledger-merchant", "Ledger Merchant", "ledger-merchant@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("beneficiary-ledger-product", "beneficiary-ledger-merchant", "Ledger Product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+    .run("beneficiary-ledger-order", "beneficiary-ledger-product", "beneficiary-ledger-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("beneficiary-ledger-allocation", "beneficiary-ledger-order", "commission:beneficiary-ledger-order", "EGP", 10000, 100, 50, 40, 10);
+
+  const insertEntry = db.query("INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+  insertEntry.run("beneficiary-ledger-earning", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "earning", "100000000", "EGP", 2, "generation-tree-v1", "earning:beneficiary-ledger-order:owner", null);
+
+  // A valid compensating reversal references the original earning and preserves beneficiary/scale.
+  insertEntry.run("beneficiary-ledger-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:beneficiary-ledger-order:owner", "beneficiary-ledger-earning");
+  expect(() => db.query("UPDATE beneficiary_ledger_entries SET amount_units='200000000' WHERE id='beneficiary-ledger-earning'").run()).toThrow();
+  expect(() => db.query("DELETE FROM beneficiary_ledger_entries WHERE id='beneficiary-ledger-earning'").run()).toThrow();
+  expect(() => insertEntry.run("beneficiary-ledger-wrong-owner-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-other", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:wrong-owner", "beneficiary-ledger-earning")).toThrow();
+  expect(() => insertEntry.run("beneficiary-ledger-reversal-of-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:reversal", "beneficiary-ledger-reversal")).toThrow();
+  expect(() => insertEntry.run("beneficiary-ledger-duplicate-key", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "generation_tree", "earning", "100000000", "EGP", 2, "generation-tree-v1", "earning:beneficiary-ledger-order:owner", null)).toThrow();
+  expect(db.query("SELECT COUNT(*) AS count FROM beneficiary_ledger_entries").get()).toEqual({ count: 2 });
+});
