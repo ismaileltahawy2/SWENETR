@@ -123,15 +123,20 @@ export async function reverseBeneficiaryEarning(
     throw new RangeError("cumulative reversal amount must not exceed original earning");
   }
 
-  // A new guard is allowed only for an earning with no existing reversal history.
-  // The migration trigger rejects any attempt to initialize a nonzero baseline.
-  await db.prepare(
-    "INSERT OR IGNORE INTO beneficiary_reversal_guards (original_entry_id,reversed_units,version,pending_operation_id) VALUES (?,'0',0,NULL)",
-  ).bind(input.originalEntryId).run();
-
-  const guard = await db.prepare(
+  // Initialize only when absent. Re-inserting an existing guard would run the
+  // clean-history initialization trigger even when INSERT OR IGNORE later ignores
+  // the unique-key conflict, so first check and only then attempt initialization.
+  let guard = await db.prepare(
     "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
   ).bind(input.originalEntryId).first<GuardRow>();
+  if (!guard) {
+    await db.prepare(
+      "INSERT OR IGNORE INTO beneficiary_reversal_guards (original_entry_id,reversed_units,version,pending_operation_id) VALUES (?,'0',0,NULL)",
+    ).bind(input.originalEntryId).run();
+    guard = await db.prepare(
+      "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+    ).bind(input.originalEntryId).first<GuardRow>();
+  }
   if (!guard || guard.pending_operation_id !== null ||
       guard.reversed_units !== cumulativeBefore.toString()) {
     throw new Error("reversal guard does not match the complete immutable ledger history");
