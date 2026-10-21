@@ -753,3 +753,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Change committed as `532775b89beedab4c7aacb9c494ec89335eb5e33`.
 - [!] PR check run `39548076651` on that exact SHA again failed before any workflow step; job `119050694332` has `steps: []`, no runner ID/name, and no logs URL. This leaves the test changes unverified by this run; do not infer a source-code test failure from a job that never began steps.
 - [ ] The substantive runtime gate remains open: no D1 cumulative-reversal guard/writer, no concurrent reversal test, and no payout, merge, or deployment.
+
+
+## Canonical ledger amount encoding edge cases — 2026-10-21 05:11 UTC
+
+- [x] Extended the existing pure-validator tests to reject zero, negative, decimal-formatted, and whitespace-padded amount strings, plus duplicate ledger entry IDs.
+- [x] Commit: `c080f3f5fd176c24223a4c14df625ed54fc80784`.
+- [!] Recent PR runs `39548076651` and `39548100740` have failed before executing any workflow steps (empty step arrays; runner ID/name absent on the inspected job). The new test commit itself must not be reported as verified until a run on its exact SHA executes steps and passes.
+- [ ] Still outstanding: actual D1 guard/token migration and trusted writer, cumulative reversal concurrency and rollback tests, and a clean full CI run. PR #15 remains draft/open; no payouts or deployment.
