@@ -79,8 +79,8 @@ export async function reverseBeneficiaryEarning(
       throw new Error("matching reversal operation is not committed; refusing ambiguous retry");
     }
     const priorLedger = await db.prepare(
-      "SELECT id FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
-    ).bind(input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
+      "SELECT id FROM beneficiary_ledger_entries WHERE id=? AND entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
+    ).bind(priorOperation.reversal_entry_id, input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
     if (!priorLedger) throw new Error("committed operation has no matching immutable reversal row");
     return { ok: true, alreadyProcessed: true, reversalEntryId: priorLedger.id, cumulativeReversedUnits: priorOperation.proposed_reversed_units };
   }
@@ -178,14 +178,14 @@ export async function reverseBeneficiaryEarning(
     // A simultaneous same-key request may lose the unique-key race. Resolve it
     // only if the winning transaction committed the exact same payload.
     const winner = await db.prepare(
-      "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+      "SELECT operation_id,amount_units,proposed_reversed_units,status,original_entry_id,idempotency_key,reversal_entry_id FROM beneficiary_reversal_operations WHERE idempotency_key=?",
     ).bind(input.idempotencyKey).first<OperationRow>();
     if (winner?.status === "committed" &&
         winner.original_entry_id === input.originalEntryId &&
         winner.amount_units === input.amountUnits) {
       const winnerLedger = await db.prepare(
-        "SELECT id FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
-      ).bind(input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
+        "SELECT id FROM beneficiary_ledger_entries WHERE id=? AND entry_kind='reversal' AND idempotency_key=? AND reverses_entry_id=? AND amount_units=?",
+      ).bind(winner.reversal_entry_id, input.idempotencyKey, input.originalEntryId, input.amountUnits).first<{id:string}>();
       if (winnerLedger) {
         return { ok: true, alreadyProcessed: true, reversalEntryId: winnerLedger.id, cumulativeReversedUnits: winner.proposed_reversed_units };
       }
