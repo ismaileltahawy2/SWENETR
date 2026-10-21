@@ -11,6 +11,11 @@ const migrationPaths = [
   "../migrations/0004_storefront_taxonomy_feedback.sql",
   "../migrations/0005_merchant_association_pool.sql",
   "../migrations/0006_fulfillment_allocation_invariant.sql",
+  "../migrations/0007_budget_surplus_ledger.sql",
+  "../migrations/0008_beneficiary_precision_ledger.sql",
+  "../migrations/0009_beneficiary_ledger_periods.sql",
+  "../migrations/0010_signup_referral_attributions.sql",
+  "../migrations/0011_order_referral_owner.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -56,6 +61,25 @@ describe("ordered D1 commerce migrations", () => {
 
     const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all();
     expect(orderColumns.map((column) => column.name)).toContain("canonical_product_id");
+    expect(orderColumns.map((column) => column.name)).toContain("referral_user_id");
+  });
+
+  test("order referral code resolves to a real account and attribution cannot be rewritten", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role,referral_code) VALUES (?,?,?,?,?,?,?)",
+    ).run("ref-owner", "Referral Owner", "ref-owner@example.test", "hash", "salt", "customer", "SWN-REFOWNER");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("ref-merchant", "Referral Merchant", "ref-merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("ref-product", "ref-merchant", "Referral product", "General", 10000, 2);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,referral_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?,'pending',?)",
+    ).run("ref-order", "ref-product", "ref-merchant", "Buyer", "01000000000", "Test address", 1, 10000, 10000, "EGP", "SWN-REFOWNER", "ref-owner");
+    expect(db.query("SELECT referral_user_id FROM orders WHERE id='ref-order'").get()).toEqual({ referral_user_id: "ref-owner" });
+    expect(() => db.query("UPDATE orders SET referral_user_id=NULL WHERE id='ref-order'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET referral_code='OTHER' WHERE id='ref-order'").run()).toThrow();
   });
 
   test("automatically enrolls merchants and enforces commission ledger conservation", () => {
