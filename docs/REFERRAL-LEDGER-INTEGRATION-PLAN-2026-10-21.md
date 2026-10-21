@@ -60,3 +60,5 @@ Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until tr
 
 
 - Currency validation now requires exactly three uppercase ASCII letters (for example, `EGP`) rather than any three characters. Regression cases reject lowercase codes and whitespace-padded values. This prevents malformed currency labels from entering the reconciliation helper; exact-head CI is still required.
+
+- Added migration `0017_canonical_ledger_currency.sql`: D1 now rejects new beneficiary-ledger rows whose currency is not exactly three uppercase ASCII letters, matching the pure validator. Existing immutable rows are not rewritten. The migration and recent validator changes still require exact-head CI and migration-suite verification before merge/deploy.
