@@ -38,7 +38,8 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
 - [ ] Explicit self-referral policy (business rule not yet decided; do not infer).
 - [x] Added schema test that customer, merchant, and supplier referral owners can introduce accounts without changing the referred account role, and signup attribution alone creates no commission allocation/earning; CI verification pending.
-- [ ] Persisted commission ledger conservation and full reversal/reconciliation workflow tests.
+- [ ] Persisted commission ledger conservation and full reconciliation workflow tests.
+- [x] Added migration 0013 to reject ledger `adjustment` entries until authorization, linkage, and cumulative-limit rules are explicitly implemented; schema and isolated-D1 guard assertions are being added/verified.
 - [x] Added database guard migration 0012 and schema tests requiring a full earning reversal to match the original amount and rejecting a second reversal; CI verification pending.
 - [ ] Live deployment/login-loop verified separately; no production deploy was performed.
 - [ ] No merge or payout performed without explicit authorization.
