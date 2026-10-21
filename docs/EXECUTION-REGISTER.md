@@ -477,3 +477,11 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - [ ] Integrate dual attribution into transactional fulfillment only after each mechanism's entitlement is verified; keep unresolved entitlements held.
 - [ ] Add conservation, boundary/overflow, reversals, retries, monthly-close, D1 migration and payout-gate tests. Legacy `amount_minor` rows retain their old scale. No real payout or production migration before review and separate authorization.
 
+
+
+### Beneficiary reversal validation helper — coded, CI pending (2026-10-21)
+- Added `src/lib/commerce/beneficiary-ledger-validation.ts`, a pure BigInt validator for a loaded ledger slice. It rejects duplicate entry IDs/idempotency keys, missing or mismatched reversal targets, cross-beneficiary/currency-scale reversals, non-canonical amounts, and cumulative reversals above the original earning.
+- Partial reversals are allowed, but the aggregate cannot exceed the original earning. Adjustment entries fail closed until an explicit adjustment policy exists.
+- Added `tests/beneficiary-ledger-validation.test.ts` covering partial reversals, over-reversal, missing/wrong targets, beneficiary/currency mismatch, duplicates, invalid amounts and unresolved adjustments.
+- Commits: helper `4d41863f2eec3e69f931efb012edc2c9e411e258`; tests `e71f69b8cb2950d34cb4a770a713683507a54076`.
+- **Boundary:** this validates only the complete ledger slice passed by its caller. It is not yet wired to D1 reads/writes, does not by itself make a multi-row write atomic, and cannot replace D1 uniqueness constraints or transaction-level reconciliation. CI and isolated D1 migration checks are pending. No payout, production migration or deployment.
