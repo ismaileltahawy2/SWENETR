@@ -86,5 +86,8 @@ describe("migration 0020 budget surplus preservation", () => {
     ).toEqual({ count: 2 });
     expect(() => db.query("UPDATE budget_surplus_entries SET amount_minor=9 WHERE id=?").run("migrate-surplus-existing"))
       .toThrow("budget surplus entries are immutable");
+
+    expect(() => db.query("DELETE FROM budget_surplus_entries WHERE id=?").run("migrate-surplus-existing"))
+      .toThrow("budget surplus entries cannot be deleted");
   });
 });
