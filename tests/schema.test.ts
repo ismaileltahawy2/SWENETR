@@ -424,3 +424,23 @@ test("fulfillment guard refuses an already-allocated order and preserves its sta
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("fulfillment-guard-duplicate", "fulfillment-guard-order", "commission:duplicate-attempt", "EGP", 10000, 100, 50, 40, 10)).toThrow();
 });
+
+
+test("database rejects fulfillment until the commission allocation exists", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("ledger-invariant-merchant", "Ledger Invariant", "ledger-invariant@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("ledger-invariant-product", "ledger-invariant-merchant", "Invariant product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("ledger-invariant-order", "ledger-invariant-product", "ledger-invariant-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+
+  expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run()).toThrow();
+  expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
+    .toEqual({ status: "accepted" });
+
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("ledger-invariant-allocation", "ledger-invariant-order", "commission:ledger-invariant-order", "EGP", 10000, 100, 50, 40, 10);
+  expect(db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run().changes).toBe(1);
+  expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
+    .toEqual({ status: "fulfilled" });
+});
