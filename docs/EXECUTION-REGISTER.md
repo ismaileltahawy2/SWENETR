@@ -430,3 +430,11 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - The platform commission remains 1% of gross sale, with the overall commission split unchanged at 50% SWENETR / 40% referral mechanisms / 10% Merchant Association.
 - This owner-approved rule supersedes the earlier pending-conflict wording for this specific overlap: when both mechanisms are valid for the same eligible deal, split the referral bucket 20/20 rather than holding solely because both apply. Each mechanism still requires verified attribution, qualifying-event evidence, idempotency, reversal handling, and audit.
 - This is an approved business rule, **not proof of implementation**. Code, schema, arithmetic/conservation tests, concurrency/idempotency tests, and end-to-end verification remain pending. Rewards stay held; no payout, production deployment, or live migration is authorized.
+
+### P1 — Precision-aware fractional beneficiary ledger (design only, 2026-10-21)
+- [ ] Owner confirmation required before treating the proposed 1,000 internal units per piastre and monthly carry-forward as an approved financial rule.
+- [x] Record an additive migration design without changing existing money columns or historical financial facts: [Fractional Ledger Design](FRACTIONAL-LEDGER-DESIGN.md).
+- [ ] After explicit approval, add precision-aware ledger schema, integer-only helpers, scale/rule versioning, beneficiary-specific carry-forward balances and idempotent monthly close.
+- [ ] Integrate the dual-attribution split into transactional fulfillment only after each mechanism's entitlement is verified; keep unresolved entitlements held.
+- [ ] Add conservation, reversals, retries, monthly-close, D1 migration and payout-gate tests. No real payout or production migration before review and authorization.
+
