@@ -1,6 +1,7 @@
 import { cancelPendingOrder } from "../../src/lib/commerce/cancellation";
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import { fulfillAcceptedOrder } from "../../src/lib/commerce/fulfillment";
+import { reverseBeneficiaryEarning } from "../../src/lib/commerce/beneficiary-reversal";
 
 type TestEnv = { DB: D1Database };
 type BindValue = string | number | null;
@@ -370,7 +371,76 @@ export default {
       assert(checkoutOrders?.count === 1 && checkoutOrders.quantity === 1,
         "only one checkout may reserve the single remaining unit");
 
-      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true });
+      // Cumulative beneficiary reversal tests run against Wrangler's isolated local D1.
+      await createMerchant(db, "d1-reversal-merchant");
+      await createProduct(db, "d1-reversal-product", "d1-reversal-merchant");
+      await createOrder(db, "d1-reversal-order", "d1-reversal-product", "d1-reversal-merchant");
+      await createAllocation(db, "d1-reversal-allocation", "d1-reversal-order");
+      await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,'merchant_reroute','earning','100','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','earning:d1-reversal',NULL)",
+        ["d1-reversal-earning", "d1-reversal-allocation", "d1-reversal-merchant"]);
+      const partial = await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-earning", amountUnits: "60",
+        idempotencyKey: "reversal:d1-reversal:60", reversalEntryId: "d1-reversal-entry-60",
+        ruleVersion: "test-reversal-v1",
+      });
+      assert(partial.cumulativeReversedUnits === "60" && !partial.alreadyProcessed,
+        "first partial reversal should commit 60 of 100");
+      let cumulativeOverrunRejected = false;
+      try {
+        await reverseBeneficiaryEarning(db, {
+          originalEntryId: "d1-reversal-earning", amountUnits: "41",
+          idempotencyKey: "reversal:d1-reversal:41", reversalEntryId: "d1-reversal-entry-41",
+          ruleVersion: "test-reversal-v1",
+        });
+      } catch {
+        cumulativeOverrunRejected = true;
+      }
+      const reversalAfterOverrun = await first<{reversed_units:string;version:number;pending_operation_id:string|null}>(
+        db, "SELECT reversed_units,version,pending_operation_id FROM beneficiary_reversal_guards WHERE original_entry_id=?",
+        ["d1-reversal-earning"]);
+      const reversalRowsAfterOverrun = await first<{count:number}>(
+        db, "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?",
+        ["d1-reversal-earning"]);
+      assert(cumulativeOverrunRejected && reversalAfterOverrun?.reversed_units === "60" &&
+        reversalAfterOverrun.version === 1 && reversalAfterOverrun.pending_operation_id === null &&
+        reversalRowsAfterOverrun?.count === 1,
+        "60 + 41 must fail without changing guard or ledger");
+
+      await createProduct(db, "d1-reversal-exact-product", "d1-reversal-merchant");
+      await createOrder(db, "d1-reversal-exact-order", "d1-reversal-exact-product", "d1-reversal-merchant");
+      await createAllocation(db, "d1-reversal-exact-allocation", "d1-reversal-exact-order");
+      await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,'merchant_reroute','earning','100','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','earning:d1-reversal-exact',NULL)",
+        ["d1-reversal-exact-earning", "d1-reversal-exact-allocation", "d1-reversal-merchant"]);
+      await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-exact-earning", amountUnits: "60",
+        idempotencyKey: "reversal:d1-reversal-exact:60", reversalEntryId: "d1-reversal-exact-entry-60",
+        ruleVersion: "test-reversal-v1",
+      });
+      const exact = await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-exact-earning", amountUnits: "40",
+        idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "d1-reversal-exact-entry-40",
+        ruleVersion: "test-reversal-v1",
+      });
+      assert(exact.cumulativeReversedUnits === "100",
+        "60 + 40 must commit and exactly exhaust the original earning");
+
+      const duplicateRetry = await reverseBeneficiaryEarning(db, {
+        originalEntryId: "d1-reversal-exact-earning", amountUnits: "40",
+        idempotencyKey: "reversal:d1-reversal-exact:40", reversalEntryId: "different-retry-id-is-ignored",
+        ruleVersion: "test-reversal-v1",
+      });
+      assert(duplicateRetry.alreadyProcessed && duplicateRetry.reversalEntryId === "d1-reversal-exact-entry-40",
+        "same-key retry must return the existing immutable reversal row");
+
+      let directBypassRejected = false;
+      try {
+        await run(db, "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id) VALUES ('d1-reversal-bypass','d1-reversal-allocation','d1-reversal-merchant','merchant_reroute','reversal','1','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','reversal:bypass','d1-reversal-earning')");
+      } catch {
+        directBypassRejected = true;
+      }
+      assert(directBypassRejected, "direct reversal insert without an active guard token must be rejected");
+
+      return Response.json({ ok: true, d1BatchRollback: true, allocationFirstFulfillment: true, resolvedReferralOwnerHeldForReview: true, cancelledReferralOrderHasNoFinancialAllocation: true, staleAssociationEligibilityRejected: true, cancellationFulfillmentRaceConservedStock: true, concurrentCheckoutLimitedStockConserved: true, cumulativeReversalOverrunRejected: true, exactReversalCapAccepted: true, reversalIdempotentRetry: true, directReversalBypassRejected: true });
     } catch (error) {
       return Response.json({ ok: false, error: error instanceof Error ? error.message : String(error) }, { status: 500 });
     }
