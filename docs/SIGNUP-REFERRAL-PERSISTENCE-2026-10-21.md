@@ -24,3 +24,11 @@
 The first full HTTP verification run exposed a test-harness gap: the isolated migration script only applied `000*.sql`, so it skipped migration `0010` and then failed when runtime code selected `users.referral_code`. The migration runner now applies all four-digit numbered migrations and explicitly asserts the referral column, attribution table, and unique-code index exist before proceeding. The next CI run must confirm this correction; the earlier failure is not treated as a successful test.
 
 GitHub Actions verification was triggered by these commits. The latest result must be checked on the final commit before this work is considered verified. The live Higgsfield login issue is a separate deployment/runtime issue and is not claimed as fixed by this change.
+
+
+## Follow-up test coverage added — 2026-10-21
+
+- Isolated D1 atomicity test now creates a referral owner with a database-stored share code, attaches that resolved owner ID and code to an order, fulfills the order, and asserts the commission allocation retains the owner ID.
+- The same test asserts the 40% referral share stays in a review reserve and does not become budget surplus while entitlement rules remain unresolved.
+- A cancellation scenario reserves one inventory unit, cancels a referral-attributed pending order, and asserts stock is restored exactly once, order commission status is cancelled, and no commission allocation, referral reserve, or budget-surplus entry is created.
+- These are committed test changes, not a claim that the new CI run has passed. Verify the latest branch-head workflow before treating the added coverage as green.
