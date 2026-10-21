@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
+import { validateBeneficiaryLedgerReversals, type BeneficiaryLedgerValidationEntry } from "../src/lib/commerce/beneficiary-ledger-validation";
 
 const migrationPaths = [
   "../migrations/0001_init.sql",
@@ -650,4 +651,124 @@ test("signup referral attribution is role-independent metadata and creates no ea
   expect(db.query("SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE beneficiary_id IN ('signup-ref-owner-customer','signup-ref-owner-merchant','signup-ref-owner-supplier')").get()).toEqual({ count: 0 });
   expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations").get()).toEqual({ count: 0 });
   expect(db.query("SELECT COUNT(*) AS count FROM signup_referral_attributions").get()).toEqual({ count: 3 });
+});
+
+
+describe("pure beneficiary ledger reversal validation", () => {
+  const makeEntry = (
+    overrides: Partial<BeneficiaryLedgerValidationEntry> &
+      Pick<BeneficiaryLedgerValidationEntry, "id" | "entryKind" | "amountUnits">,
+  ): BeneficiaryLedgerValidationEntry => ({
+    id: overrides.id,
+    allocationId: "validation-allocation",
+    mechanism: "generation_tree",
+    beneficiaryId: "validation-beneficiary",
+    currency: "EGP",
+    currencyMinorExponent: 2,
+    unitsPerMinorUnit: "100000000",
+    scaleVersion: "internal-units-per-minor-v1",
+    entryKind: overrides.entryKind,
+    amountUnits: overrides.amountUnits,
+    idempotencyKey: `validation-key:${overrides.id}`,
+    reversesEntryId: overrides.entryKind === "reversal" ? "validation-earning" : null,
+    ...overrides,
+  });
+
+  test("accepts exact cumulative cap and rejects an over-cap sum", () => {
+    const earning = makeEntry({
+      id: "validation-earning",
+      entryKind: "earning",
+      amountUnits: "100",
+      reversesEntryId: null,
+    });
+    expect(validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({ id: "validation-reversal-60", entryKind: "reversal", amountUnits: "60" }),
+      makeEntry({ id: "validation-reversal-40", entryKind: "reversal", amountUnits: "40" }),
+    ])).toEqual({ entryCount: 3, reversalCount: 2 });
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({ id: "validation-reversal-60-over", entryKind: "reversal", amountUnits: "60" }),
+      makeEntry({ id: "validation-reversal-41-over", entryKind: "reversal", amountUnits: "41" }),
+    ])).toThrow("cumulative reversal amount must not exceed original earning");
+  });
+
+  test("uses exact BigInt arithmetic for amounts beyond Number safe integer range", () => {
+    const amount = "900719925474099312345";
+    const earning = makeEntry({
+      id: "validation-large-earning",
+      entryKind: "earning",
+      amountUnits: amount,
+      reversesEntryId: null,
+    });
+    expect(validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({
+        id: "validation-large-reversal-a",
+        entryKind: "reversal",
+        amountUnits: "900719925474099312000",
+        reversesEntryId: earning.id,
+      }),
+      makeEntry({
+        id: "validation-large-reversal-b",
+        entryKind: "reversal",
+        amountUnits: "345",
+        reversesEntryId: earning.id,
+      }),
+    ])).toEqual({ entryCount: 3, reversalCount: 2 });
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({
+        id: "validation-large-over-a",
+        entryKind: "reversal",
+        amountUnits: "900719925474099312000",
+        reversesEntryId: earning.id,
+      }),
+      makeEntry({
+        id: "validation-large-over-b",
+        entryKind: "reversal",
+        amountUnits: "346",
+        reversesEntryId: earning.id,
+      }),
+    ])).toThrow("cumulative reversal amount must not exceed original earning");
+  });
+
+  test("rejects mismatched allocation/mechanism/beneficiary and duplicate idempotency keys", () => {
+    const earning = makeEntry({
+      id: "validation-match-earning",
+      entryKind: "earning",
+      amountUnits: "100",
+      reversesEntryId: null,
+    });
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({
+        id: "validation-wrong-beneficiary",
+        entryKind: "reversal",
+        amountUnits: "1",
+        reversesEntryId: earning.id,
+        beneficiaryId: "different-beneficiary",
+      }),
+    ])).toThrow("reversal must match original allocation, mechanism, beneficiary, and currency scale");
+
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning,
+      makeEntry({
+        id: "validation-duplicate-a",
+        entryKind: "reversal",
+        amountUnits: "1",
+        reversesEntryId: earning.id,
+        idempotencyKey: "same-validation-key",
+      }),
+      makeEntry({
+        id: "validation-duplicate-b",
+        entryKind: "reversal",
+        amountUnits: "1",
+        reversesEntryId: earning.id,
+        idempotencyKey: "same-validation-key",
+      }),
+    ])).toThrow("duplicate idempotency key");
+  });
 });
