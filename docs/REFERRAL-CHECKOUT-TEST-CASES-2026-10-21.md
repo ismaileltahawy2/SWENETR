@@ -43,7 +43,15 @@ Prefer extracting the order-creation/database work into a small shared service u
 - **Passed:** valid referral code with whitespace/mixed case resolves to the canonical database code and owner ID and persists both on the order.
 - **Passed:** unknown non-empty code rejects without changing stock or creating an order/event/attribution.
 - **Passed:** absent/empty code creates an order without referral attribution.
+- **Passed in current CI run 39533482141:** two simultaneous real HTTP checkout requests against disposable local D1 competed for limited stock; exactly one order/event succeeded, stock remained nonnegative, and total reserved quantity matched available stock. This is integration evidence for the tested handler/runtime, not a production traffic guarantee.
 - **Passed in run 729:** isolated cancellation and fulfillment controls, cancellation-versus-fulfillment race, and forced order-insert failure scenario against disposable D1.
 - **Passed in run 732:** exhaustive dual-attribution arithmetic conservation checks for referral bucket values 0–10,000 minor units and the 1,000 EGP example.
 - **Passed in run 737:** duplicate-fulfillment retry and cancellation-after-fulfillment HTTP checks; second terminal mutation rejected and fulfilled allocation/event counts remain unchanged.
-- **Still open:** role matrix for referral owners; explicit self-referral policy; immutable generation-tree/reroute eligibility evidence; integration of the beneficiary ledger with entitlement decisions; full persisted-ledger conservation; dedicated reversal/reconciliation coverage.
+- **Still open:** referral-owner role matrix (customer/merchant/supplier), explicit self-referral policy, immutable generation-tree/reroute eligibility evidence, integration of the beneficiary ledger with entitlement decisions, full persisted-ledger conservation, and dedicated reversal/reconciliation coverage.
+
+## Next implementation order
+
+1. Add HTTP-level checkout cases for each referral-owner role using disposable D1; verify the canonical owner and code persist unchanged and that account role does not silently rewrite attribution.
+2. Keep self-referral blocked from automatic settlement until a policy is explicitly approved; test the selected policy at the order and entitlement boundaries.
+3. Implement trusted, server-created sale-level evidence for generation-tree and merchant-reroute, then test evidence -> immutable decision -> beneficiary ledger as one atomic/idempotent workflow.
+4. Add persisted-ledger conservation, duplicate/reversal rejection, and reconciliation tests before enabling any release path.
