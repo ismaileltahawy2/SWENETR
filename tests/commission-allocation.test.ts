@@ -166,3 +166,24 @@ describe("precision-aware internal currency units", () => {
     expect(() => splitInternalUnitsEqually("-1")).toThrow(RangeError);
   });
 });
+
+
+describe("dual referral split conservation across minor-unit edge cases", () => {
+  test("preserves the exact existing referral bucket for every amount from 0 through 10,000 minor units", () => {
+    for (let referralShareMinor = 0; referralShareMinor <= 10_000; referralShareMinor += 1) {
+      const split = splitReferralShareForDualAttribution(referralShareMinor, true, true);
+      expect(split.generationTreeMinor + split.merchantRerouteMinor).toBe(referralShareMinor);
+      expect(split.roundingRemainderMinor).toBeGreaterThanOrEqual(0);
+      expect(split.roundingRemainderMinor).toBeLessThanOrEqual(1);
+    }
+  });
+
+  test("dual attribution never changes the platform commission or creates a second referral bucket", () => {
+    const allocation = calculateCommissionAllocation(100_000);
+    const split = splitReferralShareForDualAttribution(allocation.referralShareMinor, true, true);
+    expect(allocation.commissionMinor).toBe(1_000);
+    expect(allocation.projectShareMinor).toBe(500);
+    expect(split.generationTreeMinor + split.merchantRerouteMinor).toBe(400);
+    expect(allocation.projectShareMinor + split.generationTreeMinor + split.merchantRerouteMinor + allocation.associationPoolMinor).toBe(allocation.commissionMinor);
+  });
+});
