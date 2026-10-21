@@ -57,3 +57,6 @@ Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until tr
 - Changes are on the current draft PR branch (latest test commit `72c39646f1a61b863e5efff1929029d6abd1dd3b`). No CI run or combined status is available for that exact commit yet; this hardening must not be marked verified until CI passes.
 
 - Follow-up hardening also makes the pure validator reject blank entry/beneficiary IDs, blank idempotency keys or scale versions, malformed currency/exponent values, noncanonical units-per-minor-unit, and unknown runtime entry kinds. This mirrors key database constraints before reconciliation; exact-head CI remains pending.
+
+
+- Currency validation now requires exactly three uppercase ASCII letters (for example, `EGP`) rather than any three characters. Regression cases reject lowercase codes and whitespace-padded values. This prevents malformed currency labels from entering the reconciliation helper; exact-head CI is still required.
