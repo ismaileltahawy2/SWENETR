@@ -638,3 +638,12 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [ ] New earning gate: once guard rows are introduced, any future earning creation path must create its guard in the same atomic D1 transaction/batch, or a DB-enforced earning-insert trigger must create it. Pick one after locating every ledger writer; do not add a trigger before proving it cannot conflict with historical backfill and trigger order.
 - [ ] The immediate implementation prerequisite is a repository-wide authoritative inventory of every insert path for `beneficiary_ledger_entries`, followed by a migration/backfill fixture containing: no historical rows, one earning with no reversals, multiple historical partial reversals at exact cap, and an over-cap/inconsistent legacy slice that must fail closed.
 - [ ] No runtime code or SQL migration changed. The cumulative cap is still not enforced transactionally, and partial reversals remain unavailable for settlement.
+
+
+## Targeted beneficiary-ledger writer inventory — 2026-10-21 04:34 UTC
+
+- [x] Inspected the full repository tree for this branch and read the relevant commerce API/service files: `src/lib/api/commerce.functions.ts`, `src/lib/commerce/fulfillment.ts`, `cancellation.ts`, `commission-allocation.ts`, `order-referral.ts`, `referral-entitlement.ts`, `beneficiary-period.ts`, `precision-units.ts`, and `signup-attribution.ts`.
+- [x] No insert into `beneficiary_ledger_entries`, no `entry_kind='earning'` writer, and no reversal writer were found in those targeted application paths. Existing helper modules explicitly describe themselves as pure/design-only or require callers to persist ledger facts separately.
+- [!] Scope qualification: this is a targeted source review, not a formal proof that every repository file or external/manual database writer is absent. The schema test directly inserts an earning as a fixture. No production beneficiary-ledger writer was found in the inspected commerce paths.
+- [ ] Consequence: do not build the guard trigger on the assumption there is already a centralized earning writer. The implementation must introduce one explicit service boundary (or another demonstrably atomic earning+guard path) and prevent reversal writes outside it within the application's own write surface.
+- [ ] Before implementation, define migration behavior for historical ledger rows and add D1 integration tests for the new service. No source runtime code or migration changed in this pass; no test run, merge, deployment, or payout was performed.
