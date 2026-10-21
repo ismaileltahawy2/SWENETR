@@ -34,13 +34,13 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 - [x] Cancellation/fulfillment terminal-race and stock restoration checks passed in the earlier disposable-D1 HTTP test run.
 - [x] Dual-attribution arithmetic helper tests exhaustively verify conservation and odd-unit remainder; covered by successful CI run 732.
 - [x] Duplicate fulfillment retry and cancellation-after-fulfillment HTTP checks passed in run 737 on commit `db267b901d39457c409aac05eaa612317c1ef2ae`.
-- [x] Full CI workflow passed on that tested snapshot, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke test, mutation tests, and production bundle build.
+- [x] Full CI workflow passed on exact head `0f8bb4599b6c9e3a23486ef95c2cabe0196d9ba5` in run `39535615733`, including typecheck, automated tests, isolated D1 migration smoke test, Worker build/HTTP smoke test, mutation tests, concurrent checkout stock reservation, and production bundle build.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
 - [ ] Explicit self-referral policy (business rule not yet decided; do not infer).
-- [x] Added schema test that customer, merchant, and supplier referral owners can introduce accounts without changing the referred account role, and signup attribution alone creates no commission allocation/earning; CI verification pending.
+- [x] Schema and isolated-D1 HTTP tests verify customer, merchant, and supplier referral owners can introduce accounts without changing the referred account role, and signup attribution alone creates no commission allocation/earning; covered by CI run `39535615733`.
 - [ ] Persisted commission ledger conservation and full reconciliation workflow tests.
-- [x] Added migration 0013 to reject ledger `adjustment` entries until authorization, linkage, and cumulative-limit rules are explicitly implemented; schema and isolated-D1 guard assertions are being added/verified.
-- [x] Added database guard migration 0012 and schema tests requiring a full earning reversal to match the original amount and rejecting a second reversal; CI verification pending.
+- [x] Migration 0013 rejects ledger `adjustment` entries until authorization, linkage, and cumulative-limit rules are implemented; schema and isolated-D1 guard assertions passed CI run `39535615733`.
+- [x] Database guards and isolated-D1 tests require a full earning reversal to match the original amount and reject a second reversal, cross-allocation reversal, cross-mechanism reversal, and partial reversal; covered by CI run `39535615733`.
 - [ ] Live deployment/login-loop verified separately; no production deploy was performed.
 - [ ] No merge or payout performed without explicit authorization.
 
@@ -48,9 +48,9 @@ Earlier runs remain useful for their own checked-out snapshots: [run 729](https:
 
 - **CI / terminal-state safety:** run 737 passed on commit `db267b901d39457c409aac05eaa612317c1ef2ae`: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527441954. This includes duplicate fulfillment retry and cancellation after fulfillment checks.
 - **Checkout referral end-to-end:** valid, invalid, and absent code cases pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
-- **Atomicity evidence:** earlier disposable-D1 tests cover a forced order-insert failure and terminal-state races. These are test-environment results, not proof of production deployment behavior.
+- **Atomicity and concurrency evidence:** disposable-D1 tests cover forced order-insert rollback, terminal-state races, duplicate fulfillment, cancellation after fulfillment, and two concurrent real-HTTP checkout requests competing for limited stock. In the concurrent test, exactly one request succeeds and persisted stock/order/event counts are asserted. These are test-environment results, not proof of production deployment behavior.
 - **Commission arithmetic:** exact integer allocation and dual-attribution split conservation have tests; the split helper does not establish who qualifies.
-- **Ledger reversal guard:** migration 0012 adds a fail-closed database trigger so a reversal must exactly match the original earning and an earning cannot be reversed twice. Schema tests cover partial reversal, duplicate reversal, wrong beneficiary, reversal-of-reversal, immutable rows, and duplicate idempotency key; latest CI is pending.
+- **Ledger reversal guard:** migrations 0012 and 0018 enforce full-amount, once-only reversals tied to the same beneficiary, currency scale, allocation, and mechanism. Isolated-D1 tests reject partial, duplicate, cross-allocation, and cross-mechanism reversals. CI run `39535615733` passed these migration and regression gates on exact head `0f8bb4599b6c9e3a23486ef95c2cabe0196d9ba5`.
 - **Commission mechanism integration:** still open. The approved single-mechanism/full-bucket rule is documented and covered by pure arithmetic tests, but fulfillment still supplies `unresolved` for both mechanisms until independent evidence is persisted and connected to beneficiary-ledger entries. No claim is made that final entitlement decisions, complete ledger conservation, reconciliation, or payouts are complete.
 - **Safety boundary:** uncertain referral claims remain held for review; only confirmed unearned amounts go to budget surplus. No production deployment, merge, or payout was performed.
 
@@ -64,3 +64,8 @@ CI run `39535615733` completed with conclusion `success` on exact code head `0f8
 This checkpoint supersedes any earlier “CI pending” wording above for this exact head only. It verifies CI and an isolated disposable database, not live deployment, production D1, or business entitlement readiness.
 
 The referral integration remains blocked on trusted, server-derived and persisted evidence for generation-tree and merchant-reroute sale eligibility; explicit self-referral policy; atomic evidence-backed decision-to-beneficiary-ledger writes; complete conservation/idempotency/reversal/reconciliation tests; and separate live login/deployment verification. Fulfillment continues to create audit-only unresolved decision rows and hold the entire referral share. No merge, production deployment/migration, reserve release, or payout is authorized.
+
+
+## Concurrent checkout verification correction
+
+The direct built-Worker HTTP concurrency test is present in `scripts/test-http-session-security.mjs` as `HTTP-CHECKOUT-08`. It sends two simultaneous checkout requests for quantity 4 against stock 5, then asserts exactly one successful request, stock 1, one order, total ordered quantity 4, and one order event. This check passed in CI run `39535615733` on exact head `0f8bb4599b6c9e3a23486ef95c2cabe0196d9ba5`. The separate trusted referral-entitlement and beneficiary-ledger integration gaps remain open.
