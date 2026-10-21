@@ -33,7 +33,7 @@ test -d "$ROOT/dist/client" || {
 }
 
 # Initialize only disposable local D1, never a remote database.
-for migration in "$ROOT"/migrations/000*.sql; do
+for migration in "$ROOT"/migrations/[0-9][0-9][0-9][0-9]_*.sql; do
   if grep -Eq '^[[:space:]]*(CREATE|ALTER|INSERT|UPDATE|DELETE|DROP|PRAGMA|WITH|REPLACE)[[:space:]]' "$migration"; then
     bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$migration"
   fi
