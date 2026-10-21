@@ -577,3 +577,14 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [ ] Still blocked: implement and run the isolated concurrency-safe cumulative-reversal writer/test matrix, including CAS zero-row behavior, database-enforced token gating, idempotency, and full rollback.
 - [ ] Still blocked: authoritative sale-level entitlement evidence, ledger integration, reconciliation, legal/tax review, and payout controls.
 - PR #15 remains draft/open/unmerged. No production migration, deployment, reserve release, or payout is authorized.
+
+
+## Exact-head CI verification — 2026-10-21 (run 928)
+
+- [x] CI run `39543512632` completed successfully; the `verify` job conclusion is `success`.
+- [x] All verification steps passed, including UI and SWENETR adaptation contracts, TypeScript, automated tests, isolated local D1 migrations, Cloudflare Worker bundle, generated TanStack server-function transport inspection, built Worker HTTP entry smoke test, unauthenticated server-function mutation over real HTTP, and the existing production bundle build.
+- [x] This closes the pending result noted earlier for run 928: steps 13 and 14 both completed successfully.
+- [ ] This CI run does **not** prove live hosting/login behavior or production migration safety, and does not implement or prove concurrency-safe cumulative partial reversals.
+- [ ] Still blocked: implement and repeatedly test the database-enforced, idempotent cumulative-reversal writer with exact integer arithmetic, stale compare-and-swap/token gating, direct-bypass rejection, and full rollback on failure.
+- [ ] Still blocked: trusted persisted sale-level evidence for referral mechanisms, evidence-backed entitlement-to-ledger integration, reconciliation, legal/tax review, and payout controls.
+- PR #15 remains draft/open/unmerged. No production migration, deployment, reserve release, or payout is authorized.
