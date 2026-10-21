@@ -53,7 +53,7 @@ function findRpcId(functionName) {
 }
 function querySessionCount(sessionId) {
   if (!/^http-session-[a-z0-9-]+$/.test(sessionId)) throw new Error("Refusing unexpected session fixture identifier.");
-  return run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "SELECT CASE WHEN COUNT(*) = 0 THEN 'session_count_zero' ELSE 'session_count_nonzero' END AS assertion FROM sessions WHERE id='" + sessionId + "'"]);
+  return run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", "SELECT CASE WHEN (SELECT COUNT(*) FROM sessions WHERE id='" + sessionId + "') = 0 THEN 'session_count_zero' ELSE 'session_count_nonzero' END AS assertion"]);
 }
 function queryState(orderId = "http-order-1", productId = "http-product-1") {
   if (!/^http-[a-z0-9-]+$/.test(orderId) || !/^http-[a-z0-9-]+$/.test(productId)) {
