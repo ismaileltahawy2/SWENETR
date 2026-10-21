@@ -140,7 +140,7 @@ export default {
        const referralReviewReason = await first<{reason:string}>(db,
          "SELECT reason FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral'",
          ["d1-referral-review-order"]);
-       assert(referralReviewReason?.reason === "unresolved_referral_claim", "unresolved referral claim must have an explicit review reason");
+       assert(referralReviewReason?.reason === "held_for_review", "unresolved referral claim must have an explicit review reason");
 
       // Stale Association eligibility must be rejected at the exact reward-write boundary.
       await createMerchant(db, "d1-eligibility-seller");
