@@ -30,14 +30,17 @@ GitHub Actions run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SW
 - [x] Database-resolved owner ID and canonical code persisted for valid referral; invalid code leaves stock/order/event/attribution unchanged; absent code creates no attribution.
 - [x] Existing concurrent stock-reservation, cancellation, fulfillment, terminal-race, and forced order-insert failure rollback HTTP checks passed in run 729.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
-- [ ] Latest dual-attribution helper tests exhaustively verify conservation and odd-unit remainder; tests were added in commit `cc93f45e` after run 729 and still need CI verification.
-- [x] Cancellation, fulfillment, and cancellation-vs-fulfillment race HTTP tests passed in run 723; dedicated reversal and duplicate-retry coverage remains to be verified.
-- [x] Full CI passed on the tested branch snapshot in run 729; rerun after commit `cc93f45e` and any subsequent change.
+- [x] Dual-attribution helper tests exhaustively verify conservation and odd-unit remainder; covered by successful CI run 732: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460.
+- [x] Cancellation, fulfillment, and cancellation-vs-fulfillment race HTTP tests passed in run 723.
+- [ ] New HTTP checks for duplicate fulfillment retry and cancellation-after-fulfillment were added in commits `279f8d95` and `db267b90`; they are not covered by run 732 and need a CI run on the latest branch head.
+- [x] Full CI passed on the tested branch snapshot in run 729.
+- [x] CI run 732 passed, including dual-attribution arithmetic conservation tests.
+- [ ] Run CI against latest branch head after the additional terminal-state HTTP tests.
 - [ ] No merge, deployment, or payout performed without explicit authorization.
 
 ## Current status
 
-- **CI:** green on run 729, including forced insert-failure HTTP test and production bundle build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164. The subsequent arithmetic-test commit `cc93f45e` has not yet been covered by a completed CI run.
+- **CI:** run 729 passed, including forced insert-failure HTTP test and production bundle build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164. Run 732 also passed, covering the dual-attribution arithmetic tests: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39527215460. The two newer HTTP terminal-state tests are not covered by either run yet.
 - **Referral helper:** unit-tested for normalization, unknown-code rejection, and omitted/blank-code no-lookup behavior.
 - **Checkout referral end-to-end:** valid, invalid, and absent code cases now pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
 - **Stock/order state:** concurrent stock reservation, cancellation/fulfillment and terminal-race HTTP checks passed; the forced insert-failure case also passed in run 729.
