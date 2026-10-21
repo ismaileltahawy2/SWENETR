@@ -2,7 +2,7 @@
 
 ## Verified branch baseline
 
-GitHub Actions run [39526368884 (run 723)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526368884) completed successfully on 2026-10-21. All workflow steps passed, including typecheck, automated tests, isolated D1 migrations, Cloudflare Worker build, generated server-function transport inspection, Worker HTTP smoke test against disposable D1, real-HTTP server-function tests, and production bundle build. The real-HTTP script now verifies valid, invalid, and absent referral codes through the actual built `placeOrder` transport, checks persisted attribution and stock/order/event state, and also checks cancellation/fulfillment transitions and their race. This verifies only the tested branch snapshot and disposable local D1; it does not prove the live Higgsfield deployment is fixed or that generation-tree/merchant-reroute commission entitlements are fully integrated.
+GitHub Actions run [39526841164 (run 729)](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164) completed successfully on 2026-10-21. All workflow steps passed, including typecheck, automated tests, isolated D1 migrations, Cloudflare Worker build, generated server-function transport inspection, Worker HTTP smoke test against disposable D1, real-HTTP server-function tests, and production bundle build. The real-HTTP script verifies valid, invalid, and absent referral codes through the actual built `placeOrder` transport, persisted attribution and stock/order/event state, cancellation/fulfillment transitions and their race, plus a forced order-insert failure intended to prove stock/order/event rollback. This verifies the snapshot used by run 729 and disposable local D1; it does not prove the live Higgsfield deployment is fixed or that generation-tree/merchant-reroute commission entitlements are fully integrated. Commit `cc93f45e` subsequently added more dual-attribution arithmetic tests; those newest tests are not covered by run 729 and need a new run.
 
 ## Approved business rules to preserve
 
@@ -28,19 +28,19 @@ GitHub Actions run [39526368884 (run 723)](https://github.com/ismaileltahawy2/SW
 
 - [x] Actual checkout handler test with valid, invalid, and absent referral codes over built Worker HTTP transport and disposable D1.
 - [x] Database-resolved owner ID and canonical code persisted for valid referral; invalid code leaves stock/order/event/attribution unchanged; absent code creates no attribution.
-- [x] Existing concurrent stock-reservation, cancellation, fulfillment, and terminal-race HTTP checks pass on the tested run; explicit forced order-insert failure rollback remains to be added.
+- [x] Existing concurrent stock-reservation, cancellation, fulfillment, terminal-race, and forced order-insert failure rollback HTTP checks passed in run 729.
 - [ ] Independent immutable evidence for each qualifying referral mechanism.
-- [ ] Both mechanisms split only the existing referral bucket; odd-unit remainder auditable.
+- [ ] Latest dual-attribution helper tests exhaustively verify conservation and odd-unit remainder; tests were added in commit `cc93f45e` after run 729 and still need CI verification.
 - [x] Cancellation, fulfillment, and cancellation-vs-fulfillment race HTTP tests passed in run 723; dedicated reversal and duplicate-retry coverage remains to be verified.
-- [x] Full CI passed on the tested branch-head snapshot in run 723; rerun after any subsequent change.
+- [x] Full CI passed on the tested branch snapshot in run 729; rerun after commit `cc93f45e` and any subsequent change.
 - [ ] No merge, deployment, or payout performed without explicit authorization.
 
 ## Current status
 
-- **CI:** green on run 723, including production bundle build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526368884.
+- **CI:** green on run 729, including forced insert-failure HTTP test and production bundle build: https://github.com/ismaileltahawy2/SWENETR/actions/runs/39526841164. The subsequent arithmetic-test commit `cc93f45e` has not yet been covered by a completed CI run.
 - **Referral helper:** unit-tested for normalization, unknown-code rejection, and omitted/blank-code no-lookup behavior.
 - **Checkout referral end-to-end:** valid, invalid, and absent code cases now pass through the actual built `placeOrder` HTTP transport against disposable local D1, with persisted-state assertions.
-- **Stock/order state:** existing concurrent stock reservation plus cancellation/fulfillment and terminal-race HTTP checks passed. A forced insert-failure rollback case is still open.
+- **Stock/order state:** concurrent stock reservation, cancellation/fulfillment and terminal-race HTTP checks passed; the forced insert-failure case also passed in run 729.
 - **Commission mechanism integration:** still open. No claim is made that generation-tree and merchant-reroute evidence, final split, or payouts are complete.
 
 This document records an implementation/verification plan based on code review and the exact CI result above. It does not claim the unchecked items are implemented or tested.
