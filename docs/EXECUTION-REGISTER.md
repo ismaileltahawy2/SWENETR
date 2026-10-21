@@ -647,3 +647,14 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [!] Scope qualification: this is a targeted source review, not a formal proof that every repository file or external/manual database writer is absent. The schema test directly inserts an earning as a fixture. No production beneficiary-ledger writer was found in the inspected commerce paths.
 - [ ] Consequence: do not build the guard trigger on the assumption there is already a centralized earning writer. The implementation must introduce one explicit service boundary (or another demonstrably atomic earning+guard path) and prevent reversal writes outside it within the application's own write surface.
 - [ ] Before implementation, define migration behavior for historical ledger rows and add D1 integration tests for the new service. No source runtime code or migration changed in this pass; no test run, merge, deployment, or payout was performed.
+
+
+## Historical ledger initialization decision — 2026-10-21 04:36 UTC
+
+- [x] Re-read the current ledger table and reversal migrations plus the in-memory migration fixture.
+- [x] Confirmed the table stores `amount_units` as canonical decimal TEXT, and existing reversal triggers enforce single-row cap plus original identity/allocation/mechanism, but not the cumulative cap across rows.
+- [x] Confirmed the existing `tests/schema.test.ts` fixture seeds an earning directly and currently has no per-earning guard table; it is a schema fixture, not evidence of a production writer.
+- [ ] Migration must not silently initialize a cumulative guard to zero for existing earnings. Historical initialization needs a complete scan of each earning and every reversal, exact BigInt reconciliation, and fail-closed handling of any missing target, mismatched identity/scale, duplicate idempotency key, malformed amount, or over-cap history.
+- [ ] Because SQLite cannot safely sum arbitrary-precision decimal TEXT and no production ledger writer was found in inspected application paths, do not add a guard migration until the exact decimal comparison/update protocol and single write boundary are tested together.
+- [ ] The next implementation unit should be an isolated D1 integration test harness for historical reconciliation and atomic guard updates. It must exercise a clean database, existing earning with no reversals, several partial reversals summing exactly to the original, inconsistent/over-cap legacy history, stale compare-and-swap, and rollback after injected insert failure.
+- [!] No migration or runtime writer changed in this pass. This is a reviewed safety boundary, not a claim that partial reversals are concurrency-safe; no settlement/payout is enabled.
