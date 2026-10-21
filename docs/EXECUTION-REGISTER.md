@@ -658,3 +658,12 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [ ] Because SQLite cannot safely sum arbitrary-precision decimal TEXT and no production ledger writer was found in inspected application paths, do not add a guard migration until the exact decimal comparison/update protocol and single write boundary are tested together.
 - [ ] The next implementation unit should be an isolated D1 integration test harness for historical reconciliation and atomic guard updates. It must exercise a clean database, existing earning with no reversals, several partial reversals summing exactly to the original, inconsistent/over-cap legacy history, stale compare-and-swap, and rollback after injected insert failure.
 - [!] No migration or runtime writer changed in this pass. This is a reviewed safety boundary, not a claim that partial reversals are concurrency-safe; no settlement/payout is enabled.
+
+
+## Partial-reversal exact-cap fixture — 2026-10-21 04:37 UTC
+
+- [x] Extended the in-memory ordered-migration schema test to insert two valid partial reversals (60 + 40 internal units) against a 100-unit earning, with matching beneficiary, currency scale, allocation, mechanism and distinct idempotency keys.
+- [x] The fixture also retains the existing rejection assertion for a reversal with a mismatched mechanism.
+- [!] This is a positive exact-cap fixture only. It does not prove the database rejects cumulative over-cap reversals or handles concurrent writers. The current SQL trigger is known to enforce each reversal row individually, not the aggregate.
+- [x] Change committed to the existing draft PR branch; PR remains open and draft. Commit SHA: `1af848a6ffe217f740fbbd97adae83c6434bd1a7`.
+- [!] A workflow run was not returned for this commit at the time checked; therefore the test has not been reported as executed or passed.
