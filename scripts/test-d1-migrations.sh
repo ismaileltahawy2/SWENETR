@@ -52,6 +52,13 @@ grep -Fq "trg_beneficiary_ledger_reversal_full_once" <<<"$reversal_schema" || {
   exit 1
 }
 
+adjustment_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'trg_beneficiary_ledger_adjustment_requires_policy' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_adjustment_requires_policy');")"
+printf '%s\\n' "$adjustment_schema"
+grep -Fq "trg_beneficiary_ledger_adjustment_requires_policy" <<<"$adjustment_schema" || {
+  echo "Fail-closed ledger adjustment trigger is missing after migrations." >&2
+  exit 1
+}
+
 # Migration 0011 must persist resolved referral ownership and make attribution immutable.
 order_referral_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'orders.referral_user_id' AS invariant WHERE EXISTS (SELECT 1 FROM pragma_table_info('orders') WHERE name='referral_user_id') UNION ALL SELECT 'idx_orders_referral_user_created' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_orders_referral_user_created') UNION ALL SELECT 'trg_orders_referral_attribution_immutable' WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_orders_referral_attribution_immutable');")"
 printf '%s\\n' "$order_referral_schema"
