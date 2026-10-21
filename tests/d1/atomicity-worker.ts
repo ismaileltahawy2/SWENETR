@@ -167,7 +167,7 @@ export default {
       const retryReferralFulfillment = await fulfillAcceptedOrder(db, "d1-valid-referral-seller", "d1-valid-referral-order");
       assert(!retryReferralFulfillment.ok, "a repeated fulfillment call must not allocate or decide a fulfilled order again");
       const retryCounts = await first<{allocations:number;decisions:number;reserves:number}>(db,
-        "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id=?) AS allocations, (SELECT COUNT(*) FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)) AS decisions, (SELECT COUNT(*) FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral' AS reserves",
+        "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id=?) AS allocations, (SELECT COUNT(*) FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)) AS decisions, (SELECT COUNT(*) FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND bucket_key='referral') AS reserves",
         ["d1-valid-referral-order","d1-valid-referral-order","d1-valid-referral-order"]);
       assert(retryCounts?.allocations === 1 && retryCounts.decisions === 2 && retryCounts.reserves === 1,
         "fulfillment retry must not duplicate allocation, unresolved decisions, or held referral reserve");
