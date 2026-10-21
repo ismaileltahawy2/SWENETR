@@ -438,6 +438,13 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - Commits: helper `a545fddb14213cde21ca1f5bf86a063f1eb590b2`; tests `a6650022842b38be04e11e8a2f2edf3023792ae9`.
 - Status: CODED; automated CI status has not yet been confirmed for this exact test commit. Do not label it tested until the matching run passes.
 
+### Precision-ledger schema prototype — coded, verification pending (2026-10-21)
+- Added additive migration `migrations/0008_beneficiary_precision_ledger.sql` with append-only beneficiary ledger facts, currency exponent/scale version, mechanism and rule attribution, idempotency key, and compensation linkage.
+- High-precision amounts are stored as canonical decimal TEXT, not SQLite INTEGER, because the D1 JavaScript binding cannot accept BigInt and Number cannot represent every value at the approved scale. Application code must perform arithmetic using BigInt and pass validated strings.
+- Migration does not change legacy `*_minor` columns or connect the new ledger to fulfillment. It does not implement monthly close or payout.
+- Commits: migration `f1bdd5605b1cca3d1c1bb1b5437663d210c6d7ac`, zero-value validation `0018318524cd626b89725a877aa9560cdad2e05b`.
+- Status: CODED; isolated D1 migration and schema-constraint tests plus CI verification are still required before calling this migration validated.
+
 ### P1 — Precision-aware fractional beneficiary ledger (owner-approved design principle, 2026-10-21)
 - [x] Owner approved a Bitcoin-inspired global precision target: 100,000,000 internal units per currency minor unit, applying to EGP, USD, EUR and other currencies SWENETR may support. Currency metadata must define the minor-unit exponent explicitly; do not assume every currency has 2 decimal places.
 - [x] Record the precision and carry-forward design without changing existing money columns or historical financial facts: [Fractional Ledger Design](FRACTIONAL-LEDGER-DESIGN.md). Approval is for the design principle, not for a production migration, deployment or payout.
