@@ -1,7 +1,9 @@
 -- Fail-closed guard primitives for cumulative beneficiary reversals.
--- This migration intentionally does NOT enable a payout path. A trusted writer
--- using BigInt and a single D1 batch must be implemented and tested before any
--- reversal can be inserted. Existing historical rows are not silently reconciled.
+-- This migration intentionally does NOT enable a payout/settlement path.
+-- The application writer in src/lib/commerce/beneficiary-reversal.ts uses BigInt
+-- and a single D1 batch; its local D1 tests live in tests/d1/atomicity-worker.ts.
+-- Those tests must pass on the exact candidate commit before release. Existing
+-- historical rows are not silently reconciled.
 --
 -- Amounts remain canonical decimal TEXT: never use SQLite SUM/CAST or Number.
 CREATE TABLE IF NOT EXISTS beneficiary_reversal_guards (
