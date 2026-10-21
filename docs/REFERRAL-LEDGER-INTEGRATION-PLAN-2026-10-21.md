@@ -76,3 +76,7 @@ Before migration `0018_reversal_allocation_mechanism_match.sql` can be accepted,
 - a rejected reversal leaves the original earning and all other ledger rows unchanged.
 
 The migration has been authored but these exact migration-level cases have not yet been executed against the current branch head. Treat the control as implemented in source, not verified in runtime, until the migration suite and CI pass.
+
+### Local-D1 regression harness added (execution pending)
+
+`scripts/test-http-session-security.mjs` now includes a migration-backed local-D1 regression section. It seeds isolated ledger fixtures, requires a valid full matching reversal to succeed, requires cross-allocation and cross-mechanism reversals to fail, and checks the rejected attempts leave the fixture row count unchanged. The test code is committed; it has **not yet been executed** against the current branch head, so it is not a passing test result.
