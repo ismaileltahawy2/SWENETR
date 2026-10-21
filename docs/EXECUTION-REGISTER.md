@@ -701,3 +701,13 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [!] Therefore the successful CI run `39545246721` validates the source commit that triggered it, not the later documentation-only commits `a9507b47cd0b68911e4dc29ac4bac4c9d4061fee` or `a9648904ab691062a6941ff12924a566bb9caa74`. These commits changed documentation only; they did not change runtime code or migrations.
 - [x] Reconfirmed PR #15 remains open and draft; no merge or deployment occurred.
 - [ ] When code changes are eventually made for the cumulative-reversal guard, verify CI against the exact code head and preserve the resulting run/commit pair in this register. Documentation-only CI silence must not be described as a code verification failure or as fresh passing evidence.
+
+
+## Pure cumulative-reversal validator tests and CI — 2026-10-21 04:51 UTC
+
+- [x] Added tests to the existing `tests/schema.test.ts` file for the pure `validateBeneficiaryLedgerReversals` helper: exact cap (60 + 40 against 100), aggregate over-cap rejection (60 + 41), large canonical decimal amounts beyond JavaScript Number's safe integer range, identity/allocation/mechanism mismatch, and duplicate idempotency keys.
+- [x] Commit tested: `0dd201e448663ae0c6f6501767ebad63810b1598`.
+- [x] GitHub Actions push run `39546275354` (run 946) and pull-request run `39546279697` (run 947) both completed successfully on that exact commit. The workflow's automated test, typecheck, migration smoke, Worker build/HTTP smoke, and production bundle steps passed.
+- [!] These tests exercise the pure validator; they do not prove database-side cumulative enforcement or concurrent D1 request safety. Existing SQL trigger still enforces a single reversal's cap, not the cumulative sum across reversals.
+- [ ] Next gate remains an isolated-D1 Worker test harness for guard initialization/reconciliation, atomic guard-token-gated reversal insertion, concurrent aggregate-overrun races, same-key retries/payload conflicts, and full rollback on insert/trigger failure.
+- [ ] Keep reversal writes unavailable for settlement, payouts blocked, and PR #15 open/draft. No merge, deployment, or payout was performed.
