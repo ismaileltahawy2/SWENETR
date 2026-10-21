@@ -445,6 +445,11 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - Commits: migration `f1bdd5605b1cca3d1c1bb1b5437663d210c6d7ac`, zero-value validation `0018318524cd626b89725a877aa9560cdad2e05b`.
 - Status: CODED; isolated D1 migration and schema-constraint tests plus CI verification are still required before calling this migration validated.
 
+### Reversal-link integrity guard — coded, CI verification pending (2026-10-21)
+- Added a D1 trigger in `migrations/0008_beneficiary_precision_ledger.sql`: a `reversal` must reference an existing `earning` for the same beneficiary, currency, minor-unit exponent, units-per-minor-unit and scale version. It cannot point at a reversal or another person's/currency's entry.
+- This guard validates reference consistency, but does not yet prove cumulative reversals stay within the original earning; the monthly pure calculator rejects a period whose aggregate reversals exceed available balance. Atomic ledger integration and end-to-end reversal accounting remain pending.
+- Commit: `9957cc0734f97f1043d9dbbbc066f632db3f6a20`. D1 migration smoke test is pending for this commit.
+
 ### Exact monthly carry-forward calculator — coded, CI verification pending (2026-10-21)
 - Added `src/lib/commerce/beneficiary-period.ts`: pure BigInt-based calculation of opening + earnings - reversals using canonical decimal strings, with fail-closed rejection if reversals exceed available balance. It performs no database writes and cannot initiate payouts.
 - Added `tests/beneficiary-period.test.ts` for carry-forward, large values beyond Number.MAX_SAFE_INTEGER, independent calls, over-reversal rejection, malformed inputs and empty periods.
