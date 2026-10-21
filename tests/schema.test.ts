@@ -16,6 +16,7 @@ const migrationPaths = [
   "../migrations/0009_beneficiary_ledger_periods.sql",
   "../migrations/0010_signup_referral_attributions.sql",
   "../migrations/0011_order_referral_owner.sql",
+  "../migrations/0012_full_earning_reversal_once.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
