@@ -19,6 +19,7 @@ const migrationPaths = [
   "../migrations/0012_full_earning_reversal_once.sql",
   "../migrations/0013_disable_unimplemented_ledger_adjustments.sql",
   "../migrations/0014_referral_entitlement_decisions.sql",
+  "../migrations/0015_sequential_referral_decision_revisions.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -103,6 +104,16 @@ describe("ordered D1 commerce migrations", () => {
     expect(() => insertDecision.run("entitlement-overbooked", "entitlement-allocation", "merchant_reroute", 2, "qualifies", "entitlement-owner", 1, "EGP", "evidence:reroute:2", "verified_reroute", "referral-v1", "entitlement:reroute:2")).toThrow();
     expect(() => insertDecision.run("entitlement-ineligible-positive", "entitlement-allocation", "merchant_reroute", 2, "does_not_qualify", null, 1, "EGP", "evidence:reroute:3", "no_qualifying_reroute", "referral-v1", "entitlement:reroute:3")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM referral_entitlement_decisions").get()).toEqual({ count: 2 });
+
+    // A later decision must not skip a revision number; corrections are append-only.
+    expect(() => insertDecision.run("entitlement-generation-revision-3-gap", "entitlement-allocation", "generation_tree", 3, "qualifies", "entitlement-owner", 400, "EGP", "evidence:generation:3", "verified_generation_path", "referral-v1", "entitlement:generation:3")).toThrow();
+    insertDecision.run("entitlement-generation-revision-2", "entitlement-allocation", "generation_tree", 2, "unresolved", null, 0, "EGP", null, "evidence_pending", "referral-v1", "entitlement:generation:2");
+    insertDecision.run("entitlement-generation-revision-3", "entitlement-allocation", "generation_tree", 3, "qualifies", "entitlement-owner", 400, "EGP", "evidence:generation:3", "verified_generation_path", "referral-v1", "entitlement:generation:3:corrected");
+    expect(db.query("SELECT revision FROM referral_entitlement_decisions WHERE allocation_id='entitlement-allocation' AND mechanism='generation_tree' ORDER BY revision").all()).toEqual([
+      { revision: 1 },
+      { revision: 2 },
+      { revision: 3 },
+    ]);
   });
 
   test("order referral code resolves to a real account and attribution cannot be rewritten", () => {
