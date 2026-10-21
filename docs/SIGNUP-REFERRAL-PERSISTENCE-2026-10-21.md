@@ -40,3 +40,9 @@ GitHub Actions verification was triggered by these commits. The latest result mu
 - The isolated migration test now exercises immutability for both `orders.referral_user_id` and `orders.referral_code`, not just the owner ID.
 - Latest code commits: `121dea5` (referral-code immutability assertion), `4c16010` (safe integer checkout total guard).
 - CI status for these new commits has not yet been confirmed; no claim of a passing run is made.
+
+## Verification update — 2026-10-21
+
+- GitHub Actions run [39525209276](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39525209276) completed successfully on the branch under test.
+- Confirmed green steps: UI/adaptation contracts, TypeScript typecheck, automated tests, isolated D1 migration smoke test, Cloudflare Worker bundle, generated TanStack server-function transport inspection, built Worker HTTP smoke test against disposable D1, unauthenticated server-function mutation over real HTTP, and production bundle build.
+- This verifies the tested branch snapshot only. It does not prove the live Higgsfield deployment/login loop is fixed, and it does not mean referral commission eligibility, generation-tree attribution, merchant reroute attribution, reversals, or payouts are fully integrated. No production migration, deployment, merge, or payment has been performed.
