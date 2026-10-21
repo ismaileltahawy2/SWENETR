@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { minorToInternalUnits, splitInternalUnitsEqually } from "../src/lib/commerce/precision-units";
+import { majorAmountToInternalUnits, minorToInternalUnits, splitInternalUnitsEqually } from "../src/lib/commerce/precision-units";
 import {
   calculateCommissionAllocation,
   distributeAssociationPool,
@@ -117,6 +117,22 @@ describe("precision-aware internal currency units", () => {
     expect(minorToInternalUnits(1)).toBe("100000000");
     expect(minorToInternalUnits("100")).toBe("10000000000");
     expect(minorToInternalUnits(-1)).toBe("-100000000");
+  });
+
+  test("uses explicit currency exponents for EGP/USD/EUR-style and zero/three-decimal currencies", () => {
+    expect(majorAmountToInternalUnits("1.23", 2)).toBe("12300000000");
+    expect(majorAmountToInternalUnits("1", 2)).toBe("10000000000");
+    expect(majorAmountToInternalUnits("123", 0)).toBe("123000000");
+    expect(majorAmountToInternalUnits("1.234", 3)).toBe("123400000");
+    expect(majorAmountToInternalUnits("-1.23", 2)).toBe("-12300000000");
+  });
+
+  test("rejects amounts that exceed currency precision or use floating-point inputs", () => {
+    expect(() => majorAmountToInternalUnits("1.234", 2)).toThrow(RangeError);
+    expect(() => majorAmountToInternalUnits("1.0", 0)).toThrow(RangeError);
+    expect(() => majorAmountToInternalUnits("01.00", 2)).toThrow(TypeError);
+    expect(() => majorAmountToInternalUnits("1e3", 2)).toThrow(TypeError);
+    expect(() => majorAmountToInternalUnits("1.00", 5)).toThrow(RangeError);
   });
 
   test("preserves values larger than Number.MAX_SAFE_INTEGER when provided as decimal strings", () => {
