@@ -519,6 +519,9 @@ test("beneficiary ledger entries are immutable and reversals must match the orig
 
   // A valid compensating reversal references the original earning and preserves beneficiary/scale.
   insertEntry.run("beneficiary-ledger-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:beneficiary-ledger-order:owner", "beneficiary-ledger-earning");
+  // A full reversal must match the original amount exactly and can happen only once.
+  expect(() => insertEntry.run("beneficiary-ledger-partial-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "50000000", "EGP", 2, "generation-tree-v1", "reversal:partial", "beneficiary-ledger-earning")).toThrow();
+  expect(() => insertEntry.run("beneficiary-ledger-second-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-owner", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:second", "beneficiary-ledger-earning")).toThrow();
   expect(() => db.query("UPDATE beneficiary_ledger_entries SET amount_units='200000000' WHERE id='beneficiary-ledger-earning'").run()).toThrow();
   expect(() => db.query("DELETE FROM beneficiary_ledger_entries WHERE id='beneficiary-ledger-earning'").run()).toThrow();
   expect(() => insertEntry.run("beneficiary-ledger-wrong-owner-reversal", "beneficiary-ledger-allocation", "beneficiary-ledger-other", "compensation", "reversal", "100000000", "EGP", 2, "generation-tree-v1", "reversal:wrong-owner", "beneficiary-ledger-earning")).toThrow();
