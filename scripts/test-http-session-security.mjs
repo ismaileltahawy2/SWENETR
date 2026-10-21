@@ -91,6 +91,13 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('http-merchant-b','HTTP Test Merchant B','http-merchant-b@example.invalid','not-used','not-used','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('http-customer-a','HTTP Test Customer','http-customer-a@example.invalid','not-used','not-used','customer');
+UPDATE users SET referral_code='SWN-HTTP-REFERRER' WHERE id='http-customer-a';
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-referral-valid','http-merchant-a','Referral valid fixture','','Test',1250,'EGP',6,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-referral-invalid','http-merchant-a','Referral invalid fixture','','Test',1250,'EGP',6,'active');
+INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status)
+VALUES ('http-product-referral-none','http-merchant-a','Referral absent fixture','','Test',1250,'EGP',6,'active');
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('http-session-merchant-a','http-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -258,6 +265,43 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
   }
   console.log("HTTP-CHECKOUT-08 passed: concurrent checkout reserved only available stock and created exactly one order/event.");
 
+
+
+  // Exercise order-level referral attribution through the actual built HTTP server-function and disposable D1.
+  // Fixtures are pre-seeded above so no D1 CLI writes occur while the Worker is serving requests.
+  const referralCases = [
+    { label: "HTTP-REFERRAL-VALID", productId: "http-product-referral-valid", code: "  swn-http-referrer  ", expectedSuccess: true, expectedStock: 5, expectedOrders: 1, expectedEvents: 1, expectedOwner: "http-customer-a", expectedCode: "SWN-HTTP-REFERRER" },
+    { label: "HTTP-REFERRAL-INVALID", productId: "http-product-referral-invalid", code: "SWN-DOES-NOT-EXIST", expectedSuccess: false, expectedStock: 6, expectedOrders: 0, expectedEvents: 0, expectedOwner: "", expectedCode: "" },
+    { label: "HTTP-REFERRAL-ABSENT", productId: "http-product-referral-none", code: "", expectedSuccess: true, expectedStock: 5, expectedOrders: 1, expectedEvents: 1, expectedOwner: "", expectedCode: "" },
+  ];
+  for (const testCase of referralCases) {
+    const payload = await toJSONAsync({ data: {
+      productId: testCase.productId, customerName: "Referral Test Buyer", phone: "01000000000",
+      address: "Isolated referral integration test address", quantity: 1, referralCode: testCase.code
+    }});
+    const response = await fetch("http://127.0.0.1:8802/_serverFn/" + placeOrderId, {
+      method: "POST", headers: checkoutHeaders, body: JSON.stringify(payload)
+    });
+    const body = await response.text();
+    if (response.status >= 500) throw new Error(testCase.label + " returned HTTP " + response.status + ": " + body.slice(0, 500));
+    let graph;
+    try { graph = JSON.parse(body); } catch { throw new Error(testCase.label + " invalid response: " + body.slice(0, 500)); }
+    const keys = graph?.p?.v?.[0]?.p?.k;
+    const values = graph?.p?.v?.[0]?.p?.v;
+    const okIndex = Array.isArray(keys) ? keys.indexOf("ok") : -1;
+    const okValue = okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
+    const succeeded = okValue?.t === 2 && okValue?.s === 2;
+    const denied = okValue?.t === 2 && okValue?.s === 3;
+    if ((testCase.expectedSuccess && !succeeded) || (!testCase.expectedSuccess && !denied)) {
+      throw new Error(testCase.label + " unexpected result: " + body.slice(0, 700));
+    }
+    const state = run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command",
+      "SELECT (SELECT stock FROM products WHERE id='" + testCase.productId + "') || '|' || (SELECT COUNT(*) FROM orders WHERE product_id='" + testCase.productId + "') || '|' || (SELECT COUNT(*) FROM order_events WHERE order_id IN (SELECT id FROM orders WHERE product_id='" + testCase.productId + "')) || '|' || COALESCE((SELECT referral_user_id FROM orders WHERE product_id='" + testCase.productId + "' LIMIT 1),'') || '|' || COALESCE((SELECT referral_code FROM orders WHERE product_id='" + testCase.productId + "' LIMIT 1),'') AS state"]);
+    const expected = testCase.expectedStock + "|" + testCase.expectedOrders + "|" + testCase.expectedEvents + "|" + testCase.expectedOwner + "|" + testCase.expectedCode;
+    if (!state.includes(expected)) throw new Error(testCase.label + " persisted state mismatch. Expected " + expected + "; D1=" + state);
+    console.log(testCase.label + " passed: " + (testCase.expectedSuccess ? "checkout persisted expected attribution/state." : "invalid code was rejected without order, event, or stock reservation."));
+  }
+  console.log("HTTP-REFERRAL-VALID/INVALID/ABSENT passed against actual built placeOrder transport and disposable local D1.");
 
   // Dedicated terminal-transition session was seeded before Wrangler started, avoiding live D1 CLI writes.
 
