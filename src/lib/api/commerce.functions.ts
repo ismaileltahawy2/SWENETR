@@ -57,7 +57,7 @@ async function currentUser(): Promise<PublicUser | null> {
   const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
-const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
+const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(64).optional() });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
@@ -67,16 +67,29 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   const email = data.email.toLowerCase();
   const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
   if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  const normalizedReferralCode = data.referralCode?.trim().toUpperCase() || null;
+  let referralOwner: { id: string; role: UserRole; referral_code: string } | null = null;
+  if (normalizedReferralCode) {
+    referralOwner = await db.prepare("SELECT id,role,referral_code FROM users WHERE referral_code=?")
+      .bind(normalizedReferralCode).first<{ id: string; role: UserRole; referral_code: string }>();
+    if (!referralOwner) return { ok: false as const, message: "كود الإحالة غير صحيح. راجع الكود أو اترك الحقل فارغًا." };
+  }
   const salt = randomSalt();
   const hash = await passwordHash(data.password, salt);
   const id = uuid();
   const token = uuid();
-  // Keep account creation and its initial session atomic: never leave a partially
-  // registered account if session persistence fails.
-  await db.batch([
-    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
-    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
-  ]);
+  // The share code is independent from account role and from the optional incoming referral.
+  const ownReferralCode = "SWN-" + uuid().replaceAll("-", "").slice(0, 20).toUpperCase();
+  // Keep account, session, share code, and incoming attribution atomic.
+  const statements = [
+    db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role,referral_code) VALUES (?,?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role,ownReferralCode),
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id),
+  ];
+  if (referralOwner) {
+    statements.push(db.prepare("INSERT INTO signup_referral_attributions (referred_user_id,referral_owner_user_id,referral_code_snapshot,referral_owner_role_snapshot) VALUES (?,?,?,?)")
+      .bind(id,referralOwner.id,referralOwner.referral_code,referralOwner.role));
+  }
+  await db.batch(statements);
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
