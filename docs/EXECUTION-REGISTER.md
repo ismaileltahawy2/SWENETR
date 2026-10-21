@@ -431,10 +431,11 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - This owner-approved rule supersedes the earlier pending-conflict wording for this specific overlap: when both mechanisms are valid for the same eligible deal, split the referral bucket 20/20 rather than holding solely because both apply. Each mechanism still requires verified attribution, qualifying-event evidence, idempotency, reversal handling, and audit.
 - This is an approved business rule, **not proof of implementation**. Code, schema, arithmetic/conservation tests, concurrency/idempotency tests, and end-to-end verification remain pending. Rewards stay held; no payout, production deployment, or live migration is authorized.
 
-### P1 — Precision-aware fractional beneficiary ledger (design only, 2026-10-21)
-- [ ] Owner confirmation required before treating the proposed 1,000 internal units per piastre and monthly carry-forward as an approved financial rule.
-- [x] Record an additive migration design without changing existing money columns or historical financial facts: [Fractional Ledger Design](FRACTIONAL-LEDGER-DESIGN.md).
-- [ ] After explicit approval, add precision-aware ledger schema, integer-only helpers, scale/rule versioning, beneficiary-specific carry-forward balances and idempotent monthly close.
-- [ ] Integrate the dual-attribution split into transactional fulfillment only after each mechanism's entitlement is verified; keep unresolved entitlements held.
-- [ ] Add conservation, reversals, retries, monthly-close, D1 migration and payout-gate tests. No real payout or production migration before review and authorization.
+### P1 — Precision-aware fractional beneficiary ledger (owner-approved design principle, 2026-10-21)
+- [x] Owner approved a Bitcoin-inspired global precision target: 100,000,000 internal units per currency minor unit, applying to EGP, USD, EUR and other currencies SWENETR may support. Currency metadata must define the minor-unit exponent explicitly; do not assume every currency has 2 decimal places.
+- [x] Record the precision and carry-forward design without changing existing money columns or historical financial facts: [Fractional Ledger Design](FRACTIONAL-LEDGER-DESIGN.md). Approval is for the design principle, not for a production migration, deployment or payout.
+- [ ] Validate SQLite/D1 integer limits, TypeScript BigInt handling and actual D1 binding serialization before choosing INTEGER vs validated decimal-string TEXT storage. Prevent lossy BigInt-to-Number conversion and define safe amount bounds.
+- [ ] Add additive precision-aware ledger schema, integer-only helpers, explicit currency/scale/rule versions, beneficiary-specific carry-forward balances and idempotent monthly close.
+- [ ] Integrate dual attribution into transactional fulfillment only after each mechanism's entitlement is verified; keep unresolved entitlements held.
+- [ ] Add conservation, boundary/overflow, reversals, retries, monthly-close, D1 migration and payout-gate tests. Legacy `amount_minor` rows retain their old scale. No real payout or production migration before review and separate authorization.
 
