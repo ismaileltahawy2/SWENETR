@@ -711,3 +711,12 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [!] These tests exercise the pure validator; they do not prove database-side cumulative enforcement or concurrent D1 request safety. Existing SQL trigger still enforces a single reversal's cap, not the cumulative sum across reversals.
 - [ ] Next gate remains an isolated-D1 Worker test harness for guard initialization/reconciliation, atomic guard-token-gated reversal insertion, concurrent aggregate-overrun races, same-key retries/payload conflicts, and full rollback on insert/trigger failure.
 - [ ] Keep reversal writes unavailable for settlement, payouts blocked, and PR #15 open/draft. No merge, deployment, or payout was performed.
+
+
+## Reproduced cumulative reversal database gap — 2026-10-21
+
+- [x] Reproduced the current SQL guard behavior in an isolated in-memory SQLite fixture using the same schema and trigger logic as migrations `0008` and `0017`: inserted earning `100`, then reversal `60`, then reversal `41`; both reversal inserts were accepted.
+- [x] This confirms the individual-reversal trigger does not enforce the cumulative ceiling. It is a controlled schema-level reproduction, not a Cloudflare D1 Worker concurrency test.
+- [!] Do not treat this as an acceptable state or as proof the future writer is safe. No writer, guard table, or production migration was added in this step.
+- [ ] Next implementation gate: introduce a fail-closed guard/token schema and writer together with isolated D1 tests, then prove aggregate-overrun, exact-cap, stale compare-and-swap, duplicate idempotency, payload-conflict, direct-bypass rejection, identity mismatch, and whole-batch rollback. Verify statement metadata/change counts explicitly.
+- [ ] PR #15 remains open/draft; no merge, deployment, or payout.
