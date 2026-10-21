@@ -7,6 +7,8 @@ import {
 function earning(overrides: Partial<BeneficiaryLedgerValidationEntry> = {}): BeneficiaryLedgerValidationEntry {
   return {
     id: "earn-1",
+    allocationId: "allocation-1",
+    mechanism: "generation_tree",
     beneficiaryId: "person-1",
     currency: "EGP",
     currencyMinorExponent: 2,
@@ -73,7 +75,15 @@ describe("beneficiary ledger reversal validation", () => {
     ])).toThrow("must reference an earning");
   });
 
-  test("rejects a reversal for another beneficiary or currency scale", () => {
+  test("rejects a reversal for another allocation, mechanism, beneficiary, or currency scale", () => {
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning(),
+      reversal({ allocationId: "allocation-2" }),
+    ])).toThrow("original allocation, mechanism");
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning(),
+      reversal({ mechanism: "merchant_reroute" }),
+    ])).toThrow("original allocation, mechanism");
     expect(() => validateBeneficiaryLedgerReversals([
       earning(),
       reversal({ beneficiaryId: "person-2" }),
@@ -98,6 +108,7 @@ describe("beneficiary ledger reversal validation", () => {
 
   test("rejects entries that violate ledger schema invariants", () => {
     expect(() => validateBeneficiaryLedgerReversals([earning({ id: "" })])).toThrow("id must not be empty");
+    expect(() => validateBeneficiaryLedgerReversals([earning({ allocationId: "" })])).toThrow("allocationId must not be empty");
     expect(() => validateBeneficiaryLedgerReversals([earning({ idempotencyKey: " " })])).toThrow("idempotencyKey must not be empty");
     expect(() => validateBeneficiaryLedgerReversals([earning({ currency: "EG" })])).toThrow("3-letter uppercase currency code");
     expect(() => validateBeneficiaryLedgerReversals([earning({ currency: "egp" })])).toThrow("3-letter uppercase currency code");
