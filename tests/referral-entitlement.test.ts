@@ -83,4 +83,9 @@ describe("approved referral entitlement disposition", () => {
     expect(() => decideReferralEntitlementDisposition(1.5, "qualifies", "does_not_qualify")).toThrow(RangeError);
     expect(() => decideReferralEntitlementDisposition(Number.MAX_SAFE_INTEGER + 1, "qualifies", "does_not_qualify")).toThrow(RangeError);
   });
+
+  test("rejects unknown runtime decision states instead of treating them as ineligible", () => {
+    expect(() => decideReferralEntitlementDisposition(400, "qualifies", "unexpected" as never)).toThrow(RangeError);
+    expect(() => decideReferralEntitlementDisposition(400, "unexpected" as never, "does_not_qualify")).toThrow(RangeError);
+  });
 });
