@@ -607,6 +607,9 @@ export default {
       const sameKeyRows = await first<{count:number}>(
         db, "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE entry_kind='reversal' AND reverses_entry_id=?",
         ["d1-reversal-same-key-earning"]);
+      const sameKeyOperations = await first<{count:number}>(
+        db, "SELECT COUNT(*) AS count FROM beneficiary_reversal_operations WHERE idempotency_key=?",
+        ["reversal:d1-reversal-same-key:35"]);
       const sameKeySuccesses = sameKeyRace.filter((result) => result.status === "fulfilled");
       assert(sameKeySuccesses.length === 2,
         "concurrent retries with the same idempotency key and payload must both resolve successfully");
@@ -614,8 +617,9 @@ export default {
       assert(sameKeyResults[0]?.reversalEntryId === sameKeyResults[1]?.reversalEntryId &&
         sameKeyResults.every((result) => result?.cumulativeReversedUnits === "35") &&
         sameKeyGuard?.reversed_units === "35" && sameKeyGuard.version === 1 &&
-        sameKeyGuard.pending_operation_id === null && sameKeyRows?.count === 1,
-        "same-key concurrent retries must converge on one committed ledger row and one guard advance");
+        sameKeyGuard.pending_operation_id === null && sameKeyRows?.count === 1 &&
+        sameKeyOperations?.count === 1,
+        "same-key concurrent retries must converge on one committed operation, one ledger row, and one guard advance");
 
       let forgedCumulativeRejected = false;
       try {
