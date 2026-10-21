@@ -445,6 +445,12 @@ The owner clarified that overlap between the two referral mechanisms is expected
 - Commits: migration `f1bdd5605b1cca3d1c1bb1b5437663d210c6d7ac`, zero-value validation `0018318524cd626b89725a877aa9560cdad2e05b`.
 - Status: CODED; isolated D1 migration and schema-constraint tests plus CI verification are still required before calling this migration validated.
 
+### Monthly beneficiary carry-forward schema — coded, verification pending (2026-10-21)
+- Added `migrations/0009_beneficiary_ledger_periods.sql` to record beneficiary-specific monthly opening/earned/reversed/closing balances using canonical decimal strings and explicit currency/scale/rule versions.
+- Unique beneficiary/currency/period and close-idempotency constraints are intended to prevent duplicate monthly close records. Status can be `open`, `closed`, or `review_required`; closed periods require a close timestamp.
+- This is a ledger-period record only: no automatic payout, no balance release, and no assumption that a small balance is budget surplus. The period-close computation and reconciliation tests remain to be implemented.
+- Commit: `4c7347f19ee1c7f641ca75e1149a42611c5c384b`. Isolated D1 migration/constraint verification is pending.
+
 ### P1 — Precision-aware fractional beneficiary ledger (owner-approved design principle, 2026-10-21)
 - [x] Owner approved a Bitcoin-inspired global precision target: 100,000,000 internal units per currency minor unit, applying to EGP, USD, EUR and other currencies SWENETR may support. Currency metadata must define the minor-unit exponent explicitly; do not assume every currency has 2 decimal places.
 - [x] Record the precision and carry-forward design without changing existing money columns or historical financial facts: [Fractional Ledger Design](FRACTIONAL-LEDGER-DESIGN.md). Approval is for the design principle, not for a production migration, deployment or payout.
