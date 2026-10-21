@@ -33,20 +33,23 @@ function reversal(overrides: Partial<BeneficiaryLedgerValidationEntry> = {}): Be
 }
 
 describe("beneficiary ledger reversal validation", () => {
-  test("accepts multiple partial reversals up to the original earning", () => {
+  test("requires a full reversal matching the original earning", () => {
     expect(validateBeneficiaryLedgerReversals([
       earning(),
-      reversal(),
-      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "60" }),
-    ])).toEqual({ entryCount: 3, reversalCount: 2 });
-  });
-
-  test("rejects cumulative reversals above the original earning", () => {
+      reversal({ amountUnits: "100" }),
+    ])).toEqual({ entryCount: 2, reversalCount: 1 });
     expect(() => validateBeneficiaryLedgerReversals([
       earning(),
-      reversal(),
-      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "61" }),
-    ])).toThrow("cumulative reversals exceed");
+      reversal({ amountUnits: "40" }),
+    ])).toThrow();
+  });
+
+  test("rejects duplicate reversals for one earning", () => {
+    expect(() => validateBeneficiaryLedgerReversals([
+      earning(),
+      reversal({ amountUnits: "100" }),
+      reversal({ id: "reverse-2", idempotencyKey: "reverse-key-2", amountUnits: "100" }),
+    ])).toThrow("earning already has a reversal");
   });
 
   test("rejects missing or non-earning reversal targets", () => {
