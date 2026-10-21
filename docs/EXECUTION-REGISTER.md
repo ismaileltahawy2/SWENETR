@@ -556,3 +556,13 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [x] Expanded scripts/test-d1-migrations.sh to assert migration 0018's identity guard exists after reapplication.
 - [ ] These newest schema/smoke-test additions still need their own CI result; do not treat them as verified until that run completes.
 - [ ] Cumulative partial-reversal concurrency protection and the D1 writer remain unimplemented. No payout, merge, or deployment.
+
+
+## Exact-head CI verification — 2026-10-21 04:16 UTC
+
+- [x] CI run `39542770027` completed successfully on the current isolated fulfillment/allocation branch.
+- [x] All workflow verification steps passed: UI contract, SWENETR adaptation contract, TypeScript, automated tests, isolated local D1 migration smoke test, Cloudflare Worker bundle, generated TanStack server-function transport inspection, built Worker HTTP entry smoke test, unauthenticated server-function mutation over real HTTP, and existing production bundle build.
+- [x] This run includes the correction in `tests/schema.test.ts` so partial reversals use the same `generation_tree` mechanism as their original earning, satisfying migration `0018`'s allocation/mechanism matching guard.
+- [ ] Still blocked: implement and test a D1-safe, concurrency-safe cumulative partial-reversal writer with exact `BigInt` arithmetic, idempotent retries, and full rollback tests. The current migration caps each reversal individually; the pure validator only caps cumulative reversals when given the complete slice.
+- [ ] Still blocked: authoritative sale-level entitlement evidence, ledger integration, reconciliation, legal/tax review, and payout controls.
+- PR #15 remains draft/open/unmerged. This successful CI run is isolated automated evidence only; it is not production verification and does not authorize merge, production migration, deployment, reserve release, or payout.
