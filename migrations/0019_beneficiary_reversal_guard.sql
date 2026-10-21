@@ -26,6 +26,7 @@ CREATE TABLE IF NOT EXISTS beneficiary_reversal_operations (
   original_entry_id TEXT NOT NULL
     REFERENCES beneficiary_ledger_entries(id),
   idempotency_key TEXT NOT NULL UNIQUE,
+  reversal_entry_id TEXT NOT NULL UNIQUE,
   amount_units TEXT NOT NULL CHECK (
     amount_units <> ''
     AND amount_units <> '0'
@@ -106,6 +107,7 @@ BEFORE UPDATE ON beneficiary_reversal_operations
 WHEN NEW.operation_id IS NOT OLD.operation_id
   OR NEW.original_entry_id IS NOT OLD.original_entry_id
   OR NEW.idempotency_key IS NOT OLD.idempotency_key
+  OR NEW.reversal_entry_id IS NOT OLD.reversal_entry_id
   OR NEW.amount_units IS NOT OLD.amount_units
   OR NEW.proposed_reversed_units IS NOT OLD.proposed_reversed_units
   OR NEW.expected_version IS NOT OLD.expected_version
@@ -233,6 +235,7 @@ BEGIN
       WHERE op.status = 'pending'
         AND op.original_entry_id = NEW.reverses_entry_id
         AND op.idempotency_key = NEW.idempotency_key
+        AND op.reversal_entry_id = NEW.id
         AND op.amount_units = NEW.amount_units
         AND op.beneficiary_id = NEW.beneficiary_id
         AND op.allocation_id = NEW.allocation_id
@@ -260,6 +263,7 @@ BEGIN
         SELECT 1 FROM beneficiary_ledger_entries e
         WHERE e.entry_kind = 'reversal'
           AND e.reverses_entry_id = NEW.original_entry_id
+          AND e.id = NEW.reversal_entry_id
           AND e.idempotency_key = NEW.idempotency_key
           AND e.amount_units = NEW.amount_units
       )
