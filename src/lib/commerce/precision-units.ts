@@ -44,7 +44,7 @@ export function majorAmountToInternalUnits(
   if (!Number.isInteger(currencyMinorExponent) || currencyMinorExponent < 0 || currencyMinorExponent > 4) {
     throw new RangeError("currencyMinorExponent must be an integer from 0 through 4");
   }
-  if (!/^-?(0|[1-9][0-9]*)(\\.[0-9]+)?$/.test(amountMajor) || amountMajor === "-0") {
+  if (!/^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/.test(amountMajor) || amountMajor === "-0") {
     throw new TypeError("amountMajor must be a canonical decimal string");
   }
 
