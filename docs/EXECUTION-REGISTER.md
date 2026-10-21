@@ -529,3 +529,12 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [ ] Enforce cumulative reversal cap under concurrent requests using exact integer arithmetic; never use SQLite `SUM/CAST` on arbitrary-precision `amount_units` text.
 - [ ] Add exact-head tests for partial reversal, exact cumulative total, over-cumulative rejection, duplicate idempotency/retries, simultaneous reversals, and full batch rollback.
 - [ ] Rerun CI on the exact implementation head. No merge, production migration, reserve release, or payout is authorized by these checklist items.
+
+
+## Ledger validation identity hardening — 2026-10-21 04:06 UTC
+
+- [x] Extended the pure beneficiary-ledger slice validator to require an allocation ID and a recognized mechanism on every entry.
+- [x] Added reversal-to-original equality checks for allocation and mechanism in addition to beneficiary and currency scale.
+- [x] Added regression cases for mismatched allocation and mechanism.
+- [ ] CI for these latest validator/test commits has not yet been observed; do not mark this change tested until a run for the exact branch head completes.
+- [ ] This is slice-level validation only. No D1 reversal writer, concurrency-safe cumulative cap, or payout path has been implemented or authorized.
