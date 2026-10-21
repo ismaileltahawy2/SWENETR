@@ -164,9 +164,9 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
     VALUES ('ledger-test-earning-b','ledger-test-allocation-b','http-customer-a','generation_tree','earning','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-earning-key-b');
     INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
     VALUES ('ledger-test-earning-c','ledger-test-allocation-a','http-customer-a','merchant_reroute','earning','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-earning-key-c');
-    INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key)
-    VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key');
-  `.replace("VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key');", "VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key');")]);
+    INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,units_per_minor_unit,scale_version,rule_version,idempotency_key,reverses_entry_id)
+    VALUES ('ledger-test-valid-reversal','ledger-test-allocation-a','http-customer-a','generation_tree','reversal','100000000','EGP',2,'100000000','internal-units-per-minor-v1','test-v1','ledger-test-valid-reversal-key','ledger-test-earning-a');
+  `]);
   const expectedLedgerRejections = [
     {
       label: "LEDGER-REVERSAL-ALLOCATION-MISMATCH",
