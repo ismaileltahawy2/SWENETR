@@ -154,6 +154,8 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
   // Database-level regression tests for reversal allocation/mechanism binding.
   // These run after every migration has been applied to disposable local D1 and before the Worker starts.
   run(["d1", "execute", dbName, "--local", "--persist-to", persistDir, "--config", config, "--command", `
+    -- Commission allocations are guarded by a database trigger requiring accepted orders.
+    UPDATE orders SET status = 'accepted' WHERE id IN ('http-order-1', 'http-order-2');
     INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status)
     VALUES ('ledger-test-allocation-a','http-order-1','ledger-test-commission-a','EGP',1000,10,5,4,1,NULL,'pending');
     INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status)
