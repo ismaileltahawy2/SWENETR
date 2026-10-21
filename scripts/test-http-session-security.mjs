@@ -407,6 +407,14 @@ VALUES ('http-order-terminal-race','http-product-terminal-race','http-merchant-a
   }
   console.log("HTTP-TERMINAL-CONTROL isolated fulfillment passed: " + isolatedFulfillState.trim());
 
+  // Retrying fulfillment after the order is already fulfilled must not create another allocation or event.
+  const duplicateFulfill = await postTerminalStatus("http-order-fulfill-alone", "fulfilled");
+  const duplicateFulfillState = queryState("http-order-fulfill-alone", "http-product-fulfill-alone");
+  if (duplicateFulfill.ok || !duplicateFulfillState.includes("4|fulfilled|1|1")) {
+    throw new Error("HTTP-TERMINAL-CONTROL duplicate fulfillment retry invariant failed: result=" + JSON.stringify(duplicateFulfill) + "; D1=" + duplicateFulfillState);
+  }
+  console.log("HTTP-TERMINAL-CONTROL duplicate fulfillment retry passed: second request rejected; order event and commission allocation counts remain unchanged: " + duplicateFulfillState.trim());
+
   // Race merchant cancellation against fulfillment on a separate accepted order, over the real HTTP boundary.
   const raceProductId = "http-product-terminal-race";
   const raceOrderId = "http-order-terminal-race";
