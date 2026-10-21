@@ -18,6 +18,7 @@ const migrationPaths = [
   "../migrations/0011_order_referral_owner.sql",
   "../migrations/0012_full_earning_reversal_once.sql",
   "../migrations/0013_disable_unimplemented_ledger_adjustments.sql",
+  "../migrations/0014_referral_entitlement_decisions.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
@@ -53,6 +54,7 @@ describe("ordered D1 commerce migrations", () => {
       "commission_allocations",
       "association_pool_rewards",
       "commission_reserves",
+      "referral_entitlement_decisions",
     ]) {
       expect(names).toContain(table);
     }
@@ -64,6 +66,41 @@ describe("ordered D1 commerce migrations", () => {
     const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all();
     expect(orderColumns.map((column) => column.name)).toContain("canonical_product_id");
     expect(orderColumns.map((column) => column.name)).toContain("referral_user_id");
+  });
+
+  test("referral entitlement decisions require independent evidence and remain immutable", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role,referral_code) VALUES (?,?,?,?,?,?,?)",
+    ).run("entitlement-owner", "Entitlement Owner", "entitlement-owner@example.test", "hash", "salt", "customer", "SWN-ENTITLEMENT");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("entitlement-merchant", "Entitlement Merchant", "entitlement-merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("entitlement-product", "entitlement-merchant", "Entitlement product", "General", 100000, 1);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')",
+    ).run("entitlement-order", "entitlement-product", "entitlement-merchant", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP");
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run("entitlement-allocation", "entitlement-order", "commission:entitlement-order", "EGP", 100000, 1000, 500, 400, 100);
+
+    const insertDecision = db.query(
+      "INSERT INTO referral_entitlement_decisions (id,allocation_id,mechanism,revision,decision,beneficiary_id,amount_minor,currency,source_evidence_ref,reason_code,rule_version,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    insertDecision.run("entitlement-generation", "entitlement-allocation", "generation_tree", 1, "qualifies", "entitlement-owner", 400, "EGP", "evidence:generation:1", "verified_generation_path", "referral-v1", "entitlement:generation:1");
+    insertDecision.run("entitlement-reroute", "entitlement-allocation", "merchant_reroute", 1, "does_not_qualify", null, 0, "EGP", "evidence:reroute:1", "no_qualifying_reroute", "referral-v1", "entitlement:reroute:1");
+
+    expect(db.query("SELECT mechanism,decision,amount_minor FROM referral_entitlement_decisions ORDER BY mechanism").all()).toEqual([
+      { mechanism: "generation_tree", decision: "qualifies", amount_minor: 400 },
+      { mechanism: "merchant_reroute", decision: "does_not_qualify", amount_minor: 0 },
+    ]);
+    expect(() => db.query("UPDATE referral_entitlement_decisions SET decision='unresolved' WHERE id='entitlement-generation'").run()).toThrow();
+    expect(() => db.query("DELETE FROM referral_entitlement_decisions WHERE id='entitlement-generation'").run()).toThrow();
+    expect(() => insertDecision.run("entitlement-no-evidence", "entitlement-allocation", "generation_tree", 2, "qualifies", "entitlement-owner", 400, "EGP", null, "verified_generation_path", "referral-v1", "entitlement:generation:2")).toThrow();
+    expect(() => insertDecision.run("entitlement-too-large", "entitlement-allocation", "generation_tree", 2, "qualifies", "entitlement-owner", 401, "EGP", "evidence:generation:2", "verified_generation_path", "referral-v1", "entitlement:generation:3")).toThrow();
+    expect(() => insertDecision.run("entitlement-wrong-currency", "entitlement-allocation", "generation_tree", 2, "qualifies", "entitlement-owner", 400, "USD", "evidence:generation:3", "verified_generation_path", "referral-v1", "entitlement:generation:4")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_entitlement_decisions").get()).toEqual({ count: 2 });
   });
 
   test("order referral code resolves to a real account and attribution cannot be rewritten", () => {
