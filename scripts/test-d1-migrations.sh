@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Report the exact command and line when a migration assertion fails in CI.
+trap 'status=$?; echo "D1 migration smoke test failed at line ${LINENO}: ${BASH_COMMAND} (exit ${status})" >&2; exit "$status"' ERR
+
 ROOT="$PWD"
 CONFIG="$ROOT/wrangler.test.jsonc"
 DB_NAME="swenetr-isolated-d1-test"
