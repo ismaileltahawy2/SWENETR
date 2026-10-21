@@ -25,8 +25,9 @@ function units(value: string, label: string): bigint {
 
 /**
  * Validates uniqueness, reversal links, and cumulative reversal limits for the
- * supplied ledger slice. Partial reversals are allowed, but their total cannot
- * exceed the original earning. Adjustment entries fail closed pending policy.
+ * supplied ledger slice. A reversal must fully match its original earning and
+ * may occur only once, matching the database trigger. Adjustment entries fail
+ * closed pending policy.
  */
 export function validateBeneficiaryLedgerReversals(
   entries: BeneficiaryLedgerValidationEntry[],
@@ -52,7 +53,7 @@ export function validateBeneficiaryLedgerReversals(
     }
   }
 
-  const reversedByOriginal = new Map<string, bigint>();
+  const reversedOriginals = new Set<string>();
   let reversalCount = 0;
   for (const entry of entries) {
     if (entry.entryKind !== "reversal") continue;
@@ -70,11 +71,13 @@ export function validateBeneficiaryLedgerReversals(
     ) {
       throw new Error("reversal must match original beneficiary and currency scale");
     }
-    const cumulative = (reversedByOriginal.get(original.id) ?? 0n) + BigInt(entry.amountUnits);
-    if (cumulative > BigInt(original.amountUnits)) {
-      throw new RangeError("cumulative reversals exceed original earning; period requires review");
+    if (reversedOriginals.has(original.id)) {
+      throw new Error("earning already has a reversal");
     }
-    reversedByOriginal.set(original.id, cumulative);
+    if (BigInt(entry.amountUnits) !== BigInt(original.amountUnits)) {
+      throw new RangeError("full reversal amount must exactly match original earning");
+    }
+    reversedOriginals.add(original.id);
   }
 
   return { entryCount: entries.length, reversalCount };
