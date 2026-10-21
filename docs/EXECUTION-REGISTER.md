@@ -588,3 +588,11 @@ A merchant may sign up through a customer referral link and a customer may sign 
 - [ ] Still blocked: implement and repeatedly test the database-enforced, idempotent cumulative-reversal writer with exact integer arithmetic, stale compare-and-swap/token gating, direct-bypass rejection, and full rollback on failure.
 - [ ] Still blocked: trusted persisted sale-level evidence for referral mechanisms, evidence-backed entitlement-to-ledger integration, reconciliation, legal/tax review, and payout controls.
 - PR #15 remains draft/open/unmerged. No production migration, deployment, reserve release, or payout is authorized.
+
+## Reversal write-path audit — 2026-10-21 04:28 UTC
+
+- [x] Re-read `src/lib/commerce/fulfillment.ts`: fulfillment creates commission allocation and referral-decision/reserve facts, but does not insert `beneficiary_ledger_entries` earnings or reversals.
+- [x] Re-read `src/lib/commerce/cancellation.ts`: cancellation is restricted to `pending`/`accepted` orders and restores inventory; it does not write a beneficiary-ledger reversal. It is not a refund/chargeback workflow for fulfilled sales.
+- [x] Re-read migrations `0008`, `0013`, `0017_partial_beneficiary_reversals.sql`, and `0018`: ledger rows are append-only; adjustments fail closed; an individual reversal is bounded by its original earning and must match allocation/mechanism, beneficiary and currency scale.
+- [ ] Open implementation gap: no reviewed transactional D1 writer was found in these audited commerce paths; cumulative cap is still not enforced by the SQL triggers. Do not describe partial reversals as operationally available.
+- [ ] Next gate: define one trusted write boundary and implement a single idempotent reversal service with database-enforced concurrency guard/token lifecycle, then exercise the full concurrency and rollback matrix against isolated D1/Worker. No production writes, payout, merge or deployment.
