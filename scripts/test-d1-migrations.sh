@@ -47,13 +47,17 @@ for invariant in users.referral_code signup_referral_attributions idx_users_refe
   }
 done
 
-# Migration 0012 must install the full, one-time earning reversal guard.
-reversal_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'trg_beneficiary_ledger_reversal_full_once' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_reversal_full_once');")"
+# Migration 0017 replaces the obsolete full-only reversal guard with the owner-approved partial-reversal guard.
+reversal_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_full_once','trg_beneficiary_ledger_reversal_not_above_earning') ORDER BY name;")"
 printf '%s\\n' "$reversal_schema"
-grep -Fq "trg_beneficiary_ledger_reversal_full_once" <<<"$reversal_schema" || {
-  echo "Full earning reversal guard trigger is missing after migrations." >&2
+grep -Fq "trg_beneficiary_ledger_reversal_not_above_earning" <<<"$reversal_schema" || {
+  echo "Partial-reversal amount/identity guard trigger is missing after migrations." >&2
   exit 1
 }
+if grep -Fq "trg_beneficiary_ledger_reversal_full_once" <<<"$reversal_schema"; then
+  echo "Obsolete full-only reversal trigger remains installed after migration 0017." >&2
+  exit 1
+fi
 
 adjustment_schema="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'trg_beneficiary_ledger_adjustment_requires_policy' AS invariant WHERE EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_adjustment_requires_policy');")"
 printf '%s\\n' "$adjustment_schema"
@@ -151,12 +155,12 @@ grep -Fq 'REFERRAL_GUARDS_OK' <<<"$entitlement_guard_count" || {
   exit 1
 }
 
-# Reapplying the new financial guards must be idempotent and must not weaken the installed triggers.
-echo "Reapplying migrations 0012 and 0013 to verify financial-guard idempotency"
-bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0012_full_earning_reversal_once.sql"
+# Reapplying migrations 0017 and 0013 must preserve the approved reversal guard and fail-closed adjustment policy.
+echo "Reapplying migrations 0017 and 0013 to verify financial-guard idempotency"
+bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0017_partial_beneficiary_reversals.sql"
 bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --file "$ROOT/migrations/0013_disable_unimplemented_ledger_adjustments.sql"
-echo "Checking migration 0012/0013 financial guard idempotency"
-financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'FINANCIAL_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_full_once','trg_beneficiary_ledger_adjustment_requires_policy')) = 2;")"
+echo "Checking migration 0017/0013 financial guard idempotency"
+financial_guard_count="$(bunx wrangler d1 execute "$DB_NAME" --local --persist-to "$PERSIST_DIR" --config "$CONFIG" --command "SELECT 'FINANCIAL_GUARDS_OK' AS invariant WHERE (SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_beneficiary_ledger_reversal_not_above_earning','trg_beneficiary_ledger_adjustment_requires_policy')) = 2 AND NOT EXISTS (SELECT 1 FROM sqlite_master WHERE type='trigger' AND name='trg_beneficiary_ledger_reversal_full_once');")"
 printf '%s\n' "$financial_guard_count"
 grep -Fq 'FINANCIAL_GUARDS_OK' <<<"$financial_guard_count" || {
   echo "Financial guard triggers were not preserved after reapplying migrations." >&2
