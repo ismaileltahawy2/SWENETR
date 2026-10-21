@@ -165,6 +165,14 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id">>();
+  const normalizedOrderReferralCode = data.referralCode.trim().toUpperCase();
+  const referralOwner = normalizedOrderReferralCode
+    ? await db.prepare("SELECT id,referral_code FROM users WHERE referral_code=?")
+      .bind(normalizedOrderReferralCode).first<{id:string;referral_code:string}>()
+    : null;
+  if (normalizedOrderReferralCode && !referralOwner) {
+    return { ok: false as const, message: "كود الإحالة غير صحيح؛ راجع الكود أو أرسل الطلب بدونه." };
+  }
   // Seed/demo products have no merchant owner; never create an orphan order for them.
   if (!product || product.status !== "active" || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
@@ -174,7 +182,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const total = product.price_minor * data.quantity;
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id,referral_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,referralOwner?.referral_code ?? null,referralOwner ? "pending" : "not_applicable",product.canonical_product_id ?? null,referralOwner?.id ?? null),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
   ]);
   const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
