@@ -148,6 +148,18 @@ export default {
         ["d1-valid-referral-order"]);
       assert(validReferralReserve?.amount === 40, "valid referral owner remains held until the entitlement rules are verified");
       assert(validReferralSurplus?.amount === 0, "valid referral owner must not be misclassified as surplus");
+      const unresolvedDecisions = await first<{count:number;unresolved:number;zeroAmount:number;missingBeneficiary:number;missingEvidence:number;correctReason:number}>(db,
+        "SELECT COUNT(*) AS count, SUM(CASE WHEN decision='unresolved' THEN 1 ELSE 0 END) AS unresolved, SUM(CASE WHEN amount_minor=0 THEN 1 ELSE 0 END) AS zeroAmount, SUM(CASE WHEN beneficiary_id IS NULL THEN 1 ELSE 0 END) AS missingBeneficiary, SUM(CASE WHEN source_evidence_ref IS NULL THEN 1 ELSE 0 END) AS missingEvidence, SUM(CASE WHEN reason_code='trusted_evidence_adapter_not_implemented' AND rule_version='referral-entitlement-v1' AND length(trim(idempotency_key))>0 THEN 1 ELSE 0 END) AS correctReason FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)",
+        ["d1-valid-referral-order"]);
+      assert(unresolvedDecisions?.count === 2 && unresolvedDecisions.unresolved === 2,
+        "fulfillment must persist one unresolved decision for each referral mechanism");
+      assert(unresolvedDecisions.zeroAmount === 2 && unresolvedDecisions.missingBeneficiary === 2 &&
+        unresolvedDecisions.missingEvidence === 2 && unresolvedDecisions.correctReason === 2,
+        "audit-only unresolved decisions must have zero amount, no beneficiary/evidence, and complete audit metadata");
+      const decisionMechanisms = await first<{count:number}>(db,
+        "SELECT COUNT(DISTINCT mechanism) AS count FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?) AND mechanism IN ('generation_tree','merchant_reroute')",
+        ["d1-valid-referral-order"]);
+      assert(decisionMechanisms?.count === 2, "both independent referral mechanisms must be recorded");
 
       // Cancellation of a referral-attributed order restores stock once and creates no financial allocation.
       await createMerchant(db, "d1-cancel-referral-owner");
@@ -216,9 +228,11 @@ export default {
       const staleAllocations = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?", ["d1-eligibility-order"]);
       const staleRewards = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id=?", ["d1-eligibility-order"]);
       const staleReserves = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)", ["d1-eligibility-order"]);
+      const staleDecisions = await first<{count:number}>(db, "SELECT COUNT(*) AS count FROM referral_entitlement_decisions WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id=?)", ["d1-eligibility-order"]);
       assert(staleRewardRejected, "stale Association eligibility should abort the actual fulfillment service batch");
       assert(staleOrder?.status === "accepted", "stale eligibility failure must not leave the order fulfilled");
-      assert(staleAllocations?.count === 0 && staleRewards?.count === 0 && staleReserves?.count === 0, "stale eligibility failure must roll back allocation, rewards, and reserves");
+      assert(staleAllocations?.count === 0 && staleRewards?.count === 0 && staleReserves?.count === 0 && staleDecisions?.count === 0,
+        "stale eligibility failure must roll back allocation, rewards, reserves, and unresolved decision rows");
 
       // A successful reward keeps a complete immutable eligibility decision after live state changes.
       await createMerchant(db, "d1-evidence-seller");
