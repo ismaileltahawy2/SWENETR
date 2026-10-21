@@ -64,6 +64,16 @@ describe("ordered D1 commerce migrations", () => {
       "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,?, 'reversal',?,'EGP',2,?,?,?)",
     ).run("ledger-reversal-bad-mechanism", "ledger-allocation", "ledger-beneficiary", "merchant_reroute", "25", "test-v1", "ledger-reversal-key", "ledger-earning"))
       .toThrow("reversal must match original earning allocation and mechanism");
+
+    const insertReversal = db.query(
+      "INSERT INTO beneficiary_ledger_entries (id,allocation_id,beneficiary_id,mechanism,entry_kind,amount_units,currency,currency_minor_exponent,rule_version,idempotency_key,reverses_entry_id) VALUES (?,?,?,?, 'reversal',?,'EGP',2,?,?,?)",
+    );
+    insertReversal.run("ledger-reversal-60", "ledger-allocation", "ledger-beneficiary", "generation_tree", "60", "test-v1", "ledger-reversal-key-60", "ledger-earning");
+    insertReversal.run("ledger-reversal-40", "ledger-allocation", "ledger-beneficiary", "generation_tree", "40", "test-v1", "ledger-reversal-key-40", "ledger-earning");
+
+    expect(db.query<{ count: number }, []>(
+      "SELECT COUNT(*) AS count FROM beneficiary_ledger_entries WHERE reverses_entry_id = 'ledger-earning' AND entry_kind = 'reversal'",
+    ).get()?.count).toBe(2);
   });
 
   test("creates every table required by commerce server functions", () => {
