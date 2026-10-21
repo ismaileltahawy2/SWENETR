@@ -58,9 +58,21 @@ export async function fulfillAcceptedOrder(
   // Attribution is immutable evidence, not commission eligibility. A missing signup/order
   // referral code cannot prove that merchant-reroute eligibility is absent. Until both mechanisms
   // have persisted, independently evidenced decisions, keep the entire existing referral bucket
-  // held; never infer "no entitlement" from missing attribution alone. The pure helper implements
-  // the approved full-bucket rule once one mechanism qualifies and the other is conclusively ineligible.
+  // held; never infer "no entitlement" from missing attribution alone. Record explicit unresolved
+  // decisions for audit only: no beneficiary, no earnings, and no payout authorization.
   if (allocation.referralShareMinor > 0) {
+    for (const mechanism of ["generation_tree", "merchant_reroute"] as const) {
+      statements.push(db.prepare(
+        "INSERT INTO referral_entitlement_decisions (id,allocation_id,mechanism,revision,decision,beneficiary_id,amount_minor,currency,source_evidence_ref,reason_code,rule_version,idempotency_key) SELECT ?,?,?,1,'unresolved',NULL,0,?,NULL,'trusted_evidence_adapter_not_implemented','referral-entitlement-v1',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)",
+      ).bind(
+        allocationId + ":referral-decision:" + mechanism + ":1",
+        allocationId,
+        mechanism,
+        order.currency,
+        "referral-decision:" + allocationId + ":" + mechanism + ":1",
+        allocationId,
+      ));
+    }
     const referralDisposition = decideReferralEntitlementDisposition(
       allocation.referralShareMinor,
       "unresolved",
