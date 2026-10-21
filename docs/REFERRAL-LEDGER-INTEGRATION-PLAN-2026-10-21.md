@@ -7,7 +7,8 @@ Status: implementation gate; not a payout authorization.
 - CI run [39532166302](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39532166302) passed all 14 verification steps on `01a685158ecf19619072a169600c9088c166539b`, including the real-HTTP session/security suite and production bundle build.
 - Referral decision matrix is implemented as pure arithmetic and covered by unit tests.
 - Migrations 0014–0016 provide append-only decision records, evidence constraints, per-mechanism sequential revisions, and nonblank audit metadata.
-- Current fulfillment intentionally records the entire referral share as held. It does not insert decision records or beneficiary-ledger earnings.
+- Current fulfillment records two audit-only `unresolved` decision rows (one per mechanism) in the same D1 batch as allocation and order fulfillment, then holds the entire referral share. These rows have zero amount, no beneficiary, no source evidence, and explicitly state that the trusted evidence adapter is not implemented. They do not create beneficiary-ledger earnings or authorize payouts.
+- Isolated-D1 coverage now asserts the two unresolved rows and their metadata, batch rollback on stale Association eligibility, no beneficiary-ledger earnings for unresolved referrals, and no duplicate allocation/decisions/reserve on a repeated fulfillment attempt. The newest assertions must pass CI on the exact current head before they count as verified.
 - This plan does not mark the financial lifecycle complete and does not authorize settlement or payout.
 
 ## Blocker that must not be guessed
@@ -23,7 +24,7 @@ A signup referral code is not sale-level proof. Missing attribution is not proof
 Within the same atomic D1 batch as the allocation and fulfillment transition:
 
 1. Derive a versioned decision for each mechanism from authoritative persisted order/reroute evidence. Do not accept client-submitted beneficiary IDs or decision values.
-2. Append revision 1 (or the next sequential revision for an explicit reviewed correction) to `referral_entitlement_decisions`, with a nonempty source evidence reference, reason code, rule version, currency, and unique idempotency key.
+2. Replace the current audit-only unresolved placeholder rows with evidence-backed decision writes: append revision 1 (or the next sequential revision for an explicit reviewed correction) to `referral_entitlement_decisions`, with a nonempty source evidence reference, reason code, rule version, currency, and unique idempotency key. Never convert a placeholder to a qualifying decision by updating it; the table is append-only, so any reviewed outcome must be a new sequential revision.
 3. Apply the approved decision matrix to the single existing `referral_share_minor` bucket. When either mechanism remains unresolved, write one referral reserve for the whole bucket and no earning entries.
 4. When one or both mechanisms qualify and the other is conclusively ineligible, create only the entitled earning entries. When both qualify, split the one bucket equally; give an indivisible minor unit to generation-tree. When both are conclusively ineligible, record one surplus entry. Never create a second commission bucket.
 5. Convert minor units to ledger internal units exactly using integer/BigInt arithmetic and the schema's fixed `100000000` units-per-minor-unit rule. Never use floating-point currency arithmetic.
@@ -46,4 +47,4 @@ Within the same atomic D1 batch as the allocation and fulfillment transition:
 
 ## Release gate
 
-Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until trusted evidence adapters, atomic decision + ledger writes, and the isolated-D1 tests above are implemented and pass CI on the exact head. Do not merge PR #15, deploy production migrations, release reserves, or pay beneficiaries as a side effect of this plan.
+Do not remove the fail-closed hold in `src/lib/commerce/fulfillment.ts` until trusted evidence adapters, atomic evidence-backed decision + ledger writes, and the isolated-D1 tests above are implemented and pass CI on the exact head. The current unresolved placeholder records are audit evidence of the hold, not proof of entitlement. Do not merge PR #15, deploy production migrations, release reserves, or pay beneficiaries as a side effect of this plan.
