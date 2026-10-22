@@ -92,6 +92,24 @@ test("a supplied referral string is not treated as verified referral attribution
 
 
 
+
+test("fulfillment reports success only after both allocation and order transition succeed", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const batchStart = handler.indexOf("const results = await db.batch(statements)");
+  const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
+  const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
+  const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
+
+  expect(batchStart).toBeGreaterThanOrEqual(0);
+  expect(allocationFailure).toBeGreaterThan(batchStart);
+  expect(transitionFailure).toBeGreaterThan(allocationFailure);
+  expect(successResponse).toBeGreaterThan(transitionFailure);
+  expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
+  expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
+});
+
 test("database rejects fulfilled orders without a commission allocation", () => {
   const migration = readFileSync(new URL("../migrations/0006_fulfillment_ledger_invariant.sql", import.meta.url), "utf8");
   expect(migration).toContain("CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert");
