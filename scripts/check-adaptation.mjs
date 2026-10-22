@@ -156,7 +156,6 @@ for (const field of ["og_title", "og_description", "favicon_url", "marketplace_c
   }
 }
 
-
 const createProductStart = commerceApi.indexOf("export const createProduct");
 const createProductEnd = commerceApi.indexOf("export const deleteMerchantProduct", createProductStart + 1);
 const createProductHandler = createProductStart >= 0
@@ -167,7 +166,7 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
 }
 
 if (failures.length > 0) {
-  console.error("SWENETR adaptation contract failed:\\n");
+  console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }
