@@ -8,7 +8,7 @@ function createMigratedDatabase() {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const files = readdirSync(migrationDir)
-    .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort();
 
   for (const file of files) {
