@@ -1,3 +1,4 @@
+# CI smoke check: this workflow is intentionally stored as .yml (a supported GitHub Actions extension).
 name: Verify SWENETR source
 
 on:
