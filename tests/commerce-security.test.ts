@@ -91,6 +91,18 @@ test("a supplied referral string is not treated as verified referral attribution
 });
 
 
+
+test("database rejects fulfilled orders without a commission allocation", () => {
+  const migration = readFileSync(new URL("../migrations/0006_fulfillment_ledger_invariant.sql", import.meta.url), "utf8");
+  expect(migration).toContain("CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert");
+  expect(migration).toContain("BEFORE INSERT ON orders");
+  expect(migration).toContain("WHEN NEW.status = 'fulfilled'");
+  expect(migration).toContain("CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation");
+  expect(migration).toContain("BEFORE UPDATE OF status ON orders");
+  expect(migration).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = NEW.id)");
+  expect(migration).toContain("RAISE(ABORT, 'fulfilled orders require a commission allocation')");
+});
+
 test("manual design-test cleanup is narrowly scoped and preserves ledger-linked records", () => {
   const migration = readFileSync(new URL("../migrations/0007_remove_manual_design_seed_products.sql", import.meta.url), "utf8");
   expect(migration).toContain("'seed-product-phone'");
