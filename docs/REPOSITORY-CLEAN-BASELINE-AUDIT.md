@@ -34,5 +34,14 @@ Date: 2026-10-22
 - [ ] Run install, static checks, tests, and production build in a working environment; record blocked checks separately from failures.
 - [ ] Produce a final cleanup summary with files changed/removed, rationale, risks, and exact test results.
 
+## Additional source-level findings (review required)
+8. Root `package.json` still identifies the package as `tanstack_start_ts`, not `swenetr`. This is a low-risk cleanup candidate, but package/workspace naming should be changed consistently rather than as an isolated cosmetic edit.
+9. The checked-in adaptation checker requires `src/lib/api/commerce.functions.ts` and other application routes, but the README says the source migration is incomplete. A passing string-based checker would only prove its expected markers exist, not that the app works end-to-end.
+10. The current main-branch authentication code uses PBKDF2-HMAC-SHA256 with 100,000 iterations and a random 16-byte salt; it does not use plain SHA-256 for password storage. This is better than a fast hash, but iteration cost should be re-evaluated against current security guidance and platform latency before launch.
+11. The session cookie is configured with `HttpOnly; Secure; SameSite=Lax` and a 30-day lifetime. Review session rotation, logout/revocation behavior, expiration enforcement, and CSRF assumptions before production.
+12. Rate limiting is stored in the database and the current helper prunes stale rows on requests. Verify concurrency and write amplification under load; consider periodic cleanup or a bounded strategy if needed.
+13. The main branch's commerce schema seeds three example products. This must be explicitly documented as demo data and excluded from any production initialization path unless intentionally required.
+14. The main branch contains `.github/workflows/verify.yml`, but the current workflow triggers on pushes to `main` and manual dispatch only (no pull-request trigger). Consider a PR verification trigger when Actions quota permits, so proposed cleanup is checked before merge.
+
 ## Not yet verified
 No claim is made here that the full repository has been scanned, that the application builds, that tests pass, or that production deployment is ready.
