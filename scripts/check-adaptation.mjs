@@ -108,9 +108,9 @@ if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocation
 if (!allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
   failures.push("Commission allocation creation must prevent duplicate ledger entries per order");
 }
-if (!allocationInsert.includes("WHERE changes()=1") ||
+if (!allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')") ||
     !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
-  failures.push("Commission allocation creation must be conditional on a successful transition and idempotent per order");
+  failures.push("Commission allocation creation must require an accepted merchant-owned order and prevent duplicate ledger entries");
 }
 
 const registerStart = commerceApi.indexOf("export const registerAccount");
