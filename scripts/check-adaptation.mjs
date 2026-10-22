@@ -102,8 +102,11 @@ if (!statusHandler.includes("merchant_id=?") ||
 
 const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
 const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
-if (!fulfillmentTransition.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")) {
-  failures.push("Fulfillment must not transition an order that already has a commission allocation");
+if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
+  failures.push("Fulfillment must transition only when the matching commission allocation exists");
+}
+if (!allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
+  failures.push("Commission allocation creation must prevent duplicate ledger entries per order");
 }
 if (!allocationInsert.includes("WHERE changes()=1") ||
     !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
