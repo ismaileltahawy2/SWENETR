@@ -89,3 +89,18 @@ test("a supplied referral string is not treated as verified referral attribution
   expect(handler).toContain("no_verified_referral");
   expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
 });
+
+
+test("manual design-test cleanup is narrowly scoped and preserves ledger-linked records", () => {
+  const migration = readFileSync(new URL("../migrations/0007_remove_manual_design_seed_products.sql", import.meta.url), "utf8");
+  expect(migration).toContain("'seed-product-phone'");
+  expect(migration).toContain("'seed-product-home'");
+  expect(migration).toContain("'seed-product-office'");
+  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM commission_allocations");
+  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM association_pool_rewards");
+  expect(migration).toContain("DELETE FROM orders");
+  expect(migration).toContain("DELETE FROM products");
+  expect(migration).not.toContain("DELETE FROM commission_allocations");
+  expect(migration).not.toContain("DELETE FROM commission_reserves");
+  expect(migration).not.toContain("DELETE FROM association_pool_rewards");
+});
