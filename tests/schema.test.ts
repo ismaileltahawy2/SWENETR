@@ -167,6 +167,9 @@ describe("ordered D1 commerce migrations", () => {
     ).run("order-fulfilled", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", "REF-FULFILLED");
     db.query("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
       .run("order-fulfilled", "merchant-1");
+    // Fulfillment must have a ledger allocation first, even in this inventory fixture.
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("order-fulfilled-allocation", "order-fulfilled", "commission:order-fulfilled", "EGP", 2500, 25, 13, 10, 2);
     db.query(
       "UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?",
     ).run("fulfilled", "order-fulfilled", "merchant-1", "accepted");
