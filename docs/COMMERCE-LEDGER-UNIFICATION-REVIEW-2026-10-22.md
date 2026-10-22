@@ -1,5 +1,5 @@
 # SWENETR Commerce Ledger Unification Review
-Date: 2026-10-22
+Date: 2026-10-22 (updated after CircleCI settings inspection)
 Status: Review artifact only; no migrations or production changes approved.
 
 ## Decision
@@ -22,10 +22,12 @@ Do not merge PR #15 and PR #18 directly. Both branches diverge from `main` and i
 6. Add/retain upgrade coverage from a database at the last already-released migration, with representative existing data and foreign keys, alongside clean-install migration coverage.
 7. Before release, run the full authorized checks on the exact candidate SHA: schema/migration suite, real local D1 service tests, HTTP authorization/session tests, typecheck, unit tests, and production build. No tests were run as part of this review.
 
-## CI unification decision
-- Keep GitHub Actions as the known workflow on `main`.
-- PR #19 adds a CircleCI config from `main`, but this only creates a second CI definition; it does not prove CircleCI is enabled or select one canonical provider.
-- Do not delete either provider's configuration until CircleCI project settings and desired provider ownership are confirmed. If both are retained, keep their command lists equivalent and document why both are needed.
+## CI unification decision — updated after live settings inspection
+- CircleCI Project Setup was inspected read-only on 2026-10-22. It reports integration type `GitHub OAuth`, config source repository `SWENETR`, config path `.circleci/config.yml`, and checkout source `SWENETR`.
+- The settings therefore confirm that `.circleci/config.yml` is the configured CircleCI path. They do not establish that a pipeline has succeeded, nor do they validate the proposed config by execution.
+- Source inspection found that `main` did not contain `.circleci/config.yml`; PR #19 adds that exact path and mirrors the core commands in `.github/workflows/verify.yml`. PR #19 remains a draft and unmerged.
+- GitHub Actions remains the known workflow on `main`. The repository is configured for CircleCI too, so retaining both providers may be intentional; the current evidence does not establish whether both should be canonical or whether one should be retired.
+- Keep PR #19 as a draft until the authorized test window. Do not merge it or trigger pipelines during the current hold. If both providers remain, keep command lists aligned and document their purpose.
 - Keep `.circleci/config.yml` as the only proposed CircleCI path; do not add `circleci/config.yml` as a duplicate.
 
 ## Explicit safety boundaries
