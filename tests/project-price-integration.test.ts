@@ -92,3 +92,9 @@ test("checkout does not invite referral codes while server validation is disable
   expect(route).toContain("نظام الإحالات قيد التجهيز والتحقق");
   expect(route).toContain("Referral codes are temporarily unavailable");
 });
+
+test("merchant dashboard uses the canonical pricing helper instead of a duplicate formula", () => {
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(dashboard).toContain('import { calculateProjectPrice } from "@/lib/project-pricing"');
+  expect(dashboard).toContain("function upliftMinor(baseMinor: number) { return calculateProjectPrice(baseMinor).projectUpliftMinor; }");
+});
