@@ -348,3 +348,9 @@ CI for the test commit `80eb27db3acb7a231f48b1ca7baa28c315a56842` reported succe
 Expanded the zero-row fulfillment regression to create both a referral reserve and an Association reserve before the invariant sentinel fails. The test asserts both buckets are absent after rollback, alongside the allocation and order events.
 
 Test commit: `8c9ef6394178a27569ba80c6f7329d464a533ce3`. CircleCI was pending when this entry was written. This remains SQLite-level coverage only; it does not prove D1 production transaction semantics or directly invoke the server handler. Keep PR #21 in draft and do not deploy.
+
+## Allocated-order cancellation guard regression — 2026-10-23
+
+Added a migration-backed SQLite regression that creates a commission allocation and verifies the database trigger rejects a transition to cancelled. Assertions confirm the order remains accepted, stock remains unchanged, and the allocation remains present.
+
+Test commit: `0f3d2a7d0027a01a44520ffd38239f867883bdf4`. CircleCI `verify`: **success**. This validates the test suite and configured local checks only; it is not a live D1 or production-handler integration test. PR #21 remains draft/unmerged; do not deploy or apply remote migrations.
