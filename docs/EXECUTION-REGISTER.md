@@ -280,3 +280,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Code/test commit: [`0fd7b8d`](https://github.com/ismaileltahawy2/SWENETR/commit/0fd7b8da85f18f08fa12ca622ee19ce689cfb4b2).
 - Re-read the saved test file and confirmed the test is present. CircleCI `verify` was **pending** at the latest status check. No execution pass is claimed.
 - Scope limitation: this SQLite test validates the SQL transition pattern in isolation; it does not replace a test of the deployed D1 adapter's batch semantics.
+
+
+## Cancellation audit-event idempotency coverage — 2026-10-23 23:26 UTC
+
+- Extended the cancellation regression test to assert that the order-event audit record is written exactly once alongside the one-time stock restoration.
+- Test commit: [`7fd6b15`](https://github.com/ismaileltahawy2/SWENETR/commit/7fd6b159d1602b4566d489bcff519dbd04331e5c).
+- Confirmed the saved test contains the event-count assertion. CircleCI `verify` was **pending** at last status check.
+- The preceding cancellation test commit `0fd7b8d` has `ci/circleci: verify — success`; this success does not yet cover the newest audit-event assertion.
