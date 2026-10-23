@@ -435,3 +435,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Migration commit: [`e6eebfa`](https://github.com/ismaileltahawy2/SWENETR/commit/e6eebfa32f78ab55d6b1b7eecb8f43c98b293e4a).
 - Test commit: [`28f9bf9`](https://github.com/ismaileltahawy2/SWENETR/commit/28f9bf97bafe929f6f2fef24bd7c1ce0abbcdc55).
 - CircleCI passed for the migration. The test commit's status was not yet available at recording time.
+
+
+## Align acceptance idempotency test with the enforced lifecycle — 2026-10-24
+
+- Corrected the acceptance idempotency test to create its own `pending` order fixture rather than forcing the shared `accepted` fixture backwards to `pending`, which is now correctly rejected by migration 0010.
+- Corrected event-count queries to scope by `order_id` rather than confusing the event primary key with the order ID.
+- Test commit: [`2a22ff3`](https://github.com/ismaileltahawy2/SWENETR/commit/2a22ff31cf768d00a615fa8a7ca2d31a6a5c0c5e).
+- CircleCI was pending when this note was written.
