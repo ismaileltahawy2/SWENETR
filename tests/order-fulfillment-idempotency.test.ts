@@ -152,6 +152,8 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
     const attempt = db.transaction(() => {
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
         .run("allocation-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", "order-1");
+      db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+        .run("reserve-guard", "allocation-guard", "referral", 4, "no_verified_referral");
       db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-guard");
       // Same sentinel invariant as the production batch: fail the transaction if either side is missing.
@@ -162,6 +164,7 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
     expect(() => attempt()).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-guard'").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1'").get()).toEqual({ count: 0 });
   } finally {
     db.close();
