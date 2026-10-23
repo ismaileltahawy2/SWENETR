@@ -360,3 +360,10 @@ Test commit: `0f3d2a7d0027a01a44520ffd38239f867883bdf4`. CircleCI `verify`: **su
 Compared `main` with `fix/commission-order-ledger-consistency`: GitHub reports the branch as diverged, with 300 commits on the feature side and 15 commits on `main` not contained in the feature branch. The differences overlap in `src/lib/api/commerce.functions.ts`, `scripts/check-adaptation.mjs`, `.github/workflows/verify.yml`, and `src/routes/dashboard.tsx`; `main` also contains `docs/audits/2026-10-19-readiness-audit.md` not present in the feature-side comparison.
 
 Decision: do not merge or rebase automatically. Review the 15 main-side commits and reconcile the overlapping files in a dedicated integration branch/PR after backing up the current head and reviewing each conflict. The current CI success is scoped to the feature branch and does not validate a reconciled merge. PR #21 stays draft and unmerged.
+
+## Live app route and role-aware login — 2026-10-23
+
+- Changed `src/routes/app.tsx` to redirect the generic platform preview route to the dashboard, preventing the old template workspace from appearing as SWENETR functionality. Commit: `5ae68105ef891abe290586566cbc27b857a2258c`.
+- Changed successful login routing so merchants go to `/dashboard` while customer/supplier accounts return to `/`. Commit: `2824e09649b989dc4416a6a2a4b37964ede6a591`.
+- Updated `scripts/check-adaptation.mjs` to assert both route contracts. Commit: `ce045a9207e796cb9a5976929bdf8aa9c707b733`.
+- CircleCI `verify` for the checker update was pending at documentation time. Browser-level redirect behavior remains unverified; no deployment was performed.
