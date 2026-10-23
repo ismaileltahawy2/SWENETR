@@ -7,7 +7,7 @@ function makeDb() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const dir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(dir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort()) {
+  for (const file of readdirSync(dir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
     db.exec(readFileSync(join(dir, file), "utf8"));
   }
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
