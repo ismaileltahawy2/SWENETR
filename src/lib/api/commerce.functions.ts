@@ -117,6 +117,9 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+  // Fail closed until referral codes have a real ownership/validity registry.
+  // Never create a pending commission from an arbitrary user-supplied string.
+  if (data.referralCode) return { ok: false as const, message: "الإحالات غير مفعّلة مؤقتًا حتى نتحقق من كود الإحالة وصاحبه." };
   const db = requireDb();
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=? AND deleted_at IS NULL").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
