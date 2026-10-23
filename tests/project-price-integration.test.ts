@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 const route = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
 test("public listings calculate display prices from stored merchant base prices", () => {
   expect(api).toContain("calculateProjectPrice(product.price_minor)");
   expect(api).toContain("display_price_minor: pricing.displayedPriceMinor");
@@ -18,4 +19,10 @@ test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
 test("checkout discloses the included uplift and no separate SWENETR admin fee", () => {
   expect(route).toContain("لا تُضاف رسوم إدارية من SWENETR عند الدفع.");
   expect(route).toContain("SWENETR adds no separate administrative fee at checkout.");
+});
+test("merchant product form explains base price and previews the final price", () => {
+  expect(dashboard).toContain("السعر الأساسي الذي تحدده أنت (جنيه)");
+  expect(dashboard).toContain("حصة SWENETR (١٪)");
+  expect(dashboard).toContain("السعر المعروض للعميل");
+  expect(dashboard).toContain("money(p.price_minor + upliftMinor(p.price_minor), p.currency)");
 });
