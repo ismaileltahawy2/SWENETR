@@ -211,6 +211,21 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
   failures.push("Product prices must remain at least one minor currency unit after conversion to stored cents");
 }
 
+
+const localD1Harness = read("scripts/test-d1-local.sh");
+const localD1Config = read("wrangler.d1-test.jsonc");
+if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
+    !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
+    !localD1Harness.includes('grep -Fq "\"database_id\": \"00000000-0000-0000-0000-000000000000\""') ||
+    !localD1Harness.includes('grep -E \'^[[:space:]]*bunx wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
+    !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
+    !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
+    !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
+    !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"')) {
+  failures.push("Local D1 test harness must fail closed on unexpected test config and keep every Wrangler D1 command local-only");
+}
+
 if (failures.length > 0) {
   console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
