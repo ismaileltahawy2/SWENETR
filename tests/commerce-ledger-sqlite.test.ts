@@ -75,11 +75,15 @@ test("SQLite fulfillment stays accepted when a competing allocation already exis
 test("SQLite cancellation restores inventory once and cannot cancel twice", () => {
   const db = createMigratedDatabase();
   try {
+    let eventNumber = 0;
     const cancel = () => {
       db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
+      eventNumber += 1;
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled test',? WHERE changes()=1")
+        .run("cancel-event-" + eventNumber, "order-1", "merchant-1");
     };
 
     expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:5});
@@ -89,6 +93,7 @@ test("SQLite cancellation restores inventory once and cannot cancel twice", () =
 
     cancel();
     expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:6});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({count:1});
   } finally {
     db.close();
   }
