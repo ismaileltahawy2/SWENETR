@@ -400,3 +400,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The test verifies every transition is rejected and the reward remains held with its original amount.
 - Test commit: [`24dace6`](https://github.com/ismaileltahawy2/SWENETR/commit/24dace61eedec7f16e2d0c0bda03be6dff2cd39d).
 - CircleCI verification was pending when this record was added.
+
+
+## Commission allocation requires an accepted order — 2026-10-24
+
+- Added a SQLite regression test that tries to create a commission allocation after an order is cancelled and after it is fulfilled.
+- Both attempts must be rejected by the database guard, with no allocation row left behind.
+- Test commit: [`f7a0676`](https://github.com/ismaileltahawy2/SWENETR/commit/f7a0676b7ea0a899f6e8cd9c944054fcbf15864e).
+- CircleCI verification was pending when this record was added.
