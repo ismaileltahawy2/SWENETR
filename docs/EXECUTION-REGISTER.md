@@ -398,3 +398,12 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Checker update: `297958a3b751095b7d499ac3d5d06fe549879b94`; regex reliability correction: `460064ffb76670a3e1a25b69d58f25703c80731c`.
 - CircleCI `verify` passed for the latest checker commit: https://app.circleci.com/workflow/285ebd5b-c2ec-4579-a6dc-932168609e39/job/49d4633b-1e3c-4760-a623-81c12833b020.
 - Scope: static source-contract validation only; no production HTTP or browser privacy test was performed.
+
+
+## Stock reservation/order-write regression checks — 2026-10-23 04:13 UTC
+
+- Added two migration-backed SQLite regressions in `tests/commerce-ledger-sqlite.test.ts`: sequential requests cannot reserve the final unit twice, and an injected order-insert failure rolls back the preceding stock decrement.
+- Test commit: `7f6113a2be61563ff732864f62393110d481cdb0`.
+- CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/dbc8eeef-d9bc-4a76-beb1-f85c5e287285/job/6ae71cb3-e7ca-443b-9bff-46fbcc987220
+- Scope limit: these tests use the migration-backed in-memory SQLite test harness and model the transaction; they do not invoke the real `placeOrder` server handler, establish true concurrent request behavior, or prove Cloudflare D1 batch rollback semantics. The isolated D1/real-handler integration gate remains open.
+- PR #21 remains draft/unmerged. No rebase, merge, deployment, remote migration, payout, or reserve release was performed.
