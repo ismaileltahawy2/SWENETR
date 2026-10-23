@@ -146,6 +146,9 @@ const loginRoute = read("src/routes/login.tsx");
 if (!loginRoute.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
   failures.push("Successful login must route merchants to the dashboard and customer/supplier accounts to the public home");
 }
+if (!loginRoute.includes('r.user.role === "merchant" ? "/dashboard" : "/"')) {
+  failures.push("An already-authenticated account must be redirected according to its role too");
+}
 
 const meta = JSON.parse(read("src/app-meta.json"));
 for (const field of ["og_title", "og_description", "favicon_url", "marketplace_cover_url"]) {
