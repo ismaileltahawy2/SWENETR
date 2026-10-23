@@ -95,6 +95,13 @@ if (!orderHandler.includes("INSERT INTO orders") ||
   failures.push("Order placement must gate order insertion on a successful stock claim, gate its creation event on the persisted order, and fail closed if the order cannot be confirmed");
 }
 
+if (!orderHandler.includes("try {") ||
+    !orderHandler.includes("catch {") ||
+    !orderHandler.includes("const created = await db.prepare(\"SELECT id FROM orders WHERE id=?\")") ||
+    !orderHandler.includes("if (!created) return { ok: false as const")) {
+  failures.push("Order placement must reconcile ambiguous batch errors by querying the unique order ID and return failure if persistence cannot be confirmed");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
