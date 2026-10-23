@@ -388,7 +388,11 @@ function HomePage() {
         orderAttemptKeyRef.current = crypto.randomUUID();
         setSelectedProduct(null);
         await refreshProducts();
-      } else setMessage(result.message);
+      } else {
+        setMessage(result.message);
+        // A confirmed rejection means no order was created, so a corrected form gets a fresh key.
+        orderAttemptKeyRef.current = crypto.randomUUID();
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "تعذر تسجيل الطلب.");
     } finally {
