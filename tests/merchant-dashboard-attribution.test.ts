@@ -45,3 +45,50 @@ test("merchant dashboard metrics exclude orders attributed to a different mercha
     db.close();
   }
 });
+
+
+test("merchant dashboard order list excludes orders whose product belongs to another merchant", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE products (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL);
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,
+        product_id TEXT NOT NULL,
+        merchant_id TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO products (id, owner_id, title)
+        VALUES ('p1', 'merchant-a', 'Merchant A product');
+      INSERT INTO orders (id, product_id, merchant_id, created_at)
+        VALUES
+          ('valid-order', 'p1', 'merchant-a', '2026-10-23T00:00:00Z'),
+          ('legacy-mismatch', 'p1', 'merchant-b', '2026-10-23T00:01:00Z');
+    `);
+
+    const rows = db.query(`
+      SELECT orders.id, products.title AS product_title
+      FROM orders
+      JOIN products
+        ON products.id=orders.product_id
+        AND products.owner_id=orders.merchant_id
+      WHERE orders.merchant_id=?
+      ORDER BY orders.created_at DESC
+      LIMIT 50
+    `).all("merchant-b");
+
+    expect(rows).toEqual([]);
+    expect(db.query(`
+      SELECT orders.id, products.title AS product_title
+      FROM orders
+      JOIN products
+        ON products.id=orders.product_id
+        AND products.owner_id=orders.merchant_id
+      WHERE orders.merchant_id=?
+      ORDER BY orders.created_at DESC
+      LIMIT 50
+    `).all("merchant-a")).toEqual([{ id: "valid-order", product_title: "Merchant A product" }]);
+  } finally {
+    db.close();
+  }
+});
