@@ -26,17 +26,20 @@ function setup() {
 }
 
 function placeOrderLikeSql(db: Database, productId: string, orderId: string, quantity: number) {
-  // Mirrors the conditional SQL statements used by the server workflow.
-  db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
-    .run(quantity, productId, quantity);
-  db.query(`
-    INSERT INTO orders (id,product_id,merchant_id,status)
-    SELECT ?,id,owner_id,'pending' FROM products WHERE id=? AND changes()=1
-  `).run(orderId, productId);
-  db.query(`
-    INSERT INTO order_events (id,order_id,event_type)
-    SELECT ?,?,'created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)
-  `).run("event-" + orderId, orderId, orderId);
+  // Mirror the server's atomic D1 batch: stock claim, order row, and creation event.
+  // Any SQL error must roll back the stock claim instead of leaving a partial order.
+  db.transaction(() => {
+    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+      .run(quantity, productId, quantity);
+    db.query(`
+      INSERT INTO orders (id,product_id,merchant_id,status)
+      SELECT ?,id,owner_id,'pending' FROM products WHERE id=? AND changes()=1
+    `).run(orderId, productId);
+    db.query(`
+      INSERT INTO order_events (id,order_id,event_type)
+      SELECT ?,?,'created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)
+    `).run("event-" + orderId, orderId, orderId);
+  })();
 }
 
 test("order placement creates an order and event only after a successful stock claim", () => {
@@ -77,6 +80,22 @@ test("inactive product cannot be ordered even if stock remains", () => {
     placeOrderLikeSql(db, "p-paused", "order-paused", 1);
     expect(db.query("SELECT stock FROM products WHERE id='p-paused'").get()).toEqual({ stock: 4 });
     expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("order insertion failure rolls back the prior stock claim", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-rollback", "merchant-a", 3, "active");
+    db.query("INSERT INTO orders (id,product_id,merchant_id,status) VALUES (?,?,?,?)")
+      .run("duplicate-order", "p-rollback", "merchant-a", "pending");
+
+    expect(() => placeOrderLikeSql(db, "p-rollback", "duplicate-order", 1)).toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='p-rollback'").get()).toEqual({ stock: 3 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
   } finally {
     db.close();
