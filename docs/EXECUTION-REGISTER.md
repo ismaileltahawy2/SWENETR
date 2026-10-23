@@ -479,3 +479,10 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Corrected it to `/^\d+_.*\.sql$/` in commit `9b704ef3c113f27146e1e71a128e2b14bc15185e`.
 - Verified the corrected expression matches a numbered migration filename. CI was still pending at the time of this register entry.
 - Scope remains limited to the draft PR branch. No merge, deployment, production database action, payout, or reserve release.
+
+
+## CI confirmation after migration-fixture correction — 2026-10-23 04:42 UTC
+
+- Re-checked CircleCI for the corrected test commit `9b704ef3c113f27146e1e71a128e2b14bc15185e`: **success**.
+- Re-checked CircleCI for the latest branch head at this time, `a93eed176a9e967fa51339d4a327e44e14ad60af`: **success**.
+- PR #21 remains open and draft. This is CI validation only; it is not evidence of actual Cloudflare D1 handler integration tests.
