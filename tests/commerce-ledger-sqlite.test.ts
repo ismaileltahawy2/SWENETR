@@ -94,3 +94,34 @@ test("an allocated order cannot have its original amount or currency rewritten",
     db.close();
   }
 });
+
+
+test("order snapshot rejects totals that do not equal quantity times unit price", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE orders SET total_minor=999 WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET quantity=2 WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT quantity,unit_price_minor,total_minor FROM orders WHERE id='order-1'").get())
+      .toEqual({ quantity: 1, unit_price_minor: 1000, total_minor: 1000 });
+  } finally {
+    db.close();
+  }
+});
+
+test("an allocated order cannot rewrite product, seller, quantity, unit price, or referral attribution", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE orders SET quantity=2,total_minor=2000 WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET unit_price_minor=1200,total_minor=1200 WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET product_id='product-other' WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET merchant_id='customer-1' WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET referral_code='different-referral' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,referral_code FROM orders WHERE id='order-1'").get())
+      .toEqual({ product_id: "product-1", merchant_id: "merchant-1", quantity: 1, unit_price_minor: 1000, total_minor: 1000, referral_code: null });
+  } finally {
+    db.close();
+  }
+});
