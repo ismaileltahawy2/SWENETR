@@ -367,3 +367,11 @@ Decision: do not merge or rebase automatically. Review the 15 main-side commits 
 - Changed successful login routing so merchants go to `/dashboard` while customer/supplier accounts return to `/`. Commit: `2824e09649b989dc4416a6a2a4b37964ede6a591`.
 - Updated `scripts/check-adaptation.mjs` to assert both route contracts. Commit: `ce045a9207e796cb9a5976929bdf8aa9c707b733`.
 - CircleCI `verify` for the checker update was pending at documentation time. Browser-level redirect behavior remains unverified; no deployment was performed.
+
+## Existing-session role redirect regression — 2026-10-23
+
+Review found the login page also redirected every already-authenticated account to `/dashboard`, bypassing the role-aware path used after a successful login. Updated that effect so merchants go to `/dashboard` and customer/supplier accounts go to `/`. Added a checker assertion for both redirect paths.
+
+- Login fix: `19e82347b10463a15b4613ee2ddceaf5ce5ed433`
+- Checker assertion: `5d4af4a916224d74221a06ff3e89962d2fe81aa5`
+- CI pending at the time of this record; browser-level behavior still requires verification.
