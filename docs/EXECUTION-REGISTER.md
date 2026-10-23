@@ -342,3 +342,9 @@ The fulfillment handler now appends a final invariant sentinel to the same D1 ba
 Extended the zero-row fulfillment regression to create a referral reserve inside the same SQLite transaction before the invariant sentinel fails. The test now asserts that the order remains accepted and that the commission allocation, reserve, and order events are all absent after rollback.
 
 CI for the test commit `80eb27db3acb7a231f48b1ca7baa28c315a56842` reported success. This is still a SQLite-level regression, not a direct production-handler test and not proof of Cloudflare D1 batch semantics. Keep the draft PR unmerged until handler-level and concurrency/rollback validation are completed.
+
+## Both commission reserve buckets covered by rollback test — 2026-10-23
+
+Expanded the zero-row fulfillment regression to create both a referral reserve and an Association reserve before the invariant sentinel fails. The test asserts both buckets are absent after rollback, alongside the allocation and order events.
+
+Test commit: `8c9ef6394178a27569ba80c6f7329d464a533ce3`. CircleCI was pending when this entry was written. This remains SQLite-level coverage only; it does not prove D1 production transaction semantics or directly invoke the server handler. Keep PR #21 in draft and do not deploy.
