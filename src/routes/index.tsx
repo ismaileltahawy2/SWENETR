@@ -12,6 +12,9 @@ type Product = {
   description: string;
   category: string;
   price_minor: number;
+  display_price_minor?: number;
+  project_uplift_minor?: number;
+  project_uplift_rate_bps?: number;
   currency: string;
   stock: number;
   status: string;
@@ -651,7 +654,7 @@ function HomePage() {
                   <div className="sw-product-buy">
                     <strong>
                       {money(
-                        product.price_minor,
+                        (product.display_price_minor ?? product.price_minor),
                         product.currency,
                         language === "ar" ? "ar-EG" : "en-EG",
                       )}
@@ -885,12 +888,13 @@ function HomePage() {
               <span>{selectedProduct.category}</span>
               <strong>
                 {money(
-                  selectedProduct.price_minor,
+                  (selectedProduct.display_price_minor ?? selectedProduct.price_minor),
                   selectedProduct.currency,
                   language === "ar" ? "ar-EG" : "en-EG",
                 )}
               </strong>
             </div>
+            <p className="sw-price-disclosure">{t("السعر شامل حصة SWENETR (١٪) من السعر الأساسي، ولا تُضاف رسوم إدارية من SWENETR عند الدفع.", "Price includes SWENETR’s 1% share of the base price. SWENETR adds no separate administrative fee at checkout.")}</p>
             <form className="sw-form" onSubmit={handleOrder}>
               <label>
                 {t("الاسم الكامل", "Full name")}
