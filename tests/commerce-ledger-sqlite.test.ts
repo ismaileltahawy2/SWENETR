@@ -427,3 +427,37 @@ test("Association reward write guard rejects inactive listings and identities pl
     }
   }
 });
+
+
+test("Association reward snapshot persists eligibility facts from the guarded write", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-snapshot", "Example", "Model Snapshot", "new", "example:model-snapshot");
+    db.query("UPDATE products SET canonical_product_id='canonical-snapshot' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-snapshot' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-snapshot", "Snapshot Merchant", "snapshot@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-snapshot", "merchant-snapshot", "Snapshot Product", 1000, 1, "canonical-snapshot");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-snapshot", "order-1", "commission:snapshot", "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)")
+      .run("reward-snapshot", "allocation-snapshot", "order-1", "merchant-snapshot", "product-snapshot", 1, "EGP", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-1", "allocation-snapshot", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-1");
+
+    const snapshot = db.query("SELECT eligibility_snapshot FROM association_pool_rewards WHERE id='reward-snapshot'").get() as { eligibility_snapshot: string } | null;
+    expect(snapshot).not.toBeNull();
+    const evidence = JSON.parse(snapshot!.eligibility_snapshot);
+    expect(evidence.canonicalProductId).toBe("canonical-snapshot");
+    expect(evidence.identityVerificationStatus).toBe("verified");
+    expect(evidence.membershipStatus).toBe("active");
+    expect(evidence.matchedProductId).toBe("product-snapshot");
+    expect(evidence.productStatus).toBe("active");
+    expect(evidence.sellerExcluded).toBe(true);
+    expect(evidence.ruleVersion).toBe("association-v1");
+    expect(typeof evidence.eligibilityCheckedAtWrite).toBe("string");
+  } finally {
+    db.close();
+  }
+});
