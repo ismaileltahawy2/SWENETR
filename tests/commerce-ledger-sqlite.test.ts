@@ -218,6 +218,26 @@ test("SQLite reserve guards reject premature release and preserve financial amou
   }
 });
 
+test("SQLite commission side effects stay blocked until the order is fulfilled", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-held-unfulfilled", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    const reserve = db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=? AND o.status='fulfilled')");
+    const reserveResult = reserve.run("reserve-premature", "allocation-held-unfulfilled", 4, "allocation-held-unfulfilled");
+    const event = db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'commission_allocated','test' WHERE EXISTS (SELECT 1 FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=? AND o.status='fulfilled')");
+    const eventResult = event.run("event-premature", "order-1", "allocation-held-unfulfilled");
+
+    expect(reserveResult.changes).toBe(0);
+    expect(eventResult.changes).toBe(0);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-premature'").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='event-premature'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite ledger invariant allows a matching allocation and fulfillment exactly once", () => {
   const db = createMigratedDatabase();
   try {
