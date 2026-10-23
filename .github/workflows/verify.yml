@@ -3,12 +3,12 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant, fix/commission-order-ledger-consistency]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
   pull_request:
-    branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool, fix/adaptation-check-regex]
+    branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool, fix/adaptation-check-regex, fix/commission-order-ledger-consistency]
   workflow_dispatch:
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
       - name: Run automated tests
         run: bun run test
       - name: Build Cloudflare Worker bundle
-        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.head_ref == 'fix/fulfillment-ledger-invariant' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-ledger-invariant'
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.head_ref == 'fix/fulfillment-ledger-invariant' || github.head_ref == 'fix/commission-order-ledger-consistency' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-ledger-invariant' || github.ref_name == 'fix/commission-order-ledger-consistency'
         run: bun run build:cloudflare
       - name: Build existing production bundle
         run: bun run build
