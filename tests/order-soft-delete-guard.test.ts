@@ -34,11 +34,11 @@ test("conditional stock decrement refuses deleted, paused, and understocked prod
 test("two competing requests cannot both consume the final unit", () => {
   const db = new Database(":memory:");
   try {
-    db.run("CREATE TABLE products (id TEXT PRIMARY KEY, status TEXT NOT NULL, deleted_at TEXT, stock INTEGER NOT NULL)");
+    db.run("CREATE TABLE products (id TEXT PRIMARY KEY, status TEXT NOT NULL, deleted_at TEXT, stock INTEGER NOT NULL, price_minor INTEGER NOT NULL, currency TEXT NOT NULL, owner_id TEXT)");
     db.run("INSERT INTO products VALUES ('last-unit','active',NULL,1,100,'EGP','merchant-1')");
-    const decrement = db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=?");
+    const decrement = db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND price_minor=? AND currency=? AND owner_id=?");
     const first = decrement.run(1, "last-unit", 1, 100, "EGP", "merchant-1");
-    const second = decrement.run(1, "last-unit", 1);
+    const second = decrement.run(1, "last-unit", 1, 100, "EGP", "merchant-1");
     expect(first.changes).toBe(1);
     expect(second.changes).toBe(0);
     expect(db.query("SELECT stock FROM products WHERE id='last-unit'").get()).toEqual({ stock: 0 });
