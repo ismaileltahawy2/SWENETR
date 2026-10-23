@@ -52,3 +52,45 @@ test("SQLite ledger invariant allows a matching allocation and fulfillment exact
     db.close();
   }
 });
+
+
+test("commission allocation must match the accepted order's exact gross amount and currency", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-gross", "order-1", "commission:wrong-gross", "EGP", 900, 9, 5, 3, 1)).toThrow();
+
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-currency", "order-1", "commission:wrong-currency", "USD", 1000, 10, 5, 4, 1)).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("commission allocation cannot be created for an order outside accepted state", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run();
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-pending-order", "order-1", "commission:pending-order", "EGP", 1000, 10, 5, 4, 1)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("an allocated order cannot have its original amount or currency rewritten", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE orders SET total_minor=1200 WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET currency='USD' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT total_minor,currency FROM orders WHERE id='order-1'").get()).toEqual({ total_minor: 1000, currency: "EGP" });
+  } finally {
+    db.close();
+  }
+});
