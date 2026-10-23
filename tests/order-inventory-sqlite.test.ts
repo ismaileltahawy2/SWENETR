@@ -130,3 +130,38 @@ test("a stale checkout cannot reserve more units than the remaining stock", () =
   expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 0 });
   expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
 });
+
+function transitionOrder(orderId: string, nextStatus: "accepted" | "fulfilled") {
+  const expectedStatus = nextStatus === "accepted" ? "pending" : "accepted";
+  db.exec("BEGIN");
+  try {
+    db.query("UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?")
+      .run(nextStatus, orderId, "merchant-1", expectedStatus);
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
+      .run(crypto.randomUUID(), orderId, nextStatus, nextStatus, "merchant-1");
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+test("a fulfilled order cannot be cancelled to restore stock a second time", () => {
+  claimStockAndCreateOrder("fulfilled-order");
+  transitionOrder("fulfilled-order", "accepted");
+  transitionOrder("fulfilled-order", "fulfilled");
+  cancelOrder("fulfilled-order");
+
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 0 });
+  expect(db.query("SELECT status FROM orders WHERE id='fulfilled-order'").get()).toEqual({ status: "fulfilled" });
+  expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='fulfilled-order' AND event_type='cancelled'").get()).toEqual({ count: 0 });
+});
+
+test("an order cannot skip directly from pending to fulfilled", () => {
+  claimStockAndCreateOrder("skipped-state-order");
+  transitionOrder("skipped-state-order", "fulfilled");
+
+  expect(db.query("SELECT status FROM orders WHERE id='skipped-state-order'").get()).toEqual({ status: "pending" });
+  expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='skipped-state-order'").get()).toEqual({ count: 0 });
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 0 });
+});
