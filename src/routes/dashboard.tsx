@@ -9,14 +9,52 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
-function productErrorMessage(value: unknown) {
-  const text = typeof value === "string"
-    ? value
-    : value instanceof Error
-      ? value.message
-      : "";
+function productErrorMessage(value: unknown, formData?: FormData) {
+  const collectMessage = (candidate: unknown, depth = 0): string => {
+    if (depth > 3 || candidate == null) return "";
+    if (typeof candidate === "string") return candidate;
+    if (candidate instanceof Error) return candidate.message;
+    if (typeof candidate !== "object") return "";
+    const record = candidate as Record<string, unknown>;
+    for (const key of ["message", "error", "detail", "cause"]) {
+      const message = collectMessage(record[key], depth + 1);
+      if (message) return message;
+    }
+    return "";
+  };
+  const text = collectMessage(value);
   if (/value must be <=|too big|too small|invalid_type|expected .* received/i.test(text)) {
-    return "تعذر إضافة المنتج: إحدى القيم المدخلة تجاوزت الحد المسموح أو لا تطابق التنسيق المطلوب. راجع السعر والمخزون واسم المنتج وحقول المواصفات.";
+    const fields: Array<{ name: string; label: string; max?: number; integer?: boolean; min?: number }> = [
+      { name: "title", label: "اسم المنتج", max: 100, min: 2 },
+      { name: "description", label: "الوصف", max: 600 },
+      { name: "category", label: "الصنف", max: 120, min: 2 },
+      { name: "brand", label: "العلامة التجارية", max: 80 },
+      { name: "model", label: "الموديل", max: 120 },
+      { name: "variant", label: "النسخة / المتغير", max: 120 },
+      { name: "capacitySpec", label: "السعة", max: 80 },
+      { name: "memorySpec", label: "الذاكرة", max: 80 },
+      { name: "color", label: "اللون", max: 60 },
+      { name: "regionVersion", label: "الإصدار / المنطقة", max: 80 },
+      { name: "barcode", label: "الباركود", max: 80 },
+      { name: "customCategory", label: "اسم الصنف الجديد", max: 50, min: 2 },
+    ];
+    const invalid: string[] = [];
+    if (formData) {
+      for (const field of fields) {
+        const raw = formData.get(field.name);
+        if (typeof raw !== "string" || !raw.trim()) continue;
+        const value = raw.trim();
+        if ((field.max !== undefined && value.length > field.max) || (field.min !== undefined && value.length < field.min)) {
+          invalid.push(field.label);
+        }
+      }
+      const price = Number(formData.get("price"));
+      const stock = Number(formData.get("stock"));
+      if (!Number.isFinite(price) || price < 0.01 || price > 100000000) invalid.push("السعر");
+      if (!Number.isInteger(stock) || stock < 0 || stock > 1000000) invalid.push("المخزون");
+    }
+    if (invalid.length) return `راجع الحقول التالية قبل الحفظ: ${[...new Set(invalid)].join("، ")}.`;
+    return "تعذر إضافة المنتج بسبب حدّ أو تنسيق غير مطابق. راجع طول اسم المنتج والوصف والصنف وحقول المواصفات، وتأكد أن السعر والمخزون ضمن الحدود الموضحة.";
   }
   return text || "تعذر إضافة المنتج. راجع البيانات وحاول مرة أخرى.";
 }
@@ -98,9 +136,9 @@ function DashboardPage() {
         setMessage("تمت إضافة المنتج بنجاح.");
         el.reset();
         await refresh();
-      } else setMessage(productErrorMessage(r.message));
+      } else setMessage(productErrorMessage(r.message, f));
     } catch (err) {
-      setMessage(productErrorMessage(err));
+      setMessage(productErrorMessage(err, f));
     } finally {
       setBusy(false);
     }
