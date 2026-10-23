@@ -32,3 +32,11 @@ Do not merge PR #15 and PR #18 directly. Both branches diverge from `main` and i
 
 ## Explicit safety boundaries
 No tests, pipelines, migrations, deployments, payout transitions, or production database writes were run or authorized by this review. This document does not certify the implementation as production-ready.
+
+
+## Follow-up inspection — 2026-10-23
+- PR #21's changed-file inventory confirms it adds `migrations/0005_merchant_association_pool.sql` and `0006` through `0012`, plus local SQLite/D1 tests, but does not list a changed `0003` or `0004`. That alone does not reveal whether the base branch has other migrations under different filenames.
+- The fetched `migrations/0002_commerce_core.sql` does not define `products.deleted_at`. The `0005` migration creates an index referencing `deleted_at` and its schema test expects the column to exist after all migrations. The exact migration that introduces it remains unidentified in this review. This is a concrete prerequisite to resolve by enumerating the complete migration directory and running the ordered schema test on the exact PR #21 head.
+- PR #21 includes both `.circleci/config.yml` and `circleci/config.yml`; only `.circleci/config.yml` matches the inspected CircleCI OAuth project setting. Do not keep the duplicate path as a second source of truth.
+- The local D1 harness is not a substitute for real Worker/server-function RPC integration or concurrency/rollback tests. Keep PR #21 draft pending exact-head CI, migration inventory, and those integration tests.
+- This follow-up is documentation only. No application code, migration, workflow, database, deployment, or payout state was changed.
