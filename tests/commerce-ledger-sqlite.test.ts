@@ -494,3 +494,28 @@ test("SQLite ledger invariant allows a matching allocation and fulfillment exact
     db.close();
   }
 });
+
+
+test("SQLite cancellation rolls back status and inventory when its audit event cannot be written", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("fixed-cancel-event", "order-1", "created", "pre-existing event", "merchant-1");
+
+    const cancelAtomically = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled test',? WHERE changes()=1")
+        .run("fixed-cancel-event", "order-1", "merchant-1");
+    });
+
+    expect(() => cancelAtomically()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
