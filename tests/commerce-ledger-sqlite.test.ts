@@ -54,6 +54,19 @@ test("SQLite ledger invariant allows a matching allocation and fulfillment exact
 });
 
 
+test("an order with a commission allocation cannot be cancelled", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-before-cancel", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("a fulfilled order cannot receive a second commission allocation on retry", () => {
   const db = createMigratedDatabase();
   try {
