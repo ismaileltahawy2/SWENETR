@@ -395,7 +395,8 @@ test("SQLite commission allocations require an accepted order", () => {
     expect(() => insertAllocation("allocation-cancelled-order", "order-1")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-cancelled-order'").get()).toEqual({count:0});
 
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='cancelled'").run();
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='cancelled'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"cancelled"});
     expect(() => insertAllocation("allocation-fulfilled-order", "order-1")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:0});
   } finally {
