@@ -236,3 +236,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Workflow check: the current CI workflow ignores documentation-only pushes, and the available GitHub connector actions do not expose a workflow-dispatch operation. No CI run is claimed for this documentation checkpoint.
 
 **Required implementation direction to evaluate:** enforce an all-or-nothing database invariant for the fulfilled state and its commission allocation, so a missing/duplicate allocation causes a database error that rolls back the whole batch rather than merely producing a zero-row insert. Design and test the invariant against actual D1 semantics before changing handler ordering or adding triggers. Keep PR #13 draft/unmerged and payouts/reserve releases disabled.
+
+
+## Test failure follow-up — 2026-10-23 23:20 UTC
+
+- Updated `tests/landing-contract.test.ts` to assert the approved homepage section identifier `id="store"` instead of the retired `id="catalog"`.
+- Updated `tests/commerce-ledger-sqlite.test.ts` to skip only the known comment-only historical placeholder `migrations/0001_init.sql`; any other migration with no executable SQL now fails with a named error.
+- Commits: [`34d935a`](https://github.com/ismaileltahawy2/SWENETR/commit/34d935a1b66e44944b81658658024617e31a9559), [`381d2c7`](https://github.com/ismaileltahawy2/SWENETR/commit/381d2c7df6b3af6d4a5b4c4386b684b9d74047f8), and follow-up guard [`2245104`](https://github.com/ismaileltahawy2/SWENETR/commit/22451041a01d25983ff38aeed288ae84398898f9).
+- The repository's returned commit status for `22451041a01d25983ff38aeed288ae84398898f9` reports **`ci/circleci: verify — success`**, linking to [CircleCI run #39](https://circleci.com/gh/ismaileltahawy2/SWENETR/39). This confirms the configured CI run associated with that commit reported success; it does not establish production correctness or Cloudflare D1 concurrency/rollback semantics.
+- The SQLite tests remain an isolated SQLite-level check. Issue #14's real isolated D1 integration gate, the fulfillment all-or-nothing risk recorded above, and payout/reversal/reconciliation gates remain open. Do not mark commerce financial integrity production-verified on the basis of this CI status.
