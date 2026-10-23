@@ -408,3 +408,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Both attempts must be rejected by the database guard, with no allocation row left behind.
 - Test commit: [`f7a0676`](https://github.com/ismaileltahawy2/SWENETR/commit/f7a0676b7ea0a899f6e8cd9c944054fcbf15864e).
 - CircleCI verification was pending when this record was added.
+
+
+## Fulfilled orders cannot be reopened — 2026-10-24
+
+- Added migration `0009_fulfilled_order_cannot_reopen.sql`, which blocks ordinary transitions from `fulfilled` back to `pending` or `accepted`.
+- Added a SQLite regression test confirming both transitions are rejected and the order remains fulfilled.
+- Migration commit: [`5ff6311`](https://github.com/ismaileltahawy2/SWENETR/commit/5ff6311ce15d685a22fd78032697d84a7a8695e1).
+- Test commit: [`abee1d0`](https://github.com/ismaileltahawy2/SWENETR/commit/abee1d0c10e5a9aec27ca6e7ece8a43a64eb0669).
+- CircleCI passed for the migration; the regression-test run was pending when this record was added.
