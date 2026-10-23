@@ -27,3 +27,37 @@ test("order creation uses a unique idempotency key and rejects key reuse with di
   expect(api).toContain("مفتاح الطلب مستخدم لطلب مختلف");
   expect(api).toContain("لم ننشئ طلبًا مكررًا");
 });
+
+test("order idempotency migration preserves legacy rows and enforces unique non-null keys in SQLite", () => {
+  const { Database } = require("bun:sqlite") as typeof import("bun:sqlite");
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      "0002_commerce_core.sql",
+      "0003_rate_limits.sql",
+      "0004_storefront_taxonomy_feedback.sql",
+      "0005_order_idempotency.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+
+    const columns = db.query("PRAGMA table_info(orders)").all() as Array<{ name: string }>;
+    expect(columns.some((column) => column.name === "idempotency_key")).toBe(true);
+
+    db.query(`INSERT INTO orders
+      (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status)
+      VALUES ('legacy-order', 'seed-product-phone', 'Legacy Buyer', '01000000000', 'Cairo', 1, 100, 100, 'EGP', 'pending')`).run();
+    expect(db.query("SELECT id FROM orders WHERE id='legacy-order'").get()).toBeTruthy();
+
+    const insertOrder = db.prepare(`INSERT INTO orders
+      (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, idempotency_key)
+      VALUES (?, 'seed-product-phone', 'Buyer', '01000000000', 'Cairo', 1, 100, 100, 'EGP', 'pending', ?)`);
+    insertOrder.run("retry-a", "key-1");
+    expect(() => insertOrder.run("retry-b", "key-1")).toThrow();
+    insertOrder.run("legacy-null-a", null);
+    insertOrder.run("legacy-null-b", null);
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE idempotency_key IS NULL").get()).toEqual({ count: 3 });
+  } finally {
+    db.close();
+  }
+});
