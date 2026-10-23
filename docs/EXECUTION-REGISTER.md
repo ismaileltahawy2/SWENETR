@@ -294,3 +294,11 @@ Current SQLite tests do not prove that these checks behave identically under Clo
 - Added a migration-backed SQLite regression, `Association reward snapshot persists eligibility facts from the guarded write`, to assert that the saved snapshot includes canonical product ID, verified identity status, active membership/listing facts, seller exclusion, rule version, and write timestamp.
 - Test commit: `d9e7d582e84a5a5b22c10e209b0b2458cb06e2ed`. CircleCI status was pending when this entry was recorded: https://app.circleci.com/workflow/72111752-201f-40ae-a535-3b585ef0f547/job/d8e6ea93-687b-4d07-879f-63da8c9b3cc1.
 - This is still SQLite regression coverage. It does not substitute for isolated D1 integration or prove concurrent write/batch rollback semantics. Payouts and reserve releases remain disabled; no production migration, deployment, merge, or rebase was performed.
+
+
+## Duplicate Association reward write and evidence-bind correction — 2026-10-23 03:32 UTC
+
+- Reviewed the write-time evidence SQL and corrected its bound parameters to match the snapshot subquery and outer eligibility guard. This was caught during the duplicate-write regression review; no production action was taken.
+- Added `duplicate reward writes preserve Association pool conservation` in `tests/commerce-ledger-sqlite.test.ts` to check that a duplicate `(order_id, merchant_id)` reward attempt fails, does not inflate the reward total, and preserves rewards + reserve = the Association pool.
+- Test commit: `5c3aaf829366b6da8348a000c7064d0c8657b000`. CircleCI was pending at the time of this note: https://app.circleci.com/workflow/e4e258a9-015c-4736-b8ea-1058be9c1cf2/job/7d159a87-1367-45f0-9af0-932f9e79841e.
+- SQLite regression only; isolated D1 integration, actual-handler coverage, concurrent attempts and all-or-nothing batch semantics remain open. Financial settlement remains disabled.
