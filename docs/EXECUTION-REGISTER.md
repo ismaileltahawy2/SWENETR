@@ -286,3 +286,11 @@ Current SQLite tests do not prove that these checks behave identically under Clo
 - The test exercises two write-boundary cases: a matched listing is deactivated after candidate discovery, and a canonical identity is moved from verified to held. In both cases, the guarded reward INSERT must affect zero rows.
 - Commit: `7a5ebaafb51212c728c7de5ca7a6909b040c8759`. CircleCI passed: https://app.circleci.com/workflow/000d30c2-3aae-469f-82a9-4a779577500c/job/2c79c04e-7b05-4e65-80ed-39fd8c2e7b82.
 - These remain in-memory SQLite SQL-shape regressions, not actual D1 concurrency or batch-rollback proof. Issue #14 remains the required gate; no payouts/releases, production migration, merge, rebase, or deployment.
+
+
+## Persisted Association eligibility evidence regression — 2026-10-23 03:31 UTC
+
+- CircleCI passed for the implementation that records write-boundary evidence in `eligibility_snapshot`: https://app.circleci.com/workflow/0398be7d-2b31-4213-8bbe-b46c5e0e1a5d/job/ca354b14-6fdb-42d2-a27f-c05102eca55e.
+- Added a migration-backed SQLite regression, `Association reward snapshot persists eligibility facts from the guarded write`, to assert that the saved snapshot includes canonical product ID, verified identity status, active membership/listing facts, seller exclusion, rule version, and write timestamp.
+- Test commit: `d9e7d582e84a5a5b22c10e209b0b2458cb06e2ed`. CircleCI status was pending when this entry was recorded: https://app.circleci.com/workflow/72111752-201f-40ae-a535-3b585ef0f547/job/d8e6ea93-687b-4d07-879f-63da8c9b3cc1.
+- This is still SQLite regression coverage. It does not substitute for isolated D1 integration or prove concurrent write/batch rollback semantics. Payouts and reserve releases remain disabled; no production migration, deployment, merge, or rebase was performed.
