@@ -392,3 +392,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The test verifies each rejected mutation leaves the original amount, attribution, status, and ledger records intact.
 - Test commit: [`4173400`](https://github.com/ismaileltahawy2/SWENETR/commit/4173400a9c4270d4e0640b1aa79c510a9d804c3b).
 - CircleCI verification was pending when this record was added.
+
+
+## Association reward payout-state fail-closed test — 2026-10-24
+
+- Added a SQLite regression test that attempts to transition a held association reward into `eligible`, `payable`, and `paid`.
+- The test verifies every transition is rejected and the reward remains held with its original amount.
+- Test commit: [`24dace6`](https://github.com/ismaileltahawy2/SWENETR/commit/24dace61eedec7f16e2d0c0bda03be6dff2cd39d).
+- CircleCI verification was pending when this record was added.
