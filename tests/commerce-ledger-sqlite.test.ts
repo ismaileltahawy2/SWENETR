@@ -140,3 +140,31 @@ test("order status transitions follow the server-side lifecycle and terminal sta
     db.close();
   }
 });
+
+
+test("fulfilled orders are terminal and cannot be cancelled or reopened", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+
+    expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
+  } finally {
+    db.close();
+  }
+});
+
+test("a pending order cannot skip acceptance and become fulfilled", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-pending", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-pending'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-pending'").get()).toEqual({ status: "pending" });
+  } finally {
+    db.close();
+  }
+});
