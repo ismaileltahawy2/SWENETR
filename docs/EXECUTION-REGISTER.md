@@ -407,3 +407,12 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/dbc8eeef-d9bc-4a76-beb1-f85c5e287285/job/6ae71cb3-e7ca-443b-9bff-46fbcc987220
 - Scope limit: these tests use the migration-backed in-memory SQLite test harness and model the transaction; they do not invoke the real `placeOrder` server handler, establish true concurrent request behavior, or prove Cloudflare D1 batch rollback semantics. The isolated D1/real-handler integration gate remains open.
 - PR #21 remains draft/unmerged. No rebase, merge, deployment, remote migration, payout, or reserve release was performed.
+
+
+## Order placement batch-outcome reconciliation — 2026-10-23 04:17 UTC
+
+- Updated `placeOrder` to reconcile an exception from the stock/order/event D1 batch by querying the request's unique order ID before returning a result. This avoids blindly reporting failure if the response was ambiguous but the order is persisted; a missing persisted order still returns failure.
+- Commit: `6eb618d1eccd62922f14fd9431fedd779e2d2ead`.
+- CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/169b9201-1f9c-4b1b-a87f-89f7fbf47eab/job/ce3f76f9-317d-4e5e-b913-40920c7eccde
+- Scope limit: CI confirms the configured checks passed for this commit, but no real concurrent D1/HTTP integration test or production test was performed. The isolated D1 acceptance work tracked in issue #14 remains open.
+- PR #21 remains draft/unmerged; no deployment, remote migration, payout, or reserve release was performed.
