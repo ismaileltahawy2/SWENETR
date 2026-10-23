@@ -296,3 +296,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Expected invariants: the fulfilled order stays fulfilled, inventory stays unchanged, and no cancellation event is written.
 - Test commit: [`6856166`](https://github.com/ismaileltahawy2/SWENETR/commit/685616613e73cb54945e5275765e61df40fbb550).
 - The saved test was re-read and confirmed present. CircleCI status had not yet appeared when recorded; no test success is claimed for this commit.
+
+
+## Referral commission state on order cancellation — 2026-10-23
+
+- Added SQLite coverage that cancelling an order with a referral code marks its referral commission status `cancelled`, preserves the referral code for audit, and does not create a commission allocation for the cancelled sale.
+- This test does not change the approved 1% gross-sale commission rule.
+- Test commit: [`2aa2413`](https://github.com/ismaileltahawy2/SWENETR/commit/2aa24130c3075ceb0c91536001fd2571125f16e6).
+- Saved test presence was confirmed. CircleCI result is pending/not yet available; no success is claimed for this commit.
