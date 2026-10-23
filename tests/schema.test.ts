@@ -154,6 +154,21 @@ describe("ordered D1 commerce migrations", () => {
     expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
     expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-1")?.commission_status).toBe("cancelled");
 
+    // Repeating cancellation must not restore the same order's stock or append a second cancellation event.
+    db.exec("BEGIN IMMEDIATE");
+    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+    db.query(
+      "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
+    ).run("order-1", "order-1");
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1",
+    ).run("event-duplicate-cancel", "order-1", "cancelled", "duplicate cancellation", "merchant-1");
+    db.exec("COMMIT");
+
+    expect(db.query<{ stock: number }, [string]>("SELECT stock FROM products WHERE id=?").get("product-1")?.stock).toBe(5);
+    expect(db.query<{ count: number }, []>("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()?.count).toBe(1);
+
     // A referral string is not verified attribution; its share remains pending after fulfillment.
     db.exec("BEGIN IMMEDIATE");
     db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND status='active' AND stock>=1").run();
