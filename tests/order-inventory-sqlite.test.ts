@@ -103,3 +103,30 @@ test("a changed product owner prevents stale checkout from creating an order", (
   expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 1 });
   expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
 });
+
+test("an inactive product cannot be ordered from a stale listing", () => {
+  db.query("UPDATE products SET status='inactive' WHERE id='p1'").run();
+
+  claimStockAndCreateOrder("inactive-product-order");
+
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 1 });
+  expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+test("a soft-deleted product cannot be ordered from a stale listing", () => {
+  db.query("UPDATE products SET deleted_at='2026-10-23T19:00:00Z' WHERE id='p1'").run();
+
+  claimStockAndCreateOrder("deleted-product-order");
+
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 1 });
+  expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+test("a stale checkout cannot reserve more units than the remaining stock", () => {
+  db.query("UPDATE products SET stock=0 WHERE id='p1'").run();
+
+  claimStockAndCreateOrder("out-of-stock-order");
+
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 0 });
+  expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
