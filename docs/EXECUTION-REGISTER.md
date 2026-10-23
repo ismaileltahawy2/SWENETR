@@ -265,3 +265,10 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Commit: [`ca9825f`](https://github.com/ismaileltahawy2/SWENETR/commit/ca9825f6dd75ab5cc78b4ef5190bf2c04b5ab5f1).
 - Re-read the saved file and confirmed both tests are present. The `ci/circleci: verify` status was **pending** at inspection time; no pass is claimed yet.
 - Scope: these are SQLite schema/fixture regression tests, not proof that the production handler always creates a balanced reward/reserve ledger or that D1 batches have the same concurrency semantics. Handler-level invariant and isolated D1 integration coverage remain required.
+
+
+## Association ledger fixture semantic correction — 2026-10-23 23:24 UTC
+
+- Corrected the SQLite conservation-test fixture to use a real merchant account and a product owned by that merchant, rather than using a customer as the reward recipient.
+- Code/test commit: [`0394a77`](https://github.com/ismaileltahawy2/SWENETR/commit/0394a77645c4af28b501319961045350593468bf).
+- Re-read the saved test file and confirmed the fixture correction. CircleCI status at inspection was **pending**; execution is not claimed successful.
