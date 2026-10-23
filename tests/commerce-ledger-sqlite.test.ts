@@ -72,10 +72,11 @@ test("commission allocation must match the accepted order's exact gross amount a
 test("commission allocation cannot be created for an order outside accepted state", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run();
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-pending", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("allocation-pending-order", "order-1", "commission:pending-order", "EGP", 1000, 10, 5, 4, 1)).toThrow();
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+      .run("allocation-pending-order", "order-pending", "commission:pending-order", "EGP", 1000, 10, 5, 4, 1)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-pending'").get()).toEqual({ count: 0 });
   } finally {
     db.close();
   }
@@ -121,6 +122,20 @@ test("an allocated order cannot rewrite product, seller, quantity, unit price, o
     expect(() => db.query("UPDATE orders SET referral_code='different-referral' WHERE id='order-1'").run()).toThrow();
     expect(db.query("SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,referral_code FROM orders WHERE id='order-1'").get())
       .toEqual({ product_id: "product-1", merchant_id: "merchant-1", quantity: 1, unit_price_minor: 1000, total_minor: 1000, referral_code: null });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("order status transitions follow the server-side lifecycle and terminal states cannot reopen", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).not.toThrow();
+    expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
   } finally {
     db.close();
   }
