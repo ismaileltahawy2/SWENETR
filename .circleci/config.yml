@@ -27,7 +27,11 @@ jobs:
           command: bun run typecheck
       - run:
           name: Run automated tests
-          command: bun run test
+          command: |
+            mkdir -p test-results
+            bun run test --reporter=junit --reporter-outfile=./test-results/junit.xml
+      - store_test_results:
+          path: test-results
       - run:
           name: Build production bundle
           command: bun run build
