@@ -87,6 +87,7 @@ function DashboardPage() {
       setData(d);
       setLoadError(false);
       if (!d.user) window.location.replace("/login");
+      else if (d.user.role !== "merchant") window.location.replace("/");
     } catch {
       if (!hasLoadedData.current) setLoadError(true);
       setMessage("تعذر الاتصال ببيانات مساحة العمل. لم نعرض لوحة فارغة على أنها بيانات حسابك.");
