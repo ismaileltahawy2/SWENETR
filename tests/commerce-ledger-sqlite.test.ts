@@ -454,6 +454,19 @@ test("SQLite commission side effects stay blocked until the order is fulfilled",
   }
 });
 
+test("SQLite fulfilled orders cannot be reopened into pending or accepted", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+
+    expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"fulfilled"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite ledger invariant allows a matching allocation and fulfillment exactly once", () => {
   const db = createMigratedDatabase();
   try {
