@@ -461,3 +461,35 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     db.close();
   }
 });
+
+
+test("duplicate reward writes preserve Association pool conservation", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000 WHERE id='order-1'").run();
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-duplicate-reward", "Example", "Model Duplicate", "new", "example:model-duplicate");
+    db.query("UPDATE products SET canonical_product_id='canonical-duplicate-reward' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-duplicate-reward' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-duplicate-reward", "Duplicate Reward Merchant", "duplicate-reward@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-duplicate-reward", "merchant-duplicate-reward", "Matched Product", 10000, 1, "canonical-duplicate-reward");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-duplicate-reward", "order-1", "commission:duplicate-reward", "EGP", 10000, 100, 50, 40, 10);
+
+    const insertReward = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)");
+    const args = ["reward-duplicate-first", "allocation-duplicate-reward", "order-1", "merchant-duplicate-reward", "product-duplicate-reward", 10, "EGP", "merchant-duplicate-reward", "product-duplicate-reward", "canonical-duplicate-reward", "merchant-duplicate-reward", "product-duplicate-reward", "canonical-duplicate-reward", "merchant-1", "allocation-duplicate-reward", "merchant-duplicate-reward", "product-duplicate-reward", "canonical-duplicate-reward", "merchant-1"] as const;
+    expect(insertReward.run(...args).changes).toBe(1);
+    expect(() => insertReward.run("reward-duplicate-second", ...args.slice(1))).toThrow();
+
+    const rewards = db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get() as { amount: number };
+    expect(rewards.amount).toBe(10);
+    expect(db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'fractional_minor_unit_remainder' FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)")
+      .run("reserve-duplicate-reward", "allocation-duplicate-reward", "allocation-duplicate-reward").changes).toBe(0);
+    expect(db.query("SELECT (SELECT COALESCE(SUM(amount_minor),0) FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward') + (SELECT COALESCE(SUM(amount_minor),0) FROM commission_reserves WHERE allocation_id='allocation-duplicate-reward' AND bucket_key='association') AS accounted_minor").get())
+      .toEqual({ accounted_minor: 10 });
+  } finally {
+    db.close();
+  }
+});
