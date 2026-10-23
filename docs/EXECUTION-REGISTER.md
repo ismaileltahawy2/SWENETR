@@ -310,3 +310,11 @@ Current SQLite tests do not prove that these checks behave identically under Clo
 - Added `scripts/test-d1-local.sh` and `bun run test:d1:local`; CircleCI now runs the command after the regular test suite. The smoke test applies migrations twice with `--local` and lists the migration ledger.
 - Runbook: `docs/LOCAL-D1-TEST-HARNESS.md`.
 - Scope is deliberately limited: migration syntax and migration-ledger behavior in the local D1 emulator. It is **not** proof of remote Cloudflare D1 batch semantics and does not yet call the production order handlers. Handler-level race/rollback tests against a genuinely isolated D1 Worker environment remain an acceptance blocker. Never remove `--local` from this harness or point it at preview/production.
+
+
+## Schema test now follows the complete migration sequence — 2026-10-23 03:40 UTC
+
+- Replaced the hard-coded migration list in `tests/schema.test.ts` with discovery of all numerically prefixed `migrations/*.sql` files, sorted by filename. This prevents the schema suite from silently stopping at migration 0006 while newer ledger/state-machine guards exist.
+- Commit: `0b219de1c13aa9a666c4c50c283c8459ec43f554`.
+- CircleCI `ci/circleci: verify` status is success for this commit: https://app.circleci.com/workflow/18830d48-71f8-4acf-9d70-b706aba5ff90/job/76ce4ffd-37e3-41d3-b5f1-3944814057f2.
+- This is stronger ordered-migration SQLite coverage, not remote D1 or real-handler race/rollback proof. Keep Issue #14's isolated D1 integration gate open; no merge, deployment, remote migration, payout, or reserve release.
