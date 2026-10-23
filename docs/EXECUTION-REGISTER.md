@@ -360,3 +360,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The test checks that stock reaches zero, exactly one order is created, and exactly one corresponding creation event exists; the losing attempt leaves no orphan order/event.
 - Test commit: [`59e1b2e`](https://github.com/ismaileltahawy2/SWENETR/commit/59e1b2ebecd2cec05c77c9cef699935f831f6beb).
 - CircleCI verification was pending when this record was added.
+
+
+## Idempotent order acceptance — 2026-10-24
+
+- Added a SQLite regression test for duplicate acceptance attempts and attempts to accept an order after it has already been fulfilled.
+- The test verifies only a pending order can transition to accepted and only the successful transition creates an acceptance event; duplicate attempts do not add duplicate events or reverse fulfillment.
+- Test commit: [`5d9763c`](https://github.com/ismaileltahawy2/SWENETR/commit/5d9763c5fe4b0d9479e51dede25267a277ad95fd).
+- CircleCI verification was pending when this record was added.
