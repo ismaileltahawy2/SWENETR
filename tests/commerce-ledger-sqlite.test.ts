@@ -99,6 +99,28 @@ test("SQLite cancellation restores inventory once and cannot cancel twice", () =
   }
 });
 
+test("SQLite cancellation cannot reverse a fulfilled order or restore its stock", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-fulfilled", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+
+    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+    db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+      .run("order-1", "order-1");
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled test',? WHERE changes()=1")
+      .run("cancel-fulfilled-event", "order-1", "merchant-1");
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"fulfilled"});
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
