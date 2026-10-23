@@ -250,14 +250,15 @@ test("cancellation restores stock once and records one event", () => {
     // Model stock already reserved when the order was placed, with a referral awaiting fulfillment.
     db.query("UPDATE products SET stock=4 WHERE id='product-1'").run();
     db.query("UPDATE orders SET referral_code='ref-test', commission_status='pending' WHERE id='order-1'").run();
-    const cancel = () => {
+    // Mirror D1 batch atomicity so a failure in any cancellation step rolls back all steps.
+    const cancel = db.transaction(() => {
       db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
         .run("cancel-event-1", "order-1", "cancelled", "cancelled test", "merchant-1");
-    };
+    });
 
     cancel();
     expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 5 });
