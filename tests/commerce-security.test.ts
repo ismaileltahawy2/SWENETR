@@ -161,12 +161,14 @@ test("cancelling an order restores stock and records an event exactly once", () 
       (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status)
       VALUES ('cancel-once', 'seed-product-phone', (SELECT id FROM users WHERE role='merchant' LIMIT 1), 'Buyer', '01000000000', 'Cairo', 2, 100, 200, 'EGP', 'pending')`).run();
 
+    let cancellationAttempt = 0;
     const cancel = () => {
+      cancellationAttempt += 1;
       db.exec("BEGIN");
       try {
         db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND status IN ('pending','accepted')").run("cancel-once");
         db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").run("cancel-once", "cancel-once");
-        db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'cancelled','cancelled in test' WHERE changes()=1").run(`cancel-event-${Math.random()}`, "cancel-once");
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'cancelled','cancelled in test' WHERE changes()=1").run(`cancel-event-${cancellationAttempt}`, "cancel-once");
         db.exec("COMMIT");
       } catch (error) {
         db.exec("ROLLBACK");
