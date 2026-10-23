@@ -1,19 +1,14 @@
 import { Database } from "bun:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
-const migrationPaths = [
-  "../migrations/0001_init.sql",
-  "../migrations/0002_commerce_core.sql",
-  "../migrations/0003_rate_limits.sql",
-  "../migrations/0004_storefront_taxonomy_feedback.sql",
-  "../migrations/0005_merchant_association_pool.sql",
-  "../migrations/0006_fulfillment_ledger_invariant.sql",
-];
-const migrations = migrationPaths
-  .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
+const migrationDirectory = join(import.meta.dir, "../migrations");
+const migrations = readdirSync(migrationDirectory)
+  .filter((name) => /^\d+_.*\.sql$/.test(name))
+  .sort()
+  .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
 
