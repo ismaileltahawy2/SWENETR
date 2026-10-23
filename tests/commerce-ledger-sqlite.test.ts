@@ -72,6 +72,47 @@ test("SQLite fulfillment stays accepted when a competing allocation already exis
   }
 });
 
+test("SQLite association rewards plus reserve conserve the entire association pool", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-pool", "order-1", "commission:order-1", "EGP", 100_000, 1000, 500, 400, 100);
+
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-a", "allocation-pool", "order-1", "customer-1", "product-1", 49, "EGP", "held", "{}");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-a", "allocation-pool", "association", 51, "fractional_minor_unit_remainder");
+
+    const totals = db.query(`
+      SELECT a.association_pool_minor AS poolMinor,
+        COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0) AS rewardsMinor,
+        COALESCE((SELECT SUM(c.amount_minor) FROM commission_reserves c WHERE c.allocation_id=a.id AND c.bucket_key='association'),0) AS reservesMinor
+      FROM commission_allocations a WHERE a.id=?
+    `).get("allocation-pool") as {poolMinor:number;rewardsMinor:number;reservesMinor:number};
+
+    expect(totals.rewardsMinor + totals.reservesMinor).toBe(totals.poolMinor);
+    expect(totals).toEqual({poolMinor:100,rewardsMinor:49,reservesMinor:51});
+  } finally {
+    db.close();
+  }
+});
+
+test("SQLite reserve guards reject premature release and preserve financial amounts", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-held", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-held", "allocation-held", "association", 1, "held_for_review");
+
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-held'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET amount_minor=0 WHERE id='reserve-held'").run()).toThrow();
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-held'").get()).toEqual({amount_minor:1,status:"reserved"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite ledger invariant allows a matching allocation and fulfillment exactly once", () => {
   const db = createMigratedDatabase();
   try {
