@@ -383,3 +383,11 @@ A branch comparison against `main` found that the merchant dashboard's loader on
 - Dashboard guard: `bbda9db4b7d8c6646ad37c420bb1ac5a65434ad4`
 - Regression assertion: `93908ae0ab129c624b5898173a8f928f434af01d`
 - CI result pending at record time; production/browser verification remains outstanding.
+
+## Public contact/suggestion abuse-control regression check — 2026-10-23
+
+Compared the branch with `main`. The main-branch version of `submitPublicMessage` hashes `requestIp()` directly and uses a looser threshold; the working branch deliberately fails closed when the client IP is unavailable and applies a stricter limit. Kept the safer branch behavior and extended `check:adapted` so future edits must preserve the explicit IP check and threshold.
+
+- Regression check commit: `9e2dbb580fe67c216792475c543fd9036c779cc8`
+- CI verification pending.
+- This is a static contract check, not a live abuse/rate-limit test.
