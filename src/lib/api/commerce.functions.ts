@@ -114,9 +114,9 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), idempotencyKey: z.string().uuid(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const db = requireDb();
-  const priorOrder = await db.prepare("SELECT id,product_id,customer_name,customer_phone,delivery_address,quantity,total_minor,currency FROM orders WHERE idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string}>();
+  const priorOrder = await db.prepare("SELECT id,product_id,customer_name,customer_phone,delivery_address,quantity,referral_code,total_minor,currency FROM orders WHERE idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;referral_code:string|null;total_minor:number;currency:string}>();
   if (priorOrder) {
-    const sameRequest = priorOrder.product_id === data.productId && priorOrder.customer_name === data.customerName && priorOrder.customer_phone === data.phone && priorOrder.delivery_address === data.address && priorOrder.quantity === data.quantity;
+    const sameRequest = priorOrder.product_id === data.productId && priorOrder.customer_name === data.customerName && priorOrder.customer_phone === data.phone && priorOrder.delivery_address === data.address && priorOrder.quantity === data.quantity && (priorOrder.referral_code ?? "") === data.referralCode;
     if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لطلب مختلف. أعد فتح نموذج الطلب وجرّب مرة أخرى." };
     return { ok: true as const, orderId: priorOrder.id, totalMinor: priorOrder.total_minor, currency: priorOrder.currency, message: "تم تسجيل هذا الطلب مسبقًا؛ لم ننشئ طلبًا مكررًا." };
   }
@@ -133,9 +133,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     ]);
   } catch (error) {
     // A concurrent retry may win the unique-key race. D1 batch rollback keeps stock unchanged.
-    const racedOrder = await db.prepare("SELECT id,product_id,customer_name,customer_phone,delivery_address,quantity,total_minor,currency FROM orders WHERE idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string}>();
+    const racedOrder = await db.prepare("SELECT id,product_id,customer_name,customer_phone,delivery_address,quantity,referral_code,total_minor,currency FROM orders WHERE idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;referral_code:string|null;total_minor:number;currency:string}>();
     if (!racedOrder) throw error;
-    const sameRequest = racedOrder.product_id === data.productId && racedOrder.customer_name === data.customerName && racedOrder.customer_phone === data.phone && racedOrder.delivery_address === data.address && racedOrder.quantity === data.quantity;
+    const sameRequest = racedOrder.product_id === data.productId && racedOrder.customer_name === data.customerName && racedOrder.customer_phone === data.phone && racedOrder.delivery_address === data.address && racedOrder.quantity === data.quantity && (racedOrder.referral_code ?? "") === data.referralCode;
     if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لطلب مختلف. أعد فتح نموذج الطلب وجرّب مرة أخرى." };
     return { ok: true as const, orderId: racedOrder.id, totalMinor: racedOrder.total_minor, currency: racedOrder.currency, message: "تم تسجيل هذا الطلب مسبقًا؛ لم ننشئ طلبًا مكررًا." };
   }
