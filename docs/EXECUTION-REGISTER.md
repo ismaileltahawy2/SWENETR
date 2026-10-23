@@ -344,3 +344,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Follow-up hardening: cancellation handler now checks for an existing allocation and returns a clear Arabic domain error before attempting cancellation; the database trigger remains the final defense against a concurrent change.
 - Handler commit: [`893f153`](https://github.com/ismaileltahawy2/SWENETR/commit/893f153dc4e3673e5c9fc3fee37a2af2ff1c0050).
 - CircleCI result for this handler commit was not available at documentation time.
+
+
+## Atomic rollback when cancellation conflicts with an existing allocation — 2026-10-24
+
+- Added a SQLite regression test that mirrors the cancellation batch inside a transaction after a commission allocation exists.
+- The test verifies the guard aborts the operation and the transaction leaves the order accepted, stock unchanged, the allocation intact, and no cancellation audit event behind.
+- Test commit: [`c7521ac`](https://github.com/ismaileltahawy2/SWENETR/commit/c7521acf1b936f7c9b614e2c11320272a7a69239).
+- CircleCI verification was not yet available at the time of this record.
