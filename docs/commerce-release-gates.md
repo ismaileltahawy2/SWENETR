@@ -24,6 +24,6 @@ Status: draft engineering checklist. No production deployment is authorized by t
 
 ## Current limitations
 
-- Project tests/build and live D1/Worker integration have not been run from this environment.
-- CI checks are not available on the latest working commits.
+- Project tests/build and live D1/Worker integration have not been run from this environment; the newly expanded SQLite tests are committed but unexecuted.
+- No workflow runs were returned for the latest tested commits.
 - This checklist does not authorize merge, deployment, schema changes to production, billing changes, or modifications to secrets/DNS.
