@@ -32,7 +32,7 @@ jobs:
           name: Build Cloudflare Worker bundle on supported branches
           command: |
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-adapter-test|hosting/cloudflare-staging-prep|fix/minimum-product-price|feat/merchant-association-pool|fix/fulfillment-ledger-invariant)
+              hosting/cloudflare-adapter-test|hosting/cloudflare-staging-prep|fix/minimum-product-price|feat/merchant-association-pool|fix/fulfillment-ledger-invariant|fix/arabic-product-validation-feedback)
                 bun run build:cloudflare
                 ;;
               *)
