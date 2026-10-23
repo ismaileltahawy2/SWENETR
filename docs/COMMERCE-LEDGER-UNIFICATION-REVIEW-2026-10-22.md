@@ -89,3 +89,9 @@ No tests, pipelines, migrations, deployments, payout transitions, or production 
 - Reviewed the cancellation batch on `fix/commission-order-ledger-consistency`: stock restoration is conditioned on the immediately preceding order-update statement changing one row, and the event insert is conditioned on the stock-restoration statement changing one row. This source-level sequence is designed to prevent duplicate stock restoration on repeated cancellation; it still needs an actual D1/Worker test for batch semantics and rollback.
 - Strengthened PR #23's isolated SQLite regression seed with an inconsistent row where `status='active'` but `deleted_at IS NOT NULL`. The decrement must reject it explicitly; this directly covers the fail-closed case identified in the earlier review.
 - The new case is committed but has not been executed. No CI, production DB, deployment, or merge was used.
+
+
+## Duplicate-cancellation regression coverage — 2026-10-23 (continued)
+- Added a source-level SQLite regression in PR #21's `tests/schema.test.ts`: after a valid cancellation, repeat the same conditional cancellation sequence and assert stock remains unchanged and exactly one cancellation event exists.
+- This test mirrors the SQL sequence; it is not proof of Cloudflare D1 `batch()` behavior or concurrent Worker behavior. Run the full Bun suite and real D1/Worker integration tests before considering merge.
+- Current PR #21 metadata reports `mergeable=false`; keep it draft and investigate/resolve the branch conflict state before any merge consideration. No merge or deployment was performed.
