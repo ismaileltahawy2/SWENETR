@@ -188,7 +188,8 @@ test("cancellation restores stock once and records one event", () => {
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
 
     cancel();
-    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 6 });
+    // Repeating cancellation must not restore the same reservation twice.
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 5 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 1 });
   } finally {
     db.close();
