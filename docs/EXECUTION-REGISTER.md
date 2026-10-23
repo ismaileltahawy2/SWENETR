@@ -327,3 +327,7 @@ Added two SQLite regression tests in `tests/order-fulfillment-idempotency.test.t
 
 These are SQL-level regression tests using the existing migrated SQLite test database. They improve state-transition coverage but are **not** real-handler tests and do **not** prove Cloudflare D1 concurrency or batch rollback behavior. CI status for the new test commit must be checked before treating these tests as passing. Production/preview database operations and payouts remain out of scope.
 
+## Injected failure rollback regression — 2026-10-23
+
+Added a test that deliberately raises a uniqueness constraint error after inserting a commission allocation and transitioning an accepted order to fulfilled, then asserts the SQLite transaction rolls both writes and the earlier event back. This is a local SQLite transaction regression only; it does not establish Cloudflare D1 batch rollback semantics or prove that the production server handler is directly exercised. The new test commit's CI status is pending at the time of this note.
+
