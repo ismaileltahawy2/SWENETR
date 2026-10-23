@@ -41,4 +41,11 @@ No tests, pipelines, migrations, deployments, payout transitions, or production 
 - The local D1 harness is not a substitute for real Worker/server-function RPC integration or concurrency/rollback tests. Keep PR #21 draft pending exact-head CI, migration inventory, and those integration tests.
 - This follow-up is documentation only. No application code, migration, workflow, database, deployment, or payout state was changed.
 
-- Additional targeted fetch confirmed `migrations/0003_rate_limits.sql` only creates the `rate_limits` table/index; it does not add `products.deleted_at`. The exact `0004` filename and content still need to be enumerated from the repository tree; guessed filenames were not found, so no conclusion is made about whether `0004` supplies the column.
+- Follow-up targeted fetch identified `migrations/0003_rate_limits.sql` as the rate-limit migration and `migrations/0004_storefront_taxonomy_feedback.sql` as the soft-delete/public-messages migration. The latter adds `products.deleted_at`; the previously open dependency question is therefore resolved on the inspected branch.
+
+
+## Follow-up — migration dependency resolved (2026-10-23)
+- Enumerated the migration directory through GitHub's repository contents API on branch `fix/commission-order-ledger-consistency`. The numbered chain present is `0001_init.sql`, `0002_commerce_core.sql`, `0003_rate_limits.sql`, `0004_storefront_taxonomy_feedback.sql`, and `0005` through `0012`.
+- Confirmed `0004_storefront_taxonomy_feedback.sql` executes `ALTER TABLE products ADD COLUMN deleted_at TEXT`; therefore the `0005` index on `deleted_at` has a preceding schema change in this branch. The prior unresolved note is superseded by this finding.
+- Read-only source review of `0006`–`0012` shows database guards for allocation-backed fulfillment, allocation/order amount-and-currency consistency, order total arithmetic, attribution immutability, allowed status transitions, seller/product ownership, and prevention of cancelling allocated orders. These are source-inspection observations only, not test results.
+- No tests or pipelines were executed; no migrations were applied to any database; no PR was merged and no deployment or payout action occurred.
