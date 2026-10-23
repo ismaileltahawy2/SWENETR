@@ -75,11 +75,15 @@ test("SQLite fulfillment stays accepted when a competing allocation already exis
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Matched Product", 1200, 3);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-pool", "order-1", "commission:order-1", "EGP", 100_000, 1000, 500, 400, 100);
 
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("reward-a", "allocation-pool", "order-1", "customer-1", "product-1", 49, "EGP", "held", "{}");
+      .run("reward-a", "allocation-pool", "order-1", "merchant-2", "product-2", 49, "EGP", "held", "{}");
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-a", "allocation-pool", "association", 51, "fractional_minor_unit_remainder");
 
