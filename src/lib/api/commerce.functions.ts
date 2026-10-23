@@ -112,18 +112,33 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   const rows = await requireDb().prepare("SELECT users.id, users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{id:string;full_name:string;product_count:number}>();
   return { merchants: rows.results ?? [] };
 });
-export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), idempotencyKey: z.string().uuid(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const db = requireDb();
+  const priorOrder = await db.prepare("SELECT id,product_id,customer_name,customer_phone,delivery_address,quantity,total_minor,currency FROM orders WHERE idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string}>();
+  if (priorOrder) {
+    const sameRequest = priorOrder.product_id === data.productId && priorOrder.customer_name === data.customerName && priorOrder.customer_phone === data.phone && priorOrder.delivery_address === data.address && priorOrder.quantity === data.quantity;
+    if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لطلب مختلف. أعد فتح نموذج الطلب وجرّب مرة أخرى." };
+    return { ok: true as const, orderId: priorOrder.id, totalMinor: priorOrder.total_minor, currency: priorOrder.currency, message: "تم تسجيل هذا الطلب مسبقًا؛ لم ننشئ طلبًا مكررًا." };
+  }
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active") return { ok: false as const, message: "المنتج غير متاح حاليًا." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
   const total = product.price_minor * data.quantity;
-  await db.batch([
-    db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable"),
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
-  ]);
+  try {
+    await db.batch([
+      db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
+      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,idempotency_key) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",data.idempotencyKey),
+      db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
+    ]);
+  } catch (error) {
+    // A concurrent retry may win the unique-key race. D1 batch rollback keeps stock unchanged.
+    const racedOrder = await db.prepare("SELECT id,product_id,customer_name,customer_phone,delivery_address,quantity,total_minor,currency FROM orders WHERE idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string}>();
+    if (!racedOrder) throw error;
+    const sameRequest = racedOrder.product_id === data.productId && racedOrder.customer_name === data.customerName && racedOrder.customer_phone === data.phone && racedOrder.delivery_address === data.address && racedOrder.quantity === data.quantity;
+    if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لطلب مختلف. أعد فتح نموذج الطلب وجرّب مرة أخرى." };
+    return { ok: true as const, orderId: racedOrder.id, totalMinor: racedOrder.total_minor, currency: racedOrder.currency, message: "تم تسجيل هذا الطلب مسبقًا؛ لم ننشئ طلبًا مكررًا." };
+  }
   const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
   if (!created) return { ok: false as const, message: "تعذر تأكيد الطلب بسبب تحديث المخزون. حاول مرة أخرى." };
   return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
