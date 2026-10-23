@@ -363,6 +363,37 @@ test("SQLite reserve guards reject premature release and preserve financial amou
   }
 });
 
+test("SQLite association rewards and reserves cannot be rewritten or deleted", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Matched Product", 1200, 3);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-append-only", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-append-only", "allocation-append-only", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-append-only", "allocation-append-only", "association", 1, "held_for_review");
+
+    expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=0 WHERE id='reward-append-only'").run()).toThrow();
+    expect(() => db.query("UPDATE association_pool_rewards SET merchant_id='merchant-1' WHERE id='reward-append-only'").run()).toThrow();
+    expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='reward-append-only'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-append-only'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_allocations WHERE id='allocation-append-only'").run()).toThrow();
+
+    expect(db.query("SELECT amount_minor,merchant_id,status FROM association_pool_rewards WHERE id='reward-append-only'").get())
+      .toEqual({amount_minor:1,merchant_id:"merchant-2",status:"held"});
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-append-only'").get())
+      .toEqual({amount_minor:1,status:"reserved"});
+    expect(db.query("SELECT gross_minor,commission_minor FROM commission_allocations WHERE id='allocation-append-only'").get())
+      .toEqual({gross_minor:10_00,commission_minor:10});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite commission side effects stay blocked until the order is fulfilled", () => {
   const db = createMigratedDatabase();
   try {
