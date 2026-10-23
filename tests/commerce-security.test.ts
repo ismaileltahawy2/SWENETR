@@ -115,3 +115,30 @@ test("atomic order transaction does not double-decrement stock on an idempotency
     db.close();
   }
 });
+
+test("order SQL contract never creates an order when the stock update affects zero rows", () => {
+  const { Database } = require("bun:sqlite") as typeof import("bun:sqlite");
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      "0002_commerce_core.sql",
+      "0003_rate_limits.sql",
+      "0004_storefront_taxonomy_feedback.sql",
+      "0005_order_idempotency.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+
+    db.prepare("UPDATE products SET stock=stock-13 WHERE id=? AND status='active' AND stock>=?")
+      .run("seed-product-phone", 13);
+    db.prepare(`INSERT INTO orders
+      (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, idempotency_key)
+      SELECT 'must-not-exist', 'seed-product-phone', 'Buyer', '01000000000', 'Cairo', 13, 100, 1300, 'EGP', 'pending', 'insufficient-stock-key'
+      WHERE changes()=1`).run();
+
+    expect(db.query("SELECT stock FROM products WHERE id='seed-product-phone'").get()).toEqual({ stock: 12 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='must-not-exist'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
