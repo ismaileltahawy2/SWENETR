@@ -574,3 +574,15 @@ test("order merchant must match the product owner", () => {
     db.close();
   }
 });
+
+
+test("product ownership cannot change after an order references it", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE products SET owner_id='customer-1' WHERE id='product-1'").run()).toThrow();
+    expect(db.query("SELECT owner_id FROM products WHERE id='product-1'").get()).toEqual({ owner_id: "merchant-1" });
+    expect(db.query("SELECT merchant_id FROM orders WHERE id='order-1'").get()).toEqual({ merchant_id: "merchant-1" });
+  } finally {
+    db.close();
+  }
+});
