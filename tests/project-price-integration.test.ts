@@ -86,3 +86,9 @@ test("referral codes are rejected until they can be validated", () => {
   const handler = api.slice(start, end);
   expect(handler).toContain("if (data.referralCode) return { ok: false as const");
 });
+
+test("checkout does not invite referral codes while server validation is disabled", () => {
+  expect(route).not.toContain('name="referralCode"');
+  expect(route).toContain("نظام الإحالات قيد التجهيز والتحقق");
+  expect(route).toContain("Referral codes are temporarily unavailable");
+});
