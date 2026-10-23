@@ -394,3 +394,36 @@ test("Association suspension before reward write preserves the entire pool in re
     db.close();
   }
 });
+
+
+test("Association reward write guard rejects inactive listings and identities placed on hold", () => {
+  for (const scenario of ["inactive_listing", "identity_on_hold"] as const) {
+    const db = createMigratedDatabase();
+    try {
+      db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+        .run("canonical-" + scenario, "Example", "Model X", "new", "example:model-x:" + scenario);
+      db.query("UPDATE products SET canonical_product_id=? WHERE id='product-1'").run("canonical-" + scenario);
+      db.query("UPDATE orders SET canonical_product_id=? WHERE id='order-1'").run("canonical-" + scenario);
+      db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run("merchant-" + scenario, "Association Merchant", scenario + "@example.invalid", "test-hash", "test-salt", "merchant");
+      db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+        .run("matched-" + scenario, "merchant-" + scenario, "Matched Product", 1000, 2, "canonical-" + scenario);
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("allocation-" + scenario, "order-1", "commission:" + scenario, "EGP", 1000, 10, 5, 4, 1);
+
+      if (scenario === "inactive_listing") {
+        db.query("UPDATE products SET status='inactive' WHERE id=?").run("matched-" + scenario);
+      } else {
+        db.query("UPDATE canonical_product_identities SET verification_status='held', verified_at=NULL WHERE id=?").run("canonical-" + scenario);
+      }
+
+      db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)")
+        .run("reward-" + scenario, "allocation-" + scenario, "order-1", "merchant-" + scenario, "matched-" + scenario, 1, "EGP", JSON.stringify({ ruleVersion: "association-v1" }), "allocation-" + scenario, "merchant-" + scenario, "matched-" + scenario, "canonical-" + scenario, "merchant-1");
+
+      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id=?").get("allocation-" + scenario))
+        .toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
