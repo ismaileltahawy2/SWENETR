@@ -400,7 +400,7 @@ function HomePage() {
         </a>
         <nav aria-label={language === "ar" ? "التنقل الرئيسي" : "Main navigation"}>
           <a href="#network">{copy.navNetwork}</a>
-          <a href="#catalog">{t("المتجر", "Store")}</a>
+          <a href="#store">{t("المتجر", "Store")}</a>
           <a href="#how">{copy.navHow}</a>
           <a href="#counters">{copy.navMetrics}</a>
         </nav>
@@ -489,7 +489,7 @@ function HomePage() {
           </h1>
           <p>{copy.heroBody}</p>
           <div className="sw-hero-actions">
-            <a className="sw-button sw-button-gold sw-button-cinematic" href="#catalog">
+            <a className="sw-button sw-button-gold sw-button-cinematic" href="#store">
               <span className="sw-button-label">{copy.productsCta}</span>
               <span className="sw-button-icon"><Icon name="arrow" /></span>
             </a>
@@ -577,7 +577,7 @@ function HomePage() {
                 "Clear product information and direct ordering, with alternatives designed for when they are needed.",
               )}
             </p>
-            <a href="#catalog">
+            <a href="#store">
               {t("تصفح المتجر", "Browse the store")} <Icon name="arrow" />
             </a>
           </article>
@@ -585,7 +585,7 @@ function HomePage() {
       </section>
 
 
-      <section className="sw-catalog sw-section" id="catalog">
+      <section className="sw-catalog sw-section" id="store">
         <div className="sw-catalog-head">
           <div>
             <div className="sw-section-label">
@@ -831,7 +831,7 @@ function HomePage() {
         </p>
         <div>
           <a href="#network">{t("الشبكة", "Network")}</a>
-          <a href="#catalog">{t("المتجر", "Store")}</a>
+          <a href="#store">{t("المتجر", "Store")}</a>
           <a href="/login">{t("تسجيل الدخول", "Sign in")}</a>
           <a href="/dashboard">{t("لوحة التحكم", "Dashboard")}</a>
           <a href="/about">{t("من نحن", "About us")}</a>
