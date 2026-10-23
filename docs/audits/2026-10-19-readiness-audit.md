@@ -1,0 +1,92 @@
+# SWENETR — Readiness Audit
+**Audit date:** 2026-10-19  
+**Scope:** Read-only review of selected files in the GitHub `main` branch. This is not a production/browser test, security certification, or full repository review.
+
+## Executive status
+**Not ready to declare production-ready.** The repository contains real application source and commerce server functions, but the README explicitly says the Higgsfield source migration is incomplete and warns against treating the repository as deployable until source, configuration, and platform bindings have been migrated and tested.
+
+## Evidence reviewed
+- `README.md`: migration status and first historical milestone.
+- `package.json`: build, typecheck, UI/adaptation checks, lint, and test scripts.
+- `src/routes/index.tsx`: public home page, product/merchant search state, language chooser, order form, and welcome-audio code.
+- `src/routes/login.tsx`: registration/login UI and redirect behavior.
+- `src/routes/dashboard.tsx`: merchant product creation/deletion and order status UI.
+- `src/lib/api/commerce.functions.ts`: account/session, product, order, public-message, and stats server functions.
+- `src/lib/bindings.server.ts` and `app.manifest.json`: Cloudflare binding access and D1 opt-in declaration.
+- `scripts/check-ui.mjs` and `scripts/check-adaptation.mjs`: static UI contract/adaptation checks.
+- `src/data/languages.json`: language metadata catalog.
+
+## Findings and priorities
+
+### P0 — Deployment/migration readiness is unverified
+README says full source migration from Higgsfield is incomplete. D1 is opted in via `app.manifest.json`, but this review did not verify the actual production binding, migrations applied, secrets, or successful deployment.  
+**Action:** finish and document the migration; confirm production bindings and schema without exposing secrets; run a clean build and production smoke test.
+
+### P1 — Language selector is not full multilingual localization
+The home page contains a broad language catalog and allows selecting language codes, but the visible copy map inspected in `src/routes/index.tsx` defines only Arabic (`ar`) and English (`en`). The page selects `COPY[language] || COPY.en`, and sets the document language to Arabic only for `ar`, otherwise English. Thus selecting most languages does not translate the UI into that language.  
+**Action:** keep the selector honest until translations exist; add translation coverage and correct `lang`/direction handling per supported language. Do not imply all listed languages are fully supported yet.
+
+### P1 — Welcome audio is a synthesized prototype, not the approved brand music
+The home page creates repeated oscillator tones with the Web Audio API after a user clicks the music control. This is not evidence of a finished, original, AI-produced SWENETR audio identity; it also does not automatically begin on page load. Browser autoplay restrictions must be respected.  
+**Action:** label this as a temporary prototype or replace it with approved original audio after production of the brand asset; provide explicit play/pause and accessible controls, and avoid unexpected autoplay.
+
+### P1 — Commerce flows require transaction-level tests
+Server functions implement account registration/login, product creation/deletion, order placement, stock decrement, cancellation/restoration, and merchant status transitions. Code inspection alone cannot establish race-safety, schema compatibility, correct event logging, or production behavior.  
+**Action:** add/run tests for insufficient stock, concurrent orders, one-time stock restoration on cancellation, invalid state transitions, non-owner product deletion, role checks, duplicate registration, rate limits, and unavailable database bindings. Use a disposable test database; never test destructive operations on live customer data.
+
+### P1 — Public message endpoint: rate limit added; verification pending
+`submitPublicMessage` accepts contact/suggestion submissions and writes to the database. A server-side IP-derived limit has now been added, reusing the existing rate-limit table/helper. This is a mitigation, not a full spam-control or abuse-resistance review.  
+**Action:** run tests against the endpoint and assess input handling, retention/access policy, operational monitoring, and whether shared IPs require a more nuanced policy before public launch.
+
+### P1 — Production auth/session behavior remains unverified
+The code uses PBKDF2 password derivation, server-side sessions, and an HttpOnly/Secure/SameSite cookie. These are useful implementation signals, not a completed security audit. Secure-cookie behavior, expiration/cleanup, session revocation, error handling, and deployment configuration must be tested in the target environment.
+
+### P2 — UI quality and requested design need visual acceptance testing
+Static checks exist, but their presence does not mean they have passed. The desired cinematic black/gold visual style, responsive parity, counters, search, merchant-only deletion control, and actual page behavior need screenshots and interactive tests on mobile and desktop.
+
+## Verification status
+- Source files read: **yes, selected files only**.
+- Production browser smoke test: **not performed**.
+- Clean install/build/typecheck/test run: **not performed in this audit**.
+- GitHub Actions: **one prior staging-branch run was inspected and failed at the adaptation-contract step; later main-branch commit status has no individual status records, so current CI result remains unverified**.
+- Security penetration test: **not performed**.
+- Higgsfield passkey/access issue: **still reported by the project owner; not resolved by this code review**.
+
+## Next execution sequence
+1. Inventory all repository files, workflows, migrations, and test files.
+2. Inspect the latest CI run and job logs; run build/typecheck/tests in an available environment.
+3. Resolve migration and database-binding gaps before production claims.
+4. Add targeted tests for order/stock invariants and auth/role boundaries.
+5. Fix or accurately scope language support and replace/label prototype audio.
+6. Re-test production login, home page, merchant dashboard, and order lifecycle when authorized browser access is available.
+7. Record each issue with evidence, owner/action, status, and retest result.
+
+## Project history preservation
+The first approved historical milestone remains **“ولادة الفكرة واختيار الاسم” — 1 October 2026**. This audit date must not replace the original milestone date.
+
+
+### P1 — Template landing-page content and adaptation check are inconsistent
+Further inspection found that `src/landing-content.ts` still explicitly labels itself template demo content and contains generic workspace copy plus a `/assets/landing/template-preview.svg` placeholder. At the same time, `src/routes/index.tsx` renders `HomePage`, while `scripts/check-adaptation.mjs` expects the root route to render `LandingPage` and checks for owned landing media. The adaptation check is available as `check:adapted` but is not included in the `package.json` `build` command. This indicates a mismatch between the adapted SWENETR storefront and the leftover template adaptation scaffold; the check has not been run here, so this is a source-based predicted failure, not a claimed test result.  
+**Action:** decide which landing implementation is authoritative, remove unused template scaffold or adapt it to SWENETR, align the adaptation check with the real route, and include the relevant check in CI/build after it is made accurate. Run the check to confirm the result.
+
+
+## Remediation log — 2026-10-19
+
+- **Public contact/suggestion rate limiting:** implemented in `src/lib/api/commerce.functions.ts` on commit `daadae703c124a0a7592f98a42c9f013403ea587`. The endpoint now uses the existing server-side IP-derived rate-limit helper and returns a clear limit response after more than 10 submissions within the 15-minute window. This reuses the existing `rate_limits` mechanism and adds no new schema. **Verification pending:** no build, automated test, or production test was run after this change, so it is recorded as a code change, not a verified fix.
+- **Other findings remain open:** migration readiness, multilingual localization, original brand audio, commerce transaction tests, auth/session verification, and template/adaptation mismatch have not yet been resolved.
+
+
+### CI evidence update — 2026-10-19
+
+The GitHub Actions run linked from the project conversation (`39184555594`, job `117844105262`) was inspected after this audit's initial draft. Its `Check UI contract` step **passed** (14 files checked), but `Check adapted app and commerce security contracts` **failed**. The log explicitly reports leftover template landing content, repeated use of `template-preview.svg`, the root route not rendering `LandingPage`, and demo/mock copy in `src/layouts/custom.tsx`. As a result, typecheck, automated tests, and production build were skipped. This run checked branch `hosting/cloudflare-staging-prep` at commit `52c7f6c7a583a3fdf34a1ad9cd06e296baf30bd6`; it is not evidence that the later `main`-branch rate-limit change passed CI. The combined status lookup for commit `daadae703c124a0a7592f98a42c9f013403ea587` returned no individual status records, which is not the same as a passing check.
+
+
+## Remediation log — follow-up work on 2026-10-19
+
+- **Removed exposure of the generic demo at `/app`:** `src/routes/app.tsx` now redirects to `/dashboard`, rather than rendering the old generic Higgsfield workspace with mock activity and demo controls. Commit: `acc3bde6caaf0c98a4f1d8aaef8e64a8929a667d`.
+- **Reworked the adaptation contract:** `scripts/check-adaptation.mjs` now checks active SWENETR routes and commerce functions instead of requiring the unused template landing-content scaffold and incorrectly requiring `LandingPage` on the home route. Commit: `ef2cbfe1ec6620ed0ca24c16611d48d4a820a9d3`, followed by import cleanup `0d40628f9a27379d1a409f91de100cfecde50fe8`.
+- **Added the adaptation contract to CI:** `.github/workflows/verify.yml` now runs `bun run check:adapted` before typechecking. Commit: `524b983ca873963cf01abaa0de15bab24a7a4539`.
+- **Validation remains pending:** the GitHub connector returned no individual status records and no associated workflow runs for the latest commit at the time of this update. The code changes above are committed, but they are not yet marked as passing build/typecheck/tests. The unused `src/landing-content.ts` and `src/layouts/custom.tsx` files remain in the repository; the generic route no longer exposes the workspace demo, but a later cleanup can remove dead scaffold after dependency and import checks.
+
+
+- **Role-aware account routing:** the merchant dashboard now redirects authenticated customer/supplier accounts to the public home instead of rendering the merchant workspace, and successful login routes merchants to `/dashboard` while customer/supplier accounts return to `/`. Commits: `d9d474351b4235a82fbe669c733bc1624001256c` and `a00696228479d22babe6c02d46311492b91e2421`. The adaptation contract now checks these guards (commit `991182d398416a1d5f218e7db1a9fd84111f5955`). **Retest pending**; this is not a claim that the role flow has passed browser tests.
