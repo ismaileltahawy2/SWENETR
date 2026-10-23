@@ -169,6 +169,28 @@ test("a pending order cannot skip acceptance and become fulfilled", () => {
   }
 });
 
+test("commission settlement and reserve release remain blocked until payout controls exist", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-guard'").run()).toThrow();
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-guard'").get()).toEqual({ status: "pending" });
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-guard", "allocation-guard", "referral", 4, "no_verified_referral");
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-guard'").run()).toThrow();
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-guard'").get()).toEqual({ status: "reserved" });
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,'released')")
+      .run("reserve-guard-insert", "allocation-guard", "association", 1, "no_eligible_merchants")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-guard'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("cancellation restores stock once and records one event", () => {
   const db = createMigratedDatabase();
   try {
