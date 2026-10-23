@@ -17,3 +17,13 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
+
+const migration = readFileSync(new URL("../migrations/0005_order_idempotency.sql", import.meta.url), "utf8");
+
+test("order creation uses a unique idempotency key and rejects key reuse with different payload", () => {
+  expect(api).toContain("idempotencyKey: z.string().uuid()");
+  expect(api).toContain("WHERE idempotency_key=?");
+  expect(migration).toContain("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key");
+  expect(api).toContain("مفتاح الطلب مستخدم لطلب مختلف");
+  expect(api).toContain("لم ننشئ طلبًا مكررًا");
+});
