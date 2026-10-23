@@ -385,6 +385,24 @@ test("SQLite reserve guards reject premature release and preserve financial amou
   }
 });
 
+test("SQLite commission allocations require an accepted order", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertAllocation = (id: string, orderId: string) => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run(id, orderId, `commission:${orderId}`, "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("UPDATE orders SET status='cancelled' WHERE id='order-1' AND status='accepted'").run();
+    expect(() => insertAllocation("allocation-cancelled-order", "order-1")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-cancelled-order'").get()).toEqual({count:0});
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='cancelled'").run();
+    expect(() => insertAllocation("allocation-fulfilled-order", "order-1")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards and reserves cannot be rewritten or deleted", () => {
   const db = createMigratedDatabase();
   try {
