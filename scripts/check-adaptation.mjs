@@ -177,7 +177,7 @@ if (!publicStatsHandler.includes("COUNT(*)") ||
     !publicStatsHandler.includes("AS products") ||
     !publicStatsHandler.includes("AS orders") ||
     !publicStatsHandler.includes("AS completed") ||
-    /SELECT\\s+(?:users\\.)?(?:email|full_name|phone|address|customer_name|customer_phone)\\b/i.test(publicStatsHandler)) {
+    ["email", "full_name", "phone", "address", "customer_name", "customer_phone"].some((field) => publicStatsHandler.includes(field))) {
   failures.push("Public network counters must expose aggregate counts only, never personal or order-level fields");
 }
 
