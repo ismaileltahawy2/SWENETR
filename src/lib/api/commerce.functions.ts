@@ -237,7 +237,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const results = await db.batch(statements);
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
       if (!results[1]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية." };
+      return { ok: true as const, message: "تم إتمام الطلب وتسجيل عمولة SWENETR بنسبة 1% من إجمالي قيمة البيع. أي مبالغ مخصصة للإحالة أو الجمعية تظل محجوزة حتى التحقق واستكمال ضوابط التسوية." };
     }
     const results = await db.batch([
       db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
