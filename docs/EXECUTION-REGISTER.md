@@ -391,3 +391,10 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Regression check commit: `9e2dbb580fe67c216792475c543fd9036c779cc8`
 - CI verification pending.
 - This is a static contract check, not a live abuse/rate-limit test.
+
+## Public aggregate-counter privacy regression check — 2026-10-23
+
+- Added a source-contract assertion for `getPublicStats`: it must return aggregate counts for registrations, active products, orders, and completed orders, and must not expose personal or order-level fields.
+- Checker update: `297958a3b751095b7d499ac3d5d06fe549879b94`; regex reliability correction: `460064ffb76670a3e1a25b69d58f25703c80731c`.
+- CircleCI `verify` passed for the latest checker commit: https://app.circleci.com/workflow/285ebd5b-c2ec-4579-a6dc-932168609e39/job/49d4633b-1e3c-4760-a623-81c12833b020.
+- Scope: static source-contract validation only; no production HTTP or browser privacy test was performed.
