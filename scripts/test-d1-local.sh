@@ -4,8 +4,20 @@ set -euo pipefail
 CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
 
+# Fail closed if this harness is changed to point at a non-test database.
+test -f "$CONFIG" || { echo "Missing local D1 test config: $CONFIG" >&2; exit 1; }
+grep -Fq '"name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected Wrangler test config name" >&2; exit 1; }
+grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected D1 test database name" >&2; exit 1; }
+grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
+grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 migrations directory" >&2; exit 1; }
+
 # This harness intentionally always uses Wrangler's local D1 emulator.
-# Never remove --local and never add a remote database identifier here.
+# Never remove --local, add --remote, or add a remote database identifier here.
+if grep -Eq -- '--remote|--preview' "$0"; then
+  echo "Unsafe remote/preview flag found in local D1 test harness" >&2
+  exit 1
+fi
+
 bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
 bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
