@@ -272,3 +272,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Corrected the SQLite conservation-test fixture to use a real merchant account and a product owned by that merchant, rather than using a customer as the reward recipient.
 - Code/test commit: [`0394a77`](https://github.com/ismaileltahawy2/SWENETR/commit/0394a77645c4af28b501319961045350593468bf).
 - Re-read the saved test file and confirmed the fixture correction. CircleCI status at inspection was **pending**; execution is not claimed successful.
+
+
+## Cancellation inventory idempotency regression test — 2026-10-23 23:25 UTC
+
+- Added SQLite regression coverage mirroring the cancellation inventory update: the first valid cancellation restores the ordered quantity; repeating cancellation must not restore stock again.
+- Code/test commit: [`0fd7b8d`](https://github.com/ismaileltahawy2/SWENETR/commit/0fd7b8da85f18f08fa12ca622ee19ce689cfb4b2).
+- Re-read the saved test file and confirmed the test is present. CircleCI `verify` was **pending** at the latest status check. No execution pass is claimed.
+- Scope limitation: this SQLite test validates the SQL transition pattern in isolation; it does not replace a test of the deployed D1 adapter's batch semantics.
