@@ -172,6 +172,8 @@ test("a pending order cannot skip acceptance and become fulfilled", () => {
 test("cancellation restores stock once and records one event", () => {
   const db = createMigratedDatabase();
   try {
+    // Model stock already reserved when the order was placed.
+    db.query("UPDATE products SET stock=4 WHERE id='product-1'").run();
     const cancel = () => {
       db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
@@ -182,7 +184,7 @@ test("cancellation restores stock once and records one event", () => {
     };
 
     cancel();
-    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 6 });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 5 });
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
 
     cancel();
