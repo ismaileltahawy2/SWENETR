@@ -298,6 +298,24 @@ test("SQLite association rewards plus reserve conserve the entire association po
   }
 });
 
+test("SQLite commission allocations preserve immutable financial facts and block payout states", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-immutable", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE commission_allocations SET gross_minor=2000 WHERE id='allocation-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET commission_minor=20 WHERE id='allocation-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET status='paid' WHERE id='allocation-immutable'").run()).toThrow();
+
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status FROM commission_allocations WHERE id='allocation-immutable'").get())
+      .toEqual({gross_minor:1000,commission_minor:10,project_share_minor:5,referral_share_minor:4,association_pool_minor:1,status:"pending"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite reserve guards reject premature release and preserve financial amounts", () => {
   const db = createMigratedDatabase();
   try {
