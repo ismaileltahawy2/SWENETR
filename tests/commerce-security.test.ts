@@ -142,3 +142,44 @@ test("order SQL contract never creates an order when the stock update affects ze
     db.close();
   }
 });
+
+
+test("cancelling an order restores stock and records an event exactly once", () => {
+  const { Database } = require("bun:sqlite") as typeof import("bun:sqlite");
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      "0002_commerce_core.sql",
+      "0003_rate_limits.sql",
+      "0004_storefront_taxonomy_feedback.sql",
+      "0005_order_idempotency.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+    db.prepare("UPDATE products SET stock=stock-2 WHERE id=?").run("seed-product-phone");
+    db.prepare(`INSERT INTO orders
+      (id, product_id, merchant_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status)
+      VALUES ('cancel-once', 'seed-product-phone', (SELECT id FROM users WHERE role='merchant' LIMIT 1), 'Buyer', '01000000000', 'Cairo', 2, 100, 200, 'EGP', 'pending')`).run();
+
+    const cancel = () => {
+      db.exec("BEGIN");
+      try {
+        db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND status IN ('pending','accepted')").run("cancel-once");
+        db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").run("cancel-once", "cancel-once");
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'cancelled','cancelled in test' WHERE changes()=1").run(`cancel-event-${Math.random()}`, "cancel-once");
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    };
+
+    cancel();
+    cancel();
+    expect(db.query("SELECT stock FROM products WHERE id='seed-product-phone'").get()).toEqual({ stock: 12 });
+    expect(db.query("SELECT status FROM orders WHERE id='cancel-once'").get()).toEqual({ status: "cancelled" });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='cancel-once' AND event_type='cancelled'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
