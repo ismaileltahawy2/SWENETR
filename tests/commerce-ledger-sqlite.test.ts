@@ -168,3 +168,45 @@ test("a pending order cannot skip acceptance and become fulfilled", () => {
     db.close();
   }
 });
+
+test("cancellation restores stock once and records one event", () => {
+  const db = createMigratedDatabase();
+  try {
+    const cancel = () => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
+        .run("cancel-event-" + Math.random(), "order-1", "cancelled", "cancelled test", "merchant-1");
+    };
+
+    cancel();
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 6 });
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
+
+    cancel();
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 6 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("cancellation does not restore stock for another merchant's order", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-other-merchant", "product-1", "customer-1", "Test Customer", "0000000000", "Disposable test fixture", 2, 1000, 2000, "accepted");
+
+    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-other-merchant", "merchant-1");
+    db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+      .run("order-other-merchant", "order-other-merchant");
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-other-merchant'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 5 });
+  } finally {
+    db.close();
+  }
+});
