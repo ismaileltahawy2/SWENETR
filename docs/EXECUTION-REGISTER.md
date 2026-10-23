@@ -354,3 +354,9 @@ Test commit: `8c9ef6394178a27569ba80c6f7329d464a533ce3`. CircleCI was pending wh
 Added a migration-backed SQLite regression that creates a commission allocation and verifies the database trigger rejects a transition to cancelled. Assertions confirm the order remains accepted, stock remains unchanged, and the allocation remains present.
 
 Test commit: `0f3d2a7d0027a01a44520ffd38239f867883bdf4`. CircleCI `verify`: **success**. This validates the test suite and configured local checks only; it is not a live D1 or production-handler integration test. PR #21 remains draft/unmerged; do not deploy or apply remote migrations.
+
+## Branch divergence review — 2026-10-23
+
+Compared `main` with `fix/commission-order-ledger-consistency`: GitHub reports the branch as diverged, with 300 commits on the feature side and 15 commits on `main` not contained in the feature branch. The differences overlap in `src/lib/api/commerce.functions.ts`, `scripts/check-adaptation.mjs`, `.github/workflows/verify.yml`, and `src/routes/dashboard.tsx`; `main` also contains `docs/audits/2026-10-19-readiness-audit.md` not present in the feature-side comparison.
+
+Decision: do not merge or rebase automatically. Review the 15 main-side commits and reconcile the overlapping files in a dedicated integration branch/PR after backing up the current head and reviewing each conflict. The current CI success is scoped to the feature branch and does not validate a reconciled merge. PR #21 stays draft and unmerged.
