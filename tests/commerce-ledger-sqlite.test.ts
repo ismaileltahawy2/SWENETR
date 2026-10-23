@@ -269,6 +269,37 @@ test("SQLite cancellation cannot reverse a fulfilled order or restore its stock"
   }
 });
 
+test("SQLite ledger rejects duplicate allocations, reserve buckets, and merchant rewards", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Matched Product", 1200, 3);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-unique", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-duplicate-order", "order-1", "commission:order-1:retry", "EGP", 1000, 10, 5, 4, 1)).toThrow();
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-unique", "allocation-unique", "association", 1, "held_for_review");
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-duplicate", "allocation-unique", "association", 1, "held_for_review")).toThrow();
+
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-unique", "allocation-unique", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}");
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-duplicate", "allocation-unique", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}")).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-unique' AND bucket_key='association' AND reason='held_for_review'").get()).toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='order-1' AND merchant_id='merchant-2'").get()).toEqual({count:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
