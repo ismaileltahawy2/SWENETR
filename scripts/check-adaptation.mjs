@@ -88,6 +88,13 @@ if (!orderHandler.includes("await db.batch([") ||
   failures.push("Order creation must atomically reserve available stock and create the order only when reservation succeeds");
 }
 
+if (!orderHandler.includes("INSERT INTO orders") ||
+    !orderHandler.includes("WHERE changes()=1") ||
+    !orderHandler.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)") ||
+    !orderHandler.includes("if (!created) return { ok: false as const")) {
+  failures.push("Order placement must gate order insertion on a successful stock claim, gate its creation event on the persisted order, and fail closed if the order cannot be confirmed");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
