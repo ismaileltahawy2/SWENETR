@@ -368,3 +368,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The test verifies only a pending order can transition to accepted and only the successful transition creates an acceptance event; duplicate attempts do not add duplicate events or reverse fulfillment.
 - Test commit: [`5d9763c`](https://github.com/ismaileltahawy2/SWENETR/commit/5d9763c5fe4b0d9479e51dede25267a277ad95fd).
 - CircleCI verification was pending when this record was added.
+
+
+## Commission ledger immutability and payout fail-closed checks — 2026-10-24
+
+- Added a SQLite regression test confirming commission allocation gross amount, commission amount, and allocation shares cannot be rewritten after creation.
+- The test also confirms the ledger refuses transitions to `payable` or `paid` until verified attribution, reconciliation, and payout controls are implemented and reviewed.
+- Test commit: [`b69c900`](https://github.com/ismaileltahawy2/SWENETR/commit/b69c9000f7dfb5f47cda57ddcd4ae48649671ab8).
+- CircleCI verification was pending when this record was added.
