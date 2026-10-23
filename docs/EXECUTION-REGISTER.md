@@ -302,3 +302,11 @@ Current SQLite tests do not prove that these checks behave identically under Clo
 - Added `duplicate reward writes preserve Association pool conservation` in `tests/commerce-ledger-sqlite.test.ts` to check that a duplicate `(order_id, merchant_id)` reward attempt fails, does not inflate the reward total, and preserves rewards + reserve = the Association pool.
 - Test commit: `5c3aaf829366b6da8348a000c7064d0c8657b000`. CircleCI was pending at the time of this note: https://app.circleci.com/workflow/e4e258a9-015c-4736-b8ea-1058be9c1cf2/job/7d159a87-1367-45f0-9af0-932f9e79841e.
 - SQLite regression only; isolated D1 integration, actual-handler coverage, concurrent attempts and all-or-nothing batch semantics remain open. Financial settlement remains disabled.
+
+
+## Local D1 migration harness added — 2026-10-23
+
+- Added `wrangler.d1-test.jsonc`, with a dedicated `swenetr-d1-test-only` database label and `DB` binding. It uses a placeholder ID and is intended exclusively with Wrangler's local emulator; it is not a remote database and is not enabled in `app.manifest.json`.
+- Added `scripts/test-d1-local.sh` and `bun run test:d1:local`; CircleCI now runs the command after the regular test suite. The smoke test applies migrations twice with `--local` and lists the migration ledger.
+- Runbook: `docs/LOCAL-D1-TEST-HARNESS.md`.
+- Scope is deliberately limited: migration syntax and migration-ledger behavior in the local D1 emulator. It is **not** proof of remote Cloudflare D1 batch semantics and does not yet call the production order handlers. Handler-level race/rollback tests against a genuinely isolated D1 Worker environment remain an acceptance blocker. Never remove `--local` from this harness or point it at preview/production.
