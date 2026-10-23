@@ -153,7 +153,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   if (data.status === "cancelled") {
     // A single atomic batch enforces valid transitions, restores stock once, and records the event.
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
+      db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL AND commission_status IN ('pending','eligible') THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
       db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
@@ -162,7 +162,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     // Enforce the state machine on the server, not only through the UI.
     const expectedStatus = data.status === "accepted" ? "pending" : "accepted";
     const results = await db.batch([
-      db.prepare("UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?").bind(data.status,data.orderId,user.id,expectedStatus),
+      db.prepare("UPDATE orders SET status=?, commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible' ELSE commission_status END WHERE id=? AND merchant_id=? AND status=?").bind(data.status,data.status,data.orderId,user.id,expectedStatus),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
     ]);
     result = results[0];
