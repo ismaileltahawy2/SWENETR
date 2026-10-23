@@ -321,3 +321,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Expected invariant: the order remains fulfilled and exactly one allocation remains linked to it.
 - Test commit: [`77a2b46`](https://github.com/ismaileltahawy2/SWENETR/commit/77a2b465f8139ee020e7092e97fef79a1ee5317a).
 - CircleCI status was not yet available at documentation time; verify before treating the test as passed.
+
+
+## Gate commission side effects on completed order transition — 2026-10-24
+
+- Tightened the fulfillment batch so referral reserves, association reserves/rewards, and the `commission_allocated` audit event are inserted only when the matching allocation belongs to an order whose status is already `fulfilled`.
+- Added a SQLite regression test proving a pending allocation cannot independently create a reserve or audit event while the order is still `accepted`.
+- Implementation commit: [`8bf52f5`](https://github.com/ismaileltahawy2/SWENETR/commit/8bf52f53a2aab9735392ecee5ebe0ff0f8f037dc).
+- Test commit: [`fbd80f0`](https://github.com/ismaileltahawy2/SWENETR/commit/fbd80f08ff81f3925fba442987bc6b98d16788d8).
+- CircleCI verification was pending when recorded: [open CircleCI job](https://app.circleci.com/workflow/d14037b9-7524-4aed-9a1e-e3ec52dc0ffa/job/70a6c3e6-54c4-48f2-a480-82c13e59421a).
