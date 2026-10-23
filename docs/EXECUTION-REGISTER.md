@@ -337,3 +337,8 @@ The fulfillment handler now appends a final invariant sentinel to the same D1 ba
 
 **Boundary:** this is a code-level defensive invariant and SQLite regression test, not yet proof of Cloudflare D1 production behavior or a full handler integration test. CI status must be checked for the test commit. Do not deploy or run remote migrations based on this change alone.
 
+## Reserve rollback assertion — 2026-10-23
+
+Extended the zero-row fulfillment regression to create a referral reserve inside the same SQLite transaction before the invariant sentinel fails. The test now asserts that the order remains accepted and that the commission allocation, reserve, and order events are all absent after rollback.
+
+CI for the test commit `80eb27db3acb7a231f48b1ca7baa28c315a56842` reported success. This is still a SQLite-level regression, not a direct production-handler test and not proof of Cloudflare D1 batch semantics. Keep the draft PR unmerged until handler-level and concurrency/rollback validation are completed.
