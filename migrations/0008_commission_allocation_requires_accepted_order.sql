@@ -13,3 +13,14 @@ WHEN NOT EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'commission allocations require an accepted order');
 END;
+
+-- Once a ledger allocation exists, cancellation must use a reviewed compensating
+-- workflow rather than silently leaving a completed financial fact attached to a cancelled order.
+CREATE TRIGGER IF NOT EXISTS trg_order_with_commission_allocation_requires_compensation
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status = 'cancelled'
+  AND OLD.status <> 'cancelled'
+  AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
+BEGIN
+  SELECT RAISE(ABORT, 'orders with commission allocations require a compensating workflow');
+END;
