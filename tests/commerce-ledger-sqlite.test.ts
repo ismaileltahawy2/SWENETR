@@ -60,7 +60,17 @@ test("an order with a commission allocation cannot be cancelled or have stock re
     const stockBefore = db.query("SELECT stock FROM products WHERE id='product-1'").get();
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-before-cancel", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
-    expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).toThrow();
+    // Mirror the complete cancellation batch inside one SQLite transaction.
+    // The trigger must abort the first statement before stock restoration or event insertion.
+    const cancelBatch = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
+        .run("cancel-event-allocation-guard", "order-1", "cancelled", "cancelled test", "merchant-1");
+    });
+    expect(() => cancelBatch()).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
     expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual(stockBefore);
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 0 });
