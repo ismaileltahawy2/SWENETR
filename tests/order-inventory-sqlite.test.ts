@@ -85,3 +85,21 @@ test("repeated cancellation restores stock and records an event only once", () =
   expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
   expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1'").get()).toEqual({ count: 1 });
 });
+
+test("a changed product price prevents stale checkout from reserving stock or creating an order", () => {
+  db.query("UPDATE products SET price_minor=11000 WHERE id='p1'").run();
+
+  claimStockAndCreateOrder("stale-price-order");
+
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 1 });
+  expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
+
+test("a changed product owner prevents stale checkout from creating an order", () => {
+  db.query("UPDATE products SET owner_id='merchant-2' WHERE id='p1'").run();
+
+  claimStockAndCreateOrder("stale-owner-order");
+
+  expect(db.query("SELECT stock FROM products WHERE id='p1'").get()).toEqual({ stock: 1 });
+  expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+});
