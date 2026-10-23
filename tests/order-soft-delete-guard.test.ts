@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
@@ -8,4 +9,22 @@ test("orders reject soft-deleted products both at lookup and stock-decrement tim
   expect(api).toContain('product.status !== "active"');
   expect(api).toContain("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=?");
   expect(api).toContain('!product.owner_id');
+});
+
+test("conditional stock decrement refuses deleted, paused, and understocked products", () => {
+  const db = new Database(":memory:");
+  try {
+    db.run("CREATE TABLE products (id TEXT PRIMARY KEY, status TEXT NOT NULL, deleted_at TEXT, stock INTEGER NOT NULL)");
+    db.run("INSERT INTO products VALUES ('active','active',NULL,5),('deleted','paused','2026-10-23 10:00:00',5),('paused','paused',NULL,5),('low-stock','active',NULL,1)");
+
+    const decrement = db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=?");
+    expect(decrement.run(2, "active", 2).changes).toBe(1);
+    expect(decrement.run(2, "deleted", 2).changes).toBe(0);
+    expect(decrement.run(2, "paused", 2).changes).toBe(0);
+    expect(decrement.run(2, "low-stock", 2).changes).toBe(0);
+    expect(db.query("SELECT stock FROM products WHERE id='active'").get()).toEqual({ stock: 3 });
+    expect(db.query("SELECT stock FROM products WHERE id='deleted'").get()).toEqual({ stock: 5 });
+  } finally {
+    db.close();
+  }
 });
