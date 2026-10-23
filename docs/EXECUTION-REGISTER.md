@@ -416,3 +416,11 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/169b9201-1f9c-4b1b-a87f-89f7fbf47eab/job/ce3f76f9-317d-4e5e-b913-40920c7eccde
 - Scope limit: CI confirms the configured checks passed for this commit, but no real concurrent D1/HTTP integration test or production test was performed. The isolated D1 acceptance work tracked in issue #14 remains open.
 - PR #21 remains draft/unmerged; no deployment, remote migration, payout, or reserve release was performed.
+
+
+## Regression guard for ambiguous order-batch outcomes — 2026-10-23
+
+- Added a source-contract assertion ensuring `placeOrder` catches a batch error, reconciles using the unique order ID, and reports failure when persistence cannot be confirmed.
+- Commit: `5fd90c3dbb0b72db1f5bfd8928b91f0be82ca85e`.
+- CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/9a686c8f-b5b0-4155-b801-ab882d88d0c8/job/fc0bc58b-593d-4a62-ae8a-07f09aded0b4
+- This is a static regression guard, not a D1 integration test. Real handler execution against isolated D1, concurrency tests, injected failures, and Association eligibility races remain outstanding under issue #14.
