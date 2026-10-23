@@ -14,12 +14,13 @@ Status: draft engineering checklist. No production deployment is authorized by t
 
 1. Run `bun run test`, `bun run typecheck`, and `bun run build` in an authorized environment.
 2. Apply all migrations in sequence to a clean test database and to a copy of a representative existing schema; verify the new columns and owner-history trigger coexist.
-3. Verify historical orders retain their previous customer totals and base snapshots without retroactive repricing.
-4. Verify product listing, order checkout, merchant dashboard, and order details all calculate the same 1% uplift from the merchant-entered base price.
-5. Exercise last-stock order attempts, cancellation idempotency, and order state transitions against the Cloudflare D1/Worker runtime or a faithful integration harness. SQLite-only sequential tests do not prove concurrent D1 behavior.
-6. Verify external-channel sync does not compound the uplift and communicates the final listed price transparently. Channel sync is not implemented by the current pricing PR.
-7. Keep referral entry and commission creation disabled until referral-code ownership/validity checks and a durable commission ledger are implemented.
-8. Obtain appropriate accounting/legal review of minor-unit rounding and required price disclosures before production use.
+3. Before enabling pricing, audit existing `products.price_minor` and `orders.unit_price_minor` values for integer/non-negative/safe-range assumptions; verify the backfill handles zero-priced historical orders and does not change any existing `unit_price_minor` or `total_minor`.
+4. Verify historical orders retain their previous customer totals and base snapshots without retroactive repricing.
+5. Verify product listing, order checkout, merchant dashboard, and order details all calculate the same 1% uplift from the merchant-entered base price.
+6. Exercise last-stock order attempts, cancellation idempotency, and order state transitions against the Cloudflare D1/Worker runtime or a faithful integration harness. SQLite-only sequential tests do not prove concurrent D1 behavior.
+7. Verify external-channel sync does not compound the uplift and communicates the final listed price transparently. Channel sync is not implemented by the current pricing PR.
+8. Keep referral entry and commission creation disabled until referral-code ownership/validity checks and a durable commission ledger are implemented.
+9. Obtain appropriate accounting/legal review of minor-unit rounding and required price disclosures before production use.
 
 ## Current limitations
 
