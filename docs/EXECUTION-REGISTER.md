@@ -458,3 +458,16 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Checked the separately checked-out Higgsfield `swenetr-trade` source copy without modifying or deploying it. `node scripts/check-adaptation.mjs` passed and `node scripts/check-ui.mjs` passed (14 files checked).
 - That website source copy does not contain `test:d1:local` or `wrangler.d1-test.jsonc`, and the sandbox does not have Bun or installed project dependencies. Therefore the full Bun suite, typecheck, build, and D1 harness could not be run there. The Higgsfield copy and GitHub PR branch must not be assumed synchronized merely because both are called SWENETR.
 - No changes were pushed to the Higgsfield website repository and no deployment was triggered. PR #21 remains draft/unmerged. The real isolated D1 handler test gate remains open.
+
+
+## Executable verification of Higgsfield website source copy — 2026-10-23 04:33 UTC
+
+- Prepared the existing `swenetr-trade` website source checkout in an isolated cloud sandbox. This checkout is a separate source copy on `main`, not the GitHub PR #21 branch; results must not be conflated.
+- Installed dependencies from the existing `app/bun.lock` using Bun 1.4.4 with `--frozen-lockfile` (42 packages installed during final install).
+- `bun test tests/*.test.ts`: **passed**, 13 tests, 66 assertions, 0 failures.
+- `bun run check:adapted`: **passed**.
+- `bun run check:ui`: **passed**, 14 files checked.
+- `bun run typecheck`: **passed** (`tsr generate && tsc --noEmit`).
+- `bun run build`: **passed** for client and SSR server output. Vite emitted non-fatal warnings about externalized Node built-ins and plugin timings; these did not fail the build.
+- No tracked source changes were made in the Higgsfield checkout, nothing was pushed or deployed, and no live database was accessed or migrated.
+- Still not proven: these tests/build are for the Higgsfield website source copy, not the GitHub PR #21 branch; they do not constitute isolated Cloudflare D1 handler/concurrency/failure-injection tests.
