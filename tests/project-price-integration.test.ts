@@ -26,3 +26,11 @@ test("merchant product form explains base price and previews the final price", (
   expect(dashboard).toContain("السعر المعروض للعميل");
   expect(dashboard).toContain("money(p.price_minor + upliftMinor(p.price_minor), p.currency)");
 });
+
+test("merchant order rows show the base amount, SWENETR share and customer total separately", () => {
+  const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
+  expect(dashboard).toContain("الإجمالي المعروض للعميل");
+  expect(dashboard).toContain("السعر الأساسي للكمية");
+  expect(dashboard).toContain("حصة SWENETR");
+  expect(dashboard).toContain("(o.project_uplift_unit_minor ?? 0) * o.quantity");
+});
