@@ -54,6 +54,20 @@ test("SQLite ledger invariant allows a matching allocation and fulfillment exact
 });
 
 
+test("a fulfilled order cannot receive a second commission allocation on retry", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertAllocation = (id: string, key: string) => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(id, "order-1", key, "EGP", 1000, 10, 5, 4, 1);
+    insertAllocation("allocation-first", "commission:order-1");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    expect(() => insertAllocation("allocation-retry", "commission:order-1-retry")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
+  } finally { db.close(); }
+});
+
 test("commission allocation must match the accepted order's exact gross amount and currency", () => {
   const db = createMigratedDatabase();
   try {
