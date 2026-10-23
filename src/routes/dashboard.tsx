@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateProjectPrice } from "@/lib/project-pricing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
@@ -16,7 +17,7 @@ function money(minor: number, currency = "EGP") {
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
-function upliftMinor(baseMinor: number) { return Math.floor((baseMinor + 50) / 100); }
+function upliftMinor(baseMinor: number) { return calculateProjectPrice(baseMinor).projectUpliftMinor; }
 function DashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getMerchantDashboard>> | null>(null);
   const [busy, setBusy] = useState(false);
