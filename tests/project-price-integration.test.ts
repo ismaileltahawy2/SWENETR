@@ -56,3 +56,10 @@ test("referral commission follows the order lifecycle without changing non-refer
   expect(handler).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible' ELSE commission_status END");
   expect(handler).toContain("status IN ('pending','accepted')");
 });
+
+test("order placement rejects totals outside JavaScript safe integer range", () => {
+  expect(api).toContain("const total = pricing.displayedPriceMinor * data.quantity");
+  expect(api).toContain("if (!Number.isSafeInteger(total) || total < 0)");
+  expect(api).toContain("إجمالي الطلب أكبر من الحد الآمن للحساب");
+  expect(api).toContain("if (!created) return { ok: false as const");
+});
