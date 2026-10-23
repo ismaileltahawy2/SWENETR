@@ -455,6 +455,21 @@ test("SQLite commission side effects stay blocked until the order is fulfilled",
   }
 });
 
+test("SQLite order audit events cannot be rewritten or deleted", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("audit-append-only", "order-1", "reviewed", "Original audit fact", "merchant-1");
+
+    expect(() => db.query("UPDATE order_events SET note='rewritten' WHERE id='audit-append-only'").run()).toThrow();
+    expect(() => db.query("DELETE FROM order_events WHERE id='audit-append-only'").run()).toThrow();
+    expect(db.query("SELECT event_type,note FROM order_events WHERE id='audit-append-only'").get())
+      .toEqual({event_type:"reviewed",note:"Original audit fact"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite fulfilled orders cannot be reopened into pending or accepted", () => {
   const db = createMigratedDatabase();
   try {
