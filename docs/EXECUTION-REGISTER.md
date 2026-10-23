@@ -304,3 +304,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - This test does not change the approved 1% gross-sale commission rule.
 - Test commit: [`2aa2413`](https://github.com/ismaileltahawy2/SWENETR/commit/2aa24130c3075ceb0c91536001fd2571125f16e6).
 - Saved test presence was confirmed. CircleCI result is pending/not yet available; no success is claimed for this commit.
+
+
+## Commission allocation requires an accepted order — 2026-10-23
+
+- Added migration `0008_commission_allocation_requires_accepted_order.sql` with a database trigger that rejects creation of a commission allocation unless its order is currently `accepted`.
+- Added a SQLite regression test proving a cancelled order cannot receive a new allocation and remains cancelled without a ledger row.
+- Migration commit: [`0791108`](https://github.com/ismaileltahawy2/SWENETR/commit/0791108c5eb00d8d467bcea542862892f70cbbd1).
+- Test commit: [`c49247b`](https://github.com/ismaileltahawy2/SWENETR/commit/c49247b3de33ead0ce32f8e25f4ec92c61ac5483).
+- CircleCI `verify` for the test commit is pending: [open CircleCI job](https://app.circleci.com/workflow/1e09fb4a-60ba-4120-accd-b867b09f968b/job/b6fc6d22-5380-4661-a78b-d457f35aff29). Do not treat this change as verified until it completes.
