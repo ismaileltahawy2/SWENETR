@@ -124,6 +124,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const orderId = uuid();
   const pricing = calculateProjectPrice(product.price_minor);
   const total = pricing.displayedPriceMinor * data.quantity;
+  if (!Number.isSafeInteger(total) || total < 0) {
+    return { ok: false as const, message: "إجمالي الطلب أكبر من الحد الآمن للحساب. راجع سعر المنتج والكمية." };
+  }
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND price_minor=? AND currency=? AND owner_id=?").bind(data.quantity,product.id,data.quantity,product.price_minor,product.currency,product.owner_id),
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,pricing.displayedPriceMinor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.price_minor,pricing.projectUpliftMinor,pricing.rateBps),
