@@ -63,3 +63,19 @@ test("order placement rejects totals outside JavaScript safe integer range", () 
   expect(api).toContain("إجمالي الطلب أكبر من الحد الآمن للحساب");
   expect(api).toContain("if (!created) return { ok: false as const");
 });
+
+test("order total safety check runs before the database batch", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const getMerchantDashboard", start);
+  const handler = api.slice(start, end);
+  expect(handler.indexOf("if (!Number.isSafeInteger(total) || total < 0)")).toBeGreaterThan(-1);
+  expect(handler.indexOf("if (!Number.isSafeInteger(total) || total < 0)")).toBeLessThan(handler.indexOf("await db.batch(["));
+});
+
+test("commission cannot become eligible before the merchant fulfills the order", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("const expectedStatus = data.status === \"accepted\" ? \"pending\" : \"accepted\"");
+  expect(handler).toContain("CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible'");
+});
