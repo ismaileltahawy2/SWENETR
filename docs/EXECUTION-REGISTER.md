@@ -352,3 +352,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The test verifies the guard aborts the operation and the transaction leaves the order accepted, stock unchanged, the allocation intact, and no cancellation audit event behind.
 - Test commit: [`c7521ac`](https://github.com/ismaileltahawy2/SWENETR/commit/c7521acf1b936f7c9b614e2c11320272a7a69239).
 - CircleCI verification was not yet available at the time of this record.
+
+
+## Competing order attempts cannot oversell inventory — 2026-10-24
+
+- Added a SQLite regression test that runs two order-creation attempts against a product with one unit remaining.
+- The test checks that stock reaches zero, exactly one order is created, and exactly one corresponding creation event exists; the losing attempt leaves no orphan order/event.
+- Test commit: [`59e1b2e`](https://github.com/ismaileltahawy2/SWENETR/commit/59e1b2ebecd2cec05c77c9cef699935f831f6beb).
+- CircleCI verification was pending when this record was added.
