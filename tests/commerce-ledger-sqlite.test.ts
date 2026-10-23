@@ -543,3 +543,34 @@ test("failed order insertion rolls back the stock reservation", () => {
     db.close();
   }
 });
+
+
+test("order state machine rejects skipped and terminal-state transitions", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-pending-state", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
+    expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-pending-state'").run()).toThrow();
+    db.query("UPDATE orders SET status='cancelled' WHERE id='order-pending-state'").run();
+    expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='order-pending-state'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-pending-state'").get()).toEqual({ status: "cancelled" });
+  } finally {
+    db.close();
+  }
+});
+
+test("order merchant must match the product owner", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-wrong-merchant", "product-1", "customer-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending")).toThrow();
+
+    expect(() => db.query("UPDATE orders SET merchant_id='customer-1' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT merchant_id FROM orders WHERE id='order-1'").get()).toEqual({ merchant_id: "merchant-1" });
+  } finally {
+    db.close();
+  }
+});
