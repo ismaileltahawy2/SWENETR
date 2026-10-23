@@ -471,3 +471,11 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - `bun run build`: **passed** for client and SSR server output. Vite emitted non-fatal warnings about externalized Node built-ins and plugin timings; these did not fail the build.
 - No tracked source changes were made in the Higgsfield checkout, nothing was pushed or deployed, and no live database was accessed or migrated.
 - Still not proven: these tests/build are for the Higgsfield website source copy, not the GitHub PR #21 branch; they do not constitute isolated Cloudflare D1 handler/concurrency/failure-injection tests.
+
+
+## Test fixture migration discovery correction — 2026-10-23 04:39 UTC
+
+- Code review found that `tests/order-merchant-consistency.test.ts` used an over-escaped filename regex (`/^\\d+_.*\\.sql$/` in the TypeScript source), which matched literal backslashes rather than normal numbered SQL migration names. That prevented the fixture from loading its schema migrations.
+- Corrected it to `/^\d+_.*\.sql$/` in commit `9b704ef3c113f27146e1e71a128e2b14bc15185e`.
+- Verified the corrected expression matches a numbered migration filename. CI was still pending at the time of this register entry.
+- Scope remains limited to the draft PR branch. No merge, deployment, production database action, payout, or reserve release.
