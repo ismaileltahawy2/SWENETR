@@ -213,3 +213,27 @@ test("cancellation does not restore stock for another merchant's order", () => {
     db.close();
   }
 });
+
+ 
+test("seed cleanup preserves orders and removes only unreferenced seed products", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("seed-product-phone", "merchant-1", "Manual design seed", 1000, 2);
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("seed-product-home", "merchant-1", "Unused design seed", 1000, 2);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("seed-order-preserve", "seed-product-phone", "merchant-1", "Test Customer", "0000000000", "Test fixture", 1, 1000, 1000, "accepted");
+
+    const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+    db.exec(readFileSync(join(migrationDir, "0007_remove_manual_design_seed_products.sql"), "utf8"));
+
+    expect(db.query("SELECT id,product_id,status FROM orders WHERE id='seed-order-preserve'").get())
+      .toEqual({ id: "seed-order-preserve", product_id: "seed-product-phone", status: "accepted" });
+    expect(db.query("SELECT id FROM products WHERE id='seed-product-phone'").get())
+      .toEqual({ id: "seed-product-phone" });
+    expect(db.query("SELECT id FROM products WHERE id='seed-product-home'").get()).toBeNull();
+  } finally {
+    db.close();
+  }
+});
