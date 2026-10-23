@@ -95,3 +95,9 @@ No tests, pipelines, migrations, deployments, payout transitions, or production 
 - Added a source-level SQLite regression in PR #21's `tests/schema.test.ts`: after a valid cancellation, repeat the same conditional cancellation sequence and assert stock remains unchanged and exactly one cancellation event exists.
 - This test mirrors the SQL sequence; it is not proof of Cloudflare D1 `batch()` behavior or concurrent Worker behavior. Run the full Bun suite and real D1/Worker integration tests before considering merge.
 - Current PR #21 metadata reports `mergeable=false`; keep it draft and investigate/resolve the branch conflict state before any merge consideration. No merge or deployment was performed.
+
+
+## Order lifecycle and merchant ownership regression cases — 2026-10-23 (continued)
+- Added SQLite regression cases to PR #21's `tests/commerce-ledger-sqlite.test.ts` for skipped transitions (pending/accepted directly to fulfilled), terminal cancelled-state changes, and mismatched order merchant versus product owner on insert/update.
+- These tests exercise the SQLite migration triggers, not the production server function or Cloudflare D1 Worker. They remain unexecuted due the current CI hold.
+- PR #21 remains draft and GitHub currently reports `mergeable=false`; do not merge until the branch conflict is resolved and both Bun migration tests and real D1/Worker integration tests have passed.
