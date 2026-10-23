@@ -254,3 +254,17 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Commit: `83b6c36fc25eb92b3d510d0e5ec28ce83907fd23`.
 - Scope limit: this is a regression test of the SQL shape against in-memory SQLite, not proof of Cloudflare D1 runtime semantics or an invocation of the actual server handler. Issue #14 remains the required isolated D1 integration gate.
 - No payout/reserve release, production migration, merge, rebase, or deployment was performed.
+
+## Association eligibility race — required implementation design (2026-10-23)
+
+Code review of `src/lib/api/commerce.functions.ts` confirms that eligible Association merchants/products are queried before the fulfillment `db.batch`, while reward inserts currently test only that the commission allocation exists. A membership suspension, listing deletion/deactivation, or canonical identity status change between discovery and batch execution is therefore not revalidated by the reward insert predicate.
+
+Do not treat the pre-batch candidate list as a transactionally consistent eligibility snapshot. Before enabling any payout/release path, the isolated D1 integration work must verify and enforce all of the following in the same atomic fulfillment batch:
+
+1. Revalidate each reward candidate against active Association membership, active/non-deleted matching product, and verified canonical identity at the write boundary.
+2. Persist immutable evidence of the eligibility decision and policy version.
+3. Calculate the Association reserve as the pool amount minus the sum of rewards actually inserted (not merely the remainder from the earlier in-memory candidate list). A candidate that loses eligibility must move its would-be share into a held reserve; no amount may disappear.
+4. Enforce the conservation invariant per allocation: persisted reward amounts + persisted Association reserve amounts = `association_pool_minor`.
+5. Inject statement failures and race suspension/deletion against fulfillment on a disposable, verified-isolated D1 database, then confirm all-or-nothing behavior and no payout/release.
+
+Current SQLite tests do not prove that these checks behave identically under Cloudflare D1. Do not implement a superficial test-only workaround or open payouts before the D1 gate is satisfied.
