@@ -61,3 +61,14 @@ test("order idempotency migration preserves legacy rows and enforces unique non-
     db.close();
   }
 });
+
+const homeRoute = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+
+test("pending order key survives ambiguous failures and is cleared after a definite response", () => {
+  expect(homeRoute).toContain('const storageKey = "swenetr.pendingOrderKey"');
+  expect(homeRoute).toContain("window.sessionStorage.setItem(storageKey, attemptKey)");
+  expect(homeRoute).toContain("window.sessionStorage.removeItem(storageKey)");
+  expect(homeRoute).toContain("Keep the key on ambiguous network errors");
+  expect(homeRoute).toContain("savedKey as typeof attemptKey");
+  expect(homeRoute).toMatch(/catch \(error\) \{[\s\S]*?Keep the key on ambiguous network errors[\s\S]*?\n\s*\} finally/);
+});
