@@ -347,6 +347,28 @@ test("SQLite commission allocations preserve immutable financial facts and block
   }
 });
 
+test("SQLite association rewards cannot enter eligible or payout states prematurely", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Matched Product", 1200, 3);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reward-state", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-state", "allocation-reward-state", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}");
+
+    for (const status of ["eligible", "payable", "paid"]) {
+      expect(() => db.query("UPDATE association_pool_rewards SET status=? WHERE id='reward-state'").run(status)).toThrow();
+    }
+    expect(db.query("SELECT status,amount_minor FROM association_pool_rewards WHERE id='reward-state'").get())
+      .toEqual({status:"held",amount_minor:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite reserve guards reject premature release and preserve financial amounts", () => {
   const db = createMigratedDatabase();
   try {
