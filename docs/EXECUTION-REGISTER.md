@@ -245,3 +245,13 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Commits: [`34d935a`](https://github.com/ismaileltahawy2/SWENETR/commit/34d935a1b66e44944b81658658024617e31a9559), [`381d2c7`](https://github.com/ismaileltahawy2/SWENETR/commit/381d2c7df6b3af6d4a5b4c4386b684b9d74047f8), and follow-up guard [`2245104`](https://github.com/ismaileltahawy2/SWENETR/commit/22451041a01d25983ff38aeed288ae84398898f9).
 - The repository's returned commit status for `22451041a01d25983ff38aeed288ae84398898f9` reports **`ci/circleci: verify — success`**, linking to [CircleCI run #39](https://circleci.com/gh/ismaileltahawy2/SWENETR/39). This confirms the configured CI run associated with that commit reported success; it does not establish production correctness or Cloudflare D1 concurrency/rollback semantics.
 - The SQLite tests remain an isolated SQLite-level check. Issue #14's real isolated D1 integration gate, the fulfillment all-or-nothing risk recorded above, and payout/reversal/reconciliation gates remain open. Do not mark commerce financial integrity production-verified on the basis of this CI status.
+
+
+## Competing-allocation fulfillment regression test — 2026-10-23 23:22 UTC
+
+- Added a focused SQLite regression test in `tests/commerce-ledger-sqlite.test.ts` for the case where an order already has an allocation under a different ID.
+- The test mirrors the current guarded handler ordering: attempted creation of the expected allocation is conditional on no allocation already existing, and the order may transition to `fulfilled` only if that exact newly generated allocation exists.
+- Expected invariant: a competing existing allocation makes the attempted insert a no-op and the order remains `accepted`; the test also asserts the original allocation remains the only one.
+- Commit: [`e4e34c7`](https://github.com/ismaileltahawy2/SWENETR/commit/e4e34c7591df098a16e5fb950662e0d0e360e837).
+- The recorded `ci/circleci: verify` status for this commit was **pending** at the time of inspection. The test has been committed and re-read, but it has not been claimed as passing until CircleCI reports a final result.
+- Scope limitation: this is an isolated SQLite regression test of the SQL guard shape, not an actual Cloudflare D1 concurrency/rollback test. The D1 integration gate and Association reward-plus-reserve conservation checks remain open.
