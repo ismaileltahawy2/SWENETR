@@ -29,7 +29,7 @@ describe("landing and workspace route contracts", () => {
     // route retains the builder workspace template and its preview mode.
     expect(landingRoute).toContain('createFileRoute("/")');
     expect(landingRoute).toContain('className="sw-hero"');
-    expect(landingRoute).toContain('id="catalog"');
+    expect(landingRoute).toContain('id="store"');
     expect(landingRoute).toContain('id="merchant"');
     expect(appRoute).toContain('createFileRoute("/app")');
     expect(appRoute).toContain("previewMode");
