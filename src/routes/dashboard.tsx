@@ -9,6 +9,18 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
+function productErrorMessage(value: unknown) {
+  const text = typeof value === "string"
+    ? value
+    : value instanceof Error
+      ? value.message
+      : "";
+  if (/value must be <=|too big|too small|invalid_type|expected .* received/i.test(text)) {
+    return "تعذر إضافة المنتج: إحدى القيم المدخلة تجاوزت الحد المسموح أو لا تطابق التنسيق المطلوب. راجع السعر والمخزون واسم المنتج وحقول المواصفات.";
+  }
+  return text || "تعذر إضافة المنتج. راجع البيانات وحاول مرة أخرى.";
+}
+
 function money(minor: number, currency = "EGP") {
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
@@ -86,17 +98,9 @@ function DashboardPage() {
         setMessage("تمت إضافة المنتج بنجاح.");
         el.reset();
         await refresh();
-      } else setMessage(r.message);
+      } else setMessage(productErrorMessage(r.message));
     } catch (err) {
-      const errorText = err instanceof Error ? err.message : "";
-      // Do not expose raw schema/transport validation text such as "value must be <=".
-      // The form already validates common limits locally; this fallback covers server-side
-      // validation and keeps the message understandable when a request is rejected upstream.
-      if (/value must be <=|too big|too small|invalid_type|expected .* received/i.test(errorText)) {
-        setMessage("تعذر إضافة المنتج: إحدى القيم المدخلة تجاوزت الحد المسموح أو لا تطابق التنسيق المطلوب. راجع السعر والمخزون واسم المنتج وحقول المواصفات.");
-      } else {
-        setMessage(errorText || "تعذر إضافة المنتج. راجع البيانات وحاول مرة أخرى.");
-      }
+      setMessage(productErrorMessage(err));
     } finally {
       setBusy(false);
     }
