@@ -339,3 +339,8 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Migration change: [`e7509f3`](https://github.com/ismaileltahawy2/SWENETR/commit/e7509f35ac823322aaf779dacedb2f89551b54f9).
 - Test change: [`37d8536`](https://github.com/ismaileltahawy2/SWENETR/commit/37d85367b87c884068d3e2d7ef40c9e2638d8d27).
 - CircleCI verification was pending when recorded: [open CircleCI job](https://app.circleci.com/workflow/83f7efcf-11ec-4132-97a2-a6653d1a7753/job/aacfeae9-b31b-4d55-af42-874b94e2076c).
+
+
+- Follow-up hardening: cancellation handler now checks for an existing allocation and returns a clear Arabic domain error before attempting cancellation; the database trigger remains the final defense against a concurrent change.
+- Handler commit: [`893f153`](https://github.com/ismaileltahawy2/SWENETR/commit/893f153dc4e3673e5c9fc3fee37a2af2ff1c0050).
+- CircleCI result for this handler commit was not available at documentation time.
