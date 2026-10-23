@@ -255,3 +255,13 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Commit: [`e4e34c7`](https://github.com/ismaileltahawy2/SWENETR/commit/e4e34c7591df098a16e5fb950662e0d0e360e837).
 - The recorded `ci/circleci: verify` status for this commit was **pending** at the time of inspection. The test has been committed and re-read, but it has not been claimed as passing until CircleCI reports a final result.
 - Scope limitation: this is an isolated SQLite regression test of the SQL guard shape, not an actual Cloudflare D1 concurrency/rollback test. The D1 integration gate and Association reward-plus-reserve conservation checks remain open.
+
+
+## Association-pool conservation and reserve guard regression tests — 2026-10-23 23:23 UTC
+
+- Added SQLite-level regression coverage in `tests/commerce-ledger-sqlite.test.ts`:
+  1. verifies a fixture's Association reward total plus Association reserve total equals the allocation's Association pool;
+  2. verifies reserve release is rejected while settlement is disabled, and reserve financial amounts cannot be rewritten.
+- Commit: [`ca9825f`](https://github.com/ismaileltahawy2/SWENETR/commit/ca9825f6dd75ab5cc78b4ef5190bf2c04b5ab5f1).
+- Re-read the saved file and confirmed both tests are present. The `ci/circleci: verify` status was **pending** at inspection time; no pass is claimed yet.
+- Scope: these are SQLite schema/fixture regression tests, not proof that the production handler always creates a balanced reward/reserve ledger or that D1 batches have the same concurrency semantics. Handler-level invariant and isolated D1 integration coverage remain required.
