@@ -933,10 +933,12 @@ function HomePage() {
                     defaultValue="1"
                   />
                 </label>
-                <label>
-                  {t("كود الإحالة (اختياري)", "Referral code (optional)")}
-                  <input name="referralCode" maxLength={80} placeholder="SW-REF..." />
-                </label>
+                <p className="sw-form-foot">
+                  {t(
+                    "نظام الإحالات قيد التجهيز والتحقق؛ إدخال أكواد الإحالة غير متاح مؤقتًا.",
+                    "Referral codes are temporarily unavailable while validation and ownership checks are being built.",
+                  )}
+                </p>
               </div>
               <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
                 {busy
