@@ -138,15 +138,13 @@ if ((commerceApi.match(/if \(!ip\) return \{ ok: false as const/g) ?? []).length
 }
 
 const appRoute = read("src/routes/app.tsx");
-if (!appRoute.includes("CustomTemplate") || !appRoute.includes("preview")) {
-  failures.push("src/routes/app.tsx must preserve the platform's app/preview route contract");
+if (!appRoute.includes('<Navigate to="/dashboard" />')) {
+  failures.push("The generic /app template must not be exposed; redirect it to the SWENETR dashboard");
 }
 
-// This route is still linked by platform template-preview content. Report it as
-// a deliberate review gate instead of falsely treating it as the public homepage.
-const landingContent = read("src/landing-content.ts");
-if (/TEMPLATE DEMO|template-preview/i.test(landingContent)) {
-  console.warn("Review gate: src/landing-content.ts still contains generic platform preview content; do not expose it as the SWENETR public homepage.");
+const loginRoute = read("src/routes/login.tsx");
+if (!loginRoute.includes('result.user.role === "merchant" ? "/dashboard" : "/"')) {
+  failures.push("Successful login must route merchants to the dashboard and customer/supplier accounts to the public home");
 }
 
 const meta = JSON.parse(read("src/app-meta.json"));
