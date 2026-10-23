@@ -16,6 +16,7 @@ function money(minor: number, currency = "EGP") {
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
+function upliftMinor(baseMinor: number) { return Math.floor((baseMinor + 50) / 100); }
 function DashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getMerchantDashboard>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -23,6 +24,7 @@ function DashboardPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [scenarioPrice, setScenarioPrice] = useState("500");
+  const [productBasePrice, setProductBasePrice] = useState("");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
   const [scenarioDemand, setScenarioDemand] = useState("20");
@@ -313,7 +315,7 @@ function DashboardPage() {
                         </select>
                       </label>
                       <label>
-                        السعر بالجنيه
+                        السعر الأساسي الذي تحدده أنت (جنيه)
                         <input
                           name="price"
                           type="number"
@@ -321,10 +323,19 @@ function DashboardPage() {
                           min="0.01"
                           max="100000000"
                           step="0.01"
-                          placeholder="250"
+                          placeholder="500"
+                          value={productBasePrice}
+                          onChange={(event) => setProductBasePrice(event.target.value)}
                         />
+                        <small>تُضاف حصة SWENETR بنسبة ١٪ مرة واحدة إلى السعر الأساسي، ولا تُخصم من مستحقاتك.</small>
                       </label>
                     </div>
+                    {Number(productBasePrice) > 0 && Number.isFinite(Number(productBasePrice)) && Number(productBasePrice) <= 100000000 && <div className="sw-price-preview" aria-live="polite">
+                      <span>السعر الأساسي: <b>{money(Math.round(Number(productBasePrice) * 100))}</b></span>
+                      <span>حصة SWENETR (١٪): <b>{money(upliftMinor(Math.round(Number(productBasePrice) * 100)))}</b></span>
+                      <span>السعر المعروض للعميل: <b>{money(Math.round(Number(productBasePrice) * 100) + upliftMinor(Math.round(Number(productBasePrice) * 100)))}</b></span>
+                      <small>لا تُضاف رسوم إدارية منفصلة من SWENETR عند الدفع. قد تطبق المنصة الخارجية رسومها الخاصة بشكل منفصل.</small>
+                    </div>}
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <label className="sw-custom-category-toggle"><input type="checkbox" checked={customCategory} onChange={(event) => { setCustomCategory(event.target.checked); if (event.target.checked) { setCategoryMain("أخرى / صنف جديد"); setCategorySub(""); } else { setCategoryMain(PRODUCT_CATEGORIES[0].name); setCategorySub(PRODUCT_CATEGORIES[0].subs[0]); } }} /> المنتج غير موجود في التصنيف؟ أضف صنفًا جديدًا</label>
                     {customCategory && <label>اسم الصنف الجديد<input name="customCategory" required minLength={2} maxLength={50} placeholder="اكتب اسم الصنف الجديد" onChange={(event) => setCategorySub(event.target.value)} /></label>}
@@ -363,7 +374,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(p.price_minor, p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><div><small>أساسي: {money(p.price_minor, p.currency)}</small><b>معروض: {money(p.price_minor + upliftMinor(p.price_minor), p.currency)}</b></div><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
