@@ -166,6 +166,21 @@ if (!dashboardRoute.includes('else if (d.user.role !== "merchant") window.locati
   failures.push("The merchant dashboard must redirect authenticated customer/supplier accounts to the public home");
 }
 
+const publicStatsStart = commerceApi.indexOf("export const getPublicStats");
+const publicStatsHandler = publicStatsStart >= 0
+  ? commerceApi.slice(publicStatsStart, commerceApi.indexOf("export const ", publicStatsStart + 1) > publicStatsStart
+      ? commerceApi.indexOf("export const ", publicStatsStart + 1)
+      : undefined)
+  : "";
+if (!publicStatsHandler.includes("COUNT(*)") ||
+    !publicStatsHandler.includes("AS registrations") ||
+    !publicStatsHandler.includes("AS products") ||
+    !publicStatsHandler.includes("AS orders") ||
+    !publicStatsHandler.includes("AS completed") ||
+    /SELECT\\s+(?:users\\.)?(?:email|full_name|phone|address|customer_name|customer_phone)\\b/i.test(publicStatsHandler)) {
+  failures.push("Public network counters must expose aggregate counts only, never personal or order-level fields");
+}
+
 const meta = JSON.parse(read("src/app-meta.json"));
 for (const field of ["og_title", "og_description", "favicon_url", "marketplace_cover_url"]) {
   if (typeof meta[field] !== "string" || meta[field].trim() === "") {
