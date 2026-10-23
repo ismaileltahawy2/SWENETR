@@ -417,3 +417,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Migration commit: [`5ff6311`](https://github.com/ismaileltahawy2/SWENETR/commit/5ff6311ce15d685a22fd78032697d84a7a8695e1).
 - Test commit: [`abee1d0`](https://github.com/ismaileltahawy2/SWENETR/commit/abee1d0c10e5a9aec27ca6e7ece8a43a64eb0669).
 - CircleCI passed for the migration; the regression-test run was pending when this record was added.
+
+
+## Database-enforced order state machine — 2026-10-24
+
+- Added migration `0010_orders_valid_state_transitions.sql` enforcing ordinary transitions at the database layer: `pending → accepted/cancelled`, `accepted → fulfilled/cancelled`; `cancelled` and `fulfilled` are terminal for the ordinary workflow.
+- Updated the commission-allocation regression test to assert that a cancelled order cannot be changed to fulfilled, remains cancelled, and cannot receive an allocation.
+- Migration commit: [`a14673b`](https://github.com/ismaileltahawy2/SWENETR/commit/a14673b11ec07b53c9850957bf7ae35b39fda0b9).
+- Test commit: [`8b4cfe8`](https://github.com/ismaileltahawy2/SWENETR/commit/8b4cfe8fea8820a76aa54d06e1e0c25cdcba9941).
+- CircleCI checks were pending when this record was written. This records source changes only; it does not claim live database verification.
