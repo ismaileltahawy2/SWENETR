@@ -519,3 +519,27 @@ test("SQLite cancellation rolls back status and inventory when its audit event c
     db.close();
   }
 });
+
+
+test("SQLite order creation rolls back inventory and order when creation audit fails", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,?,?,?)")
+      .run("fixed-create-event", "order-1", "created", "pre-existing event");
+
+    const createOrderAtomically = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND status='active' AND stock>=1").run();
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) SELECT ?, 'product-1','merchant-1','Test Customer','0000000000','Disposable test fixture',1,1000,1000,'EGP','pending' WHERE changes()=1")
+        .run("order-create-rollback");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test order created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+        .run("fixed-create-event", "order-create-rollback", "order-create-rollback");
+    });
+
+    expect(() => createOrderAtomically()).toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:5});
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-create-rollback'").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='fixed-create-event'").get()).toEqual({count:1});
+  } finally {
+    db.close();
+  }
+});
