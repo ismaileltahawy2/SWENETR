@@ -568,6 +568,30 @@ test("SQLite order creation leaves no order or audit event when stock reservatio
   }
 });
 
+
+test("SQLite fulfillment rolls back its allocation when the audit event fails", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,?,?,?)")
+      .run("fixed-fulfill-event", "order-1", "created", "pre-existing event");
+
+    const fulfillAtomically = db.transaction(() => {
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) SELECT ?,?,?,?,?,?,?,?,?, 'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id='order-1' AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id='order-1')")
+        .run("allocation-fulfill-rollback", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id='order-1' AND id='allocation-fulfill-rollback')").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'commission_allocated','test fulfillment' WHERE EXISTS (SELECT 1 FROM orders WHERE id='order-1' AND status='fulfilled')")
+        .run("fixed-fulfill-event", "order-1");
+    });
+
+    expect(() => fulfillAtomically()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='fixed-fulfill-event'").get()).toEqual({count:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite order deletion cannot erase its append-only audit history", () => {
   const db = createMigratedDatabase();
   try {
