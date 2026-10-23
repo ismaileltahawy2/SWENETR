@@ -1,18 +1,11 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { CustomTemplate } from "@/layouts/custom";
-
-interface AppSearch {
-  preview: boolean;
-}
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/app")({
-  validateSearch: (search: Record<string, unknown>): AppSearch => ({
-    preview: search.preview === "1" || search.preview === true,
-  }),
   component: AppRoute,
 });
 
 function AppRoute() {
-  const { preview } = Route.useSearch();
-  return <CustomTemplate previewMode={preview} />;
+  // The old /app screen is generic template preview content, not the SWENETR commerce OS.
+  // Keep it out of the live product until a dedicated workspace is implemented.
+  return <Navigate to="/dashboard" />;
 }
