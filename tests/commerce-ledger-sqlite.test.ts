@@ -96,6 +96,19 @@ test("commission allocation cannot be created for an order outside accepted stat
   }
 });
 
+test("cancelled orders cannot receive commission allocations", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run();
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-cancelled", "order-1", "commission:cancelled-order", "EGP", 1000, 10, 5, 4, 1)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
+  } finally {
+    db.close();
+  }
+});
+
 test("an allocated order cannot have its original amount or currency rewritten", () => {
   const db = createMigratedDatabase();
   try {
