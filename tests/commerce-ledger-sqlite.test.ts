@@ -20,7 +20,12 @@ function createMigratedDatabase() {
       .replace(/\/\*[\s\S]*?\*\//g, "")
       .replace(/^\s*--.*$/gm, "")
       .trim();
-    if (!executableSql) continue;
+    if (!executableSql) {
+      if (file !== "0001_init.sql") {
+        throw new Error(`Migration ${file} contains no executable SQL`);
+      }
+      continue;
+    }
     db.exec(migration);
   }
 
