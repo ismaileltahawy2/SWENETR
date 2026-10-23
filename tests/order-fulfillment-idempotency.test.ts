@@ -57,3 +57,65 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     db.close();
   }
 });
+
+test("cancelling the same order twice restores stock exactly once and emits one event", () => {
+  const db = createMigratedDatabase();
+  try {
+    // Mirror the production cancellation batch in a SQLite transaction.
+    const cancel = db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+    const restore = db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1");
+    const event = db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1");
+
+    db.exec("BEGIN IMMEDIATE");
+    cancel.run("order-1", "merchant-1");
+    expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
+    restore.run("order-1", "order-1");
+    expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
+    event.run("cancel-event-1", "order-1", "merchant-1");
+    db.exec("COMMIT");
+
+    db.exec("BEGIN IMMEDIATE");
+    cancel.run("order-1", "merchant-1");
+    expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 0 });
+    restore.run("order-1", "order-1");
+    expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 0 });
+    event.run("cancel-event-2", "order-1", "merchant-1");
+    db.exec("COMMIT");
+
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 2 });
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("cancellation and fulfillment are mutually exclusive in either order", () => {
+  for (const firstAction of ["cancel", "fulfill"] as const) {
+    const db = createMigratedDatabase();
+    try {
+      const cancel = () => db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("order-1", "merchant-1");
+      const allocate = () => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-race", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", "order-1");
+      const fulfill = () => db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+        .run("order-1", "merchant-1", "allocation-race");
+
+      if (firstAction === "cancel") {
+        expect(cancel().changes).toBe(1);
+        expect(allocate().changes).toBe(0);
+        expect(fulfill().changes).toBe(0);
+        expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
+        expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+      } else {
+        allocate();
+        expect(fulfill().changes).toBe(1);
+        expect(cancel().changes).toBe(0);
+        expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
+        expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
+      }
+    } finally {
+      db.close();
+    }
+  }
+});
+
