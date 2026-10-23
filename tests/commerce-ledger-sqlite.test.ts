@@ -41,6 +41,30 @@ function createMigratedDatabase() {
   return db;
 }
 
+test("SQLite competing orders cannot oversell the final inventory unit", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=1 WHERE id='product-1'").run();
+
+    const createOrder = (orderId: string, eventId: string) => db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND status='active' AND stock>=1").run();
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) SELECT ?, 'product-1','merchant-1','Test Customer','0000000000','Disposable test fixture',1,1000,1000,'EGP','pending' WHERE changes()=1")
+        .run(orderId);
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','test order created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+        .run(eventId, orderId, orderId);
+    });
+
+    createOrder("order-competing-a", "event-competing-a")();
+    createOrder("order-competing-b", "event-competing-b")();
+
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({stock:0});
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id IN ('order-competing-a','order-competing-b')").get()).toEqual({count:1});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id IN ('order-competing-a','order-competing-b') AND event_type='created'").get()).toEqual({count:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite migration guards reject fulfillment without a matching allocation", () => {
   const db = createMigratedDatabase();
   try {
