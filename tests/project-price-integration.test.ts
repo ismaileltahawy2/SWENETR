@@ -79,3 +79,10 @@ test("commission cannot become eligible before the merchant fulfills the order",
   expect(handler).toContain("const expectedStatus = data.status === \"accepted\" ? \"pending\" : \"accepted\"");
   expect(handler).toContain("CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible'");
 });
+
+test("referral codes are rejected until they can be validated", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const getMerchantDashboard", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("if (data.referralCode) return { ok: false as const");
+});
