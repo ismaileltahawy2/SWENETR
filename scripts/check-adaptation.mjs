@@ -127,6 +127,18 @@ if (!commerceApi.includes('digestKey("order:" + ip)')) {
 if (!commerceApi.includes('digestKey("public-message:" + ip)')) {
   failures.push("src/lib/api/commerce.functions.ts is missing: public message rate limiting");
 }
+
+const publicMessageStart = commerceApi.indexOf("export const submitPublicMessage");
+const publicMessageEnd = commerceApi.indexOf("export const getPublicStats", publicMessageStart + 1);
+const publicMessageHandler = publicMessageStart >= 0
+  ? commerceApi.slice(publicMessageStart, publicMessageEnd > publicMessageStart ? publicMessageEnd : undefined)
+  : "";
+if (!publicMessageHandler.includes("const ip = requestIp();") ||
+    !publicMessageHandler.includes('if (!ip) return { ok: false as const') ||
+    !publicMessageHandler.includes('digestKey("public-message:" + ip)') ||
+    !publicMessageHandler.includes("incrementRateLimit(db, rateKey) > 5")) {
+  failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
+}
 if (!commerceApi.includes("incrementRateLimit")) {
   failures.push("src/lib/api/commerce.functions.ts is missing: shared rate-limit helper");
 }
