@@ -101,3 +101,10 @@ No tests, pipelines, migrations, deployments, payout transitions, or production 
 - Added SQLite regression cases to PR #21's `tests/commerce-ledger-sqlite.test.ts` for skipped transitions (pending/accepted directly to fulfilled), terminal cancelled-state changes, and mismatched order merchant versus product owner on insert/update.
 - These tests exercise the SQLite migration triggers, not the production server function or Cloudflare D1 Worker. They remain unexecuted due the current CI hold.
 - PR #21 remains draft and GitHub currently reports `mergeable=false`; do not merge until the branch conflict is resolved and both Bun migration tests and real D1/Worker integration tests have passed.
+
+
+## Product-owner history invariant — 2026-10-23 (continued)
+- Source review found that migration `0011_order_merchant_product_consistency.sql` validates the order's merchant against the product owner when an order is inserted or its product/merchant attribution is updated. It does not protect the reverse direction: changing `products.owner_id` later could leave existing order history inconsistent.
+- The inspected commerce server functions currently create products with the authenticated merchant as owner and do not expose a product-owner transfer/update handler. The gap is still worth guarding at the database boundary against future paths or direct maintenance writes.
+- Added candidate migration `0013_product_owner_immutable_after_orders.sql` on PR #21's branch. It rejects changing a product's owner once any order references that product. Added a SQLite regression in `tests/commerce-ledger-sqlite.test.ts` to verify the change is rejected and both stored owner and order merchant remain unchanged.
+- This is a conservative history-preservation rule; any future ownership transfer needs an explicit audited workflow rather than silently rewriting seller attribution. The new migration/test have not been executed. PR #21 remains draft/unmerged; no CI, deployment, or production database change was performed.
