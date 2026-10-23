@@ -222,6 +222,7 @@ function HomePage() {
   const [productsAvailable, setProductsAvailable] = useState(initialProductsAvailable);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const orderAttemptKeyRef = useRef(crypto.randomUUID());
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [language, setLanguage] = useState("ar");
   const [localeReady, setLocaleReady] = useState(false);
@@ -374,6 +375,7 @@ function HomePage() {
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
+          idempotencyKey: orderAttemptKeyRef.current,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
           address: String(form.get("address") || ""),
@@ -383,6 +385,7 @@ function HomePage() {
       });
       if (result.ok) {
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
+        orderAttemptKeyRef.current = crypto.randomUUID();
         setSelectedProduct(null);
         await refreshProducts();
       } else setMessage(result.message);
