@@ -377,7 +377,7 @@ function HomePage() {
     let attemptKey = orderAttemptKeyRef.current;
     try {
       const savedKey = window.sessionStorage.getItem(storageKey);
-      if (savedKey && /^[0-9a-f-]{36}$/i.test(savedKey)) attemptKey = savedKey;
+      if (savedKey && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(savedKey)) attemptKey = savedKey as typeof attemptKey;
       else window.sessionStorage.setItem(storageKey, attemptKey);
     } catch {
       // Storage may be unavailable; the in-memory key still protects ordinary retries.
