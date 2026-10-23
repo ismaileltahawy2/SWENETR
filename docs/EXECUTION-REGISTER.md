@@ -313,3 +313,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Migration commit: [`0791108`](https://github.com/ismaileltahawy2/SWENETR/commit/0791108c5eb00d8d467bcea542862892f70cbbd1).
 - Test commit: [`c49247b`](https://github.com/ismaileltahawy2/SWENETR/commit/c49247b3de33ead0ce32f8e25f4ec92c61ac5483).
 - CircleCI `verify` for the test commit is pending: [open CircleCI job](https://app.circleci.com/workflow/1e09fb4a-60ba-4120-accd-b867b09f968b/job/b6fc6d22-5380-4661-a78b-d457f35aff29). Do not treat this change as verified until it completes.
+
+
+## Reject allocations after fulfillment — 2026-10-23
+
+- Added a regression test that first creates the valid allocation, fulfills the order, then verifies a retry cannot create another allocation for the already fulfilled order.
+- Expected invariant: the order remains fulfilled and exactly one allocation remains linked to it.
+- Test commit: [`77a2b46`](https://github.com/ismaileltahawy2/SWENETR/commit/77a2b465f8139ee020e7092e97fef79a1ee5317a).
+- CircleCI status was not yet available at documentation time; verify before treating the test as passed.
