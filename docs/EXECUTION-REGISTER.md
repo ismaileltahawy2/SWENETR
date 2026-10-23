@@ -375,7 +375,7 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Added a SQLite regression test confirming commission allocation gross amount, commission amount, and allocation shares cannot be rewritten after creation.
 - The test also confirms the ledger refuses transitions to `payable` or `paid` until verified attribution, reconciliation, and payout controls are implemented and reviewed.
 - Test commit: [`b69c900`](https://github.com/ismaileltahawy2/SWENETR/commit/b69c9000f7dfb5f47cda57ddcd4ae48649671ab8).
-- CircleCI verification was pending when this record was added.
+- CircleCI verification succeeded: [view CircleCI job](https://app.circleci.com/workflow/334476b0-1e3e-485d-98f1-8ac00dbf9966/job/a8ac810d-b431-473a-9a16-21245dcd3eeb).
 
 
 ## Duplicate financial ledger entry guards — 2026-10-24
@@ -383,4 +383,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Added a SQLite regression test confirming the database rejects a second commission allocation for the same order, a duplicate reserve bucket/reason, and a second association reward for the same order and merchant.
 - The test checks each original record remains singular after the rejected retries.
 - Test commit: [`bec334f`](https://github.com/ismaileltahawy2/SWENETR/commit/bec334fb0545080a2f633e11ac0031f1d7aca918).
+- CircleCI verification was pending when this record was added.
+
+
+## Association reward and reserve append-only protections — 2026-10-24
+
+- Added a SQLite regression test that attempts to rewrite reward amounts/merchant attribution and delete reward, reserve, and allocation records.
+- The test verifies each rejected mutation leaves the original amount, attribution, status, and ledger records intact.
+- Test commit: [`4173400`](https://github.com/ismaileltahawy2/SWENETR/commit/4173400a9c4270d4e0640b1aa79c510a9d804c3b).
 - CircleCI verification was pending when this record was added.
