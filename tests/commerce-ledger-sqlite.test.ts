@@ -543,3 +543,19 @@ test("SQLite order creation rolls back inventory and order when creation audit f
     db.close();
   }
 });
+
+
+test("SQLite order deletion cannot erase its append-only audit history", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+      .run("audit-parent-delete", "order-1", "reviewed", "Keep audit history", "merchant-1");
+
+    expect(() => db.query("DELETE FROM orders WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT event_type,note FROM order_events WHERE id='audit-parent-delete'").get())
+      .toEqual({event_type:"reviewed",note:"Keep audit history"});
+  } finally {
+    db.close();
+  }
+});
