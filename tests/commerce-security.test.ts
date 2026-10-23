@@ -205,16 +205,16 @@ test("referral commission becomes eligible only when an accepted order is fulfil
       (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, referral_code, commission_status)
       VALUES ('fulfill-referral', 'seed-product-phone', 'Buyer', '01000000000', 'Cairo', 1, 100, 100, 'EGP', 'pending', 'REF-456', 'pending')`).run();
 
-    const fulfill = (expectedStatus: string) => db.prepare(`UPDATE orders
+    const fulfill = () => db.prepare(`UPDATE orders
       SET status=?, commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND referral_code<>'' THEN 'eligible' ELSE commission_status END
-      WHERE id=? AND status=?`).run("fulfilled", "fulfilled", "fulfill-referral", expectedStatus);
+      WHERE id=? AND status='accepted'`).run("fulfilled", "fulfilled", "fulfill-referral");
 
-    expect(fulfill("pending").changes).toBe(0);
+    expect(fulfill().changes).toBe(0);
     expect(db.query("SELECT status, commission_status FROM orders WHERE id='fulfill-referral'").get())
       .toEqual({ status: "pending", commission_status: "pending" });
 
     db.prepare("UPDATE orders SET status='accepted' WHERE id='fulfill-referral' AND status='pending'").run();
-    expect(fulfill("accepted").changes).toBe(1);
+    expect(fulfill().changes).toBe(1);
     expect(db.query("SELECT status, commission_status FROM orders WHERE id='fulfill-referral'").get())
       .toEqual({ status: "fulfilled", commission_status: "eligible" });
   } finally {
