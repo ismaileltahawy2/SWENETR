@@ -433,3 +433,11 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Latest checker commit: `0a423bf464f2124accaf5e2e0a005c79aa21ebfd`; CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/1c3967f9-70d0-47a4-8cbb-4d16a874fb9a/job/2879d932-855a-4369-895c-88bac6409ef4
 - Scope limit: the successful pipeline validates configured checks; it does not by itself prove the local D1 harness was exercised against a real isolated Worker or that application order handlers/concurrency were tested. Issue #14 remains open for those acceptance tests.
 - PR #21 remains draft/unmerged; no deployment, remote migration, payout, or reserve release was performed.
+
+
+## Verify local D1 isolation guard — 2026-10-23 04:24 UTC
+
+- The checker commit `0a423bf464f2124accaf5e2e0a005c79aa21ebfd` passed the configured CircleCI verification.
+- Added an execution-register record in commit `a4b7d76b513abc04c617072567f7572ac9ef140d` so the D1 safety hardening and its test scope remain documented.
+- The documentation commit is now the PR head; its CI status has not yet reported a result at the time of this check.
+- This confirms the static safety contract check passed on the prior commit, not that a real D1 Worker integration test or production deployment passed.
