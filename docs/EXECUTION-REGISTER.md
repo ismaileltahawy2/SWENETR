@@ -331,3 +331,9 @@ These are SQL-level regression tests using the existing migrated SQLite test dat
 
 Added a test that deliberately raises a uniqueness constraint error after inserting a commission allocation and transitioning an accepted order to fulfilled, then asserts the SQLite transaction rolls both writes and the earlier event back. This is a local SQLite transaction regression only; it does not establish Cloudflare D1 batch rollback semantics or prove that the production server handler is directly exercised. The new test commit's CI status is pending at the time of this note.
 
+## Fulfillment batch zero-row guard — 2026-10-23
+
+The fulfillment handler now appends a final invariant sentinel to the same D1 batch. If the expected order state (`fulfilled`) and the newly created allocation are not both present at the end of the batch, the sentinel intentionally triggers a NOT NULL constraint error so D1's atomic batch can roll back prior writes. The handler converts batch exceptions into a controlled failure response. A SQLite regression test simulates a zero-row fulfillment update and verifies that the allocation and events roll back.
+
+**Boundary:** this is a code-level defensive invariant and SQLite regression test, not yet proof of Cloudflare D1 production behavior or a full handler integration test. CI status must be checked for the test commit. Do not deploy or run remote migrations based on this change alone.
+
