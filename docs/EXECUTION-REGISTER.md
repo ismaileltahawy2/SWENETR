@@ -288,3 +288,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Test commit: [`7fd6b15`](https://github.com/ismaileltahawy2/SWENETR/commit/7fd6b159d1602b4566d489bcff519dbd04331e5c).
 - Confirmed the saved test contains the event-count assertion. CircleCI `verify` was **pending** at last status check.
 - The preceding cancellation test commit `0fd7b8d` has `ci/circleci: verify — success`; this success does not yet cover the newest audit-event assertion.
+
+
+## Fulfilled-order cancellation guard regression — 2026-10-23
+
+- Added SQLite regression coverage that first fulfills an order through a commission allocation, then attempts the cancellation SQL used by the handler.
+- Expected invariants: the fulfilled order stays fulfilled, inventory stays unchanged, and no cancellation event is written.
+- Test commit: [`6856166`](https://github.com/ismaileltahawy2/SWENETR/commit/685616613e73cb54945e5275765e61df40fbb550).
+- The saved test was re-read and confirmed present. CircleCI status had not yet appeared when recorded; no test success is claimed for this commit.
