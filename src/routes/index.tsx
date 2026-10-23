@@ -371,11 +371,29 @@ function HomePage() {
     setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
+    // Keep the pending key for this tab so a reload/retry after a network timeout
+    // cannot accidentally submit the same order with a brand-new key.
+    const storageKey = "swenetr.pendingOrderKey";
+    let attemptKey = orderAttemptKeyRef.current;
     try {
+      const savedKey = window.sessionStorage.getItem(storageKey);
+      if (savedKey && /^[0-9a-f-]{36}$/i.test(savedKey)) attemptKey = savedKey;
+      else window.sessionStorage.setItem(storageKey, attemptKey);
+    } catch {
+      // Storage may be unavailable; the in-memory key still protects ordinary retries.
+    }
+    orderAttemptKeyRef.current = attemptKey;
+    try {
+      // Persist before sending: if the response is lost, a retry reuses this exact key.
+      try {
+        window.sessionStorage.setItem(storageKey, attemptKey);
+      } catch {
+        /* session storage can be unavailable */
+      }
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
-          idempotencyKey: orderAttemptKeyRef.current,
+          idempotencyKey: attemptKey,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
           address: String(form.get("address") || ""),
@@ -386,15 +404,18 @@ function HomePage() {
       if (result.ok) {
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
         orderAttemptKeyRef.current = crypto.randomUUID();
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* storage can be unavailable */ }
         setSelectedProduct(null);
         await refreshProducts();
       } else {
         setMessage(result.message);
-        // A confirmed rejection means no order was created, so a corrected form gets a fresh key.
+        // A definite server rejection means this key cannot complete the request.
         orderAttemptKeyRef.current = crypto.randomUUID();
+        try { window.sessionStorage.removeItem(storageKey); } catch { /* storage can be unavailable */ }
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "تعذر تسجيل الطلب.");
+      // Keep the key on ambiguous network errors so the next attempt is idempotent.
+      setMessage(error instanceof Error ? error.message : "تعذر تسجيل الطلب. أعد المحاولة بنفس الطلب.");
     } finally {
       setBusy(false);
     }
