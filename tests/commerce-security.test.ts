@@ -9,6 +9,7 @@ test("order transitions are enforced by the server and event writes are conditio
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
   expect(api).toContain("commission_status=CASE WHEN referral_code IS NOT NULL AND referral_code<>'' THEN 'cancelled' ELSE commission_status END");
+  expect(api).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND referral_code<>'' THEN 'eligible' ELSE commission_status END");
   expect(api).toContain("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled')");
 });
 
@@ -182,6 +183,40 @@ test("cancelling an order restores stock and records an event exactly once", () 
     expect(db.query("SELECT stock FROM products WHERE id='seed-product-phone'").get()).toEqual({ stock: 12 });
     expect(db.query("SELECT status, commission_status FROM orders WHERE id='cancel-once'").get()).toEqual({ status: "cancelled", commission_status: "cancelled" });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='cancel-once' AND event_type='cancelled'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("referral commission becomes eligible only when an accepted order is fulfilled", () => {
+  const { Database } = require("bun:sqlite") as typeof import("bun:sqlite");
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      "0002_commerce_core.sql",
+      "0003_rate_limits.sql",
+      "0004_storefront_taxonomy_feedback.sql",
+      "0005_order_idempotency.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+    db.prepare(`INSERT INTO orders
+      (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, referral_code, commission_status)
+      VALUES ('fulfill-referral', 'seed-product-phone', 'Buyer', '01000000000', 'Cairo', 1, 100, 100, 'EGP', 'pending', 'REF-456', 'pending')`).run();
+
+    const fulfill = (expectedStatus: string) => db.prepare(`UPDATE orders
+      SET status=?, commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND referral_code<>'' THEN 'eligible' ELSE commission_status END
+      WHERE id=? AND status=?`).run("fulfilled", "fulfilled", "fulfill-referral", expectedStatus);
+
+    expect(fulfill("pending").changes).toBe(0);
+    expect(db.query("SELECT status, commission_status FROM orders WHERE id='fulfill-referral'").get())
+      .toEqual({ status: "pending", commission_status: "pending" });
+
+    db.prepare("UPDATE orders SET status='accepted' WHERE id='fulfill-referral' AND status='pending'").run();
+    expect(fulfill("accepted").changes).toBe(1);
+    expect(db.query("SELECT status, commission_status FROM orders WHERE id='fulfill-referral'").get())
+      .toEqual({ status: "fulfilled", commission_status: "eligible" });
   } finally {
     db.close();
   }
