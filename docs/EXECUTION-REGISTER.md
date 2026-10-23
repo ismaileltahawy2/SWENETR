@@ -426,3 +426,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Migration commit: [`a14673b`](https://github.com/ismaileltahawy2/SWENETR/commit/a14673b11ec07b53c9850957bf7ae35b39fda0b9).
 - Test commit: [`8b4cfe8`](https://github.com/ismaileltahawy2/SWENETR/commit/8b4cfe8fea8820a76aa54d06e1e0c25cdcba9941).
 - CircleCI checks were pending when this record was written. This records source changes only; it does not claim live database verification.
+
+
+## Append-only order audit evidence — 2026-10-24
+
+- Added `migrations/0011_order_events_append_only.sql`: ordinary SQL updates and deletes of `order_events` are rejected; corrections must be new events.
+- Added a regression test that verifies both operations fail and the original event remains unchanged.
+- Migration commit: [`e6eebfa`](https://github.com/ismaileltahawy2/SWENETR/commit/e6eebfa32f78ab55d6b1b7eecb8f43c98b293e4a).
+- Test commit: [`28f9bf9`](https://github.com/ismaileltahawy2/SWENETR/commit/28f9bf97bafe929f6f2fef24bd7c1ce0abbcdc55).
+- CircleCI passed for the migration. The test commit's status was not yet available at recording time.
