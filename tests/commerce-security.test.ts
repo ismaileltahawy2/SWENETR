@@ -237,3 +237,35 @@ test("order totals are calculated from the stored integer minor-unit price and q
   expect(api).toContain("product.price_minor,total,product.currency");
   expect(api).toContain("totalMinor: total, currency: product.currency");
 });
+
+test("an order keeps its recorded unit price and total when the product price later changes", () => {
+  const { Database } = require("bun:sqlite") as typeof import("bun:sqlite");
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      "0002_commerce_core.sql",
+      "0003_rate_limits.sql",
+      "0004_storefront_taxonomy_feedback.sql",
+      "0005_order_idempotency.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+
+    const product = db.query("SELECT price_minor, currency FROM products WHERE id='seed-product-phone'")
+      .get() as { price_minor: number; currency: string };
+    const quantity = 3;
+    const totalMinor = product.price_minor * quantity;
+    db.prepare(`INSERT INTO orders
+      (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status)
+      VALUES ('price-snapshot', 'seed-product-phone', 'Buyer', '01000000000', 'Cairo', ?, ?, ?, ?, 'pending')`)
+      .run(quantity, product.price_minor, totalMinor, product.currency);
+
+    db.prepare("UPDATE products SET price_minor=price_minor+10000 WHERE id='seed-product-phone'").run();
+
+    expect(db.query("SELECT unit_price_minor, total_minor, quantity, currency FROM orders WHERE id='price-snapshot'").get())
+      .toEqual({ unit_price_minor: product.price_minor, total_minor: totalMinor, quantity, currency: product.currency });
+    expect(totalMinor).toBe(product.price_minor * quantity);
+  } finally {
+    db.close();
+  }
+});
