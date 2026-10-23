@@ -493,3 +493,53 @@ test("duplicate reward writes preserve Association pool conservation", () => {
     db.close();
   }
 });
+
+
+test("stock reservation and order insertion conserve the final unit across sequential requests", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,?)")
+      .run("last-unit-product", "merchant-1", "Last Unit", 2500, 1, "active");
+
+    const placeOrder = (orderId: string) => db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id=? AND status='active' AND stock>=1")
+        .run("last-unit-product");
+      const claimed = db.query("SELECT changes() AS changed").get() as { changed: number };
+      if (claimed.changed !== 1) return false;
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(orderId, "last-unit-product", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 2500, 2500, "pending");
+      return true;
+    });
+
+    expect(placeOrder("last-unit-order-1")).toBe(true);
+    expect(placeOrder("last-unit-order-2")).toBe(false);
+    expect(db.query("SELECT stock FROM products WHERE id='last-unit-product'").get()).toEqual({ stock: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE product_id='last-unit-product'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("failed order insertion rolls back the stock reservation", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,?)")
+      .run("rollback-stock-product", "merchant-1", "Rollback Stock", 2500, 1, "active");
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id=? AND status='active' AND stock>=1")
+        .run("rollback-stock-product");
+      const claimed = db.query("SELECT changes() AS changed").get() as { changed: number };
+      if (claimed.changed !== 1) throw new Error("stock unavailable");
+      // A duplicate primary key deterministically simulates an order-write failure after stock was claimed.
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("order-1", "rollback-stock-product", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 2500, 2500, "pending");
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='rollback-stock-product'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE product_id='rollback-stock-product'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
