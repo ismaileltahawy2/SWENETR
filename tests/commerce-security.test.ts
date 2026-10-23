@@ -72,3 +72,46 @@ test("pending order key survives ambiguous failures and is cleared after a defin
   expect(homeRoute).toContain("savedKey as typeof attemptKey");
   expect(homeRoute).toMatch(/catch \(error\) \{[\s\S]*?Keep the key on ambiguous network errors[\s\S]*?\n\s*\} finally/);
 });
+
+test("atomic order transaction does not double-decrement stock on an idempotency-key race", () => {
+  const { Database } = require("bun:sqlite") as typeof import("bun:sqlite");
+  const db = new Database(":memory:");
+  try {
+    for (const file of [
+      "0002_commerce_core.sql",
+      "0003_rate_limits.sql",
+      "0004_storefront_taxonomy_feedback.sql",
+      "0005_order_idempotency.sql",
+    ]) {
+      db.exec(readFileSync(new URL(`../migrations/${file}`, import.meta.url), "utf8"));
+    }
+
+    const submitAttempt = (orderId: string, key: string) => {
+      db.exec("BEGIN");
+      try {
+        db.prepare("UPDATE products SET stock=stock-2 WHERE id=? AND status='active' AND stock>=?")
+          .run("seed-product-phone", 2);
+        db.prepare(`INSERT INTO orders
+          (id, product_id, customer_name, customer_phone, delivery_address, quantity, unit_price_minor, total_minor, currency, status, idempotency_key)
+          SELECT ?, 'seed-product-phone', 'Buyer', '01000000000', 'Cairo', 2, 100, 200, 'EGP', 'pending', ?
+          WHERE changes()=1`).run(orderId, key);
+        db.prepare(`INSERT INTO order_events (id, order_id, event_type, note)
+          SELECT ?, ?, 'created', 'test' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)`)
+          .run(`event-${orderId}`, orderId, orderId);
+        db.exec("COMMIT");
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    };
+
+    submitAttempt("order-first", "same-key");
+    expect(() => submitAttempt("order-retry", "same-key")).toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='seed-product-phone'").get()).toEqual({ stock: 10 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE idempotency_key='same-key'").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-first'").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-retry'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
