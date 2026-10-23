@@ -330,3 +330,12 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Implementation commit: [`8bf52f5`](https://github.com/ismaileltahawy2/SWENETR/commit/8bf52f53a2aab9735392ecee5ebe0ff0f8f037dc).
 - Test commit: [`fbd80f0`](https://github.com/ismaileltahawy2/SWENETR/commit/fbd80f08ff81f3925fba442987bc6b98d16788d8).
 - CircleCI verification was pending when recorded: [open CircleCI job](https://app.circleci.com/workflow/d14037b9-7524-4aed-9a1e-e3ec52dc0ffa/job/70a6c3e6-54c4-48f2-a480-82c13e59421a).
+
+
+## Require compensation before cancelling allocated orders — 2026-10-24
+
+- Extended migration 0008 with a database trigger that rejects direct cancellation when a commission allocation already exists; such cases must use a future reviewed compensating workflow.
+- Added a SQLite regression test proving the order remains accepted and the allocation remains intact when direct cancellation is attempted.
+- Migration change: [`e7509f3`](https://github.com/ismaileltahawy2/SWENETR/commit/e7509f35ac823322aaf779dacedb2f89551b54f9).
+- Test change: [`37d8536`](https://github.com/ismaileltahawy2/SWENETR/commit/37d85367b87c884068d3e2d7ef40c9e2638d8d27).
+- CircleCI verification was pending when recorded: [open CircleCI job](https://app.circleci.com/workflow/83f7efcf-11ec-4132-97a2-a6653d1a7753/job/aacfeae9-b31b-4d55-af42-874b94e2076c).
