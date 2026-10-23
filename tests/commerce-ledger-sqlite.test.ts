@@ -65,6 +65,39 @@ test("SQLite competing orders cannot oversell the final inventory unit", () => {
   }
 });
 
+test("SQLite order acceptance is idempotent and only transitions pending orders", () => {
+  const db = createMigratedDatabase();
+  try {
+    const accept = (eventId: string) => db.transaction(() => {
+      db.query("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
+        .run("order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'accepted','accepted test',? WHERE changes()=1")
+        .run(eventId, "order-1", "merchant-1");
+    });
+
+    // Fixture is already accepted, so a duplicate acceptance is a no-op.
+    accept("accept-duplicate");
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='order-1' AND event_type='accepted'").get()).toEqual({count:0});
+
+    db.query("UPDATE orders SET status='pending' WHERE id='order-1' AND status='accepted'").run();
+    accept("accept-first");
+    accept("accept-second");
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='order-1' AND event_type='accepted'").get()).toEqual({count:1});
+
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-accept-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    accept("accept-after-fulfillment");
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"fulfilled"});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='order-1' AND event_type='accepted'").get()).toEqual({count:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite migration guards reject fulfillment without a matching allocation", () => {
   const db = createMigratedDatabase();
   try {
