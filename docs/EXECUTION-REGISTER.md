@@ -246,3 +246,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - CircleCI verification passed for this commit: https://app.circleci.com/workflow/7f3ad28a-2411-4481-b613-d2aaab69590d/job/957082c0-8f06-4df9-a625-7fd82aae3ebc
 - Scope limit: this proves the SQLite test model and the CI steps for this branch, not actual Cloudflare D1 batch rollback behavior. The isolated D1 integration gate tracked in Issue #14 remains open; do not enable payouts/reserve release, merge the draft PR, or deploy on the strength of this test alone.
 - PR #21 remains draft/open and diverged from `main` (262 commits ahead, 15 behind in the latest compare); no rebase, merge, or conflict resolution was performed.
+
+## Duplicate-allocation fulfillment regression — 2026-10-23 03:24 UTC
+
+- Added a SQLite migration-backed regression test that seeds an existing commission allocation, then mirrors the fulfillment handler's conditional allocation insert and order-state update.
+- The duplicate allocation causes the insert predicate to affect zero rows; the subsequent update is constrained to the newly generated allocation ID and must therefore leave the order in `accepted` state. The test asserts exactly one allocation remains.
+- Commit: `83b6c36fc25eb92b3d510d0e5ec28ce83907fd23`.
+- Scope limit: this is a regression test of the SQL shape against in-memory SQLite, not proof of Cloudflare D1 runtime semantics or an invocation of the actual server handler. Issue #14 remains the required isolated D1 integration gate.
+- No payout/reserve release, production migration, merge, rebase, or deployment was performed.
