@@ -236,3 +236,13 @@ No code or schema changed in this review. No branch merge, main update, producti
 - Workflow check: the current CI workflow ignores documentation-only pushes, and the available GitHub connector actions do not expose a workflow-dispatch operation. No CI run is claimed for this documentation checkpoint.
 
 **Required implementation direction to evaluate:** enforce an all-or-nothing database invariant for the fulfilled state and its commission allocation, so a missing/duplicate allocation causes a database error that rolls back the whole batch rather than merely producing a zero-row insert. Design and test the invariant against actual D1 semantics before changing handler ordering or adding triggers. Keep PR #13 draft/unmerged and payouts/reserve releases disabled.
+
+
+## Stock-claim rollback regression test — 2026-10-23 03:21 UTC
+
+- Added a regression case in `tests/order-placement-stock-claim.test.ts`: a deliberately duplicated order ID makes order insertion fail after the conditional stock decrement, and the test asserts the transaction rolls back stock and leaves creation events unchanged.
+- Updated the test helper to wrap the stock claim, conditional order insert, and creation event in one SQLite transaction, explicitly mirroring the server's atomic-batch intent.
+- Commit: `8b443243809bcdc75dd01648710be76c55036f6a`.
+- CircleCI verification passed for this commit: https://app.circleci.com/workflow/7f3ad28a-2411-4481-b613-d2aaab69590d/job/957082c0-8f06-4df9-a625-7fd82aae3ebc
+- Scope limit: this proves the SQLite test model and the CI steps for this branch, not actual Cloudflare D1 batch rollback behavior. The isolated D1 integration gate tracked in Issue #14 remains open; do not enable payouts/reserve release, merge the draft PR, or deploy on the strength of this test alone.
+- PR #21 remains draft/open and diverged from `main` (262 commits ahead, 15 behind in the latest compare); no rebase, merge, or conflict resolution was performed.
