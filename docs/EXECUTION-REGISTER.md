@@ -375,3 +375,11 @@ Review found the login page also redirected every already-authenticated account 
 - Login fix: `19e82347b10463a15b4613ee2ddceaf5ce5ed433`
 - Checker assertion: `5d4af4a916224d74221a06ff3e89962d2fe81aa5`
 - CI pending at the time of this record; browser-level behavior still requires verification.
+
+## Merchant dashboard role boundary — 2026-10-23
+
+A branch comparison against `main` found that the merchant dashboard's loader only redirected unauthenticated visitors. A logged-in customer or supplier could still open the dashboard route and receive the non-merchant placeholder view. Restored the role guard so only merchants remain on `/dashboard`, and extended the adaptation checker to enforce it.
+
+- Dashboard guard: `bbda9db4b7d8c6646ad37c420bb1ac5a65434ad4`
+- Regression assertion: `93908ae0ab129c624b5898173a8f928f434af01d`
+- CI result pending at record time; production/browser verification remains outstanding.
