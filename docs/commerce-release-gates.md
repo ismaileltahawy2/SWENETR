@@ -4,9 +4,9 @@ Status: draft engineering checklist. No production deployment is authorized by t
 
 ## Pull-request dependency map
 
-- PR #24 adds `migrations/0005_product_owner_history_guard.sql` and the product-owner-history trigger test. It is based on `main`.
+- PR #24 branch `fix/product-owner-history-guard-minimal` adds `migrations/0005_product_owner_history_guard.sql` and the product-owner-history trigger test. The migration file was verified on that branch (blob `7e3fc02f7508b3bb95fb3c1d86d1b5733269e766`); PR #24 is based on `main`.
 - PR #25 adds stale product snapshot guards to `placeOrder` and is also based on `main`; its changed-file list does not include migration 0005.
-- PR #30 adds `migrations/0006_order_price_uplift_snapshot.sql` and pricing changes on top of PR #25's branch.
+- PR #30 branch `feat/integrate-project-price-uplift` adds `migrations/0006_order_price_uplift_snapshot.sql` and pricing changes on top of PR #25's branch. The 0006 migration was verified on that branch (blob `25abfb9f20ffe6add50469d8175acd308839c227`).
 
 **Required before PR #30 can be considered merge-ready:** reconcile the independent PR #24 migration 0005 into the eventual integration branch, ensure migration numbering and application order are valid, and inspect the combined diff for conflicts. Do not assume PR #25 already contains migration 0005. Do not merge PR #30 directly to `main` without preserving the stale-snapshot guards and applying all required migrations in order.
 
