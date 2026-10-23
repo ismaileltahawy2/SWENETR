@@ -193,6 +193,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
+    // Fail with a clear domain response if a financial ledger entry already exists.
+    // The database trigger remains the final guard against concurrent state changes.
+    const cancellationCheck = await db.prepare("SELECT o.status, EXISTS (SELECT 1 FROM commission_allocations a WHERE a.order_id=o.id) AS has_allocation FROM orders o WHERE o.id=? AND o.merchant_id=?")
+      .bind(data.orderId,user.id)
+      .first<{status:string;has_allocation:number}>();
+    if (cancellationCheck?.has_allocation && cancellationCheck.status !== "fulfilled" && cancellationCheck.status !== "cancelled") {
+      return { ok: false as const, message: "لا يمكن إلغاء هذا الطلب مباشرة لأن له سجل عمولة ماليًا. يلزم مسار مراجعة وتسوية تعويضية قبل تغيير حالته." };
+    }
     // A single atomic batch enforces valid transitions, restores stock once, and records the event.
     const results = await db.batch([
       db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
