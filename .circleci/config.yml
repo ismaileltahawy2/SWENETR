@@ -29,13 +29,16 @@ jobs:
           name: Automated tests
           command: bun run test
       - run:
-          name: Build Cloudflare Worker bundle on fulfillment branch
+          name: Build Cloudflare Worker bundle on supported branches
           command: |
-            if [ "$CIRCLE_BRANCH" = "fix/fulfillment-ledger-invariant" ]; then
-              bun run build:cloudflare
-            else
-              echo "Skipping Cloudflare Worker build on branch: $CIRCLE_BRANCH"
-            fi
+            case "$CIRCLE_BRANCH" in
+              hosting/cloudflare-adapter-test|hosting/cloudflare-staging-prep|fix/minimum-product-price|feat/merchant-association-pool|fix/fulfillment-ledger-invariant)
+                bun run build:cloudflare
+                ;;
+              *)
+                echo "Skipping Cloudflare Worker build on branch: $CIRCLE_BRANCH"
+                ;;
+            esac
       - run:
           name: Build production bundle
           command: bun run build
