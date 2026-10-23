@@ -83,3 +83,9 @@ No tests, pipelines, migrations, deployments, payout transitions, or production 
 - Expanded the isolated in-memory SQLite test file to cover active/deleted/paused/understocked products, changed price/owner, and two sequential attempts against the final unit. The final-unit case is sequential SQL behavior, not a genuine concurrent Worker/D1 test.
 - Verification status unchanged: these tests have not been executed here; no CI was triggered. PR #23 remains draft/unmerged. A Worker/D1 integration test is still needed to cover actual TanStack server-function transport, D1 batch rollback, and concurrent requests.
 - Follow-up source review should confirm whether the product snapshot guard needs to include any other mutable commercial fields, and ensure user-facing errors distinguish stale product data from insufficient stock where practical.
+
+
+## Cancellation and soft-delete edge-case review — 2026-10-23
+- Reviewed the cancellation batch on `fix/commission-order-ledger-consistency`: stock restoration is conditioned on the immediately preceding order-update statement changing one row, and the event insert is conditioned on the stock-restoration statement changing one row. This source-level sequence is designed to prevent duplicate stock restoration on repeated cancellation; it still needs an actual D1/Worker test for batch semantics and rollback.
+- Strengthened PR #23's isolated SQLite regression seed with an inconsistent row where `status='active'` but `deleted_at IS NOT NULL`. The decrement must reject it explicitly; this directly covers the fail-closed case identified in the earlier review.
+- The new case is committed but has not been executed. No CI, production DB, deployment, or merge was used.
