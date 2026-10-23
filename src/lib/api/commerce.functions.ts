@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
+import { calculateProjectPrice } from "../project-pricing";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -92,7 +93,10 @@ export const getAccount = createServerFn({ method: "GET" }).handler(async () => 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
   const products = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  return { products: products.results ?? [] };
+  return { products: (products.results ?? []).map((product) => {
+    const pricing = calculateProjectPrice(product.price_minor);
+    return { ...product, display_price_minor: pricing.displayedPriceMinor, project_uplift_minor: pricing.projectUpliftMinor, project_uplift_rate_bps: pricing.rateBps };
+  }) };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
   const user = await currentUser();
@@ -118,10 +122,11 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
-  const total = product.price_minor * data.quantity;
+  const pricing = calculateProjectPrice(product.price_minor);
+  const total = pricing.displayedPriceMinor * data.quantity;
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND price_minor=? AND currency=? AND owner_id=?").bind(data.quantity,product.id,data.quantity,product.price_minor,product.currency,product.owner_id),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable"),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,pricing.displayedPriceMinor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.price_minor,pricing.projectUpliftMinor,pricing.rateBps),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
   ]);
   const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
