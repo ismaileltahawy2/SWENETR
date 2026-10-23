@@ -224,14 +224,24 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)").bind(data.orderId,user.id,allocationId),
       ];
       if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));
-      if (distribution.undistributedMinor > 0) {
-        const reason = identity?.verification_status !== "verified" ? "held_for_review" : distribution.eligibleMerchantIds.length === 0 ? "no_eligible_merchants" : "fractional_minor_unit_remainder";
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,distribution.undistributedMinor,reason,allocationId));
-      }
       for (const reward of distribution.rewards) {
         const matchedProductId = matchedProductByMerchant.get(reward.merchantId);
         if (reward.amountMinor <= 0 || !matchedProductId) continue;
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,JSON.stringify({canonicalProductId:order.canonical_product_id,ruleVersion:"association-v1",sellerExcluded:true}),allocationId));
+        // Re-check eligibility at the write boundary. Candidate discovery above is advisory;
+        // a membership suspension, product deletion, or identity review may race with fulfillment.
+        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,JSON.stringify({canonicalProductId:order.canonical_product_id,ruleVersion:"association-v1",sellerExcluded:true,eligibilityCheckedAtWrite:true}),allocationId,reward.merchantId,matchedProductId,order.canonical_product_id,user.id));
+      }
+      // Reserve the unawarded remainder from the amount actually inserted, not from
+      // the earlier candidate snapshot. This preserves the full Association pool if
+      // one or more candidates become ineligible before their reward statement runs.
+      const expectedRewardCount = distribution.rewards.filter((reward) => reward.amountMinor > 0 && matchedProductByMerchant.has(reward.merchantId)).length;
+      if (allocation.associationPoolMinor > 0) {
+        const reserveReason = identity?.verification_status !== "verified"
+          ? "held_for_review"
+          : distribution.eligibleMerchantIds.length === 0
+            ? "no_eligible_merchants"
+            : "held_for_review";
+        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),CASE WHEN ?=0 THEN 'no_eligible_merchants' WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN ? ELSE 'fractional_minor_unit_remainder' END FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,expectedRewardCount,expectedRewardCount,reserveReason,allocationId));
       }
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),order.id,user.id,allocationId));
       const results = await db.batch(statements);
