@@ -25,14 +25,16 @@ describe("landing and workspace route contracts", () => {
     const landingRoute = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
     const appRoute = readFileSync(new URL("../src/routes/app.tsx", import.meta.url), "utf8");
 
-    // The public root is the SWENETR commerce experience; the separate /app
-    // route retains the builder workspace template and its preview mode.
+    // The public root is the SWENETR commerce experience; /app must redirect
+    // to the real account workspace instead of exposing the removed template.
     expect(landingRoute).toContain('createFileRoute("/")');
     expect(landingRoute).toContain('className="sw-hero"');
     expect(landingRoute).toContain('id="catalog"');
     expect(landingRoute).toContain('id="merchant"');
     expect(appRoute).toContain('createFileRoute("/app")');
-    expect(appRoute).toContain("previewMode");
+    expect(appRoute).toContain("function AppRoute()");
+    expect(appRoute).toContain('<Navigate to="/dashboard" />');
+    expect(appRoute).not.toContain("previewMode");
   });
 
   test("ships a broad ISO language catalogue without duplicate selection codes", () => {
