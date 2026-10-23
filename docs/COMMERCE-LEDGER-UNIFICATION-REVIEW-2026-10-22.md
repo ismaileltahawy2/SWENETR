@@ -40,3 +40,5 @@ No tests, pipelines, migrations, deployments, payout transitions, or production 
 - PR #21 includes both `.circleci/config.yml` and `circleci/config.yml`; only `.circleci/config.yml` matches the inspected CircleCI OAuth project setting. Do not keep the duplicate path as a second source of truth.
 - The local D1 harness is not a substitute for real Worker/server-function RPC integration or concurrency/rollback tests. Keep PR #21 draft pending exact-head CI, migration inventory, and those integration tests.
 - This follow-up is documentation only. No application code, migration, workflow, database, deployment, or payout state was changed.
+
+- Additional targeted fetch confirmed `migrations/0003_rate_limits.sql` only creates the `rate_limits` table/index; it does not add `products.deleted_at`. The exact `0004` filename and content still need to be enumerated from the repository tree; guessed filenames were not found, so no conclusion is made about whether `0004` supplies the column.
