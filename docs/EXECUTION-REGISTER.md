@@ -318,3 +318,12 @@ Current SQLite tests do not prove that these checks behave identically under Clo
 - Commit: `0b219de1c13aa9a666c4c50c283c8459ec43f554`.
 - CircleCI `ci/circleci: verify` status is success for this commit: https://app.circleci.com/workflow/18830d48-71f8-4acf-9d70-b706aba5ff90/job/76ce4ffd-37e3-41d3-b5f1-3944814057f2.
 - This is stronger ordered-migration SQLite coverage, not remote D1 or real-handler race/rollback proof. Keep Issue #14's isolated D1 integration gate open; no merge, deployment, remote migration, payout, or reserve release.
+
+## Cancellation idempotency and cancel/fulfill ordering tests — 2026-10-23
+
+Added two SQLite regression tests in `tests/order-fulfillment-idempotency.test.ts`:
+- A repeated cancellation restores stock only on the first valid state transition and records only one cancellation event.
+- Cancellation-first prevents commission allocation/fulfillment; fulfillment-first prevents cancellation.
+
+These are SQL-level regression tests using the existing migrated SQLite test database. They improve state-transition coverage but are **not** real-handler tests and do **not** prove Cloudflare D1 concurrency or batch rollback behavior. CI status for the new test commit must be checked before treating these tests as passing. Production/preview database operations and payouts remain out of scope.
+
