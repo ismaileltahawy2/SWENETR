@@ -221,3 +221,19 @@ test("referral commission becomes eligible only when an accepted order is fulfil
     db.close();
   }
 });
+
+const commerceSchema = readFileSync(new URL("../migrations/0002_commerce_core.sql", import.meta.url), "utf8");
+
+test("referral commission transitions only use values permitted by the database schema", () => {
+  expect(commerceSchema).toContain("commission_status TEXT NOT NULL DEFAULT 'pending' CHECK (commission_status IN ('pending','eligible','cancelled','not_applicable'))");
+  expect(api).toContain("THEN 'cancelled' ELSE commission_status END");
+  expect(api).toContain("THEN 'eligible' ELSE commission_status END");
+  expect(api).toContain('data.referralCode ? "pending" : "not_applicable"');
+});
+
+test("order totals are calculated from the stored integer minor-unit price and quantity", () => {
+  expect(api).toContain("const total = product.price_minor * data.quantity");
+  expect(api).toContain("unit_price_minor,total_minor,currency");
+  expect(api).toContain("product.price_minor,total,product.currency");
+  expect(api).toContain("totalMinor: total, currency: product.currency");
+});
