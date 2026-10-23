@@ -88,7 +88,15 @@ function DashboardPage() {
         await refresh();
       } else setMessage(r.message);
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "تعذر إضافة المنتج.");
+      const errorText = err instanceof Error ? err.message : "";
+      // Do not expose raw schema/transport validation text such as "value must be <=".
+      // The form already validates common limits locally; this fallback covers server-side
+      // validation and keeps the message understandable when a request is rejected upstream.
+      if (/value must be <=|too big|too small|invalid_type|expected .* received/i.test(errorText)) {
+        setMessage("تعذر إضافة المنتج: إحدى القيم المدخلة تجاوزت الحد المسموح أو لا تطابق التنسيق المطلوب. راجع السعر والمخزون واسم المنتج وحقول المواصفات.");
+      } else {
+        setMessage(errorText || "تعذر إضافة المنتج. راجع البيانات وحاول مرة أخرى.");
+      }
     } finally {
       setBusy(false);
     }
