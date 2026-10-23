@@ -34,3 +34,15 @@ test("merchant order rows show the base amount, SWENETR share and customer total
   expect(dashboard).toContain("حصة SWENETR");
   expect(dashboard).toContain("(o.project_uplift_unit_minor ?? 0) * o.quantity");
 });
+
+test("order cancellation only restores stock after a valid pending/accepted transition", () => {
+  const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("status IN ('pending','accepted')");
+  expect(handler).toContain("AND changes()=1");
+  expect(handler).toContain("INSERT INTO order_events");
+  expect(handler).toContain("if (!result.meta.changes)");
+  expect(handler).toContain('status === "cancelled"');
+});
