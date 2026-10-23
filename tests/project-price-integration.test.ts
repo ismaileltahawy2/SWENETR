@@ -46,3 +46,13 @@ test("order cancellation only restores stock after a valid pending/accepted tran
   expect(handler).toContain("if (!result.meta.changes)");
   expect(handler).toContain('status === "cancelled"');
 });
+
+test("referral commission follows the order lifecycle without changing non-referral orders", () => {
+  const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("commission_status=CASE WHEN referral_code IS NOT NULL AND commission_status IN ('pending','eligible') THEN 'cancelled' ELSE commission_status END");
+  expect(handler).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible' ELSE commission_status END");
+  expect(handler).toContain("status IN ('pending','accepted')");
+});
