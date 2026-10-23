@@ -424,3 +424,12 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Commit: `5fd90c3dbb0b72db1f5bfd8928b91f0be82ca85e`.
 - CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/9a686c8f-b5b0-4155-b801-ab882d88d0c8/job/fc0bc58b-593d-4a62-ae8a-07f09aded0b4
 - This is a static regression guard, not a D1 integration test. Real handler execution against isolated D1, concurrency tests, injected failures, and Association eligibility races remain outstanding under issue #14.
+
+
+## Local D1 harness fail-closed checks — 2026-10-23 04:24 UTC
+
+- Added preflight checks in `scripts/test-d1-local.sh` for the expected test-only config/database name, all-zero local placeholder database ID, and migrations directory. The script rejects any executable Wrangler D1 command that lacks `--local` or uses remote/preview flags.
+- Added source-contract assertions in `scripts/check-adaptation.mjs` to keep the local-only test harness restrictions from silently regressing.
+- Latest checker commit: `0a423bf464f2124accaf5e2e0a005c79aa21ebfd`; CircleCI `ci/circleci: verify`: **success**. Run: https://app.circleci.com/workflow/1c3967f9-70d0-47a4-8cbb-4d16a874fb9a/job/2879d932-855a-4369-895c-88bac6409ef4
+- Scope limit: the successful pipeline validates configured checks; it does not by itself prove the local D1 harness was exercised against a real isolated Worker or that application order handlers/concurrency were tested. Issue #14 remains open for those acceptance tests.
+- PR #21 remains draft/unmerged; no deployment, remote migration, payout, or reserve release was performed.
