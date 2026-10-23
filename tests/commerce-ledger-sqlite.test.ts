@@ -99,6 +99,21 @@ test("SQLite cancellation restores inventory once and cannot cancel twice", () =
   }
 });
 
+test("SQLite refuses to create a commission allocation for a cancelled order", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='cancelled' WHERE id='order-1' AND status='accepted'").run();
+
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-cancelled", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1)).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:0});
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"cancelled"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite cancellation marks referral commission cancelled without changing the 1% rule", () => {
   const db = createMigratedDatabase();
   try {
