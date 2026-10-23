@@ -199,8 +199,12 @@ test("cancellation restores stock once and records one event", () => {
 test("cancellation does not restore stock for another merchant's order", () => {
   const db = createMigratedDatabase();
   try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Second Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Second Merchant Product", 1000, 7);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("order-other-merchant", "product-1", "customer-1", "Test Customer", "0000000000", "Disposable test fixture", 2, 1000, 2000, "accepted");
+      .run("order-other-merchant", "product-2", "merchant-2", "Test Customer", "0000000000", "Disposable test fixture", 2, 1000, 2000, "accepted");
 
     db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-other-merchant", "merchant-1");
@@ -208,7 +212,7 @@ test("cancellation does not restore stock for another merchant's order", () => {
       .run("order-other-merchant", "order-other-merchant");
 
     expect(db.query("SELECT status FROM orders WHERE id='order-other-merchant'").get()).toEqual({ status: "accepted" });
-    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 5 });
+    expect(db.query("SELECT stock FROM products WHERE id='product-2'").get()).toEqual({ stock: 7 });
   } finally {
     db.close();
   }
@@ -233,6 +237,18 @@ test("seed cleanup preserves orders and removes only unreferenced seed products"
     expect(db.query("SELECT id FROM products WHERE id='seed-product-phone'").get())
       .toEqual({ id: "seed-product-phone" });
     expect(db.query("SELECT id FROM products WHERE id='seed-product-home'").get()).toBeNull();
+  } finally {
+    db.close();
+  }
+});
+
+
+test("order creation rejects a merchant that does not own the product", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-wrong-owner", "product-1", "customer-1", "Test Customer", "0000000000", "Test fixture", 1, 1000, 1000, "pending")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-wrong-owner'").get()).toEqual({ count: 0 });
   } finally {
     db.close();
   }
