@@ -278,3 +278,11 @@ Current SQLite tests do not prove that these checks behave identically under Clo
 - Implementation commit: `9e808cef2adf1118275c1c8f5cb0679716b8b9ac`; regression-test commit: `ffcf6d377b2e0fe54533962013c18c8b3eea9fe3`.
 - CI for implementation commit passed: https://app.circleci.com/workflow/4d8c9b57-61e7-46f3-b2e3-8448a52842c1/job/a3ab98b0-165f-4ccc-b996-9d13c1e61fa7. CI for the new regression test is pending: https://app.circleci.com/workflow/11107a9c-1f4c-4552-9ff5-73b53ba4164f/job/f9ec404e-b94a-4629-a968-9b315730a4bc.
 - Scope limit: the test is SQLite/in-memory and models the SQL; it does not prove D1 batch atomicity, actual handler behavior, or race serialization. Issue #14's isolated D1 gate remains open. No payout/release, production migration, merge, rebase, or deployment was performed.
+
+
+## Additional Association eligibility regression coverage — 2026-10-23 03:29 UTC
+
+- Added `Association reward write guard rejects inactive listings and identities placed on hold` in `tests/commerce-ledger-sqlite.test.ts`.
+- The test exercises two write-boundary cases: a matched listing is deactivated after candidate discovery, and a canonical identity is moved from verified to held. In both cases, the guarded reward INSERT must affect zero rows.
+- Commit: `7a5ebaafb51212c728c7de5ca7a6909b040c8759`. CircleCI status was not yet available at the time this entry was added.
+- These remain in-memory SQLite SQL-shape regressions, not actual D1 concurrency or batch-rollback proof. Issue #14 remains the required gate; no payouts/releases, production migration, merge, rebase, or deployment.
