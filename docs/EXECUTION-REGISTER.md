@@ -376,3 +376,11 @@ No code or schema changed in this review. No branch merge, main update, producti
 - The test also confirms the ledger refuses transitions to `payable` or `paid` until verified attribution, reconciliation, and payout controls are implemented and reviewed.
 - Test commit: [`b69c900`](https://github.com/ismaileltahawy2/SWENETR/commit/b69c9000f7dfb5f47cda57ddcd4ae48649671ab8).
 - CircleCI verification was pending when this record was added.
+
+
+## Duplicate financial ledger entry guards — 2026-10-24
+
+- Added a SQLite regression test confirming the database rejects a second commission allocation for the same order, a duplicate reserve bucket/reason, and a second association reward for the same order and merchant.
+- The test checks each original record remains singular after the rejected retries.
+- Test commit: [`bec334f`](https://github.com/ismaileltahawy2/SWENETR/commit/bec334fb0545080a2f633e11ac0031f1d7aca918).
+- CircleCI verification was pending when this record was added.
