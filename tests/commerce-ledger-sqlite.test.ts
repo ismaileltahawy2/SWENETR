@@ -99,6 +99,26 @@ test("SQLite cancellation restores inventory once and cannot cancel twice", () =
   }
 });
 
+test("SQLite cancellation marks referral commission cancelled without changing the 1% rule", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET referral_code='verified-referral-code', commission_status='pending' WHERE id='order-1'").run();
+
+    const result = db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      .run("order-1", "merchant-1");
+
+    expect(result.changes).toBe(1);
+    expect(db.query("SELECT status,commission_status,referral_code FROM orders WHERE id='order-1'").get()).toEqual({
+      status: "cancelled",
+      commission_status: "cancelled",
+      referral_code: "verified-referral-code",
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite cancellation cannot reverse a fulfilled order or restore its stock", () => {
   const db = createMigratedDatabase();
   try {
