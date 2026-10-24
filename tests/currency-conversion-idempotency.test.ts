@@ -137,3 +137,54 @@ describe("assertCurrencyConversionMatchesSnapshot", () => {
     })).not.toThrow();
   });
 });
+
+
+describe("snapshot-bound conversion rounding and validation", () => {
+  const basePayload: CurrencyConversionPayload = {
+    ...requested,
+    sourceAmountMinor: 1n,
+    sourceCurrency: "USD",
+    targetCurrency: "EUR",
+    targetAmountMinor: 2n,
+    sourceMinorDigits: 0,
+    targetMinorDigits: 0,
+    conversionRuleVersion: "fx-minor-units-v1",
+  };
+  const tieSnapshot = {
+    id: "fx-snapshot-456",
+    sourceCurrency: "USD",
+    targetCurrency: "EUR",
+    rateScaled: 150_000_000n,
+    rateScale: 100_000_000n,
+  };
+
+  test("applies half-up and half-even consistently at exact ties", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload, roundingRule: "half_up", targetAmountMinor: 2n,
+    }, tieSnapshot)).not.toThrow();
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload, roundingRule: "half_even", targetAmountMinor: 2n,
+    }, tieSnapshot)).not.toThrow();
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload, roundingRule: "down", targetAmountMinor: 1n,
+    }, tieSnapshot)).not.toThrow();
+  });
+
+  test("rejects invalid rates, scales, and negative amounts", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot(basePayload, {
+      ...tieSnapshot, rateScaled: 0n,
+    })).toThrow(/invalid scale or rate/);
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload, sourceAmountMinor: -1n,
+    }, tieSnapshot)).toThrow(/non-negative/);
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload, sourceMinorDigits: 5,
+    }, tieSnapshot)).toThrow(/precision/);
+  });
+
+  test("rejects an unsupported conversion rule version", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload, conversionRuleVersion: "unknown-version",
+    }, tieSnapshot)).toThrow(/Unsupported currency conversion rule version/);
+  });
+});
