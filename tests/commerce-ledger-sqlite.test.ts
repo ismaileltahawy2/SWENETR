@@ -1058,33 +1058,48 @@ test("a tiny Association pool with eligible merchants is reserved as a minor-uni
   }
 });
 
-test("commission reserves cannot be reversed before reviewed reconciliation controls exist", () => {
+test("commission reserves cannot be reversed before reviewed reconciliation controls exist and terminal states cannot reopen", () => {
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-reserve-terminal", "order-1", "commission:reserve-terminal", "EGP", 1000, 10, 5, 4, 1);
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-reversed-terminal", "allocation-reserve-terminal", "referral", 4, "no_verified_referral");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-released-terminal", "allocation-reserve-terminal", "project", 5, "project_share");
 
     expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run()).toThrow();
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
       .toEqual({ status: "reserved", amount_minor: 4 });
 
-    // Seed a terminal state while bypassing only the transition gate, then verify
-    // the independent terminal-state trigger prevents reopening or rewriting it.
+    // Seed terminal rows only by temporarily bypassing the relevant guards in this
+    // isolated in-memory database. Restore the production definitions afterwards.
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
+    db.query("DROP TRIGGER trg_commission_reserves_terminal_status_immutable").run();
     db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
+    db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
     db.query(`CREATE TRIGGER trg_commission_reserves_no_unreviewed_reversal
       BEFORE UPDATE OF status ON commission_reserves
       WHEN NEW.status = 'reversed' AND OLD.status <> 'reversed'
       BEGIN
         SELECT RAISE(ABORT, 'commission reserves cannot be reversed before reviewed reconciliation controls exist');
       END`).run();
+    db.query(`CREATE TRIGGER trg_commission_reserves_terminal_status_immutable
+      BEFORE UPDATE OF status ON commission_reserves
+      WHEN OLD.status IN ('released', 'reversed') AND NEW.status IS NOT OLD.status
+      BEGIN
+        SELECT RAISE(ABORT, 'terminal commission reserve status is immutable');
+      END`).run();
 
-    expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-reversed-terminal'").run()).toThrow();
-    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+    for (const id of ["reserve-reversed-terminal", "reserve-released-terminal"]) {
+      expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id=?").run(id)).toThrow();
+      expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id=?").run(id)).toThrow();
+      expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id=?").run(id)).toThrow();
+    }
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
       .toEqual({ status: "reversed", amount_minor: 4 });
+    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-released-terminal'").get())
+      .toEqual({ status: "released", amount_minor: 5 });
   } finally {
     db.close();
   }
