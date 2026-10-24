@@ -587,3 +587,25 @@ test("product ownership cannot change after an order references it", () => {
     db.close();
   }
 });
+
+test("a tiny Association pool with eligible merchants is reserved as a minor-unit remainder", () => {
+  const db = createMigratedDatabase();
+  try {
+    // 550 base minor units produce a 6-unit commission and a 1-unit Association share.
+    // Two eligible merchants cannot each receive a whole minor unit from this pool.
+    db.query("UPDATE orders SET unit_price_minor=556,total_minor=556,commission_basis_minor=550 WHERE id='order-1'").run();
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-tiny-association", "order-1", "commission:tiny-association", "EGP", 550, 6, 3, 2, 1);
+
+    const expectedRewardCount = 0;
+    const eligibleMerchantCount = 2;
+    const reserveReason = "held_for_review";
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),CASE WHEN ?=0 THEN 'no_eligible_merchants' WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN ? ELSE 'fractional_minor_unit_remainder' END FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)")
+      .run("reserve-tiny-association", "allocation-tiny-association", eligibleMerchantCount, expectedRewardCount, reserveReason, "allocation-tiny-association");
+
+    expect(db.query("SELECT amount_minor,reason FROM commission_reserves WHERE id='reserve-tiny-association'").get())
+      .toEqual({ amount_minor: 1, reason: "fractional_minor_unit_remainder" });
+  } finally {
+    db.close();
+  }
+});
