@@ -170,6 +170,33 @@ describe("snapshot-bound conversion rounding and validation", () => {
     }, tieSnapshot)).not.toThrow();
   });
 
+  test("half-even rounds exact ties to the nearest even integer", () => {
+    const evenLowerTie = { ...basePayload, sourceAmountMinor: 1n, targetAmountMinor: 2n };
+    const oddLowerTie = { ...basePayload, sourceAmountMinor: 1n, targetAmountMinor: 4n };
+    const rateForTwoPointFive = { ...tieSnapshot, rateScaled: 250_000_000n };
+    const rateForThreePointFive = { ...tieSnapshot, rateScaled: 350_000_000n };
+
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...evenLowerTie, roundingRule: "half_even", targetAmountMinor: 2n,
+    }, rateForTwoPointFive)).not.toThrow();
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...oddLowerTie, roundingRule: "half_even", targetAmountMinor: 4n,
+    }, rateForThreePointFive)).not.toThrow();
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...evenLowerTie, roundingRule: "half_even", targetAmountMinor: 3n,
+    }, rateForTwoPointFive)).toThrow(/does not match the rate snapshot/);
+  });
+
+  test("half-up rounds a value above the midpoint upward", () => {
+    const justAboveTie = { ...tieSnapshot, rateScaled: 151_000_000n };
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload,
+      sourceAmountMinor: 1n,
+      targetAmountMinor: 2n,
+      roundingRule: "half_up",
+    }, justAboveTie)).not.toThrow();
+  });
+
   test("rejects invalid rates, scales, and negative amounts", () => {
     expect(() => assertCurrencyConversionMatchesSnapshot(basePayload, {
       ...tieSnapshot, rateScaled: 0n,
