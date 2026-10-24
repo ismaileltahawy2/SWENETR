@@ -634,3 +634,39 @@ test("a tiny Association pool with eligible merchants is reserved as a minor-uni
     db.close();
   }
 });
+
+test("reversed commission reserves are terminal and cannot be reopened", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reserve-terminal", "order-1", "commission:reserve-terminal", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-reversed-terminal", "allocation-reserve-terminal", "referral", 4, "no_verified_referral");
+
+    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
+    expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
+      .toEqual({ status: "reversed", amount_minor: 4 });
+  } finally {
+    db.close();
+  }
+});
+
+test("commission reserve financial facts cannot be rewritten or deleted", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reserve-immutable", "order-1", "commission:reserve-immutable", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-immutable", "allocation-reserve-immutable", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query("UPDATE commission_reserves SET amount_minor=3 WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET reason='held_for_review' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-immutable'").run()).toThrow();
+    expect(db.query("SELECT allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='reserve-immutable'").get())
+      .toEqual({ allocation_id: "allocation-reserve-immutable", bucket_key: "referral", amount_minor: 4, reason: "no_verified_referral", status: "reserved" });
+  } finally {
+    db.close();
+  }
+});
