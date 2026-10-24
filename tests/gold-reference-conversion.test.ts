@@ -72,6 +72,11 @@ describe("convertCurrencyViaGoldReference", () => {
       sourceEffectiveAt: "2026-10-24T00:00:00+00:00",
       targetEffectiveAt: "2026-10-24T03:00:00+03:00",
     })).toBe(5000);
+    expect(convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24T00:00:00-05:00",
+      targetEffectiveAt: "2026-10-24T05:00:00Z",
+    })).toBe(5000);
     expect(() => convertCurrencyViaGoldReference({
       ...base,
       sourceEffectiveAt: "not-a-timestamp",
