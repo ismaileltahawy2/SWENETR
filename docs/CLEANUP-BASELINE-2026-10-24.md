@@ -49,6 +49,12 @@ The repository has many feature/fix branches covering overlapping commerce, comm
 
 The `fix/commission-reserve-terminal-states` triage register identifies both `0024_currency_conversion_canonical_identity.sql` and `0024_gold_reference_conversion_rule_version.sql`. Do not rename either file as generic cleanup. First inspect Wrangler migration discovery, references, and already-applied migration history; then prepare a dedicated migration repair with tests and rollback/recovery notes.
 
+
+
+### CLEAN-009 — The main branch and commission-reserve work branch have materially diverged
+
+A GitHub compare of `main` at `bedbc9c180c4cce0c6e31025799b22cc4d96746a` against `fix/commission-reserve-terminal-states` at `e4a8daf7e42f9ffaa2accfa27a7bf6d61b7ee3ec` reports **629 commits ahead, 15 behind, and 96 changed files (80 added, 16 modified)**. This is not a routine small fix branch. It contains substantial unique commission, FX/gold conversion, migration, and test work, and its latest recorded CircleCI status is failure (pipeline #441). Do not merge it wholesale or cherry-pick a large range without a dependency map and a clean validation baseline.
+
 ### CLEAN-007 — Duplicate/unused source code has not yet been proven
 
 A tree listing alone cannot establish that source files are duplicate, unused, safe to delete, or behaviorally equivalent. Before consolidating source, search imports/references, compare file contents, inspect package scripts/workspace configuration, and run relevant tests. Keep tests, migrations, audit records, and security/financial evidence unless a verified replacement and retention rationale exist.
