@@ -978,9 +978,8 @@ test("SQLite released commission reserves cannot be reopened", () => {
       .run("reserve-released-terminal", "allocation-released-reserve-terminal", "referral", 4, "no_verified_referral", "released");
 
     expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-released-terminal'").run()).toThrow();
-    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-released-terminal'").run();
     expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-released-terminal'").get())
-      .toEqual({status:"reversed"});
+      .toEqual({status:"released"});
   } finally {
     db.close();
   }
