@@ -1098,6 +1098,11 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
         SELECT RAISE(ABORT, 'terminal commission reserve status is immutable');
       END`).run();
 
+    // Isolate the terminal-state invariant: the release/reversal entry guards
+    // must not be the reason these terminal-to-terminal/reopen attempts fail.
+    db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
+    db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
+
     for (const [id, oppositeTerminalStatus] of [
       ["reserve-reversed-terminal", "released"],
       ["reserve-released-terminal", "reversed"],
