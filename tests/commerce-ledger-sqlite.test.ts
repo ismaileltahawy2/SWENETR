@@ -656,6 +656,13 @@ test("duplicate reward writes preserve Association pool conservation", () => {
 
     const rewards = db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get() as { amount: number };
     expect(rewards.amount).toBe(10);
+    const overCapRewardArgs = [...args] as (string | number)[];
+    overCapRewardArgs[0] = "reward-association-over-cap";
+    overCapRewardArgs[5] = 1;
+    expect(() => insertReward.run(...overCapRewardArgs))
+      .toThrow(/association reward exceeds remaining association pool/);
+    expect(db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get())
+      .toEqual({ amount: 10 });
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-association-over-cap", "allocation-duplicate-reward", "association", 1, "test_over_cap"))
       .toThrow(/association reserve exceeds remaining association pool/);
