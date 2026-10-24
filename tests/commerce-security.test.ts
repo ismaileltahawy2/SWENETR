@@ -5,7 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
+  expect(api).toContain("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
   expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
@@ -43,7 +43,7 @@ test("cancellation restores stock only when the order transitions once", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+  expect(handler).toContain("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
   expect(handler).toContain("AND changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
 });
@@ -135,4 +135,17 @@ test("manual design-test cleanup is narrowly scoped and preserves ledger-linked 
   expect(migration).not.toContain("DELETE FROM commission_allocations");
   expect(migration).not.toContain("DELETE FROM commission_reserves");
   expect(migration).not.toContain("DELETE FROM association_pool_rewards");
+});
+
+
+test("every SWENETR order starts with platform commission pending regardless of referral attribution", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const getMerchantDashboard", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain('data.referralCode || null,"pending"');
+  expect(handler).not.toContain('data.referralCode ? "pending" : "not_applicable"');
+});
+
+test("fulfillment marks the platform commission eligible in the same guarded transition", () => {
+  expect(api).toContain("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
 });

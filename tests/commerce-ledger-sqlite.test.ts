@@ -132,7 +132,7 @@ test("SQLite orphaned orders cannot be cancelled without a restorable product", 
     db.exec("PRAGMA foreign_keys = OFF");
     db.query("DELETE FROM products WHERE id='product-1'").run();
 
-    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted') AND EXISTS (SELECT 1 FROM products WHERE products.id=orders.product_id)")
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted') AND EXISTS (SELECT 1 FROM products WHERE products.id=orders.product_id)")
       .run("order-1", "merchant-1");
     db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
       .run("order-1", "order-1");
@@ -151,7 +151,7 @@ test("SQLite cancellation restores inventory once and cannot cancel twice", () =
   try {
     let eventNumber = 0;
     const cancel = () => {
-      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
@@ -226,7 +226,7 @@ test("SQLite allocated-order cancellation rolls back stock and audit side effect
       .run("allocation-cancel-atomic", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
 
     const cancelBatch = db.transaction(() => {
-      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
@@ -249,7 +249,7 @@ test("SQLite cancellation marks referral commission cancelled without changing t
   try {
     db.query("UPDATE orders SET referral_code='verified-referral-code', commission_status='pending' WHERE id='order-1'").run();
 
-    const result = db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    const result = db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-1", "merchant-1");
 
     expect(result.changes).toBe(1);
@@ -271,7 +271,7 @@ test("SQLite cancellation cannot reverse a fulfilled order or restore its stock"
       .run("allocation-fulfilled", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
 
-    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-1", "merchant-1");
     db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
       .run("order-1", "order-1");
@@ -711,7 +711,7 @@ test("SQLite cancellation rolls back referral status and inventory when its audi
       .run("fixed-cancel-event", "order-1", "created", "pre-existing event", "merchant-1");
 
     const cancelAtomically = db.transaction(() => {
-      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
@@ -1017,7 +1017,7 @@ test("SQLite cancellation restores stock once even after the product is soft-del
     db.query("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id='product-1' AND owner_id='merchant-1' AND deleted_at IS NULL").run();
 
     const cancel = () => db.transaction(() => {
-      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted') AND EXISTS (SELECT 1 FROM products WHERE products.id=orders.product_id)")
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted') AND EXISTS (SELECT 1 FROM products WHERE products.id=orders.product_id)")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
@@ -1030,6 +1030,41 @@ test("SQLite cancellation restores stock once even after the product is soft-del
       .toEqual({ stock: 6, status: "paused", deleted: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM products WHERE id='product-1' AND status='active' AND deleted_at IS NULL").get())
       .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("SQLite platform commission is cancelled even when an order has no referral code", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(db.query("SELECT commission_status FROM orders WHERE id='order-1'").get()).toEqual({ commission_status: "pending" });
+    const result = db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("order-1", "merchant-1");
+    expect(result.changes).toBe(1);
+    expect(db.query("SELECT status,commission_status,referral_code FROM orders WHERE id='order-1'").get()).toEqual({
+      status: "cancelled",
+      commission_status: "cancelled",
+      referral_code: null,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("SQLite platform commission becomes eligible on fulfillment without referral attribution", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-no-referral-fulfill", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    const result = db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+      .run("order-1", "merchant-1", "allocation-no-referral-fulfill");
+    expect(result.changes).toBe(1);
+    expect(db.query("SELECT status,commission_status,referral_code FROM orders WHERE id='order-1'").get()).toEqual({
+      status: "fulfilled",
+      commission_status: "eligible",
+      referral_code: null,
+    });
   } finally {
     db.close();
   }
