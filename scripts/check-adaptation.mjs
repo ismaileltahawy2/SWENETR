@@ -219,7 +219,8 @@ if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes("database_id") ||
     !localD1Harness.includes("00000000-0000-0000-0000-000000000000") ||
     !localD1Harness.includes('grep -E \'^[[:space:]]*bun run wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
-    !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
+    !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') ||
+    localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
