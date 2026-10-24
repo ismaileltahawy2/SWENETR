@@ -159,12 +159,22 @@ describe("isFxQuoteFresh", () => {
     expect(isFxQuoteFresh({ ...base, maxFutureSkewMs: 0.5 })).toBe(false);
   });
 
-  test("fails closed when runtime quote properties throw during access", () => {
-    const malformed = Object.defineProperty({}, "asOf", {
-      get() { throw new Error("untrusted quote accessor"); },
-    }) as Parameters<typeof isFxQuoteFresh>[0];
+  test("fails closed when any runtime quote property throws during access", () => {
+    const properties = ["asOf", "source", "nowMs", "maxAgeMs", "maxFutureSkewMs"] as const;
 
-    expect(isFxQuoteFresh(malformed)).toBe(false);
+    for (const property of properties) {
+      const malformed = Object.defineProperty({
+        asOf: "2026-10-24T02:59:00.000Z",
+        source: "verified-provider",
+        nowMs,
+        maxAgeMs: 120_000,
+        maxFutureSkewMs: 0,
+      }, property, {
+        get() { throw new Error(`untrusted quote accessor: ${property}`); },
+      }) as Parameters<typeof isFxQuoteFresh>[0];
+
+      expect(isFxQuoteFresh(malformed)).toBe(false);
+    }
   });
 
   test("rejects invalid freshness configuration", () => {
