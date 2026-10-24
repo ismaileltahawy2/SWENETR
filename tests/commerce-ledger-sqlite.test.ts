@@ -407,6 +407,33 @@ test("cancellation restores stock once and records one event", () => {
   }
 });
 
+test("cancellation stock-restoration no-op rolls back the status transition", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=4 WHERE id='product-1'").run();
+    db.query("CREATE TRIGGER trg_test_skip_cancellation_stock BEFORE UPDATE OF stock ON products WHEN OLD.id='product-1' BEGIN SELECT RAISE(IGNORE); END").run();
+
+    const cancel = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled test',? WHERE changes()=1")
+        .run("cancel-event-no-stock", "order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE id=?)")
+        .run("cancel-guard-no-stock", "order-1", "merchant-1", "order-1", "merchant-1", "cancel-event-no-stock");
+    });
+
+    expect(() => cancel()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 4 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='cancel-event-no-stock'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("cancellation audit-event failure rolls back order status and stock restoration", () => {
   const db = createMigratedDatabase();
   try {
