@@ -38,11 +38,19 @@ export function getCurrencyMinorDigits(currency: unknown): number {
 
   let digits: number;
   try {
-    digits = new Intl.NumberFormat("en", {
+    const resolved = new Intl.NumberFormat("en", {
       style: "currency",
       currency,
-    }).resolvedOptions().maximumFractionDigits;
-  } catch {
+    }).resolvedOptions();
+    const resolvedDigits = resolved.maximumFractionDigits;
+    if (typeof resolvedDigits !== "number") {
+      throw new RangeError("Currency precision is unavailable");
+    }
+    digits = resolvedDigits;
+  } catch (error) {
+    if (error instanceof RangeError && error.message === "Currency precision is unavailable") {
+      throw error;
+    }
     throw new RangeError("Currency precision is unavailable");
   }
 
