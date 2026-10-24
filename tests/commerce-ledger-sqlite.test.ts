@@ -310,8 +310,13 @@ test("commission settlement and reserve release remain blocked until payout cont
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
 
-    expect(() => db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-guard'").run()).toThrow();
-    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-guard'").get()).toEqual({ status: "pending" });
+    // Every payout-capable status must remain blocked until reviewed payout controls exist.
+    for (const status of ["eligible", "payable", "paid"]) {
+      expect(() => db.query("UPDATE commission_allocations SET status=? WHERE id='allocation-guard'").run(status)).toThrow();
+      expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(`allocation-guard-insert-${status}`, "order-1", `commission:guard-insert-${status}`, "EGP", 1000, 10, 5, 4, 1, status)).toThrow();
+      expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-guard'").get()).toEqual({ status: "pending" });
+    }
 
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-guard", "allocation-guard", "referral", 4, "no_verified_referral");
