@@ -13,16 +13,21 @@ export function isApprovedFxSource(
   if (typeof source !== "string" || source.length === 0 || source !== source.trim()) {
     return false;
   }
-  if (
-    approvedSources == null ||
-    typeof approvedSources.has !== "function" ||
-    !Number.isInteger(approvedSources.size) ||
-    approvedSources.size <= 0
-  ) {
+  try {
+    if (
+      approvedSources == null ||
+      typeof approvedSources.has !== "function" ||
+      !Number.isInteger(approvedSources.size) ||
+      approvedSources.size <= 0
+    ) {
+      return false;
+    }
+
+    return approvedSources.has(source) === true;
+  } catch {
+    // Malformed runtime registries must fail closed rather than escape an exception.
     return false;
   }
-
-  return approvedSources.has(source) === true;
 }
 
 /**
