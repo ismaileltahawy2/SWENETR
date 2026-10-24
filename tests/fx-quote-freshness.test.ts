@@ -59,6 +59,18 @@ describe("isFxQuoteFresh", () => {
       nowMs,
       maxAgeMs: 120_000,
     })).toBe(false);
+    expect(isFxQuoteFresh({
+      asOf: "2026-10-24",
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+    })).toBe(false);
+    expect(isFxQuoteFresh({
+      asOf: "2026-10-24T02:59:00",
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+    })).toBe(false);
   });
 
   test("accepts only future timestamps within the exact configured clock-skew boundary", () => {
