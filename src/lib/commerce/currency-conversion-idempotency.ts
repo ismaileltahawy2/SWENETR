@@ -152,6 +152,9 @@ export function assertCurrencyConversionMatchesSnapshot(
   if (payload.sourceAmountMinor < 0n || payload.targetAmountMinor < 0n) {
     throw new RangeError("Conversion amounts must be non-negative");
   }
+  if (payload.sourceAmountMinor > maxSqliteInteger || payload.targetAmountMinor > maxSqliteInteger) {
+    throw new RangeError("Conversion amounts exceed signed 64-bit storage range");
+  }
   if (payload.conversionRuleVersion !== "fx-minor-units-v1") {
     throw new Error("Unsupported currency conversion rule version");
   }
