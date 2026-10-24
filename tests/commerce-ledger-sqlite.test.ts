@@ -625,6 +625,12 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       .toThrow(/Association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='{}' WHERE id='reward-snapshot'").run())
       .toThrow(/association reward financial facts are immutable/);
+    for (const blockedStatus of ["eligible", "payable", "paid"]) {
+      expect(() => db.query("UPDATE association_pool_rewards SET status=? WHERE id='reward-snapshot'").run(blockedStatus))
+        .toThrow(/Association rewards remain held until payout controls exist/);
+    }
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
+      .toEqual({ status: "held" });
     expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='reward-snapshot'").run())
       .toThrow(/association reward ledger entries cannot be deleted/);
     expect(db.query("SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
