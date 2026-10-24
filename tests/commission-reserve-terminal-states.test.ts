@@ -12,7 +12,8 @@ function createMigratedDatabase() {
     .sort();
 
   for (const file of files) {
-    db.exec(readFileSync(join(migrationDir, file), "utf8"));
+    const migration = readFileSync(join(migrationDir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
