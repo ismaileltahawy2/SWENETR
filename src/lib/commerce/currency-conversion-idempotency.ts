@@ -92,8 +92,25 @@ export function assertCurrencyConversionMatchesSnapshot(
   ) {
     throw new Error("Currency conversion currencies do not match the rate snapshot");
   }
+  if (
+    typeof payload.sourceAmountMinor !== "bigint" ||
+    typeof payload.targetAmountMinor !== "bigint" ||
+    typeof snapshot.rateScaled !== "bigint" ||
+    typeof snapshot.rateScale !== "bigint"
+  ) {
+    throw new TypeError("Conversion amounts and snapshot rate values must be bigint");
+  }
+  if (
+    !/^[A-Z]{3}$/.test(payload.sourceCurrency) ||
+    !/^[A-Z]{3}$/.test(payload.targetCurrency)
+  ) {
+    throw new TypeError("Currency codes must be three uppercase letters");
+  }
   if (snapshot.rateScale !== 100_000_000n || snapshot.rateScaled <= 0n) {
     throw new Error("Rate snapshot has an invalid scale or rate");
+  }
+  if (!["half_up", "half_even", "down"].includes(payload.roundingRule)) {
+    throw new TypeError("Unsupported FX rounding rule");
   }
   if (
     !Number.isInteger(payload.sourceMinorDigits) ||
