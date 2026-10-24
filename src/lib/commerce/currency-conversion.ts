@@ -20,7 +20,7 @@ export type ConvertCurrencyInput = {
 };
 
 function assertCurrency(code: string, label: string): void {
-  if (!/^[A-Z]{3}$/.test(code)) {
+  if (typeof code !== "string" || !/^[A-Z]{3}$/.test(code)) {
     throw new TypeError(`${label} must be a three-letter uppercase currency code`);
   }
 }
