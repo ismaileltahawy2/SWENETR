@@ -486,3 +486,12 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Re-checked CircleCI for the corrected test commit `9b704ef3c113f27146e1e71a128e2b14bc15185e`: **success**.
 - Re-checked CircleCI for the latest branch head at this time, `a93eed176a9e967fa51339d4a327e44e14ad60af`: **success**.
 - PR #21 remains open and draft. This is CI validation only; it is not evidence of actual Cloudflare D1 handler integration tests.
+
+## FX gold-reference timestamp validation regression — 2026-10-24
+
+- CircleCI exposed a regression where malformed source timestamps could be reported as a source/target effective-instant mismatch.
+- Updated `convertCurrencyViaGoldReference` to validate both timestamp strings independently before conversion validation, then compare their parsed instants.
+- Added a regression case for an invalid target timestamp as well as the existing invalid source timestamp cases.
+- Implementation commit: `46ad5bbf7cd70084a49b871b2aea22c9866cfb3a`.
+- Test commit: `813b76fc7beb73eb0c1f3b8bc4f3824d5da7eb3a`; CircleCI `ci/circleci: verify`: **success**.
+- Scope: the configured test/typecheck/contract suite passed for that commit. Currency conversion storage/retry handling is still not wired through a dedicated application write path, and these tests do not prove real D1/Worker integration or concurrent insert/re-read behavior. Keep those gaps open; no live database operations or settlement were performed.
