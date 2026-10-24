@@ -317,6 +317,26 @@ test("SQLite ledger rejects duplicate allocations, reserve buckets, and merchant
   }
 });
 
+test("SQLite association rewards must match the source allocation sale and currency", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reward-match", "order-1", "commission:reward-match", "EGP", 1000, 10, 5, 4, 1);
+
+    const insertReward = (id: string, orderId: string, currency: string) =>
+      db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(id, "allocation-reward-match", orderId, "merchant-1", "product-1", 1, currency, "held", "{}");
+
+    expect(() => insertReward("reward-wrong-currency", "order-1", "USD")).toThrow();
+    expect(() => insertReward("reward-wrong-order", "order-2", "EGP")).toThrow();
+    expect(() => insertReward("reward-matching", "order-1", "EGP")).not.toThrow();
+    expect(db.query("SELECT order_id,currency FROM association_pool_rewards WHERE id='reward-matching'").get())
+      .toEqual({order_id:"order-1",currency:"EGP"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
