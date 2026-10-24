@@ -1,0 +1,112 @@
+import type { FxRoundingRule } from "./currency-conversion";
+
+export const GOLD_REFERENCE_CONVERSION_RULE_VERSION = "fx-gold-reference-v1";
+export const GOLD_PRICE_SCALE = 100_000_000n;
+
+export type ConvertViaGoldInput = {
+  amountMinor: number;
+  sourceCurrency: string;
+  targetCurrency: string;
+  sourceGoldPriceMinorPerGramScaled: number;
+  targetGoldPriceMinorPerGramScaled: number;
+  sourceMinorDigits: number;
+  targetMinorDigits: number;
+  sourceEffectiveAt: string;
+  targetEffectiveAt: string;
+  sourceRateSource: string;
+  targetRateSource: string;
+  roundingRule?: FxRoundingRule;
+};
+
+function assertCurrency(code: string, label: string): void {
+  if (!/^[A-Z]{3}$/.test(code)) {
+    throw new TypeError(`${label} must be a three-letter uppercase currency code`);
+  }
+}
+
+function assertDigits(value: number, label: string): void {
+  if (!Number.isInteger(value) || value < 0 || value > 4) {
+    throw new RangeError(`${label} must be an integer between 0 and 4`);
+  }
+}
+
+function roundRatio(numerator: bigint, denominator: bigint, rule: FxRoundingRule): bigint {
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  if (remainder === 0n || rule === "down") return quotient;
+  const doubled = remainder * 2n;
+  if (doubled > denominator) return quotient + 1n;
+  if (doubled < denominator) return quotient;
+  if (rule === "half_up") return quotient + 1n;
+  return quotient % 2n === 0n ? quotient : quotient + 1n;
+}
+
+/**
+ * Last-resort valuation bridge when no verified direct or cross FX quote exists.
+ * Each gold price is quoted in that currency's minor units per gram of fine gold,
+ * scaled by 1e8. Both prices must be verified and share the same effective instant.
+ * This computes a currency conversion; it does not authorize physical-gold settlement.
+ */
+export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): number {
+  const {
+    amountMinor,
+    sourceCurrency,
+    targetCurrency,
+    sourceGoldPriceMinorPerGramScaled,
+    targetGoldPriceMinorPerGramScaled,
+    sourceMinorDigits,
+    targetMinorDigits,
+    sourceEffectiveAt,
+    targetEffectiveAt,
+    sourceRateSource,
+    targetRateSource,
+    roundingRule = "half_up",
+  } = input;
+
+  if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
+    throw new RangeError("amountMinor must be a non-negative safe integer");
+  }
+  assertCurrency(sourceCurrency, "sourceCurrency");
+  assertCurrency(targetCurrency, "targetCurrency");
+  assertDigits(sourceMinorDigits, "sourceMinorDigits");
+  assertDigits(targetMinorDigits, "targetMinorDigits");
+  if (
+    !Number.isSafeInteger(sourceGoldPriceMinorPerGramScaled) ||
+    sourceGoldPriceMinorPerGramScaled <= 0 ||
+    !Number.isSafeInteger(targetGoldPriceMinorPerGramScaled) ||
+    targetGoldPriceMinorPerGramScaled <= 0
+  ) {
+    throw new RangeError("Gold reference prices must be positive safe integers");
+  }
+  if (!sourceEffectiveAt || sourceEffectiveAt !== targetEffectiveAt) {
+    throw new RangeError("Gold fallback requires both prices to share the same effective timestamp");
+  }
+  if (!sourceRateSource.trim() || !targetRateSource.trim()) {
+    throw new TypeError("Both gold reference prices require documented sources");
+  }
+  if (!["half_up", "half_even", "down"].includes(roundingRule)) {
+    throw new TypeError("Unsupported gold conversion rounding rule");
+  }
+
+  if (sourceCurrency === targetCurrency) {
+    if (
+      sourceGoldPriceMinorPerGramScaled !== targetGoldPriceMinorPerGramScaled ||
+      sourceMinorDigits !== targetMinorDigits
+    ) {
+      throw new RangeError("Same-currency gold reference must be an identity");
+    }
+    return amountMinor;
+  }
+
+  // The currency minor-unit exponents are already embedded in each price quote.
+  // Their ratio therefore converts minor units directly; no float arithmetic.
+  const converted = roundRatio(
+    BigInt(amountMinor) * BigInt(targetGoldPriceMinorPerGramScaled),
+    BigInt(sourceGoldPriceMinorPerGramScaled),
+    roundingRule,
+  );
+  if (converted > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("Converted amount exceeds the safe integer range");
+  }
+  return Number(converted);
+}
