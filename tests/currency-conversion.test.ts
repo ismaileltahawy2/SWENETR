@@ -127,6 +127,7 @@ describe("convertCurrencyMinor", () => {
     expect(() => convertCurrencyMinor({ ...base, amountMinor: 1.5 })).toThrow(RangeError);
     expect(() => convertCurrencyMinor({ ...base, rateScaled: 0 })).toThrow(RangeError);
     expect(() => convertCurrencyMinor({ ...base, sourceCurrency: "usd" })).toThrow(TypeError);
+    expect(() => convertCurrencyMinor({ ...base, sourceCurrency: 123 as unknown as string })).toThrow(TypeError);
     expect(() => convertCurrencyMinor({
       ...base,
       amountMinor: Number.MAX_SAFE_INTEGER,
