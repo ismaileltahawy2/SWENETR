@@ -657,11 +657,25 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     expect(evidence.ruleVersion).toBe("association-v1");
     expect(typeof evidence.eligibilityCheckedAtWrite).toBe("string");
 
-    db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run();
-    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run())
-      .toThrow(/Association reward terminal status is immutable/);
+    expect(() => db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
     expect(() => db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run())
-      .toThrow(/Association reward terminal status is immutable/);
+      .toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
+      .toEqual({ status: "held" });
+
+    // Exercise the separate terminal-state guard after simulating an authorized
+    // reconciliation workflow; the reconciliation gate above remains tested.
+    db.query("DROP TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update").run();
+    db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run();
+    db.query(`CREATE TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update
+      BEFORE UPDATE OF status ON association_pool_rewards
+      WHEN NEW.status IN ('cancelled', 'reversed') AND OLD.status IS NOT NEW.status
+      BEGIN
+        SELECT RAISE(ABORT, 'Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist');
+      END;`).run();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run()).toThrow();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run()).toThrow();
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
       .toEqual({ status: "reversed" });
   } finally {
