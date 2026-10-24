@@ -159,6 +159,14 @@ describe("isFxQuoteFresh", () => {
     expect(isFxQuoteFresh({ ...base, maxFutureSkewMs: 0.5 })).toBe(false);
   });
 
+  test("fails closed when runtime quote properties throw during access", () => {
+    const malformed = Object.defineProperty({}, "asOf", {
+      get() { throw new Error("untrusted quote accessor"); },
+    }) as Parameters<typeof isFxQuoteFresh>[0];
+
+    expect(isFxQuoteFresh(malformed)).toBe(false);
+  });
+
   test("rejects invalid freshness configuration", () => {
     expect(isFxQuoteFresh({
       asOf: "2026-10-24T02:59:00.000Z",
