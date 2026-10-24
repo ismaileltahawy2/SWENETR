@@ -109,7 +109,9 @@ describe("persistCurrencyConversion", () => {
                 async run() {
                   if (query.includes("INSERT INTO currency_conversions")) {
                     insertWasAttempted = true;
-                    throw new Error("simulated ambiguous insert failure");
+                    // Commit the row, then lose the response to model an ambiguous write.
+                    await bound.run();
+                    throw new Error("simulated lost insert response after commit");
                   }
                   return bound.run();
                 },
@@ -120,12 +122,13 @@ describe("persistCurrencyConversion", () => {
           };
         },
       };
-      // Simulate an ambiguous insert followed by a failed reconciliation read.
+      // Simulate a committed insert with a lost response and failed reconciliation read.
       failReadAfterInsert = true;
       await expect(persistCurrencyConversion(unreliableDb, request))
         .rejects.toThrow(/outcome is indeterminate/);
+      // The row exists despite the indeterminate result; a retry must reconcile it.
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
-        .toEqual({ count: 0 });
+        .toEqual({ count: 1 });
     } finally {
       sqlite.close();
     }
