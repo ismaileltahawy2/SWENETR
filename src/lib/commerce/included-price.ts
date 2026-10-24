@@ -1,8 +1,8 @@
 /**
- * Exact integer arithmetic for SWENETR's approved included-price rule.
+ * Exact integer arithmetic for SWENETR's approved included total-commission pricing rule.
  *
  * The merchant's base price remains distinct from the customer's payable price:
- * the included 1% share is added to the base price, not charged as a checkout fee.
+ * the total 1% commission amount is included in the customer price, not charged as a separate checkout fee.
  * This helper is groundwork only; callers must not switch production price paths
  * until order snapshots and commission basis are migrated together.
  */
