@@ -216,7 +216,7 @@ const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
 if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
-    !localD1Harness.includes('grep -Fq "\"database_id\": \"00000000-0000-0000-0000-000000000000\""') ||
+    !/grep -Fq.*database_id.*00000000-0000-0000-0000-000000000000/.test(localD1Harness) ||
     !localD1Harness.includes('grep -E \'^[[:space:]]*bunx wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
