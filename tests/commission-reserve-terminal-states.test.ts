@@ -1,0 +1,69 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function createMigratedDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  const files = readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .sort();
+
+  for (const file of files) {
+    db.exec(readFileSync(join(migrationDir, file), "utf8"));
+  }
+
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5);
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 1000, 10, 5, 4, 1);
+
+  return db;
+}
+
+const releaseGuard = `CREATE TRIGGER trg_commission_reserves_no_release_update
+BEFORE UPDATE OF status ON commission_reserves
+WHEN NEW.status = 'released'
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
+END;`;
+
+test("released and reversed commission reserves cannot leave terminal states", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-released-terminal", "allocation-reserve-test", "referral", 4, "no_verified_referral");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-reversed-terminal", "allocation-reserve-test", "association", 1, "held_for_review");
+
+    // Seed the terminal state without weakening the production trigger beyond this fixture.
+    db.exec("DROP TRIGGER trg_commission_reserves_no_release_update");
+    try {
+      db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
+    } finally {
+      db.exec(releaseGuard);
+    }
+
+    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
+
+    expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-released-terminal'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-released-terminal'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-released-terminal'").get())
+      .toEqual({ status: "released" });
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
+      .toEqual({ status: "reversed" });
+  } finally {
+    db.close();
+  }
+});
