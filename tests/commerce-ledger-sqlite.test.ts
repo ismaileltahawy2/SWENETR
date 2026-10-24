@@ -766,13 +766,29 @@ test("allocated order attribution cannot be rewritten", () => {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-attribution-immutable", "order-1", "commission:attribution-immutable", "EGP", 1000, 10, 5, 4, 1);
 
-    expect(() => db.query("UPDATE orders SET referral_code='REFERRAL-REPLACED' WHERE id='order-1'").run())
-      .toThrow(/allocated order attribution is immutable/);
-    expect(() => db.query("UPDATE orders SET canonical_product_id='canonical-replaced' WHERE id='order-1'").run())
-      .toThrow(/allocated order attribution is immutable/);
+    const immutableUpdates = [
+      "UPDATE orders SET referral_code='REFERRAL-REPLACED' WHERE id='order-1'",
+      "UPDATE orders SET canonical_product_id='canonical-replaced' WHERE id='order-1'",
+      "UPDATE orders SET total_minor=2000 WHERE id='order-1'",
+      "UPDATE orders SET unit_price_minor=2000 WHERE id='order-1'",
+      "UPDATE orders SET quantity=2 WHERE id='order-1'",
+      "UPDATE orders SET currency='USD' WHERE id='order-1'",
+      "UPDATE orders SET commission_basis_minor=2000 WHERE id='order-1'",
+    ];
+    for (const sql of immutableUpdates) {
+      expect(() => db.query(sql).run()).toThrow(/allocated order attribution is immutable/);
+    }
 
-    expect(db.query("SELECT referral_code,canonical_product_id FROM orders WHERE id='order-1'").get())
-      .toEqual({ referral_code: "REFERRAL-ORIGINAL", canonical_product_id: null });
+    expect(db.query("SELECT referral_code,canonical_product_id,total_minor,unit_price_minor,quantity,currency,commission_basis_minor FROM orders WHERE id='order-1'").get())
+      .toEqual({
+        referral_code: "REFERRAL-ORIGINAL",
+        canonical_product_id: null,
+        total_minor: 1000,
+        unit_price_minor: 1000,
+        quantity: 1,
+        currency: "EGP",
+        commission_basis_minor: null,
+      });
   } finally {
     db.close();
   }
