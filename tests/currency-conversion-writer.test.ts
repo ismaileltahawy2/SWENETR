@@ -126,7 +126,13 @@ describe("persistCurrencyConversion", () => {
       failReadAfterInsert = true;
       await expect(persistCurrencyConversion(unreliableDb, request))
         .rejects.toThrow(/outcome is indeterminate/);
-      // The row exists despite the indeterminate result; a retry must reconcile it.
+      // The row exists despite the indeterminate result; once reads recover,
+      // an exact retry must reuse it rather than insert a duplicate.
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+      failReadAfterInsert = false;
+      const retry = await persistCurrencyConversion(unreliableDb, request);
+      expect(retry.outcome).toBe("reused");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 1 });
     } finally {
