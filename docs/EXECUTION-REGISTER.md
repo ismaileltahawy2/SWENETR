@@ -512,3 +512,11 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Remaining gap: the writer is not yet wired into an authenticated server action, and the writer tests use a SQLite adapter rather than a real Wrangler local D1/Worker request. Ownership checks, concurrent request tests, and ambiguous write/read failure tests remain required before integration can be called complete.
 
 - Follow-up hardening: added concurrent exact-retry coverage (12 simultaneous calls converge on one row) and a fail-closed test for an ambiguous insert whose reconciliation read fails. CircleCI passed on commit `93e806dabc0dff4fc0331fd801cb5e22709ef227`.
+
+## FX ambiguous-write recovery test and boundary documentation — 2026-10-24
+
+- Strengthened `tests/currency-conversion-writer.test.ts` so the simulated insert commits the immutable row and then throws as if the response were lost; the subsequent reconciliation read fails. The writer must return an indeterminate error, not claim success.
+- The same test then restores reads and verifies an exact retry reuses the already-committed row without creating a duplicate.
+- Test change commit: `98b8cc94a5b455ce01e694117b2b43dbbb9fec03`; follow-up retry assertion commit: `f7f454b19557722a73da7ff3f9bb65b98c5956f6`. CircleCI `ci/circleci: verify`: **success** on `f7f454b19557722a73da7ff3f9bb65b98c5956f6`.
+- Clarified `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md`: the reusable writer only accepts `reporting` and `comparison`; settlement requires a separate approved workflow. Documentation commit: `2b243bc06fe582e49bc046d8697fae8cd2c79b51`; CircleCI `ci/circleci: verify`: **success**.
+- Acceptance gate remains open: no authenticated server action yet enforces ownership for the business reference, and the writer has not been exercised through a real isolated Wrangler D1/Worker request. SQLite tests and green CI are not proof of that integration.
