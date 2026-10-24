@@ -71,6 +71,66 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("concurrent exact retries converge on one immutable row", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const outcomes = await Promise.all(
+        Array.from({ length: 12 }, () => persistCurrencyConversion(db, request)),
+      );
+      expect(outcomes.filter((result) => result.outcome === "created")).toHaveLength(1);
+      expect(outcomes.filter((result) => result.outcome === "reused")).toHaveLength(11);
+      expect(new Set(outcomes.map((result) => result.record.id)).size).toBe(1);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("fails closed when an insert error cannot be reconciled by reading storage", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      let failReadAfterInsert = false;
+      let insertWasAttempted = false;
+      const unreliableDb: CurrencyConversionDatabase = {
+        prepare(query: string) {
+          const statement = db.prepare(query);
+          return {
+            bind(...values: Array<string | number | null>) {
+              const bound = statement.bind(...values);
+              return {
+                bind: (...next: Array<string | number | null>) => bound.bind(...next),
+                async first<T>() {
+                  if (failReadAfterInsert && insertWasAttempted && query.includes("FROM currency_conversions")) {
+                    throw new Error("simulated storage read outage");
+                  }
+                  return bound.first<T>();
+                },
+                async run() {
+                  if (query.includes("INSERT INTO currency_conversions")) {
+                    insertWasAttempted = true;
+                    throw new Error("simulated ambiguous insert failure");
+                  }
+                  return bound.run();
+                },
+              };
+            },
+            async first<T>() { return statement.first<T>(); },
+            async run() { return statement.run(); },
+          };
+        },
+      };
+      // Simulate an ambiguous insert followed by a failed reconciliation read.
+      failReadAfterInsert = true;
+      await expect(persistCurrencyConversion(unreliableDb, request))
+        .rejects.toThrow(/outcome is indeterminate/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects a conflicting retry and preserves the original stored result", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
