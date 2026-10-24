@@ -1,0 +1,35 @@
+export type FxQuoteFreshnessInput = {
+  /** Timestamp supplied by the quote provider, not the time this function runs. */
+  asOf: string;
+  /** Name or identifier of the documented quote source. */
+  source: string;
+  /** Current time in Unix milliseconds, injected to keep tests deterministic. */
+  nowMs: number;
+  /** Maximum accepted quote age in milliseconds. */
+  maxAgeMs: number;
+  /** Optional tolerated provider clock skew into the future. Defaults to zero. */
+  maxFutureSkewMs?: number;
+};
+
+/**
+ * Checks whether a quote has auditable source metadata and an acceptable timestamp.
+ * Call before marking a direct, gold, or cross-rate quote as available to the
+ * priority selector. This is an eligibility check, not a quote fetch or validation
+ * of the provider's authenticity.
+ */
+export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
+  const { asOf, source, nowMs, maxAgeMs, maxFutureSkewMs = 0 } = input;
+
+  if (typeof source !== "string" || source.trim().length === 0) return false;
+  if (!Number.isFinite(nowMs) || nowMs < 0) return false;
+  if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0) return false;
+  if (!Number.isSafeInteger(maxFutureSkewMs) || maxFutureSkewMs < 0) return false;
+  if (typeof asOf !== "string" || asOf.trim().length === 0) return false;
+
+  const quoteTime = Date.parse(asOf);
+  if (!Number.isFinite(quoteTime)) return false;
+
+  const ageMs = nowMs - quoteTime;
+  if (ageMs < -maxFutureSkewMs) return false;
+  return ageMs <= maxAgeMs;
+}
