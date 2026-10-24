@@ -38,6 +38,29 @@ test("SQLite migration guards reject fulfillment without a matching allocation",
   }
 });
 
+test("included-price order can fulfill only with commission allocated from its base amount", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET unit_price_minor=1010,total_minor=1010,commission_basis_minor=1000 WHERE id='order-1'")
+      .run();
+
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("included-price-wrong-basis", "order-1", "commission:included-price-wrong-basis", "EGP", 1010, 10, 5, 4, 1)).toThrow();
+
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("included-price-correct-basis", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+
+    expect(db.query("SELECT status,total_minor,commission_basis_minor FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "fulfilled", total_minor: 1010, commission_basis_minor: 1000 });
+    expect(db.query("SELECT gross_minor,commission_minor FROM commission_allocations WHERE order_id='order-1'").get())
+      .toEqual({ gross_minor: 1000, commission_minor: 10 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("a duplicate allocation no-op cannot fulfill an accepted order", () => {
   const db = createMigratedDatabase();
   try {
