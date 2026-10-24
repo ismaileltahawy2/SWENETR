@@ -355,19 +355,20 @@ test("reserve bucket caps prevent cumulative referral and Association over-alloc
 test("acceptance audit-event failure rolls back the order transition", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run();
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("accept-audit-order", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
     db.query("CREATE TRIGGER trg_test_reject_acceptance_event BEFORE INSERT ON order_events WHEN NEW.event_type='accepted' BEGIN SELECT RAISE(ABORT, 'simulated acceptance audit failure'); END").run();
 
     const accept = db.transaction(() => {
       db.query("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
-        .run("order-1", "merchant-1");
+        .run("accept-audit-order", "merchant-1");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
-        .run("accept-event-failure", "order-1", "accepted", "acceptance test", "merchant-1");
+        .run("accept-event-failure", "accept-audit-order", "accepted", "acceptance test", "merchant-1");
     });
 
     expect(() => accept()).toThrow(/simulated acceptance audit failure/);
-    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "pending" });
-    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='order-1' AND event_type='accepted'").get())
+    expect(db.query("SELECT status FROM orders WHERE id='accept-audit-order'").get()).toEqual({ status: "pending" });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='accept-audit-order' AND event_type='accepted'").get())
       .toEqual({ count: 0 });
   } finally {
     db.close();
