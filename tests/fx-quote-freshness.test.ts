@@ -143,7 +143,7 @@ describe("isFxQuoteFresh", () => {
     expect(isFxQuoteFresh({ ...base, asOf: new Date(nowMs + 1_001).toISOString() })).toBe(false);
   });
 
-  test("rejects negative clocks and fractional freshness windows", () => {
+  test("rejects negative or fractional clocks and fractional freshness windows", () => {
     const base = {
       asOf: "2026-10-24T02:59:00.000Z",
       source: "verified-provider",
@@ -152,6 +152,7 @@ describe("isFxQuoteFresh", () => {
     };
     expect(isFxQuoteFresh({ ...base, nowMs: -1 })).toBe(false);
     expect(isFxQuoteFresh({ ...base, nowMs: Number.POSITIVE_INFINITY })).toBe(false);
+    expect(isFxQuoteFresh({ ...base, nowMs: nowMs + 0.5 })).toBe(false);
     expect(isFxQuoteFresh({ ...base, maxAgeMs: 1.5 })).toBe(false);
     expect(isFxQuoteFresh({ ...base, maxFutureSkewMs: 0.5 })).toBe(false);
   });
