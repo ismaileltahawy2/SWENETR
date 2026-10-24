@@ -14,6 +14,7 @@ CREATE TRIGGER IF NOT EXISTS trg_commission_reserve_reason_bucket_update
 BEFORE UPDATE OF bucket_key, reason ON commission_reserves
 WHEN (NEW.reason = 'no_verified_referral' AND NEW.bucket_key <> 'referral')
   OR (NEW.reason = 'no_eligible_merchants' AND NEW.bucket_key <> 'association')
+  OR (NEW.reason = 'fractional_minor_unit_remainder' AND NEW.bucket_key <> 'association')
 BEGIN
   SELECT RAISE(ABORT, 'commission reserve reason does not match its bucket');
 END;
