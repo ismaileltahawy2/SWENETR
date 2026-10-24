@@ -31,6 +31,19 @@ describe("calculateTargetMinorUnits", () => {
     })).toBe(2n);
   });
 
+  test("rounds below-half down and above-half up without floating-point arithmetic", () => {
+    const base = { sourceAmountMinor: 1n, sourceMinorDigits: 0, targetMinorDigits: 0, rateScale };
+    expect(calculateTargetMinorUnits({ ...base, rateScaled: 149_999_999n, rateScale })).toBe(1n);
+    expect(calculateTargetMinorUnits({ ...base, rateScaled: 150_000_001n, rateScale })).toBe(2n);
+  });
+
+  test("preserves zero source amounts even with a valid non-identity rate", () => {
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: 0n, sourceMinorDigits: 2, targetMinorDigits: 3,
+      rateScaled: 7_250_000_000n, rateScale,
+    })).toBe(0n);
+  });
+
   test("rejects negative amounts, unsupported precision, invalid rate, and invalid scale", () => {
     const base = { sourceAmountMinor: 1n, sourceMinorDigits: 2, targetMinorDigits: 2, rateScaled: 100_000_000n, rateScale };
     expect(() => calculateTargetMinorUnits({ ...base, sourceAmountMinor: -1n })).toThrow(/Source amount/);
