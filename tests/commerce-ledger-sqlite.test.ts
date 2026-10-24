@@ -1062,6 +1062,7 @@ test("commission reserve financial facts cannot be rewritten or deleted", () => 
       .run("allocation-reserve-immutable", "order-1", "commission:reserve-immutable", "EGP", 1000, 10, 5, 4, 1);
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-immutable", "allocation-reserve-immutable", "referral", 4, "no_verified_referral");
+    const reserveBefore = db.query("SELECT id,allocation_id,bucket_key,amount_minor,reason,status,created_at FROM commission_reserves WHERE id='reserve-immutable'").get();
 
     expect(() => db.query("UPDATE commission_reserves SET amount_minor=3 WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET id='reserve-immutable-rewritten' WHERE id='reserve-immutable'").run()).toThrow();
@@ -1072,7 +1073,7 @@ test("commission reserve financial facts cannot be rewritten or deleted", () => 
     expect(() => db.query("UPDATE commission_reserves SET reason='held_for_review' WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-immutable'").run()).toThrow();
     expect(db.query("SELECT id,allocation_id,bucket_key,amount_minor,reason,status,created_at FROM commission_reserves WHERE id='reserve-immutable'").get())
-      .toEqual({ id: "reserve-immutable", allocation_id: "allocation-reserve-immutable", bucket_key: "referral", amount_minor: 4, reason: "no_verified_referral", status: "reserved", created_at: db.query("SELECT created_at FROM commission_reserves WHERE id='reserve-immutable'").get().created_at });
+      .toEqual(reserveBefore);
   } finally {
     db.close();
   }
