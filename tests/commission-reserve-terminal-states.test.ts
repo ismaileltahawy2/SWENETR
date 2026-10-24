@@ -37,6 +37,25 @@ BEGIN
   SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
 END;`;
 
+test("commission allocation rejects gross and currency mismatches with accepted orders", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-gross-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-currency-mismatch", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)");
+    expect(() => insertAllocation.run("allocation-wrong-gross", "order-gross-mismatch", "commission:wrong-gross", "EGP", 1001, 10, 5, 4, 1)).toThrow();
+    expect(() => insertAllocation.run("allocation-wrong-currency", "order-currency-mismatch", "commission:wrong-currency", "USD", 1000, 10, 5, 4, 1)).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-wrong-gross','allocation-wrong-currency')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("released and reversed commission reserves cannot leave terminal states", () => {
   const db = createMigratedDatabase();
   try {
