@@ -374,6 +374,33 @@ test("SQLite association rewards and reserves cannot over-allocate the pool", ()
   }
 });
 
+test("SQLite association pool reconciles reversed reserves and rewards consistently", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reversal-cap", "order-1", "commission:reversal-cap", "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-reversal-cap", "allocation-reversal-cap", "association", 1, "held_for_review");
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-blocked-by-reserve", "allocation-reversal-cap", "order-1", "merchant-1", "product-1", 1, "EGP", "held", "{}")).toThrow();
+
+    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversal-cap'").run();
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-reversed-cap", "allocation-reversal-cap", "order-1", "merchant-1", "product-1", 1, "EGP", "held", "{}");
+    db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-reversed-cap'").run();
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-after-reward-reversal", "allocation-reversal-cap", "association", 1, "no_eligible_merchants");
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-reversed-cap'").get())
+      .toEqual({status:"reversed"});
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-after-reward-reversal'").get())
+      .toEqual({amount_minor:1,status:"reserved"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
