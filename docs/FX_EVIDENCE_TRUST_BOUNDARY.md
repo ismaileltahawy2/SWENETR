@@ -1,0 +1,37 @@
+# FX Evidence Trust Boundary
+
+**Status:** Engineering control requirement  
+**Applies to:** Direct quotes, gold-reference snapshots, cross-rate legs, and TAHAWY FX conversion.
+
+## What the evidence selector proves
+
+The application helper `selectFxConversionMethodFromEvidence` verifies that the supplied evidence has a non-empty source label, an explicit valid timezone-qualified timestamp, acceptable freshness, and aligned effective instants for gold references or cross-rate legs. It then applies the configured priority: direct quote, gold reference, cross-rate, or unavailable.
+
+These checks establish timestamp and shape validity only. A caller-supplied source string is metadata, not proof that a provider is approved or that the quote was actually obtained from that provider.
+
+## Required controls before financial reliance
+
+A production caller must not treat the evidence selector alone as provider authentication or settlement authorization. Before a quote can be used for a financial decision, the surrounding ingestion and authorization path must:
+
+1. Resolve the provider from a server-controlled registry or allowlist; never trust a browser-supplied provider name as authority.
+2. Verify the provider response through the approved transport/authentication mechanism and preserve a stable source reference or response digest where appropriate.
+3. Validate pair direction, currency codes, configured currency precision, positive rate, source/target identity rules, and the quote's effective/captured timestamps.
+4. Apply the configured maximum age and future-skew policy using a trusted clock.
+5. Freeze the quote/evidence identifiers and conversion-rule version with the resulting conversion record.
+6. Keep valuation separate from settlement authorization; a valid rate is not permission to move funds.
+7. Fail closed to `unavailable` / manual review when provider identity, quote provenance, currency precision, or evidence integrity cannot be established.
+
+## Timestamp consistency
+
+Gold fallback requires both currency reference prices to describe the same effective instant. Cross-rate conversion requires every leg to be fresh and aligned to that same instant. ISO timestamps can express one instant using different offsets; compare parsed instants, not raw timestamp strings. Database constraints that enforce this rule must reject malformed timestamps rather than treating them as equal.
+
+## Operational tests required
+
+- Approved provider succeeds; unknown or unapproved provider fails closed.
+- Caller cannot elevate trust by changing only a source label.
+- Stale, future-out-of-policy, malformed, or mismatched-pair quote is rejected.
+- Gold and cross-rate inputs with equivalent timestamps in different offsets are accepted; genuinely different instants are rejected.
+- Quote evidence, conversion result, and idempotency reference remain bound to the same immutable operation.
+- A rejected or unavailable valuation cannot proceed to settlement.
+
+**Implementation note:** The current evidence-selection helper explicitly does not authenticate providers, calculate amounts, or authorize settlement. Do not represent it as enforcing the controls above until the provider registry and ingestion/authorization path are implemented and tested end-to-end.
