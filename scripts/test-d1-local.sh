@@ -13,16 +13,16 @@ grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 mig
 
 # This harness intentionally always uses Wrangler's local D1 emulator.
 # Never remove --local, add --remote, or add a remote database identifier here.
-if grep -E '^[[:space:]]*bunx wrangler d1 ' "$0" | grep -Ev -- '--local'; then
+if grep -E '^[[:space:]]*bun run wrangler d1 ' "$0" | grep -Ev -- '--local'; then
   echo "Every Wrangler D1 command in this harness must include --local" >&2
   exit 1
 fi
-if grep -E '^[[:space:]]*bunx wrangler d1 ' "$0" | grep -Eq -- '--remote|--preview'; then
+if grep -E '^[[:space:]]*bun run wrangler d1 ' "$0" | grep -Eq -- '--remote|--preview'; then
   echo "Unsafe remote/preview flag found in a Wrangler D1 command" >&2
   exit 1
 fi
 
-bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
-bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
-bunx wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
+bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun run wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
