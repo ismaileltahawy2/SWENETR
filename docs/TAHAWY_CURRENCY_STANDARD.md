@@ -35,6 +35,10 @@ When a currency valuation path is required, use the approved order:
 3. Verified cross-rate through an intermediary currency.
 4. If no valid path exists, mark valuation unavailable and hold for review.
 
+## FX conversion implementation boundary
+
+The TAHAWY-to-TAHAWY FX helper uses the same frozen quote convention as the existing minor-unit converter: target major units per source major unit, scaled by 100,000,000. Its amount and rate inputs are integers, and the amount result remains a BigInt internal balance. It must only be called after the caller has selected and validated the quote using the approved evidence and priority rules. Currency precision must come from trusted currency configuration, not be guessed from the currency code. Rounding applies only to the internal TAHAWY integer result; conversion to payable minor units is a separate step that retains the remainder.
+
 This standard defines an internal unit and does not itself authorize FX conversion or payment.
 
 ## Intellectual-property action item
