@@ -86,3 +86,17 @@ test("commission reserve financial facts and audit records cannot be rewritten o
     db.close();
   }
 });
+
+test("commission reserves cannot be inserted directly into terminal states", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
+      .run("reserve-direct-release", "allocation-reserve-test", "referral", 4, "no_verified_referral", "released")).toThrow();
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
+      .run("reserve-direct-reversal", "allocation-reserve-test", "association", 1, "held_for_review", "reversed")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-direct-release','reserve-direct-reversal')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
