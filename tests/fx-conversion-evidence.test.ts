@@ -117,13 +117,33 @@ describe("selectFxConversionMethodFromEvidence", () => {
     )).toBe("unavailable");
   });
 
-  test("fails closed when an evidence accessor throws at runtime", () => {
-    const malformed = Object.defineProperty({ ...config }, "directQuote", {
-      get() { throw new Error("untrusted evidence accessor"); },
-    });
-    expect(selectFxConversionMethodFromEvidence(
-      malformed as Parameters<typeof selectFxConversionMethodFromEvidence>[0],
-    )).toBe("unavailable");
+  test("fails closed when any top-level evidence accessor throws at runtime", () => {
+    const evidence = {
+      ...config,
+      directQuote: fresh,
+      sourceGoldReference: fresh,
+      targetGoldReference: fresh,
+      crossRateLegs: [fresh, fresh],
+      maxFutureSkewMs: 0,
+    };
+    const properties = [
+      "directQuote",
+      "sourceGoldReference",
+      "targetGoldReference",
+      "crossRateLegs",
+      "nowMs",
+      "maxAgeMs",
+      "maxFutureSkewMs",
+    ] as const;
+
+    for (const property of properties) {
+      const malformed = Object.defineProperty({ ...evidence }, property, {
+        get() { throw new Error(`untrusted evidence accessor: ${property}`); },
+      });
+      expect(selectFxConversionMethodFromEvidence(
+        malformed as Parameters<typeof selectFxConversionMethodFromEvidence>[0],
+      )).toBe("unavailable");
+    }
   });
 
   test("fails closed when no valid quote evidence exists", () => {
