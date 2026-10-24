@@ -86,6 +86,39 @@ test("a duplicate allocation no-op cannot fulfill an accepted order", () => {
   }
 });
 
+test("fulfillment sentinel rolls back every side effect when a concurrent retry loses allocation ownership", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-winner", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    const retry = db.transaction(() => {
+      // This mirrors the handler's conditional allocation: the unique order allocation already exists,
+      // so this retry inserts zero rows and must not claim fulfillment.
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-loser", "order-1", "commission:order-1-retry", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", "order-1");
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+        .run("order-1", "merchant-1", "allocation-loser");
+      db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',4,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .run("reserve-loser", "allocation-loser", "allocation-loser");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','test retry',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
+        .run("event-loser", "order-1", "merchant-1", "allocation-loser");
+      // Match the production fail-closed sentinel: a conditional zero-row result must abort the batch.
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)")
+        .run("sentinel-loser", "order-1", "merchant-1", "order-1", "merchant-1", "allocation-loser");
+    });
+
+    expect(() => retry()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT id FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ id: "allocation-winner" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-loser'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id IN ('event-loser','sentinel-loser')").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("SQLite ledger invariant allows a matching allocation and fulfillment exactly once", () => {
   const db = createMigratedDatabase();
   try {
