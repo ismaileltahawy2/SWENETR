@@ -22,7 +22,7 @@ This is the single current index for error triage. It supplements (does not repl
 | TRIAGE-002 | P0 | Real Worker/RPC integration coverage is incomplete | `docs/LOCAL-D1-TEST-HARNESS.md` explicitly says the local migration smoke test does not invoke order handlers. Implement isolated Worker/D1 RPC tests for CSRF, auth/session, stock/order transitions, concurrency and rollback. | OPEN |
 | TRIAGE-003 | P0 | Open pull requests/branches are fragmented | Many draft PRs overlap in order, ledger, security, association, and CI work. Inventory dependency/base/head/checks before closing or deleting any branch. Do not merge as part of cleanup. | OPEN |
 | TRIAGE-004 | P0 | Repository status documents contradict each other | `docs/REPOSITORY-STATUS.md` and `docs/COMPREHENSIVE-AUDIT-2026-10-18.md` contain older validation claims that predate the current CircleCI branch and newer migration/test layers. Preserve them as dated historical evidence; add current links/status rather than silently rewriting history. | OPEN |
-| TRIAGE-005 | P1 | Migration numbering collision at prefix `0024` | Both `0024_currency_conversion_canonical_identity.sql` and `0024_gold_reference_conversion_rule_version.sql` exist, followed by `0025`–`0027`. Review Wrangler migration discovery and ledger semantics; if renumbering is needed, do it as one tested migration-history change and update all references. Do not rename a migration casually. | OPEN |
+| TRIAGE-005 | P1 | Migration numbering collision at prefix `0024` | Both `0024_currency_conversion_canonical_identity.sql` and `0024_gold_reference_conversion_rule_version.sql` are distinct migration files. The successful CircleCI run #454 executes the local D1 migration smoke test, which applies the migration set twice and lists the ledger, confirming current fresh-schema execution and idempotency. Keep the filename collision documented; do not rename either file without checking existing D1 ledgers and planning a compatibility-safe history change. | OPEN — naming/history cleanup deferred |
 | TRIAGE-006 | P1 | Duplicate CircleCI configuration | Removed redundant root `circleci/config.yml` in commit `60bc034`. Canonical `.circleci/config.yml` remains and includes local D1 smoke validation. | VERIFIED CLOSED — cleanup only |
 | TRIAGE-007 | P1 | Historical reported validation error `value must be <=` | The master execution register still lists it without a current reproducible request/field. Search current validation code/tests and reproduce before marking closed or changing validation. | OPEN |
 | TRIAGE-008 | P1 | Security and commerce acceptance gates remain | Server-side owner authorization, login/IP rate limits, order snapshot integrity, idempotent stock restoration, ledger conservation, and payout/legal gates remain separate acceptance tasks. A passing unit suite alone does not close them. | OPEN |
@@ -30,7 +30,7 @@ This is the single current index for error triage. It supplements (does not repl
 
 ## Recent code changes — not yet eligible for “verified closed”
 
-These commits show recent fixes or regression coverage in the current branch. Because the latest CircleCI combined status is **failure**, do not mark these verified closed until the relevant tests pass on a current commit.
+These commits show recent fixes or regression coverage in the current branch. The latest recorded CircleCI run #454 for commit `41df146` is **success**, including typecheck, automated tests, local D1 migration smoke test, and build. This verifies that commit's suite, but does not close unrelated integration/security acceptance work.
 
 - `6ab12a6` — runtime conversion-purpose validation.
 - `880447c`, `338bed0`, `abb663a`, `887202d` — explicit gold timestamp timezone-offset parsing and regex/capture corrections.
@@ -50,10 +50,11 @@ These commits show recent fixes or regression coverage in the current branch. Be
 - **TRIAGE-006 — duplicate CircleCI config:** deleted root `circleci/config.yml` in commit `60bc034e2504204681879af4aca67c298b5289e6`; retained canonical `.circleci/config.yml`. This closes the duplicate-config cleanup only, not any application defect.
 - No application defect is marked closed by this cleanup. The earlier failed run's exact cause remains unknown despite the newer green status.
 
-## 2026-10-24 follow-up — CI failure root cause and fix
+## 2026-10-24 follow-up — timestamp validation fix verified
 
-- CircleCI run [#451](https://circleci.com/gh/ismaileltahawy2/SWENETR/451) exposed a failing regression in `tests/gold-reference-conversion.test.ts`: `-00:00` was accepted despite the explicit invalid-offset guard.
-- Root cause: `assertEffectiveTimestamp` destructured the timestamp regex match with an extra skipped capture slot. As a result, `zone` and `zoneSign` were assigned the wrong capture groups, so the negative-zero offset check could never match the sign.
-- Fix committed as `19faa89c742827849647263cea5265d33cd1c46a`: align destructuring with the actual regex capture groups. The existing regression tests already cover invalid `-00:00` on both source and target timestamps, `+05:60`, offsets beyond ±14:00, and equivalent valid offsets.
-- CI for the fix has not yet been confirmed. Keep this issue open until CircleCI passes; do not mark it verified based on the code diff alone.
-- Separate conversion-identity commits `e6c5341` and `3f22229` also have failed CircleCI runs; the current captured failure is the gold-reference timestamp test. Recheck the complete suite after this fix before assuming all earlier failures are resolved.
+- CircleCI run [#451](https://circleci.com/gh/ismaileltahawy2/SWENETR/451) identified a failing regression in `tests/gold-reference-conversion.test.ts`: `-00:00` was accepted despite the invalid-offset guard.
+- Root cause: `assertEffectiveTimestamp` destructured the timestamp regex match with an extra skipped capture slot, so `zone` and `zoneSign` received the wrong capture groups and the negative-zero offset check did not match.
+- Fix: commit [`19faa89`](https://github.com/ismaileltahawy2/SWENETR/commit/19faa89c742827849647263cea5265d33cd1c46a) aligns destructuring with the regex capture groups.
+- Verification: commit [`41df146`](https://github.com/ismaileltahawy2/SWENETR/commit/41df146f6cca73991b67c35c8a4815106fca6621) passed CircleCI run [#454](https://circleci.com/gh/ismaileltahawy2/SWENETR/454). The suite includes invalid `-00:00` for source and target timestamps, `+05:60`, offsets beyond ±14:00, and equivalent valid offsets. Mark this timestamp-validation defect **VERIFIED CLOSED** for that commit.
+- Conversion-identity changes `e6c5341` and `3f22229` were present in the tested branch head; run #454 is the relevant current full-suite result. Do not infer that unrelated open Worker/RPC, security, payout, or legal acceptance items are closed.
+- Migration numbering: the two `0024` files are both discovered and applied successfully by the local D1 smoke test on run #454, including a second no-op application. Their shared numeric prefix remains a naming/history concern, not a demonstrated migration execution failure. Avoid renaming existing migration files without a ledger-aware plan.
