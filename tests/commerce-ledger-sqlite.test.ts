@@ -1016,13 +1016,16 @@ test("commission allocation financial facts and pool caps cannot be rewritten or
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-facts-immutable", "order-1", "commission:facts-immutable", "EGP", 1000, 10, 5, 4, 1);
 
+    const createdAtBefore = db.query("SELECT created_at FROM commission_allocations WHERE id='allocation-facts-immutable'").get() as { created_at: string };
     expect(() => db.query("UPDATE commission_allocations SET id='allocation-facts-rewritten' WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET created_at='2000-01-01 00:00:00' WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET association_pool_minor=100 WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET commission_minor=20 WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET currency='USD' WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET referral_user_id='merchant-1' WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET rule_version='commission-split-v2' WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("DELETE FROM commission_allocations WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(db.query("SELECT created_at FROM commission_allocations WHERE id='allocation-facts-immutable'").get()).toEqual(createdAtBefore);
     expect(db.query("SELECT id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,rule_version,status FROM commission_allocations WHERE id='allocation-facts-immutable'").get())
       .toEqual({
         id: "allocation-facts-immutable",
