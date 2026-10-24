@@ -53,6 +53,18 @@ describe("convertCurrencyViaGoldReference", () => {
     })).toThrow(RangeError);
   });
 
+  test("rejects invalid timestamps and accepts equivalent timestamp offsets", () => {
+    expect(convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24T00:00:00+00:00",
+      targetEffectiveAt: "2026-10-24T03:00:00+03:00",
+    })).toBe(5000);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "not-a-timestamp",
+    })).toThrow(TypeError);
+  });
+
   test("rejects unsafe output amounts", () => {
     expect(() => convertCurrencyViaGoldReference({
       ...base,
