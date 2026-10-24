@@ -329,6 +329,8 @@ test("commission settlement and reserve release remain blocked until payout cont
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,'released')")
       .run("reserve-guard-insert", "allocation-guard", "association", 1, "no_eligible_merchants")).toThrow();
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,'reversed')")
+      .run("reserve-guard-reversed-insert", "allocation-guard", "referral", 1, "held_for_review")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-guard'").get()).toEqual({ count: 1 });
   } finally {
     db.close();
