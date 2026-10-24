@@ -978,7 +978,7 @@ test("SQLite released commission reserves cannot be reopened", () => {
     // Temporarily bypass the production release gate only to construct a historical
     // released row. This isolated in-memory database is closed at the end of the test,
     // so restoring that gate is unnecessary and avoids recreating production triggers.
-    db.query("DROP TRIGGER IF EXISTS trg_commission_reserves_no_release_update");
+    db.exec("DROP TRIGGER IF EXISTS trg_commission_reserves_no_release_update");
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserves_no_release_update'").get())
       .toBeUndefined();
     db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'");
