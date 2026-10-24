@@ -44,6 +44,14 @@ describe("FX source allowlist", () => {
     expect(isApprovedFxSource("provider-a", { size: 0, has: () => true } as unknown as ReadonlySet<string>)).toBe(false);
   });
 
+  test("rejects truthy non-boolean membership results at runtime", () => {
+    const malformed = {
+      size: 1,
+      has: () => "false",
+    } as unknown as ReadonlySet<string>;
+    expect(isApprovedFxSource("provider-a", malformed)).toBe(false);
+  });
+
   test("does not silently normalize source labels", () => {
     const registry = new Set(["provider-a"]);
     expect(isApprovedFxSource("PROVIDER-A", registry)).toBe(false);
