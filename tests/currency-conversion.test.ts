@@ -86,6 +86,20 @@ describe("convertCurrencyMinor", () => {
     })).toBe(Number.MAX_SAFE_INTEGER);
   });
 
+  test("rounds ties away from zero for half-up and to even for half-even", () => {
+    const tie = {
+      amountMinor: 1,
+      sourceCurrency: "USD",
+      targetCurrency: "EUR",
+      rateScaled: 50_000_000,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 0,
+    } as const;
+    expect(convertCurrencyMinor({ ...tie, roundingRule: "half_up" })).toBe(1);
+    expect(convertCurrencyMinor({ ...tie, roundingRule: "half_even" })).toBe(0);
+    expect(convertCurrencyMinor({ ...tie, amountMinor: 3, roundingRule: "half_even" })).toBe(2);
+  });
+
   test("rejects invalid currency precision, unsafe rates, and unknown rounding rules", () => {
     const base = {
       amountMinor: 100,
