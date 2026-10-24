@@ -25,6 +25,8 @@ A production caller must not treat the evidence selector alone as provider authe
 
 Gold fallback requires both currency reference prices to describe the same effective instant. Cross-rate conversion requires every leg to be fresh and aligned to that same instant. ISO timestamps can express one instant using different offsets; compare parsed instants, not raw timestamp strings. Database constraints that enforce this rule must reject malformed timestamps rather than treating them as equal.
 
+Migration `0021_currency_snapshot_timestamp_integrity.sql` adds database insert guards requiring parseable effective/capture timestamps and capture time at or after effective time for both FX and gold-reference snapshots. It also enforces identity rates for same-currency FX snapshots. SQLite's timestamp parser is a database-level integrity check, not a substitute for the application's strict timezone-qualified ISO timestamp validation.
+
 ## Operational tests required
 
 - Approved provider succeeds; unknown or unapproved provider fails closed.
@@ -33,9 +35,10 @@ Gold fallback requires both currency reference prices to describe the same effec
 - Gold and cross-rate inputs with equivalent timestamps in different offsets are accepted; genuinely different instants are rejected.
 - Quote evidence, conversion result, and idempotency reference remain bound to the same immutable operation.
 - A rejected or unavailable valuation cannot proceed to settlement.
+- Snapshot insertion rejects malformed timestamps, capture-before-effective chronology, and non-identity same-currency rates.
 
 ## Current implementation boundary
 
-`src/lib/commerce/fx-source-registry.ts` now provides an exact-match allowlist primitive, with boundary tests in `tests/fx-source-registry.test.ts`. The allowlist must be constructed from trusted server configuration and must never come from request data. This primitive does not authenticate provider responses or prove quote provenance.
+`src/lib/commerce/fx-source-registry.ts` provides an exact-match allowlist primitive, with boundary tests in `tests/fx-source-registry.test.ts`. `src/lib/commerce/fx-trusted-conversion-evidence.ts` applies that allowlist before the existing freshness and route-priority checks, with tests in `tests/fx-trusted-conversion-evidence.test.ts`. The allowlist must be constructed from trusted server configuration and must never come from request data. These checks do not authenticate provider responses or prove quote provenance.
 
-The existing evidence-selection helper still does not authenticate providers, calculate amounts, or authorize settlement. Do not represent the controls above as enforced end-to-end until the provider registry is wired into trusted ingestion and authorization paths and tested there.
+The evidence-selection helper still does not authenticate providers, calculate amounts, or authorize settlement. Do not represent the controls above as enforced end-to-end until provider authentication is wired into trusted ingestion and authorization paths and tested there.
