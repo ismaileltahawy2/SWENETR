@@ -1,0 +1,48 @@
+import { describe, expect, test } from "bun:test";
+import { calculateTargetMinorUnits } from "../src/lib/commerce/currency-conversion-arithmetic";
+
+const rateScale = 100_000_000n;
+
+describe("calculateTargetMinorUnits", () => {
+  test("converts between two-decimal currencies using exact integer arithmetic", () => {
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: 1000n, sourceMinorDigits: 2, targetMinorDigits: 2,
+      rateScaled: 5_000_000_000n, rateScale,
+    })).toBe(50000n);
+  });
+
+  test("accounts for different source and target currency precision", () => {
+    // 1 JPY at 0 decimals * 0.0067 USD/JPY => 0.67 cents, half-up to 1 cent.
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: 1n, sourceMinorDigits: 0, targetMinorDigits: 2,
+      rateScaled: 670_000n, rateScale,
+    })).toBe(1n);
+    // 1.00 USD at 2 decimals * 150 JPY/USD => 150 JPY (zero decimals).
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: 100n, sourceMinorDigits: 2, targetMinorDigits: 0,
+      rateScaled: 15_000_000_000n, rateScale,
+    })).toBe(150n);
+  });
+
+  test("rounds exact half ties up", () => {
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: 1n, sourceMinorDigits: 0, targetMinorDigits: 0,
+      rateScaled: 150_000_000n, rateScale,
+    })).toBe(2n);
+  });
+
+  test("rejects negative amounts, unsupported precision, invalid rate, and invalid scale", () => {
+    const base = { sourceAmountMinor: 1n, sourceMinorDigits: 2, targetMinorDigits: 2, rateScaled: 100_000_000n, rateScale };
+    expect(() => calculateTargetMinorUnits({ ...base, sourceAmountMinor: -1n })).toThrow(/Source amount/);
+    expect(() => calculateTargetMinorUnits({ ...base, targetMinorDigits: 5 })).toThrow(/targetMinorDigits/);
+    expect(() => calculateTargetMinorUnits({ ...base, rateScaled: 0n })).toThrow(/invalid rate or scale/);
+    expect(() => calculateTargetMinorUnits({ ...base, rateScale: 1n })).toThrow(/invalid rate or scale/);
+  });
+
+  test("rejects target amounts outside the signed 64-bit database range", () => {
+    expect(() => calculateTargetMinorUnits({
+      sourceAmountMinor: (1n << 63n) - 1n, sourceMinorDigits: 0, targetMinorDigits: 4,
+      rateScaled: 100_000_000n, rateScale,
+    })).toThrow(/Target amount/);
+  });
+});
