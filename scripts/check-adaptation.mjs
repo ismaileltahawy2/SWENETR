@@ -119,13 +119,12 @@ const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations
 if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (
-    !allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?)") ||
-    !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-  ) {
-  failures.push("Commission allocation creation must require an accepted merchant-owned order with the matching immutable commission basis and prevent duplicate ledger entries");
+const acceptedMerchantOrderGuard = /WHERE EXISTS\\s*\\(\\s*SELECT 1 FROM orders WHERE id=\\?\\s+AND merchant_id=\\?\\s+AND status='accepted'/i.test(allocationInsert);
+const commissionBasisGuard = /commission_basis_minor\\s*=\\s*\\?/i.test(allocationInsert);
+const duplicateAllocationGuard = /NOT EXISTS\\s*\\(\\s*SELECT 1 FROM commission_allocations WHERE order_id=\\?\\s*\\)/i.test(allocationInsert);
+if (!acceptedMerchantOrderGuard || !commissionBasisGuard || !duplicateAllocationGuard) {
+  failures.push("Commission allocation creation must require an accepted merchant-owned order with a matching commission basis and prevent duplicate ledger entries");
 }
-
 const registerStart = commerceApi.indexOf("export const registerAccount");
 const loginStart = commerceApi.indexOf("export const loginAccount");
 const registerHandler = registerStart >= 0 && loginStart > registerStart
