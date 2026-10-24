@@ -1066,7 +1066,7 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-reversed-terminal", "allocation-reserve-terminal", "referral", 4, "no_verified_referral");
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-released-terminal", "allocation-reserve-terminal", "association", 1, "association_pool_share");
+      .run("reserve-released-terminal", "allocation-reserve-terminal", "association", 1, "no_eligible_merchants");
 
     expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run()).toThrow();
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
