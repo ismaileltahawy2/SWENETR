@@ -262,6 +262,21 @@ describe("snapshot-bound conversion rounding and validation", () => {
       ...basePayload, conversionRuleVersion: "unknown-version",
     }, tieSnapshot)).toThrow(/Unsupported currency conversion rule version/);
   });
+
+  test("rejects source and target amounts outside SQLite signed 64-bit range", () => {
+    const maxSqliteInteger = (1n << 63n) - 1n;
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload,
+      sourceAmountMinor: maxSqliteInteger + 1n,
+      targetAmountMinor: 0n,
+    }, tieSnapshot)).toThrow(/exceed signed 64-bit storage range/);
+
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload,
+      sourceAmountMinor: 1n,
+      targetAmountMinor: maxSqliteInteger + 1n,
+    }, tieSnapshot)).toThrow(/exceed signed 64-bit storage range/);
+  });
 });
 
 
