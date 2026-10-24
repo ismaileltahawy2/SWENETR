@@ -168,3 +168,29 @@ describe("equal merchant association distribution", () => {
     expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
   });
 });
+
+
+test("uses exact largest-remainder arithmetic at the largest accepted gross amount", () => {
+  const grossMinor = Number.MAX_SAFE_INTEGER;
+  const allocation = calculateCommissionAllocation(grossMinor);
+  const commissionMinor = Number(
+    (BigInt(grossMinor) * 100n + 5_000n) / 10_000n,
+  );
+  const weights = [50n, 40n, 10n];
+  const exact = weights.map((weight) => {
+    const numerator = BigInt(commissionMinor) * weight;
+    return { amount: Number(numerator / 100n), remainder: Number(numerator % 100n) };
+  });
+  let remaining = commissionMinor - exact.reduce((sum, share) => sum + share.amount, 0);
+  const priority = exact.map((share, index) => ({ ...share, index }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index);
+  for (let i = 0; remaining > 0; i += 1, remaining -= 1) {
+    exact[priority[i % priority.length].index].amount += 1;
+  }
+
+  expect([
+    allocation.projectShareMinor,
+    allocation.referralShareMinor,
+    allocation.associationPoolMinor,
+  ]).toEqual(exact.map((share) => share.amount));
+});
