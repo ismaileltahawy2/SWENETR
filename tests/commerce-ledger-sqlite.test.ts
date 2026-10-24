@@ -1017,8 +1017,10 @@ test("commission allocation financial facts and pool caps cannot be rewritten or
     expect(() => db.query("UPDATE commission_allocations SET association_pool_minor=100 WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET commission_minor=20 WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_allocations SET currency='USD' WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET referral_user_id='merchant-1' WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET rule_version='commission-split-v2' WHERE id='allocation-facts-immutable'").run()).toThrow();
     expect(() => db.query("DELETE FROM commission_allocations WHERE id='allocation-facts-immutable'").run()).toThrow();
-    expect(db.query("SELECT order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status FROM commission_allocations WHERE id='allocation-facts-immutable'").get())
+    expect(db.query("SELECT order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,rule_version,status FROM commission_allocations WHERE id='allocation-facts-immutable'").get())
       .toEqual({
         order_id: "order-1",
         idempotency_key: "commission:facts-immutable",
@@ -1028,6 +1030,8 @@ test("commission allocation financial facts and pool caps cannot be rewritten or
         project_share_minor: 5,
         referral_share_minor: 4,
         association_pool_minor: 1,
+        referral_user_id: null,
+        rule_version: "commission-split-v1-50-40-10",
         status: "pending",
       });
   } finally {
