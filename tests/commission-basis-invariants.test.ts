@@ -106,3 +106,38 @@ test("an allocated order cannot change its commission basis or payable total", (
     db.close();
   }
 });
+
+test("included-price order allocates commission from base amount, not payable total", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    // Merchant base is 1,000 minor units; the customer pays 1,010 with the 1% share included.
+    db.query(
+      "UPDATE orders SET unit_price_minor = 1010, total_minor = 1010, commission_basis_minor = 1000 WHERE id = 'commission-basis-order'",
+    ).run();
+
+    insertAllocation(db, "included-price-allocation", {
+      grossMinor: 1000,
+      commissionMinor: 10,
+      projectShareMinor: 5,
+      referralShareMinor: 4,
+      associationPoolMinor: 1,
+    });
+
+    expect(db.query(
+      "SELECT total_minor, commission_basis_minor FROM orders WHERE id = 'commission-basis-order'",
+    ).get()).toEqual({ total_minor: 1010, commission_basis_minor: 1000 });
+    expect(db.query(
+      "SELECT gross_minor, commission_minor FROM commission_allocations WHERE id = 'included-price-allocation'",
+    ).get()).toEqual({ gross_minor: 1000, commission_minor: 10 });
+
+    expect(() => insertAllocation(db, "included-price-wrong-basis", {
+      grossMinor: 1010,
+      commissionMinor: 10,
+      projectShareMinor: 5,
+      referralShareMinor: 4,
+      associationPoolMinor: 1,
+    })).toThrow();
+  } finally {
+    db.close();
+  }
+});
