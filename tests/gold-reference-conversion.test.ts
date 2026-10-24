@@ -68,6 +68,14 @@ describe("convertCurrencyViaGoldReference", () => {
       ...base,
       sourceEffectiveAt: "not-a-timestamp",
     })).toThrow(TypeError);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24T00:00:00",
+    })).toThrow(/explicit timezone/);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24",
+    })).toThrow(/explicit timezone/);
   });
 
   test("accepts the largest safe identity amount without loss", () => {
