@@ -1,0 +1,107 @@
+import { Database } from "bun:sqlite";
+import { describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function createMigratedDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+
+  db.query(`INSERT INTO exchange_rate_snapshots
+    (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "fx-usd-egp", "USD", "EGP", 5000000000, 100000000, "approved-test-source",
+      "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+    );
+  db.query(`INSERT INTO exchange_rate_snapshots
+    (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "fx-egp-egp", "EGP", "EGP", 100000000, 100000000, "approved-test-source",
+      "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+    );
+  return db;
+}
+
+function insertConversion(db: Database, overrides: Record<string, string | number> = {}) {
+  const row = {
+    id: "conversion-1",
+    rate_snapshot_id: "fx-usd-egp",
+    purpose: "reporting",
+    reference_type: "order",
+    reference_id: "order-1",
+    source_amount_minor: 1000,
+    source_currency: "USD",
+    target_amount_minor: 50000,
+    target_currency: "EGP",
+    source_minor_digits: 2,
+    target_minor_digits: 2,
+    rounding_rule: "half_up",
+    conversion_rule_version: "fx-v1",
+    ...overrides,
+  };
+  db.query(`INSERT INTO currency_conversions
+    (id, rate_snapshot_id, purpose, reference_type, reference_id, source_amount_minor,
+     source_currency, target_amount_minor, target_currency, source_minor_digits,
+     target_minor_digits, rounding_rule, conversion_rule_version)
+    VALUES ($id, $rate_snapshot_id, $purpose, $reference_type, $reference_id, $source_amount_minor,
+     $source_currency, $target_amount_minor, $target_currency, $source_minor_digits,
+     $target_minor_digits, $rounding_rule, $conversion_rule_version)`).run(row);
+}
+
+describe("currency conversion database idempotency", () => {
+  test("rejects an exact duplicate logical conversion identity", () => {
+    const db = createMigratedDatabase();
+    try {
+      insertConversion(db);
+      expect(() => insertConversion(db, { id: "conversion-retry" })).toThrow(/identity already exists/);
+      expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get()).toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
+  test("rejects a conflicting retry that changes the amount under the same identity", () => {
+    const db = createMigratedDatabase();
+    try {
+      insertConversion(db);
+      expect(() => insertConversion(db, {
+        id: "conversion-conflict",
+        source_amount_minor: 2000,
+        target_amount_minor: 100000,
+      })).toThrow(/identity already exists/);
+      expect(db.query("SELECT source_amount_minor, target_amount_minor FROM currency_conversions").get())
+        .toEqual({ source_amount_minor: 1000, target_amount_minor: 50000 });
+    } finally {
+      db.close();
+    }
+  });
+
+  test("rejects same-currency conversions unless the snapshot is an identity rate", () => {
+    const db = createMigratedDatabase();
+    try {
+      expect(() => insertConversion(db, {
+        rate_snapshot_id: "fx-usd-egp",
+        source_currency: "EGP",
+        target_currency: "EGP",
+        source_amount_minor: 1000,
+        target_amount_minor: 1000,
+      })).toThrow(/must match its exchange-rate snapshot/);
+
+      insertConversion(db, {
+        rate_snapshot_id: "fx-egp-egp",
+        source_currency: "EGP",
+        target_currency: "EGP",
+        source_amount_minor: 1000,
+        target_amount_minor: 1000,
+      });
+      expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get()).toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  });
+});
