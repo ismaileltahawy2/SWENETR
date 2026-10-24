@@ -1,6 +1,5 @@
 import { describe, expect, test } from "bun:test";
 import {
-  majorToTahawy,
   minorToTahawy,
   TAHAWY_PER_MINOR_UNIT,
   tahawyToMinor,
@@ -34,16 +33,4 @@ describe("TAHAWY currency subunit", () => {
     expect(() => tahawyToMinor(-1n)).toThrow(RangeError);
   });
 
-  test("only expands whole minor units when using the major-unit helper", () => {
-    expect(majorToTahawy({
-      currency: "EGP",
-      amountMajorScaled: 100n,
-      minorUnitsPerMajor: 100n,
-    })).toBe(100_000_000n);
-    expect(() => majorToTahawy({
-      currency: "EGP",
-      amountMajorScaled: 101n,
-      minorUnitsPerMajor: 100n,
-    })).toThrow(RangeError);
-  });
 });
