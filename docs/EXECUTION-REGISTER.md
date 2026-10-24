@@ -3,6 +3,10 @@
 **Status:** Living execution ledger; additive to the Master Project Plan.  
 **Owner constraints:** zero-cash unless separately approved; preserve every accepted requirement and its provenance; no public Higgsfield gallery publishing; do not delete project versions; do not merge to `main`, deploy, change production secrets/data/DNS/access controls, or move money without the required explicit authorization.
 
+## Current error triage
+
+Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup index. Keep this register cumulative; do not create duplicate per-error trackers or mark work complete without evidence.
+
 ## Operating rules
 1. This register orders execution; it does not cancel, replace, or downgrade approved ideas.
 2. Each task must carry a status: `NOT STARTED`, `IN PROGRESS`, `CODED`, `TESTED`, `BLOCKED`, or `PRODUCTION VERIFIED`. A green CI run is not production verification.
