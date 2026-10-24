@@ -213,7 +213,7 @@ describe("persistCurrencyConversion", () => {
       };
 
       await expect(persistCurrencyConversion(ignoredInsertDb, request))
-        .rejects.toThrow(/Currency conversion insert did not create exactly one row/);
+        .rejects.toThrow(/Currency conversion insert did not confirm exactly one successful row/);
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 0 });
     } finally {
