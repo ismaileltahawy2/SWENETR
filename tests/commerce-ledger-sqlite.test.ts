@@ -619,12 +619,23 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
 
     expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=2 WHERE id='reward-snapshot'").run())
       .toThrow(/association reward financial facts are immutable/);
+    expect(() => db.query("UPDATE association_pool_rewards SET id='reward-snapshot-rewritten' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association reward identity is immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='{}' WHERE id='reward-snapshot'").run())
       .toThrow(/association reward financial facts are immutable/);
     expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='reward-snapshot'").run())
       .toThrow(/association reward ledger entries cannot be deleted/);
-    expect(db.query("SELECT amount_minor,status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
-      .toEqual({ amount_minor: 1, status: "held" });
+    expect(db.query("SELECT id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
+      .toEqual({
+        id: "reward-snapshot",
+        allocation_id: "allocation-snapshot",
+        order_id: "order-1",
+        merchant_id: "merchant-snapshot",
+        matched_product_id: "product-snapshot",
+        amount_minor: 1,
+        currency: "EGP",
+        status: "held",
+      });
 
     const snapshot = db.query("SELECT eligibility_snapshot FROM association_pool_rewards WHERE id='reward-snapshot'").get() as { eligibility_snapshot: string } | null;
     expect(snapshot).not.toBeNull();
