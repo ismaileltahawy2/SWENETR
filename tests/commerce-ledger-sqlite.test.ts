@@ -1008,6 +1008,33 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
   }
 });
 
+test("commission allocation financial facts and pool caps cannot be rewritten or deleted", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-facts-immutable", "order-1", "commission:facts-immutable", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE commission_allocations SET association_pool_minor=100 WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET commission_minor=20 WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET currency='USD' WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_allocations WHERE id='allocation-facts-immutable'").run()).toThrow();
+    expect(db.query("SELECT order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status FROM commission_allocations WHERE id='allocation-facts-immutable'").get())
+      .toEqual({
+        order_id: "order-1",
+        idempotency_key: "commission:facts-immutable",
+        currency: "EGP",
+        gross_minor: 1000,
+        commission_minor: 10,
+        project_share_minor: 5,
+        referral_share_minor: 4,
+        association_pool_minor: 1,
+        status: "pending",
+      });
+  } finally {
+    db.close();
+  }
+});
+
 test("commission reserve financial facts cannot be rewritten or deleted", () => {
   const db = createMigratedDatabase();
   try {
