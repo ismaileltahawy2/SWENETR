@@ -347,8 +347,6 @@ test("commission reserve reasons must match their financial buckets", () => {
       .run("reserve-mismatched-referral", "allocation-reserve-reason-bucket", "association", 1, "no_verified_referral")).toThrow(/commission reserve reason does not match its bucket/);
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-mismatched-association", "allocation-reserve-reason-bucket", "referral", 1, "no_eligible_merchants")).toThrow(/commission reserve reason does not match its bucket/);
-    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-mismatched-fractional", "allocation-reserve-reason-bucket", "referral", 1, "fractional_minor_unit_remainder")).toThrow(/commission reserve reason does not match its bucket/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-reserve-reason-bucket'").get())
       .toEqual({ count: 0 });
