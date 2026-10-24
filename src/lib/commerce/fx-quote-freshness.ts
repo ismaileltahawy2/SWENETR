@@ -43,7 +43,8 @@ export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
   const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   if (day > daysByMonth[month - 1]) return false;
   if (hour > 23 || minute > 59 || second > 59) return false;
-  if (offsetHour > 23 || offsetMinute > 59) return false;
+  // ISO 8601 civil timezone offsets are bounded by ±14:00; +14:01 and larger are invalid.
+  if (offsetHour > 14 || offsetMinute > 59 || (offsetHour === 14 && offsetMinute !== 0)) return false;
   const quoteTime = Date.parse(asOf);
   if (!Number.isFinite(quoteTime)) return false;
 
