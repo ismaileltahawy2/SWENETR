@@ -45,12 +45,13 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
   assertMinorAmount(commissionMinor, "commissionMinor");
 
   const allocated = SHARES.map((share, order) => {
-    const numerator = commissionMinor * share.weight;
+    // Keep intermediate apportionment arithmetic exact even near MAX_SAFE_INTEGER.
+    const numerator = BigInt(commissionMinor) * BigInt(share.weight);
     return {
       ...share,
       order,
-      amount: Math.floor(numerator / 100),
-      remainder: numerator % 100,
+      amount: Number(numerator / 100n),
+      remainder: Number(numerator % 100n),
     };
   });
 
