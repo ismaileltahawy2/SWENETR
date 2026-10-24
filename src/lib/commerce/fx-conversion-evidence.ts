@@ -58,7 +58,9 @@ export function selectFxConversionMethodFromEvidence(
   const crossRateAvailable =
     Array.isArray(crossRateLegs) &&
     crossRateLegs.length > 0 &&
-    crossRateLegs.every((leg) => isFresh(leg)) &&
+    crossRateLegs.every((leg, index) =>
+      Object.prototype.hasOwnProperty.call(crossRateLegs, index) && isFresh(leg)
+    ) &&
     crossRateLegs.slice(1).every((leg) => sameEffectiveInstant(leg, crossRateLegs[0]));
 
   const availability: FxConversionAvailability = {
