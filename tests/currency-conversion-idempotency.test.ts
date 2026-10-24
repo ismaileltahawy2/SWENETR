@@ -19,6 +19,17 @@ const requested: CurrencyConversionPayload = {
 const existing: ExistingCurrencyConversion = { ...requested, id: "conversion-789" };
 
 describe("resolveCurrencyConversionRetry", () => {
+  test("rejects malformed logical identities before creating or reusing records", () => {
+    expect(() => resolveCurrencyConversionRetry({ ...requested, purpose: "unknown" as never }, null))
+      .toThrow(/Unsupported currency conversion purpose/);
+    expect(() => resolveCurrencyConversionRetry({ ...requested, referenceType: "  " }, null))
+      .toThrow(/referenceType must be a non-empty string/);
+    expect(() => resolveCurrencyConversionRetry({ ...requested, referenceId: "" }, null))
+      .toThrow(/referenceId must be a non-empty string/);
+    expect(() => resolveCurrencyConversionRetry({ ...requested, rateSnapshotId: " " }, null))
+      .toThrow(/rateSnapshotId must be a non-empty string/);
+  });
+
   test("allows creation when no prior record exists", () => {
     expect(resolveCurrencyConversionRetry(requested, null)).toEqual({
       outcome: "create",
