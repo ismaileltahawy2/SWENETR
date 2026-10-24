@@ -14,42 +14,49 @@ SWENETR's current commission rule is 1% of gross eligible sales value. Calculate
 
 A foreign-currency order is not invalid merely because it is not EGP. The integrity guard must reject a currency mismatch between the accepted order and its allocation, not reject every non-EGP currency.
 
-## 3. Conversion is a separate, auditable operation
+## 3. Conversion priority and immutable evidence
 
-When a commission, balance, report, comparison, or settlement must be represented in another currency, convert using a documented official/reference exchange-rate source applicable to the relevant currencies and timestamp. Persist an immutable conversion snapshot with at least:
+For reporting, comparison, or a separately authorized settlement representation, use this priority:
 
-- source currency and target currency;
-- original amount and converted amount, each in integer minor units;
-- quoted rate and its direction (target major units per one source major unit);
-- rate source/provider and source reference, where available;
-- rate timestamp/effective date and the time the system captured it;
-- conversion/rounding rule and version.
+1. A verified direct exchange-rate quote for the source/target pair, applicable to the required effective time.
+2. A verified cross-rate calculated from documented FX quotes, where the path and every quote are retained.
+3. **Fine-gold reference fallback** only when no usable verified direct or cross-rate is available and documented gold reference prices exist for both currencies at the same effective instant.
+4. If none of the above is available or verifiable, mark conversion unavailable and require review. Never invent a rate, assume 1:1, or silently use a stale quote.
 
-Never compare raw numeric amounts in different currencies as though they were the same unit. Convert both values to a common comparison currency using rate snapshots appropriate to the comparison and display the currency and timestamp.
+The gold fallback values both currencies against the same gram of fine gold, then derives the ratio. Each snapshot records currency, minor-unit precision, gold purity, price per gram, source/reference, effective timestamp, and capture timestamp. The conversion records the two exact snapshot IDs, original and converted amount, purpose, rounding rule, and rule version.
 
-If an official rate is unavailable, stale, ambiguous, or cannot be verified, fail closed for financial settlement and mark the conversion unavailable for review. Do not invent a rate or silently fall back to an arbitrary market quote. A later rate change must not mutate a previously recorded transaction or historical conversion snapshot; a new conversion is a new record.
+The gold reference is a **valuation bridge**, not an instruction to buy, sell, transfer, or settle in physical gold. Gold prices may include local premiums, taxes, restrictions, and market differences; therefore this fallback must be clearly labeled and must not be represented as an official fiat FX quote. For financial settlement, it may be used only if the applicable legal/compliance and settlement policy explicitly permits it; otherwise it is for comparison/reporting and the transaction must be held for review.
 
-## 4. Examples
+## 4. Conversion is separate from the transaction and commission
 
-- A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting or settlement requires EGP, convert that commission using a documented USD/EGP rate snapshot.
-- A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting or settlement requires SAR, convert it using a documented EGP/SAR (or auditable cross-rate) snapshot.
+When a commission, balance, report, comparison, or settlement must be represented in another currency, persist an immutable conversion snapshot. Never change the original order amount/currency or the original-currency commission. A later quote creates a new conversion record, never an edit to an old one.
 
-## 5. Required invariants
+Never compare raw numeric amounts in different currencies as though they were the same unit. Convert both values to a common comparison currency and display the currency, method (direct, cross-rate, or gold-reference), source snapshots, and effective timestamp.
+
+## 5. Examples
+
+- A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try an auditable cross-rate, then same-time documented fine-gold reference prices.
+- A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting requires SAR, use a verified EGP/SAR quote or auditable cross-rate first; use the gold reference only as the documented fallback described above.
+
+## 6. Required invariants
 
 1. Exactly one transaction currency is authoritative per deal.
 2. The accepted order and its commission allocation must have identical gross amount and currency.
-3. Commission arithmetic is performed in integer minor units; no binary floating-point money arithmetic.
-4. FX conversion is distinct from commission calculation and does not change the original transaction facts.
-5. Cross-currency comparisons and settlements must retain the rate source, rate timestamp, conversion direction, and rounding method.
-6. Missing or unverifiable FX data must never be treated as a zero rate or an implicit 1:1 rate.
-7. Reports must label each amount with its currency; consolidated totals must state the reporting currency and rate policy.
+3. Commission arithmetic and conversion arithmetic use integer minor units and deterministic integer/rational math; no binary floating-point money arithmetic.
+4. FX conversion never changes the original transaction facts or commission basis.
+5. Cross-currency conversions retain source, timestamp, direction, rounding method, and exact immutable snapshot IDs.
+6. Gold fallback requires two positive, documented fine-gold reference prices with matching effective timestamps and known minor-unit precision.
+7. Gold fallback must be labeled as such and must not silently be treated as a fiat FX quote or physical-gold settlement instruction.
+8. Missing or unverifiable reference data never becomes a zero rate or an implicit 1:1 rate.
+9. Reports label each amount with its currency; consolidated totals state the reporting currency and rate-selection policy.
 
-## 6. Implementation sequence
+## 7. Implementation sequence
 
 - Keep order/commission currency-consistency checks; they protect the integrity of a single deal.
 - Ensure accepted orders support validated ISO 4217 currency codes rather than a hard-coded EGP-only assumption.
-- Add an exchange-rate provider interface with source metadata and immutable rate snapshots.
-- Add deterministic integer/rational conversion helpers and tests for direction, rounding, overflow, missing rates, stale rates, and multi-step/cross-rate conversion.
-- Add settlement/reporting flows only after their rate-source, effective-time, and rounding rules are explicit and tested.
+- Maintain immutable direct/cross FX snapshots and source metadata.
+- Maintain immutable gold reference price snapshots and conversions as a last-resort valuation bridge.
+- Enforce conversion arithmetic in deterministic integer helpers and test direction, rounding, overflow, missing/stale rates, snapshot mismatch, and multi-step/cross-rate conversion.
+- Do not enable any settlement path until its legal, compliance, source freshness, and authorization requirements are explicit and tested.
 
 This policy does not authorize changing the approved 1% commission rate or the existing 50/40/10 commission split; it defines how transaction currencies and foreign-currency representations are handled.
