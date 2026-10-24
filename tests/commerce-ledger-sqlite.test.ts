@@ -635,7 +635,7 @@ test("a tiny Association pool with eligible merchants is reserved as a minor-uni
   }
 });
 
-test("reversed commission reserves are terminal and cannot be reopened", () => {
+test("commission reserves cannot be reversed before reviewed reconciliation controls exist", () => {
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -643,7 +643,21 @@ test("reversed commission reserves are terminal and cannot be reopened", () => {
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-reversed-terminal", "allocation-reserve-terminal", "referral", 4, "no_verified_referral");
 
+    expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+    expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
+      .toEqual({ status: "reserved", amount_minor: 4 });
+
+    // Seed a terminal state while bypassing only the transition gate, then verify
+    // the independent terminal-state trigger prevents reopening or rewriting it.
+    db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
     db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
+    db.query(`CREATE TRIGGER trg_commission_reserves_no_unreviewed_reversal
+      BEFORE UPDATE OF status ON commission_reserves
+      WHEN NEW.status = 'reversed' AND OLD.status <> 'reversed'
+      BEGIN
+        SELECT RAISE(ABORT, 'commission reserves cannot be reversed before reviewed reconciliation controls exist');
+      END`).run();
+
     expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-reversed-terminal'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-reversed-terminal'").run()).toThrow();
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
