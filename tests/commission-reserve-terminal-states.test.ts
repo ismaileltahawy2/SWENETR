@@ -97,6 +97,7 @@ test("commission reserve financial facts and audit records cannot be rewritten o
     expect(() => db.query("UPDATE commission_reserves SET amount_minor=3 WHERE id='reserve-immutable-test'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET reason='held_for_review' WHERE id='reserve-immutable-test'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET bucket_key='association' WHERE id='reserve-immutable-test'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET allocation_id='allocation-reserve-test' WHERE id='reserve-immutable-test'").run()).toThrow();
     expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-immutable-test'").run()).toThrow();
 
     expect(db.query("SELECT bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='reserve-immutable-test'").get())
