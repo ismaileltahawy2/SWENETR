@@ -156,8 +156,8 @@ test("included-price order SQL records payable totals and allocates commission f
     const result = completeSale();
     expect(result.orderPrice).toEqual({
       baseUnitMinor: 50_000,
-      includedShareUnitMinor: 500,
       payableUnitMinor: 50_500,
+      quantity: 3,
       commissionBasisMinor: 150_000,
       payableTotalMinor: 151_500,
     });
