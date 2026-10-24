@@ -24,6 +24,26 @@ describe("FX source allowlist", () => {
     expect(isApprovedFxSource("provider-a", new Set())).toBe(false);
   });
 
+  test("accepts a valid ReadonlySet implementation without requiring native Set identity", () => {
+    const registry: ReadonlySet<string> = {
+      size: 1,
+      has: (value) => value === "provider-a",
+      forEach: () => undefined,
+      entries: function* () { yield ["provider-a", "provider-a"] as [string, string]; },
+      keys: function* () { yield "provider-a"; },
+      values: function* () { yield "provider-a"; },
+      [Symbol.iterator]: function* () { yield "provider-a"; },
+    };
+    expect(isApprovedFxSource("provider-a", registry)).toBe(true);
+    expect(isApprovedFxSource("unlisted-provider", registry)).toBe(false);
+  });
+
+  test("rejects malformed runtime registry objects", () => {
+    expect(isApprovedFxSource("provider-a", null as unknown as ReadonlySet<string>)).toBe(false);
+    expect(isApprovedFxSource("provider-a", { size: 1 } as unknown as ReadonlySet<string>)).toBe(false);
+    expect(isApprovedFxSource("provider-a", { size: 0, has: () => true } as unknown as ReadonlySet<string>)).toBe(false);
+  });
+
   test("does not silently normalize source labels", () => {
     const registry = new Set(["provider-a"]);
     expect(isApprovedFxSource("PROVIDER-A", registry)).toBe(false);
