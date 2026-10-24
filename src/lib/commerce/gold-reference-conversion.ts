@@ -116,8 +116,8 @@ export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): num
     throw new RangeError("Gold fallback requires both prices to share the same effective timestamp");
   }
   if (
-    typeof sourceRateSource !== "string" || !sourceRateSource.trim() ||
-    typeof targetRateSource !== "string" || !targetRateSource.trim()
+    typeof sourceRateSource !== "string" || !sourceRateSource.trim() || sourceRateSource !== sourceRateSource.trim() ||
+    typeof targetRateSource !== "string" || !targetRateSource.trim() || targetRateSource !== targetRateSource.trim()
   ) {
     throw new TypeError("Both gold reference prices require documented sources");
   }
