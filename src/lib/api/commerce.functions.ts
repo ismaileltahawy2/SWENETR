@@ -286,10 +286,15 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   }
   const db = requireDb();
   // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
-  const order = await db.prepare("SELECT id,total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
-    .bind(data.orderId,user.id).first<{id:string;total_minor:number;currency:string;status:string}>();
-  if (!order || !Number.isSafeInteger(order.total_minor) || order.total_minor < 0) {
+  const order = await db.prepare("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
+    .bind(data.orderId,user.id).first<{id:string;total_minor:string;currency:string;status:string}>();
+  const maxSqliteInteger = (1n << 63n) - 1n;
+  if (!order || !/^(0|[1-9][0-9]*)$/.test(order.total_minor)) {
     return { ok: false as const, message: "الطلب غير موجود ضمن طلباتك المكتملة أو أن قيمته غير آمنة للتحويل." };
+  }
+  const sourceAmountMinor = BigInt(order.total_minor);
+  if (sourceAmountMinor > maxSqliteInteger) {
+    return { ok: false as const, message: "قيمة الطلب تتجاوز حد التخزين المدعوم؛ تم رفض التحويل." };
   }
   const snapshot = await db.prepare("SELECT id,source_currency,target_currency,CAST(rate_scaled AS TEXT) AS rate_scaled,CAST(rate_scale AS TEXT) AS rate_scale FROM exchange_rate_snapshots WHERE id=? LIMIT 1")
     .bind(data.rateSnapshotId).first<{id:string;source_currency:string;target_currency:string;rate_scaled:string;rate_scale:string}>();
@@ -299,7 +304,6 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   try {
     const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
     const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
-    const sourceAmountMinor = BigInt(order.total_minor);
     const rateScaled = BigInt(snapshot.rate_scaled);
     const rateScale = BigInt(snapshot.rate_scale);
     if (sourceAmountMinor < 0n || rateScaled <= 0n || rateScale !== 100_000_000n) {
