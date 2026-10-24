@@ -119,12 +119,14 @@ describe("currency conversion database idempotency", () => {
   });
 
   test("rejects surrounding whitespace in logical identity fields", () => {
-    for (const overrides of [
+    const invalidIdentities: Record<string, string | number>[] = [
       { reference_type: " order" },
       { reference_type: "order " },
       { reference_id: " order-1" },
       { reference_id: "order-1 " },
-    ]) {
+    ];
+
+    for (const overrides of invalidIdentities) {
       const db = createMigratedDatabase();
       try {
         expect(() => insertConversion(db, overrides)).toThrow();
