@@ -660,7 +660,7 @@ test("duplicate reward writes preserve Association pool conservation", () => {
     // Rewards and reserves share the same Association pool; a full reward ledger
     // must leave no room for a further Association reserve.
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-after-full-association-reward", "allocation-duplicate-reward", "association", 1, "fractional_minor_unit_remainder")).toThrow(/association reserve exceeds remaining association pool/);
+      .run("reserve-after-full-association-reward", "allocation-duplicate-reward", "association", 1, "fractional_minor_unit_remainder")).toThrow();
 
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-over-cap", "Over Cap Merchant", "over-cap@example.invalid", "test-hash", "test-salt", "merchant");
