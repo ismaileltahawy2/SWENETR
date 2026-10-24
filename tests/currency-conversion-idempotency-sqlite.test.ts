@@ -240,7 +240,7 @@ describe("currency conversion database idempotency", () => {
       const insertGoldConversion = (id: string, targetSnapshotId: string) => db.query(`INSERT INTO gold_reference_conversions
         (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
          source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
-        VALUES (?, ?, ?, 'reporting', 'order', ?, 1000, 'USD', 5000, 'EGP', 'half_up', 'fx-minor-units-v1')`)
+        VALUES (?, ?, ?, 'reporting', 'order', ?, 1000, 'USD', 5000, 'EGP', 'half_up', 'fx-gold-reference-v1')`)
         .run(id, "gold-usd-instant", targetSnapshotId, id);
 
       expect(() => insertGoldConversion("gold-conversion-valid", "gold-egp-same-instant")).not.toThrow();
