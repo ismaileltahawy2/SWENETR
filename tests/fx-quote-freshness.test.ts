@@ -4,6 +4,12 @@ import { isFxQuoteFresh } from "../src/lib/commerce/fx-quote-freshness";
 const nowMs = Date.parse("2026-10-24T03:00:00.000Z");
 
 describe("isFxQuoteFresh", () => {
+  test("fails closed for null, primitive, or array input at runtime", () => {
+    expect(isFxQuoteFresh(null as unknown as Parameters<typeof isFxQuoteFresh>[0])).toBe(false);
+    expect(isFxQuoteFresh("malformed" as unknown as Parameters<typeof isFxQuoteFresh>[0])).toBe(false);
+    expect(isFxQuoteFresh([] as unknown as Parameters<typeof isFxQuoteFresh>[0])).toBe(false);
+  });
+
   test("accepts a documented quote inside the configured age window", () => {
     expect(isFxQuoteFresh({
       asOf: "2026-10-24T02:59:00.000Z",
