@@ -230,6 +230,18 @@ describe("snapshot-bound conversion rounding and validation", () => {
     }, justAboveTie)).not.toThrow();
   });
 
+  test("accepts the maximum signed 64-bit snapshot rate when the computed amount remains valid", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...basePayload,
+      sourceAmountMinor: 0n,
+      targetAmountMinor: 0n,
+      roundingRule: "half_up",
+    }, {
+      ...tieSnapshot,
+      rateScaled: (1n << 63n) - 1n,
+    })).not.toThrow();
+  });
+
   test("rejects invalid rates, scales, and negative amounts", () => {
     expect(() => assertCurrencyConversionMatchesSnapshot(basePayload, {
       ...tieSnapshot, rateScaled: 0n,
