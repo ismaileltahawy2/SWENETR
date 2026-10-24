@@ -119,9 +119,11 @@ const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations
 if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')") ||
-    !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
-  failures.push("Commission allocation creation must require an accepted merchant-owned order and prevent duplicate ledger entries");
+if (
+    !allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?)") ||
+    !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+  ) {
+  failures.push("Commission allocation creation must require an accepted merchant-owned order with the matching immutable commission basis and prevent duplicate ledger entries");
 }
 
 const registerStart = commerceApi.indexOf("export const registerAccount");
