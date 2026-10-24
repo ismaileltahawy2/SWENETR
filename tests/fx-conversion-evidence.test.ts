@@ -98,6 +98,15 @@ describe("selectFxConversionMethodFromEvidence", () => {
     })).toBe("unavailable");
   });
 
+  test("fails closed for null or non-object evidence at runtime", () => {
+    expect(selectFxConversionMethodFromEvidence(
+      null as unknown as Parameters<typeof selectFxConversionMethodFromEvidence>[0],
+    )).toBe("unavailable");
+    expect(selectFxConversionMethodFromEvidence(
+      "malformed" as unknown as Parameters<typeof selectFxConversionMethodFromEvidence>[0],
+    )).toBe("unavailable");
+  });
+
   test("fails closed when no valid quote evidence exists", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
