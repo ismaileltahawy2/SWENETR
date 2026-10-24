@@ -23,6 +23,17 @@ describe("isFxQuoteFresh", () => {
     expect(isFxQuoteFresh({ ...base, asOf: new Date(nowMs - 120_001).toISOString() })).toBe(false);
   });
 
+  test("rejects source identifiers padded with whitespace", () => {
+    for (const source of [" verified-provider", "verified-provider ", "\tverified-provider"]) {
+      expect(isFxQuoteFresh({
+        asOf: "2026-10-24T02:59:00.000Z",
+        source,
+        nowMs,
+        maxAgeMs: 120_000,
+      })).toBe(false);
+    }
+  });
+
   test("rejects stale quotes and missing source metadata", () => {
     expect(isFxQuoteFresh({
       asOf: "2026-10-24T02:00:00.000Z",
