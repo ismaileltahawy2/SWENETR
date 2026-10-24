@@ -38,3 +38,40 @@ export function calculateIncludedPrice(baseMinor: number): IncludedPrice {
     payableMinor: Number(payable),
   };
 }
+
+
+export type IncludedOrderPrice = {
+  baseUnitMinor: number;
+  payableUnitMinor: number;
+  quantity: number;
+  commissionBasisMinor: number;
+  payableTotalMinor: number;
+};
+
+/** Calculate payable and commission snapshots together for a quantity-based order. */
+export function calculateIncludedOrderPrice(
+  baseUnitMinor: number,
+  quantity: number,
+): IncludedOrderPrice {
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    throw new RangeError("quantity must be a positive safe integer");
+  }
+
+  const unit = calculateIncludedPrice(baseUnitMinor);
+  const baseTotal = BigInt(unit.baseMinor) * BigInt(quantity);
+  const payableTotal = BigInt(unit.payableMinor) * BigInt(quantity);
+  if (
+    baseTotal > BigInt(Number.MAX_SAFE_INTEGER) ||
+    payableTotal > BigInt(Number.MAX_SAFE_INTEGER)
+  ) {
+    throw new RangeError("included order total exceeds the safe integer range");
+  }
+
+  return {
+    baseUnitMinor: unit.baseMinor,
+    payableUnitMinor: unit.payableMinor,
+    quantity,
+    commissionBasisMinor: Number(baseTotal),
+    payableTotalMinor: Number(payableTotal),
+  };
+}
