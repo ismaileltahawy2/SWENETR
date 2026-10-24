@@ -321,6 +321,26 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects non-canonical reference identity before writing a row", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        referenceType: " order",
+      })).rejects.toThrow(/referenceType must not contain surrounding whitespace/);
+
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        referenceId: "order-writer-1 ",
+      })).rejects.toThrow(/referenceId must not contain surrounding whitespace/);
+
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects a conflicting retry and preserves the original stored result", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
