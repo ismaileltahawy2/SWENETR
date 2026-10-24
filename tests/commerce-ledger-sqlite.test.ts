@@ -494,6 +494,28 @@ test("SQLite reserve guards reject premature release and preserve financial amou
   }
 });
 
+test("SQLite cancelled or reversed commission allocations cannot be reopened", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-terminal-cancelled", "order-1", "commission:terminal-cancelled", "EGP", 1000, 10, 5, 4, 1, "cancelled");
+    expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-terminal-cancelled'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET status='held' WHERE id='allocation-terminal-cancelled'").run()).toThrow();
+
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-terminal-reversed", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-terminal-reversed", "order-terminal-reversed", "commission:terminal-reversed", "EGP", 1000, 10, 5, 4, 1, "reversed");
+    expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-terminal-reversed'").run()).toThrow();
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-terminal-cancelled'").get())
+      .toEqual({status:"cancelled"});
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-terminal-reversed'").get())
+      .toEqual({status:"reversed"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite commission allocations enforce rounded 1% totals and exact share reconciliation", () => {
   const db = createMigratedDatabase();
   try {
