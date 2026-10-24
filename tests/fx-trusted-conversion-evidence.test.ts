@@ -51,6 +51,16 @@ describe("selectFxConversionMethodFromTrustedEvidence", () => {
     }, approved)).toBe("unavailable");
   });
 
+  test("rejects sparse cross-rate paths with missing legs", () => {
+    const sparse = [] as ReturnType<typeof quote>[];
+    sparse[0] = quote("cross-a");
+    sparse[2] = quote("cross-b");
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      crossRateLegs: sparse,
+    }, approved)).toBe("unavailable");
+  });
+
   test("accepts approved evidence through a ReadonlySet implementation", () => {
     const registry: ReadonlySet<string> = {
       size: 1,
