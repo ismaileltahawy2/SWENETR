@@ -472,6 +472,26 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects unsupported purposes before touching the database", async () => {
+    const untouchedDb: CurrencyConversionDatabase = {
+      prepare() {
+        throw new Error("Database must not be accessed for an unsupported purpose");
+      },
+    };
+
+    await expect(persistCurrencyConversion(untouchedDb, {
+      ...request,
+      purpose: "settlement",
+    } as never)).rejects.toThrow(
+      /Settlement conversions are not allowed through the reporting\/comparison writer/,
+    );
+
+    await expect(persistCurrencyConversion(untouchedDb, {
+      ...request,
+      purpose: "unknown-purpose",
+    } as never)).rejects.toThrow(/Unsupported currency conversion purpose/);
+  });
+
   test("does not allow settlement through the reporting/comparison writer", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
