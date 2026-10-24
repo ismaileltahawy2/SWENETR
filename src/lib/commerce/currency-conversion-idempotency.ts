@@ -32,6 +32,9 @@ function assertConversionIdentity(identity: CurrencyConversionIdentity): void {
     if (typeof value !== "string" || value.trim().length === 0) {
       throw new TypeError(`${label} must be a non-empty string`);
     }
+    if (value !== value.trim()) {
+      throw new TypeError(`${label} must not contain surrounding whitespace`);
+    }
   }
 }
 
