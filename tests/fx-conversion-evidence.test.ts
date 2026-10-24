@@ -84,6 +84,20 @@ describe("selectFxConversionMethodFromEvidence", () => {
     })).toBe("cross-rate");
   });
 
+  test("fails closed for malformed evidence objects and empty cross-rate paths", () => {
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      directQuote: { asOf: "not-a-date", source: "verified-source" },
+      sourceGoldReference: { asOf: "2026-10-24T02:59:00Z", source: " " },
+      targetGoldReference: fresh,
+      crossRateLegs: [],
+    })).toBe("unavailable");
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      crossRateLegs: [],
+    })).toBe("unavailable");
+  });
+
   test("fails closed when no valid quote evidence exists", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
