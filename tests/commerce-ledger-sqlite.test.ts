@@ -512,8 +512,8 @@ test("stock reservation and order insertion conserve the final unit across seque
       return true;
     });
 
-    expect(placeOrder("last-unit-order-1")).toBe(true);
-    expect(placeOrder("last-unit-order-2")).toBe(false);
+    expect(placeOrder("last-unit-order-1")()).toBe(true);
+    expect(placeOrder("last-unit-order-2")()).toBe(false);
     expect(db.query("SELECT stock FROM products WHERE id='last-unit-product'").get()).toEqual({ stock: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE product_id='last-unit-product'").get()).toEqual({ count: 1 });
   } finally {
