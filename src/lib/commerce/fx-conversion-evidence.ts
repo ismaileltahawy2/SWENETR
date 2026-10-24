@@ -34,6 +34,9 @@ function sameEffectiveInstant(left: FxQuoteEvidence, right: FxQuoteEvidence): bo
 export function selectFxConversionMethodFromEvidence(
   evidence: FxConversionEvidence,
 ): FxConversionMethod {
+  // TypeScript types do not protect runtime callers; malformed evidence must fail closed.
+  if (typeof evidence !== "object" || evidence === null) return "unavailable";
+
   const isFresh = (quote: FxQuoteEvidence | null | undefined): boolean =>
     quote != null && isFxQuoteFresh({
       ...quote,
