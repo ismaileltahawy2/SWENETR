@@ -975,16 +975,14 @@ test("SQLite released commission reserves cannot be reopened", () => {
     // only the production release gate; the terminal-state guard remains enabled.
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
       .run("reserve-released-terminal", "allocation-released-reserve-terminal", "referral", 4, "no_verified_referral", "reserved");
-    db.query("DROP TRIGGER trg_commission_reserves_no_release_update");
+    // Temporarily bypass the production release gate only to construct a historical
+    // released row. This isolated in-memory database is closed at the end of the test,
+    // so restoring that gate is unnecessary and avoids recreating production triggers.
+    db.query("DROP TRIGGER IF EXISTS trg_commission_reserves_no_release_update");
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserves_no_release_update'").get())
+      .toBeUndefined();
     db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'");
-    // Restore the production release gate before asserting the terminal-state rule.
-    db.query(`CREATE TRIGGER trg_commission_reserves_no_release_update
-      BEFORE UPDATE OF status ON commission_reserves
-      WHEN NEW.status = 'released'
-      BEGIN
-        SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
-      END`);
-    // Assert the actual migration-created guard exists; do not replace it in the test.
+    // The terminal guard itself must remain the migration-created trigger.
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserve_released_terminal'").get())
       .toEqual({name:"trg_commission_reserve_released_terminal"});
 
