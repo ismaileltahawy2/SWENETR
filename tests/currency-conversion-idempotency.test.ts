@@ -216,6 +216,12 @@ test("snapshot arithmetic rejects malformed runtime values and currency codes", 
   expect(() => assertCurrencyConversionMatchesSnapshot({
     ...payload, sourceCurrency: "usd",
   }, snapshot)).toThrow(/three uppercase letters/);
+  expect(() => assertCurrencyConversionMatchesSnapshot(payload, {
+    ...snapshot, sourceCurrency: "usd",
+  })).toThrow(/three uppercase letters/);
+  expect(() => assertCurrencyConversionMatchesSnapshot(payload, {
+    ...snapshot, targetCurrency: null as unknown as string,
+  })).toThrow(/three uppercase letters/);
   expect(() => assertCurrencyConversionMatchesSnapshot({
     ...payload, roundingRule: "unknown" as never,
   }, snapshot)).toThrow(/Unsupported FX rounding rule/);
