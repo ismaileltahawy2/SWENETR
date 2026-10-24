@@ -1,0 +1,66 @@
+import { describe, expect, test } from "bun:test";
+import { selectFxConversionMethodFromEvidence } from "../src/lib/commerce/fx-conversion-evidence";
+
+const nowMs = Date.parse("2026-10-24T03:00:00.000Z");
+const fresh = { asOf: "2026-10-24T02:59:00.000Z", source: "verified-source" };
+const stale = { asOf: "2026-10-24T01:00:00.000Z", source: "verified-source" };
+
+const config = {
+  nowMs,
+  maxAgeMs: 120_000,
+};
+
+describe("selectFxConversionMethodFromEvidence", () => {
+  test("chooses direct quote only when its source and timestamp are valid", () => {
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      directQuote: fresh,
+      sourceGoldReference: fresh,
+      targetGoldReference: fresh,
+      crossRateLegs: [fresh, fresh],
+    })).toBe("direct");
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      directQuote: stale,
+      sourceGoldReference: fresh,
+      targetGoldReference: fresh,
+      crossRateLegs: [fresh, fresh],
+    })).toBe("gold-reference");
+  });
+
+  test("requires both fresh gold references at the same effective timestamp", () => {
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      sourceGoldReference: fresh,
+      targetGoldReference: { ...fresh, asOf: "2026-10-24T02:58:00.000Z" },
+      crossRateLegs: [fresh],
+    })).toBe("cross-rate");
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      sourceGoldReference: fresh,
+      targetGoldReference: stale,
+      crossRateLegs: [],
+    })).toBe("unavailable");
+  });
+
+  test("requires every cross-rate leg to be fresh and sourced", () => {
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      crossRateLegs: [fresh, stale],
+    })).toBe("unavailable");
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      crossRateLegs: [fresh, { ...fresh, source: " " }],
+    })).toBe("unavailable");
+  });
+
+  test("fails closed when no valid quote evidence exists", () => {
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      directQuote: null,
+      sourceGoldReference: null,
+      targetGoldReference: null,
+      crossRateLegs: null,
+    })).toBe("unavailable");
+  });
+});
