@@ -78,3 +78,14 @@ The new baseline commit `1146d62e9aa3e85863b24aff6d17f513a92920d3` received a Ci
 ## Current validation state
 
 This baseline was created and expanded using GitHub tree, branch, file, pull-request, and commit-status metadata. The baseline file was verified on its working branch. No application tests, typecheck, build, database migration, or end-to-end test was executed by this inventory. CircleCI reports an error for the baseline commit, but the failing job step remains unknown. These checks are unverified until an actual CircleCI result is inspected.
+
+
+### CLEAN-010 — CircleCI failure is a missing-configuration error, not an application test result
+
+The latest status for cleanup branch head `bebba6d9e536a4c44f4a3caa7921a9e1846d00a0` is CircleCI pipeline #450, state `error`, with the explicit message: **“No configuration was found in your project.”** This explains why the cleanup branch did not reach typecheck/tests/build; it is not evidence that application tests failed.
+
+The branch lacked `.circleci/config.yml`, while the existing commerce work branch contains the canonical candidate at that path. To restore the intended free validation path without changing application code, the same configuration was added to this cleanup branch in commit `ba01f2358c9078ada98ea9fbce998743f085ced8`. The configuration runs UI/adaptation checks, typecheck, tests, local-only D1 migration smoke tests, and a production bundle build; Cloudflare bundle building is conditional on selected branches. The next CircleCI result must be inspected to learn whether any subsequent step fails. No application validation is claimed until that run reports results.
+
+### CLEAN-011 — Root-level CircleCI config drift exists on an older branch
+
+Read-only comparison of `fix/commission-order-ledger-consistency` found both `.circleci/config.yml` and `circleci/config.yml`. Their content differs: the canonical dot-directory config includes UI/adaptation checks and local D1 smoke tests, and conditionally builds the Cloudflare Worker on the Cloudflare/ledger branches; the root-level config lacks those checks and only conditionally builds on the fulfillment branch. Keep `.circleci/config.yml` as the candidate canonical path; do not restore the root-level duplicate. Confirm the latest run actually loads the dot-directory config before further CI conclusions.
