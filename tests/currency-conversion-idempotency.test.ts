@@ -82,6 +82,17 @@ describe("resolveCurrencyConversionRetry", () => {
       existing,
     )).toThrow(/Conflicting currency conversion retry/);
   });
+
+  test("rejects retries that change either currency or source precision", () => {
+    for (const changed of [
+      { ...requested, sourceCurrency: "EUR" },
+      { ...requested, targetCurrency: "USD" },
+      { ...requested, sourceMinorDigits: 3 },
+    ]) {
+      expect(() => resolveCurrencyConversionRetry(changed, existing))
+        .toThrow(/Conflicting currency conversion retry/);
+    }
+  });
 });
 
 
