@@ -114,6 +114,42 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("confirms the persisted row when the adapter omits affected-row metadata", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const metadataFreeDb: CurrencyConversionDatabase = {
+        prepare(query: string) {
+          const statement = db.prepare(query);
+          return {
+            bind(...values: Array<string | number | null>) {
+              const bound = statement.bind(...values);
+              return {
+                bind: (...next: Array<string | number | null>) => bound.bind(...next),
+                async first<T>() { return bound.first<T>(); },
+                async run() {
+                  const result = await bound.run();
+                  return query.includes("INSERT INTO currency_conversions")
+                    ? { success: true }
+                    : result;
+                },
+              };
+            },
+            async first<T>() { return statement.first<T>(); },
+            async run() { return statement.run(); },
+          };
+        },
+      };
+
+      const result = await persistCurrencyConversion(metadataFreeDb, request);
+      expect(result.outcome).toBe("created");
+      expect(result.record.id).toBeTruthy();
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("does not report success when the database confirms zero inserted rows", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
