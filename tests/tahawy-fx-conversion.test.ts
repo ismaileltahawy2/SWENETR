@@ -1,0 +1,80 @@
+import { describe, expect, test } from "bun:test";
+import { FX_RATE_SCALE } from "../src/lib/commerce/currency-conversion";
+import { convertTahawy } from "../src/lib/commerce/tahawy-fx-conversion";
+
+describe("convertTahawy", () => {
+  test("converts TAHAWY across currencies using the major-unit quote convention", () => {
+    expect(convertTahawy({
+      amountTahawy: 100n * 100_000_000n,
+      sourceCurrency: "USD",
+      targetCurrency: "EGP",
+      rateScaled: 5_000_000_000n,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(5_000n * 100_000_000n);
+  });
+
+  test("keeps very large internal amounts exact with BigInt", () => {
+    const amount = 9_007_199_254_740_991n * 100_000_000n + 123n;
+    expect(convertTahawy({
+      amountTahawy: amount,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: FX_RATE_SCALE,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(amount);
+  });
+
+  test("rounds internal TAHAWY conversion using the requested rule", () => {
+    const tie = {
+      amountTahawy: 1n,
+      sourceCurrency: "USD",
+      targetCurrency: "EUR",
+      rateScaled: 50_000_000n,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 0,
+    } as const;
+    expect(convertTahawy({ ...tie, roundingRule: "half_up" })).toBe(1n);
+    expect(convertTahawy({ ...tie, roundingRule: "half_even" })).toBe(0n);
+    expect(convertTahawy({ ...tie, roundingRule: "down" })).toBe(0n);
+  });
+
+  test("accounts for different source and target minor-unit precision", () => {
+    expect(convertTahawy({
+      amountTahawy: 3n * 100_000_000n,
+      sourceCurrency: "JPY",
+      targetCurrency: "KWD",
+      rateScaled: 125_000_000n,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 3,
+    })).toBe(3_750n * 100_000_000n);
+  });
+
+  test("requires identity quote and precision for same-currency conversion", () => {
+    expect(() => convertTahawy({
+      amountTahawy: 100n,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: 99_000_000n,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toThrow(RangeError);
+  });
+
+  test("rejects invalid inputs and rounding modes", () => {
+    const base = {
+      amountTahawy: 1n,
+      sourceCurrency: "USD",
+      targetCurrency: "EUR",
+      rateScaled: 100_000_000n,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    } as const;
+    expect(() => convertTahawy({ ...base, amountTahawy: -1n })).toThrow(RangeError);
+    expect(() => convertTahawy({ ...base, sourceCurrency: "usd" })).toThrow(TypeError);
+    expect(() => convertTahawy({ ...base, rateScaled: 0n })).toThrow(RangeError);
+    expect(() => convertTahawy({ ...base, sourceMinorDigits: 5 })).toThrow(RangeError);
+    expect(() => convertTahawy({ ...base, roundingRule: "bankers" as never })).toThrow(TypeError);
+  });
+});
