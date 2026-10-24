@@ -97,8 +97,12 @@ export function assertCurrencyConversionMatchesSnapshot(
   if (
     typeof payload.sourceCurrency !== "string" ||
     typeof payload.targetCurrency !== "string" ||
+    typeof snapshot.sourceCurrency !== "string" ||
+    typeof snapshot.targetCurrency !== "string" ||
     !/^[A-Z]{3}$/.test(payload.sourceCurrency) ||
-    !/^[A-Z]{3}$/.test(payload.targetCurrency)
+    !/^[A-Z]{3}$/.test(payload.targetCurrency) ||
+    !/^[A-Z]{3}$/.test(snapshot.sourceCurrency) ||
+    !/^[A-Z]{3}$/.test(snapshot.targetCurrency)
   ) {
     throw new TypeError("Currency codes must be three uppercase letters");
   }
