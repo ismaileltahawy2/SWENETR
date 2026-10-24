@@ -20,6 +20,21 @@ export type ExistingCurrencyConversion = CurrencyConversionPayload & {
   id: string;
 };
 
+function assertConversionIdentity(identity: CurrencyConversionIdentity): void {
+  if (!["reporting", "comparison", "settlement"].includes(identity.purpose)) {
+    throw new TypeError("Unsupported currency conversion purpose");
+  }
+  for (const [label, value] of [
+    ["referenceType", identity.referenceType],
+    ["referenceId", identity.referenceId],
+    ["rateSnapshotId", identity.rateSnapshotId],
+  ] as const) {
+    if (typeof value !== "string" || value.trim().length === 0) {
+      throw new TypeError(`${label} must be a non-empty string`);
+    }
+  }
+}
+
 /**
  * Determines whether an existing immutable conversion can satisfy a retry.
  * A matching logical identity is not enough: every value that affects the
@@ -30,6 +45,7 @@ export function resolveCurrencyConversionRetry(
   requested: CurrencyConversionPayload,
   existing: ExistingCurrencyConversion | null | undefined,
 ): { outcome: "create"; record: null } | { outcome: "reuse"; record: ExistingCurrencyConversion } {
+  assertConversionIdentity(requested);
   if (existing == null) return { outcome: "create", record: null };
 
   const sameIdentity =
