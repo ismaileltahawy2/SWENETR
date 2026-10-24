@@ -128,8 +128,13 @@ export function assertCurrencyConversionMatchesSnapshot(
   ) {
     throw new Error("Currency conversion currencies do not match the rate snapshot");
   }
-  if (snapshot.rateScale !== 100_000_000n || snapshot.rateScaled <= 0n) {
-    throw new Error("Rate snapshot has an invalid scale or rate");
+  const maxSqliteInteger = (1n << 63n) - 1n;
+  if (
+    snapshot.rateScale !== 100_000_000n ||
+    snapshot.rateScaled <= 0n ||
+    snapshot.rateScaled > maxSqliteInteger
+  ) {
+    throw new Error("Rate snapshot has an invalid scale, non-positive rate, or out-of-range rate");
   }
   if (!["half_up", "half_even", "down"].includes(payload.roundingRule)) {
     throw new TypeError("Unsupported FX rounding rule");
