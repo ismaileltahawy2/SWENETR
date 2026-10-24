@@ -111,7 +111,7 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
       .run("reserve-referral-valid-2", "allocation-reserve-test", "referral", 1, "held_for_review");
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
-      .run("reserve-referral-overflow", "allocation-reserve-test", "referral", 1, "held_for_review")).toThrow();
+      .run("reserve-referral-overflow", "allocation-reserve-test", "referral", 1, "fractional_minor_unit_remainder")).toThrow();
 
     // Association share is only 1 minor unit; a reserve cannot claim more.
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
