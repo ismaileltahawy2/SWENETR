@@ -123,7 +123,7 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
 
     expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='referral'").get())
       .toEqual({ amount: 4 });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-referral-overflow','reserve-association-overflow')").get())
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-referral-overflow','reserve-association-overflow','reserve-rounding-unallocated')").get())
       .toEqual({ count: 0 });
   } finally {
     db.close();
