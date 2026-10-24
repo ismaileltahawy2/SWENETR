@@ -273,6 +273,68 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
 });
 
 
+/** Persist an authenticated merchant's fulfilled-order conversion for reporting only. */
+export const createOrderReportingConversion = createServerFn({ method: "POST" }).validator(z.object({
+  orderId: z.string().trim().min(1).max(120),
+  rateSnapshotId: z.string().trim().min(1).max(120),
+})).handler(async ({ data }) => {
+  const user = await currentUser();
+  if (!user || user.role !== "merchant") {
+    return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر مخوّل." };
+  }
+  const db = requireDb();
+  // Derive amount and source currency from the owned, fulfilled order. Never trust client-supplied money.
+  const order = await db.prepare("SELECT id,total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1")
+    .bind(data.orderId,user.id).first<{id:string;total_minor:number;currency:string;status:string}>();
+  if (!order || !Number.isSafeInteger(order.total_minor) || order.total_minor < 0) {
+    return { ok: false as const, message: "الطلب غير موجود ضمن طلباتك المكتملة أو أن قيمته غير آمنة للتحويل." };
+  }
+  const snapshot = await db.prepare("SELECT id,source_currency,target_currency,CAST(rate_scaled AS TEXT) AS rate_scaled,CAST(rate_scale AS TEXT) AS rate_scale FROM exchange_rate_snapshots WHERE id=? LIMIT 1")
+    .bind(data.rateSnapshotId).first<{id:string;source_currency:string;target_currency:string;rate_scaled:string;rate_scale:string}>();
+  if (!snapshot || snapshot.source_currency !== order.currency) {
+    return { ok: false as const, message: "لقطة سعر الصرف غير موجودة أو لا تطابق عملة الطلب الأصلية." };
+  }
+  try {
+    const { getCurrencyMinorDigits } = await import("../commerce/currency-minor-units");
+    const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
+    const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
+    const sourceAmountMinor = BigInt(order.total_minor);
+    const rateScaled = BigInt(snapshot.rate_scaled);
+    const rateScale = BigInt(snapshot.rate_scale);
+    if (sourceAmountMinor < 0n || rateScaled <= 0n || rateScale !== 100_000_000n) {
+      return { ok: false as const, message: "بيانات لقطة سعر الصرف غير صالحة؛ تم رفض التحويل." };
+    }
+    const pow10 = (n: number) => 10n ** BigInt(n);
+    const numerator = sourceAmountMinor * rateScaled * pow10(targetMinorDigits);
+    const denominator = rateScale * pow10(sourceMinorDigits);
+    let targetAmountMinor = numerator / denominator;
+    if ((numerator % denominator) * 2n >= denominator) targetAmountMinor += 1n;
+    const maxSqliteInteger = (1n << 63n) - 1n;
+    if (targetAmountMinor > maxSqliteInteger) {
+      return { ok: false as const, message: "قيمة التحويل تتجاوز الحد المدعوم للتخزين؛ تم رفض العملية." };
+    }
+    const { persistCurrencyConversion, type: _writerType } = await import("../commerce/currency-conversion-writer");
+    const saved = await persistCurrencyConversion(db as never, {
+      purpose: "reporting",
+      referenceType: "order",
+      referenceId: order.id,
+      rateSnapshotId: snapshot.id,
+      sourceAmountMinor,
+      sourceCurrency: order.currency,
+      targetAmountMinor,
+      targetCurrency: snapshot.target_currency,
+      sourceMinorDigits,
+      targetMinorDigits,
+      roundingRule: "half_up",
+      conversionRuleVersion: "fx-minor-units-v1",
+    });
+    return { ok: true as const, outcome: saved.outcome, conversionId: saved.record.id, targetAmountMinor: saved.record.targetAmountMinor.toString(), targetCurrency: saved.record.targetCurrency };
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من لقطة الصرف أو حفظ التحويل بأمان. لم يتم تنفيذ أي تسوية مالية." };
+  }
+});
+
+
 /** Owner-only canonical product review. Fails closed until SWENETR_ADMIN_USER_ID is configured as a protected server binding. */
 export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" }).validator(z.object({
   identityId: z.string().min(1).max(120),
