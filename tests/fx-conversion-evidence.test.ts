@@ -43,7 +43,7 @@ describe("selectFxConversionMethodFromEvidence", () => {
     })).toBe("unavailable");
   });
 
-  test("requires every cross-rate leg to be fresh and sourced", () => {
+  test("requires every cross-rate leg to be fresh, sourced, and time-aligned", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
       crossRateLegs: [fresh, stale],
@@ -51,6 +51,10 @@ describe("selectFxConversionMethodFromEvidence", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
       crossRateLegs: [fresh, { ...fresh, source: " " }],
+    })).toBe("unavailable");
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      crossRateLegs: [fresh, { ...fresh, asOf: "2026-10-24T02:58:00.000Z" }],
     })).toBe("unavailable");
   });
 
