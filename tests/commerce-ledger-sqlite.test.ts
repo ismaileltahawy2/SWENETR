@@ -76,7 +76,7 @@ test("SQLite order acceptance is idempotent and only transitions pending orders"
         .run("order-accept-test", "merchant-1");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'accepted','accepted test',? WHERE changes()=1")
         .run(eventId, "order-accept-test", "merchant-1");
-    });
+    })();
 
     accept("accept-first");
     accept("accept-second");
