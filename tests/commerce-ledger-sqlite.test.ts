@@ -621,11 +621,11 @@ test("SQLite association rewards cannot be duplicated for the same order and mer
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("allocation-reward-unique", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "pending");
 
-    const insertReward = () => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("reward-" + Math.random().toString(36).slice(2), "allocation-reward-unique", "order-1", "merchant-1", "product-1", 1, "EGP", "pending", "test-only eligibility snapshot");
+    const insertReward = (rewardId: string) => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run(rewardId, "allocation-reward-unique", "order-1", "merchant-1", "product-1", 1, "EGP", "pending", "test-only eligibility snapshot");
 
-    insertReward();
-    expect(() => insertReward()).toThrow();
+    insertReward("reward-first");
+    expect(() => insertReward("reward-second")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='order-1' AND merchant_id='merchant-1'").get()).toEqual({count:1});
     expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=2 WHERE order_id='order-1' AND merchant_id='merchant-1'").run()).toThrow();
     expect(db.query("SELECT amount_minor,status FROM association_pool_rewards WHERE order_id='order-1' AND merchant_id='merchant-1'").get()).toEqual({amount_minor:1,status:"pending"});
