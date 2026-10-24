@@ -87,6 +87,33 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("concurrent conflicting payloads cannot overwrite the first immutable result", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const outcomes = await Promise.allSettled([
+        persistCurrencyConversion(db, request),
+        persistCurrencyConversion(db, {
+          ...request,
+          sourceAmountMinor: 1001n,
+          targetAmountMinor: 50050n,
+        }),
+      ]);
+
+      expect(outcomes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+      expect(outcomes.filter((result) => result.status === "rejected")).toHaveLength(1);
+      const stored = sqlite.query(
+        "SELECT CAST(source_amount_minor AS TEXT) AS source_amount_minor, CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions",
+      ).all();
+      expect(stored).toHaveLength(1);
+      expect(
+        stored[0].source_amount_minor === "1000" && stored[0].target_amount_minor === "50000" ||
+        stored[0].source_amount_minor === "1001" && stored[0].target_amount_minor === "50050",
+      ).toBe(true);
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("fails closed when an insert error cannot be reconciled by reading storage", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
