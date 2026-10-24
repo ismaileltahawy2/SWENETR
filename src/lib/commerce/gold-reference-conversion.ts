@@ -46,8 +46,11 @@ function assertEffectiveTimestamp(value: string, label: string): void {
   const hour = Number(hourText);
   const minute = Number(minuteText);
   const second = Number(secondText);
-  const zoneHour = Number(zoneHourText);
-  const zoneMinute = Number(zoneMinuteText);
+  // Validate the numeric offset independently as well as through the parsed groups.
+  // This prevents permissive Date.parse implementations from accepting invalid offsets.
+  const numericOffset = typeof value === "string" ? value.match(/([+-])(\\d{2}):(\\d{2})$/) : null;
+  const zoneHour = numericOffset ? Number(numericOffset[2]) : Number(zoneHourText);
+  const zoneMinute = numericOffset ? Number(numericOffset[3]) : Number(zoneMinuteText);
   const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   if (
