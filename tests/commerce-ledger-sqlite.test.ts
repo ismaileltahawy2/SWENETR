@@ -708,6 +708,30 @@ test("failed order insertion rolls back the stock reservation", () => {
 });
 
 
+test("fulfillment allocation rejects a stale canonical-product snapshot", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,'unverified')")
+      .run("canonical-changed-after-read", "Example", "Changed Model", "new", "example:changed-model");
+
+    // Fulfillment read the accepted order while its canonical identity was NULL.
+    const snapshot = { canonicalProductId: null as string | null, referralCode: null as string | null };
+    db.query("UPDATE orders SET canonical_product_id='canonical-changed-after-read' WHERE id='order-1'").run();
+
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
+    expect(insertAllocation.run("stale-attribution-allocation", "order-1", "commission:stale-attribution", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", 1000, snapshot.canonicalProductId, snapshot.referralCode, "order-1").changes)
+      .toBe(0);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT canonical_product_id FROM orders WHERE id='order-1'").get())
+      .toEqual({ canonical_product_id: "canonical-changed-after-read" });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("fulfillment audit-event failure rolls back the order, allocation, and reserves", () => {
   const db = createMigratedDatabase();
   try {
