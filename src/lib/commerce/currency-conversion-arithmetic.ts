@@ -20,7 +20,7 @@ export function calculateTargetMinorUnits(input: {
       throw new RangeError(label + " must be an integer between 0 and 4");
     }
   }
-  if (rateScaled <= 0n || rateScale !== 100_000_000n) {
+  if (rateScaled <= 0n || rateScaled > MAX_SQLITE_INTEGER || rateScale !== 100_000_000n) {
     throw new RangeError("Rate snapshot has an invalid rate or scale");
   }
   const pow10 = (n: number) => 10n ** BigInt(n);
