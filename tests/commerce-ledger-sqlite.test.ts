@@ -723,6 +723,21 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     expect(() => db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run()).toThrow();
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
       .toEqual({ status: "reversed" });
+
+    // Also seed the other terminal outcome in isolation and verify it cannot reopen
+    // or switch to the opposite terminal outcome.
+    db.query("DROP TRIGGER trg_association_rewards_terminal_status_immutable").run();
+    db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run();
+    db.query(`CREATE TRIGGER trg_association_rewards_terminal_status_immutable
+      BEFORE UPDATE OF status ON association_pool_rewards
+      WHEN OLD.status IN ('cancelled', 'reversed') AND NEW.status IS NOT OLD.status
+      BEGIN
+        SELECT RAISE(ABORT, 'Association reward terminal status is immutable');
+      END;`).run();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run()).toThrow();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run()).toThrow();
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
+      .toEqual({ status: "cancelled" });
   } finally {
     db.close();
   }
