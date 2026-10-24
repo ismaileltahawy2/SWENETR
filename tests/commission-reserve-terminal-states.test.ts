@@ -158,7 +158,7 @@ test("exchange-rate snapshots and conversion records are immutable and currency-
       .run("fx-usd-egp-1", "USD", "EGP", 5000000000, "official-reference", "test-reference", "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
 
     db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("fx-conversion-valid", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5000, "EGP", 2, 2, "half_up", "fx-v1");
+      .run("fx-conversion-valid", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5000, "EGP", 2, 2, "half_up", "fx-minor-units-v1");
 
     expect(() => db.query("UPDATE exchange_rate_snapshots SET rate_scaled=6000000000 WHERE id='fx-usd-egp-1'").run()).toThrow();
     expect(() => db.query("DELETE FROM exchange_rate_snapshots WHERE id='fx-usd-egp-1'").run()).toThrow();
@@ -166,7 +166,7 @@ test("exchange-rate snapshots and conversion records are immutable and currency-
     expect(() => db.query("DELETE FROM currency_conversions WHERE id='fx-conversion-valid'").run()).toThrow();
 
     expect(() => db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("fx-conversion-wrong-pair", "fx-usd-egp-1", "reporting", "commission", "commission-test-2", 100, "USD", 5000, "SAR", 2, 2, "half_up", "fx-v1")).toThrow();
+      .run("fx-conversion-wrong-pair", "fx-usd-egp-1", "reporting", "commission", "commission-test-2", 100, "USD", 5000, "SAR", 2, 2, "half_up", "fx-minor-units-v1")).toThrow();
 
     expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE id='fx-conversion-wrong-pair'").get())
       .toEqual({ count: 0 });
