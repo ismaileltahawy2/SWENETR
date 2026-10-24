@@ -1,0 +1,25 @@
+export type FxConversionMethod = "direct" | "gold-reference" | "cross-rate" | "unavailable";
+
+export type FxConversionAvailability = {
+  /** A verified direct quote that is valid for the requested effective time. */
+  directQuoteAvailable: boolean;
+  /** Both currencies have verified gold reference prices at the same effective instant. */
+  goldReferenceAvailable: boolean;
+  /** A verified cross-rate path exists and every quote in it is valid for the requested time. */
+  crossRateAvailable: boolean;
+};
+
+/**
+ * Applies SWENETR's approved valuation priority:
+ * direct quote, then fine-gold reference, then cross-rate.
+ * Availability flags must only be true after source, freshness, and timestamp checks.
+ * This selects a method; it does not fetch quotes or authorize settlement.
+ */
+export function selectFxConversionMethod(
+  availability: FxConversionAvailability,
+): FxConversionMethod {
+  if (availability.directQuoteAvailable) return "direct";
+  if (availability.goldReferenceAvailable) return "gold-reference";
+  if (availability.crossRateAvailable) return "cross-rate";
+  return "unavailable";
+}
