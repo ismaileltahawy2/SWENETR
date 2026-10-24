@@ -1011,6 +1011,8 @@ test("commission reserve financial facts cannot be rewritten or deleted", () => 
       .run("reserve-immutable", "allocation-reserve-immutable", "referral", 4, "no_verified_referral");
 
     expect(() => db.query("UPDATE commission_reserves SET amount_minor=3 WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET allocation_id='missing-allocation' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET bucket_key='association' WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET reason='held_for_review' WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-immutable'").run()).toThrow();
     expect(db.query("SELECT allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='reserve-immutable'").get())
