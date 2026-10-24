@@ -324,6 +324,8 @@ test("SQLite association rewards plus reserve conserve the entire association po
       .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
       .run("product-2", "merchant-2", "Matched Product", 1200, 3);
+    // Keep the sale fixture aligned with the larger gross used to test pool conservation.
+    db.query("UPDATE orders SET unit_price_minor=100000,total_minor=100000 WHERE id='order-1'").run();
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-pool", "order-1", "commission:order-1", "EGP", 100_000, 1000, 500, 400, 100);
 
