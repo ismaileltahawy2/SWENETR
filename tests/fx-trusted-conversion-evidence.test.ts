@@ -40,6 +40,22 @@ describe("selectFxConversionMethodFromTrustedEvidence", () => {
     }, approved)).toBe("unavailable");
   });
 
+  test("accepts approved evidence through a ReadonlySet implementation", () => {
+    const registry: ReadonlySet<string> = {
+      size: 1,
+      has: (value) => value === "provider-a",
+      forEach: () => undefined,
+      entries: function* () { yield ["provider-a", "provider-a"] as [string, string]; },
+      keys: function* () { yield "provider-a"; },
+      values: function* () { yield "provider-a"; },
+      [Symbol.iterator]: function* () { yield "provider-a"; },
+    };
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      directQuote: quote("provider-a"),
+    }, registry)).toBe("direct");
+  });
+
   test("rejects all routes if the trusted allowlist is empty", () => {
     expect(selectFxConversionMethodFromTrustedEvidence({
       ...config,
