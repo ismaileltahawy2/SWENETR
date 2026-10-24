@@ -1,0 +1,36 @@
+import { describe, expect, test } from "bun:test";
+import { selectFxConversionMethod } from "../src/lib/commerce/fx-conversion-priority";
+
+describe("selectFxConversionMethod", () => {
+  test("prefers a valid direct quote over all fallbacks", () => {
+    expect(selectFxConversionMethod({
+      directQuoteAvailable: true,
+      goldReferenceAvailable: true,
+      crossRateAvailable: true,
+    })).toBe("direct");
+  });
+
+  test("prefers gold reference over cross-rate when direct quote is unavailable", () => {
+    expect(selectFxConversionMethod({
+      directQuoteAvailable: false,
+      goldReferenceAvailable: true,
+      crossRateAvailable: true,
+    })).toBe("gold-reference");
+  });
+
+  test("uses cross-rate only when direct and gold reference are unavailable", () => {
+    expect(selectFxConversionMethod({
+      directQuoteAvailable: false,
+      goldReferenceAvailable: false,
+      crossRateAvailable: true,
+    })).toBe("cross-rate");
+  });
+
+  test("fails closed when no verified conversion path is available", () => {
+    expect(selectFxConversionMethod({
+      directQuoteAvailable: false,
+      goldReferenceAvailable: false,
+      crossRateAvailable: false,
+    })).toBe("unavailable");
+  });
+});
