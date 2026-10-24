@@ -116,4 +116,31 @@ describe("currency conversion database idempotency", () => {
       db.close();
     }
   });
+
+  test("gold-reference fallback accepts equivalent timezone offsets but rejects different instants", () => {
+    const db = createMigratedDatabase();
+    try {
+      const insertGoldSnapshot = db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      insertGoldSnapshot.run("gold-usd-instant", "USD", 2, 10000000000, "approved-usd",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      insertGoldSnapshot.run("gold-egp-same-instant", "EGP", 2, 500000000000, "approved-egp",
+        "2026-10-24T03:00:00+03:00", "2026-10-24T03:01:00+03:00");
+      insertGoldSnapshot.run("gold-egp-different-instant", "EGP", 2, 500000000000, "approved-egp",
+        "2026-10-24T00:02:00Z", "2026-10-24T00:03:00Z");
+
+      const insertGoldConversion = (id: string, targetSnapshotId: string) => db.query(`INSERT INTO gold_reference_conversions
+        (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, 'reporting', 'order', ?, 1000, 'USD', 5000, 'EGP', 'half_up', 'fx-minor-units-v1')`)
+        .run(id, "gold-usd-instant", targetSnapshotId, id);
+
+      expect(() => insertGoldConversion("gold-conversion-valid", "gold-egp-same-instant")).not.toThrow();
+      expect(() => insertGoldConversion("gold-conversion-invalid", "gold-egp-different-instant")).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions").get()).toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  });
 });
