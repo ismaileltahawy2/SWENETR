@@ -52,6 +52,19 @@ describe("FX source allowlist", () => {
     expect(isApprovedFxSource("provider-a", malformed)).toBe(false);
   });
 
+  test("fails closed when registry accessors or membership checks throw", () => {
+    const throwingHas = {
+      size: 1,
+      has: () => { throw new Error("registry unavailable"); },
+    } as unknown as ReadonlySet<string>;
+    const throwingSize = Object.defineProperty({ has: () => true }, "size", {
+      get() { throw new Error("registry unavailable"); },
+    }) as unknown as ReadonlySet<string>;
+
+    expect(isApprovedFxSource("provider-a", throwingHas)).toBe(false);
+    expect(isApprovedFxSource("provider-a", throwingSize)).toBe(false);
+  });
+
   test("does not silently normalize source labels", () => {
     const registry = new Set(["provider-a"]);
     expect(isApprovedFxSource("PROVIDER-A", registry)).toBe(false);
