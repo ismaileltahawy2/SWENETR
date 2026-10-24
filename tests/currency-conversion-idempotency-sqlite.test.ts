@@ -201,6 +201,34 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("requires same-currency gold conversions to preserve amount and reference price", () => {
+    const db = createMigratedDatabase();
+    try {
+      const insertGoldSnapshot = db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      insertGoldSnapshot.run("gold-egp-identity-a", "EGP", 2, 500000000000, "approved-egp-a",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      insertGoldSnapshot.run("gold-egp-identity-b", "EGP", 2, 500000000000, "approved-egp-b",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      insertGoldSnapshot.run("gold-egp-different-price", "EGP", 2, 600000000000, "approved-egp-c",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+
+      const insertGoldConversion = (id: string, targetSnapshotId: string, targetAmount: number) => db.query(`INSERT INTO gold_reference_conversions
+        (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
+        VALUES (?, 'gold-egp-identity-a', ?, 'reporting', 'order', ?, 1000, 'EGP', ?, 'EGP', 'half_up', 'fx-gold-reference-v1')`)
+        .run(id, targetSnapshotId, id, targetAmount);
+
+      expect(() => insertGoldConversion("gold-identity-valid", "gold-egp-identity-b", 1000)).not.toThrow();
+      expect(() => insertGoldConversion("gold-identity-wrong-amount", "gold-egp-identity-b", 1001)).toThrow();
+      expect(() => insertGoldConversion("gold-identity-wrong-price", "gold-egp-different-price", 1000)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions").get()).toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("rejects unsupported rule versions for gold-reference conversions", () => {
     const db = createMigratedDatabase();
     try {
