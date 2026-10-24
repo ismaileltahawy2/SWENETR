@@ -25,14 +25,15 @@ export function selectFxConversionMethodFromTrustedEvidence(
     quote != null && isApprovedFxSource(quote.source, approvedSources) ? quote : null;
 
   const crossRateLegs = evidence.crossRateLegs;
-  const approvedCrossRateLegs =
-    Array.isArray(crossRateLegs) &&
-    crossRateLegs.every((leg, index) =>
-      Object.prototype.hasOwnProperty.call(crossRateLegs, index) &&
-      isApprovedFxSource(leg?.source, approvedSources)
-    )
-      ? crossRateLegs
-      : null;
+  const approvedCrossRateLegs = (() => {
+    if (!Array.isArray(crossRateLegs)) return null;
+    // Array iteration helpers skip sparse slots; verify every leg by index.
+    for (let index = 0; index < crossRateLegs.length; index += 1) {
+      if (!Object.prototype.hasOwnProperty.call(crossRateLegs, index)) return null;
+      if (!isApprovedFxSource(crossRateLegs[index]?.source, approvedSources)) return null;
+    }
+    return crossRateLegs;
+  })();
 
   return selectFxConversionMethodFromEvidence({
     ...evidence,
