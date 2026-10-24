@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { assertCurrencyConversionMatchesSnapshot, resolveCurrencyConversionRetry, type CurrencyConversionPayload, type ExistingCurrencyConversion } from "../src/lib/commerce/currency-conversion-idempotency";
+import { assertCurrencyConversionMatchesSnapshot, resolveCurrencyConversionRetry, validateCurrencyConversionWrite, type CurrencyConversionPayload, type ExistingCurrencyConversion } from "../src/lib/commerce/currency-conversion-idempotency";
 
 const requested: CurrencyConversionPayload = {
   purpose: "reporting",
