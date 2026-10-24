@@ -27,3 +27,12 @@ bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
 bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG"
 bun run wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
+
+# Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
+# Keep all execution local and bound to the test-only config above.
+ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name='commission_basis_minor';")"
+printf '%s\n' "$ORDER_COLUMNS"
+printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
+  echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
+  exit 1
+}
