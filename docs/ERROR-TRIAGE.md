@@ -47,4 +47,5 @@ These commits show recent fixes or regression coverage in the current branch. Be
 
 ## Closure log
 
-_No issues are marked VERIFIED CLOSED by this initial triage. Current CI is failing, and each closure requires evidence._
+- **TRIAGE-006 — duplicate CircleCI config:** deleted root \`circleci/config.yml\` in commit \`60bc034e2504204681879af4aca67c298b5289e6\`; retained canonical \`.circleci/config.yml\`; branch status reported \`ci/circleci: verify = success\` at \`f91d67e60f01e8d5c718ffb65499451864330c1b\`.
+- No application defect is marked closed by this cleanup. The earlier failed run's exact cause remains unknown despite the newer green status.
