@@ -1,0 +1,38 @@
+# TAHAWY (طحاوي) — Internal Monetary Subunit Standard
+
+**Status:** Approved project rule  
+**Rule version:** `tahawy-subunit-v1`  
+**Recorded:** 2026-10-24
+
+## Definition
+
+TAHAWY is a virtual accounting subunit used to record and accumulate fractions of a currency's smallest conventional unit. It is not an independent currency and is not itself a payment instrument.
+
+For each configured parent currency:
+
+- 1 conventional minor unit = 100,000,000 TAHAWY.
+- A TAHAWY balance may accumulate below one conventional minor unit.
+- Once the balance reaches a complete minor unit, the system may convert that complete amount to the parent currency's minor unit for payment, subject to the payment method's supported precision and applicable rules.
+- Any remainder below a complete minor unit remains an internal accounting balance; it must not be represented as independently payable cash.
+
+## Currency identity and valuation
+
+Every TAHAWY amount must remain attached to its parent ISO-style currency code and relevant precision/rule version. Equal TAHAWY counts in different currencies are not equal in economic value. TAHAWY must never be used to bypass foreign-exchange quote validation, evidence, freshness, or rounding rules.
+
+## Exact arithmetic
+
+Use integer arithmetic (BigInt where the supported range requires it) for subunit accumulation, conversion, and remainder handling. Do not use binary floating-point for monetary calculations. Conversion to a conventional minor unit must preserve the residual TAHAWY count instead of silently discarding it.
+
+## External payment boundary
+
+External payment instructions must use the parent currency and a supported conventional payment amount. The system must not send TAHAWY as a standalone currency code or imply that a bank, cash register, or payment rail can settle individual TAHAWY.
+
+## FX policy
+
+When a currency valuation path is required, use the approved order:
+1. Verified direct quote.
+2. Gold-reference fallback.
+3. Verified cross-rate through an intermediary currency.
+4. If no valid path exists, mark valuation unavailable and hold for review.
+
+This standard defines an internal unit and does not itself authorize FX conversion or payment.
