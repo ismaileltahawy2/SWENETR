@@ -860,3 +860,46 @@ test("SQLite order deletion cannot erase its append-only audit history", () => {
     db.close();
   }
 });
+
+
+test("SQLite referral reserves cannot exceed the allocated referral share", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-cap", "order-1", "commission:referral-cap", "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-cap", "allocation-referral-cap", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-over-cap", "allocation-referral-cap", "referral", 1, "held_for_review")).toThrow();
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-referral-cap' AND bucket_key='referral' AND status<>'reversed'").get())
+      .toEqual({amount:4});
+  } finally {
+    db.close();
+  }
+});
+
+test("SQLite reversed association reserves do not consume an already allocated pool", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Matched Product", 1200, 3);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reversed-reserve-cap", "order-1", "commission:reversed-reserve-cap", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-full-association-cap", "allocation-reversed-reserve-cap", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}");
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
+      .run("reserve-reversed-association-cap", "allocation-reversed-reserve-cap", "association", 1, "held_for_review", "reversed");
+
+    expect(db.query("SELECT amount_minor,status FROM association_pool_rewards WHERE id='reward-full-association-cap'").get())
+      .toEqual({amount_minor:1,status:"held"});
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-reversed-association-cap'").get())
+      .toEqual({amount_minor:1,status:"reversed"});
+  } finally {
+    db.close();
+  }
+});
