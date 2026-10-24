@@ -374,6 +374,42 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("persists the maximum signed 64-bit amount without converting it through JavaScript number", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      sqlite.query(`INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+          "fx-writer-usd-identity", "USD", "USD", 100000000, 100000000,
+          "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+        );
+      const maxSqliteInteger = (1n << 63n) - 1n;
+      const result = await persistCurrencyConversion(db, {
+        ...request,
+        referenceId: "order-writer-max-int64",
+        rateSnapshotId: "fx-writer-usd-identity",
+        sourceAmountMinor: maxSqliteInteger,
+        sourceCurrency: "USD",
+        targetAmountMinor: maxSqliteInteger,
+        targetCurrency: "USD",
+        sourceMinorDigits: 2,
+        targetMinorDigits: 2,
+      });
+      expect(result.outcome).toBe("created");
+      expect(result.record.sourceAmountMinor).toBe(maxSqliteInteger);
+      expect(result.record.targetAmountMinor).toBe(maxSqliteInteger);
+      expect(sqlite.query(`SELECT CAST(source_amount_minor AS TEXT) AS source_amount_minor,
+        CAST(target_amount_minor AS TEXT) AS target_amount_minor
+        FROM currency_conversions WHERE reference_id=?`).get("order-writer-max-int64"))
+        .toEqual({
+          source_amount_minor: maxSqliteInteger.toString(),
+          target_amount_minor: maxSqliteInteger.toString(),
+        });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects unknown snapshots and out-of-range integer values before inserting", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
