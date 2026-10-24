@@ -12,7 +12,7 @@
 
 ## Required writer contract
 
-1. Accept only a validated business reference and an explicit purpose (`reporting`, `comparison`, or `settlement`). The caller must be authenticated/authorized for that reference; settlement must remain unavailable unless a separate approved settlement workflow authorizes it.
+1. The writer accepts `reporting` or `comparison` only. A future authenticated caller must validate and authorize the business reference before invoking it. Do not expose `settlement` through this writer; settlement requires a separate approved workflow.
 2. Load the referenced rate snapshot from the trusted database. Never accept the rate or snapshot currency pair as caller-authoritative values.
 3. Build the full conversion payload from the frozen source amount, snapshot, currency precision, rounding rule, and version. Validate all monetary values against the storage integer range before binding them to D1; do not coerce arbitrary `bigint` values to JavaScript `number`.
 4. Call `validateCurrencyConversionWrite` before attempting persistence. Invalid arithmetic, identity, version, or payload must fail closed.
@@ -34,4 +34,4 @@
 
 ## Acceptance boundary
 
-A green CircleCI run is evidence only for the configured checks that actually ran. Until a dedicated writer and isolated D1/Worker tests exist and pass, the currency conversion persistence integration remains **open**.
+The reusable persistence writer and SQLite-backed tests exist, but the application integration remains **open** until an authenticated server action enforces ownership/authorization and isolated D1/Worker tests pass. CircleCI success confirms only the checks configured in that run; it does not prove real D1/Worker integration.
