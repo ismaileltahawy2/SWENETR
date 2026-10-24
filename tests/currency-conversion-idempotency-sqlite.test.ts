@@ -117,6 +117,35 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("rejects invalid snapshot chronology and non-identity same-currency FX rates", () => {
+    const db = createMigratedDatabase();
+    try {
+      const insertFxSnapshot = db.query(`INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`);
+
+      expect(() => insertFxSnapshot.run("fx-invalid-time", "EUR", "EGP", 5000000000, 100000000,
+        "approved-test-source", "not-a-timestamp", "2026-10-24T04:01:00Z")).toThrow();
+      expect(() => insertFxSnapshot.run("fx-captured-too-early", "EUR", "EGP", 5000000000, 100000000,
+        "approved-test-source", "2026-10-24T04:02:00Z", "2026-10-24T04:01:00Z")).toThrow();
+      expect(() => insertFxSnapshot.run("fx-invalid-identity", "EGP", "EGP", 99000000, 100000000,
+        "approved-test-source", "2026-10-24T04:03:00Z", "2026-10-24T04:04:00Z")).toThrow();
+
+      const insertGoldSnapshot = db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      expect(() => insertGoldSnapshot.run("gold-captured-too-early", "EUR", 2, 10000,
+        "approved-gold-source", "2026-10-24T04:05:00Z", "2026-10-24T04:04:00Z")).toThrow();
+      expect(() => insertGoldSnapshot.run("gold-invalid-time", "EUR", 2, 10000,
+        "approved-gold-source", "not-a-timestamp", "2026-10-24T04:06:00Z")).toThrow();
+
+      expect(db.query("SELECT COUNT(*) AS count FROM exchange_rate_snapshots").get()).toEqual({ count: 2 });
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_price_snapshots").get()).toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("gold-reference fallback accepts equivalent timezone offsets but rejects different instants", () => {
     const db = createMigratedDatabase();
     try {
