@@ -106,6 +106,23 @@ END;`);
   }
 });
 
+test("commission allocations cannot be inserted directly into terminal states", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-direct-terminal-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)");
+    expect(() => insertAllocation.run("allocation-direct-cancelled", "order-direct-terminal-allocation", "commission:direct-cancelled", "EGP", 1000, 10, 5, 4, 1, "cancelled"))
+      .toThrow(/commission allocations cannot be created in a terminal status/);
+    expect(() => insertAllocation.run("allocation-direct-reversed", "order-direct-terminal-allocation", "commission:direct-reversed", "EGP", 1000, 10, 5, 4, 1, "reversed"))
+      .toThrow(/commission allocations cannot be created in a terminal status/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-direct-cancelled','allocation-direct-reversed')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("cancelled and reversed commission allocations cannot reopen", () => {
   const db = createMigratedDatabase();
   try {
