@@ -628,6 +628,30 @@ test("failed order insertion rolls back the stock reservation", () => {
 });
 
 
+test("fulfillment audit-event failure rolls back the order, allocation, and reserves", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("CREATE TRIGGER trg_test_reject_commission_event BEFORE INSERT ON order_events WHEN NEW.event_type='commission_allocated' BEGIN SELECT RAISE(ABORT, 'simulated fulfillment audit failure'); END").run();
+
+    const fulfill = db.transaction(() => {
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("allocation-audit-failure", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "order-1", "order-1");
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE id='allocation-audit-failure')").run();
+      db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT 'reserve-audit-failure',id,'referral',4,'no_verified_referral' FROM commission_allocations WHERE id='allocation-audit-failure'").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES ('event-audit-failure','order-1','commission_allocated','test fulfillment','merchant-1')").run();
+    });
+
+    expect(() => fulfill()).toThrow(/simulated fulfillment audit failure/);
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-audit-failure'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='commission_allocated'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("order event failure rolls back both order creation and stock reservation", () => {
   const db = createMigratedDatabase();
   try {
