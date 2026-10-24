@@ -46,24 +46,3 @@ export function tahawyToMinor(amountTahawy: bigint): {
   };
 }
 
-/**
- * Returns an exact integer TAHAWY amount for one currency. Never use this
- * operation to convert between currencies; use a verified FX conversion path.
- */
-export function majorToTahawy(input: {
-  currency: string;
-  amountMajorScaled: bigint;
-  minorUnitsPerMajor: bigint;
-}): bigint {
-  assertCurrencyCode(input.currency);
-  if (typeof input.amountMajorScaled !== "bigint" || input.amountMajorScaled < 0n) {
-    throw new RangeError("amountMajorScaled must be a non-negative bigint");
-  }
-  if (typeof input.minorUnitsPerMajor !== "bigint" || input.minorUnitsPerMajor <= 0n) {
-    throw new RangeError("minorUnitsPerMajor must be a positive bigint");
-  }
-  if (input.amountMajorScaled % input.minorUnitsPerMajor !== 0n) {
-    throw new RangeError("amount must be expressed in whole minor units for this conversion");
-  }
-  return (input.amountMajorScaled / input.minorUnitsPerMajor) * TAHAWY_PER_MINOR_UNIT;
-}
