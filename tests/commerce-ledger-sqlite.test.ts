@@ -1171,6 +1171,25 @@ test("commerce product, order, and commission currencies require uppercase three
 });
 
 
+test("database currency shape guards reject malformed values on direct inserts", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)")
+      .run("product-lowercase-currency", "merchant-1", "Bad Currency", 100, "egp", 1))
+      .toThrow(/currency must be a three-letter uppercase code/);
+    expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("order-lowercase-currency", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "egp", "pending"))
+      .toThrow(/currency must be a three-letter uppercase code/);
+    expect(db.query("SELECT COUNT(*) AS count FROM products WHERE id='product-lowercase-currency'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-lowercase-currency'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("order merchant must match the product owner", () => {
   const db = createMigratedDatabase();
   try {
