@@ -811,7 +811,7 @@ test("allocated order attribution cannot be rewritten", () => {
       "UPDATE orders SET commission_basis_minor=2000 WHERE id='order-1'",
     ];
     for (const sql of immutableUpdates) {
-      expect(() => db.query(sql).run()).toThrow(/allocated order attribution is immutable/);
+      expect(() => db.query(sql).run()).toThrow(/allocated order (?:attribution|financial basis) is immutable/);
     }
 
     expect(db.query("SELECT referral_code,canonical_product_id,total_minor,unit_price_minor,quantity,currency,commission_basis_minor FROM orders WHERE id='order-1'").get())
