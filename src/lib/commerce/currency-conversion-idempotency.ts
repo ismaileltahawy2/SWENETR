@@ -58,3 +58,91 @@ export function resolveCurrencyConversionRetry(
 
   return { outcome: "reuse", record: existing };
 }
+
+
+export type CurrencyConversionSnapshot = {
+  id: string;
+  sourceCurrency: string;
+  targetCurrency: string;
+  rateScaled: bigint;
+  rateScale: bigint;
+};
+
+export type CurrencyConversionArithmeticInput = CurrencyConversionPayload & {
+  sourceAmountMinor: bigint;
+};
+
+const pow10 = (exponent: number): bigint => 10n ** BigInt(exponent);
+
+/**
+ * Verifies a conversion payload against its immutable rate snapshot before it
+ * is persisted. This is an application-boundary check; the database snapshot
+ * trigger verifies pair identity but does not recompute the monetary result.
+ */
+export function assertCurrencyConversionMatchesSnapshot(
+  payload: CurrencyConversionPayload,
+  snapshot: CurrencyConversionSnapshot,
+): void {
+  if (payload.rateSnapshotId !== snapshot.id) {
+    throw new Error("Currency conversion references a different rate snapshot");
+  }
+  if (
+    payload.sourceCurrency !== snapshot.sourceCurrency ||
+    payload.targetCurrency !== snapshot.targetCurrency
+  ) {
+    throw new Error("Currency conversion currencies do not match the rate snapshot");
+  }
+  if (snapshot.rateScale !== 100_000_000n || snapshot.rateScaled <= 0n) {
+    throw new Error("Rate snapshot has an invalid scale or rate");
+  }
+  if (
+    !Number.isInteger(payload.sourceMinorDigits) ||
+    payload.sourceMinorDigits < 0 ||
+    payload.sourceMinorDigits > 4 ||
+    !Number.isInteger(payload.targetMinorDigits) ||
+    payload.targetMinorDigits < 0 ||
+    payload.targetMinorDigits > 4
+  ) {
+    throw new RangeError("Currency precision must be an integer between 0 and 4");
+  }
+  if (payload.sourceAmountMinor < 0n || payload.targetAmountMinor < 0n) {
+    throw new RangeError("Conversion amounts must be non-negative");
+  }
+  if (payload.conversionRuleVersion !== "fx-minor-units-v1") {
+    throw new Error("Unsupported currency conversion rule version");
+  }
+
+  if (payload.sourceCurrency === payload.targetCurrency) {
+    if (
+      snapshot.rateScaled !== snapshot.rateScale ||
+      payload.sourceMinorDigits !== payload.targetMinorDigits ||
+      payload.targetAmountMinor !== payload.sourceAmountMinor
+    ) {
+      throw new Error("Same-currency conversion must preserve amount and use an identity snapshot");
+    }
+    return;
+  }
+
+  const numerator =
+    payload.sourceAmountMinor *
+    snapshot.rateScaled *
+    pow10(payload.targetMinorDigits);
+  const denominator = snapshot.rateScale * pow10(payload.sourceMinorDigits);
+  const quotient = numerator / denominator;
+  const remainder = numerator % denominator;
+  let expected = quotient;
+  if (payload.roundingRule === "half_up" && remainder * 2n >= denominator) {
+    expected += 1n;
+  } else if (payload.roundingRule === "half_even") {
+    const doubled = remainder * 2n;
+    if (doubled > denominator || (doubled === denominator && quotient % 2n !== 0n)) {
+      expected += 1n;
+    }
+  } else if (payload.roundingRule !== "down" && payload.roundingRule !== "half_up") {
+    throw new TypeError("Unsupported FX rounding rule");
+  }
+
+  if (payload.targetAmountMinor !== expected) {
+    throw new Error("Stored target amount does not match the rate snapshot and rounding rule");
+  }
+}
