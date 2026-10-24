@@ -1356,3 +1356,34 @@ test("commission reserve financial facts cannot be rewritten or deleted", () => 
     db.close();
   }
 });
+
+
+test("Association reward insertion requires a fulfilled order", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-fulfillment-gate", "Example", "Model Gate", "new", "example:model-gate");
+    db.query("UPDATE products SET canonical_product_id='canonical-fulfillment-gate' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-fulfillment-gate' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-fulfillment-gate", "Gate Merchant", "gate@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-fulfillment-gate", "merchant-fulfillment-gate", "Gate Product", 1000, 1, "canonical-fulfillment-gate");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-fulfillment-gate", "order-1", "commission:fulfillment-gate", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-before-fulfillment", "allocation-fulfillment-gate", "order-1", "merchant-fulfillment-gate", "product-fulfillment-gate", 1, "EGP", "held", "{}"))
+      .toThrow(/Association reward requires a fulfilled order/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='allocation-fulfillment-gate'").get())
+      .toEqual({ count: 0 });
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-after-fulfillment", "allocation-fulfillment-gate", "order-1", "merchant-fulfillment-gate", "product-fulfillment-gate", 1, "EGP", "held", "{}");
+    expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-after-fulfillment'").get())
+      .toEqual({ amount_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
