@@ -52,8 +52,8 @@ function assertEffectiveTimestamp(value: string, label: string): void {
   const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   if (
     year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1] ||
-    hour > 23 || minute > 59 || second > 59 || zoneHour > 23 || zoneMinute > 59 ||
-    (zone !== "Z" && zoneHour === 23 && zoneMinute > 0)
+    hour > 23 || minute > 59 || second > 59 || zoneHour > 14 || zoneMinute > 59 ||
+    (zone !== "Z" && zoneHour === 14 && zoneMinute > 0)
   ) {
     throw new TypeError(label + " must be a valid ISO-8601 calendar timestamp");
   }
