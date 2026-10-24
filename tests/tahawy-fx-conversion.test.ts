@@ -121,5 +121,6 @@ describe("convertTahawy", () => {
     expect(() => convertTahawy({ ...base, rateScaled: 0n })).toThrow(RangeError);
     expect(() => convertTahawy({ ...base, sourceMinorDigits: 5 })).toThrow(RangeError);
     expect(() => convertTahawy({ ...base, roundingRule: "bankers" as never })).toThrow(TypeError);
+    expect(() => convertTahawyExact({ ...base, roundingRule: "bankers" as never })).toThrow(TypeError);
   });
 });
