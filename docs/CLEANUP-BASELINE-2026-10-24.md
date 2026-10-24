@@ -89,3 +89,10 @@ The branch lacked `.circleci/config.yml`, while the existing commerce work branc
 ### CLEAN-011 — Root-level CircleCI config drift exists on an older branch
 
 Read-only comparison of `fix/commission-order-ledger-consistency` found both `.circleci/config.yml` and `circleci/config.yml`. Their content differs: the canonical dot-directory config includes UI/adaptation checks and local D1 smoke tests, and conditionally builds the Cloudflare Worker on the Cloudflare/ledger branches; the root-level config lacks those checks and only conditionally builds on the fulfillment branch. Keep `.circleci/config.yml` as the candidate canonical path; do not restore the root-level duplicate. Confirm the latest run actually loads the dot-directory config before further CI conclusions.
+
+
+### CLEAN-012 — Keep the baseline CI config compatible with its branch snapshot
+
+A direct comparison found the baseline branch's `package.json` does not define `test:d1:local`, while the fuller commerce branch does and also carries `scripts/test-d1-local.sh` plus `wrangler.d1-test.jsonc`. The CircleCI config was therefore refined in commit `1dd5477072e0c5c8ec0859884156452e22ed0ca7` to run the local D1 smoke test only when all three harness components exist. Otherwise it prints an explicit skip reason; it does not pretend the D1 migration check ran. This avoids importing Wrangler dependencies or rewriting the lockfile solely to make a documentation-baseline branch resemble the commerce branch.
+
+The CircleCI status API subsequently reported success for commit `832eeb43e8e23e2d1433d27e9a89c6ff339dc90a`, but the accessible status metadata does not expose step-by-step logs, and the CircleCI UI was inaccessible to this inspection. Treat that status as the provider's green check only; it is not enough to claim the D1 smoke test ran. The follow-up config change triggers a fresh run, which must be checked independently.
