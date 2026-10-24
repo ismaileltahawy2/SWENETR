@@ -39,6 +39,21 @@ describe("calculateTargetMinorUnits", () => {
     expect(() => calculateTargetMinorUnits({ ...base, rateScale: 1n })).toThrow(/invalid rate or scale/);
   });
 
+  test("accepts the maximum signed 64-bit source amount when the conversion remains in range", () => {
+    const max = (1n << 63n) - 1n;
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: max, sourceMinorDigits: 2, targetMinorDigits: 2,
+      rateScaled: rateScale, rateScale,
+    })).toBe(max);
+  });
+
+  test("rejects source amounts above the signed 64-bit database range", () => {
+    expect(() => calculateTargetMinorUnits({
+      sourceAmountMinor: 1n << 63n, sourceMinorDigits: 2, targetMinorDigits: 2,
+      rateScaled: rateScale, rateScale,
+    })).toThrow(/Source amount/);
+  });
+
   test("rejects target amounts outside the signed 64-bit database range", () => {
     expect(() => calculateTargetMinorUnits({
       sourceAmountMinor: (1n << 63n) - 1n, sourceMinorDigits: 0, targetMinorDigits: 4,
