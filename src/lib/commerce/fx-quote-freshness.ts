@@ -28,7 +28,13 @@ export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
 
   // Financial evidence must identify an instant, not an ambiguous date or local time.
   // Require an explicit UTC marker or numeric timezone offset before parsing.
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(asOf)) return false;
+  const timestampMatch = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.exec(asOf);
+  if (!timestampMatch) return false;
+  const year = Number(timestampMatch[1]);
+  const month = Number(timestampMatch[2]);
+  const day = Number(timestampMatch[3]);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return false;
   const quoteTime = Date.parse(asOf);
   if (!Number.isFinite(quoteTime)) return false;
 
