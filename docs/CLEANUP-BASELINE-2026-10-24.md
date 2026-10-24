@@ -105,3 +105,9 @@ CircleCI initially reported success for commit `832eeb43e8e23e2d1433d27e9a89c6ff
 ### CLEAN-014 — Similar cleanup branch is not a safe deletion candidate
 
 GitHub comparison between `chore/clean-baseline-audit` (head `afd52668a0701fb111e9cc1f033b8497fd42282b`) and `chore/cleanup-baseline-audit` (head `aafae9047d69a6efb2d28b217c4ba56f10fbe5e3`) reports divergence: cleanup-baseline has 7 commits ahead and 13 behind, with its own `.circleci/config.yml` and `docs/CLEANUP-BASELINE-2026-10-24.md`. Their shared merge base is `main` at `bedbc9c180c4cce0c6e31025799b22cc4d96746a`. This means the branches are not interchangeable despite similar names. Keep both untouched until their commit/path histories are reconciled; no deletion or merge is justified by the name similarity alone.
+
+### CLEAN-015 — Landing contract mismatch resolved and CircleCI green
+
+CircleCI reported failure for commit `2965c55bd88e344b8a24fa3973ec372a610a9910` in `tests/landing-contract.test.ts`: the test expected `previewMode` while `src/routes/app.tsx` intentionally redirects `/app` to `/dashboard`. The test contract was aligned with the implemented route rather than adding an unsupported route option or restoring the generic template preview. A follow-up assertion that described `/app?preview=1` as a working app preview was removed; the legacy landing-content schema and its independent structure assertions remain.
+
+CircleCI status for commit `6a5c02ef8885c7e7c9a6a9ece4d74f1734bcd066` is `success` (verified at 2026-10-24T20:02:33Z): https://app.circleci.com/workflow/d337ddee-4717-4267-bc24-e2902384f097/job/bd65181a-a760-427f-96df-04ab28a09e58 . This confirms the configured CI job passed for that commit; no merge was performed.
