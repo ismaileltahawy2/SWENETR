@@ -195,6 +195,35 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("rejects gold conversion snapshots whose effective instants differ", () => {
+    const db = createMigratedDatabase();
+    try {
+      db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+          "gold-source-instant", "USD", 2, 10000000000, "approved-usd",
+          "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z",
+        );
+      db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run(
+          "gold-target-different-instant", "EGP", 2, 500000000000, "approved-egp",
+          "2026-10-24T03:01:00+03:00", "2026-10-24T03:02:00+03:00",
+        );
+
+      expect(() => db.query(`INSERT INTO gold_reference_conversions
+        (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, 'reporting', 'order', 'order-gold-mismatched-instant', 1000, 'USD', 5000, 'EGP', 'half_up', 'fx-gold-reference-v1')`).run(
+          "gold-conversion-mismatched-instant", "gold-source-instant", "gold-target-different-instant",
+        )).toThrow(/same effective timestamp/);
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("rejects invalid snapshot chronology and non-identity same-currency FX rates", () => {
     const db = createMigratedDatabase();
     try {
