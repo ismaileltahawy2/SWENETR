@@ -117,6 +117,28 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("exchange-rate and gold-reference snapshots cannot be updated or deleted", () => {
+    const db = createMigratedDatabase();
+    try {
+      expect(() => db.query("UPDATE exchange_rate_snapshots SET rate_scaled = 6000000000 WHERE id = 'fx-usd-egp'").run()).toThrow();
+      expect(() => db.query("DELETE FROM exchange_rate_snapshots WHERE id = 'fx-usd-egp'").run()).toThrow();
+
+      db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run("gold-immutable", "USD", 2, 10000000000,
+          "approved-usd", "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      expect(() => db.query("UPDATE gold_reference_price_snapshots SET price_minor_per_gram_scaled = 1 WHERE id = 'gold-immutable'").run()).toThrow();
+      expect(() => db.query("DELETE FROM gold_reference_price_snapshots WHERE id = 'gold-immutable'").run()).toThrow();
+
+      expect(db.query("SELECT rate_scaled FROM exchange_rate_snapshots WHERE id = 'fx-usd-egp'").get())
+        .toEqual({ rate_scaled: 5000000000 });
+      expect(db.query("SELECT price_minor_per_gram_scaled FROM gold_reference_price_snapshots WHERE id = 'gold-immutable'").get())
+        .toEqual({ price_minor_per_gram_scaled: 10000000000 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("rejects invalid snapshot chronology and non-identity same-currency FX rates", () => {
     const db = createMigratedDatabase();
     try {
