@@ -622,6 +622,28 @@ test("Association reward write guard rejects inactive listings and identities pl
 });
 
 
+test("Association rewards must match their allocation order and currency", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reward-consistency", "order-1", "commission:reward-consistency", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-reward-mismatch", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
+
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-wrong-order", "allocation-reward-consistency", "order-reward-mismatch", "merchant-1", "product-1", 1, "EGP", "held", "{}"))
+      .toThrow(/Association reward must match its allocation order and currency/);
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-wrong-currency", "allocation-reward-consistency", "order-1", "merchant-1", "product-1", 1, "USD", "held", "{}"))
+      .toThrow(/Association reward must match its allocation order and currency/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='allocation-reward-consistency'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("Association reward snapshot persists eligibility facts from the guarded write", () => {
   const db = createMigratedDatabase();
   try {
