@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { FX_RATE_SCALE } from "../src/lib/commerce/currency-conversion";
-import { convertTahawy } from "../src/lib/commerce/tahawy-fx-conversion";
+import { convertTahawy, convertTahawyExact } from "../src/lib/commerce/tahawy-fx-conversion";
 
 describe("convertTahawy", () => {
   test("converts TAHAWY across currencies using the major-unit quote convention", () => {
@@ -12,6 +12,24 @@ describe("convertTahawy", () => {
       sourceMinorDigits: 2,
       targetMinorDigits: 2,
     })).toBe(5_000n * 100_000_000n);
+  });
+
+  test("preserves fractional target TAHAWY as an exact carry remainder", () => {
+    const result = convertTahawyExact({
+      amountTahawy: 1n,
+      sourceCurrency: "USD",
+      targetCurrency: "EUR",
+      rateScaled: 50_000_000n,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 0,
+    });
+    expect(result).toEqual({
+      amountTahawy: 0n,
+      remainderNumerator: 50_000_000n,
+      remainderDenominator: 100_000_000n,
+    });
+    expect(result.remainderNumerator + result.amountTahawy * result.remainderDenominator)
+      .toBe(50_000_000n);
   });
 
   test("keeps very large internal amounts exact with BigInt", () => {
