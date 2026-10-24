@@ -39,7 +39,7 @@ function assertEffectiveTimestamp(value: string, label: string): void {
   if (!match) {
     throw new TypeError(label + " must be an ISO-8601 timestamp with an explicit timezone");
   }
-  const [, yearText, monthText, dayText, hourText, minuteText, secondText = "0", zone, , zoneHourText = "0", zoneMinuteText = "0"] = match;
+  const [, yearText, monthText, dayText, hourText, minuteText, secondText = "0", , zone, zoneSign, zoneHourText = "0", zoneMinuteText = "0"] = match;
   const year = Number(yearText);
   const month = Number(monthText);
   const day = Number(dayText);
@@ -54,7 +54,8 @@ function assertEffectiveTimestamp(value: string, label: string): void {
     !Number.isFinite(Date.parse(value)) ||
     year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1] ||
     hour > 23 || minute > 59 || second > 59 || zoneHour > 14 || zoneMinute > 59 ||
-    (zone !== "Z" && zoneHour === 14 && zoneMinute > 0)
+    (zone !== "Z" && zoneHour === 14 && zoneMinute > 0) ||
+    (zoneSign === "-" && zoneHour === 0 && zoneMinute === 0)
   ) {
     throw new TypeError(label + " must be a valid ISO-8601 calendar timestamp");
   }
