@@ -5,7 +5,7 @@ import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
-import { calculateIncludedPrice } from "../commerce/included-price";
+import { calculateIncludedOrderPrice } from "../commerce/included-price";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -164,10 +164,15 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
     return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   }
-  const includedPrice = calculateIncludedPrice(product.price_minor);
-  const unitPayableMinor = includedPrice.payableMinor;
-  const total = unitPayableMinor * data.quantity;
-  const commissionBasis = product.price_minor * data.quantity;
+  let orderPrice;
+  try {
+    orderPrice = calculateIncludedOrderPrice(product.price_minor, data.quantity);
+  } catch {
+    return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
+  }
+  const unitPayableMinor = orderPrice.payableUnitMinor;
+  const total = orderPrice.payableTotalMinor;
+  const commissionBasis = orderPrice.commissionBasisMinor;
   if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis < 1 || commissionBasis > total) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
