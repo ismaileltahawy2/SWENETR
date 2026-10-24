@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveCurrencyConversionRetry, type CurrencyConversionPayload, type ExistingCurrencyConversion } from "../src/lib/commerce/currency-conversion-idempotency";
+import { assertCurrencyConversionMatchesSnapshot, resolveCurrencyConversionRetry, type CurrencyConversionPayload, type ExistingCurrencyConversion } from "../src/lib/commerce/currency-conversion-idempotency";
 
 const requested: CurrencyConversionPayload = {
   purpose: "reporting",
@@ -70,5 +70,70 @@ describe("resolveCurrencyConversionRetry", () => {
       { ...requested, targetMinorDigits: 3 },
       existing,
     )).toThrow(/Conflicting currency conversion retry/);
+  });
+});
+
+
+describe("assertCurrencyConversionMatchesSnapshot", () => {
+  const snapshot = {
+    id: "fx-snapshot-456",
+    sourceCurrency: "USD",
+    targetCurrency: "EGP",
+    rateScaled: 5_000_000_000n,
+    rateScale: 100_000_000n,
+  };
+
+  test("accepts the exact amount computed from the immutable snapshot", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...requested,
+      sourceAmountMinor: 12500n,
+      targetAmountMinor: 625000n,
+      conversionRuleVersion: "fx-minor-units-v1",
+    }, snapshot)).not.toThrow();
+  });
+
+  test("rejects a target amount that does not match snapshot arithmetic", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...requested,
+      sourceAmountMinor: 12500n,
+      targetAmountMinor: 625001n,
+      conversionRuleVersion: "fx-minor-units-v1",
+    }, snapshot)).toThrow(/does not match the rate snapshot/);
+  });
+
+  test("rejects a mismatched snapshot id or currency pair", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...requested,
+      sourceAmountMinor: 12500n,
+      targetAmountMinor: 625000n,
+      conversionRuleVersion: "fx-minor-units-v1",
+      rateSnapshotId: "other-snapshot",
+    }, snapshot)).toThrow(/different rate snapshot/);
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...requested,
+      sourceAmountMinor: 12500n,
+      targetAmountMinor: 625000n,
+      conversionRuleVersion: "fx-minor-units-v1",
+      targetCurrency: "EUR",
+    }, snapshot)).toThrow(/do not match the rate snapshot/);
+  });
+
+  test("preserves same-currency amounts only with an identity snapshot", () => {
+    expect(() => assertCurrencyConversionMatchesSnapshot({
+      ...requested,
+      sourceAmountMinor: 100n,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      targetAmountMinor: 100n,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+      conversionRuleVersion: "fx-minor-units-v1",
+    }, {
+      id: "fx-snapshot-456",
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: 100_000_000n,
+      rateScale: 100_000_000n,
+    })).not.toThrow();
   });
 });
