@@ -117,6 +117,10 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-association-overflow", "allocation-reserve-test", "association", 2, "no_eligible_merchants")).toThrow();
 
+    // Rounding is not a separately allocated share; never borrow the project bucket.
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-rounding-unallocated", "allocation-reserve-test", "rounding", 1, "fractional_minor_unit_remainder")).toThrow();
+
     expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='referral'").get())
       .toEqual({ amount: 4 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-referral-overflow','reserve-association-overflow')").get())
