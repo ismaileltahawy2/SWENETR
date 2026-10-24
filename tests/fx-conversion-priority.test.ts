@@ -62,6 +62,26 @@ describe("selectFxConversionMethod", () => {
       .toBe("unavailable");
   });
 
+  test("fails closed when any runtime availability accessor throws", () => {
+    const properties = [
+      "directQuoteAvailable",
+      "goldReferenceAvailable",
+      "crossRateAvailable",
+    ] as const;
+
+    for (const property of properties) {
+      const malformed = Object.defineProperty({
+        directQuoteAvailable: false,
+        goldReferenceAvailable: false,
+        crossRateAvailable: false,
+      }, property, {
+        get() { throw new Error(`untrusted availability accessor: ${property}`); },
+      }) as Parameters<typeof selectFxConversionMethod>[0];
+
+      expect(selectFxConversionMethod(malformed)).toBe("unavailable");
+    }
+  });
+
   test("fails closed when no verified conversion path is available", () => {
     expect(selectFxConversionMethod({
       directQuoteAvailable: false,
