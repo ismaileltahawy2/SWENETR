@@ -667,7 +667,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       const guardedOrderId = `order-unreviewed-reward-${blockedTerminalStatus}`;
       const guardedAllocationId = `allocation-unreviewed-reward-${blockedTerminalStatus}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10000, 10100, "accepted");
+        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10100, 10100, "accepted");
       db.query("UPDATE orders SET commission_basis_minor=10000 WHERE id=?").run(guardedOrderId);
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
         .run(guardedAllocationId, guardedOrderId, `commission:unreviewed-reward-${blockedTerminalStatus}`, "EGP", 10000, 100, 50, 40, 10);
@@ -681,7 +681,14 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     // Exercise the separate terminal-state guard after simulating an authorized
     // reconciliation workflow; the reconciliation gate above remains tested.
     db.query("DROP TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update").run();
+    db.query("DROP TRIGGER trg_association_rewards_terminal_status_immutable").run();
     db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run();
+    db.query(`CREATE TRIGGER trg_association_rewards_terminal_status_immutable
+      BEFORE UPDATE OF status ON association_pool_rewards
+      WHEN OLD.status IN ('cancelled', 'reversed') AND NEW.status IS NOT OLD.status
+      BEGIN
+        SELECT RAISE(ABORT, 'Association reward terminal status is immutable');
+      END;`).run();
     db.query(`CREATE TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update
       BEFORE UPDATE OF status ON association_pool_rewards
       WHEN NEW.status IN ('cancelled', 'reversed') AND OLD.status IS NOT NEW.status
