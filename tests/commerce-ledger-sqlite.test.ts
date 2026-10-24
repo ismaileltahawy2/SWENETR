@@ -1129,32 +1129,25 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
       .toEqual({ status: "reserved", amount_minor: 4 });
 
-    // Seed terminal rows only by temporarily bypassing the relevant guards in this
-    // isolated in-memory database. Restore the production definitions afterwards.
+    // Capture the exact migration-installed trigger definitions so this test verifies
+    // production SQL rather than a second hand-maintained copy of those definitions.
+    const triggerSql = (name: string) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing expected trigger: ${name}`);
+      return row.sql;
+    };
+    const reversalGuardSql = triggerSql("trg_commission_reserves_no_unreviewed_reversal");
+    const releaseGuardSql = triggerSql("trg_commission_reserves_no_release_update");
+    const terminalGuardSql = triggerSql("trg_commission_reserves_terminal_status_immutable");
+
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
     db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
     db.query("DROP TRIGGER trg_commission_reserves_terminal_status_immutable").run();
     db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
     db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
-    db.query(`CREATE TRIGGER trg_commission_reserves_no_unreviewed_reversal
-      BEFORE UPDATE OF status ON commission_reserves
-      WHEN NEW.status = 'reversed' AND OLD.status <> 'reversed'
-      BEGIN
-        SELECT RAISE(ABORT, 'commission reserves cannot be reversed before reviewed reconciliation controls exist');
-      END`).run();
-    db.query(`CREATE TRIGGER trg_commission_reserves_no_release_update
-      BEFORE UPDATE OF status ON commission_reserves
-      WHEN NEW.status = 'released'
-      BEGIN
-        SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
-      END`).run();
-    db.query(`CREATE TRIGGER trg_commission_reserves_terminal_status_immutable
-      BEFORE UPDATE OF status ON commission_reserves
-      WHEN OLD.status IN ('released', 'reversed') AND NEW.status IS NOT OLD.status
-      BEGIN
-        SELECT RAISE(ABORT, 'terminal commission reserve status is immutable');
-      END`).run();
-
+    db.exec(reversalGuardSql);
+    db.exec(releaseGuardSql);
+    db.exec(terminalGuardSql);
     // Isolate the terminal-state invariant: the release/reversal entry guards
     // must not be the reason these terminal-to-terminal/reopen attempts fail.
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
