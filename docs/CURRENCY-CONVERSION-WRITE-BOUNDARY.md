@@ -8,13 +8,15 @@
 - `migrations/0018_currency_conversion_snapshots.sql` through `migrations/0027_gold_timestamp_precision.sql` enforce schema-level snapshot pairing, immutable records, unique logical identities, version constraints, and gold-reference timestamp rules.
 - `tests/currency-conversion-idempotency.test.ts` exercises the pure application guard.
 - `tests/currency-conversion-idempotency-sqlite.test.ts` exercises the migrated SQLite schema in memory.
-- `src/lib/commerce/currency-conversion-writer.ts` now loads a trusted snapshot, validates integer arithmetic and storage bounds, inserts an immutable record, and reconciles uniqueness conflicts by re-reading the winning row and allowing only an exact payload match. It intentionally excludes `settlement` purpose. The caller must authenticate/authorize the business reference before invoking it.
+- `src/lib/commerce/currency-conversion-writer.ts` now loads a trusted snapshot, validates integer arithmetic and storage bounds, checks caller-supplied minor-unit precision against runtime currency metadata, inserts an immutable record, and reconciles uniqueness conflicts by re-reading the winning row and allowing only an exact payload match. It intentionally excludes `settlement` purpose. The caller must authenticate/authorize the business reference before invoking it.
+- `src/lib/commerce/currency-minor-units.ts` resolves precision from the runtime `Intl` currency registry and refuses to guess when the registry is unavailable or the code is unsupported. This is runtime-provided metadata, not a separately pinned ISO data package; runtime/ICU version consistency still needs explicit validation for deployment environments.
+- `tests/currency-minor-units.test.ts` checks common zero-, two-, and three-decimal currencies and fail-closed invalid-code behavior. Writer tests also reject precision mismatches before inserting.
 
 ## Required writer contract
 
 1. The writer accepts `reporting` or `comparison` only. A future authenticated caller must validate and authorize the business reference before invoking it. Do not expose `settlement` through this writer; settlement requires a separate approved workflow.
 2. Load the referenced rate snapshot from the trusted database. Never accept the rate or snapshot currency pair as caller-authoritative values.
-3. Build the full conversion payload from the frozen source amount, snapshot, currency precision, rounding rule, and version. Validate all monetary values against the storage integer range before binding them to D1; do not coerce arbitrary `bigint` values to JavaScript `number`.
+3. Build the full conversion payload from the frozen source amount, snapshot, currency precision, rounding rule, and version. Resolve source/target minor-unit digits with `getCurrencyMinorDigits` from runtime metadata; reject a caller-supplied precision mismatch and fail closed if metadata is unavailable. Validate all monetary values against the storage integer range before binding them to D1; do not coerce arbitrary `bigint` values to JavaScript `number`.
 4. Call `validateCurrencyConversionWrite` before attempting persistence. Invalid arithmetic, identity, version, or payload must fail closed.
 5. Insert one immutable conversion row under the database uniqueness constraints. Treat uniqueness conflict as a signal to read the existing row by the full logical identity and compare every immutable payload field. Reuse only an exact match; return a conflict/review result for any mismatch. Do not update the original row, overwrite amounts, or silently switch snapshots.
 6. Because the read-then-insert sequence alone is racy, the unique database constraint is the authority. On an insert conflict, re-read the winning row and apply the same exact-match rule. If the outcome cannot be confirmed, return an indeterminate/failure result rather than claim success.
@@ -27,7 +29,7 @@
 - First write succeeds; identical retry returns/references the same persisted row without a second row.
 - Same logical identity with changed amount, currencies, precision, rounding rule, version, or snapshot is rejected and leaves the original row unchanged.
 - Two concurrent identical requests create exactly one row and both resolve consistently.
-- Two concurrent conflicting requests create at most one row; the loser returns conflict and cannot mutate the winner.
+- Two concurrent conflicting requests create at most one row; the loser returns conflict and cannot mutate the winner. A SQLite-backed regression test now exercises this race.
 - Injected insert/read failures produce no false success; retries can safely reconcile an ambiguous write.
 - Invalid/out-of-range integer amounts and malformed identities fail before persistence.
 - No test path may access a remote/preview/production database.
