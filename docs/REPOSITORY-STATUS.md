@@ -1,5 +1,14 @@
 # SWENETR repository status
 
+> **Historical snapshot:** most details below describe checks and blockers as of 2026-10-18. For the current error queue and cleanup decisions, use [ERROR-TRIAGE.md](ERROR-TRIAGE.md) and [EXECUTION-REGISTER.md](EXECUTION-REGISTER.md). Do not treat older CI statements below as the latest branch result.
+
+## Current repository checkpoint — 2026-10-24
+
+- Active working branch: `fix/commission-reserve-terminal-states`.
+- Current code head reviewed before documentation cleanup: `00d1f523f2f3157eb77e653daacf1c623f20db8e`.
+- Error triage and duplicate-config cleanup were recorded on the same branch; the latest status checked at `f91d67e60f01e8d5c718ffb65499451864330c1b` reported `ci/circleci: verify` success. This does not establish production readiness or close the open Worker/RPC, security, ledger, migration-numbering, and historical-failure investigations.
+- Root `circleci/config.yml` was removed as a stale duplicate. `.circleci/config.yml` is retained as the canonical CircleCI configuration.
+
 Last updated: 2026-10-18
 
 ## Source migration
