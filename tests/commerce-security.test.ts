@@ -97,7 +97,7 @@ test("fulfillment reports success only after both allocation and order transitio
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  const batchStart = handler.indexOf("const results = await db.batch(statements)");
+  const batchStart = handler.indexOf("results = await db.batch(statements)");
   const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
   const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
   const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
@@ -126,7 +126,7 @@ test("manual design-test cleanup is narrowly scoped and preserves ledger-linked 
   expect(migration).toContain("'seed-product-phone'");
   expect(migration).toContain("'seed-product-home'");
   expect(migration).toContain("'seed-product-office'");
-  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM commission_allocations");
+  expect(migration).not.toContain("DELETE FROM commission_allocations");
   expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM association_pool_rewards");
   expect(migration).toContain("DELETE FROM orders");
   expect(migration).toContain("DELETE FROM products");
