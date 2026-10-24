@@ -36,6 +36,7 @@ describe("calculateTargetMinorUnits", () => {
     expect(() => calculateTargetMinorUnits({ ...base, sourceAmountMinor: -1n })).toThrow(/Source amount/);
     expect(() => calculateTargetMinorUnits({ ...base, targetMinorDigits: 5 })).toThrow(/targetMinorDigits/);
     expect(() => calculateTargetMinorUnits({ ...base, rateScaled: 0n })).toThrow(/invalid rate or scale/);
+    expect(() => calculateTargetMinorUnits({ ...base, rateScaled: 1n << 63n })).toThrow(/invalid rate or scale/);
     expect(() => calculateTargetMinorUnits({ ...base, rateScale: 1n })).toThrow(/invalid rate or scale/);
   });
 
