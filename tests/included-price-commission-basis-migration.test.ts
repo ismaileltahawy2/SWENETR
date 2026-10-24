@@ -42,19 +42,24 @@ function makeDbBeforeIncludedPriceMigration() {
   return db;
 }
 
-function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number) {
+function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, quantity = 1) {
+  const payableTotal = 50_500 * quantity;
   if (explicitBasis === undefined) {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 1, 50_500, 50_500, "accepted");
+      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", quantity, 50_500, payableTotal, "accepted");
   } else {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 1, 50_500, 50_500, explicitBasis, "accepted");
+      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", quantity, 50_500, payableTotal, explicitBasis, "accepted");
   }
 }
 
 function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+  const commissionMinor = Math.round(grossMinor / 100);
+  const projectShareMinor = Math.floor(commissionMinor * 0.5);
+  const referralShareMinor = Math.floor(commissionMinor * 0.4);
+  const associationPoolMinor = commissionMinor - projectShareMinor - referralShareMinor;
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor, 500, 250, 200, 50, "pending");
+    .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor, commissionMinor, projectShareMinor, referralShareMinor, associationPoolMinor, "pending");
 }
 
 test("legacy order inserts preserve their previous payable-total commission basis", () => {
@@ -102,6 +107,22 @@ test("migration backfills a populated pre-migration database without changing hi
     insertAllocation(db, "historical-order", 50_500);
     expect(db.query("SELECT gross_minor FROM commission_allocations WHERE order_id=?").get("historical-order"))
       .toEqual({ gross_minor: 50_500 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("quantity-three order snapshots payable total and commission basis separately", () => {
+  const db = makeDb();
+  try {
+    insertAcceptedOrder(db, "included-order-qty-three", 150_000, 3);
+    expect(db.query("SELECT quantity,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get("included-order-qty-three"))
+      .toEqual({ quantity: 3, unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 150_000 });
+
+    insertAllocation(db, "included-order-qty-three", 150_000);
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("included-order-qty-three"))
+      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
   } finally {
     db.close();
   }
