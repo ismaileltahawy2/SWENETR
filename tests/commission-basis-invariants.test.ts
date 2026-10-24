@@ -1,0 +1,104 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function createDatabaseWithAcceptedOrder() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run("commission-basis-merchant", "Commission Basis Merchant", "basis-merchant@example.invalid", "hash", "salt", "merchant");
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run("commission-basis-customer", "Commission Basis Customer", "basis-customer@example.invalid", "hash", "salt", "customer");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)",
+  ).run("commission-basis-product", "commission-basis-merchant", "Basis Fixture", 1000, 3);
+  db.query(
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+  ).run("commission-basis-order", "commission-basis-product", "commission-basis-merchant", "Fixture Customer", "0000000000", "Test fixture", 1, 1000, 1000, "accepted", 1000, "EGP");
+
+  return db;
+}
+
+function insertAllocation(
+  db: Database,
+  id: string,
+  values: {
+    grossMinor?: number;
+    commissionMinor?: number;
+    projectShareMinor?: number;
+    referralShareMinor?: number;
+    associationPoolMinor?: number;
+  } = {},
+) {
+  db.query(
+    "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+  ).run(
+    id,
+    "commission-basis-order",
+    `commission:${id}`,
+    "EGP",
+    values.grossMinor ?? 1000,
+    values.commissionMinor ?? 10,
+    values.projectShareMinor ?? 5,
+    values.referralShareMinor ?? 4,
+    values.associationPoolMinor ?? 1,
+  );
+}
+
+test("commission allocation database checks conserve the fee and enforce the 1% basis", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    expect(() => insertAllocation(db, "bad-split", {
+      projectShareMinor: 5,
+      referralShareMinor: 3,
+      associationPoolMinor: 1,
+    })).toThrow();
+
+    expect(() => insertAllocation(db, "bad-fee", {
+      commissionMinor: 11,
+    })).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('bad-split','bad-fee')",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("an allocated order cannot change its commission basis or payable total", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    insertAllocation(db, "valid-basis-allocation");
+
+    expect(() => db.query(
+      "UPDATE orders SET commission_basis_minor = 900 WHERE id = 'commission-basis-order'",
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      "UPDATE orders SET total_minor = 1100 WHERE id = 'commission-basis-order'",
+    ).run()).toThrow();
+
+    expect(db.query(
+      "SELECT total_minor, commission_basis_minor, currency FROM orders WHERE id = 'commission-basis-order'",
+    ).get()).toEqual({
+      total_minor: 1000,
+      commission_basis_minor: 1000,
+      currency: "EGP",
+    });
+  } finally {
+    db.close();
+  }
+});
