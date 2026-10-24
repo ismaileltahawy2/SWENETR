@@ -163,8 +163,11 @@ export async function persistCurrencyConversion(
     // D1/SQLite adapters should report the affected-row count. If the
     // adapter omits metadata, verify the persisted identity and generated ID
     // below before reporting success.
-    if (result.meta?.changes !== undefined && result.meta.changes !== 1) {
-      throw new Error("Currency conversion insert did not create exactly one row");
+    if (
+      result.success === false ||
+      (result.meta?.changes !== undefined && result.meta.changes !== 1)
+    ) {
+      throw new Error("Currency conversion insert did not confirm exactly one successful row");
     }
 
     const created = await readExisting(db, requested);
