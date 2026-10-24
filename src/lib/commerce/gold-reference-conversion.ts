@@ -31,8 +31,15 @@ function assertDigits(value: number, label: string): void {
 }
 
 function assertEffectiveTimestamp(value: string, label: string): void {
-  if (typeof value !== "string" || value.trim() === "" || !Number.isFinite(Date.parse(value))) {
-    throw new TypeError(`${label} must be a valid timestamp`);
+  // Require an explicit timezone so the same snapshot cannot mean different
+  // instants on hosts configured for different local timezones.
+  const iso8601WithTimezone = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?(?:Z|[+-]\\d{2}:\\d{2})$/;
+  if (
+    typeof value !== "string" ||
+    !iso8601WithTimezone.test(value) ||
+    !Number.isFinite(Date.parse(value))
+  ) {
+    throw new TypeError(`${label} must be an ISO-8601 timestamp with an explicit timezone`);
   }
 }
 
