@@ -19,7 +19,7 @@ export type ConvertViaGoldInput = {
 };
 
 function assertCurrency(code: string, label: string): void {
-  if (!/^[A-Z]{3}$/.test(code)) {
+  if (typeof code !== "string" || !/^[A-Z]{3}$/.test(code)) {
     throw new TypeError(`${label} must be a three-letter uppercase currency code`);
   }
 }
@@ -27,6 +27,12 @@ function assertCurrency(code: string, label: string): void {
 function assertDigits(value: number, label: string): void {
   if (!Number.isInteger(value) || value < 0 || value > 4) {
     throw new RangeError(`${label} must be an integer between 0 and 4`);
+  }
+}
+
+function assertEffectiveTimestamp(value: string, label: string): void {
+  if (typeof value !== "string" || value.trim() === "" || !Number.isFinite(Date.parse(value))) {
+    throw new TypeError(`${label} must be a valid timestamp`);
   }
 }
 
@@ -44,9 +50,9 @@ function roundRatio(numerator: bigint, denominator: bigint, rule: FxRoundingRule
 /**
  * Second-priority valuation bridge: use after a verified direct FX quote is unavailable,
  * and before attempting a cross-rate. Each gold price is quoted in that currency's
- * minor units per gram of fine gold,
- * scaled by 1e8. Both prices must be verified and share the same effective instant.
- * This computes a currency conversion; it does not authorize physical-gold settlement.
+ * minor units per gram of fine gold, scaled by 1e8. Both prices must be verified and
+ * share the same effective instant. This computes a currency conversion; it does not
+ * authorize physical-gold settlement.
  */
 export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): number {
   const {
@@ -79,10 +85,15 @@ export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): num
   ) {
     throw new RangeError("Gold reference prices must be positive safe integers");
   }
-  if (!sourceEffectiveAt || sourceEffectiveAt !== targetEffectiveAt) {
+  assertEffectiveTimestamp(sourceEffectiveAt, "sourceEffectiveAt");
+  assertEffectiveTimestamp(targetEffectiveAt, "targetEffectiveAt");
+  if (Date.parse(sourceEffectiveAt) !== Date.parse(targetEffectiveAt)) {
     throw new RangeError("Gold fallback requires both prices to share the same effective timestamp");
   }
-  if (!sourceRateSource.trim() || !targetRateSource.trim()) {
+  if (
+    typeof sourceRateSource !== "string" || !sourceRateSource.trim() ||
+    typeof targetRateSource !== "string" || !targetRateSource.trim()
+  ) {
     throw new TypeError("Both gold reference prices require documented sources");
   }
   if (!["half_up", "half_even", "down"].includes(roundingRule)) {
@@ -99,8 +110,8 @@ export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): num
     return amountMinor;
   }
 
-  // The currency minor-unit exponents are already embedded in each price quote.
-  // Their ratio therefore converts minor units directly; no float arithmetic.
+  // Minor-unit precision is embedded in each price quote, so the ratio converts
+  // source minor units to target minor units directly without floating-point math.
   const converted = roundRatio(
     BigInt(amountMinor) * BigInt(targetGoldPriceMinorPerGramScaled),
     BigInt(sourceGoldPriceMinorPerGramScaled),
