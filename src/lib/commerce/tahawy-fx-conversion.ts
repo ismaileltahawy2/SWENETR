@@ -40,6 +40,50 @@ function roundQuotient(numerator: bigint, denominator: bigint, rule: FxRoundingR
   return quotient % 2n === 0n ? quotient : quotient + 1n;
 }
 
+export type ExactTahawyFxResult = {
+  /** Whole target-currency TAHAWY units; never rounded upward. */
+  amountTahawy: bigint;
+  /** Fractional target TAHAWY numerator still owed, over remainderDenominator. */
+  remainderNumerator: bigint;
+  /** Positive denominator for the exact fractional target TAHAWY remainder. */
+  remainderDenominator: bigint;
+};
+
+/**
+ * Converts without discarding a fractional target-TAHAWY remainder.
+ * Persist the remainder with the conversion record and carry it into later
+ * calculations; do not treat the whole-unit amount as the complete value.
+ */
+export function convertTahawyExact(input: ConvertTahawyInput): ExactTahawyFxResult {
+  const {
+    amountTahawy, sourceCurrency, targetCurrency, rateScaled,
+    sourceMinorDigits, targetMinorDigits,
+  } = input;
+  if (typeof amountTahawy !== "bigint" || amountTahawy < 0n) {
+    throw new RangeError("amountTahawy must be a non-negative bigint");
+  }
+  assertCurrency(sourceCurrency, "sourceCurrency");
+  assertCurrency(targetCurrency, "targetCurrency");
+  assertDigits(sourceMinorDigits, "sourceMinorDigits");
+  assertDigits(targetMinorDigits, "targetMinorDigits");
+  if (typeof rateScaled !== "bigint" || rateScaled <= 0n) {
+    throw new RangeError("rateScaled must be a positive bigint");
+  }
+  if (sourceCurrency === targetCurrency) {
+    if (rateScaled !== FX_RATE_SCALE || sourceMinorDigits !== targetMinorDigits) {
+      throw new RangeError("Same-currency conversion requires identity rate and equal precision");
+    }
+    return { amountTahawy, remainderNumerator: 0n, remainderDenominator: 1n };
+  }
+  const numerator = amountTahawy * rateScaled * pow10(targetMinorDigits);
+  const denominator = FX_RATE_SCALE * pow10(sourceMinorDigits);
+  return {
+    amountTahawy: numerator / denominator,
+    remainderNumerator: numerator % denominator,
+    remainderDenominator: denominator,
+  };
+}
+
 /**
  * Converts an internal TAHAWY balance between currencies using a frozen,
  * already-validated FX quote. Output remains an internal TAHAWY balance.
