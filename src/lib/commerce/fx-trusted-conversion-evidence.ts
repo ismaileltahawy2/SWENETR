@@ -17,6 +17,8 @@ export function selectFxConversionMethodFromTrustedEvidence(
   evidence: FxConversionEvidence,
   approvedSources: ReadonlySet<string>,
 ) {
+  if (typeof evidence !== "object" || evidence === null) return "unavailable";
+
   const approvedQuote = (
     quote: FxQuoteEvidence | null | undefined,
   ): FxQuoteEvidence | null =>
