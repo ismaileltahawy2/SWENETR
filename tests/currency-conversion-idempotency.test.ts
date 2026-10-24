@@ -76,6 +76,17 @@ describe("resolveCurrencyConversionRetry", () => {
     )).toThrow(/logical identity/);
   });
 
+  test("does not reuse records across purpose or business-reference identities", () => {
+    for (const changedIdentity of [
+      { ...existing, purpose: "settlement" as const },
+      { ...existing, referenceType: "invoice" },
+      { ...existing, referenceId: "order-456" },
+    ]) {
+      expect(() => resolveCurrencyConversionRetry(requested, changedIdentity))
+        .toThrow(/logical identity/);
+    }
+  });
+
   test("rejects reuse across different currency precision", () => {
     expect(() => resolveCurrencyConversionRetry(
       { ...requested, targetMinorDigits: 3 },
