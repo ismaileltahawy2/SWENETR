@@ -270,6 +270,32 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("reserve bucket caps prevent cumulative referral and Association over-allocation", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reserve-cap", "order-1", "commission:reserve-cap", "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-first", "allocation-reserve-cap", "referral", 3, "no_verified_referral");
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-over-cap", "allocation-reserve-cap", "referral", 2, "held_for_review")).toThrow();
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-association-first", "allocation-reserve-cap", "association", 1, "no_eligible_merchants");
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-association-over-cap", "allocation-reserve-cap", "association", 1, "fractional_minor_unit_remainder")).toThrow();
+
+    expect(db.query("SELECT bucket_key, SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-cap' GROUP BY bucket_key ORDER BY bucket_key").all())
+      .toEqual([
+        { bucket_key: "association", amount: 1 },
+        { bucket_key: "referral", amount: 3 },
+      ]);
+  } finally {
+    db.close();
+  }
+});
+
 test("cancellation restores stock once and records one event", () => {
   const db = createMigratedDatabase();
   try {
