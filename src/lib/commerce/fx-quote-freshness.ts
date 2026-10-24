@@ -20,7 +20,7 @@ export type FxQuoteFreshnessInput = {
 export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
   const { asOf, source, nowMs, maxAgeMs, maxFutureSkewMs = 0 } = input;
 
-  if (typeof source !== "string" || source.trim().length === 0) return false;
+  if (typeof source !== "string" || source.length === 0 || source !== source.trim()) return false;
   if (!Number.isFinite(nowMs) || nowMs < 0) return false;
   if (!Number.isSafeInteger(maxAgeMs) || maxAgeMs <= 0) return false;
   if (!Number.isSafeInteger(maxFutureSkewMs) || maxFutureSkewMs < 0) return false;
