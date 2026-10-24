@@ -34,7 +34,7 @@ function assertEffectiveTimestamp(value: string, label: string): void {
   // Require an explicit timezone so the same snapshot cannot mean different
   // instants on hosts configured for different local timezones.
   const match = typeof value === "string"
-    ? value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|([+-])(\d{2}):(\d{2}))$/)
+    ? value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(Z|([+-])(\d{2}):(\d{2}))$/)
     : null;
   if (!match) {
     throw new TypeError(label + " must be an ISO-8601 timestamp with an explicit timezone");
