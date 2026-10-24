@@ -38,8 +38,10 @@ export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
   const second = Number(timestampMatch[6]);
   const offsetHour = timestampMatch[8] ? Number(timestampMatch[9]) : 0;
   const offsetMinute = timestampMatch[8] ? Number(timestampMatch[10]) : 0;
-  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return false;
+  if (month < 1 || month > 12 || day < 1) return false;
+  const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (day > daysByMonth[month - 1]) return false;
   if (hour > 23 || minute > 59 || second > 59) return false;
   if (offsetHour > 23 || offsetMinute > 59) return false;
   const quoteTime = Date.parse(asOf);
