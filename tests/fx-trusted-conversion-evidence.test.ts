@@ -1,0 +1,52 @@
+import { describe, expect, test } from "bun:test";
+import { selectFxConversionMethodFromTrustedEvidence } from "../src/lib/commerce/fx-trusted-conversion-evidence";
+
+const nowMs = Date.parse("2026-10-24T03:00:00.000Z");
+const approved = new Set(["provider-a", "gold-a", "gold-b", "cross-a", "cross-b"]);
+const quote = (source: string) => ({ asOf: "2026-10-24T02:59:00.000Z", source });
+const config = { nowMs, maxAgeMs: 120_000 };
+
+describe("selectFxConversionMethodFromTrustedEvidence", () => {
+  test("allows a fresh direct quote from an allowlisted source", () => {
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      directQuote: quote("provider-a"),
+    }, approved)).toBe("direct");
+  });
+
+  test("rejects an unlisted direct source and falls back to valid approved gold references", () => {
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      directQuote: quote("attacker-controlled-label"),
+      sourceGoldReference: quote("gold-a"),
+      targetGoldReference: quote("gold-b"),
+    }, approved)).toBe("gold-reference");
+  });
+
+  test("fails closed when the only available evidence has an unapproved source", () => {
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      directQuote: quote("unlisted"),
+      sourceGoldReference: quote("unlisted"),
+      targetGoldReference: quote("unlisted"),
+      crossRateLegs: [quote("unlisted"), quote("unlisted")],
+    }, approved)).toBe("unavailable");
+  });
+
+  test("rejects a cross-rate path if any leg is from an unapproved source", () => {
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      crossRateLegs: [quote("cross-a"), quote("unknown")],
+    }, approved)).toBe("unavailable");
+  });
+
+  test("rejects all routes if the trusted allowlist is empty", () => {
+    expect(selectFxConversionMethodFromTrustedEvidence({
+      ...config,
+      directQuote: quote("provider-a"),
+      sourceGoldReference: quote("gold-a"),
+      targetGoldReference: quote("gold-b"),
+      crossRateLegs: [quote("cross-a")],
+    }, new Set())).toBe("unavailable");
+  });
+});
