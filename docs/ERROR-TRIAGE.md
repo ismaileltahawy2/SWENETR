@@ -49,3 +49,10 @@ These commits show recent fixes or regression coverage in the current branch. Be
 
 - **TRIAGE-006 — duplicate CircleCI config:** deleted root `circleci/config.yml` in commit `60bc034e2504204681879af4aca67c298b5289e6`; retained canonical `.circleci/config.yml`. This closes the duplicate-config cleanup only, not any application defect.
 - No application defect is marked closed by this cleanup. The earlier failed run's exact cause remains unknown despite the newer green status.
+
+## 2026-10-24 follow-up — canonical conversion identity guard
+
+- Commit `e6c5341a15fbcdd0c01ac6a399578a84379c251e` adds runtime rejection of leading/trailing whitespace in `referenceType`, `referenceId`, and `rateSnapshotId` inside the shared identity validator.
+- Commit `3f222293c6cb6a75b25ff9d742a0eab18d5b47c0` adds writer-level regression coverage asserting malformed reference identities are rejected and no conversion row is written.
+- CircleCI reports **failure** for both commits (runs [#450](https://circleci.com/gh/ismaileltahawy2/SWENETR/450) and [#451](https://circleci.com/gh/ismaileltahawy2/SWENETR/451)). The available status endpoint exposes only the failure summary; the job log is not accessible through the current repository connection. Therefore the exact failing assertion is **unknown**, and this change is **not verified**.
+- Next action: obtain the failed test output from the CircleCI job page, then fix only the demonstrated cause. Do not weaken the test, change commission rules, or renumber migrations as a guess.
