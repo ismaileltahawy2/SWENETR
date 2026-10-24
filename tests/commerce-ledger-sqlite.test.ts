@@ -854,7 +854,9 @@ test("allocated order attribution cannot be rewritten", () => {
         unit_price_minor: 1000,
         quantity: 1,
         currency: "EGP",
-        commission_basis_minor: null,
+        // Migration 0028 backfills legacy orders from total_minor; the failed
+        // attempted rewrite above must leave that canonical basis unchanged.
+        commission_basis_minor: 1000,
       });
   } finally {
     db.close();
