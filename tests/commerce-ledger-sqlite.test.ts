@@ -407,6 +407,27 @@ test("SQLite association pool reconciles reversed reserves and rewards consisten
   }
 });
 
+test("SQLite reversed association rewards and reserves are terminal", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reversed-terminal", "order-1", "commission:reversed-terminal", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-reversed-terminal", "allocation-reversed-terminal", "order-1", "merchant-1", "product-1", 1, "EGP", "reversed", "{}");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
+      .run("reserve-reversed-terminal", "allocation-reversed-terminal", "association", 1, "held_for_review", "reversed");
+
+    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-reversed-terminal'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-reversed-terminal'").run()).toThrow();
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-reversed-terminal'").get())
+      .toEqual({status:"reversed"});
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
+      .toEqual({status:"reversed"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
