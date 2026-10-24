@@ -337,6 +337,19 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("commission allocation writes must use the approved 50/40/10 split", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-split", "order-1", "commission:wrong-split", "EGP", 1000, 10, 6, 3, 1))
+      .toThrow(/commission allocation does not match the approved 50\/40\/10 split/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-wrong-split'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("commission reserve reasons must match their financial buckets", () => {
   const db = createMigratedDatabase();
   try {
