@@ -993,3 +993,19 @@ test("SQLite released commission reserves cannot be reopened", () => {
     db.close();
   }
 });
+
+
+test("SQLite soft-deleting a product hides it publicly but preserves historical order details", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND deleted_at IS NULL")
+      .run("product-1", "merchant-1");
+
+    expect(db.query("SELECT COUNT(*) AS count FROM products WHERE status='active' AND deleted_at IS NULL AND id='product-1'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT orders.id, orders.status, products.title AS product_title, orders.total_minor FROM orders JOIN products ON products.id=orders.product_id WHERE orders.id='order-1' AND orders.merchant_id='merchant-1'").get())
+      .toEqual({ id: "order-1", status: "accepted", product_title: "Fixture Product", total_minor: 1000 });
+  } finally {
+    db.close();
+  }
+});
