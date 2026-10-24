@@ -39,7 +39,9 @@ export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
   const second = Number(timestampMatch[6]);
   const offsetHour = timestampMatch[8] ? Number(timestampMatch[9]) : 0;
   const offsetMinute = timestampMatch[8] ? Number(timestampMatch[10]) : 0;
-  if (month < 1 || month > 12 || day < 1) return false;
+  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
+  // RFC 3339 uses -00:00 to mean the local offset is unknown, not UTC.
+  if (timestampMatch[8] === "-" && offsetHour === 0 && offsetMinute === 0) return false;
   const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const daysByMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   if (day > daysByMonth[month - 1]) return false;
