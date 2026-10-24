@@ -82,10 +82,19 @@ describe("isFxQuoteFresh", () => {
       "2026-10-24T02:60:00.000Z",
       "2026-10-24T02:59:60.000Z",
       "2026-10-24T02:59:00+24:00",
+      "2026-10-24T02:59:00+15:00",
+      "2026-10-24T02:59:00+14:01",
+      "2026-10-24T02:59:00-14:01",
       "2026-10-24T02:59:00+02:60",
     ]) {
       expect(isFxQuoteFresh({ asOf, source: "verified-provider", nowMs, maxAgeMs: 120_000 })).toBe(false);
     }
+    expect(isFxQuoteFresh({
+      asOf: "2026-10-24T16:59:00+14:00",
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: Number.MAX_SAFE_INTEGER,
+    })).toBe(true); // The largest ISO offset is valid at exactly 14:00.
     expect(isFxQuoteFresh({
       asOf: "not-a-date",
       source: "verified-provider",
