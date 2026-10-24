@@ -510,3 +510,5 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Added `tests/currency-conversion-writer.test.ts` for first-write/exact-retry behavior, conflicting retries without mutation, missing snapshots, storage-range rejection, and settlement exclusion.
 - CircleCI `ci/circleci: verify` passed on test commit `de605bfb933473d6c8e837d84468781e8a800c75`.
 - Remaining gap: the writer is not yet wired into an authenticated server action, and the writer tests use a SQLite adapter rather than a real Wrangler local D1/Worker request. Ownership checks, concurrent request tests, and ambiguous write/read failure tests remain required before integration can be called complete.
+
+- Follow-up hardening: added concurrent exact-retry coverage (12 simultaneous calls converge on one row) and a fail-closed test for an ambiguous insert whose reconciliation read fails. CircleCI passed on commit `93e806dabc0dff4fc0331fd801cb5e22709ef227`.
