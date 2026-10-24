@@ -294,7 +294,7 @@ test("SQLite ledger rejects duplicate allocations, reserve buckets, and merchant
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
       .run("product-2", "merchant-2", "Matched Product", 1200, 3);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("allocation-unique", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+      .run("allocation-unique", "order-1", "commission:order-1", "EGP", 1000, 10, 4, 4, 2);
 
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-duplicate-order", "order-1", "commission:order-1:retry", "EGP", 1000, 10, 5, 4, 1)).toThrow();
@@ -533,7 +533,7 @@ test("SQLite association rewards and reserves cannot be rewritten or deleted", (
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
       .run("product-2", "merchant-2", "Matched Product", 1200, 3);
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("allocation-append-only", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+      .run("allocation-append-only", "order-1", "commission:order-1", "EGP", 1000, 10, 4, 4, 2);
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-append-only", "allocation-append-only", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}");
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
