@@ -13,6 +13,16 @@ describe("isFxQuoteFresh", () => {
     })).toBe(true);
   });
 
+  test("accepts the exact stale-age boundary but rejects a quote one millisecond older", () => {
+    const base = {
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+    };
+    expect(isFxQuoteFresh({ ...base, asOf: new Date(nowMs - 120_000).toISOString() })).toBe(true);
+    expect(isFxQuoteFresh({ ...base, asOf: new Date(nowMs - 120_001).toISOString() })).toBe(false);
+  });
+
   test("rejects stale quotes and missing source metadata", () => {
     expect(isFxQuoteFresh({
       asOf: "2026-10-24T02:00:00.000Z",
@@ -51,6 +61,17 @@ describe("isFxQuoteFresh", () => {
     })).toBe(false);
   });
 
+  test("accepts only future timestamps within the exact configured clock-skew boundary", () => {
+    const base = {
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+      maxFutureSkewMs: 1_000,
+    };
+    expect(isFxQuoteFresh({ ...base, asOf: new Date(nowMs + 1_000).toISOString() })).toBe(true);
+    expect(isFxQuoteFresh({ ...base, asOf: new Date(nowMs + 1_001).toISOString() })).toBe(false);
+  });
+
   test("rejects invalid freshness configuration", () => {
     expect(isFxQuoteFresh({
       asOf: "2026-10-24T02:59:00.000Z",
@@ -63,6 +84,13 @@ describe("isFxQuoteFresh", () => {
       source: "verified-provider",
       nowMs: Number.NaN,
       maxAgeMs: 120_000,
+    })).toBe(false);
+    expect(isFxQuoteFresh({
+      asOf: "2026-10-24T02:59:00.000Z",
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+      maxFutureSkewMs: -1,
     })).toBe(false);
   });
 });
