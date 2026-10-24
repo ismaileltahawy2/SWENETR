@@ -362,7 +362,7 @@ test("order creation rejects a merchant that does not own the product", () => {
 test("Association suspension before reward write preserves the entire pool in reserve", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000 WHERE id='order-1'").run();
+    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000,commission_basis_minor=10000 WHERE id='order-1'").run();
     db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
       .run("canonical-1", "Example", "Model X", "new", "example:model-x");
     db.query("UPDATE products SET canonical_product_id='canonical-1' WHERE id='product-1'").run();
@@ -467,7 +467,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
 test("duplicate reward writes preserve Association pool conservation", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000 WHERE id='order-1'").run();
+    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000,commission_basis_minor=10000 WHERE id='order-1'").run();
     db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
       .run("canonical-duplicate-reward", "Example", "Model Duplicate", "new", "example:model-duplicate");
     db.query("UPDATE products SET canonical_product_id='canonical-duplicate-reward' WHERE id='product-1'").run();
