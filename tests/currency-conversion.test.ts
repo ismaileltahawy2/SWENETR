@@ -1,0 +1,97 @@
+import { describe, expect, test } from "bun:test";
+import { convertCurrencyMinor } from "../src/lib/commerce/currency-conversion";
+
+describe("convertCurrencyMinor", () => {
+  test("converts USD cents to EGP piastres without floating point", () => {
+    expect(convertCurrencyMinor({
+      amountMinor: 100,
+      sourceCurrency: "USD",
+      targetCurrency: "EGP",
+      rateScaled: 5_000_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(5000);
+  });
+
+  test("supports the inverse quote independently", () => {
+    expect(convertCurrencyMinor({
+      amountMinor: 5000,
+      sourceCurrency: "EGP",
+      targetCurrency: "USD",
+      rateScaled: 2_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(100);
+  });
+
+  test("handles currencies with different minor-unit precision", () => {
+    // One unit with zero decimals converts at 1.25 target major units.
+    expect(convertCurrencyMinor({
+      amountMinor: 3,
+      sourceCurrency: "JPY",
+      targetCurrency: "KWD",
+      rateScaled: 125_000_000,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 3,
+    })).toBe(3750);
+  });
+
+  test("applies half-up, half-even and down rounding deterministically", () => {
+    const base = {
+      amountMinor: 1,
+      sourceCurrency: "USD",
+      targetCurrency: "EUR",
+      rateScaled: 50_000_000,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 0,
+    } as const;
+    expect(convertCurrencyMinor({ ...base, roundingRule: "half_up" })).toBe(1);
+    expect(convertCurrencyMinor({ ...base, roundingRule: "half_even" })).toBe(0);
+    expect(convertCurrencyMinor({ ...base, roundingRule: "down" })).toBe(0);
+
+    expect(convertCurrencyMinor({
+      ...base,
+      amountMinor: 3,
+      roundingRule: "half_even",
+    })).toBe(2);
+  });
+
+  test("same currency is an exact identity only with matching precision and rate", () => {
+    expect(convertCurrencyMinor({
+      amountMinor: 1234,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: 100_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(1234);
+    expect(() => convertCurrencyMinor({
+      amountMinor: 1234,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: 99_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toThrow(RangeError);
+  });
+
+  test("rejects invalid inputs and unsafe output amounts", () => {
+    const base = {
+      amountMinor: 100,
+      sourceCurrency: "USD",
+      targetCurrency: "EGP",
+      rateScaled: 5_000_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    } as const;
+    expect(() => convertCurrencyMinor({ ...base, amountMinor: -1 })).toThrow(RangeError);
+    expect(() => convertCurrencyMinor({ ...base, amountMinor: 1.5 })).toThrow(RangeError);
+    expect(() => convertCurrencyMinor({ ...base, rateScaled: 0 })).toThrow(RangeError);
+    expect(() => convertCurrencyMinor({ ...base, sourceCurrency: "usd" })).toThrow(TypeError);
+    expect(() => convertCurrencyMinor({
+      ...base,
+      amountMinor: Number.MAX_SAFE_INTEGER,
+      rateScaled: Number.MAX_SAFE_INTEGER,
+    })).toThrow(RangeError);
+  });
+});
