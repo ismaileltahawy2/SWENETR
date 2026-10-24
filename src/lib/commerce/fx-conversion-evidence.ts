@@ -34,6 +34,7 @@ function sameEffectiveInstant(left: FxQuoteEvidence, right: FxQuoteEvidence): bo
 export function selectFxConversionMethodFromEvidence(
   evidence: FxConversionEvidence,
 ): FxConversionMethod {
+  try {
   // TypeScript types do not protect runtime callers; malformed evidence must fail closed.
   if (typeof evidence !== "object" || evidence === null) return "unavailable";
 
@@ -73,4 +74,8 @@ export function selectFxConversionMethodFromEvidence(
   };
 
   return selectFxConversionMethod(availability);
+  } catch {
+    // Runtime evidence may contain throwing accessors; never let it escape validation.
+    return "unavailable";
+  }
 }
