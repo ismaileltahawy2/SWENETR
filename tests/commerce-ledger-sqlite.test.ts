@@ -599,9 +599,8 @@ test("a tiny Association pool with eligible merchants is reserved as a minor-uni
 
     const expectedRewardCount = 0;
     const eligibleMerchantCount = 2;
-    const reserveReason = "held_for_review";
-    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),CASE WHEN ?=0 THEN 'no_eligible_merchants' WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN ? ELSE 'fractional_minor_unit_remainder' END FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)")
-      .run("reserve-tiny-association", "allocation-tiny-association", eligibleMerchantCount, expectedRewardCount, reserveReason, "allocation-tiny-association");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),CASE WHEN ?=1 THEN 'held_for_review' WHEN ?=0 THEN 'no_eligible_merchants' WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN 'held_for_review' ELSE 'fractional_minor_unit_remainder' END FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)")
+      .run("reserve-tiny-association", "allocation-tiny-association", 0, eligibleMerchantCount, expectedRewardCount, "allocation-tiny-association");
 
     expect(db.query("SELECT amount_minor,reason FROM commission_reserves WHERE id='reserve-tiny-association'").get())
       .toEqual({ amount_minor: 1, reason: "fractional_minor_unit_remainder" });
