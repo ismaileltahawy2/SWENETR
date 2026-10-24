@@ -221,6 +221,20 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects caller-supplied source precision that disagrees with runtime metadata", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceMinorDigits: 0,
+      })).rejects.toThrow(/precision does not match runtime currency metadata/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("does not allow settlement through the reporting/comparison writer", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
