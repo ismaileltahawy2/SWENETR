@@ -2,7 +2,7 @@
 -- Its amounts and pool limits must never be rewritten after insertion, and the
 -- ledger row itself must not be deleted to erase the accounting basis.
 CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_financial_facts_immutable
-BEFORE UPDATE OF id, order_id, idempotency_key, currency, gross_minor, commission_minor, project_share_minor, referral_share_minor, association_pool_minor ON commission_allocations
+BEFORE UPDATE OF id, order_id, idempotency_key, currency, gross_minor, commission_minor, project_share_minor, referral_share_minor, association_pool_minor, referral_user_id, rule_version ON commission_allocations
 WHEN NEW.id IS NOT OLD.id
   OR NEW.order_id IS NOT OLD.order_id
   OR NEW.idempotency_key IS NOT OLD.idempotency_key
@@ -12,6 +12,8 @@ WHEN NEW.id IS NOT OLD.id
   OR NEW.project_share_minor IS NOT OLD.project_share_minor
   OR NEW.referral_share_minor IS NOT OLD.referral_share_minor
   OR NEW.association_pool_minor IS NOT OLD.association_pool_minor
+  OR NEW.referral_user_id IS NOT OLD.referral_user_id
+  OR NEW.rule_version IS NOT OLD.rule_version
 BEGIN
   SELECT RAISE(ABORT, 'commission allocation financial facts are immutable');
 END;
