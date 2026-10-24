@@ -695,6 +695,27 @@ test("Association rewards must match their allocation order and currency", () =>
   }
 });
 
+test("zero-value Association rewards cannot occupy a merchant's unique reward slot", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-positive-reward", "order-1", "commission:positive-reward", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-zero-value", "allocation-positive-reward", "order-1", "merchant-1", "product-1", 0, "EGP", "held", "{}"))
+      .toThrow(/Association rewards must have a positive amount/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='reward-zero-value'").get())
+      .toEqual({ count: 0 });
+
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-positive-after-zero-attempt", "allocation-positive-reward", "order-1", "merchant-1", "product-1", 1, "EGP", "held", "{}");
+    expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-positive-after-zero-attempt'").get())
+      .toEqual({ amount_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("Association reward snapshot persists eligibility facts from the guarded write", () => {
   const db = createMigratedDatabase();
   try {
