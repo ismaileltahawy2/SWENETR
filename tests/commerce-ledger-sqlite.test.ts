@@ -402,6 +402,28 @@ test("SQLite reserve guards reject premature release and preserve financial amou
   }
 });
 
+test("SQLite commission allocations enforce rounded 1% totals and exact share reconciliation", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertAllocation = (id: string, gross: number, commission: number, project: number, referral: number, association: number) =>
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(id, "order-1", "commission:" + id, "EGP", gross, commission, project, referral, association);
+
+    // 1000 minor units = EGP 10.00; 1% is 10 minor units.
+    expect(() => insertAllocation("allocation-bad-rate", 1000, 9, 4, 3, 2)).toThrow();
+    expect(() => insertAllocation("allocation-bad-share-sum", 1000, 10, 5, 3, 1)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({count:0});
+
+    // The schema rounds 1% to the nearest minor unit, with half-up behavior.
+    expect(() => insertAllocation("allocation-below-half", 49, 0, 0, 0, 0)).not.toThrow();
+    expect(() => insertAllocation("allocation-half-up", 50, 1, 1, 0, 0)).toThrow();
+    expect(db.query("SELECT gross_minor,commission_minor FROM commission_allocations WHERE id='allocation-below-half'").get())
+      .toEqual({gross_minor:49,commission_minor:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite commission allocations require an accepted order", () => {
   const db = createMigratedDatabase();
   try {
