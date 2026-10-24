@@ -123,6 +123,20 @@ test("commission allocations cannot be inserted directly into terminal states", 
   }
 });
 
+test("commission allocation cancellation and reversal require reviewed reconciliation", () => {
+  const db = createMigratedDatabase();
+  try {
+    for (const status of ["cancelled", "reversed"]) {
+      expect(() => db.query("UPDATE commission_allocations SET status=? WHERE id='allocation-reserve-test'").run(status))
+        .toThrow(/commission allocations cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+      expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'").get())
+        .toEqual({ status: "pending" });
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test("cancelled and reversed commission allocations cannot reopen", () => {
   const db = createMigratedDatabase();
   try {
