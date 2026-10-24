@@ -1,0 +1,122 @@
+import { Database } from "bun:sqlite";
+import { describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../src/lib/commerce/currency-conversion-writer";
+
+function createMigratedDatabase() {
+  const sqlite = new Database(":memory:");
+  sqlite.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) sqlite.exec(sql);
+  }
+  sqlite.query(`INSERT INTO exchange_rate_snapshots
+    (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "fx-writer-usd-egp", "USD", "EGP", 5000000000, 100000000,
+      "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+    );
+
+  const db: CurrencyConversionDatabase = {
+    prepare(query: string) {
+      let values: Array<string | number | null> = [];
+      return {
+        bind(...next: Array<string | number | null>) {
+          values = next;
+          return this;
+        },
+        async first<T>() {
+          return (sqlite.query(query).get(...values) as T | null) ?? null;
+        },
+        async run() {
+          const result = sqlite.query(query).run(...values);
+          return { success: true, meta: { changes: result.changes } };
+        },
+      };
+    },
+  };
+  return { sqlite, db };
+}
+
+const request = {
+  purpose: "reporting" as const,
+  referenceType: "order",
+  referenceId: "order-writer-1",
+  rateSnapshotId: "fx-writer-usd-egp",
+  sourceAmountMinor: 1000n,
+  sourceCurrency: "USD",
+  targetAmountMinor: 50000n,
+  targetCurrency: "EGP",
+  sourceMinorDigits: 2,
+  targetMinorDigits: 2,
+  roundingRule: "half_up" as const,
+  conversionRuleVersion: "fx-minor-units-v1",
+};
+
+describe("persistCurrencyConversion", () => {
+  test("creates once and reuses the same immutable row for an exact retry", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const first = await persistCurrencyConversion(db, request);
+      const retry = await persistCurrencyConversion(db, request);
+      expect(first.outcome).toBe("created");
+      expect(retry.outcome).toBe("reused");
+      expect(retry.record.id).toBe(first.record.id);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects a conflicting retry and preserves the original stored result", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const first = await persistCurrencyConversion(db, request);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        targetAmountMinor: 50001n,
+      })).rejects.toThrow(/does not match the rate snapshot|Conflicting currency conversion retry/);
+      expect(sqlite.query("SELECT id, CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions").get())
+        .toEqual({ id: first.record.id, target_amount_minor: "50000" });
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects unknown snapshots and out-of-range integer values before inserting", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        rateSnapshotId: "missing-snapshot",
+      })).rejects.toThrow(/snapshot does not exist/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceAmountMinor: 1n << 63n,
+      })).rejects.toThrow(/signed 64-bit/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("does not allow settlement through the reporting/comparison writer", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        purpose: "settlement",
+      } as never)).rejects.toThrow();
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+});
