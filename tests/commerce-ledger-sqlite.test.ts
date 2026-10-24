@@ -656,6 +656,9 @@ test("duplicate reward writes preserve Association pool conservation", () => {
 
     const rewards = db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get() as { amount: number };
     expect(rewards.amount).toBe(10);
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-association-over-cap", "allocation-duplicate-reward", "association", 1, "test_over_cap"))
+      .toThrow(/association reserve exceeds remaining association pool/);
     expect(db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),'fractional_minor_unit_remainder' FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)")
       .run("reserve-duplicate-reward", "allocation-duplicate-reward", "allocation-duplicate-reward").changes).toBe(0);
     expect(db.query("SELECT (SELECT COALESCE(SUM(amount_minor),0) FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward') + (SELECT COALESCE(SUM(amount_minor),0) FROM commission_reserves WHERE allocation_id='allocation-duplicate-reward' AND bucket_key='association') AS accounted_minor").get())
