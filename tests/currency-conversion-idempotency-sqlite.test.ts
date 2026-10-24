@@ -41,7 +41,7 @@ function insertConversion(db: Database, overrides: Record<string, string | numbe
     source_minor_digits: 2,
     target_minor_digits: 2,
     rounding_rule: "half_up",
-    conversion_rule_version: "fx-v1",
+    conversion_rule_version: "fx-minor-units-v1",
     ...overrides,
   };
   db.query(`INSERT INTO currency_conversions
