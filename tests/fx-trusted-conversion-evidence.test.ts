@@ -7,6 +7,17 @@ const quote = (source: string) => ({ asOf: "2026-10-24T02:59:00.000Z", source })
 const config = { nowMs, maxAgeMs: 120_000 };
 
 describe("selectFxConversionMethodFromTrustedEvidence", () => {
+  test("fails closed for null or non-object evidence at runtime", () => {
+    expect(selectFxConversionMethodFromTrustedEvidence(
+      null as unknown as Parameters<typeof selectFxConversionMethodFromTrustedEvidence>[0],
+      approved,
+    )).toBe("unavailable");
+    expect(selectFxConversionMethodFromTrustedEvidence(
+      "malformed" as unknown as Parameters<typeof selectFxConversionMethodFromTrustedEvidence>[0],
+      approved,
+    )).toBe("unavailable");
+  });
+
   test("allows a fresh direct quote from an allowlisted source", () => {
     expect(selectFxConversionMethodFromTrustedEvidence({
       ...config,
