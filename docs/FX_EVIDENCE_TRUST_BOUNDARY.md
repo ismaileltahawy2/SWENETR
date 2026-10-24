@@ -27,6 +27,8 @@ Gold fallback requires both currency reference prices to describe the same effec
 
 Migration `0021_currency_snapshot_timestamp_integrity.sql` adds database insert guards requiring parseable effective/capture timestamps and capture time at or after effective time for both FX and gold-reference snapshots. It also enforces identity rates for same-currency FX snapshots. SQLite's timestamp parser is a database-level integrity check, not a substitute for the application's strict timezone-qualified ISO timestamp validation.
 
+Migration `0022_currency_conversion_idempotency_payload.sql` rejects a second conversion record with the same logical identity (purpose, reference type, reference ID, and rate snapshot), rather than silently allowing a replay or conflicting result. The application should still make retries explicit and idempotent: a duplicate request must load and verify the existing immutable result instead of inserting another row. Database rejection alone is not a user-friendly retry strategy.
+
 ## Operational tests required
 
 - Approved provider succeeds; unknown or unapproved provider fails closed.
@@ -36,6 +38,7 @@ Migration `0021_currency_snapshot_timestamp_integrity.sql` adds database insert 
 - Quote evidence, conversion result, and idempotency reference remain bound to the same immutable operation.
 - A rejected or unavailable valuation cannot proceed to settlement.
 - Snapshot insertion rejects malformed timestamps, capture-before-effective chronology, and non-identity same-currency rates.
+- A duplicate logical conversion identity is rejected even if a retry changes its amount, rounding rule, or rule version.
 
 ## Current implementation boundary
 
