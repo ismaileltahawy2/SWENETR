@@ -971,11 +971,12 @@ test("SQLite released commission reserves cannot be reopened", () => {
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-released-reserve-terminal", "order-1", "commission:released-reserve-terminal", "EGP", 1000, 10, 5, 4, 1);
-    // Seed a historical released row without changing the production release guard.
-    // The insert guard is disabled only in this isolated fixture; the update guard stays intact.
-    db.query("DROP TRIGGER trg_commission_reserves_no_release_insert");
+    // Build a historical released row from a valid reserved row. This fixture bypasses
+    // only the production release gate; the terminal-state guard remains enabled.
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
-      .run("reserve-released-terminal", "allocation-released-reserve-terminal", "referral", 4, "no_verified_referral", "released");
+      .run("reserve-released-terminal", "allocation-released-reserve-terminal", "referral", 4, "no_verified_referral", "reserved");
+    db.query("DROP TRIGGER trg_commission_reserves_no_release_update");
+    db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'");
 
     expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-released-terminal'").run()).toThrow();
     expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-released-terminal'").get())
