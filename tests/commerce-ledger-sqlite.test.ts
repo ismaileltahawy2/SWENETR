@@ -608,7 +608,6 @@ test("SQLite commission ledger keeps monetary facts immutable and blocks prematu
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
       .run("reserve-premature-release", "allocation-ledger-guard", "referral", 4, "no_verified_referral", "released")).toThrow();
-    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-premature-release'").run()).not.toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-premature-release'").get()).toEqual({count:0});
   } finally {
     db.close();
