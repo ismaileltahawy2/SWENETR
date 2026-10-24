@@ -36,3 +36,9 @@ When a currency valuation path is required, use the approved order:
 4. If no valid path exists, mark valuation unavailable and hold for review.
 
 This standard defines an internal unit and does not itself authorize FX conversion or payment.
+
+## Intellectual-property action item
+
+When SWENETR begins formal legal registration and engages legal/IP counsel, explicitly review TAHAWY for possible patent or other appropriate intellectual-property protection before any further public technical disclosure. Prepare a dated invention record and prior-art search, then ask a qualified Egyptian patent/IP professional to assess eligibility and filing strategy. Do not assume the concept is automatically patentable: Egyptian law excludes certain subject matter, including mathematical methods and programs/schemes, and requires novelty, inventive step, and industrial applicability. Preserve the original concept date and subsequent technical implementation history.
+
+**Reminder trigger:** At the start of SWENETR's formal legal-registration process or first engagement with an IP lawyer, raise this TAHAWY protection review as a required agenda item.
