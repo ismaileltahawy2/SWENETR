@@ -374,9 +374,14 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   expect(() => db.query("UPDATE commission_reserves SET amount_minor=39 WHERE id='immutable-reserve'").run()).toThrow();
   expect(() => db.query("DELETE FROM commission_reserves WHERE id='immutable-reserve'").run()).toThrow();
 
-  // Lifecycle state can change without rewriting the monetary fact itself.
+  // Association reward lifecycle transitions are allowed without changing monetary facts.
   expect(db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='immutable-reward'").run().changes).toBe(1);
-  expect(db.query("UPDATE commission_reserves SET status='reversed' WHERE id='immutable-reserve'").run().changes).toBe(1);
+
+  // Reserve reversals remain blocked until the reviewed reconciliation workflow exists.
+  expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='immutable-reserve'").run())
+    .toThrow(/cannot be reversed before reviewed reconciliation controls exist/);
+  expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='immutable-reserve'").get())
+    .toEqual({ status: "reserved", amount_minor: 40 });
 });
 
 
