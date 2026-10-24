@@ -36,26 +36,21 @@ export function getCurrencyMinorDigits(currency: unknown): number {
     throw new RangeError("Currency is not in the runtime's supported currency registry");
   }
 
-  let digits: number;
+  let resolvedDigits: unknown;
   try {
-    const resolved = new Intl.NumberFormat("en", {
+    resolvedDigits = new Intl.NumberFormat("en", {
       style: "currency",
       currency,
-    }).resolvedOptions();
-    const resolvedDigits = resolved.maximumFractionDigits;
-    if (typeof resolvedDigits !== "number") {
-      throw new RangeError("Currency precision is unavailable");
-    }
-    digits = resolvedDigits;
-  } catch (error) {
-    if (error instanceof RangeError && error.message === "Currency precision is unavailable") {
-      throw error;
-    }
+    }).resolvedOptions().maximumFractionDigits;
+  } catch {
     throw new RangeError("Currency precision is unavailable");
   }
 
-  if (!Number.isInteger(digits) || digits < 0 || digits > 4) {
+  if (typeof resolvedDigits !== "number") {
+    throw new RangeError("Currency precision is unavailable");
+  }
+  if (!Number.isInteger(resolvedDigits) || resolvedDigits < 0 || resolvedDigits > 4) {
     throw new RangeError("Currency precision is outside the supported storage policy");
   }
-  return digits;
+  return resolvedDigits;
 }
