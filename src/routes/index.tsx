@@ -2,9 +2,14 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateIncludedPrice } from "@/lib/commerce/included-price";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
+function customerPriceMinor(baseMinor: number): number {
+  if (!Number.isSafeInteger(baseMinor) || baseMinor < 1) return baseMinor;
+  return calculateIncludedPrice(baseMinor).payableMinor;
+}
 type Product = {
   id: string;
   title: string;
@@ -650,7 +655,7 @@ function HomePage() {
                   <div className="sw-product-buy">
                     <strong>
                       {money(
-                        product.price_minor,
+                        customerPriceMinor(product.price_minor),
                         product.currency,
                         language === "ar" ? "ar-EG" : "en-EG",
                       )}
@@ -884,7 +889,7 @@ function HomePage() {
               <span>{selectedProduct.category}</span>
               <strong>
                 {money(
-                  selectedProduct.price_minor,
+                  customerPriceMinor(selectedProduct.price_minor),
                   selectedProduct.currency,
                   language === "ar" ? "ar-EG" : "en-EG",
                 )}
