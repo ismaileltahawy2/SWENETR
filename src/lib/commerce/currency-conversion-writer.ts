@@ -1,3 +1,4 @@
+import { getCurrencyMinorDigits } from "./currency-minor-units";
 import {
   validateCurrencyConversionWrite,
   type CurrencyConversionPayload,
@@ -117,6 +118,17 @@ export async function persistCurrencyConversion(
     rateScaled: BigInt(snapshotRow.rate_scaled),
     rateScale: BigInt(snapshotRow.rate_scale),
   };
+
+  // Never trust caller-supplied precision: resolve it from runtime currency
+  // metadata and fail closed if the currency or metadata is unavailable.
+  const sourceMinorDigits = getCurrencyMinorDigits(requested.sourceCurrency);
+  const targetMinorDigits = getCurrencyMinorDigits(requested.targetCurrency);
+  if (
+    requested.sourceMinorDigits !== sourceMinorDigits ||
+    requested.targetMinorDigits !== targetMinorDigits
+  ) {
+    throw new Error("Currency minor-unit precision does not match runtime currency metadata");
+  }
 
   const existing = await readExisting(db, requested);
   const decision = validateCurrencyConversionWrite(requested, snapshot, existing);
