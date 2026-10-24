@@ -233,7 +233,10 @@ describe("snapshot-bound conversion rounding and validation", () => {
   test("rejects invalid rates, scales, and negative amounts", () => {
     expect(() => assertCurrencyConversionMatchesSnapshot(basePayload, {
       ...tieSnapshot, rateScaled: 0n,
-    })).toThrow(/invalid scale or rate/);
+    })).toThrow(/invalid scale, non-positive rate, or out-of-range rate/);
+    expect(() => assertCurrencyConversionMatchesSnapshot(basePayload, {
+      ...tieSnapshot, rateScaled: (1n << 63n),
+    })).toThrow(/out-of-range rate/);
     expect(() => assertCurrencyConversionMatchesSnapshot({
       ...basePayload, sourceAmountMinor: -1n,
     }, tieSnapshot)).toThrow(/non-negative/);
