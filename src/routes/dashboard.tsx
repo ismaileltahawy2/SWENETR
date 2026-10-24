@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateIncludedPrice } from "@/lib/commerce/included-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
@@ -9,6 +10,10 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
+function customerPriceMinor(baseMinor: number): number {
+  if (!Number.isSafeInteger(baseMinor) || baseMinor < 1) return baseMinor;
+  return calculateIncludedPrice(baseMinor).payableMinor;
+}
 function money(minor: number, currency = "EGP") {
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
@@ -322,7 +327,7 @@ function DashboardPage() {
                         </select>
                       </label>
                       <label>
-                        السعر بالجنيه
+                        السعر الأساسي بالجنيه
                         <input
                           name="price"
                           type="number"
@@ -334,6 +339,7 @@ function DashboardPage() {
                         />
                       </label>
                     </div>
+                    <p className="sw-form-hint">السعر الذي تدخله هو سعر التاجر الأساسي. يظهر للعميل السعر شاملًا حصة SWENETR البالغة 1%، دون إضافتها كرسوم منفصلة عند الطلب.</p>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <p className="sw-overline">مطابقة المنتج لجمعية التجار — املأ المواصفات الدقيقة إن توفرت</p>
                     <div className="sw-form-two">
@@ -391,7 +397,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(p.price_minor, p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{money(customerPriceMinor(p.price_minor), p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
