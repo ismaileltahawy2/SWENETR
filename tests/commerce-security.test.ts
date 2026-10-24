@@ -136,3 +136,57 @@ test("manual design-test cleanup is narrowly scoped and preserves ledger-linked 
   expect(migration).not.toContain("DELETE FROM commission_reserves");
   expect(migration).not.toContain("DELETE FROM association_pool_rewards");
 });
+
+test("merchant product and order reads are scoped to the authenticated merchant", () => {
+  const dashboardStart = api.indexOf("export const getMerchantDashboard");
+  const dashboardEnd = api.indexOf("export const ", dashboardStart + 1);
+  const dashboard = api.slice(dashboardStart, dashboardEnd);
+  expect(dashboard).toContain('if (!user || user.role !== "merchant")');
+  expect(dashboard).toContain("WHERE owner_id=?");
+  expect(dashboard).toContain(".bind(user.id)");
+  expect(dashboard).toContain("WHERE orders.merchant_id=?");
+  expect(dashboard).toContain("products.owner_id=orders.merchant_id");
+
+  const deleteStart = api.indexOf("export const deleteMerchantProduct");
+  const deleteEnd = api.indexOf("export const ", deleteStart + 1);
+  const deleteHandler = api.slice(deleteStart, deleteEnd);
+  expect(deleteHandler).toContain('if (!user || user.role !== "merchant")');
+  expect(deleteHandler).toContain("WHERE id=? AND owner_id=? AND deleted_at IS NULL");
+  expect(deleteHandler).toContain(".bind(data.productId, user.id)");
+});
+
+test("order state changes require the authenticated merchant to own the order", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain('if (!user || user.role !== "merchant")');
+  expect(handler).toContain('WHERE id=? AND merchant_id=? AND status IN (\'pending\',\'accepted\')');
+  expect(handler).toContain(".bind(data.orderId,user.id)");
+  expect(handler).toContain("WHERE id=? AND merchant_id=?");
+});
+
+test("registration and login fail closed when trusted edge client IP is absent", () => {
+  const ipHelper = api.slice(api.indexOf("function requestIp()"), api.indexOf("async function incrementRateLimit"));
+  expect(ipHelper).toContain('getRequestHeader("cf-connecting-ip")');
+  expect(ipHelper).toContain("return ip && ip.trim() ? ip : null");
+
+  for (const name of ["registerAccount", "loginAccount", "placeOrder"]) {
+    const start = api.indexOf(`export const ${name}`);
+    const end = api.indexOf("export const ", start + 1);
+    const handler = api.slice(start, end < 0 ? undefined : end);
+    expect(handler).toContain("const ip = requestIp()");
+    expect(handler).toContain("if (!ip) return { ok: false as const");
+  }
+});
+
+test("session cookies remain HttpOnly, Secure, and SameSite=Lax with bounded lifetime", () => {
+  const start = api.indexOf("function setSessionCookie");
+  const end = api.indexOf("\n}", start);
+  const cookie = api.slice(start, end);
+  expect(cookie).toContain("HttpOnly");
+  expect(cookie).toContain("Secure");
+  expect(cookie).toContain("SameSite=Lax");
+  expect(cookie).toContain("Max-Age=${maxAge}");
+  expect(api).toContain("expires_at > datetime('now')");
+});
+
