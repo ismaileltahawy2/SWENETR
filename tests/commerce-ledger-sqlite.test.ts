@@ -1009,3 +1009,28 @@ test("SQLite soft-deleting a product hides it publicly but preserves historical 
     db.close();
   }
 });
+
+
+test("SQLite cancellation restores stock once even after the product is soft-deleted", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id='product-1' AND owner_id='merchant-1' AND deleted_at IS NULL").run();
+
+    const cancel = () => db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted') AND EXISTS (SELECT 1 FROM products WHERE products.id=orders.product_id)")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+    })();
+
+    cancel();
+    cancel();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
+    expect(db.query("SELECT stock,status,deleted_at IS NOT NULL AS deleted FROM products WHERE id='product-1'").get())
+      .toEqual({ stock: 6, status: "paused", deleted: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM products WHERE id='product-1' AND status='active' AND deleted_at IS NULL").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
