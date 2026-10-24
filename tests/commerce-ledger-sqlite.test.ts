@@ -663,6 +663,11 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       .toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
       .toEqual({ status: "held" });
+    for (const blockedTerminalStatus of ["cancelled", "reversed"]) {
+      expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(`reward-unreviewed-${blockedTerminalStatus}`, "allocation-snapshot", "order-1", "merchant-snapshot", "product-snapshot", 1, "EGP", blockedTerminalStatus, "{}"))
+        .toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+    }
 
     // Exercise the separate terminal-state guard after simulating an authorized
     // reconciliation workflow; the reconciliation gate above remains tested.
