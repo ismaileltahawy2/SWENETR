@@ -57,13 +57,13 @@ describe("isFxQuoteFresh", () => {
       asOf: "2000-02-29T02:59:00.000Z",
       source: "verified-provider",
       nowMs,
-      maxAgeMs: 120_000,
-    })).toBe(false); // Valid leap-day syntax; rejected here because it is stale.
+      maxAgeMs: Number.MAX_SAFE_INTEGER,
+    })).toBe(true); // Gregorian leap-day date remains valid even in century boundaries.
     expect(isFxQuoteFresh({
       asOf: "1900-02-29T02:59:00.000Z",
       source: "verified-provider",
       nowMs,
-      maxAgeMs: 120_000,
+      maxAgeMs: Number.MAX_SAFE_INTEGER,
     })).toBe(false); // Century years are leap years only when divisible by 400.
     expect(isFxQuoteFresh({
       asOf: "2026-02-30T02:59:00.000Z",
