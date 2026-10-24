@@ -317,6 +317,21 @@ test("SQLite ledger rejects duplicate allocations, reserve buckets, and merchant
   }
 });
 
+test("SQLite allocated orders cannot rewrite gross or currency", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-order-lock", "order-1", "commission:order-lock", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE orders SET total_minor=2000 WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET currency='USD' WHERE id='order-1'").run()).toThrow();
+    expect(db.query("SELECT total_minor,currency FROM orders WHERE id='order-1'").get())
+      .toEqual({total_minor:1000,currency:"EGP"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards must match the source allocation sale and currency", () => {
   const db = createMigratedDatabase();
   try {
