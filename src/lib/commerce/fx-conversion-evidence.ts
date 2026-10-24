@@ -55,13 +55,16 @@ export function selectFxConversionMethodFromEvidence(
     sameEffectiveInstant(sourceGold, targetGold);
 
   const crossRateLegs = evidence.crossRateLegs;
-  const crossRateAvailable =
-    Array.isArray(crossRateLegs) &&
-    crossRateLegs.length > 0 &&
-    crossRateLegs.every((leg, index) =>
-      Object.prototype.hasOwnProperty.call(crossRateLegs, index) && isFresh(leg)
-    ) &&
-    crossRateLegs.slice(1).every((leg) => sameEffectiveInstant(leg, crossRateLegs[0]));
+  const crossRateAvailable = (() => {
+    if (!Array.isArray(crossRateLegs) || crossRateLegs.length === 0) return false;
+    // Array iteration helpers skip sparse slots, so inspect every index explicitly.
+    for (let index = 0; index < crossRateLegs.length; index += 1) {
+      if (!Object.prototype.hasOwnProperty.call(crossRateLegs, index)) return false;
+      if (!isFresh(crossRateLegs[index])) return false;
+      if (index > 0 && !sameEffectiveInstant(crossRateLegs[index], crossRateLegs[0])) return false;
+    }
+    return true;
+  })();
 
   const availability: FxConversionAvailability = {
     directQuoteAvailable: isFresh(evidence.directQuote),
