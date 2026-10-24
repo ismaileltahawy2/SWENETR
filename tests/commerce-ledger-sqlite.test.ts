@@ -314,8 +314,8 @@ test("commission settlement and reserve release remain blocked until payout cont
     for (const status of ["eligible", "payable", "paid"]) {
       expect(() => db.query("UPDATE commission_allocations SET status=? WHERE id='allocation-guard'").run(status)).toThrow();
       const guardedOrderId = `order-guard-insert-${status}`;
-      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted", "EGP");
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
       expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
         .run(`allocation-guard-insert-${status}`, guardedOrderId, `commission:guard-insert-${status}`, "EGP", 1000, 10, 5, 4, 1, status)).toThrow();
       expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id=?").get(guardedOrderId)).toEqual({ count: 0 });
