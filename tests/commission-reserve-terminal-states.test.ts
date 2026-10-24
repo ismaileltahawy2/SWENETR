@@ -72,7 +72,25 @@ test("released and reversed commission reserves cannot leave terminal states", (
       db.exec(releaseGuard);
     }
 
-    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
+    // The production guard must reject reversals until a reviewed workflow exists.
+    expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run())
+      .toThrow(/cannot be reversed before reviewed reconciliation controls exist/);
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
+      .toEqual({ status: "reserved" });
+
+    // Isolate the terminal-state trigger test by bypassing only the new reversal gate
+    // while seeding an already-reversed historical row, then restore the gate.
+    db.exec("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal");
+    try {
+      db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
+    } finally {
+      db.exec(`CREATE TRIGGER trg_commission_reserves_no_unreviewed_reversal
+BEFORE UPDATE OF status ON commission_reserves
+WHEN NEW.status = 'reversed' AND OLD.status <> 'reversed'
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserves cannot be reversed before reviewed reconciliation controls exist');
+END;`);
+    }
 
     expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-released-terminal'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-released-terminal'").run()).toThrow();
