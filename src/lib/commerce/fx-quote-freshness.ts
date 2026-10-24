@@ -18,6 +18,7 @@ export type FxQuoteFreshnessInput = {
  * of the provider's authenticity.
  */
 export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
+  try {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
   const { asOf, source, nowMs, maxAgeMs, maxFutureSkewMs = 0 } = input;
 
@@ -54,4 +55,8 @@ export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
   const ageMs = nowMs - quoteTime;
   if (ageMs < -maxFutureSkewMs) return false;
   return ageMs <= maxAgeMs;
+  } catch {
+    // Malformed runtime objects (including throwing accessors) are never fresh evidence.
+    return false;
+  }
 }
