@@ -188,3 +188,35 @@ describe("snapshot-bound conversion rounding and validation", () => {
     }, tieSnapshot)).toThrow(/Unsupported currency conversion rule version/);
   });
 });
+
+
+test("snapshot arithmetic rejects malformed runtime values and currency codes", () => {
+  const snapshot = {
+    id: "fx-snapshot-456",
+    sourceCurrency: "USD",
+    targetCurrency: "EUR",
+    rateScaled: 150_000_000n,
+    rateScale: 100_000_000n,
+  };
+  const payload: CurrencyConversionPayload = {
+    ...requested,
+    sourceAmountMinor: 1n,
+    sourceCurrency: "USD",
+    targetCurrency: "EUR",
+    targetAmountMinor: 2n,
+    sourceMinorDigits: 0,
+    targetMinorDigits: 0,
+    roundingRule: "half_up",
+    conversionRuleVersion: "fx-minor-units-v1",
+  };
+
+  expect(() => assertCurrencyConversionMatchesSnapshot({
+    ...payload, sourceAmountMinor: 1 as unknown as bigint,
+  }, snapshot)).toThrow(/must be bigint/);
+  expect(() => assertCurrencyConversionMatchesSnapshot({
+    ...payload, sourceCurrency: "usd",
+  }, snapshot)).toThrow(/three uppercase letters/);
+  expect(() => assertCurrencyConversionMatchesSnapshot({
+    ...payload, roundingRule: "unknown" as never,
+  }, snapshot)).toThrow(/Unsupported FX rounding rule/);
+});
