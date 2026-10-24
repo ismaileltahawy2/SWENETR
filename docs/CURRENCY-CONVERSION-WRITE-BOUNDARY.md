@@ -1,6 +1,6 @@
 # Currency Conversion Write Boundary
 
-**Status:** A reusable persistence writer now exists in `src/lib/commerce/currency-conversion-writer.ts` for reporting/comparison conversions. It is not yet wired into an authenticated application action, and real local D1/Worker handler integration remains open.
+**Status:** A reusable persistence writer exists in `src/lib/commerce/currency-conversion-writer.ts`, and `createOrderReportingConversion` in `src/lib/api/commerce.functions.ts` now provides an authenticated merchant-owned, fulfilled-order reporting path. Real local D1/Worker handler integration remains open.
 
 ## Current verified boundary
 
@@ -8,7 +8,8 @@
 - `migrations/0018_currency_conversion_snapshots.sql` through `migrations/0027_gold_timestamp_precision.sql` enforce schema-level snapshot pairing, immutable records, unique logical identities, version constraints, and gold-reference timestamp rules.
 - `tests/currency-conversion-idempotency.test.ts` exercises the pure application guard.
 - `tests/currency-conversion-idempotency-sqlite.test.ts` exercises the migrated SQLite schema in memory.
-- `src/lib/commerce/currency-conversion-writer.ts` now loads a trusted snapshot, validates integer arithmetic and storage bounds, checks caller-supplied minor-unit precision against runtime currency metadata, inserts an immutable record, and reconciles uniqueness conflicts by re-reading the winning row and allowing only an exact payload match. It intentionally excludes `settlement` purpose. The caller must authenticate/authorize the business reference before invoking it.
+- `src/lib/commerce/currency-conversion-writer.ts` loads a trusted snapshot, validates integer arithmetic and storage bounds, checks caller-supplied minor-unit precision against runtime currency metadata, inserts an immutable record, and reconciles uniqueness conflicts by re-reading the winning row and allowing only an exact payload match. It intentionally excludes `settlement` purpose.
+- `createOrderReportingConversion` authenticates the session, requires the merchant role, loads the order by both `orderId` and the authenticated `merchant_id`, requires `fulfilled` status, derives the source amount/currency from the database, loads the selected snapshot from storage, computes the target amount using `bigint` arithmetic and half-up rounding, then calls the reporting-only writer. The client cannot supply the amount, currencies, rate, or settlement purpose.
 - `src/lib/commerce/currency-minor-units.ts` resolves precision from the runtime `Intl` currency registry and refuses to guess when the registry is unavailable or the code is unsupported. This is runtime-provided metadata, not a separately pinned ISO data package; runtime/ICU version consistency still needs explicit validation for deployment environments.
 - `tests/currency-minor-units.test.ts` checks common zero-, two-, and three-decimal currencies and fail-closed invalid-code behavior. Writer tests also reject precision mismatches before inserting.
 
@@ -36,4 +37,4 @@
 
 ## Acceptance boundary
 
-The reusable persistence writer and SQLite-backed tests exist, but the application integration remains **open** until an authenticated server action enforces ownership/authorization and isolated D1/Worker tests pass. CircleCI success confirms only the checks configured in that run; it does not prove real D1/Worker integration.
+The reusable persistence writer and SQLite-backed tests exist, and the authenticated server action now enforces merchant ownership and fulfilled-order scope in code. Application integration remains **open** until isolated D1/Worker handler tests cover authorization, arithmetic, retries, and failure behavior. CircleCI success confirms only the checks configured in that run; it does not prove real D1/Worker integration.
