@@ -93,6 +93,29 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("rejects conversion payloads that violate snapshot, amount, precision, or rounding constraints", () => {
+    const invalidOverrides: Record<string, string | number>[] = [
+      { source_currency: "EUR" },
+      { target_currency: "USD" },
+      { source_amount_minor: -1 },
+      { target_amount_minor: -1 },
+      { source_minor_digits: 5 },
+      { target_minor_digits: -1 },
+      { rounding_rule: "bankers" },
+    ];
+
+    for (const overrides of invalidOverrides) {
+      const db = createMigratedDatabase();
+      try {
+        expect(() => insertConversion(db, overrides)).toThrow();
+        expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+          .toEqual({ count: 0 });
+      } finally {
+        db.close();
+      }
+    }
+  });
+
   test("rejects same-currency conversions unless the snapshot is an identity rate", () => {
     const db = createMigratedDatabase();
     try {
