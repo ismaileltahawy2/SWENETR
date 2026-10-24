@@ -77,8 +77,9 @@ describe("persistCurrencyConversion", () => {
       const first = await persistCurrencyConversion(db, request);
       await expect(persistCurrencyConversion(db, {
         ...request,
-        targetAmountMinor: 50001n,
-      })).rejects.toThrow(/does not match the rate snapshot|Conflicting currency conversion retry/);
+        sourceAmountMinor: 1001n,
+        targetAmountMinor: 50050n,
+      })).rejects.toThrow(/Conflicting currency conversion retry/);
       expect(sqlite.query("SELECT id, CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions").get())
         .toEqual({ id: first.record.id, target_amount_minor: "50000" });
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
