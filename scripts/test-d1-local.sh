@@ -36,3 +36,11 @@ printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
   echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
   exit 1
 }
+
+GUARD_NAME="trg_commission_allocation_matches_accepted_order"
+GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
+printf '%s\n' "$GUARD_CHECK"
+printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
+  echo "D1 smoke check failed: commission allocation guard is missing after migrations" >&2
+  exit 1
+}
