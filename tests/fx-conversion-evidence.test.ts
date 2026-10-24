@@ -146,6 +146,27 @@ describe("selectFxConversionMethodFromEvidence", () => {
     }
   });
 
+  test("fails closed when nested quote metadata accessors throw", () => {
+    for (const property of ["asOf", "source"] as const) {
+      const malformedQuote = Object.defineProperty({ ...fresh }, property, {
+        get() { throw new Error(`untrusted quote metadata accessor: ${property}`); },
+      });
+      expect(selectFxConversionMethodFromEvidence({
+        ...config,
+        directQuote: malformedQuote,
+      })).toBe("unavailable");
+      expect(selectFxConversionMethodFromEvidence({
+        ...config,
+        sourceGoldReference: malformedQuote,
+        targetGoldReference: fresh,
+      })).toBe("unavailable");
+      expect(selectFxConversionMethodFromEvidence({
+        ...config,
+        crossRateLegs: [fresh, malformedQuote],
+      })).toBe("unavailable");
+    }
+  });
+
   test("fails closed when no valid quote evidence exists", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
