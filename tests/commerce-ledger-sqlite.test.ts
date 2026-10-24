@@ -396,6 +396,12 @@ test("SQLite association pool reconciles reversed reserves and rewards consisten
       .toEqual({status:"reversed"});
     expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-after-reward-reversal'").get())
       .toEqual({amount_minor:1,status:"reserved"});
+
+    // Restoring a reversed entry must not reclaim capacity already used by another active entry.
+    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-reversed-cap'").run()).toThrow();
+    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-after-reward-reversal'").run();
+    db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-reversed-cap'").run();
+    expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-after-reward-reversal'").run()).toThrow();
   } finally {
     db.close();
   }
