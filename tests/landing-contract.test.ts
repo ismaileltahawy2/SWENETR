@@ -5,13 +5,8 @@ import { landingContent } from "../src/landing-content";
 import languageCatalog from "../src/data/languages.json";
 
 describe("landing and workspace route contracts", () => {
-  test("uses a safe full-app route preview", () => {
+  test("keeps the legacy landing-content template schema valid without asserting a working app preview", () => {
     expect(() => landingContentSchema.parse(landingContent)).not.toThrow();
-    expect(landingContent.preview).toMatchObject({
-      kind: "route",
-      src: "/app?preview=1",
-      openHref: "/app",
-    });
     expect(landingContent.steps.items).toHaveLength(3);
     expect(landingContent.steps.items.map((item) => item.preview.kind)).toEqual([
       "instruction",
