@@ -163,3 +163,18 @@ export function assertCurrencyConversionMatchesSnapshot(
     throw new Error("Stored target amount does not match the rate snapshot and rounding rule");
   }
 }
+
+
+/**
+ * Single application boundary for a conversion write attempt: validate the
+ * immutable snapshot arithmetic first, then decide whether this is a new
+ * record or an exact retry. Callers must persist only after this returns.
+ */
+export function validateCurrencyConversionWrite(
+  requested: CurrencyConversionPayload,
+  snapshot: CurrencyConversionSnapshot,
+  existing: ExistingCurrencyConversion | null | undefined,
+): { outcome: "create"; record: null } | { outcome: "reuse"; record: ExistingCurrencyConversion } {
+  assertCurrencyConversionMatchesSnapshot(requested, snapshot);
+  return resolveCurrencyConversionRetry(requested, existing);
+}
