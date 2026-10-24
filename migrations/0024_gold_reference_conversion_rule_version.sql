@@ -1,8 +1,9 @@
--- Keep gold-reference conversions on the same explicitly versioned arithmetic
--- rule as direct FX conversions. Future rule changes require a reviewed migration.
+-- Gold-reference conversion has its own explicit arithmetic rule version.
+-- Keep the database guard aligned with GOLD_REFERENCE_CONVERSION_RULE_VERSION;
+-- future rule changes require a reviewed migration.
 CREATE TRIGGER IF NOT EXISTS trg_gold_reference_conversion_supported_rule_version
 BEFORE INSERT ON gold_reference_conversions
-WHEN NEW.conversion_rule_version <> 'fx-minor-units-v1'
+WHEN NEW.conversion_rule_version <> 'fx-gold-reference-v1'
 BEGIN
   SELECT RAISE(ABORT, 'unsupported gold reference conversion rule version');
 END;
