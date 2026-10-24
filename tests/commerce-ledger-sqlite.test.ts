@@ -621,6 +621,8 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       .toThrow(/association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET id='reward-snapshot-rewritten' WHERE id='reward-snapshot'").run())
       .toThrow(/Association reward identity is immutable/);
+    expect(() => db.query("UPDATE association_pool_rewards SET created_at='2000-01-01 00:00:00' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='{}' WHERE id='reward-snapshot'").run())
       .toThrow(/association reward financial facts are immutable/);
     expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='reward-snapshot'").run())
