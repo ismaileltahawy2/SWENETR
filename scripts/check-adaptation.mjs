@@ -165,6 +165,17 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
   failures.push("Product prices must remain at least one minor currency unit after conversion to stored cents");
 }
 
+// Keep the merchant form's custom-category state in sync with its reset DOM
+// after a successful save, so the next product starts from a valid category.
+const dashboard = read("src/routes/dashboard.tsx");
+const successfulProductReset = dashboard.match(/if \(r\.ok\) \{[\s\S]*?el\.reset\(\);([\s\S]*?)await refresh\(\);/);
+if (!successfulProductReset ||
+    !successfulProductReset[1].includes("setCustomCategory(false)") ||
+    !successfulProductReset[1].includes("setCategoryMain(PRODUCT_CATEGORIES[0].name)") ||
+    !successfulProductReset[1].includes("setCategorySub(PRODUCT_CATEGORIES[0].subs[0])")) {
+  failures.push("Successful product creation must reset custom-category state and restore the default category selection");
+}
+
 if (failures.length > 0) {
   console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
