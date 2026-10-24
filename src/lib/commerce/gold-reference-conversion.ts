@@ -33,7 +33,7 @@ function assertDigits(value: number, label: string): void {
 function assertEffectiveTimestamp(value: string, label: string): void {
   // Require an explicit timezone so the same snapshot cannot mean different
   // instants on hosts configured for different local timezones.
-  const iso8601WithTimezone = /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(?::\\d{2}(?:\\.\\d{1,9})?)?(?:Z|[+-]\\d{2}:\\d{2})$/;
+  const iso8601WithTimezone = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})$/;
   if (
     typeof value !== "string" ||
     !iso8601WithTimezone.test(value) ||
