@@ -141,11 +141,14 @@ test("cancelled and reversed commission allocations cannot reopen", () => {
   const db = createMigratedDatabase();
   try {
     const terminalGuard = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_terminal_status_immutable'").get() as { sql: string } | null;
-    if (!terminalGuard?.sql) throw new Error("Missing commission allocation terminal-state trigger");
+    const reconciliationGuard = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_reconciliation_update'").get() as { sql: string } | null;
+    if (!terminalGuard?.sql || !reconciliationGuard?.sql) throw new Error("Missing commission allocation terminal/reconciliation trigger");
 
     db.exec("DROP TRIGGER trg_commission_allocations_terminal_status_immutable");
+    db.exec("DROP TRIGGER trg_commission_allocations_no_unreviewed_reconciliation_update");
     db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-reserve-test'").run();
     db.exec(terminalGuard.sql);
+    db.exec(reconciliationGuard.sql);
     expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-reserve-test'").run())
       .toThrow(/commission allocation terminal status is immutable/);
     expect(() => db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reserve-test'").run())
@@ -154,8 +157,10 @@ test("cancelled and reversed commission allocations cannot reopen", () => {
       .toEqual({ status: "cancelled" });
 
     db.exec("DROP TRIGGER trg_commission_allocations_terminal_status_immutable");
+    db.exec("DROP TRIGGER trg_commission_allocations_no_unreviewed_reconciliation_update");
     db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reserve-test'").run();
     db.exec(terminalGuard.sql);
+    db.exec(reconciliationGuard.sql);
     expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-reserve-test'").run())
       .toThrow(/commission allocation terminal status is immutable/);
     expect(() => db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-reserve-test'").run())
