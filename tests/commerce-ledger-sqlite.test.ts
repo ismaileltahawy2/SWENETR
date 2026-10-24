@@ -125,6 +125,27 @@ test("SQLite fulfillment stays accepted when a competing allocation already exis
   }
 });
 
+test("SQLite orphaned orders cannot be cancelled without a restorable product", () => {
+  const db = createMigratedDatabase();
+  try {
+    // Simulate legacy/corrupt data that predates foreign-key enforcement.
+    db.exec("PRAGMA foreign_keys = OFF");
+    db.query("DELETE FROM products WHERE id='product-1'").run();
+
+    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted') AND EXISTS (SELECT 1 FROM products WHERE products.id=orders.product_id)")
+      .run("order-1", "merchant-1");
+    db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+      .run("order-1", "order-1");
+    db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled test',? WHERE changes()=1")
+      .run("orphan-cancel-event", "order-1", "merchant-1");
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({status:"accepted"});
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='orphan-cancel-event'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite cancellation restores inventory once and cannot cancel twice", () => {
   const db = createMigratedDatabase();
   try {
