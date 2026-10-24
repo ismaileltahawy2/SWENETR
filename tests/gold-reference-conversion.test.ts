@@ -54,6 +54,14 @@ describe("convertCurrencyViaGoldReference", () => {
     })).toThrow(TypeError);
     expect(() => convertCurrencyViaGoldReference({
       ...base,
+      sourceRateSource: " fixture-source-usd",
+    })).toThrow(TypeError);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      targetRateSource: "fixture-source-egp ",
+    })).toThrow(TypeError);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
       targetGoldPriceMinorPerGramScaled: 0,
     })).toThrow(RangeError);
   });
