@@ -69,6 +69,9 @@ export function convertTahawyExact(input: ConvertTahawyInput): ExactTahawyFxResu
   if (typeof rateScaled !== "bigint" || rateScaled <= 0n) {
     throw new RangeError("rateScaled must be a positive bigint");
   }
+  if (input.roundingRule !== undefined && !["half_up", "half_even", "down"].includes(input.roundingRule)) {
+    throw new TypeError("Unsupported FX rounding rule");
+  }
   if (sourceCurrency === targetCurrency) {
     if (rateScaled !== FX_RATE_SCALE || sourceMinorDigits !== targetMinorDigits) {
       throw new RangeError("Same-currency conversion requires identity rate and equal precision");
