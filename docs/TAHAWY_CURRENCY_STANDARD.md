@@ -39,6 +39,14 @@ When a currency valuation path is required, use the approved order:
 
 The TAHAWY-to-TAHAWY FX helper uses the same frozen quote convention as the existing minor-unit converter: target major units per source major unit, scaled by 100,000,000. Its amount and rate inputs are integers, and the amount result remains a BigInt internal balance. It must only be called after the caller has selected and validated the quote using the approved evidence and priority rules. Currency precision must come from trusted currency configuration, not be guessed from the currency code. Rounding applies only to the internal TAHAWY integer result; conversion to payable minor units is a separate step that retains the remainder.
 
+## Durable FX remainder and replay safety
+
+When `convertTahawyExact` is used, the conversion record must persist the whole target-TAHAWY amount and the fractional remainder as an exact numerator/positive denominator pair. Persist the source amount and currency, target currency, frozen rate and rate convention, source/target minor-unit precision, rule version, quote/evidence reference, and a unique conversion/operation identifier alongside those values. Do not persist the remainder as a floating-point decimal.
+
+The remainder is part of the converted value, not a second independent credit. Subsequent accumulation must combine it using exact rational/integer arithmetic and a defined normalization policy; it must not count both the original source value and the converted target value as spendable balances. If the same operation is retried, its idempotency key must resolve to the existing conversion record rather than crediting the whole amount or remainder again. A retry with the same key but different immutable inputs must be rejected for review.
+
+A conversion is not complete merely because the whole-unit result was written. The whole amount and remainder must be committed atomically, or represented by an append-only ledger operation whose durable status makes partial writes recoverable. If the persistence layer cannot guarantee this, do not treat the conversion as settled. These are implementation requirements; this document does not claim that every current persistence path already enforces them.
+
 This standard defines an internal unit and does not itself authorize FX conversion or payment.
 
 ## Intellectual-property action item
