@@ -97,6 +97,15 @@ export async function persistCurrencyConversion(
   db: CurrencyConversionDatabase,
   requested: Omit<CurrencyConversionPayload, "purpose"> & { purpose: "reporting" | "comparison" },
 ): Promise<{ outcome: "created" | "reused"; record: ExistingCurrencyConversion }> {
+  // Runtime defense-in-depth: TypeScript types do not protect JavaScript callers,
+  // deserialized payloads, or callers that bypass the type system.
+  if ((requested as { purpose: string }).purpose === "settlement") {
+    throw new Error("Settlement conversions are not allowed through the reporting/comparison writer");
+  }
+  if ((requested as { purpose: string }).purpose !== "reporting" &&
+      (requested as { purpose: string }).purpose !== "comparison") {
+    throw new Error("Unsupported currency conversion purpose");
+  }
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
 
