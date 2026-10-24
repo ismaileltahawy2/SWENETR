@@ -34,4 +34,8 @@ Gold fallback requires both currency reference prices to describe the same effec
 - Quote evidence, conversion result, and idempotency reference remain bound to the same immutable operation.
 - A rejected or unavailable valuation cannot proceed to settlement.
 
-**Implementation note:** The current evidence-selection helper explicitly does not authenticate providers, calculate amounts, or authorize settlement. Do not represent it as enforcing the controls above until the provider registry and ingestion/authorization path are implemented and tested end-to-end.
+## Current implementation boundary
+
+`src/lib/commerce/fx-source-registry.ts` now provides an exact-match allowlist primitive, with boundary tests in `tests/fx-source-registry.test.ts`. The allowlist must be constructed from trusted server configuration and must never come from request data. This primitive does not authenticate provider responses or prove quote provenance.
+
+The existing evidence-selection helper still does not authenticate providers, calculate amounts, or authorize settlement. Do not represent the controls above as enforced end-to-end until the provider registry is wired into trusted ingestion and authorization paths and tested there.
