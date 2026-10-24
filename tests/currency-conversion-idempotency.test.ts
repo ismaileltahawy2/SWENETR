@@ -220,3 +220,41 @@ test("snapshot arithmetic rejects malformed runtime values and currency codes", 
     ...payload, roundingRule: "unknown" as never,
   }, snapshot)).toThrow(/Unsupported FX rounding rule/);
 });
+
+
+test("combined write guard validates snapshot before creating or reusing a record", () => {
+  const snapshot = {
+    id: "fx-snapshot-write",
+    sourceCurrency: "USD",
+    targetCurrency: "EUR",
+    rateScaled: 150_000_000n,
+    rateScale: 100_000_000n,
+  };
+  const payload: CurrencyConversionPayload = {
+    ...requested,
+    rateSnapshotId: snapshot.id,
+    sourceAmountMinor: 2n,
+    sourceCurrency: "USD",
+    targetAmountMinor: 3n,
+    targetCurrency: "EUR",
+    sourceMinorDigits: 0,
+    targetMinorDigits: 0,
+    roundingRule: "half_up",
+    conversionRuleVersion: "fx-minor-units-v1",
+  };
+
+  expect(validateCurrencyConversionWrite(payload, snapshot, null)).toEqual({
+    outcome: "create",
+    record: null,
+  });
+
+  const existing = { ...payload, id: "conversion-existing" };
+  expect(validateCurrencyConversionWrite(payload, snapshot, existing)).toEqual({
+    outcome: "reuse",
+    record: existing,
+  });
+
+  expect(() => validateCurrencyConversionWrite({
+    ...payload, targetAmountMinor: 4n,
+  }, snapshot, null)).toThrow(/does not match the rate snapshot/);
+});
