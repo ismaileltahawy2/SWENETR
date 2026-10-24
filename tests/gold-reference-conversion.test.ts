@@ -65,6 +65,22 @@ describe("convertCurrencyViaGoldReference", () => {
     })).toThrow(TypeError);
   });
 
+  test("accepts the largest safe identity amount without loss", () => {
+    expect(convertCurrencyViaGoldReference({
+      ...base,
+      amountMinor: Number.MAX_SAFE_INTEGER,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      sourceGoldPriceMinorPerGramScaled: 500_000,
+      targetGoldPriceMinorPerGramScaled: 500_000,
+    })).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  test("rejects malformed currency codes and invalid precision", () => {
+    expect(() => convertCurrencyViaGoldReference({ ...base, sourceCurrency: "egp" })).toThrow(TypeError);
+    expect(() => convertCurrencyViaGoldReference({ ...base, targetMinorDigits: 5 })).toThrow(RangeError);
+  });
+
   test("rejects unsafe output amounts", () => {
     expect(() => convertCurrencyViaGoldReference({
       ...base,
