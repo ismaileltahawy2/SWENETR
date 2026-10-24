@@ -22,7 +22,7 @@ export function isApprovedFxSource(
     return false;
   }
 
-  return approvedSources.has(source);
+  return approvedSources.has(source) === true;
 }
 
 /**
