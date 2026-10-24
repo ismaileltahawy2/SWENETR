@@ -164,7 +164,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
     return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   }
-  let orderPrice;
+  let orderPrice: ReturnType<typeof calculateIncludedOrderPrice>;
   try {
     orderPrice = calculateIncludedOrderPrice(product.price_minor, data.quantity);
   } catch {
