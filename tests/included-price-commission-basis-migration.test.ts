@@ -1,0 +1,72 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function makeDb() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const dir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(dir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
+    const migration = readFileSync(join(dir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
+  }
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("seller-a", "Seller A", "seller-a@example.invalid", "hash", "salt", "merchant");
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("customer-a", "Customer A", "customer-a@example.invalid", "hash", "salt", "customer");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+    .run("product-a", "seller-a", "Product A", 50_000, 3);
+  return db;
+}
+
+function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number) {
+  if (explicitBasis === undefined) {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 1, 50_500, 50_500, "accepted");
+  } else {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run(id, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 1, 50_500, 50_500, explicitBasis, "accepted");
+  }
+}
+
+function insertAllocation(db: Database, orderId: string, grossMinor: number) {
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor, 500, 250, 200, 50, "pending");
+}
+
+test("legacy order inserts preserve their previous payable-total commission basis", () => {
+  const db = makeDb();
+  try {
+    insertAcceptedOrder(db, "legacy-order");
+    expect(db.query("SELECT total_minor,commission_basis_minor FROM orders WHERE id=?").get("legacy-order"))
+      .toEqual({ total_minor: 50_500, commission_basis_minor: 50_500 });
+  } finally {
+    db.close();
+  }
+});
+
+test("included-price order accepts commission only on the recorded merchant base", () => {
+  const db = makeDb();
+  try {
+    insertAcceptedOrder(db, "included-order", 50_000);
+    expect(() => insertAllocation(db, "included-order", 50_500)).toThrow();
+    insertAllocation(db, "included-order", 50_000);
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("included-order"))
+      .toEqual({ gross_minor: 50_000, commission_minor: 500, project_share_minor: 250, referral_share_minor: 200, association_pool_minor: 50 });
+  } finally {
+    db.close();
+  }
+});
+
+test("allocated order's commission basis cannot be rewritten", () => {
+  const db = makeDb();
+  try {
+    insertAcceptedOrder(db, "immutable-order", 50_000);
+    insertAllocation(db, "immutable-order", 50_000);
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=50000 WHERE id='immutable-order'").run()).not.toThrow();
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=49999 WHERE id='immutable-order'").run()).toThrow();
+  } finally {
+    db.close();
+  }
+});
