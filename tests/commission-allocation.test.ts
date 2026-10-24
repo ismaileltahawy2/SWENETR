@@ -84,9 +84,9 @@ describe("SWENETR 1% commission allocation", () => {
     expect(calculateCommissionAllocation(250)).toEqual({
       grossMinor: 250,
       commissionMinor: 3,
-      projectShareMinor: 1,
+      projectShareMinor: 2,
       referralShareMinor: 1,
-      associationPoolMinor: 1,
+      associationPoolMinor: 0,
       ruleVersion: "commission-split-v1-50-40-10",
     });
   });
