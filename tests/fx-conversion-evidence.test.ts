@@ -58,6 +58,23 @@ describe("selectFxConversionMethodFromEvidence", () => {
     })).toBe("unavailable");
   });
 
+  test("treats equivalent timezone offsets as the same effective instant", () => {
+    const sameInstantDifferentOffset = {
+      asOf: "2026-10-24T05:59:00+03:00",
+      source: "verified-source",
+    };
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      sourceGoldReference: fresh,
+      targetGoldReference: sameInstantDifferentOffset,
+      crossRateLegs: [],
+    })).toBe("gold-reference");
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      crossRateLegs: [fresh, sameInstantDifferentOffset],
+    })).toBe("cross-rate");
+  });
+
   test("fails closed when no valid quote evidence exists", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
