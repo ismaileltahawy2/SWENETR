@@ -469,6 +469,9 @@ test("SQLite order audit events cannot be rewritten or deleted", () => {
 test("SQLite fulfilled orders cannot be reopened into pending or accepted", () => {
   const db = createMigratedDatabase();
   try {
+    // Fulfillment must first satisfy the ledger invariant enforced by migration 0006.
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reopen-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
 
     expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='order-1'").run()).toThrow();
