@@ -981,7 +981,7 @@ test("SQLite released commission reserves cannot be reopened", () => {
     db.exec("DROP TRIGGER IF EXISTS trg_commission_reserves_no_release_update");
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserves_no_release_update'").get())
       .toBeUndefined();
-    db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'");
+    db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
     // The terminal guard itself must remain the migration-created trigger.
     expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserve_released_terminal'").get())
       .toEqual({name:"trg_commission_reserve_released_terminal"});
