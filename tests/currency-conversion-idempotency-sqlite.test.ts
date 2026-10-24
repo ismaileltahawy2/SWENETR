@@ -245,6 +245,10 @@ describe("currency conversion database idempotency", () => {
         "approved-gold-source", "2026-10-24T04:05:00Z", "2026-10-24T04:04:00Z")).toThrow();
       expect(() => insertGoldSnapshot.run("gold-invalid-time", "EUR", 2, 10000,
         "approved-gold-source", "not-a-timestamp", "2026-10-24T04:06:00Z")).toThrow();
+      expect(() => insertGoldSnapshot.run("gold-submillisecond-effective", "EUR", 2, 10000,
+        "approved-gold-source", "2026-10-24T04:07:00.1234Z", "2026-10-24T04:08:00Z")).toThrow(/millisecond precision/);
+      expect(() => insertGoldSnapshot.run("gold-submillisecond-captured", "EUR", 2, 10000,
+        "approved-gold-source", "2026-10-24T04:09:00Z", "2026-10-24T04:09:00.1234Z")).toThrow(/millisecond precision/);
 
       expect(db.query("SELECT COUNT(*) AS count FROM exchange_rate_snapshots").get()).toEqual({ count: 2 });
       expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_price_snapshots").get()).toEqual({ count: 0 });
