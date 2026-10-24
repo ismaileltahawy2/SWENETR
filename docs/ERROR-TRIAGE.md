@@ -50,9 +50,10 @@ These commits show recent fixes or regression coverage in the current branch. Be
 - **TRIAGE-006 — duplicate CircleCI config:** deleted root `circleci/config.yml` in commit `60bc034e2504204681879af4aca67c298b5289e6`; retained canonical `.circleci/config.yml`. This closes the duplicate-config cleanup only, not any application defect.
 - No application defect is marked closed by this cleanup. The earlier failed run's exact cause remains unknown despite the newer green status.
 
-## 2026-10-24 follow-up — canonical conversion identity guard
+## 2026-10-24 follow-up — CI failure root cause and fix
 
-- Commit `e6c5341a15fbcdd0c01ac6a399578a84379c251e` adds runtime rejection of leading/trailing whitespace in `referenceType`, `referenceId`, and `rateSnapshotId` inside the shared identity validator.
-- Commit `3f222293c6cb6a75b25ff9d742a0eab18d5b47c0` adds writer-level regression coverage asserting malformed reference identities are rejected and no conversion row is written.
-- CircleCI reports **failure** for both commits (runs [#450](https://circleci.com/gh/ismaileltahawy2/SWENETR/450) and [#451](https://circleci.com/gh/ismaileltahawy2/SWENETR/451)). The available status endpoint exposes only the failure summary; the job log is not accessible through the current repository connection. Therefore the exact failing assertion is **unknown**, and this change is **not verified**.
-- Next action: obtain the failed test output from the CircleCI job page, then fix only the demonstrated cause. Do not weaken the test, change commission rules, or renumber migrations as a guess.
+- CircleCI run [#451](https://circleci.com/gh/ismaileltahawy2/SWENETR/451) exposed a failing regression in `tests/gold-reference-conversion.test.ts`: `-00:00` was accepted despite the explicit invalid-offset guard.
+- Root cause: `assertEffectiveTimestamp` destructured the timestamp regex match with an extra skipped capture slot. As a result, `zone` and `zoneSign` were assigned the wrong capture groups, so the negative-zero offset check could never match the sign.
+- Fix committed as `19faa89c742827849647263cea5265d33cd1c46a`: align destructuring with the actual regex capture groups. The existing regression tests already cover invalid `-00:00` on both source and target timestamps, `+05:60`, offsets beyond ±14:00, and equivalent valid offsets.
+- CI for the fix has not yet been confirmed. Keep this issue open until CircleCI passes; do not mark it verified based on the code diff alone.
+- Separate conversion-identity commits `e6c5341` and `3f22229` also have failed CircleCI runs; the current captured failure is the gold-reference timestamp test. Recheck the complete suite after this fix before assuming all earlier failures are resolved.
