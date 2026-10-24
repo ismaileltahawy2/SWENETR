@@ -425,6 +425,14 @@ describe("persistCurrencyConversion", () => {
         ...request,
         targetAmountMinor: 1n << 63n,
       })).rejects.toThrow(/signed 64-bit/);
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceAmountMinor: -1n,
+      })).rejects.toThrow();
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        targetAmountMinor: -1n,
+      })).rejects.toThrow();
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 0 });
     } finally {
