@@ -1091,10 +1091,12 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
         SELECT RAISE(ABORT, 'terminal commission reserve status is immutable');
       END`).run();
 
-    for (const id of ["reserve-reversed-terminal", "reserve-released-terminal"]) {
+    for (const [id, oppositeTerminalStatus] of [
+      ["reserve-reversed-terminal", "released"],
+      ["reserve-released-terminal", "reversed"],
+    ] as const) {
       expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id=?").run(id)).toThrow();
-      expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id=?").run(id)).toThrow();
-      expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id=?").run(id)).toThrow();
+      expect(() => db.query("UPDATE commission_reserves SET status=? WHERE id=?").run(oppositeTerminalStatus, id)).toThrow();
     }
     expect(db.query("SELECT status,amount_minor FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
       .toEqual({ status: "reversed", amount_minor: 4 });
