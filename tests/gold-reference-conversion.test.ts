@@ -36,6 +36,11 @@ describe("convertCurrencyViaGoldReference", () => {
     expect(convertCurrencyViaGoldReference({ ...tie, roundingRule: "half_up" })).toBe(1);
     expect(convertCurrencyViaGoldReference({ ...tie, roundingRule: "half_even" })).toBe(0);
     expect(convertCurrencyViaGoldReference({ ...tie, roundingRule: "down" })).toBe(0);
+    expect(convertCurrencyViaGoldReference({
+      ...tie,
+      amountMinor: 3,
+      roundingRule: "half_even",
+    })).toBe(2);
   });
 
   test("fails closed for missing, mismatched, or undocumented reference data", () => {
