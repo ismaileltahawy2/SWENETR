@@ -650,6 +650,14 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     expect(evidence.sellerExcluded).toBe(true);
     expect(evidence.ruleVersion).toBe("association-v1");
     expect(typeof evidence.eligibilityCheckedAtWrite).toBe("string");
+
+    db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association reward terminal status is immutable/);
+    expect(() => db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association reward terminal status is immutable/);
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
+      .toEqual({ status: "reversed" });
   } finally {
     db.close();
   }
