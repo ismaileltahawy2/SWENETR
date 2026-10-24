@@ -185,6 +185,41 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("fails closed when the exchange-rate snapshot cannot be read", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const unavailableSnapshotDb: CurrencyConversionDatabase = {
+        prepare(query: string) {
+          const statement = db.prepare(query);
+          return {
+            bind(...values: Array<string | number | null>) {
+              const bound = statement.bind(...values);
+              return {
+                bind: (...next: Array<string | number | null>) => bound.bind(...next),
+                async first<T>() {
+                  if (query.includes("FROM exchange_rate_snapshots")) {
+                    throw new Error("simulated snapshot storage outage");
+                  }
+                  return bound.first<T>();
+                },
+                async run() { return bound.run(); },
+              };
+            },
+            async first<T>() { return statement.first<T>(); },
+            async run() { return statement.run(); },
+          };
+        },
+      };
+
+      await expect(persistCurrencyConversion(unavailableSnapshotDb, request))
+        .rejects.toThrow(/simulated snapshot storage outage/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects unknown snapshots and out-of-range integer values before inserting", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
