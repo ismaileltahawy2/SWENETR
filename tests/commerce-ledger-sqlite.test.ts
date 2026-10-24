@@ -592,6 +592,29 @@ test("SQLite fulfillment rolls back its allocation when the audit event fails", 
   }
 });
 
+
+test("SQLite commission ledger keeps monetary facts immutable and blocks premature payout", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-ledger-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "pending");
+
+    expect(() => db.query("UPDATE commission_allocations SET commission_minor=11 WHERE id='allocation-ledger-guard'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET project_share_minor=6 WHERE id='allocation-ledger-guard'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-ledger-guard'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_allocations SET status='paid' WHERE id='allocation-ledger-guard'").run()).toThrow();
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status FROM commission_allocations WHERE id='allocation-ledger-guard'").get())
+      .toEqual({gross_minor:1000,commission_minor:10,project_share_minor:5,referral_share_minor:4,association_pool_minor:1,status:"pending"});
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
+      .run("reserve-premature-release", "allocation-ledger-guard", "referral", 4, "no_verified_referral", "released")).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-premature-release'").run()).not.toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-premature-release'").get()).toEqual({count:0});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite order deletion cannot erase its append-only audit history", () => {
   const db = createMigratedDatabase();
   try {
