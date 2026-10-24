@@ -2,6 +2,8 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { calculateIncludedOrderPrice } from "../src/lib/commerce/included-price";
+import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 function makeDb() {
   const db = new Database(":memory:");
@@ -122,6 +124,53 @@ test("quantity-three order snapshots payable total and commission basis separate
 
     insertAllocation(db, "included-order-qty-three", 150_000);
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("included-order-qty-three"))
+      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("included-price order SQL records payable totals and allocates commission from the base atomically", () => {
+  const db = makeDb();
+  try {
+    const orderId = "worker-contract-order";
+    const orderPrice = calculateIncludedOrderPrice(50_000, 3);
+    const allocation = calculateCommissionAllocation(orderPrice.commissionBasisMinor);
+
+    const completeSale = db.transaction(() => {
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+        .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 3, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
+
+      const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?, ?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("worker-contract-allocation", orderId, "commission:" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, orderId, "seller-a", orderPrice.commissionBasisMinor, orderId);
+      expect(inserted.changes).toBe(1);
+
+      const fulfilled = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+        .run(orderId, "seller-a", "worker-contract-allocation");
+      expect(fulfilled.changes).toBe(1);
+
+      return { orderPrice, allocation };
+    });
+
+    const result = completeSale();
+    expect(result.orderPrice).toEqual({
+      baseUnitMinor: 50_000,
+      includedShareUnitMinor: 500,
+      payableUnitMinor: 50_500,
+      commissionBasisMinor: 150_000,
+      payableTotalMinor: 151_500,
+    });
+    expect(result.allocation).toMatchObject({
+      grossMinor: 150_000,
+      commissionMinor: 1_500,
+      projectShareMinor: 750,
+      referralShareMinor: 600,
+      associationPoolMinor: 150,
+    });
+    expect(db.query("SELECT status,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
+      .toEqual({ status: "fulfilled", unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 150_000 });
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
       .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
   } finally {
     db.close();
