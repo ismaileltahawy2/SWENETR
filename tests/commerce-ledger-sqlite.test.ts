@@ -572,6 +572,44 @@ test("failed order insertion rolls back the stock reservation", () => {
 });
 
 
+test("order event failure rolls back both order creation and stock reservation", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,?)")
+      .run("rollback-event-product", "merchant-1", "Rollback Event", 2500, 1, "active");
+
+    // Simulate an audit-event write failure after the stock claim and order insert.
+    db.exec(`CREATE TRIGGER trg_test_reject_order_event
+BEFORE INSERT ON order_events
+BEGIN
+  SELECT RAISE(ABORT, 'simulated audit event failure');
+END;`);
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id=? AND status='active' AND stock>=1")
+        .run("rollback-event-product");
+      const claimed = db.query("SELECT changes() AS changed").get() as { changed: number };
+      if (claimed.changed !== 1) throw new Error("stock unavailable");
+
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("rollback-event-order", "rollback-event-product", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 2500, 2500, "pending");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,?,?,?)")
+        .run("rollback-event-entry", "rollback-event-order", "created", "Test order created");
+    });
+
+    expect(() => attempt()).toThrow(/simulated audit event failure/);
+    expect(db.query("SELECT stock FROM products WHERE id='rollback-event-product'").get())
+      .toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='rollback-event-order'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='rollback-event-entry'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("order state machine rejects skipped and terminal-state transitions", () => {
   const db = createMigratedDatabase();
   try {
