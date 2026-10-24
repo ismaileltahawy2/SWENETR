@@ -95,6 +95,11 @@ export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): num
     roundingRule = "half_up",
   } = input;
 
+  // Validate both timestamps before any other conversion checks so malformed
+  // dates never get reported as a timestamp-matching failure.
+  assertEffectiveTimestamp(sourceEffectiveAt, "sourceEffectiveAt");
+  assertEffectiveTimestamp(targetEffectiveAt, "targetEffectiveAt");
+
   if (!Number.isSafeInteger(amountMinor) || amountMinor < 0) {
     throw new RangeError("amountMinor must be a non-negative safe integer");
   }
@@ -110,8 +115,6 @@ export function convertCurrencyViaGoldReference(input: ConvertViaGoldInput): num
   ) {
     throw new RangeError("Gold reference prices must be positive safe integers");
   }
-  assertEffectiveTimestamp(sourceEffectiveAt, "sourceEffectiveAt");
-  assertEffectiveTimestamp(targetEffectiveAt, "targetEffectiveAt");
   if (Date.parse(sourceEffectiveAt) !== Date.parse(targetEffectiveAt)) {
     throw new RangeError("Gold fallback requires both prices to share the same effective timestamp");
   }
