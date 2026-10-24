@@ -719,6 +719,11 @@ test("duplicate reward writes preserve Association pool conservation", () => {
 
     const rewards = db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get() as { amount: number };
     expect(rewards.amount).toBe(10);
+    // The pool ceiling is itself an immutable financial fact: it cannot be
+    // lowered beneath already-accounted rewards to rewrite conservation history.
+    expect(() => db.query("UPDATE commission_allocations SET association_pool_minor=9 WHERE id='allocation-duplicate-reward'").run()).toThrow();
+    expect(db.query("SELECT association_pool_minor FROM commission_allocations WHERE id='allocation-duplicate-reward'").get())
+      .toEqual({ association_pool_minor: 10 });
 
     // Rewards and reserves share the same Association pool; a full reward ledger
     // must leave no room for a further Association reserve.
