@@ -98,6 +98,16 @@ describe("selectFxConversionMethodFromEvidence", () => {
     })).toBe("unavailable");
   });
 
+  test("rejects sparse cross-rate paths with missing legs", () => {
+    const sparse = [] as typeof fresh[];
+    sparse[0] = fresh;
+    sparse[2] = fresh;
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      crossRateLegs: sparse,
+    })).toBe("unavailable");
+  });
+
   test("fails closed for null or non-object evidence at runtime", () => {
     expect(selectFxConversionMethodFromEvidence(
       null as unknown as Parameters<typeof selectFxConversionMethodFromEvidence>[0],
