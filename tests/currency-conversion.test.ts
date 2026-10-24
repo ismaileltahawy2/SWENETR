@@ -75,6 +75,31 @@ describe("convertCurrencyMinor", () => {
     })).toThrow(RangeError);
   });
 
+  test("accepts the largest safe identity amount without changing a minor unit", () => {
+    expect(convertCurrencyMinor({
+      amountMinor: Number.MAX_SAFE_INTEGER,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: 100_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(Number.MAX_SAFE_INTEGER);
+  });
+
+  test("rejects invalid currency precision, unsafe rates, and unknown rounding rules", () => {
+    const base = {
+      amountMinor: 100,
+      sourceCurrency: "USD",
+      targetCurrency: "EGP",
+      rateScaled: 5_000_000_000,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    } as const;
+    expect(() => convertCurrencyMinor({ ...base, sourceMinorDigits: 5 })).toThrow(RangeError);
+    expect(() => convertCurrencyMinor({ ...base, rateScaled: Number.MAX_SAFE_INTEGER + 1 })).toThrow(RangeError);
+    expect(() => convertCurrencyMinor({ ...base, roundingRule: "bankers" as never })).toThrow(TypeError);
+  });
+
   test("rejects invalid inputs and unsafe output amounts", () => {
     const base = {
       amountMinor: 100,
