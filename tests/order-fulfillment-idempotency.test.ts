@@ -8,7 +8,8 @@ function createMigratedDatabase() {
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
-    db.exec(readFileSync(join(migrationDir, file), "utf8"));
+    const migration = readFileSync(join(migrationDir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
