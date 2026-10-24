@@ -118,6 +118,24 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("rejects surrounding whitespace in logical identity fields", () => {
+    for (const overrides of [
+      { reference_type: " order" },
+      { reference_type: "order " },
+      { reference_id: " order-1" },
+      { reference_id: "order-1 " },
+    ]) {
+      const db = createMigratedDatabase();
+      try {
+        expect(() => insertConversion(db, overrides)).toThrow();
+        expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+          .toEqual({ count: 0 });
+      } finally {
+        db.close();
+      }
+    }
+  });
+
   test("rejects unsupported conversion rule versions at the database boundary", () => {
     const db = createMigratedDatabase();
     try {
