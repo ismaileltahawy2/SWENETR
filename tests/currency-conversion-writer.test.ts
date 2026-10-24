@@ -114,6 +114,41 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("does not report success when the database confirms zero inserted rows", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const ignoredInsertDb: CurrencyConversionDatabase = {
+        prepare(query: string) {
+          const statement = db.prepare(query);
+          return {
+            bind(...values: Array<string | number | null>) {
+              const bound = statement.bind(...values);
+              return {
+                bind: (...next: Array<string | number | null>) => bound.bind(...next),
+                async first<T>() { return bound.first<T>(); },
+                async run() {
+                  if (query.includes("INSERT INTO currency_conversions")) {
+                    return { success: true, meta: { changes: 0 } };
+                  }
+                  return bound.run();
+                },
+              };
+            },
+            async first<T>() { return statement.first<T>(); },
+            async run() { return statement.run(); },
+          };
+        },
+      };
+
+      await expect(persistCurrencyConversion(ignoredInsertDb, request))
+        .rejects.toThrow(/Currency conversion insert did not create exactly one row/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("fails closed when an insert error cannot be reconciled by reading storage", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
