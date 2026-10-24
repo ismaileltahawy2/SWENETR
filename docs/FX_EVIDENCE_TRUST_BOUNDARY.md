@@ -29,7 +29,13 @@ Migration `0021_currency_snapshot_timestamp_integrity.sql` adds database insert 
 
 Migration `0022_currency_conversion_idempotency_payload.sql` rejects a second conversion record with the same logical identity (purpose, reference type, reference ID, and rate snapshot), rather than silently allowing a replay or conflicting result. The application should still make retries explicit and idempotent: a duplicate request must load and verify the existing immutable result instead of inserting another row. Database rejection alone is not a user-friendly retry strategy.
 
-## Conversion arithmetic integrity\n\n`assertCurrencyConversionMatchesSnapshot` in `src/lib/commerce/currency-conversion-idempotency.ts` checks the requested conversion against the frozen snapshot using integer arithmetic. It verifies the snapshot ID and currency pair, the rate scale, supported precision and rule version, and the target amount under the declared rounding rule. Same-currency conversions must preserve the amount and use an identity-rate snapshot. Call this guard with a trusted snapshot loaded from immutable storage before inserting a conversion record; do not build the snapshot object from untrusted request fields. This is an application-layer invariant and does not replace database immutability, provider authentication, or settlement authorization.\n\n## Operational tests required
+Migration `0023_currency_conversion_rule_version.sql` rejects inserts whose `conversion_rule_version` is not `fx-minor-units-v1`. A future arithmetic rule must introduce an explicit, reviewed version transition rather than allowing unknown or legacy version labels to enter new records.
+
+## Conversion arithmetic integrity
+
+`assertCurrencyConversionMatchesSnapshot` in `src/lib/commerce/currency-conversion-idempotency.ts` checks the requested conversion against the frozen snapshot using integer arithmetic. It verifies the snapshot ID and currency pair, the rate scale, supported precision and rule version, and the target amount under the declared rounding rule. Same-currency conversions must preserve the amount and use an identity-rate snapshot. Call this guard with a trusted snapshot loaded from immutable storage before inserting a conversion record; do not build the snapshot object from untrusted request fields. This is an application-layer invariant and does not replace database immutability, provider authentication, or settlement authorization.
+
+## Operational tests required
 
 - Approved provider succeeds; unknown or unapproved provider fails closed.
 - Caller cannot elevate trust by changing only a source label.
