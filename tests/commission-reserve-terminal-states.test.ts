@@ -106,6 +106,36 @@ END;`);
   }
 });
 
+test("cancelled and reversed commission allocations cannot reopen", () => {
+  const db = createMigratedDatabase();
+  try {
+    const terminalGuard = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_terminal_status_immutable'").get() as { sql: string } | null;
+    if (!terminalGuard?.sql) throw new Error("Missing commission allocation terminal-state trigger");
+
+    db.exec("DROP TRIGGER trg_commission_allocations_terminal_status_immutable");
+    db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-reserve-test'").run();
+    db.exec(terminalGuard.sql);
+    expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-reserve-test'").run())
+      .toThrow(/commission allocation terminal status is immutable/);
+    expect(() => db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reserve-test'").run())
+      .toThrow(/commission allocation terminal status is immutable/);
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'").get())
+      .toEqual({ status: "cancelled" });
+
+    db.exec("DROP TRIGGER trg_commission_allocations_terminal_status_immutable");
+    db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reserve-test'").run();
+    db.exec(terminalGuard.sql);
+    expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-reserve-test'").run())
+      .toThrow(/commission allocation terminal status is immutable/);
+    expect(() => db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-reserve-test'").run())
+      .toThrow(/commission allocation terminal status is immutable/);
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'").get())
+      .toEqual({ status: "reversed" });
+  } finally {
+    db.close();
+  }
+});
+
 test("commission reserve financial facts and audit records cannot be rewritten or deleted", () => {
   const db = createMigratedDatabase();
   try {
