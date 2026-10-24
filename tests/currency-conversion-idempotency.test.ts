@@ -263,8 +263,25 @@ describe("snapshot-bound conversion rounding and validation", () => {
     }, tieSnapshot)).toThrow(/Unsupported currency conversion rule version/);
   });
 
-  test("rejects source and target amounts outside SQLite signed 64-bit range", () => {
+  test("accepts the maximum SQLite signed 64-bit amount and rejects values above it", () => {
     const maxSqliteInteger = (1n << 63n) - 1n;
+    const identityPayload: CurrencyConversionPayload = {
+      ...basePayload,
+      sourceAmountMinor: maxSqliteInteger,
+      targetAmountMinor: maxSqliteInteger,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    };
+    const identitySnapshot = {
+      ...tieSnapshot,
+      sourceCurrency: "EGP",
+      targetCurrency: "EGP",
+      rateScaled: 100_000_000n,
+    };
+    expect(() => assertCurrencyConversionMatchesSnapshot(identityPayload, identitySnapshot)).not.toThrow();
+
     expect(() => assertCurrencyConversionMatchesSnapshot({
       ...basePayload,
       sourceAmountMinor: maxSqliteInteger + 1n,
