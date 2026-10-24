@@ -630,6 +630,34 @@ test("duplicate reward writes preserve Association pool conservation", () => {
 });
 
 
+test("order placement rejects a stale price snapshot before reserving stock", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,?)")
+      .run("stale-price-product", "merchant-1", "Stale Price", 2500, "EGP", 2, "active");
+
+    // The request read 2500 minor units, then the merchant changed the price before its write batch.
+    const snapshot = { id: "stale-price-product", ownerId: "merchant-1", priceMinor: 2500, currency: "EGP", canonicalProductId: null };
+    db.query("UPDATE products SET price_minor=3000 WHERE id=?").run(snapshot.id);
+
+    const placeOrder = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id=? AND status='active' AND stock>=1 AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?")
+        .run(snapshot.id, snapshot.ownerId, snapshot.priceMinor, snapshot.currency, snapshot.canonicalProductId);
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) SELECT ?,?,?,?,?,?,?,?,?,? WHERE changes()=1")
+        .run("stale-price-order", snapshot.id, snapshot.ownerId, "Test Customer", "0000000000", "Disposable test fixture", 1, snapshot.priceMinor, snapshot.priceMinor, "pending");
+    });
+
+    placeOrder();
+    expect(db.query("SELECT stock,price_minor FROM products WHERE id='stale-price-product'").get())
+      .toEqual({ stock: 2, price_minor: 3000 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='stale-price-order'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("stock reservation and order insertion conserve the final unit across sequential requests", () => {
   const db = createMigratedDatabase();
   try {
