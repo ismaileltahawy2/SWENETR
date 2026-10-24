@@ -22,7 +22,8 @@ if grep -E '^[[:space:]]*bun run wrangler d1 ' "$0" | grep -Eq -- '--remote|--pr
   exit 1
 fi
 
-bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+# Wrangler skips the confirmation prompt in non-interactive CI; --yes is not a supported flag.
+bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
-bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG"
 bun run wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
