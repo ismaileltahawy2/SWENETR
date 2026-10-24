@@ -18,15 +18,20 @@ export type FxConversionAvailability = {
 export function selectFxConversionMethod(
   availability: FxConversionAvailability,
 ): FxConversionMethod {
-  // Runtime callers may bypass TypeScript; never treat truthy non-booleans as verified evidence.
-  if (
-    typeof availability?.directQuoteAvailable !== "boolean" ||
-    typeof availability?.goldReferenceAvailable !== "boolean" ||
-    typeof availability?.crossRateAvailable !== "boolean"
-  ) return "unavailable";
+  try {
+    // Runtime callers may bypass TypeScript; never treat truthy non-booleans as verified evidence.
+    if (
+      typeof availability?.directQuoteAvailable !== "boolean" ||
+      typeof availability?.goldReferenceAvailable !== "boolean" ||
+      typeof availability?.crossRateAvailable !== "boolean"
+    ) return "unavailable";
 
-  if (availability.directQuoteAvailable) return "direct";
-  if (availability.goldReferenceAvailable) return "gold-reference";
-  if (availability.crossRateAvailable) return "cross-rate";
-  return "unavailable";
+    if (availability.directQuoteAvailable) return "direct";
+    if (availability.goldReferenceAvailable) return "gold-reference";
+    if (availability.crossRateAvailable) return "cross-rate";
+    return "unavailable";
+  } catch {
+    // Malformed runtime objects, including throwing accessors, are not evidence.
+    return "unavailable";
+  }
 }
