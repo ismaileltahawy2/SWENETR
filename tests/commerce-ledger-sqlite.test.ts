@@ -717,6 +717,8 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       BEGIN
         SELECT RAISE(ABORT, 'Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist');
       END;`).run();
+    // Isolate terminal immutability from the separate reconciliation entry guard.
+    db.query("DROP TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update").run();
     expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run()).toThrow();
     expect(() => db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run()).toThrow();
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
