@@ -165,6 +165,21 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
   failures.push("Product prices must remain at least one minor currency unit after conversion to stored cents");
 }
 
+const deleteProductStart = commerceApi.indexOf("export const deleteMerchantProduct");
+const deleteProductEnd = commerceApi.indexOf("export const ", deleteProductStart + 1);
+const deleteProductHandler = deleteProductStart >= 0
+  ? commerceApi.slice(deleteProductStart, deleteProductEnd > deleteProductStart ? deleteProductEnd : undefined)
+  : "";
+if (!deleteProductHandler.includes("user.role !== \"merchant\"") ||
+    !deleteProductHandler.includes("owner_id=?") ||
+    !deleteProductHandler.includes("deleted_at IS NULL") ||
+    !deleteProductHandler.includes("status='paused'")) {
+  failures.push("Product deletion must be merchant-only, owner-scoped, and soft-delete the product without erasing its order history");
+}
+if (!publicProductQuery.includes("status='active'") || !publicProductQuery.includes("deleted_at IS NULL")) {
+  failures.push("Public product listing must exclude paused and soft-deleted products");
+}
+
 // Keep the merchant form's custom-category state in sync with its reset DOM
 // after a successful save, so the next product starts from a valid category.
 const dashboard = read("src/routes/dashboard.tsx");
