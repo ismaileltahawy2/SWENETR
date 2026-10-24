@@ -668,6 +668,14 @@ test("Association reward write guard rejects inactive listings and identities pl
 
       expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id=?").get("allocation-" + scenario))
         .toEqual({ count: 0 });
+
+      // The eligibility rule must hold even when a caller bypasses the
+      // fulfillment query and attempts a direct ledger insert.
+      expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("reward-direct-bypass-" + scenario, "allocation-" + scenario, "order-1", "merchant-" + scenario, "matched-" + scenario, 1, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" })))
+        .toThrow(/Association reward must match its allocation order and currency/);
+      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id=?").get("allocation-" + scenario))
+        .toEqual({ count: 0 });
     } finally {
       db.close();
     }
