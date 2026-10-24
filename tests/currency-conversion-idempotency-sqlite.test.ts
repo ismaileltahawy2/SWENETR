@@ -201,6 +201,29 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("rejects unsupported rule versions for gold-reference conversions", () => {
+    const db = createMigratedDatabase();
+    try {
+      db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run("gold-version-usd", "USD", 2, 10000000000,
+          "approved-usd", "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`).run("gold-version-egp", "EGP", 2, 500000000000,
+          "approved-egp", "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+
+      expect(() => db.query(`INSERT INTO gold_reference_conversions
+        (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, 'reporting', 'order', 'order-unsupported-version', 1000, 'USD', 5000, 'EGP', 'half_up', ?)`)
+        .run("gold-conversion-unsupported-version", "gold-version-usd", "gold-version-egp", "fx-v1")).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions").get()).toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("gold-reference fallback accepts equivalent timezone offsets but rejects different instants", () => {
     const db = createMigratedDatabase();
     try {
