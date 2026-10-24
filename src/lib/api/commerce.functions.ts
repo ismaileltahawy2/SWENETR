@@ -4,6 +4,8 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
+import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -295,7 +297,6 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     return { ok: false as const, message: "لقطة سعر الصرف غير موجودة أو لا تطابق عملة الطلب الأصلية." };
   }
   try {
-    const { getCurrencyMinorDigits } = await import("../commerce/currency-minor-units");
     const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
     const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
     const sourceAmountMinor = BigInt(order.total_minor);
@@ -313,8 +314,7 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     if (targetAmountMinor > maxSqliteInteger) {
       return { ok: false as const, message: "قيمة التحويل تتجاوز الحد المدعوم للتخزين؛ تم رفض العملية." };
     }
-    const { persistCurrencyConversion, type: _writerType } = await import("../commerce/currency-conversion-writer");
-    const saved = await persistCurrencyConversion(db as never, {
+    const saved = await persistCurrencyConversion(db as unknown as CurrencyConversionDatabase, {
       purpose: "reporting",
       referenceType: "order",
       referenceId: order.id,
