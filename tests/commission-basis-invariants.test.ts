@@ -115,6 +115,14 @@ test("included-price order allocates commission from base amount, not payable to
       "UPDATE orders SET unit_price_minor = 1010, total_minor = 1010, commission_basis_minor = 1000 WHERE id = 'commission-basis-order'",
     ).run();
 
+    expect(() => insertAllocation(db, "included-price-wrong-basis", {
+      grossMinor: 1010,
+      commissionMinor: 10,
+      projectShareMinor: 5,
+      referralShareMinor: 4,
+      associationPoolMinor: 1,
+    })).toThrow();
+
     insertAllocation(db, "included-price-allocation", {
       grossMinor: 1000,
       commissionMinor: 10,
@@ -129,14 +137,6 @@ test("included-price order allocates commission from base amount, not payable to
     expect(db.query(
       "SELECT gross_minor, commission_minor FROM commission_allocations WHERE id = 'included-price-allocation'",
     ).get()).toEqual({ gross_minor: 1000, commission_minor: 10 });
-
-    expect(() => insertAllocation(db, "included-price-wrong-basis", {
-      grossMinor: 1010,
-      commissionMinor: 10,
-      projectShareMinor: 5,
-      referralShareMinor: 4,
-      associationPoolMinor: 1,
-    })).toThrow();
   } finally {
     db.close();
   }
