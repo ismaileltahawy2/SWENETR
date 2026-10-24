@@ -1,7 +1,7 @@
 -- A commission allocation is the authoritative financial snapshot for a sale.
 -- Its amounts and pool limits must never be rewritten after insertion, and the
 -- ledger row itself must not be deleted to erase the accounting basis.
-CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_identity_and_financial_facts_immutable_v2
+CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_financial_facts_immutable
 BEFORE UPDATE OF id, order_id, idempotency_key, currency, gross_minor, commission_minor, project_share_minor, referral_share_minor, association_pool_minor, referral_user_id, rule_version ON commission_allocations
 WHEN NEW.id IS NOT OLD.id
   OR NEW.order_id IS NOT OLD.order_id
