@@ -40,6 +40,33 @@ describe("convertTahawy", () => {
     expect(convertTahawy({ ...tie, roundingRule: "down" })).toBe(0n);
   });
 
+  test("uses half-even parity at exact ties and rounds values above half upward", () => {
+    const base = {
+      amountTahawy: 1n,
+      sourceCurrency: "USD",
+      targetCurrency: "EUR",
+      sourceMinorDigits: 0,
+      targetMinorDigits: 0,
+    } as const;
+
+    // A quotient of one is odd, so a tie rounds up to the even integer two.
+    expect(convertTahawy({ ...base, rateScaled: 150_000_000n, roundingRule: "half_even" })).toBe(2n);
+    // A value above one half rounds up for every supported rounding mode except "down".
+    expect(convertTahawy({ ...base, rateScaled: 151_000_000n, roundingRule: "half_even" })).toBe(2n);
+    expect(convertTahawy({ ...base, rateScaled: 151_000_000n, roundingRule: "down" })).toBe(1n);
+  });
+
+  test("preserves zero balances exactly across currencies", () => {
+    expect(convertTahawy({
+      amountTahawy: 0n,
+      sourceCurrency: "USD",
+      targetCurrency: "EGP",
+      rateScaled: 3_000_000_000n,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+    })).toBe(0n);
+  });
+
   test("accounts for different source and target minor-unit precision", () => {
     expect(convertTahawy({
       amountTahawy: 3n * 100_000_000n,
