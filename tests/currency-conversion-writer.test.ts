@@ -478,7 +478,9 @@ describe("persistCurrencyConversion", () => {
       await expect(persistCurrencyConversion(db, {
         ...request,
         purpose: "settlement",
-      } as never)).rejects.toThrow();
+      } as never)).rejects.toThrow(
+        /Settlement conversions are not allowed through the reporting\/comparison writer/,
+      );
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 0 });
     } finally {
