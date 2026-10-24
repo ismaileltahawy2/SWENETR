@@ -1151,6 +1151,26 @@ test("order state machine rejects skipped and terminal-state transitions", () =>
   }
 });
 
+test("commerce product, order, and commission currencies require uppercase three-letter codes", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE products SET currency='egp' WHERE id='product-1'").run())
+      .toThrow(/currency must be a three-letter uppercase code/);
+    expect(() => db.query("UPDATE orders SET currency='egp' WHERE id='order-1'").run())
+      .toThrow(/currency must be a three-letter uppercase code/);
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-lowercase-currency", "order-1", "commission:lowercase-currency", "egp", 1000, 10, 5, 4, 1))
+      .toThrow();
+    expect(db.query("SELECT currency FROM products WHERE id='product-1'").get())
+      .toEqual({ currency: "EGP" });
+    expect(db.query("SELECT currency FROM orders WHERE id='order-1'").get())
+      .toEqual({ currency: "EGP" });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("order merchant must match the product owner", () => {
   const db = createMigratedDatabase();
   try {
