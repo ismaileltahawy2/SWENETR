@@ -28,6 +28,15 @@ describe("selectFxConversionMethodFromEvidence", () => {
     })).toBe("gold-reference");
   });
 
+  test("prefers the gold reference fallback over a valid cross-rate path", () => {
+    expect(selectFxConversionMethodFromEvidence({
+      ...config,
+      sourceGoldReference: fresh,
+      targetGoldReference: fresh,
+      crossRateLegs: [fresh, fresh],
+    })).toBe("gold-reference");
+  });
+
   test("requires both fresh gold references at the same effective timestamp", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
