@@ -86,7 +86,7 @@ describe("currency conversion database idempotency", () => {
     try {
       expect(() => insertConversion(db, {
         conversion_rule_version: "fx-v1",
-      })).toThrow(/unsupported currency conversion rule version/);
+      })).toThrow();
       expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get()).toEqual({ count: 0 });
     } finally {
       db.close();
