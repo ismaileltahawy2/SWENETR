@@ -22,9 +22,10 @@ WHEN NOT EXISTS (
   WHERE a.id = NEW.allocation_id
     AND a.order_id = NEW.order_id
     AND a.currency = NEW.currency
+    AND o.status = 'fulfilled'
     AND o.canonical_product_id IS NOT NULL
     AND o.merchant_id IS NOT NEW.merchant_id
 )
 BEGIN
-  SELECT RAISE(ABORT, 'Association reward must match its allocation order and currency');
+  SELECT RAISE(ABORT, 'Association reward requires a fulfilled order and matching allocation, currency, and eligibility');
 END;
