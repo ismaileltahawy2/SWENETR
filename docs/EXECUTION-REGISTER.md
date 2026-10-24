@@ -495,3 +495,10 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Implementation commit: `46ad5bbf7cd70084a49b871b2aea22c9866cfb3a`.
 - Test commit: `813b76fc7beb73eb0c1f3b8bc4f3824d5da7eb3a`; CircleCI `ci/circleci: verify`: **success**.
 - Scope: the configured test/typecheck/contract suite passed for that commit. Currency conversion storage/retry handling is still not wired through a dedicated application write path, and these tests do not prove real D1/Worker integration or concurrent insert/re-read behavior. Keep those gaps open; no live database operations or settlement were performed.
+
+## Currency conversion write-path audit — 2026-10-24
+
+- Audited the current source tree and confirmed that the pure `validateCurrencyConversionWrite` guard and immutable schema/tests exist, but no dedicated application writer currently invokes the guard and persists `currency_conversions`.
+- Added `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md` to define the exact safe writer contract, conflict/retry semantics, integer-storage boundaries, and isolated D1/Worker acceptance tests.
+- This is a clarified implementation gate, not a claim that persistence integration is complete. The next code task is to implement the dedicated writer with trusted snapshot loading and database-conflict reconciliation, then exercise it in an isolated Worker/D1 runtime. Do not mark complete based on pure helper or SQLite-only tests.
+- No remote database, financial settlement, or external state was touched.
