@@ -149,6 +149,53 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("reconciles a committed insert when the confirmation read fails once", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      let insertCommitted = false;
+      let confirmationReadFailed = false;
+      const flakyConfirmationDb: CurrencyConversionDatabase = {
+        prepare(query: string) {
+          const statement = db.prepare(query);
+          return {
+            bind(...values: Array<string | number | null>) {
+              const bound = statement.bind(...values);
+              return {
+                bind: (...next: Array<string | number | null>) => bound.bind(...next),
+                async first<T>() {
+                  if (
+                    insertCommitted &&
+                    !confirmationReadFailed &&
+                    query.includes("FROM currency_conversions")
+                  ) {
+                    confirmationReadFailed = true;
+                    throw new Error("simulated one-time confirmation read outage");
+                  }
+                  return bound.first<T>();
+                },
+                async run() {
+                  const result = await bound.run();
+                  if (query.includes("INSERT INTO currency_conversions")) insertCommitted = true;
+                  return result;
+                },
+              };
+            },
+            async first<T>() { return statement.first<T>(); },
+            async run() { return statement.run(); },
+          };
+        },
+      };
+
+      const result = await persistCurrencyConversion(flakyConfirmationDb, request);
+      expect(result.outcome).toBe("reused");
+      expect(confirmationReadFailed).toBe(true);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("fails closed when an insert error cannot be reconciled by reading storage", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
