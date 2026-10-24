@@ -47,6 +47,21 @@ describe("selectFxConversionMethod", () => {
     }
   });
 
+  test("fails closed when runtime input contains non-boolean availability flags", () => {
+    expect(selectFxConversionMethod({
+      directQuoteAvailable: "false" as unknown as boolean,
+      goldReferenceAvailable: false,
+      crossRateAvailable: false,
+    })).toBe("unavailable");
+    expect(selectFxConversionMethod({
+      directQuoteAvailable: false,
+      goldReferenceAvailable: 1 as unknown as boolean,
+      crossRateAvailable: true,
+    })).toBe("unavailable");
+    expect(selectFxConversionMethod(null as unknown as Parameters<typeof selectFxConversionMethod>[0]))
+      .toBe("unavailable");
+  });
+
   test("fails closed when no verified conversion path is available", () => {
     expect(selectFxConversionMethod({
       directQuoteAvailable: false,
