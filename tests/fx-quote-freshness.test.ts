@@ -54,6 +54,18 @@ describe("isFxQuoteFresh", () => {
       maxFutureSkewMs: 1_000,
     })).toBe(true);
     expect(isFxQuoteFresh({
+      asOf: "2026-02-30T02:59:00.000Z",
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+    })).toBe(false);
+    expect(isFxQuoteFresh({
+      asOf: "2026-13-01T02:59:00.000Z",
+      source: "verified-provider",
+      nowMs,
+      maxAgeMs: 120_000,
+    })).toBe(false);
+    expect(isFxQuoteFresh({
       asOf: "not-a-date",
       source: "verified-provider",
       nowMs,
