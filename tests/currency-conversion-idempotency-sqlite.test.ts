@@ -201,6 +201,32 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("prevents duplicate gold conversions for the same reference and snapshots", () => {
+    const db = createMigratedDatabase();
+    try {
+      const insertGoldSnapshot = db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      insertGoldSnapshot.run("gold-idempotency-usd", "USD", 2, 10000000000, "approved-usd",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      insertGoldSnapshot.run("gold-idempotency-egp", "EGP", 2, 500000000000, "approved-egp",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+
+      const insertGoldConversion = (id: string, amount: number) => db.query(`INSERT INTO gold_reference_conversions
+        (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
+        VALUES (?, 'gold-idempotency-usd', 'gold-idempotency-egp', 'reporting', 'order', 'order-gold-idempotency', 1000, 'USD', ?, 'EGP', 'half_up', 'fx-gold-reference-v1')`)
+        .run(id, amount);
+
+      expect(() => insertGoldConversion("gold-idempotency-first", 5000)).not.toThrow();
+      expect(() => insertGoldConversion("gold-idempotency-replay", 5000)).toThrow();
+      expect(() => insertGoldConversion("gold-idempotency-conflict", 4999)).toThrow();
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions").get()).toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("requires same-currency gold conversions to preserve amount and reference price", () => {
     const db = createMigratedDatabase();
     try {
