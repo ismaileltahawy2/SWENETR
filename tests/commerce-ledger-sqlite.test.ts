@@ -656,9 +656,19 @@ test("duplicate reward writes preserve Association pool conservation", () => {
 
     const rewards = db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get() as { amount: number };
     expect(rewards.amount).toBe(10);
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-over-cap", "Over Cap Merchant", "over-cap@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-over-cap", "merchant-over-cap", "Over Cap Product", 10000, 1, "canonical-duplicate-reward");
     const overCapRewardArgs = [...args] as (string | number)[];
     overCapRewardArgs[0] = "reward-association-over-cap";
+    overCapRewardArgs[3] = "merchant-over-cap";
+    overCapRewardArgs[4] = "product-over-cap";
     overCapRewardArgs[5] = 1;
+    overCapRewardArgs[7] = "merchant-over-cap";
+    overCapRewardArgs[8] = "product-over-cap";
+    overCapRewardArgs[12] = "merchant-over-cap";
+    overCapRewardArgs[13] = "product-over-cap";
     expect(() => insertReward.run(...overCapRewardArgs))
       .toThrow(/association reward exceeds remaining association pool/);
     expect(db.query("SELECT COALESCE(SUM(amount_minor),0) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-duplicate-reward'").get())
