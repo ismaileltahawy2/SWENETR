@@ -903,3 +903,47 @@ test("SQLite reversed association reserves do not consume an already allocated p
     db.close();
   }
 });
+
+
+test("SQLite commission allocations require child ledger reconciliation before reversal", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reconcile-reserve", "order-1", "commission:reconcile-reserve", "EGP", 1000, 10, 5, 4, 1, "held");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason,status) VALUES (?,?,?,?,?,?)")
+      .run("reserve-reconcile-active", "allocation-reconcile-reserve", "referral", 4, "no_verified_referral", "reserved");
+
+    expect(() => db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reconcile-reserve'").run()).toThrow();
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-reconcile-reserve'").get())
+      .toEqual({status:"held"});
+
+    db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reconcile-active'").run();
+    db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reconcile-reserve'").run();
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-reconcile-reserve'").get())
+      .toEqual({status:"reversed"});
+  } finally {
+    db.close();
+  }
+});
+
+test("SQLite commission allocation cannot reverse while an association reward remains active", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-2", "Eligible Merchant", "merchant2@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-2", "merchant-2", "Matched Product", 1200, 3);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reconcile-reward", "order-1", "commission:reconcile-reward", "EGP", 1000, 10, 5, 4, 1, "held");
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-reconcile-active", "allocation-reconcile-reward", "order-1", "merchant-2", "product-2", 1, "EGP", "held", "{}");
+
+    expect(() => db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-reconcile-reward'").run()).toThrow();
+    db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-reconcile-active'").run();
+    db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-reconcile-reward'").run();
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-reconcile-reward'").get())
+      .toEqual({status:"cancelled"});
+  } finally {
+    db.close();
+  }
+});
