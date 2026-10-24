@@ -117,6 +117,39 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("FX and gold conversion records cannot be updated or deleted", () => {
+    const db = createMigratedDatabase();
+    try {
+      insertConversion(db);
+      expect(() => db.query("UPDATE currency_conversions SET target_amount_minor = 1 WHERE id = 'conversion-1'").run()).toThrow();
+      expect(() => db.query("DELETE FROM currency_conversions WHERE id = 'conversion-1'").run()).toThrow();
+
+      const insertGoldSnapshot = db.query(`INSERT INTO gold_reference_price_snapshots
+        (id, currency, minor_digits, price_minor_per_gram_scaled, rate_source, effective_at, captured_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?)`);
+      insertGoldSnapshot.run("gold-usd-immutable", "USD", 2, 10000000000, "approved-usd",
+        "2026-10-24T00:00:00Z", "2026-10-24T00:01:00Z");
+      insertGoldSnapshot.run("gold-egp-immutable", "EGP", 2, 500000000000, "approved-egp",
+        "2026-10-24T03:00:00+03:00", "2026-10-24T03:01:00+03:00");
+      db.query(`INSERT INTO gold_reference_conversions
+        (id, source_price_snapshot_id, target_price_snapshot_id, purpose, reference_type, reference_id,
+         source_amount_minor, source_currency, target_amount_minor, target_currency, rounding_rule, conversion_rule_version)
+        VALUES (?, ?, ?, 'reporting', 'order', 'order-gold-immutable', 1000, 'USD', 5000, 'EGP', 'half_up', 'fx-minor-units-v1')`).run(
+          "gold-conversion-immutable", "gold-usd-immutable", "gold-egp-immutable");
+
+      expect(() => db.query("UPDATE gold_reference_conversions SET target_amount_minor = 1 WHERE id = 'gold-conversion-immutable'").run()).toThrow();
+      expect(() => db.query("DELETE FROM gold_reference_conversions WHERE id = 'gold-conversion-immutable'").run()).toThrow();
+      expect(db.query("SELECT target_amount_minor FROM currency_conversions WHERE id = 'conversion-1'").get())
+        .toEqual({ target_amount_minor: 50000 });
+      expect(db.query("SELECT target_amount_minor FROM gold_reference_conversions WHERE id = 'gold-conversion-immutable'").get())
+        .toEqual({ target_amount_minor: 5000 });
+      expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get()).toEqual({ count: 1 });
+      expect(db.query("SELECT COUNT(*) AS count FROM gold_reference_conversions").get()).toEqual({ count: 1 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("exchange-rate and gold-reference snapshots cannot be updated or deleted", () => {
     const db = createMigratedDatabase();
     try {
