@@ -103,7 +103,7 @@ describe("persistCurrencyConversion", () => {
       expect(outcomes.filter((result) => result.status === "rejected")).toHaveLength(1);
       const stored = sqlite.query(
         "SELECT CAST(source_amount_minor AS TEXT) AS source_amount_minor, CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions",
-      ).all();
+      ).all<{ source_amount_minor: string; target_amount_minor: string }>();
       expect(stored).toHaveLength(1);
       expect(
         stored[0].source_amount_minor === "1000" && stored[0].target_amount_minor === "50000" ||
