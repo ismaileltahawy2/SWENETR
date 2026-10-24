@@ -1,6 +1,6 @@
 # Currency Conversion Write Boundary
 
-**Status:** Design/acceptance contract only; no application persistence handler is implemented by this document.
+**Status:** A reusable persistence writer now exists in `src/lib/commerce/currency-conversion-writer.ts` for reporting/comparison conversions. It is not yet wired into an authenticated application action, and real local D1/Worker handler integration remains open.
 
 ## Current verified boundary
 
@@ -8,7 +8,7 @@
 - `migrations/0018_currency_conversion_snapshots.sql` through `migrations/0027_gold_timestamp_precision.sql` enforce schema-level snapshot pairing, immutable records, unique logical identities, version constraints, and gold-reference timestamp rules.
 - `tests/currency-conversion-idempotency.test.ts` exercises the pure application guard.
 - `tests/currency-conversion-idempotency-sqlite.test.ts` exercises the migrated SQLite schema in memory.
-- A repository search of the current branch's source tree found no dedicated application writer that calls `validateCurrencyConversionWrite` and persists `currency_conversions`. The helper and schema must not be described as an integrated write path.
+- `src/lib/commerce/currency-conversion-writer.ts` now loads a trusted snapshot, validates integer arithmetic and storage bounds, inserts an immutable record, and reconciles uniqueness conflicts by re-reading the winning row and allowing only an exact payload match. It intentionally excludes `settlement` purpose. The caller must authenticate/authorize the business reference before invoking it.
 
 ## Required writer contract
 
