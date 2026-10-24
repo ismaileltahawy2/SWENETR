@@ -114,6 +114,42 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("reconciles an unsuccessful insert acknowledgement when the row actually committed", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      const ambiguousAckDb: CurrencyConversionDatabase = {
+        prepare(query: string) {
+          const statement = db.prepare(query);
+          return {
+            bind(...values: Array<string | number | null>) {
+              const bound = statement.bind(...values);
+              return {
+                bind: (...next: Array<string | number | null>) => bound.bind(...next),
+                async first<T>() { return bound.first<T>(); },
+                async run() {
+                  if (query.includes("INSERT INTO currency_conversions")) {
+                    await bound.run();
+                    return { success: false, meta: { changes: 1 } };
+                  }
+                  return bound.run();
+                },
+              };
+            },
+            async first<T>() { return statement.first<T>(); },
+            async run() { return statement.run(); },
+          };
+        },
+      };
+
+      const result = await persistCurrencyConversion(ambiguousAckDb, request);
+      expect(result.outcome).toBe("reused");
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 1 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("confirms the persisted row when the adapter omits affected-row metadata", async () => {
     const { sqlite, db } = createMigratedDatabase();
     try {
