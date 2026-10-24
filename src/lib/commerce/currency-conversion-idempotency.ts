@@ -87,12 +87,6 @@ export function assertCurrencyConversionMatchesSnapshot(
     throw new Error("Currency conversion references a different rate snapshot");
   }
   if (
-    payload.sourceCurrency !== snapshot.sourceCurrency ||
-    payload.targetCurrency !== snapshot.targetCurrency
-  ) {
-    throw new Error("Currency conversion currencies do not match the rate snapshot");
-  }
-  if (
     typeof payload.sourceAmountMinor !== "bigint" ||
     typeof payload.targetAmountMinor !== "bigint" ||
     typeof snapshot.rateScaled !== "bigint" ||
@@ -101,10 +95,18 @@ export function assertCurrencyConversionMatchesSnapshot(
     throw new TypeError("Conversion amounts and snapshot rate values must be bigint");
   }
   if (
+    typeof payload.sourceCurrency !== "string" ||
+    typeof payload.targetCurrency !== "string" ||
     !/^[A-Z]{3}$/.test(payload.sourceCurrency) ||
     !/^[A-Z]{3}$/.test(payload.targetCurrency)
   ) {
     throw new TypeError("Currency codes must be three uppercase letters");
+  }
+  if (
+    payload.sourceCurrency !== snapshot.sourceCurrency ||
+    payload.targetCurrency !== snapshot.targetCurrency
+  ) {
+    throw new Error("Currency conversion currencies do not match the rate snapshot");
   }
   if (snapshot.rateScale !== 100_000_000n || snapshot.rateScaled <= 0n) {
     throw new Error("Rate snapshot has an invalid scale or rate");
