@@ -26,6 +26,27 @@ describe("selectFxConversionMethod", () => {
     })).toBe("cross-rate");
   });
 
+  test("covers every availability combination without changing the approved order", () => {
+    for (const directQuoteAvailable of [false, true]) {
+      for (const goldReferenceAvailable of [false, true]) {
+        for (const crossRateAvailable of [false, true]) {
+          const expected = directQuoteAvailable
+            ? "direct"
+            : goldReferenceAvailable
+              ? "gold-reference"
+              : crossRateAvailable
+                ? "cross-rate"
+                : "unavailable";
+          expect(selectFxConversionMethod({
+            directQuoteAvailable,
+            goldReferenceAvailable,
+            crossRateAvailable,
+          })).toBe(expected);
+        }
+      }
+    }
+  });
+
   test("fails closed when no verified conversion path is available", () => {
     expect(selectFxConversionMethod({
       directQuoteAvailable: false,
