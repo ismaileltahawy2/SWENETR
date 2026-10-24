@@ -84,6 +84,18 @@ describe("convertCurrencyViaGoldReference", () => {
       ...base,
       sourceEffectiveAt: "2026-10-24T25:00:00Z",
     })).toThrow(/valid ISO-8601 calendar timestamp/);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24T00:00:00+14:01",
+    })).toThrow(/valid ISO-8601 calendar timestamp/);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24T00:00:00+15:00",
+    })).toThrow(/valid ISO-8601 calendar timestamp/);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceEffectiveAt: "2026-10-24T00:00:00+05:60",
+    })).toThrow(/valid ISO-8601 calendar timestamp/);
   });
 
   test("accepts the largest safe identity amount without loss", () => {
