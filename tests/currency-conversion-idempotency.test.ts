@@ -13,7 +13,7 @@ const requested: CurrencyConversionPayload = {
   sourceMinorDigits: 2,
   targetMinorDigits: 2,
   roundingRule: "half_up",
-  conversionRuleVersion: "fx-v1",
+  conversionRuleVersion: "fx-minor-units-v1",
 };
 
 const existing: ExistingCurrencyConversion = { ...requested, id: "conversion-789" };
