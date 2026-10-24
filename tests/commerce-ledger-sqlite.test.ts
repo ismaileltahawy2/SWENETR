@@ -354,6 +354,26 @@ test("SQLite association rewards must match the source allocation sale and curre
   }
 });
 
+test("SQLite association rewards and reserves cannot over-allocate the pool", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-pool-cap", "order-1", "commission:pool-cap", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-over-pool", "allocation-pool-cap", "order-1", "merchant-1", "product-1", 2, "EGP", "held", "{}")).toThrow();
+
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-at-cap", "allocation-pool-cap", "order-1", "merchant-1", "product-1", 1, "EGP", "held", "{}");
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-over-pool", "allocation-pool-cap", "association", 1, "no_eligible_merchants")).toThrow();
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-pool-cap'").get())
+      .toEqual({amount:1});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite association rewards plus reserve conserve the entire association pool", () => {
   const db = createMigratedDatabase();
   try {
