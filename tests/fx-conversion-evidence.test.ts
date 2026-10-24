@@ -117,6 +117,15 @@ describe("selectFxConversionMethodFromEvidence", () => {
     )).toBe("unavailable");
   });
 
+  test("fails closed when an evidence accessor throws at runtime", () => {
+    const malformed = Object.defineProperty({ ...config }, "directQuote", {
+      get() { throw new Error("untrusted evidence accessor"); },
+    });
+    expect(selectFxConversionMethodFromEvidence(
+      malformed as Parameters<typeof selectFxConversionMethodFromEvidence>[0],
+    )).toBe("unavailable");
+  });
+
   test("fails closed when no valid quote evidence exists", () => {
     expect(selectFxConversionMethodFromEvidence({
       ...config,
