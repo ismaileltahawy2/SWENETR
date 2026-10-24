@@ -720,23 +720,18 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
         .get(`reward-unreviewed-${blockedTerminalStatus}`)).toEqual({ count: 0 });
     }
 
-    // Exercise the separate terminal-state guard after simulating an authorized
-    // reconciliation workflow; the reconciliation gate above remains tested.
+    // Reuse the migration-installed SQL after seeding a terminal row so this test
+    // verifies the actual schema definition rather than a hand-maintained duplicate.
+    const terminalGuardSql = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_rewards_terminal_status_immutable'").get() as { sql: string } | null;
+    const reconciliationGuardSql = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_rewards_no_unreviewed_reconciliation_update'").get() as { sql: string } | null;
+    if (!terminalGuardSql?.sql || !reconciliationGuardSql?.sql) {
+      throw new Error("Missing Association reward terminal/reconciliation triggers");
+    }
     db.query("DROP TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update").run();
     db.query("DROP TRIGGER trg_association_rewards_terminal_status_immutable").run();
     db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run();
-    db.query(`CREATE TRIGGER trg_association_rewards_terminal_status_immutable
-      BEFORE UPDATE OF status ON association_pool_rewards
-      WHEN OLD.status IN ('cancelled', 'reversed') AND NEW.status IS NOT OLD.status
-      BEGIN
-        SELECT RAISE(ABORT, 'Association reward terminal status is immutable');
-      END;`).run();
-    db.query(`CREATE TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update
-      BEFORE UPDATE OF status ON association_pool_rewards
-      WHEN NEW.status IN ('cancelled', 'reversed') AND OLD.status IS NOT NEW.status
-      BEGIN
-        SELECT RAISE(ABORT, 'Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist');
-      END;`).run();
+    db.exec(terminalGuardSql.sql);
+    db.exec(reconciliationGuardSql.sql);
     // Isolate terminal immutability from the separate reconciliation entry guard.
     db.query("DROP TRIGGER trg_association_rewards_no_unreviewed_reconciliation_update").run();
     expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run()).toThrow();
@@ -748,12 +743,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     // or switch to the opposite terminal outcome.
     db.query("DROP TRIGGER trg_association_rewards_terminal_status_immutable").run();
     db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='reward-snapshot'").run();
-    db.query(`CREATE TRIGGER trg_association_rewards_terminal_status_immutable
-      BEFORE UPDATE OF status ON association_pool_rewards
-      WHEN OLD.status IN ('cancelled', 'reversed') AND NEW.status IS NOT OLD.status
-      BEGIN
-        SELECT RAISE(ABORT, 'Association reward terminal status is immutable');
-      END;`).run();
+    db.exec(terminalGuardSql.sql);
     expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-snapshot'").run()).toThrow();
     expect(() => db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-snapshot'").run()).toThrow();
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
