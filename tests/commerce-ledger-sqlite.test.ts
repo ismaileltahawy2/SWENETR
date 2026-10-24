@@ -430,6 +430,23 @@ test("SQLite commission allocations enforce rounded 1% totals and exact share re
   }
 });
 
+test("SQLite commission allocations must match the order gross and currency", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insert = (id: string, currency: string, gross: number) =>
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(id, "order-1", "commission:" + id, currency, gross, 10, 5, 4, 1);
+
+    expect(() => insert("allocation-wrong-gross", "EGP", 2000)).toThrow();
+    expect(() => insert("allocation-wrong-currency", "USD", 1000)).toThrow();
+    expect(() => insert("allocation-matching-order", "EGP", 1000)).not.toThrow();
+    expect(db.query("SELECT gross_minor,currency FROM commission_allocations WHERE order_id='order-1'").get())
+      .toEqual({gross_minor:1000,currency:"EGP"});
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite commission allocations require an accepted order", () => {
   const db = createMigratedDatabase();
   try {
