@@ -20,6 +20,28 @@ function makeDb() {
   return db;
 }
 
+function makeDbBeforeIncludedPriceMigration() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const dir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(dir)
+    .filter((name) => /^\\d+_.*\\.sql$/.test(name) && name !== "0028_included_price_commission_basis.sql")
+    .sort()) {
+    const migration = readFileSync(join(dir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
+  }
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("seller-old", "Seller Old", "seller-old@example.invalid", "hash", "salt", "merchant");
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("customer-old", "Customer Old", "customer-old@example.invalid", "hash", "salt", "customer");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+    .run("product-old", "seller-old", "Old Product", 50_000, 2);
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+    .run("historical-order", "product-old", "seller-old", "Customer Old", "0000000000", "Historical address", 1, 50_500, 50_500, "accepted");
+  db.exec(readFileSync(join(dir, "0028_included_price_commission_basis.sql"), "utf8"));
+  return db;
+}
+
 function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number) {
   if (explicitBasis === undefined) {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
@@ -66,6 +88,20 @@ test("allocated order's commission basis cannot be rewritten", () => {
     insertAllocation(db, "immutable-order", 50_000);
     expect(() => db.query("UPDATE orders SET commission_basis_minor=50000 WHERE id='immutable-order'").run()).not.toThrow();
     expect(() => db.query("UPDATE orders SET commission_basis_minor=49999 WHERE id='immutable-order'").run()).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+
+test("migration backfills a populated pre-migration database without changing historical order totals", () => {
+  const db = makeDbBeforeIncludedPriceMigration();
+  try {
+    expect(db.query("SELECT total_minor,unit_price_minor,commission_basis_minor FROM orders WHERE id=?").get("historical-order"))
+      .toEqual({ total_minor: 50_500, unit_price_minor: 50_500, commission_basis_minor: 50_500 });
+    insertAllocation(db, "historical-order", 50_500);
+    expect(db.query("SELECT gross_minor FROM commission_allocations WHERE order_id=?").get("historical-order"))
+      .toEqual({ gross_minor: 50_500 });
   } finally {
     db.close();
   }
