@@ -1075,6 +1075,7 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
     // Seed terminal rows only by temporarily bypassing the relevant guards in this
     // isolated in-memory database. Restore the production definitions afterwards.
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
+    db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
     db.query("DROP TRIGGER trg_commission_reserves_terminal_status_immutable").run();
     db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
     db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
@@ -1083,6 +1084,12 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
       WHEN NEW.status = 'reversed' AND OLD.status <> 'reversed'
       BEGIN
         SELECT RAISE(ABORT, 'commission reserves cannot be reversed before reviewed reconciliation controls exist');
+      END`).run();
+    db.query(`CREATE TRIGGER trg_commission_reserves_no_release_update
+      BEFORE UPDATE OF status ON commission_reserves
+      WHEN NEW.status = 'released'
+      BEGIN
+        SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
       END`).run();
     db.query(`CREATE TRIGGER trg_commission_reserves_terminal_status_immutable
       BEFORE UPDATE OF status ON commission_reserves
