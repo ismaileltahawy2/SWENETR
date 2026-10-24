@@ -36,7 +36,7 @@ function assertEffectiveTimestamp(value: string, label: string): void {
   const match = typeof value === "string"
     ? value.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(Z|([+-])(\d{2}):(\d{2}))$/)
     : null;
-  if (!match || !Number.isFinite(Date.parse(value))) {
+  if (!match) {
     throw new TypeError(label + " must be an ISO-8601 timestamp with an explicit timezone");
   }
   const [, yearText, monthText, dayText, hourText, minuteText, secondText = "0", zone, , zoneHourText = "0", zoneMinuteText = "0"] = match;
@@ -51,6 +51,7 @@ function assertEffectiveTimestamp(value: string, label: string): void {
   const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
   const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
   if (
+    !Number.isFinite(Date.parse(value)) ||
     year < 1 || month < 1 || month > 12 || day < 1 || day > daysInMonth[month - 1] ||
     hour > 23 || minute > 59 || second > 59 || zoneHour > 14 || zoneMinute > 59 ||
     (zone !== "Z" && zoneHour === 14 && zoneMinute > 0)
