@@ -81,6 +81,18 @@ describe("currency conversion database idempotency", () => {
     }
   });
 
+  test("rejects unsupported conversion rule versions at the database boundary", () => {
+    const db = createMigratedDatabase();
+    try {
+      expect(() => insertConversion(db, {
+        conversion_rule_version: "fx-v1",
+      })).toThrow(/unsupported currency conversion rule version/);
+      expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions").get()).toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  });
+
   test("rejects same-currency conversions unless the snapshot is an identity rate", () => {
     const db = createMigratedDatabase();
     try {
