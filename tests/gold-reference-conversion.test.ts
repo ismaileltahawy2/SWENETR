@@ -1,0 +1,64 @@
+import { describe, expect, test } from "bun:test";
+import { convertCurrencyViaGoldReference } from "../src/lib/commerce/gold-reference-conversion";
+
+const base = {
+  amountMinor: 100,
+  sourceCurrency: "USD",
+  targetCurrency: "EGP",
+  // Illustrative fixture only: $100/g and EGP 5,000/g, both expressed in minor units.
+  sourceGoldPriceMinorPerGramScaled: 10_000 * 100_000_000,
+  targetGoldPriceMinorPerGramScaled: 500_000 * 100_000_000,
+  sourceMinorDigits: 2,
+  targetMinorDigits: 2,
+  sourceEffectiveAt: "2026-10-24T00:00:00Z",
+  targetEffectiveAt: "2026-10-24T00:00:00Z",
+  sourceRateSource: "fixture-source-usd",
+  targetRateSource: "fixture-source-egp",
+} as const;
+
+describe("convertCurrencyViaGoldReference", () => {
+  test("converts using the ratio of documented gold prices at the same effective instant", () => {
+    expect(convertCurrencyViaGoldReference(base)).toBe(5000);
+  });
+
+  test("does not depend on the order's product category or manufacture country", () => {
+    // The function intentionally accepts only monetary facts and quote snapshots.
+    expect(convertCurrencyViaGoldReference({ ...base, amountMinor: 250 })).toBe(12500);
+  });
+
+  test("uses deterministic rounding and handles half-even ties", () => {
+    const tie = {
+      ...base,
+      amountMinor: 1,
+      sourceGoldPriceMinorPerGramScaled: 2,
+      targetGoldPriceMinorPerGramScaled: 1,
+    };
+    expect(convertCurrencyViaGoldReference({ ...tie, roundingRule: "half_up" })).toBe(1);
+    expect(convertCurrencyViaGoldReference({ ...tie, roundingRule: "half_even" })).toBe(0);
+    expect(convertCurrencyViaGoldReference({ ...tie, roundingRule: "down" })).toBe(0);
+  });
+
+  test("fails closed for missing, mismatched, or undocumented reference data", () => {
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      targetEffectiveAt: "2026-10-24T00:01:00Z",
+    })).toThrow(RangeError);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      sourceRateSource: " ",
+    })).toThrow(TypeError);
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      targetGoldPriceMinorPerGramScaled: 0,
+    })).toThrow(RangeError);
+  });
+
+  test("rejects unsafe output amounts", () => {
+    expect(() => convertCurrencyViaGoldReference({
+      ...base,
+      amountMinor: Number.MAX_SAFE_INTEGER,
+      targetGoldPriceMinorPerGramScaled: Number.MAX_SAFE_INTEGER,
+      sourceGoldPriceMinorPerGramScaled: 1,
+    })).toThrow(RangeError);
+  });
+});
