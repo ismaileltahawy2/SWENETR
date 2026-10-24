@@ -984,16 +984,9 @@ test("SQLite released commission reserves cannot be reopened", () => {
       BEGIN
         SELECT RAISE(ABORT, 'commission reserves cannot be released before verified eligibility and reconciliation');
       END`);
-    // Recreate the terminal guard from migration 0022 explicitly so this assertion
-    // remains robust even if the fixture's migration setup changes.
-    db.query("DROP TRIGGER IF EXISTS trg_commission_reserve_released_terminal");
-    db.query(`CREATE TRIGGER trg_commission_reserve_released_terminal
-      BEFORE UPDATE OF status ON commission_reserves
-      WHEN OLD.status = 'released'
-        AND NEW.status NOT IN ('released','reversed')
-      BEGIN
-        SELECT RAISE(ABORT, 'released commission reserves cannot be reopened');
-      END`);
+    // Assert the actual migration-created guard exists; do not replace it in the test.
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_reserve_released_terminal'").get())
+      .toEqual({name:"trg_commission_reserve_released_terminal"});
 
     expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='reserve-released-terminal'").run()).toThrow();
     expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-released-terminal'").get())
