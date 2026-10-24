@@ -1,11 +1,17 @@
--- Once a commission allocation exists, the order's attribution snapshot is a
--- financial fact. Changing either field would silently rewrite who may receive
--- referral/association credit after the ledger has been recorded.
+-- Once a commission allocation exists, the order's financial and attribution snapshot is a
+-- financial fact. Changing price, quantity, currency, commission basis, product identity, or referral
+-- attribution would silently rewrite the financial facts behind the recorded ledger.
 CREATE TRIGGER IF NOT EXISTS trg_allocated_order_attribution_immutable
-BEFORE UPDATE OF canonical_product_id, referral_code ON orders
+BEFORE UPDATE OF product_id, quantity, unit_price_minor, total_minor, currency, commission_basis_minor, canonical_product_id, referral_code ON orders
 WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
   AND (
-    NEW.canonical_product_id IS NOT OLD.canonical_product_id
+    NEW.product_id IS NOT OLD.product_id
+    OR NEW.quantity IS NOT OLD.quantity
+    OR NEW.unit_price_minor IS NOT OLD.unit_price_minor
+    OR NEW.total_minor IS NOT OLD.total_minor
+    OR NEW.currency IS NOT OLD.currency
+    OR NEW.commission_basis_minor IS NOT OLD.commission_basis_minor
+    OR NEW.canonical_product_id IS NOT OLD.canonical_product_id
     OR NEW.referral_code IS NOT OLD.referral_code
   )
 BEGIN
