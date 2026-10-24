@@ -664,9 +664,17 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
       .toEqual({ status: "held" });
     for (const blockedTerminalStatus of ["cancelled", "reversed"]) {
+      const guardedOrderId = `order-unreviewed-reward-${blockedTerminalStatus}`;
+      const guardedAllocationId = `allocation-unreviewed-reward-${blockedTerminalStatus}`;
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run(guardedAllocationId, guardedOrderId, `commission:unreviewed-reward-${blockedTerminalStatus}`, "EGP", 1000, 10, 5, 4, 10);
       expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run(`reward-unreviewed-${blockedTerminalStatus}`, "allocation-snapshot", "order-1", "merchant-snapshot", "product-snapshot", 1, "EGP", blockedTerminalStatus, "{}"))
+        .run(`reward-unreviewed-${blockedTerminalStatus}`, guardedAllocationId, guardedOrderId, "merchant-snapshot", "product-snapshot", 1, "EGP", blockedTerminalStatus, "{}"))
         .toThrow(/Association rewards cannot be cancelled or reversed before reviewed reconciliation controls exist/);
+      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id=?")
+        .get(`reward-unreviewed-${blockedTerminalStatus}`)).toEqual({ count: 0 });
     }
 
     // Exercise the separate terminal-state guard after simulating an authorized
