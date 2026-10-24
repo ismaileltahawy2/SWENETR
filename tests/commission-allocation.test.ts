@@ -194,3 +194,20 @@ test("uses exact largest-remainder arithmetic at the largest accepted gross amou
     allocation.associationPoolMinor,
   ]).toEqual(exact.map((share) => share.amount));
 });
+
+
+test("conserves an association pool at the largest accepted safe integer", () => {
+  const poolMinor = Number.MAX_SAFE_INTEGER;
+  const distribution = distributeAssociationPool(poolMinor, "seller", [
+    "merchant-c",
+    "merchant-a",
+    "merchant-b",
+  ]);
+  const rewardedMinor = distribution.rewards.reduce((sum, reward) => sum + reward.amountMinor, 0);
+
+  expect(distribution.eligibleMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+  expect(distribution.rewards.every((reward) => Number.isSafeInteger(reward.amountMinor))).toBe(true);
+  expect(Number.isSafeInteger(distribution.undistributedMinor)).toBe(true);
+  expect(rewardedMinor + distribution.undistributedMinor).toBe(poolMinor);
+  expect(distribution.undistributedMinor).toBe(1);
+});
