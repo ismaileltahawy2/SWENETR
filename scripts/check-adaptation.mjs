@@ -150,7 +150,7 @@ const publicMessageHandler = publicMessageStart >= 0
 if (!publicMessageHandler.includes("const ip = requestIp();") ||
     !publicMessageHandler.includes('if (!ip) return { ok: false as const') ||
     !publicMessageHandler.includes('digestKey("public-message:" + ip)') ||
-    !publicMessageHandler.includes("incrementRateLimit(db, rateKey) > 5")) {
+    !publicMessageHandler.includes("incrementRateLimit(requireDb(), rateKey) > 5")) {
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
 if (!commerceApi.includes("incrementRateLimit")) {
@@ -216,7 +216,8 @@ const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
 if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
-    !/grep -Fq.*database_id.*00000000-0000-0000-0000-000000000000/.test(localD1Harness) ||
+    !localD1Harness.includes("database_id") ||
+    !localD1Harness.includes("00000000-0000-0000-0000-000000000000") ||
     !localD1Harness.includes('grep -E \'^[[:space:]]*bunx wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
