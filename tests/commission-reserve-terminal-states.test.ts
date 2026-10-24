@@ -100,3 +100,29 @@ test("commission reserves cannot be inserted directly into terminal states", () 
     db.close();
   }
 });
+
+test("commission reserve totals cannot exceed the allocation's matching split", () => {
+  const db = createMigratedDatabase();
+  try {
+    // Each bucket may reserve only its corresponding share, not the whole commission.
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-valid", "allocation-reserve-test", "referral", 3, "no_verified_referral");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-valid-2", "allocation-reserve-test", "referral", 1, "held_for_review");
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-overflow", "allocation-reserve-test", "referral", 1, "held_for_review")).toThrow();
+
+    // Association share is only 1 minor unit; a reserve cannot claim more.
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-association-overflow", "allocation-reserve-test", "association", 2, "no_eligible_merchants")).toThrow();
+
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='referral'").get())
+      .toEqual({ amount: 4 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-referral-overflow','reserve-association-overflow')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
