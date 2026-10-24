@@ -28,13 +28,20 @@ export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
 
   // Financial evidence must identify an instant, not an ambiguous date or local time.
   // Require an explicit UTC marker or numeric timezone offset before parsing.
-  const timestampMatch = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.exec(asOf);
+  const timestampMatch = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,3})?(Z|([+-])(\d{2}):(\d{2}))$/.exec(asOf);
   if (!timestampMatch) return false;
   const year = Number(timestampMatch[1]);
   const month = Number(timestampMatch[2]);
   const day = Number(timestampMatch[3]);
+  const hour = Number(timestampMatch[4]);
+  const minute = Number(timestampMatch[5]);
+  const second = Number(timestampMatch[6]);
+  const offsetHour = timestampMatch[8] ? Number(timestampMatch[9]) : 0;
+  const offsetMinute = timestampMatch[8] ? Number(timestampMatch[10]) : 0;
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
   if (month < 1 || month > 12 || day < 1 || day > daysInMonth) return false;
+  if (hour > 23 || minute > 59 || second > 59) return false;
+  if (offsetHour > 23 || offsetMinute > 59) return false;
   const quoteTime = Date.parse(asOf);
   if (!Number.isFinite(quoteTime)) return false;
 
