@@ -698,17 +698,25 @@ test("Association rewards must match their allocation order and currency", () =>
 test("zero-value Association rewards cannot occupy a merchant's unique reward slot", () => {
   const db = createMigratedDatabase();
   try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-positive-reward", "Example", "Model Positive Reward", "new", "example:model-positive-reward");
+    db.query("UPDATE products SET canonical_product_id='canonical-positive-reward' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-positive-reward' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-positive-reward", "Eligible Association Merchant", "positive-reward@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-positive-reward", "merchant-positive-reward", "Matched Product", 1000, 1, "canonical-positive-reward");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-positive-reward", "order-1", "commission:positive-reward", "EGP", 1000, 10, 5, 4, 1);
 
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("reward-zero-value", "allocation-positive-reward", "order-1", "merchant-1", "product-1", 0, "EGP", "held", "{}"))
+      .run("reward-zero-value", "allocation-positive-reward", "order-1", "merchant-positive-reward", "product-positive-reward", 0, "EGP", "held", "{}"))
       .toThrow(/Association rewards must have a positive amount/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='reward-zero-value'").get())
       .toEqual({ count: 0 });
 
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("reward-positive-after-zero-attempt", "allocation-positive-reward", "order-1", "merchant-1", "product-1", 1, "EGP", "held", "{}");
+      .run("reward-positive-after-zero-attempt", "allocation-positive-reward", "order-1", "merchant-positive-reward", "product-positive-reward", 1, "EGP", "held", "{}");
     expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-positive-after-zero-attempt'").get())
       .toEqual({ amount_minor: 1 });
   } finally {
