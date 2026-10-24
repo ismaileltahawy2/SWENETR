@@ -69,6 +69,27 @@ describe("SWENETR 1% commission allocation", () => {
         allocation.associationPoolMinor,
     ).toBe(allocation.commissionMinor);
   });
+
+  test("allocates indivisible commission minor units deterministically by largest remainder", () => {
+    // A 1-piastre commission has equal fractional remainders; stable share order breaks ties.
+    expect(calculateCommissionAllocation(50)).toEqual({
+      grossMinor: 50,
+      commissionMinor: 1,
+      projectShareMinor: 1,
+      referralShareMinor: 0,
+      associationPoolMinor: 0,
+      ruleVersion: "commission-split-v1-50-40-10",
+    });
+    // A 3-piastre commission distributes remainder units without losing any value.
+    expect(calculateCommissionAllocation(250)).toEqual({
+      grossMinor: 250,
+      commissionMinor: 3,
+      projectShareMinor: 1,
+      referralShareMinor: 1,
+      associationPoolMinor: 1,
+      ruleVersion: "commission-split-v1-50-40-10",
+    });
+  });
 });
 
 describe("equal merchant association distribution", () => {
