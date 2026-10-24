@@ -19,8 +19,8 @@ A foreign-currency order is not invalid merely because it is not EGP. The integr
 For reporting, comparison, or a separately authorized settlement representation, use this priority:
 
 1. A verified direct exchange-rate quote for the source/target pair, applicable to the required effective time.
-2. A verified cross-rate calculated from documented FX quotes, where the path and every quote are retained.
-3. **Fine-gold reference fallback** only when no usable verified direct or cross-rate is available and documented gold reference prices exist for both currencies at the same effective instant.
+2. **Fine-gold reference fallback** when no usable verified direct quote is available and documented gold reference prices exist for both currencies at the same effective instant.
+3. A verified cross-rate calculated from documented FX quotes, where the path and every quote are retained, when neither a usable direct quote nor a valid gold reference is available.
 4. If none of the above is available or verifiable, mark conversion unavailable and require review. Never invent a rate, assume 1:1, or silently use a stale quote.
 
 The gold fallback values both currencies against the same gram of fine gold, then derives the ratio. Each snapshot records currency, minor-unit precision, gold purity, price per gram, source/reference, effective timestamp, and capture timestamp. The conversion records the two exact snapshot IDs, original and converted amount, purpose, rounding rule, and rule version.
@@ -31,12 +31,12 @@ The gold reference is a **valuation bridge**, not an instruction to buy, sell, t
 
 When a commission, balance, report, comparison, or settlement must be represented in another currency, persist an immutable conversion snapshot. Never change the original order amount/currency or the original-currency commission. A later quote creates a new conversion record, never an edit to an old one.
 
-Never compare raw numeric amounts in different currencies as though they were the same unit. Convert both values to a common comparison currency and display the currency, method (direct, cross-rate, or gold-reference), source snapshots, and effective timestamp.
+Never compare raw numeric amounts in different currencies as though they were the same unit. Convert both values to a common comparison currency and display the currency, method (direct, gold-reference, or cross-rate), source snapshots, and effective timestamp.
 
 ## 5. Examples
 
-- A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try an auditable cross-rate, then same-time documented fine-gold reference prices.
-- A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting requires SAR, use a verified EGP/SAR quote or auditable cross-rate first; use the gold reference only as the documented fallback described above.
+- A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try same-time documented fine-gold reference prices, then an auditable cross-rate.
+- A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting requires SAR, use a verified EGP/SAR quote first; if unavailable, use the documented gold reference, then an auditable cross-rate.
 
 ## 6. Required invariants
 
@@ -55,7 +55,7 @@ Never compare raw numeric amounts in different currencies as though they were th
 - Keep order/commission currency-consistency checks; they protect the integrity of a single deal.
 - Ensure accepted orders support validated ISO 4217 currency codes rather than a hard-coded EGP-only assumption.
 - Maintain immutable direct/cross FX snapshots and source metadata.
-- Maintain immutable gold reference price snapshots and conversions as a last-resort valuation bridge.
+- Maintain immutable gold reference price snapshots and conversions as the second-priority valuation bridge, after a direct FX quote and before a cross-rate.
 - Enforce conversion arithmetic in deterministic integer helpers and test direction, rounding, overflow, missing/stale rates, snapshot mismatch, and multi-step/cross-rate conversion.
 - Do not enable any settlement path until its legal, compliance, source freshness, and authorization requirements are explicit and tested.
 
