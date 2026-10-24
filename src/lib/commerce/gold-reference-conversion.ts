@@ -42,8 +42,9 @@ function roundRatio(numerator: bigint, denominator: bigint, rule: FxRoundingRule
 }
 
 /**
- * Last-resort valuation bridge when no verified direct or cross FX quote exists.
- * Each gold price is quoted in that currency's minor units per gram of fine gold,
+ * Second-priority valuation bridge: use after a verified direct FX quote is unavailable,
+ * and before attempting a cross-rate. Each gold price is quoted in that currency's
+ * minor units per gram of fine gold,
  * scaled by 1e8. Both prices must be verified and share the same effective instant.
  * This computes a currency conversion; it does not authorize physical-gold settlement.
  */
