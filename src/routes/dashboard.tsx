@@ -136,6 +136,9 @@ function DashboardPage() {
       if (r.ok) {
         setMessage("تمت إضافة المنتج بنجاح.");
         el.reset();
+        setCustomCategory(false);
+        setCategoryMain(PRODUCT_CATEGORIES[0].name);
+        setCategorySub(PRODUCT_CATEGORIES[0].subs[0]);
         await refresh();
       } else setMessage(productErrorMessage(r.message, f));
     } catch (err) {
