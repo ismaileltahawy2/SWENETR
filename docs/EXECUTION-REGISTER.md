@@ -502,3 +502,11 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Added `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md` to define the exact safe writer contract, conflict/retry semantics, integer-storage boundaries, and isolated D1/Worker acceptance tests.
 - This is a clarified implementation gate, not a claim that persistence integration is complete. The next code task is to implement the dedicated writer with trusted snapshot loading and database-conflict reconciliation, then exercise it in an isolated Worker/D1 runtime. Do not mark complete based on pure helper or SQLite-only tests.
 - No remote database, financial settlement, or external state was touched.
+
+## Currency conversion persistence writer implementation — 2026-10-24
+
+- Added `src/lib/commerce/currency-conversion-writer.ts`: loads the referenced rate snapshot from storage, validates exact bigint arithmetic and signed 64-bit storage bounds, persists immutable reporting/comparison conversions, and re-reads after uniqueness conflicts. Only an exact payload match can reuse the winning record; mismatches fail closed.
+- Settlement purpose is intentionally excluded from this writer. It does not move money or authorize payouts. An authenticated caller must still authorize the business reference before invoking it.
+- Added `tests/currency-conversion-writer.test.ts` for first-write/exact-retry behavior, conflicting retries without mutation, missing snapshots, storage-range rejection, and settlement exclusion.
+- CircleCI `ci/circleci: verify` passed on test commit `de605bfb933473d6c8e837d84468781e8a800c75`.
+- Remaining gap: the writer is not yet wired into an authenticated server action, and the writer tests use a SQLite adapter rather than a real Wrangler local D1/Worker request. Ownership checks, concurrent request tests, and ambiguous write/read failure tests remain required before integration can be called complete.
