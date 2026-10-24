@@ -1199,11 +1199,23 @@ test("cancelled and reversed commission allocations cannot reopen or switch term
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-cancelled-terminal", "order-1", "commission:cancelled-terminal", "EGP", 1000, 10, 5, 4, 1, "cancelled");
+      .run("allocation-cancelled-terminal", "order-1", "commission:cancelled-terminal", "EGP", 1000, 10, 5, 4, 1, "pending");
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-reversed-terminal", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-reversed-terminal", "order-reversed-terminal", "commission:reversed-terminal", "EGP", 1000, 10, 5, 4, 1, "reversed");
+      .run("allocation-reversed-terminal", "order-reversed-terminal", "commission:reversed-terminal", "EGP", 1000, 10, 5, 4, 1, "pending");
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-direct-terminal-insert", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-direct-terminal-insert", "order-direct-terminal-insert", "commission:direct-terminal-insert", "EGP", 1000, 10, 5, 4, 1, "cancelled"))
+      .toThrow(/commission allocations cannot be created in a terminal status/);
+
+    const terminalGuardSql = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_terminal_status_immutable'").get() as { sql: string } | null;
+    if (!terminalGuardSql?.sql) throw new Error("Missing commission allocation terminal-state trigger");
+    db.query("DROP TRIGGER trg_commission_allocations_terminal_status_immutable").run();
+    db.query("UPDATE commission_allocations SET status='cancelled' WHERE id='allocation-cancelled-terminal'").run();
+    db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-reversed-terminal'").run();
+    db.exec(terminalGuardSql.sql);
 
     for (const [id, otherTerminalStatus] of [
       ["allocation-cancelled-terminal", "reversed"],
