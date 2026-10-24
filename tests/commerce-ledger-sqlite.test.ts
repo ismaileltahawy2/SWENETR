@@ -759,6 +759,26 @@ test("fulfillment allocation rejects a stale canonical-product snapshot", () => 
 });
 
 
+test("allocated order attribution cannot be rewritten", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET referral_code='REFERRAL-ORIGINAL' WHERE id='order-1'").run();
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-attribution-immutable", "order-1", "commission:attribution-immutable", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("UPDATE orders SET referral_code='REFERRAL-REPLACED' WHERE id='order-1'").run())
+      .toThrow(/allocated order attribution is immutable/);
+    expect(() => db.query("UPDATE orders SET canonical_product_id='canonical-replaced' WHERE id='order-1'").run())
+      .toThrow(/allocated order attribution is immutable/);
+
+    expect(db.query("SELECT referral_code,canonical_product_id FROM orders WHERE id='order-1'").get())
+      .toEqual({ referral_code: "REFERRAL-ORIGINAL", canonical_product_id: null });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("fulfillment allocation rejects a stale referral-code snapshot", () => {
   const db = createMigratedDatabase();
   try {
