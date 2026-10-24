@@ -18,6 +18,12 @@ function createMigratedDatabase() {
       "fx-writer-usd-egp", "USD", "EGP", 5000000000, 100000000,
       "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
     );
+  sqlite.query(`INSERT INTO exchange_rate_snapshots
+    (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run(
+      "fx-writer-egp-identity", "EGP", "EGP", 100000000, 100000000,
+      "approved-test-source", "2026-10-24T04:00:00Z", "2026-10-24T04:01:00Z",
+    );
 
   const db: CurrencyConversionDatabase = {
     prepare(query: string) {
@@ -391,6 +397,27 @@ describe("persistCurrencyConversion", () => {
       })).rejects.toThrow(/signed 64-bit/);
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("accepts the maximum signed 64-bit amount when an identity conversion preserves it", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    const max = (1n << 63n) - 1n;
+    try {
+      const result = await persistCurrencyConversion(db, {
+        ...request,
+        referenceId: "order-writer-max-int64",
+        rateSnapshotId: "fx-writer-egp-identity",
+        sourceAmountMinor: max,
+        sourceCurrency: "EGP",
+        targetAmountMinor: max,
+        targetCurrency: "EGP",
+      });
+      expect(result.outcome).toBe("created");
+      expect(sqlite.query("SELECT CAST(source_amount_minor AS TEXT) AS source, CAST(target_amount_minor AS TEXT) AS target FROM currency_conversions").get())
+        .toEqual({ source: max.toString(), target: max.toString() });
     } finally {
       sqlite.close();
     }
