@@ -18,6 +18,7 @@ export type FxQuoteFreshnessInput = {
  * of the provider's authenticity.
  */
 export function isFxQuoteFresh(input: FxQuoteFreshnessInput): boolean {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
   const { asOf, source, nowMs, maxAgeMs, maxFutureSkewMs = 0 } = input;
 
   if (typeof source !== "string" || source.length === 0 || source !== source.trim()) return false;
