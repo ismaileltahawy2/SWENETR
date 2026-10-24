@@ -103,6 +103,8 @@ describe("isFxQuoteFresh", () => {
       "2026-10-24T02:59:00+14:01",
       "2026-10-24T02:59:00-14:01",
       "2026-10-24T02:59:00+02:60",
+      "2026-10-24T02:59:00-00:00",
+      "0000-10-24T02:59:00Z",
     ]) {
       expect(isFxQuoteFresh({ asOf, source: "verified-provider", nowMs, maxAgeMs: 120_000 })).toBe(false);
     }
