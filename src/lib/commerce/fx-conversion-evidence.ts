@@ -11,7 +11,7 @@ export type FxConversionEvidence = {
   directQuote?: FxQuoteEvidence | null;
   sourceGoldReference?: FxQuoteEvidence | null;
   targetGoldReference?: FxQuoteEvidence | null;
-  /** Every leg required to form the cross-rate must be present and fresh. */
+  /** Every cross-rate leg must be fresh and use the same effective timestamp. */
   crossRateLegs?: FxQuoteEvidence[] | null;
   nowMs: number;
   maxAgeMs: number;
@@ -21,7 +21,7 @@ export type FxConversionEvidence = {
 /**
  * Derives availability only from timestamped, sourced evidence, then applies
  * the approved direct -> gold -> cross-rate priority. Gold reference prices
- * must share the same effective timestamp; every cross-rate leg must be fresh.
+ * must share the same effective timestamp; cross-rate legs must also align.
  * This does not fetch prices, authenticate providers, calculate amounts, or
  * authorize settlement.
  */
@@ -47,7 +47,8 @@ export function selectFxConversionMethodFromEvidence(
   const crossRateAvailable =
     Array.isArray(crossRateLegs) &&
     crossRateLegs.length > 0 &&
-    crossRateLegs.every((leg) => isFresh(leg));
+    crossRateLegs.every((leg) => isFresh(leg)) &&
+    crossRateLegs.every((leg) => leg.asOf === crossRateLegs[0]?.asOf);
 
   const availability: FxConversionAvailability = {
     directQuoteAvailable: isFresh(evidence.directQuote),
