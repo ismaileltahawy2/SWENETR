@@ -17,6 +17,7 @@ export function selectFxConversionMethodFromTrustedEvidence(
   evidence: FxConversionEvidence,
   approvedSources: ReadonlySet<string>,
 ) {
+  try {
   if (typeof evidence !== "object" || evidence === null) return "unavailable";
 
   const approvedQuote = (
@@ -42,4 +43,8 @@ export function selectFxConversionMethodFromTrustedEvidence(
     targetGoldReference: approvedQuote(evidence.targetGoldReference),
     crossRateLegs: approvedCrossRateLegs,
   });
+  } catch {
+    // Malformed evidence or a broken registry must never bypass source validation.
+    return "unavailable";
+  }
 }
