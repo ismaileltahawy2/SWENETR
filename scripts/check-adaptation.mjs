@@ -99,23 +99,28 @@ if (home.includes("calculateIncludedPrice") ||
 }
 
 if (!orderHandler.includes("await db.batch([") ||
-    !orderHandler.includes("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?") ||
-    !orderHandler.includes("WHERE changes()=1")) {
-  failures.push("Order creation must atomically reserve available stock and create the order only when reservation succeeds");
+    !orderHandler.includes("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=?") ||
+    !orderHandler.includes("WHERE changes()=1") ||
+    !orderHandler.includes("order_creation_guard")) {
+  failures.push("Order creation must atomically reserve available non-deleted merchant stock and guard the order/event batch against partial success");
 }
 
 if (!orderHandler.includes("INSERT INTO orders") ||
     !orderHandler.includes("WHERE changes()=1") ||
     !orderHandler.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)") ||
-    !orderHandler.includes("if (!created) return { ok: false as const")) {
-  failures.push("Order placement must gate order insertion on a successful stock claim, gate its creation event on the persisted order, and fail closed if the order cannot be confirmed");
+    !orderHandler.includes("order_creation_guard") ||
+    !orderHandler.includes("if (created) {") ||
+    !orderHandler.includes("return { ok: false as const, message: \"لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.\" }")) {
+  failures.push("Order placement must gate order insertion on a successful stock claim, gate its creation event on the persisted order, and fail closed unless the exact creation event is confirmed");
 }
 
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("const created = await db.prepare(\"SELECT id FROM orders WHERE id=?\")") ||
-    !orderHandler.includes("if (!created) return { ok: false as const")) {
-  failures.push("Order placement must reconcile ambiguous batch errors by querying the unique order ID and return failure if persistence cannot be confirmed");
+    !orderHandler.includes("let created: { id: string } | null = null") ||
+    !orderHandler.includes("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
+    !orderHandler.includes("WHERE o.idempotency_key=?") ||
+    !orderHandler.includes("concurrent.has_created_event === 1")) {
+  failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, then reconcile retries by unique idempotency key without duplicating stock reservations");
 }
 
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
