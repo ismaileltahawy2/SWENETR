@@ -39,6 +39,26 @@ describe("SWENETR 1% commission allocation", () => {
   });
 
 
+  test("keeps each split within the floor/ceiling of its exact 50/40/10 share", () => {
+    for (let commissionMinor = 0; commissionMinor <= 5_000; commissionMinor += 1) {
+      const allocation = allocateIncludedUplift(commissionMinor);
+      const shares = [
+        { amount: allocation.projectShareMinor, weight: 50 },
+        { amount: allocation.referralShareMinor, weight: 40 },
+        { amount: allocation.associationPoolMinor, weight: 10 },
+      ];
+
+      for (const { amount, weight } of shares) {
+        const numerator = BigInt(commissionMinor) * BigInt(weight);
+        const floor = Number(numerator / 100n);
+        const ceiling = Number((numerator + 99n) / 100n);
+        expect([floor, ceiling]).toContain(amount);
+      }
+
+      expect(shares.reduce((sum, share) => sum + share.amount, 0)).toBe(commissionMinor);
+    }
+  });
+
   test("rounds the 1% fee to the nearest piastre with half-up ties", () => {
     expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
     expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
