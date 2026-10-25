@@ -17,14 +17,14 @@ Before any integration, establish one canonical migration sequence and renumber/
 
 Do not merge PR #30 directly to `main`; retain PR #25's stale-snapshot guards and reconcile PR #24 and PR #21 before deciding the final migration sequence.
 
-## Verification snapshot — 2026-10-25 01:16 UTC
+## Verification snapshot — 2026-10-25 01:27 UTC
 
 Statuses are commit-specific; a previous green run does not certify a later commit.
 
-- PR #21 / `fix/commission-order-ledger-consistency`: `3c50b9160278c0d6d71a2a27ec76c8712acb9483` — CircleCI success.
+- PR #21 / `fix/commission-order-ledger-consistency`: `e1a0b32c20766097bcbd997d65ece20ec66cc90c` — CircleCI success. This revision adds a regression test showing that an included uplift of 1,500 piastres is allocated as 1,500, while wrongly calculating 1% from the 151,500-piastre customer total would produce 1,515.
 - `fix/fulfillment-ledger-invariant`: `dbb6a2d46edd1e70098432b5e2cd7a0bddedc872` — CircleCI success.
 - PR #24 / `fix/product-owner-history-guard-minimal`: latest head `09ed4342abb4254806151ec492368c0b1a97bdf1` — CircleCI failure persists after adding a comment-only migration guard and correcting its SQL comment-stripping regex. The exact failing step/log is still unavailable through the current status endpoint, so do not assume the guard was the only failure.
-- PR #30 / `feat/integrate-project-price-uplift`: head `3887a541a0f804f70eca30a97159b69fff31bb8d` — latest GitHub combined status reports CircleCI failure (pipeline #686: https://circleci.com/gh/ismaileltahawy2/SWENETR/686). The job is login-gated when inspected externally, so the failing step and test output remain unverified; do not guess the root cause. The order-insert snapshot assertion expects 15 bound values, matching the SQL insert's 15 placeholders; that source-level check is not a substitute for CI. The financial-basis conflict still blocks ledger integration.
+- PR #30 / `feat/integrate-project-price-uplift`: head `bcd4f4c321d883578b3a174a5dd5af7edacf282f` — CircleCI success (workflow: https://app.circleci.com/workflow/7959436c-98b8-4b43-b9d9-92b2ef403d22/job/de12625c-1614-425d-a00a-f803bfc99af2). Added `tests/order-price-uplift-migration.test.ts`, which executes migration 0006 against SQLite fixtures and verifies that existing nonzero and zero-priced orders retain `unit_price_minor`/`total_minor` while base-price snapshots are backfilled without inventing a historical uplift. This successful run does not resolve the separate financial-basis conflict with PR #21.
 - PR #30 is based on PR #25's `fix/order-placement-snapshot-guard-minimal` branch, not directly on `main`. Keep the dependency explicit when planning integration.
 
 No merge has been performed. Do not infer a passing build from the earlier successful pricing-branch commit; each new commit requires fresh CircleCI verification.
@@ -79,5 +79,5 @@ Add database constraints and regression tests that prove the allocation sums exa
 ## Current limitations
 
 - Project tests/build and live D1/Worker integration have not been run from this environment; the newly expanded SQLite tests are committed but unexecuted.
-- The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. Earlier commits passed, but the current pricing head `3887a541a0f804f70eca30a97159b69fff31bb8d` is failing according to the latest combined status. Do not carry an earlier success forward to a newer or re-run status.
+- The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. The current pricing head `bcd4f4c321d883578b3a174a5dd5af7edacf282f` has a fresh CircleCI success. Re-check status for every later commit; this does not certify future revisions.
 - This checklist does not authorize merge, deployment, schema changes to production, billing changes, or modifications to secrets/DNS.
