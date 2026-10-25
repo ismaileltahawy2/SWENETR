@@ -295,5 +295,8 @@ test("order placement keeps stock reservation, order creation, and audit event i
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain(".bind(creationEventId,orderId,product.owner_id)");
   expect(handler.indexOf("SELECT o.id FROM orders o JOIN order_events e")).toBeGreaterThan(handler.indexOf("catch {"));
+  expect(handler).toContain("If reconciliation itself is unavailable, the commit outcome is unknown.");
+  expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
+  expect(handler).toContain("let created: { id: string } | null = null");
 });
 
