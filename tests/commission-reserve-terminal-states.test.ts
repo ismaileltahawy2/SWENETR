@@ -988,7 +988,7 @@ test("database split rule conserves every commission minor-unit remainder from o
     [3, 2, 1],
     [3, 3, 1],
     [4, 3, 1],
-    [4, 3, 2],
+    [4, 4, 1],
     [5, 4, 1],
   ] as const;
   try {
@@ -1021,7 +1021,7 @@ test("database split rule conserves every commission minor-unit remainder from o
     ).get()).toEqual({ count: 10 });
     expect(db.query(
       "SELECT SUM(commission_minor) AS commission, SUM(project_share_minor) AS project, SUM(referral_share_minor) AS referral, SUM(association_pool_minor) AS association FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
-    ).get()).toEqual({ commission: 55, project: 28, referral: 21, association: 6 });
+    ).get()).toEqual({ commission: 55, project: 28, referral: 22, association: 5 });
   } finally {
     db.close();
   }
