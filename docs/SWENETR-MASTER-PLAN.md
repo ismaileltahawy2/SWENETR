@@ -435,7 +435,7 @@ The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-A
 
 **Immediate unresolved P0s:** Higgsfield anonymous 401 access failure; source archive CDN exposure/removal; review for accidental secrets; staging/preview and database backup/migration/rollback planning; end-to-end auth/order/product/mobile acceptance. Do not switch production hosting or modify production data before those gates.
 
-**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; 1% gross-sale commission model (not profit), route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
+**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; 1% commission on the merchant-listed product subtotal (not profit and excluding the separate commission itself), route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
 
 **Current CI definition:** install → UI contract → typecheck → automated tests → production build. A green result remains distinct from live-site acceptance.
 
@@ -481,7 +481,7 @@ Do not merge or deploy the adapter until the latest CI is green, full source/fea
 
 ## 18. Owner-approved feature — جمعية SWENETR Merchant Association Pool (2026-10-20)
 
-- **Approved by owner at 2026-10-20 05:43:58 UTC.** Official split of the total 1% transaction commission: **50% SWENETR project / 40% valid referral-user share / 10% Merchant Association Pool**. This supersedes the previous 60/40 split for the commission policy going forward; it does not change the 1% gross-sale commission basis.
+- **Approved by owner at 2026-10-20 05:43:58 UTC.** Official split of the total 1% transaction commission: **50% SWENETR project / 40% valid referral-user share / 10% Merchant Association Pool**. This supersedes the previous 60/40 split for the commission policy going forward; it does not change the 1% rate; the basis is the merchant-listed product subtotal, shown separately from the commission.
 - Example: 1,000 EGP completed sale → 10 EGP commission → 5 EGP project, 4 EGP referral share, 1 EGP Association pool; 20 distinct eligible merchants with the same exact canonical product/specifications receive 0.05 EGP each.
 - The Association is a distinct accounting/reward subsystem. Merchant enrollment is automatic at merchant onboarding, but membership is not a guarantee of earnings. Only eligible distinct merchants listing the same validated product identity before the qualifying sale may share; exclude the selling merchant, duplicate listings/accounts and invalid or inactive listings.
 - Detailed design, ledger invariants, legal/policy gates and acceptance tests: [Merchant Association Pool Architecture Addendum](MERCHANT-ASSOCIATION-POOL.md).
