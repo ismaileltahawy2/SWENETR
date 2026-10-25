@@ -57,6 +57,16 @@ test("successful login clears only the account limiter, not the shared IP limite
   expect(handler).not.toContain('DELETE FROM rate_limits WHERE rate_key=?").bind(ipRateKey)');
 });
 
+test("order placement uses a failing sentinel to roll back stock if the order or creation event is missing", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("const creationEventId = uuid()");
+  expect(handler).toContain("WHERE changes()=1");
+  expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
+  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?)");
+});
+
 test("cancellation restores stock only when the order transitions once", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
