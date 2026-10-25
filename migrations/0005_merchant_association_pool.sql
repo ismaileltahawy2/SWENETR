@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS commission_allocations (
   idempotency_key TEXT NOT NULL UNIQUE,
   currency TEXT NOT NULL,
   gross_minor INTEGER NOT NULL CHECK (gross_minor >= 0),
+  commission_basis_minor INTEGER NOT NULL DEFAULT 0 CHECK (commission_basis_minor >= 0),
   commission_minor INTEGER NOT NULL CHECK (commission_minor >= 0),
   project_share_minor INTEGER NOT NULL CHECK (project_share_minor >= 0),
   referral_share_minor INTEGER NOT NULL CHECK (referral_share_minor >= 0),
@@ -61,8 +62,7 @@ CREATE TABLE IF NOT EXISTS commission_allocations (
   status TEXT NOT NULL DEFAULT 'pending'
     CHECK (status IN ('pending','eligible','held','payable','paid','cancelled','reversed')),
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  CHECK (project_share_minor + referral_share_minor + association_pool_minor = commission_minor),
-  CHECK (commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER))
+  CHECK (project_share_minor + referral_share_minor + association_pool_minor = commission_minor)
 );
 CREATE INDEX IF NOT EXISTS idx_commission_allocations_status_created
   ON commission_allocations(status, created_at);
@@ -126,7 +126,7 @@ BEGIN
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_commission_allocations_financial_facts_immutable
-BEFORE UPDATE OF order_id, idempotency_key, currency, gross_minor, commission_minor,
+BEFORE UPDATE OF order_id, idempotency_key, currency, gross_minor, commission_basis_minor, commission_minor,
   project_share_minor, referral_share_minor, association_pool_minor, referral_user_id,
   rule_version, created_at
 ON commission_allocations
