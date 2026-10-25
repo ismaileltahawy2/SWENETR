@@ -198,6 +198,7 @@ test("commission ledger uses the saved 1% merchant-price snapshot, not 1% of cus
   const db = createMigratedDatabase();
   try {
     db.query("UPDATE orders SET total_minor=1010,base_unit_price_minor=1000,swenetr_commission_unit_minor=10,swenetr_commission_rate_bps=100 WHERE id='order-1'").run();
+    expect(() => db.query("UPDATE orders SET base_unit_price_minor=999 WHERE id='order-1'").run()).toThrow();
 
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("allocation-wrong-basis", "order-1", "commission:wrong-basis", "EGP", 1010, 1000, 11, 6, 4, 1)).toThrow();
