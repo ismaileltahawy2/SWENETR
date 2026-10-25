@@ -652,13 +652,16 @@ function HomePage() {
                   </div>
                   <p>{product.description}</p>
                   <div className="sw-product-buy">
-                    <strong>
-                      {money(
-                        product.price_minor,
-                        product.currency,
-                        language === "ar" ? "ar-EG" : "en-EG",
-                      )}
-                    </strong>
+                    <div>
+                      <strong>
+                        {money(
+                          product.price_minor,
+                          product.currency,
+                          language === "ar" ? "ar-EG" : "en-EG",
+                        )}
+                      </strong>
+                      <small>{t("عمولة SWENETR (١٪) منفصلة: ", "Separate SWENETR commission (1%): ")}{money(product.project_uplift_minor ?? 0, product.currency, language === "ar" ? "ar-EG" : "en-EG")}</small>
+                    </div>
                     <button
                       disabled={product.stock < 1}
                       onClick={() => setSelectedProduct(product)}
