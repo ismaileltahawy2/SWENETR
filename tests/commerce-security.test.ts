@@ -103,7 +103,7 @@ test("fulfillment reports success only after both allocation and order transitio
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  const batchStart = handler.indexOf("const results = await db.batch(statements)");
+  const batchStart = handler.indexOf("results = await db.batch(statements)");
   const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
   const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
   const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
