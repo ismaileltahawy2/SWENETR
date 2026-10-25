@@ -754,3 +754,52 @@ test("commission reserve retries cannot duplicate the same allocation bucket and
     db.close();
   }
 });
+
+test("Association pool update cap also guards a reserve moved into the Association bucket", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-before-bucket-move",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "referral-reserve-before-bucket-move",
+      "allocation-reserve-test",
+      "referral",
+      1,
+      "no_verified_referral",
+    );
+
+    // Reclassifying a reserve must not let the Association pool exceed 2:
+    // one unit is already rewarded, so an attempted two-unit Association reserve
+    // must be rejected by the combined-pool update guard.
+    expect(() => db.query(
+      "UPDATE commission_reserves SET bucket_key='association', amount_minor=2, reason='no_eligible_merchants' WHERE id='referral-reserve-before-bucket-move'",
+    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query(
+      "SELECT bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='referral-reserve-before-bucket-move'",
+    ).get()).toEqual({
+      bucket_key: "referral",
+      amount_minor: 1,
+      reason: "no_verified_referral",
+      status: "reserved",
+    });
+    expect(db.query(
+      "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
+    ).get()).toEqual({ amount: 1 });
+  } finally {
+    db.close();
+  }
+});
+
