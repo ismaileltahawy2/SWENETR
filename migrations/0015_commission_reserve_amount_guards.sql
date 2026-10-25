@@ -31,21 +31,28 @@ BEGIN
   SELECT RAISE(ABORT, 'commission reserve exceeds remaining allocation bucket share');
 END;
 
--- Total active reserves cannot exceed the original commission amount.
+-- Total active reserves plus Association rewards cannot exceed the distributable referral and Association shares.
 CREATE TRIGGER IF NOT EXISTS trg_commission_reserve_total_within_commission
 BEFORE INSERT ON commission_reserves
-WHEN NEW.amount_minor + COALESCE((
-  SELECT SUM(r.amount_minor)
-  FROM commission_reserves r
-  WHERE r.allocation_id = NEW.allocation_id
-    AND r.status <> 'reversed'
-), 0) > COALESCE((
-  SELECT commission_minor
-  FROM commission_allocations
-  WHERE id = NEW.allocation_id
-), -1)
+WHEN NEW.amount_minor
+  + COALESCE((
+      SELECT SUM(r.amount_minor)
+      FROM commission_reserves r
+      WHERE r.allocation_id = NEW.allocation_id
+        AND r.status <> 'reversed'
+    ), 0)
+  + COALESCE((
+      SELECT SUM(reward.amount_minor)
+      FROM association_pool_rewards reward
+      WHERE reward.allocation_id = NEW.allocation_id
+    ), 0)
+  > COALESCE((
+      SELECT referral_share_minor + association_pool_minor
+      FROM commission_allocations
+      WHERE id = NEW.allocation_id
+    ), -1)
 BEGIN
-  SELECT RAISE(ABORT, 'total commission reserves exceed the commission allocation');
+  SELECT RAISE(ABORT, 'reserves and Association rewards exceed distributable commission shares');
 END;
 
 -- A reversed reserve is a terminal accounting state and cannot be reactivated.
