@@ -291,10 +291,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (!results[1]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
       return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية." };
     }
-    const results = await db.batch([
-      db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
-      db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
-    ]);
+    let results;
+    try {
+      results = await db.batch([
+        db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id),
+        // Fail the whole batch if the status changed but its append-only audit event was not persisted.
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'acceptance_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='accepted')").bind(uuid(),data.orderId,user.id,data.orderId,user.id,data.orderId)
+      ]);
+    } catch {
+      return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم رفض العملية." };
+    }
+    if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
+      return { ok: false as const, message: "لم يتم تحديث الطلب أو تسجيل حدث التدقيق. راجع الحالة قبل إعادة المحاولة." };
+    }
     result = results[0];
   }
   if (!result.meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
