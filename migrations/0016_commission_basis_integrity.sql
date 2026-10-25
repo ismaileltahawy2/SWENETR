@@ -32,6 +32,7 @@ AND NOT EXISTS (
     AND total_minor = NEW.gross_minor
     AND currency = NEW.currency
     AND unit_price_minor * quantity = NEW.commission_basis_minor
+    AND base_unit_price_minor * quantity = NEW.commission_basis_minor
     AND swenetr_commission_unit_minor * quantity = NEW.commission_minor
 )
 BEGIN
