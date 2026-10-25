@@ -130,6 +130,8 @@ if (!orderHandler.includes("'pending'") ||
 const reserveGuardMigration = read("migrations/0015_commission_reserve_amount_guards.sql");
 if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket_share") ||
     !reserveGuardMigration.includes("trg_commission_reserve_total_within_commission") ||
+    !reserveGuardMigration.includes("FROM association_pool_rewards reward") ||
+    !reserveGuardMigration.includes("reward.allocation_id = a.id") ||
     !reserveGuardMigration.includes("trg_commission_reserve_reversed_terminal") ||
     !reserveGuardMigration.includes("OLD.status = 'reversed'") ||
     !reserveGuardMigration.includes("SUM(r.amount_minor)") ||
