@@ -11,6 +11,9 @@ type Product = {
   description: string;
   category: string;
   price_minor: number;
+  display_price_minor?: number;
+  swenetr_commission_unit_minor?: number;
+  swenetr_commission_rate_bps?: number;
   currency: string;
   stock: number;
   status: string;
@@ -222,6 +225,7 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [orderQuantity, setOrderQuantity] = useState("1");
   const [language, setLanguage] = useState("ar");
   const [localeReady, setLocaleReady] = useState(false);
   const [languageQuery, setLanguageQuery] = useState("العربية");
@@ -391,6 +395,10 @@ function HomePage() {
       setBusy(false);
     }
   }
+
+  const maxOrderQuantity = selectedProduct ? Math.min(100, selectedProduct.stock) : 1;
+  const parsedOrderQuantity = Number(orderQuantity);
+  const orderQuantityValid = Number.isInteger(parsedOrderQuantity) && parsedOrderQuantity >= 1 && parsedOrderQuantity <= maxOrderQuantity;
 
   return (
     <main className="sw-page" dir={language === "ar" ? "rtl" : "ltr"}>
@@ -648,16 +656,19 @@ function HomePage() {
                   </div>
                   <p>{product.description}</p>
                   <div className="sw-product-buy">
-                    <strong>
-                      {money(
-                        product.price_minor,
-                        product.currency,
-                        language === "ar" ? "ar-EG" : "en-EG",
-                      )}
-                    </strong>
+                    <div>
+                      <strong>
+                        {money(
+                          product.price_minor,
+                          product.currency,
+                          language === "ar" ? "ar-EG" : "en-EG",
+                        )}
+                      </strong>
+                      <small>{t("عمولة SWENETR (١٪) منفصلة: ", "Separate SWENETR commission (1%): ")}{money(product.swenetr_commission_unit_minor ?? 0, product.currency, language === "ar" ? "ar-EG" : "en-EG")}</small>
+                    </div>
                     <button
                       disabled={product.stock < 1}
-                      onClick={() => setSelectedProduct(product)}
+                      onClick={() => { setOrderQuantity("1"); setSelectedProduct(product); }}
                     >
                       {product.stock < 1
                         ? t("نفد المخزون", "Out of stock")
@@ -860,7 +871,7 @@ function HomePage() {
           className="sw-modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedProduct(null);
+            if (event.target === event.currentTarget) { setSelectedProduct(null); setOrderQuantity("1"); }
           }}
         >
           <section
@@ -871,7 +882,7 @@ function HomePage() {
           >
             <button
               className="sw-modal-close"
-              onClick={() => setSelectedProduct(null)}
+              onClick={() => { setSelectedProduct(null); setOrderQuantity("1"); }}
               aria-label="إغلاق"
             >
               ×
@@ -889,6 +900,11 @@ function HomePage() {
                   language === "ar" ? "ar-EG" : "en-EG",
                 )}
               </strong>
+            </div>
+            <div className="sw-price-disclosure">
+              <p>{t("سعر المنتج الذي حدده التاجر:", "Merchant's listed product price:")} {money(selectedProduct.price_minor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+              <p>{t("عمولة SWENETR (١٪) — بند منفصل:", "SWENETR commission (1%) — separate line item:")} {money(selectedProduct.swenetr_commission_unit_minor ?? 0, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+              <small>{t("قد تفرض المنصات الخارجية رسومًا وفق سياستها وشروطها، إذا انطبقت؛ وهي منفصلة عن سعر التاجر وعمولة SWENETR.", "External platforms may apply fees under their own policies and terms where applicable; these are separate from the merchant price and SWENETR commission.")}</small>
             </div>
             <form className="sw-form" onSubmit={handleOrder}>
               <label>
@@ -925,13 +941,20 @@ function HomePage() {
                     required
                     min="1"
                     max={Math.min(100, selectedProduct.stock)}
-                    defaultValue="1"
+                    value={orderQuantity}
+                    onChange={(event) => setOrderQuantity(event.target.value)}
                   />
                 </label>
-                <label>
-                  {t("كود الإحالة (اختياري)", "Referral code (optional)")}
-                  <input name="referralCode" maxLength={80} placeholder="SW-REF..." />
-                </label>
+                <p className="sw-form-foot">
+                  {t("نظام الإحالات قيد التحقق من الملكية والصلاحيات؛ إدخال الأكواد غير متاح مؤقتًا.", "Referral codes are temporarily unavailable while ownership and authorization checks are being verified.")}
+                </p>
+              </div>
+              <div className="sw-price-preview" aria-live="polite">
+                {orderQuantityValid ? <>
+                  <span>{t("سعر المنتجات حسب الكمية:", "Product subtotal:")} <b>{money(selectedProduct.price_minor * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                  <span>{t("عمولة SWENETR المنفصلة:", "Separate SWENETR commission:")} <b>{money((selectedProduct.swenetr_commission_unit_minor ?? 0) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                  <span>{t("الإجمالي قبل أي رسوم منصة خارجية:", "Total before any external platform fee:")} <b>{money((selectedProduct.price_minor + (selectedProduct.swenetr_commission_unit_minor ?? 0)) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                </> : <small>{t("أدخل كمية صحيحة ضمن المخزون المتاح لعرض الإجمالي.", "Enter a valid quantity within available stock to view the total.")}</small>}
               </div>
               <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
                 {busy
