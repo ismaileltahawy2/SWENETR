@@ -269,11 +269,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const identityNeedsReview = identity?.verification_status !== "verified";
         statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),CASE WHEN ?=1 THEN 'held_for_review' WHEN ?=0 THEN 'no_eligible_merchants' WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN 'held_for_review' ELSE 'fractional_minor_unit_remainder' END FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)").bind(uuid(),allocationId,identityNeedsReview ? 1 : 0,distribution.eligibleMerchantIds.length,expectedRewardCount,allocationId));
       }
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),order.id,user.id,allocationId));
+      const commissionEventId = uuid();
+      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(commissionEventId,order.id,user.id,allocationId));
       // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
-      // This final sentinel deliberately violates NOT NULL if the expected fulfilled+allocation state is absent,
-      // forcing the entire batch (ledger, state transition, reserves, rewards, and events) to roll back.
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)").bind(uuid(),order.id,user.id,order.id,user.id,allocationId));
+      // Require the exact commission event as well as the allocation and fulfilled transition;
+      // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
+      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)").bind(uuid(),order.id,user.id,commissionEventId,order.id,user.id,allocationId));
       let results;
       try {
         results = await db.batch(statements);
