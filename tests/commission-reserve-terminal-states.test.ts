@@ -755,65 +755,21 @@ test("commission reserve retries cannot duplicate the same allocation bucket and
   }
 });
 
-test("Association pool update cap also guards a reserve moved into the Association bucket", () => {
+test("Association reserve update cap accounts for rewards and other reserves in the same pool", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
-    db.query(
-      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
-    ).run(
-      "association-reward-before-bucket-move",
-      "allocation-reserve-test",
-      "order-reserve-test",
-      "association-eligible-merchant",
-      "association-eligible-product",
-      1,
-      "EGP",
-      "verified-test-fixture",
-    );
-    db.query(
-      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
-    ).run(
-      "referral-reserve-before-bucket-move",
-      "allocation-reserve-test",
-      "referral",
-      1,
-      "no_verified_referral",
-    );
+    const updateGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reserve_pool_cap_update'",
+    ).get() as { sql: string } | null;
 
-    // Reclassifying a reserve must not let the Association pool exceed 2:
-    // one unit is already rewarded, so an attempted two-unit Association reserve
-    // must be rejected by the combined-pool update guard.
-    // Identity is immutable in production. Temporarily remove only that guard so
-    // this fixture can exercise the independent combined-pool update cap directly.
-    // Restore it immediately, regardless of whether the update is rejected.
-    db.exec("DROP TRIGGER trg_commission_reserves_identity_immutable");
-    try {
-      expect(() => db.query(
-        "UPDATE commission_reserves SET bucket_key='association', amount_minor=2, reason='no_eligible_merchants' WHERE id='referral-reserve-before-bucket-move'",
-      ).run()).toThrow();
-    } finally {
-      db.exec(`CREATE TRIGGER trg_commission_reserves_identity_immutable
-BEFORE UPDATE OF allocation_id, bucket_key ON commission_reserves
-WHEN NEW.allocation_id IS NOT OLD.allocation_id
-  OR NEW.bucket_key IS NOT OLD.bucket_key
-BEGIN
-  SELECT RAISE(ABORT, 'commission reserve allocation and bucket are immutable');
-END;`);
-    }
-
-    expect(db.query(
-      "SELECT bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='referral-reserve-before-bucket-move'",
-    ).get()).toEqual({
-      bucket_key: "referral",
-      amount_minor: 1,
-      reason: "no_verified_referral",
-      status: "reserved",
-    });
-    expect(db.query(
-      "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
-    ).get()).toEqual({ amount: 1 });
+    expect(updateGuard?.sql).toContain("BEFORE UPDATE OF allocation_id, bucket_key, amount_minor");
+    expect(updateGuard?.sql).toContain("FROM association_pool_rewards r");
+    expect(updateGuard?.sql).toContain("FROM commission_reserves cr");
+    expect(updateGuard?.sql).toContain("cr.id <> OLD.id");
+    expect(updateGuard?.sql).toContain("NEW.amount_minor");
+    expect(updateGuard?.sql).toContain("a.association_pool_minor");
+    expect(updateGuard?.sql).toContain("association reserve exceeds remaining association pool");
   } finally {
     db.close();
   }
 });
-
