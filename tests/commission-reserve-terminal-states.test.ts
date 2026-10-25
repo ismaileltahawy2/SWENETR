@@ -30,6 +30,20 @@ function createMigratedDatabase() {
   return db;
 }
 
+
+function createEligibleAssociationRewardDatabase() {
+  const db = createMigratedDatabase();
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("association-eligible-merchant", "Eligible Association Merchant", "association-eligible@example.invalid", "test-hash", "test-salt", "merchant");
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
+    .run("association-canonical-product", "Fixture Brand", "Fixture Model", "new", "fixture-brand-model-new", "verified", "2026-10-25T00:00:00Z");
+  db.query("UPDATE products SET canonical_product_id='association-canonical-product' WHERE id='product-reserve-test'").run();
+  db.query("UPDATE orders SET canonical_product_id='association-canonical-product',status='fulfilled' WHERE id='order-reserve-test'").run();
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
+    .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 1000, 5, "association-canonical-product", "active");
+  return db;
+}
+
 const releaseGuard = `CREATE TRIGGER trg_commission_reserves_no_release_update
 BEFORE UPDATE OF status ON commission_reserves
 WHEN NEW.status = 'released'
@@ -362,7 +376,7 @@ test("Association reward writes reject fractional and unsafe minor-unit amounts"
 
 
 test("Association reward facts are immutable and payout states remain blocked", () => {
-  const db = createMigratedDatabase();
+  const db = createEligibleAssociationRewardDatabase();
   try {
     db.query(
       "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
@@ -370,8 +384,8 @@ test("Association reward facts are immutable and payout states remain blocked", 
       "association-reward-immutable",
       "allocation-reserve-test",
       "order-reserve-test",
-      "merchant-reserve-test",
-      "product-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
       1,
       "EGP",
       "verified-test-fixture",
@@ -396,7 +410,7 @@ test("Association reward facts are immutable and payout states remain blocked", 
 
 
 test("Association rewards cannot be duplicated for the same order and merchant", () => {
-  const db = createMigratedDatabase();
+  const db = createEligibleAssociationRewardDatabase();
   try {
     const insertReward = db.query(
       "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
@@ -405,8 +419,8 @@ test("Association rewards cannot be duplicated for the same order and merchant",
       "association-reward-once",
       "allocation-reserve-test",
       "order-reserve-test",
-      "merchant-reserve-test",
-      "product-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
       1,
       "EGP",
       "verified-test-fixture",
