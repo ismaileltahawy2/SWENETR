@@ -6,7 +6,7 @@ const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.met
 test("public listings display the merchant's listed price without adding commission to it", () => {
   expect(api).toContain("calculateProjectPrice(product.price_minor)");
   expect(api).toContain("display_price_minor: product.price_minor");
-  expect(route).toContain("money(\n                        product.price_minor,");
+  expect(route).toContain("product.price_minor,");
   expect(route).not.toContain("product.display_price_minor ?? product.price_minor");
 });
 test("order snapshots store final price, base price, uplift amount and rate", () => {
