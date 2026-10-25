@@ -338,6 +338,14 @@ if (!roundingReserveGuard.includes("trg_commission_rounding_reserve_disabled") |
   failures.push("Database must prevent generic rounding reserves from consuming already allocated commission shares");
 }
 
+const reserveReasonBucketGuard = read("migrations/0024_commission_reserve_reason_bucket_guard.sql");
+if (!reserveReasonBucketGuard.includes("trg_commission_reserve_reason_matches_bucket") ||
+    !reserveReasonBucketGuard.includes("no_verified_referral") ||
+    !reserveReasonBucketGuard.includes("no_eligible_merchants") ||
+    !reserveReasonBucketGuard.includes("fractional_minor_unit_remainder")) {
+  failures.push("Database must enforce consistency between commission reserve reasons and accounting buckets");
+}
+
 const appendOnlyReplaceGuards = read("migrations/0021_append_only_replace_guards.sql");
 for (const trigger of [
   "trg_commission_allocations_no_replace",
