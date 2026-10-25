@@ -316,3 +316,23 @@ test("missing cancellation audit event aborts the whole cancellation transaction
   }
 });
 
+test("missing acceptance audit event rolls back the order status transition", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run();
+    db.exec("CREATE TRIGGER suppress_acceptance_event BEFORE INSERT ON order_events WHEN NEW.event_type='accepted' BEGIN SELECT RAISE(IGNORE); END");
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE orders SET status='accepted' WHERE id='order-1' AND merchant_id='merchant-1' AND status='pending'").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'accept-event','order-1','accepted','accepted in test','merchant-1' WHERE changes()=1").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT 'acceptance-guard','order-1','acceptance_guard',NULL,'merchant-1' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id='accept-event' AND e.event_type='accepted' WHERE o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='accepted')").run();
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "pending" });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='accepted'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
