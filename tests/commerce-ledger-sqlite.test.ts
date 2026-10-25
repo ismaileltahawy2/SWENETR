@@ -320,6 +320,18 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("zero-value commission reserves are rejected as non-facts", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-zero-reserve", "order-1", "commission:zero-reserve", "EGP", 1000, 10, 5, 4, 1);
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-zero-referral", "allocation-zero-reserve", "referral", 0, "no_verified_referral")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-zero-reserve'").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
+
 test("commission reserve reason must match its accounting bucket", () => {
   const db = createMigratedDatabase();
   try {
