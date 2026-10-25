@@ -288,6 +288,9 @@ test("commission reserves are immutable monetary audit records", () => {
     expect(() => db.query("UPDATE commission_reserves SET bucket_key='association' WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET allocation_id='missing-allocation' WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("UPDATE commission_reserves SET reason='rewritten' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET id='rewritten-reserve' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET created_at=datetime('now','+1 day') WHERE id='reserve-immutable'").run()).toThrow();
     expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-immutable'").run()).toThrow();
 
     expect(db.query("SELECT allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='reserve-immutable'").get())
