@@ -768,6 +768,16 @@ test("commission and Association ledger rows cannot become payable or paid witho
       "SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'",
     ).get()).toEqual({ status: "pending" });
 
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-direct-payout-allocation", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    expect(() => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run("allocation-direct-payable", "order-direct-payout-allocation", "commission:direct-payable", "EGP", 1000, 10, 5, 4, 1, "payable"))
+      .toThrow(/must be created pending and paid only through reviewed payout controls/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-direct-payable'",
+    ).get()).toEqual({ count: 0 });
+
     const rewardDb = createEligibleAssociationRewardDatabase();
     try {
       rewardDb.query(
