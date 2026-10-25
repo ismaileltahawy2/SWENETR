@@ -234,3 +234,13 @@ test("session cookies remain HttpOnly, Secure, and SameSite=Lax with bounded lif
   expect(api).toContain("expires_at > datetime('now')");
 });
 
+test("order placement rejects soft-deleted products at both pre-read and stock-claim time", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain("canonical_product_id,deleted_at FROM products WHERE id=?");
+  expect(handler).toContain('product.deleted_at !== null');
+  expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
+});
+
