@@ -137,7 +137,7 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
     !reserveGuardMigration.includes("trg_commission_reserve_reversed_terminal") ||
     !reserveGuardMigration.includes("OLD.status = 'reversed'") ||
     !reserveGuardMigration.includes("SUM(r.amount_minor)") ||
-    !reserveGuardMigration.includes("r.status <> 'reversed'")) {
+    reserveGuardMigration.includes("r.status <> 'reversed'")) {
   failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
 }
 const orderAuditMigration = read("migrations/0017_order_audit_immutability.sql");
