@@ -362,6 +362,8 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
 
   db.query("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) VALUES (?,?,?,?,?,?)")
     .run("immutable-review-event", "immutable-identity", "immutable-merchant", "unverified", "verified", "Verified product identity");
+  expect(() => db.query("INSERT OR REPLACE INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) VALUES ('immutable-review-event','immutable-identity','immutable-merchant','unverified','held','Replaced evidence')").run()).toThrow();
+  expect(db.query("SELECT note FROM canonical_product_identity_events WHERE id='immutable-review-event'").get()).toEqual({ note: "Verified product identity" });
   expect(() => db.query("UPDATE canonical_product_identity_events SET note='rewritten' WHERE id='immutable-review-event'").run()).toThrow();
   expect(() => db.query("DELETE FROM canonical_product_identity_events WHERE id='immutable-review-event'").run()).toThrow();
 
@@ -369,17 +371,27 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("immutable-product", "immutable-merchant", "Product", "immutable-identity");
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?)")
     .run("immutable-order", "immutable-product", "immutable-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP", "immutable-identity");
+  db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+    .run("immutable-order-event", "immutable-order", "created", "Original audit event", "immutable-merchant");
+  expect(() => db.query("INSERT OR REPLACE INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES ('immutable-order-event','immutable-order','created','Replaced audit event','immutable-merchant')").run()).toThrow();
+  expect(db.query("SELECT note FROM order_events WHERE id='immutable-order-event'").get()).toEqual({ note: "Original audit event" });
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
+  expect(() => db.query("INSERT OR REPLACE INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES ('immutable-allocation','immutable-order','immutable:commission','EGP',10000,100,49,41,10)").run()).toThrow();
+  expect(db.query("SELECT project_share_minor,referral_share_minor FROM commission_allocations WHERE id='immutable-allocation'").get()).toEqual({ project_share_minor: 50, referral_share_minor: 40 });
   db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='immutable-order'").run();
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("immutable-reward", "immutable-allocation", "immutable-order", "reward-merchant", "reward-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
+  expect(() => db.query("INSERT OR REPLACE INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES ('immutable-reward','immutable-allocation','immutable-order','reward-merchant','reward-product',9,'EGP','held','{\\\"identity\\\":\\\"rewritten\\\"}')").run()).toThrow();
+  expect(db.query("SELECT amount_minor,eligibility_snapshot FROM association_pool_rewards WHERE id='immutable-reward'").get()).toEqual({ amount_minor: 10, eligibility_snapshot: "{\"identity\":\"immutable-identity\"}" });
   expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("reward-seller-forbidden", "immutable-allocation", "immutable-order", "immutable-merchant", "immutable-product", 1, "EGP", "{\"identity\":\"immutable-identity\"}")).toThrow();
   expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("reward-over-pool", "immutable-allocation", "immutable-order", "reward-merchant-2", "reward-product-2", 1, "EGP", "{\"identity\":\"reward-identity\"}")).toThrow();
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("immutable-reserve", "immutable-allocation", 40);
+  expect(() => db.query("INSERT OR REPLACE INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('immutable-reserve','immutable-allocation','referral',39,'no_verified_referral')").run()).toThrow();
+  expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='immutable-reserve'").get()).toEqual({ amount_minor: 40 });
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'held_for_review')")
     .run("over-referral-reserve", "immutable-allocation", 1)).toThrow();
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'held_for_review')")
