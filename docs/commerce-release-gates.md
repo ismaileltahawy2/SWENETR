@@ -35,7 +35,7 @@ The ledger branch currently contains the following additive sequence after the s
 
 1. `0005_merchant_association_pool.sql` — association membership, canonical product identity, commission allocations/reserves and reward structures.
 2. `0006_fulfillment_ledger_invariant.sql` — requires `commission_allocations` from 0005.
-3. `0007_remove_manual_design_seed_products.sql` — inspect its exact data effects against the existing seed inventory before adopting.
+3. `0007_remove_manual_design_seed_products.sql` — the inspected predicate deletes only the three explicitly named seed product IDs (`seed-product-phone`, `seed-product-home`, `seed-product-office`) and only when no order or association reward references the product. Keep the order-history protection; verify those IDs against the actual seed inventory before applying.
 4. `0008_commission_order_consistency.sql` — requires `commission_allocations`.
 5. `0009_order_snapshot_integrity.sql` — requires association migration's `canonical_product_id` order column and commission ledger.
 6. `0010_order_state_machine.sql`.
