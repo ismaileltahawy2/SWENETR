@@ -285,7 +285,7 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   db.exec("BEGIN IMMEDIATE");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "order-ledger", "merchant-ledger", "order-ledger");
-  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+  db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run("order-ledger", "merchant-ledger", "order-ledger");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .run("reserve-referral", allocationId, allocation.referralShareMinor, allocationId);
@@ -293,7 +293,7 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
     .run("reserve-association", allocationId, allocation.associationPoolMinor, allocationId);
   db.exec("COMMIT");
 
-  expect(db.query("SELECT status FROM orders WHERE id='order-ledger'").get()).toEqual({ status: "fulfilled" });
+  expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-ledger'").get()).toEqual({ status: "fulfilled", commission_status: "eligible" });
   expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id='order-ledger'").get())
     .toEqual({ gross_minor: 100000, commission_minor: 1000, project_share_minor: 500, referral_share_minor: 400, association_pool_minor: 100 });
   expect(db.query("SELECT bucket_key,amount_minor,reason FROM commission_reserves WHERE allocation_id='allocation-ledger' ORDER BY bucket_key").all())
