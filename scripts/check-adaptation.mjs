@@ -137,9 +137,9 @@ if (!statusHandler.includes("'cancellation_guard'") ||
 }
 
 if (!statusHandler.includes("'acceptance_guard'") ||
-    !statusHandler.includes("NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='accepted')") ||
+    !statusHandler.includes("NOT EXISTS (SELECT 1 FROM order_events WHERE id=?)") ||
     !statusHandler.includes("تعذر تحديث الطلب وتسجيل حدث التدقيق معًا")) {
-  failures.push("Order acceptance must roll back if the accepted-state audit event silently affects zero rows");
+  failures.push("Order acceptance must roll back if the exact accepted-state audit event silently affects zero rows");
 }
 if (!orderHandler.includes("'pending'") ||
     orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
