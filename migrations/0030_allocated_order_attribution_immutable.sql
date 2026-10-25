@@ -1,3 +1,7 @@
+-- Migration 0009 created this trigger under the same name with a narrower field list.
+-- Drop it first so this migration actually installs the expanded immutable-facts guard.
+DROP TRIGGER IF EXISTS trg_allocated_order_attribution_immutable;
+
 -- Once a commission allocation exists, the order's financial and attribution snapshot is a
 -- financial fact. Changing price, quantity, currency, merchant ownership, commission basis, product identity, or referral
 -- attribution would silently rewrite the financial facts behind the recorded ledger.
