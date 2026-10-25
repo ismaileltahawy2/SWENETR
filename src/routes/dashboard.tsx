@@ -421,11 +421,11 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · الإجمالي على العميل: {money(o.total_minor, o.currency)}
+                          {o.customer_name} · {o.quantity} قطعة · الإجمالي المعروض للعميل: {money(o.total_minor, o.currency)}
                         </span>
                         <small>
-                          سعر المنتجات: {money((o.base_unit_price_minor ?? o.unit_price_minor) * o.quantity, o.currency)}
-                          {" · "}عمولة SWENETR المنفصلة: {money((o.swenetr_commission_unit_minor ?? 0) * o.quantity, o.currency)}
+                          سعر المنتجات للكمية: {money((o.base_unit_price_minor ?? o.unit_price_minor) * o.quantity, o.currency)}
+                          {" · "}عمولة SWENETR منفصلة: {money((o.swenetr_commission_unit_minor ?? 0) * o.quantity, o.currency)}
                         </small>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
