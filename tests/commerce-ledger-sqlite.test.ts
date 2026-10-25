@@ -126,6 +126,17 @@ test("a fulfilled order cannot receive a second commission allocation on retry",
   } finally { db.close(); }
 });
 
+test("commission fee must match gross at one percent", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-fee", "order-1", "commission:wrong-fee", "EGP", 1000, 9, 4, 4, 1)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-correct-fee", "order-1", "commission:correct-fee", "EGP", 1000, 10, 5, 4, 1);
+  } finally { db.close(); }
+});
+
 test("SQLite rejects a commission split that sums correctly but violates 50/40/10", () => {
   const db = createMigratedDatabase();
   try {
