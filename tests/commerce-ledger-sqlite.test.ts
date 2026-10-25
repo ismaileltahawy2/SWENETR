@@ -351,6 +351,32 @@ test("terminal commission allocations cannot be reopened or receive new reserves
   }
 });
 
+test("terminal Association rewards cannot be reactivated", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-terminal-reward", "Example", "Terminal Model", "new", "example:terminal-reward");
+    db.query("UPDATE products SET canonical_product_id='canonical-terminal-reward' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-terminal-reward' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-terminal-reward", "Terminal Reward Merchant", "terminal-reward@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-terminal-reward", "merchant-terminal-reward", "Terminal Matched Product", 1000, 1, "canonical-terminal-reward");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-terminal-reward", "order-1", "commission:terminal-reward", "EGP", 1000, 10, 5, 4, 1);
+    db.query("UPDATE orders SET status='fulfilled',commission_status='eligible' WHERE id='order-1'").run();
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,'EGP','held',? WHERE EXISTS (SELECT 1 FROM merchant_association_memberships WHERE merchant_id=? AND status='active')")
+      .run("reward-terminal", "allocation-terminal-reward", "order-1", "merchant-terminal-reward", "product-terminal-reward", 1, JSON.stringify({ ruleVersion: "association-v1" }), "merchant-terminal-reward");
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='reward-terminal'").get()).toEqual({ count: 1 });
+    db.query("UPDATE association_pool_rewards SET status='reversed' WHERE id='reward-terminal'").run();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='held' WHERE id='reward-terminal'").run()).toThrow();
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-terminal'").get()).toEqual({ status: "reversed" });
+  } finally {
+    db.close();
+  }
+});
+
 test("zero-value commission reserves are rejected as non-facts", () => {
   const db = createMigratedDatabase();
   try {
