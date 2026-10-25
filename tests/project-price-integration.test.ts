@@ -9,12 +9,12 @@ test("public listings display the merchant's listed price without adding commiss
   expect(route).toContain("product.price_minor,");
   expect(route).not.toContain("product.display_price_minor ?? product.price_minor");
 });
-test("order snapshots store final price, base price, uplift amount and rate", () => {
+test("order snapshots preserve merchant price, separate commission, and platform-fee fields", () => {
   expect(api).toContain("product.price_minor,total,product.currency");
-  expect(api).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version");
+  expect(api).toContain("base_unit_price_minor,project_commission_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version");
   expect(api).toContain("product.price_minor,0,0,pricing.commissionMinor,pricing.rateBps,0,null,null");
 });
-test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
+test("merchant sales statistics exclude the separate SWENETR commission from base sales", () => {
   expect(api).toContain("COALESCE(orders.base_unit_price_minor, orders.unit_price_minor) * orders.quantity");
 });
 test("public product cards keep merchant price and SWENETR commission as separate visible lines", () => {
