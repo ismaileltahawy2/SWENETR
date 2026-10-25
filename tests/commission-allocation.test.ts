@@ -99,6 +99,14 @@ describe("allocation of the already-included project uplift", () => {
     expect(() => allocateIncludedUplift(1.5)).toThrow(RangeError);
     expect(() => allocateIncludedUplift(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
+
+  test("conserves a maximum safe-integer uplift without floating-point share drift", () => {
+    const allocation = allocateIncludedUplift(Number.MAX_SAFE_INTEGER);
+    expect(allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor).toBe(Number.MAX_SAFE_INTEGER);
+    expect(Number.isSafeInteger(allocation.projectShareMinor)).toBe(true);
+    expect(Number.isSafeInteger(allocation.referralShareMinor)).toBe(true);
+    expect(Number.isSafeInteger(allocation.associationPoolMinor)).toBe(true);
+  });
 });
 
 describe("equal merchant association distribution", () => {
