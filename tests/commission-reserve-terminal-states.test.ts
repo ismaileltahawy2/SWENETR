@@ -468,3 +468,30 @@ test("Association rewards cannot be duplicated for the same order and merchant",
     db.close();
   }
 });
+
+
+test("Association reward eligibility cannot be bypassed by a direct database insert", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("association-unverified-merchant", "Unverified Association Merchant", "association-unverified@example.invalid", "test-hash", "test-salt", "merchant");
+
+    expect(() => db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-ineligible-direct",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-unverified-merchant",
+      "product-reserve-test",
+      1,
+      "EGP",
+      "unverified-direct-write",
+    )).toThrow(/requires a fulfilled order and matching allocation, currency, and eligibility/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-ineligible-direct'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
