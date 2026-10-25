@@ -8,7 +8,13 @@ function makeDb() {
   db.exec("PRAGMA foreign_keys = ON");
   const dir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(dir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
-    db.exec(readFileSync(join(dir, file), "utf8"));
+    const sql = readFileSync(join(dir, file), "utf8").trim();
+    const executableSql = sql
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim();
+    if (executableSql.length === 0) continue;
+    db.exec(sql);
   }
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("seller-a", "Seller A", "seller-a@example.invalid", "hash", "salt", "merchant");
