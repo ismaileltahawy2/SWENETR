@@ -160,7 +160,11 @@ test("fulfillment reports success only after both allocation and order transitio
   expect(successResponse).toBeGreaterThan(transitionFailure);
   expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
   expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
-  expect(handler.slice(batchStart, successResponse)).toContain("const commissionEventId = uuid()");
+  // The event ID is allocated before the atomic batch is assembled; assert its declaration
+  // and its use in the commission-allocation audit statement independently of batch execution.
+  expect(handler).toContain("const commissionEventId = uuid()");
+  expect(handler).toContain("statements.push(db.prepare(\"INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
+  expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
   expect(handler.slice(batchStart, successResponse)).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'");
   expect(handler.slice(batchStart, successResponse)).toContain("'fulfillment_guard',NULL");
   expect(handler.slice(batchStart, successResponse)).toContain("commissionEventId,order.id,user.id,allocationId");
