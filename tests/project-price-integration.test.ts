@@ -107,7 +107,7 @@ test("merchant dashboard uses the canonical pricing helper instead of a duplicat
 });
 
 test("pricing migration snapshots legacy base prices without repricing old customer totals", () => {
-  const migration = readFileSync(new URL("../migrations/0006_order_price_uplift_snapshot.sql", import.meta.url), "utf8");
+  const migration = readFileSync(new URL("../migrations/0014_order_price_uplift_snapshot.sql", import.meta.url), "utf8");
   expect(migration).toContain("base_unit_price_minor = unit_price_minor");
   expect(migration).toContain("WHERE base_unit_price_minor = 0 AND unit_price_minor > 0");
   expect(migration).not.toMatch(/UPDATE\s+orders\s+SET\s+(?:unit_price_minor|total_minor)\s*=/i);
