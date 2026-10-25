@@ -17,3 +17,13 @@ test("login and registration use bounded attempt windows", () => {
   expect(api).toContain("incrementRateLimit(db, ipKey) > 5");
   expect(api).toContain('crypto.subtle.digest("SHA-256"');
 });
+
+test("product creation rejects prices that round down to zero minor units", () => {
+  const start = api.indexOf("export const createProduct");
+  const end = api.indexOf("export const deleteMerchantProduct", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("const priceMinor = Math.round(data.price * 100)");
+  expect(handler).toContain("!Number.isSafeInteger(priceMinor) || priceMinor < 1");
+  expect(handler).toContain("data.category,priceMinor,data.stock");
+  expect(handler).not.toContain("data.category,Math.round(data.price * 100),data.stock");
+});
