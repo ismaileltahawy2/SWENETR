@@ -5,7 +5,7 @@ import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
-import { calculateMerchantListedOrderPrice } from "../commerce/included-price";
+import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 
 type UserRole = "customer" | "merchant" | "supplier";

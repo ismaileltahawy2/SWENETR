@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/included-price";
+import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 test("merchant-listed price remains unchanged while commission basis is recorded separately", () => {
