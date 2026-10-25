@@ -65,11 +65,18 @@ test("released and reversed commission reserves cannot leave terminal states", (
       .run("reserve-reversed-terminal", "allocation-reserve-test", "association", 1, "held_for_review");
 
     // Seed the terminal state without weakening the production trigger beyond this fixture.
-    db.exec("DROP TRIGGER trg_commission_reserves_no_release_update");
+    db.exec("DROP TRIGGER IF EXISTS trg_commission_reserves_no_release_update");
+    db.exec("DROP TRIGGER trg_commission_reserves_no_unreviewed_release");
     try {
       db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
     } finally {
       db.exec(releaseGuard);
+      db.exec(`CREATE TRIGGER trg_commission_reserves_no_unreviewed_release
+BEFORE UPDATE OF status ON commission_reserves
+WHEN NEW.status = 'released' AND OLD.status <> 'released'
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserves cannot be released before reviewed payout controls exist');
+END;`);
     }
 
     // The production guard must reject reversals until a reviewed workflow exists.
