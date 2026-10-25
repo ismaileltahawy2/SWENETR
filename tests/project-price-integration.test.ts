@@ -20,7 +20,7 @@ test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
 test("public product cards keep merchant price and SWENETR commission as separate visible lines", () => {
   expect(route).toContain("product.price_minor");
   expect(route).toContain("Separate SWENETR commission (1%): ");
-  expect(route).toContain("product.project_uplift_minor ?? 0");
+  expect(route).toContain("product.swenetr_commission_unit_minor ?? 0");
 });
 test("checkout shows merchant price and SWENETR commission separately and respects external platform policy", () => {
   expect(route).toContain("سعر المنتج الذي حدده التاجر:");
@@ -30,8 +30,8 @@ test("checkout shows merchant price and SWENETR commission separately and respec
 test("checkout recalculates subtotal, separate commission, and total when quantity changes", () => {
   expect(route).toContain("const [orderQuantity, setOrderQuantity] = useState(\"1\")");
   expect(route).toContain("selectedProduct.price_minor * parsedOrderQuantity");
-  expect(route).toContain("(selectedProduct.project_uplift_minor ?? 0) * parsedOrderQuantity");
-  expect(route).toContain("(selectedProduct.price_minor + (selectedProduct.project_uplift_minor ?? 0)) * parsedOrderQuantity");
+  expect(route).toContain("(selectedProduct.swenetr_commission_unit_minor ?? 0) * parsedOrderQuantity");
+  expect(route).toContain("(selectedProduct.price_minor + (selectedProduct.swenetr_commission_unit_minor ?? 0)) * parsedOrderQuantity");
   expect(route).toContain("orderQuantityValid");
 });
 test("merchant product form explains base price and previews the final price", () => {
