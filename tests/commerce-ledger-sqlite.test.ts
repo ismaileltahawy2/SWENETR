@@ -586,3 +586,21 @@ test("product ownership cannot change after an order references it", () => {
     db.close();
   }
 });
+
+test("seed cleanup preserves order history even when no commission allocation exists", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("seed-product-phone", "merchant-1", "Legacy seed product", 1000, 2);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("legacy-seed-order", "seed-product-phone", "merchant-1", "Test Customer", "0000000000", "Audit fixture", 1, 1000, 1000, "pending");
+
+    const cleanup = readFileSync(new URL("../migrations/0007_remove_manual_design_seed_products.sql", import.meta.url), "utf8");
+    db.exec(cleanup);
+
+    expect(db.query("SELECT id FROM orders WHERE id='legacy-seed-order'").get()).toEqual({ id: "legacy-seed-order" });
+    expect(db.query("SELECT id FROM products WHERE id='seed-product-phone'").get()).toEqual({ id: "seed-product-phone" });
+  } finally {
+    db.close();
+  }
+});
