@@ -67,6 +67,8 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
 test("cancelling the same order twice restores stock exactly once and emits one event", () => {
   const db = createMigratedDatabase();
   try {
+    // The accepted order already consumed one unit; cancellation must restore that reservation once.
+    db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND stock>=1").run();
     // Mirror the production cancellation batch in a SQLite transaction.
     const cancel = db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
     const restore = db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1");
