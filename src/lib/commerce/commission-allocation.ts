@@ -64,12 +64,13 @@ export function allocateIncludedUplift(upliftMinor: number): CommissionShares {
   assertMinorAmount(upliftMinor, "upliftMinor");
   const commissionMinor = upliftMinor;
   const allocated = SHARES.map((share, order) => {
-    const numerator = commissionMinor * share.weight;
+    // BigInt avoids precision loss when a valid safe-integer amount is multiplied by a share weight.
+    const numerator = BigInt(commissionMinor) * BigInt(share.weight);
     return {
       ...share,
       order,
-      amount: Math.floor(numerator / 100),
-      remainder: numerator % 100,
+      amount: Number(numerator / 100n),
+      remainder: Number(numerator % 100n),
     };
   });
 
