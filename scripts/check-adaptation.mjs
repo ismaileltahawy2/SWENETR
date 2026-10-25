@@ -132,6 +132,12 @@ if (!statusHandler.includes("'cancellation_guard'") ||
     !statusHandler.includes("تعذر إلغاء الطلب وإعادة المخزون وتسجيل الحدث معًا")) {
   failures.push("Cancellation must roll back if stock restoration or the cancellation audit event silently affects zero rows");
 }
+
+if (!statusHandler.includes("'acceptance_guard'") ||
+    !statusHandler.includes("NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='accepted')") ||
+    !statusHandler.includes("تعذر تحديث الطلب وتسجيل حدث التدقيق معًا")) {
+  failures.push("Order acceptance must roll back if the accepted-state audit event silently affects zero rows");
+}
 if (!orderHandler.includes("'pending'") ||
     orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
   failures.push("Every newly placed order must begin with pending commission status regardless of referral attribution");
