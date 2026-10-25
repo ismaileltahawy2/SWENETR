@@ -127,6 +127,13 @@ if (!orderHandler.includes("'pending'") ||
     orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
   failures.push("Every newly placed order must begin with pending commission status regardless of referral attribution");
 }
+const commissionLifecycleMigration = read("migrations/0014_order_commission_status_consistency.sql");
+if (!commissionLifecycleMigration.includes("trg_fulfilled_order_requires_eligible_commission_status") ||
+    !commissionLifecycleMigration.includes("NEW.commission_status <> 'eligible'") ||
+    !commissionLifecycleMigration.includes("trg_cancelled_order_requires_cancelled_commission_status") ||
+    !commissionLifecycleMigration.includes("NEW.commission_status <> 'cancelled'")) {
+  failures.push("Database migration must enforce matching terminal order and commission statuses");
+}
 if (!allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')") ||
     !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
   failures.push("Commission allocation creation must require an accepted merchant-owned order and prevent duplicate ledger entries");
