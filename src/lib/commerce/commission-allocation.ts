@@ -22,6 +22,14 @@ type Share = {
   weight: number;
 };
 
+export type CommissionShares = {
+  commissionMinor: number;
+  projectShareMinor: number;
+  referralShareMinor: number;
+  associationPoolMinor: number;
+  ruleVersion: typeof COMMISSION_RULE_VERSION;
+};
+
 const SHARES: readonly Share[] = [
   { key: "projectShareMinor", weight: 50 },
   { key: "referralShareMinor", weight: 40 },
@@ -44,6 +52,17 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
   );
   assertMinorAmount(commissionMinor, "commissionMinor");
 
+  return { grossMinor, ...allocateIncludedUplift(commissionMinor) };
+}
+
+/**
+ * Allocate an already-calculated, included project uplift without calculating another 1%.
+ * Callers must pass the exact uplift snapshot (for example, unit uplift × quantity).
+ * This function only splits that amount; it never derives a fee from the customer total.
+ */
+export function allocateIncludedUplift(upliftMinor: number): CommissionShares {
+  assertMinorAmount(upliftMinor, "upliftMinor");
+  const commissionMinor = upliftMinor;
   const allocated = SHARES.map((share, order) => {
     const numerator = commissionMinor * share.weight;
     return {
@@ -65,7 +84,7 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
 
   const result = Object.fromEntries(
     allocated.map((share) => [share.key, share.amount]),
-  ) as Pick<CommissionAllocation, Share["key"]>;
+  ) as Pick<CommissionShares, Share["key"]>;
 
   if (
     result.projectShareMinor + result.referralShareMinor + result.associationPoolMinor !==
@@ -75,7 +94,6 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
   }
 
   return {
-    grossMinor,
     commissionMinor,
     ...result,
     ruleVersion: COMMISSION_RULE_VERSION,
