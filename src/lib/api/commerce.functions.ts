@@ -93,9 +93,14 @@ export const getAccount = createServerFn({ method: "GET" }).handler(async () => 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
   const products = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  return { products: (products.results ?? []).map((product) => {
-    const pricing = calculateProjectPrice(product.price_minor);
-    return { ...product, display_price_minor: product.price_minor, swenetr_commission_unit_minor: pricing.commissionMinor, swenetr_commission_rate_bps: pricing.rateBps };
+  return { products: (products.results ?? []).flatMap((product) => {
+    try {
+      const pricing = calculateProjectPrice(product.price_minor);
+      return [{ ...product, display_price_minor: product.price_minor, swenetr_commission_unit_minor: pricing.commissionMinor, swenetr_commission_rate_bps: pricing.rateBps }];
+    } catch {
+      // A corrupted or out-of-range product must not break the public catalog or show a fabricated fee.
+      return [];
+    }
   }) };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
@@ -129,7 +134,12 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   const orderId = uuid();
-  const pricing = calculateProjectPrice(product.price_minor);
+  let pricing: ReturnType<typeof calculateProjectPrice>;
+  try {
+    pricing = calculateProjectPrice(product.price_minor);
+  } catch {
+    return { ok: false as const, message: "قيمة المنتج أو العمولة تتجاوز الحد الآمن للحساب." };
+  }
   const total = pricing.customerUnitTotalMinor * data.quantity;
   if (!Number.isSafeInteger(total) || total < 0) {
     return { ok: false as const, message: "إجمالي الطلب أكبر من الحد الآمن للحساب. راجع سعر المنتج والكمية." };
