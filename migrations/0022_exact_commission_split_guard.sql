@@ -3,7 +3,8 @@
 -- amount by a weight before division.
 CREATE TRIGGER IF NOT EXISTS trg_commission_allocation_exact_50_40_10
 BEFORE INSERT ON commission_allocations
-WHEN NOT EXISTS (
+WHEN NEW.commission_minor <> (NEW.gross_minor / 100) + CASE WHEN NEW.gross_minor % 100 >= 50 THEN 1 ELSE 0 END
+  OR NOT EXISTS (
   WITH shares(bucket, weight, priority, base_amount, remainder) AS (
     SELECT 'project', 50, 0,
       (NEW.commission_minor / 100) * 50 + ((NEW.commission_minor % 100) * 50) / 100,
