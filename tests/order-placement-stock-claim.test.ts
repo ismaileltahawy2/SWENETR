@@ -19,7 +19,8 @@ function setup() {
     CREATE TABLE order_events (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL,
-      event_type TEXT NOT NULL
+      event_type TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT ''
     );
   `);
   return db;
@@ -101,3 +102,31 @@ test("order insertion failure rolls back the prior stock claim", () => {
     db.close();
   }
 });
+
+test("missing creation event forces the production-style stock/order batch to roll back", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-event-guard", "merchant-a", 3, "active");
+    // Simulate a trigger or constraint preventing the expected creation audit event.
+    db.exec("CREATE TRIGGER suppress_creation_event BEFORE INSERT ON order_events WHEN NEW.event_type='created' BEGIN SELECT RAISE(IGNORE); END");
+
+    expect(() => db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id='p-event-guard' AND status='active' AND stock>=1").run();
+      db.query("INSERT INTO orders (id,product_id,merchant_id,status) SELECT ?,id,owner_id,'pending' FROM products WHERE id='p-event-guard' AND changes()=1")
+        .run("order-event-guard", "p-event-guard");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+        .run("created-event-suppressed", "order-event-guard", "order-event-guard");
+      // Mirrors the production sentinel: NULL violates note NOT NULL when the expected event is absent.
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'order_creation_guard',NULL WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=?)")
+        .run("creation-guard", "order-event-guard", "created-event-suppressed", "order-event-guard");
+    })()).toThrow();
+
+    expect(db.query("SELECT stock FROM products WHERE id='p-event-guard'").get()).toEqual({ stock: 3 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-event-guard'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-event-guard'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
