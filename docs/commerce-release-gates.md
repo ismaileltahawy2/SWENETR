@@ -50,6 +50,18 @@ Two branch-level adjustments are required before a unified integration branch ca
 
 This is a proposed ordering, not an authorization to apply schema changes. Before finalizing it, inspect 0007's cleanup predicate and verify whether any database has recorded any of the colliding migration names or numbers. If migrations are tracked by filename, preserve recorded identifiers and use a compatibility migration strategy rather than renaming applied files.
 
+## Financial-basis conflict requiring an explicit accounting decision
+
+The pricing branch now adds a 1% uplift to the merchant-entered base price (for example, 500.00 becomes 505.00). The ledger branch's association migration defines a separate `commission_minor = round(gross_minor / 100)` rule, and its consistency trigger requires `gross_minor = orders.total_minor`. Once the order total includes the uplift, these rules calculate another 1% from the customer-facing total rather than allocating exactly the already-included uplift.
+
+Do not connect the pricing snapshot to commission allocation until the canonical ledger explicitly distinguishes:
+- merchant base amount (the commission/uplift calculation basis),
+- customer-facing total (the order's payable/listed amount),
+- the single included 1% project amount, and
+- allocation of that same amount into 50% SWENETR / 40% referral / 10% association, without adding a second 1% charge.
+
+Add database constraints and regression tests that prove the allocation sums exactly to the included uplift, while preserving the customer total and historical orders. This is an accounting invariant, not a rounding-only detail; no financial settlement should be enabled until it is resolved and reviewed.
+
 ## Required validation before release
 
 1. Run `bun run test`, `bun run typecheck`, and `bun run build` in an authorized environment.
