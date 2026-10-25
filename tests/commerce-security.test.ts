@@ -34,8 +34,8 @@ test("public product listings keep the merchant price unchanged and expose separ
   const handler = api.slice(start, end);
   expect(handler).toContain("calculateProjectPrice(product.price_minor)");
   expect(handler).toContain("display_price_minor: product.price_minor");
-  expect(handler).toContain("project_uplift_minor: pricing.commissionMinor");
-  expect(handler).toContain("project_uplift_rate_bps: pricing.rateBps");
+  expect(handler).toContain("swenetr_commission_unit_minor: pricing.commissionMinor");
+  expect(handler).toContain("swenetr_commission_rate_bps: pricing.rateBps");
 });
 
 test("orders snapshot merchant price, separate commission and customer total from one calculation", () => {
