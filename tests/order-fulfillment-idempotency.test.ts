@@ -73,6 +73,7 @@ test("cancelling the same order twice restores stock exactly once and emits one 
     const cancel = db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
     const restore = db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1");
     const event = db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1");
+    const guard = db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='cancelled')");
 
     db.exec("BEGIN IMMEDIATE");
     cancel.run("order-1", "merchant-1");
@@ -80,6 +81,7 @@ test("cancelling the same order twice restores stock exactly once and emits one 
     restore.run("order-1", "order-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 1 });
     event.run("cancel-event-1", "order-1", "merchant-1");
+    guard.run("cancel-guard-1", "order-1", "merchant-1", "order-1", "merchant-1", "order-1");
     db.exec("COMMIT");
 
     db.exec("BEGIN IMMEDIATE");
@@ -88,11 +90,40 @@ test("cancelling the same order twice restores stock exactly once and emits one 
     restore.run("order-1", "order-1");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 0 });
     event.run("cancel-event-2", "order-1", "merchant-1");
+    guard.run("cancel-guard-2", "order-1", "merchant-1", "order-1", "merchant-1", "order-1");
     db.exec("COMMIT");
 
     expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 2 });
     expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled", commission_status: "cancelled" });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("a zero-row stock restoration aborts cancellation and preserves the accepted order", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND stock>=1").run();
+    db.exec("CREATE TRIGGER test_ignore_stock_restore BEFORE UPDATE OF stock ON products BEGIN SELECT RAISE(IGNORE); END");
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
+        .run("cancel-event-failed-stock", "order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='cancelled')")
+        .run("cancel-guard-failed-stock", "order-1", "merchant-1", "order-1", "merchant-1", "order-1");
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted", commission_status: "pending" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
