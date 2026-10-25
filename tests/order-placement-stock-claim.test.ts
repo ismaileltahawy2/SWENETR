@@ -15,7 +15,8 @@ function setup() {
       id TEXT PRIMARY KEY,
       product_id TEXT NOT NULL,
       merchant_id TEXT NOT NULL,
-      status TEXT NOT NULL
+      status TEXT NOT NULL,
+      idempotency_key TEXT UNIQUE
     );
     CREATE TABLE order_events (
       id TEXT PRIMARY KEY,
@@ -27,21 +28,23 @@ function setup() {
   return db;
 }
 
-function placeOrderLikeSql(db: Database, productId: string, orderId: string, quantity: number) {
-  // Mirror the server's atomic D1 batch: stock claim, order row, and creation event.
-  // Any SQL error must roll back the stock claim instead of leaving a partial order.
+function placeOrderLikeSql(db: Database, productId: string, orderId: string, quantity: number, idempotencyKey = "key-" + orderId) {
+  // Mirror the server's atomic D1 batch and return an existing result on a retry.
+  const prior = db.query("SELECT id FROM orders WHERE idempotency_key=?").get(idempotencyKey) as { id: string } | null;
+  if (prior) return prior.id;
   db.transaction(() => {
     db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=?")
       .run(quantity, productId, quantity);
     db.query(`
-      INSERT INTO orders (id,product_id,merchant_id,status)
-      SELECT ?,id,owner_id,'pending' FROM products WHERE id=? AND changes()=1
-    `).run(orderId, productId);
+      INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key)
+      SELECT ?,id,owner_id,'pending',? FROM products WHERE id=? AND changes()=1
+    `).run(orderId, idempotencyKey, productId);
     db.query(`
       INSERT INTO order_events (id,order_id,event_type)
       SELECT ?,?,'created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)
     `).run("event-" + orderId, orderId, orderId);
   })();
+  return orderId;
 }
 
 test("order placement creates an order and event only after a successful stock claim", () => {
@@ -170,3 +173,17 @@ test("soft-deleted product cannot be claimed for a new order", () => {
   }
 });
 
+test("retrying an order with the same idempotency key does not reserve stock twice", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-idempotent", "merchant-a", 3, "active");
+    expect(placeOrderLikeSql(db, "p-idempotent", "order-first", 2, "stable-request-key")).toBe("order-first");
+    expect(placeOrderLikeSql(db, "p-idempotent", "order-retry", 2, "stable-request-key")).toBe("order-first");
+    expect(db.query("SELECT stock FROM products WHERE id='p-idempotent'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE event_type='created'").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
