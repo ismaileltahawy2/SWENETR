@@ -8,7 +8,8 @@
 - [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
 - [x] Compute the 1% commission separately from the eligible sale basis and preserve the 50/40/10 split and isolated-ledger architecture.
 - [x] External marketplace commission/display policies remain independent. The included-price helper is legacy compatibility only; current order placement and storefront/dashboard display use the merchant-listed price.
-- [ ] Verify all storefront, merchant dashboard, order-placement, order-snapshot, reporting, and test paths use the same current pricing rule while preserving historical orders.
+- [x] Align storefront, merchant dashboard, order placement, commission-basis snapshots, and pricing regression tests with the current merchant-listed-price rule; preserve historical order behavior in migration tests (CircleCI passed on `459ac37f496cf656ec8094360f35f59cc3c75b41`).
+- [ ] Complete authenticated Worker/D1 end-to-end acceptance and verify migration against a real populated pre-migration D1 database before closing the pricing item.
 
 ## Current error triage
 
