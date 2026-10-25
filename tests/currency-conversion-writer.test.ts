@@ -492,6 +492,34 @@ describe("persistCurrencyConversion", () => {
     }
   });
 
+  test("rejects a target amount that does not match the immutable rate snapshot", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        targetAmountMinor: 49_999n,
+      })).rejects.toThrow(/Stored target amount does not match the rate snapshot and rounding rule/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
+  test("rejects currency codes that do not match the referenced rate snapshot", async () => {
+    const { sqlite, db } = createMigratedDatabase();
+    try {
+      await expect(persistCurrencyConversion(db, {
+        ...request,
+        sourceCurrency: "EUR",
+      })).rejects.toThrow(/Currency conversion currencies do not match the rate snapshot/);
+      expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
+        .toEqual({ count: 0 });
+    } finally {
+      sqlite.close();
+    }
+  });
+
   test("rejects unsupported purposes before touching the database", async () => {
     const untouchedDb: CurrencyConversionDatabase = {
       prepare() {
