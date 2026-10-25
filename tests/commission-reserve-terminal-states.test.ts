@@ -800,3 +800,68 @@ test("commission and Association ledger rows cannot become payable or paid witho
   }
 });
 
+test("legacy payable ledger rows cannot be moved directly to paid", () => {
+  const db = createMigratedDatabase();
+  try {
+    const allocationGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_no_unreviewed_payout'",
+    ).get() as { sql: string } | null;
+    if (!allocationGuard?.sql) throw new Error("Missing commission allocation payout guard");
+
+    db.exec("DROP TRIGGER trg_commission_allocations_no_unreviewed_payout");
+    try {
+      db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-reserve-test'").run();
+    } finally {
+      db.exec(allocationGuard.sql);
+    }
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET status='paid' WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/cannot become payable or paid before reviewed payout controls exist/);
+    expect(db.query(
+      "SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get()).toEqual({ status: "payable" });
+
+    const rewardDb = createEligibleAssociationRewardDatabase();
+    try {
+      rewardDb.query(
+        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(
+        "legacy-payable-association-reward",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "association-eligible-merchant",
+        "association-eligible-product",
+        1,
+        "EGP",
+        "verified-test-fixture",
+      );
+
+      const rewardGuard = rewardDb.query(
+        "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_rewards_no_unreviewed_payout'",
+      ).get() as { sql: string } | null;
+      if (!rewardGuard?.sql) throw new Error("Missing Association reward payout guard");
+
+      rewardDb.exec("DROP TRIGGER trg_association_rewards_no_unreviewed_payout");
+      try {
+        rewardDb.query(
+          "UPDATE association_pool_rewards SET status='payable' WHERE id='legacy-payable-association-reward'",
+        ).run();
+      } finally {
+        rewardDb.exec(rewardGuard.sql);
+      }
+
+      expect(() => rewardDb.query(
+        "UPDATE association_pool_rewards SET status='paid' WHERE id='legacy-payable-association-reward'",
+      ).run()).toThrow(/cannot become payable or paid before reviewed payout controls exist/);
+      expect(rewardDb.query(
+        "SELECT status FROM association_pool_rewards WHERE id='legacy-payable-association-reward'",
+      ).get()).toEqual({ status: "payable" });
+    } finally {
+      rewardDb.close();
+    }
+  } finally {
+    db.close();
+  }
+});
+
