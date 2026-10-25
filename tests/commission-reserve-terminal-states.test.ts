@@ -53,17 +53,17 @@ function createEligibleAssociationRewardDatabase() {
     .run("association-canonical-product", "Fixture Brand", "Fixture Model", "new", "fixture-brand-model-new", "verified", "2026-10-25T00:00:00Z");
 
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
-    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5, "association-canonical-product", "active");
+    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 2000, 5, "association-canonical-product", "active");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
-    .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 1000, 5, "association-canonical-product", "active");
+    .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 2000, 5, "association-canonical-product", "active");
 
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending", "association-canonical-product");
+    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 2000, 2000, "pending", "association-canonical-product");
   db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
   db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
 
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 1000, 10, 5, 4, 1);
+    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 2000, 20, 10, 8, 2);
 
   return db;
 }
