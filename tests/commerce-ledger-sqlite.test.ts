@@ -362,7 +362,7 @@ test("database split guard matches deterministic largest-remainder apportionment
       const orderId = `order-split-rule-${commissionMinor}`;
       const allocation = calculateCommissionAllocation(grossMinor);
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-        .run(orderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor + commissionMinor, grossMinor + commissionMinor, "accepted", grossMinor);
+        .run(orderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted", grossMinor);
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
         .run(`allocation-split-rule-${commissionMinor}`, orderId, `commission:split-rule-${commissionMinor}`, "EGP", grossMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
     }
