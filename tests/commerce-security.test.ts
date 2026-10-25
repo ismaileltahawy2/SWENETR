@@ -256,3 +256,19 @@ test("order placement rejects soft-deleted products at both pre-read and stock-c
   expect(handler).toContain("status='active' AND deleted_at IS NULL AND stock>=?");
 });
 
+test("reporting conversion derives the source amount from the merchant's fulfilled order", () => {
+  const start = api.indexOf("export const createOrderReportingConversion");
+  const end = api.indexOf("export const reviewCanonicalProductIdentity", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain('if (!user || user.role !== "merchant")');
+  expect(handler).toContain("SELECT id,CAST(total_minor AS TEXT) AS total_minor,currency,status FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled' LIMIT 1");
+  expect(handler).toContain(".bind(data.orderId,user.id)");
+  expect(handler).toContain("snapshot.source_currency !== order.currency");
+  expect(handler).toContain('purpose: "reporting"');
+  expect(handler).toContain('referenceType: "order"');
+  expect(handler).toContain('conversionRuleVersion: "fx-minor-units-v1"');
+  expect(handler).not.toContain("data.sourceAmountMinor");
+  expect(handler).not.toContain("data.sourceCurrency");
+});
+
