@@ -346,6 +346,10 @@ test("terminal commission allocations cannot be reopened or receive new reserves
       .run("reserve-after-reversal", "allocation-terminal-guard", "referral", 4, "no_verified_referral")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-terminal-guard'").get())
       .toEqual({ count: 0 });
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-after-reversal", "allocation-terminal-guard", "order-1", "merchant-missing", "product-missing", 1, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" }))).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE allocation_id='allocation-terminal-guard'").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
