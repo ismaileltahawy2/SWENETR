@@ -665,7 +665,7 @@ function HomePage() {
                           language === "ar" ? "ar-EG" : "en-EG",
                         )}
                       </strong>
-                      <small>{t("عمولة SWENETR (١٪) منفصلة: ", "Separate SWENETR commission (1%): ")}{money(product.project_uplift_minor ?? 0, product.currency, language === "ar" ? "ar-EG" : "en-EG")}</small>
+                      <small>{t("عمولة SWENETR (١٪) منفصلة: ", "Separate SWENETR commission (1%): ")}{money(product.swenetr_commission_unit_minor ?? 0, product.currency, language === "ar" ? "ar-EG" : "en-EG")}</small>
                     </div>
                     <button
                       disabled={product.stock < 1}
@@ -904,7 +904,7 @@ function HomePage() {
             </div>
             <div className="sw-price-disclosure">
               <p>{t("سعر المنتج الذي حدده التاجر:", "Merchant's listed product price:")} {money(selectedProduct.price_minor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
-              <p>{t("عمولة SWENETR (١٪) — بند منفصل:", "SWENETR commission (1%) — separate line item:")} {money(selectedProduct.project_uplift_minor ?? 0, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+              <p>{t("عمولة SWENETR (١٪) — بند منفصل:", "SWENETR commission (1%) — separate line item:")} {money(selectedProduct.swenetr_commission_unit_minor ?? 0, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
               <small>{t("قد تفرض المنصات الخارجية رسومًا إضافية وفق سياستها وشروطها، إن انطبقت؛ ولا تمثل هذه الرسوم جزءًا من سعر التاجر.", "External platforms may apply their own fees under their policies and terms, where applicable; those fees are separate from the merchant's listed price.")}</small>
             </div>
             <form className="sw-form" onSubmit={handleOrder}>
@@ -956,8 +956,8 @@ function HomePage() {
               <div className="sw-price-preview" aria-live="polite">
                 {orderQuantityValid ? <>
                   <span>{t("سعر المنتجات حسب الكمية:", "Product subtotal:")} <b>{money(selectedProduct.price_minor * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
-                  <span>{t("عمولة SWENETR المنفصلة:", "Separate SWENETR commission:")} <b>{money((selectedProduct.project_uplift_minor ?? 0) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
-                  <span>{t("الإجمالي قبل أي رسوم منصة خارجية:", "Total before any external platform fee:")} <b>{money((selectedProduct.price_minor + (selectedProduct.project_uplift_minor ?? 0)) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                  <span>{t("عمولة SWENETR المنفصلة:", "Separate SWENETR commission:")} <b>{money((selectedProduct.swenetr_commission_unit_minor ?? 0) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                  <span>{t("الإجمالي قبل أي رسوم منصة خارجية:", "Total before any external platform fee:")} <b>{money((selectedProduct.price_minor + (selectedProduct.swenetr_commission_unit_minor ?? 0)) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
                 </> : <small>{t("أدخل كمية صحيحة ضمن المخزون المتاح لعرض الإجمالي.", "Enter a valid quantity within available stock to view the total.")}</small>}
               </div>
               <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
