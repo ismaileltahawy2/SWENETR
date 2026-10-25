@@ -6,7 +6,7 @@ import {
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
 
-describe("SWENETR 1% commission allocation", () => {
+describe("legacy 1% commission-basis calculator", () => {
   test("splits a 1,000 EGP sale into 5 EGP project, 4 EGP referral and 1 EGP association", () => {
     // EGP uses piastres: gross 100,000 piastres; 1% commission = 1,000 piastres.
     expect(calculateCommissionAllocation(100_000)).toEqual({
@@ -86,7 +86,7 @@ describe("allocation of the saved separate SWENETR commission", () => {
 
   test("uses the stored commission snapshot for multi-unit orders instead of 1% of the displayed total", () => {
     // Merchant base: 50,000 piastres (500 EGP); quantity 3.
-    // The 1% uplift is 500 piastres per unit, so 1,500 piastres total.
+    // The separate 1% commission is 500 piastres per unit, so 1,500 piastres total.
     const baseUnitMinor = 50_000;
     const quantity = 3;
     const commissionPerUnitMinor = 500;
