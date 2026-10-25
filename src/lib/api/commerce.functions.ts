@@ -194,8 +194,15 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // Do not infer success from an order row alone after a batch error. Confirm this
   // request's exact creation event and merchant-owned order before reporting success.
-  const created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
-  if (!created) return { ok: false as const, message: "تعذر تأكيد الطلب وسجل التدقيق معًا بسبب تحديث المخزون. حاول مرة أخرى." };
+  let created: { id: string } | null = null;
+  try {
+    created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
+  } catch {
+    // If reconciliation itself is unavailable, the commit outcome is unknown.
+    // Do not encourage an immediate retry that could create a duplicate order.
+    return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
+  }
+  if (!created) return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
   return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
 });
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
