@@ -18,14 +18,14 @@ test "$(grep -c '"database_id"' "$CONFIG")" -eq 1 || { echo "D1 test config must
 test "$(grep -c '"database_name"' "$CONFIG")" -eq 1 || { echo "D1 test config must contain exactly one database name" >&2; exit 1; }
 
 # Inspect only actual executable command lines (not the guard's own grep expression).
-D1_COMMANDS="$(grep -E '^[[:space:]]*(bunx|npx)[[:space:]]+wrangler[[:space:]]+d1[[:space:]]' "$0" || true)"
+D1_COMMANDS="$(grep -E '^[[:space:]]*(bunx|npx)[[:space:]]+wrangler[[:space:]]+d1[[:space:]]|^[[:space:]]*bun[[:space:]]+x[[:space:]]+wrangler[[:space:]]+d1[[:space:]]' "$0" || true)"
 test -n "$D1_COMMANDS" || { echo "No explicit local D1 commands found" >&2; exit 1; }
 while IFS= read -r command; do
   [[ "$command" == *"--local"* ]] || { echo "Every Wrangler D1 command in this harness must include --local" >&2; exit 1; }
   [[ "$command" != *"--remote"* && "$command" != *"--preview"* ]] || { echo "Unsafe remote/preview flag found in a Wrangler D1 command" >&2; exit 1; }
 done <<< "$D1_COMMANDS"
 
-bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun x wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
-bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
-bunx wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
+bun x wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun x wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
