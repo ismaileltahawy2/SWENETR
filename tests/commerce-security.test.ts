@@ -207,6 +207,9 @@ test("order state changes require the authenticated merchant to own the order", 
   expect(handler).toContain('WHERE id=? AND merchant_id=? AND status IN (\'pending\',\'accepted\')');
   expect(handler).toContain(".bind(data.orderId,user.id)");
   expect(handler).toContain("WHERE id=? AND merchant_id=?");
+  expect(handler).toContain("const acceptanceEventId = uuid()");
+  expect(handler).toContain("'acceptance_guard',NULL");
+  expect(handler).toContain("acceptanceEventId,data.orderId,user.id");
 });
 
 test("registration and login fail closed when trusted edge client IP is absent", () => {
