@@ -187,3 +187,27 @@ test("retrying an order with the same idempotency key does not reserve stock twi
     db.close();
   }
 });
+
+test("idempotency-key uniqueness failure rolls back a concurrent stock claim", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-key-race", "merchant-a", 5, "active");
+    db.query("INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key) VALUES (?,?,?,?,?)")
+      .run("order-winner", "p-key-race", "merchant-a", "pending", "shared-request-key");
+
+    const losingAttempt = db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-2 WHERE id=? AND status='active' AND stock>=?")
+        .run("p-key-race", 2);
+      db.query("INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key) VALUES (?,?,?,?,?)")
+        .run("order-loser", "p-key-race", "merchant-a", "pending", "shared-request-key");
+    });
+
+    expect(() => losingAttempt()).toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='p-key-race'").get()).toEqual({ stock: 5 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE idempotency_key='shared-request-key'").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT id FROM orders WHERE idempotency_key='shared-request-key'").get()).toEqual({ id: "order-winner" });
+  } finally {
+    db.close();
+  }
+});
