@@ -392,6 +392,8 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   expect(db.query("UPDATE commission_allocations SET status='reversed' WHERE id='immutable-allocation'").run().changes).toBe(1);
   expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='immutable-allocation'").run()).toThrow();
   expect(db.query("UPDATE commission_reserves SET status='reversed' WHERE id='immutable-reserve'").run().changes).toBe(1);
+  expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'held_for_review')")
+    .run("reserve-after-reversal", "immutable-allocation", 1)).toThrow();
   expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='immutable-reserve'").run()).toThrow();
 });
 
