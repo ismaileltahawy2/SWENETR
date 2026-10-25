@@ -374,6 +374,8 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("immutable-reward", "immutable-allocation", "immutable-order", "reward-merchant", "reward-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
   expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
+    .run("reward-seller-forbidden", "immutable-allocation", "immutable-order", "immutable-merchant", "immutable-product", 1, "EGP", "{\"identity\":\"immutable-identity\"}")).toThrow();
+  expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("reward-over-pool", "immutable-allocation", "immutable-order", "reward-merchant-2", "reward-product-2", 1, "EGP", "{\"identity\":\"reward-identity\"}")).toThrow();
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("immutable-reserve", "immutable-allocation", 40);
