@@ -52,17 +52,11 @@ This is a proposed ordering, not an authorization to apply schema changes. Befor
 
 ## Financial-basis conflict requiring an explicit accounting decision
 
-The pricing branch now adds a 1% uplift to the merchant-entered base price (for example, 500.00 becomes 505.00). The ledger branch's association migration defines a separate `commission_minor = round(gross_minor / 100)` rule, and its consistency trigger requires `gross_minor = orders.total_minor`. Once the order total includes the uplift, these rules calculate another 1% from the customer-facing total rather than allocating exactly the already-included uplift.
+Historical conflict note (superseded by the separate-line decision on 2026-10-25): the earlier pricing draft included a 1% uplift in the displayed product price. The accepted model now leaves the merchant's product price unchanged and calculates SWENETR's 1% as a separate line item. The ledger must distinguish the merchant-listed product subtotal, the separately saved commission, the customer payable total, and the 50/40/10 allocation.
 
-Concrete regression example: a merchant base price of 50,000 piastres (500.00 EGP) produces a single included uplift of 500 piastres and a customer total of 50,500 piastres (505.00 EGP). Applying the ledger's current 1% rule to that customer total yields 505 piastres, not the intended 500 piastres. The five-piastre excess is a second charge on the already-included uplift. The acceptance test must assert `commission_minor = project_uplift_unit_minor * quantity` for this pricing model (with a documented rounding policy for unit vs order totals), and must also assert that the allocation's 50/40/10 shares sum exactly to that one uplift. Do not solve this by silently changing historical orders or only changing the displayed price.
+Regression example under the accepted model: a merchant price of 50,000 piastres (500.00 EGP) yields a separate commission of 500 piastres and a customer total of 50,500 piastres for one unit. The commission basis remains 50,000; calculating 1% from the 50,500 customer total would incorrectly produce 505 piastres. For three units, the base subtotal is 150,000, the saved commission total is 1,500, and the customer total before external-platform fees is 151,500. The allocation must split the saved 1,500 commission into 750 project, 600 referral, and 150 association-pool piastres, with no second fee calculation.
 
-Do not connect the pricing snapshot to commission allocation until the canonical ledger explicitly distinguishes:
-- merchant base amount (the commission/uplift calculation basis),
-- customer-facing total (the order's payable/listed amount),
-- the single included 1% project amount, and
-- allocation of that same amount into 50% SWENETR / 40% referral / 10% association, without adding a second 1% charge.
-
-Add database constraints and regression tests that prove the allocation sums exactly to the included uplift, while preserving the customer total and historical orders. This is an accounting invariant, not a rounding-only detail; no financial settlement should be enabled until it is resolved and reviewed.
+Keep this accounting invariant independent of UI layout and preserve historical order totals. No financial settlement should be enabled until the complete migration sequence, commission allocation, cancellation/refund behavior, currency conversion, and payout controls have been reviewed and verified.
 
 ## Required validation before release
 
@@ -70,7 +64,7 @@ Add database constraints and regression tests that prove the allocation sums exa
 2. Apply all migrations in sequence to a clean test database and to a copy of a representative existing schema; verify the new columns and owner-history trigger coexist.
 3. Before enabling pricing, audit existing `products.price_minor` and `orders.unit_price_minor` values for integer/non-negative/safe-range assumptions; verify the backfill handles zero-priced historical orders and does not change any existing `unit_price_minor` or `total_minor`.
 4. Verify historical orders retain their previous customer totals and base snapshots without retroactive repricing.
-5. Verify product listing, order checkout, merchant dashboard, and order details all calculate the same 1% uplift from the merchant-entered base price.
+5. Verify product listing, order checkout, merchant dashboard, and order details show the merchant-listed price unchanged and the same separately calculated 1% commission.
 6. The in-memory SQLite regression file now covers last-unit stock claims, repeated cancellation, stale price/owner snapshots, inactive/deleted products, depleted stock, post-fulfillment cancellation, and skipping the pending-to-accepted transition. These tests mirror SQL guards; they do not execute the production server function and do not prove concurrent D1 behavior. Run them, then exercise last-stock attempts, cancellation idempotency, and state transitions against Cloudflare D1/Worker or a faithful integration harness.
 7. Verify external-channel sync does not compound the uplift and communicates the final listed price transparently. Channel sync is not implemented by the current pricing PR.
 8. Keep referral entry and commission creation disabled until referral-code ownership/validity checks and a durable commission ledger are implemented.
@@ -88,7 +82,7 @@ The active product-price rule is now: the merchant's listed price remains unchan
 
 External marketplace/platform fees are not SWENETR commission and must not be invented or universally applied by SWENETR. Show or collect them only when the specific external platform's policy actually applies; identify them as that platform's own fee, separately from the merchant's product price and SWENETR commission.
 
-The current pricing helper and UI now reflect the separate-line model. **Database integration is not yet release-ready:** before considering this complete, reconcile order snapshot columns and any database triggers/checks that assume `total_minor = unit_price_minor * quantity`. The order record must preserve the merchant unit price, SWENETR commission amount/rate, external-platform fee only when actually known/applicable, and final payable total as separate auditable values. Add migration and SQLite regression tests without rewriting migrations that may already have been applied. Verify cancellation/refund/commission-ledger calculations against the new total model.
+The current pricing helper, UI, and order snapshots reflect the separate-line model. **Full ledger integration is not yet release-ready:** before considering this complete, reconcile order snapshot columns and any database triggers/checks that assume `total_minor = unit_price_minor * quantity`. The order record must preserve the merchant unit price, SWENETR commission amount/rate, external-platform fee only when actually known/applicable, and final payable total as separate auditable values. Add migration and SQLite regression tests without rewriting migrations that may already have been applied. Verify cancellation/refund/commission-ledger calculations against the new total model.
 
 Latest confirmed CircleCI success before this documentation update: commit `6d4374a55be6963883de9ad0bdb6727eeb16a771` at https://app.circleci.com/workflow/bcb71914-ab50-4d83-8feb-01bd78f62a09/job/4fb187e3-674b-4d1c-bc3d-75b834573926. Recheck CI for the current head after documentation changes.
 
