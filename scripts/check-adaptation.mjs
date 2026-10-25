@@ -156,8 +156,13 @@ if (!publicMessageHandler.includes("const ip = requestIp();") ||
 if (!commerceApi.includes("incrementRateLimit")) {
   failures.push("src/lib/api/commerce.functions.ts is missing: shared rate-limit helper");
 }
-if (!commerceApi.includes("function requestIp(): string | null") || commerceApi.includes('"unknown-ip"')) {
-  failures.push("src/lib/api/commerce.functions.ts must not use a shared fallback IP rate-limit bucket");
+if (!commerceApi.includes("function isValidClientIp(value: string): boolean") ||
+    !commerceApi.includes("Number(part) <= 255") ||
+    !commerceApi.includes("new URL(`http://[${ip}]/`)") ||
+    !commerceApi.includes("return ip && isValidClientIp(ip) ? ip : null;") ||
+    !commerceApi.includes("function requestIp(): string | null") ||
+    commerceApi.includes('"unknown-ip"')) {
+  failures.push("src/lib/api/commerce.functions.ts must strictly validate Cloudflare-provided IPv4/IPv6 addresses and fail closed without a trusted IP");
 }
 if ((commerceApi.match(/if \(!ip\) return \{ ok: false as const/g) ?? []).length < 4) {
   failures.push("src/lib/api/commerce.functions.ts must fail closed when client IP is unavailable on rate-limited endpoints");
@@ -214,15 +219,19 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
 
 const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
-if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
+if (!localD1Harness.includes('export SWENETR_D1_TEST_MODE=local') ||
+    !localD1Harness.includes('test "${SWENETR_D1_TEST_MODE:-}" = "local"') ||
+    !localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
-    !localD1Harness.includes('grep -Fq "\"database_id\": \"00000000-0000-0000-0000-000000000000\""') ||
-    !localD1Harness.includes('grep -E \'^[[:space:]]*bunx wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('grep -Fq \'"database_id": "00000000-0000-0000-0000-000000000000"\' "$CONFIG"') ||
+    !localD1Harness.includes('grep -nE \'wrangler[[:space:]]+d1[[:space:]]\' "$0" | grep -Ev -- \'--local([[:space:]]|$)\'') ||
+    !localD1Harness.includes('grep -nE \'wrangler[[:space:]]+d1[[:space:]]\' "$0" | grep -Eq -- \'--remote|--preview\'') ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
-    !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"')) {
+    !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"') ||
+    !localD1Config.includes('"migrations_dir": "migrations"')) {
   failures.push("Local D1 test harness must fail closed on unexpected test config and keep every Wrangler D1 command local-only");
 }
 
