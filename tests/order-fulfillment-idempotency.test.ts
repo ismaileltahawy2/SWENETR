@@ -37,7 +37,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
         AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `);
     const updateFulfilled = db.query(`
-      UPDATE orders SET status='fulfilled'
+      UPDATE orders SET status='fulfilled', commission_status='eligible'
       WHERE id=? AND merchant_id=? AND status='accepted'
         AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)
     `);
@@ -56,7 +56,7 @@ test("retrying fulfillment after success cannot duplicate commission or fulfillm
     updateFulfilled.run("order-1", "merchant-1", "allocation-2");
     expect(db.query("SELECT changes() AS changed").get()).toEqual({ changed: 0 });
 
-    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
+    expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled", commission_status: "eligible" });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='commission_allocated'").get()).toEqual({ count: 1 });
   } finally {
@@ -68,7 +68,7 @@ test("cancelling the same order twice restores stock exactly once and emits one 
   const db = createMigratedDatabase();
   try {
     // Mirror the production cancellation batch in a SQLite transaction.
-    const cancel = db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+    const cancel = db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
     const restore = db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1");
     const event = db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1");
 
@@ -103,7 +103,7 @@ test("cancellation and fulfillment are mutually exclusive in either order", () =
       const cancel = () => db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").run("order-1", "merchant-1");
       const allocate = () => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
         .run("allocation-race", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", "order-1");
-      const fulfill = () => db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+      const fulfill = () => db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-race");
 
       if (firstAction === "cancel") {
@@ -146,7 +146,7 @@ test("an injected ledger-batch failure rolls back allocation and fulfillment tog
     const attempt = db.transaction(() => {
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
         .run("allocation-rollback", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", "order-1");
-      db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+      db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-rollback");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
         .run("injected-duplicate-event", "order-1", "commission_allocated", "first event", "merchant-1");
@@ -177,7 +177,7 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
         .run("reserve-referral-guard", "allocation-guard", "referral", 4, "no_verified_referral");
       db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
         .run("reserve-association-guard", "allocation-guard", "association", 1, "no_eligible_merchants");
-      db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+      db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-guard");
       // Same sentinel invariant as the production batch: fail the transaction if either side is missing.
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)")
