@@ -888,13 +888,17 @@ function HomePage() {
               <span>{selectedProduct.category}</span>
               <strong>
                 {money(
-                  (selectedProduct.display_price_minor ?? selectedProduct.price_minor),
+                  selectedProduct.price_minor,
                   selectedProduct.currency,
                   language === "ar" ? "ar-EG" : "en-EG",
                 )}
               </strong>
             </div>
-            <p className="sw-price-disclosure">{t("السعر شامل حصة SWENETR (١٪) من السعر الأساسي، ولا تُضاف رسوم إدارية من SWENETR عند الدفع.", "Price includes SWENETR’s 1% share of the base price. SWENETR adds no separate administrative fee at checkout.")}</p>
+            <div className="sw-price-disclosure">
+              <p>{t("سعر المنتج الذي حدده التاجر:", "Merchant's listed product price:")} {money(selectedProduct.price_minor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+              <p>{t("عمولة SWENETR (١٪) — بند منفصل:", "SWENETR commission (1%) — separate line item:")} {money(selectedProduct.project_uplift_minor ?? 0, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+              <small>{t("قد تفرض المنصات الخارجية رسومًا إضافية وفق سياستها وشروطها، إن انطبقت؛ ولا تمثل هذه الرسوم جزءًا من سعر التاجر.", "External platforms may apply their own fees under their policies and terms, where applicable; those fees are separate from the merchant's listed price.")}</small>
+            </div>
             <form className="sw-form" onSubmit={handleOrder}>
               <label>
                 {t("الاسم الكامل", "Full name")}
