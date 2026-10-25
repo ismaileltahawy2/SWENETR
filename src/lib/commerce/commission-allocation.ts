@@ -42,7 +42,12 @@ function assertMinorAmount(value: number, label: string): void {
   }
 }
 
-/** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
+/**
+ * Legacy gross-sale calculation: round 1% of the supplied gross amount, ties upward.
+ * Do not pass an uplift-inclusive customer total here: that would calculate a second 1%.
+ * For the approved included-uplift pricing model, pass the saved uplift snapshot to
+ * allocateIncludedUplift() instead.
+ */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
   const commissionMinor = Number(
