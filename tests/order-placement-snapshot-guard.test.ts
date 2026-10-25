@@ -15,5 +15,5 @@ test("stock claim revalidates the price, currency and seller snapshot", () => {
 });
 
 test("order insert is conditional on a successful stock claim", () => {
-  expect(placeOrderSource).toContain("SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,? WHERE changes()=1");
+  expect(placeOrderSource).toContain("SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1");
 });
