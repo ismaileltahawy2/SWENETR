@@ -56,8 +56,3 @@ CREATE TABLE IF NOT EXISTS order_events (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_order_events_order ON order_events(order_id, created_at);
-INSERT OR IGNORE INTO products (id, owner_id, title, description, category, price_minor, currency, stock, status)
-VALUES
-('seed-product-phone', NULL, 'Smartphone Nova', 'مثال توضيحي لمنتج داخل كتالوج SWENETR. السعر والمخزون تجريبيان.', 'إلكترونيات', 749900, 'EGP', 12, 'active'),
-('seed-product-home', NULL, 'Home Essentials Set', 'مجموعة مستلزمات منزلية للتجربة. يمكن للتاجر استبدالها بمنتجاته الفعلية.', 'المنزل', 129900, 'EGP', 24, 'active'),
-('seed-product-office', NULL, 'Everyday Work Kit', 'مجموعة مكتبية تجريبية لإظهار دورة الطلب وإدارة المخزون.', 'مستلزمات مكتبية', 45900, 'EGP', 30, 'active');

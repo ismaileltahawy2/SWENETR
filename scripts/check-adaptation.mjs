@@ -102,12 +102,12 @@ if (!statusHandler.includes("merchant_id=?") ||
 
 const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
 const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
-if (!fulfillmentTransition.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")) {
-  failures.push("Fulfillment must not transition an order that already has a commission allocation");
+if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
+  failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
-if (!allocationInsert.includes("WHERE changes()=1") ||
+if (!allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')") ||
     !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
-  failures.push("Commission allocation creation must be conditional on a successful transition and idempotent per order");
+  failures.push("Commission allocation creation must require an accepted merchant-owned order and prevent duplicate ledger entries");
 }
 
 const registerStart = commerceApi.indexOf("export const registerAccount");
@@ -156,7 +156,6 @@ for (const field of ["og_title", "og_description", "favicon_url", "marketplace_c
   }
 }
 
-
 const createProductStart = commerceApi.indexOf("export const createProduct");
 const createProductEnd = commerceApi.indexOf("export const deleteMerchantProduct", createProductStart + 1);
 const createProductHandler = createProductStart >= 0
@@ -167,7 +166,7 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
 }
 
 if (failures.length > 0) {
-  console.error("SWENETR adaptation contract failed:\\n");
+  console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
   process.exit(1);
 }

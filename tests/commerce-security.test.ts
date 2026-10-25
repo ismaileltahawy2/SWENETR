@@ -5,7 +5,7 @@ const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)");
+  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
   expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
@@ -88,4 +88,51 @@ test("a supplied referral string is not treated as verified referral attribution
   const handler = api.slice(start, end);
   expect(handler).toContain("no_verified_referral");
   expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
+});
+
+
+
+
+test("fulfillment reports success only after both allocation and order transition succeed", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const batchStart = handler.indexOf("const results = await db.batch(statements)");
+  const allocationFailure = handler.indexOf("if (!results[0]?.meta?.changes)", batchStart);
+  const transitionFailure = handler.indexOf("if (!results[1]?.meta?.changes)", batchStart);
+  const successResponse = handler.indexOf("return { ok: true as const, message: \"تم إتمام الطلب", batchStart);
+
+  expect(batchStart).toBeGreaterThanOrEqual(0);
+  expect(allocationFailure).toBeGreaterThan(batchStart);
+  expect(transitionFailure).toBeGreaterThan(allocationFailure);
+  expect(successResponse).toBeGreaterThan(transitionFailure);
+  expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
+  expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
+});
+
+test("database rejects fulfilled orders without a commission allocation", () => {
+  const migration = readFileSync(new URL("../migrations/0006_fulfillment_ledger_invariant.sql", import.meta.url), "utf8");
+  expect(migration).toContain("CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation_on_insert");
+  expect(migration).toContain("BEFORE INSERT ON orders");
+  expect(migration).toContain("WHEN NEW.status = 'fulfilled'");
+  expect(migration).toContain("CREATE TRIGGER IF NOT EXISTS trg_fulfilled_order_requires_commission_allocation");
+  expect(migration).toContain("BEFORE UPDATE OF status ON orders");
+  expect(migration).toContain("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = NEW.id)");
+  expect(migration).toContain("RAISE(ABORT, 'fulfilled orders require a commission allocation')");
+});
+
+test("manual design-test cleanup is narrowly scoped and preserves ledger-linked records", () => {
+  const migration = readFileSync(new URL("../migrations/0007_remove_manual_design_seed_products.sql", import.meta.url), "utf8");
+  expect(migration).toContain("'seed-product-phone'");
+  expect(migration).toContain("'seed-product-home'");
+  expect(migration).toContain("'seed-product-office'");
+  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM commission_allocations");
+  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM association_pool_rewards");
+  expect(migration).not.toContain("DELETE FROM orders");
+  expect(migration).toContain("DELETE FROM products");
+  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM orders WHERE orders.product_id = products.id");
+  expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM association_pool_rewards WHERE association_pool_rewards.matched_product_id = products.id");
+  expect(migration).not.toContain("DELETE FROM commission_allocations");
+  expect(migration).not.toContain("DELETE FROM commission_reserves");
+  expect(migration).not.toContain("DELETE FROM association_pool_rewards");
 });

@@ -1,13 +1,14 @@
+# CI smoke check: this workflow is intentionally stored as .yml (a supported GitHub Actions extension).
 name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/adaptation-check-regex, fix/fulfillment-ledger-invariant]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
   pull_request:
-    branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool]
+    branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool, fix/adaptation-check-regex]
   workflow_dispatch:
 
 permissions:
@@ -15,14 +16,15 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
+        shell: bash
+        run: |
+          curl -fsSL https://bun.sh/install | bash
+          echo "$HOME/.bun/bin" >> "$GITHUB_PATH"
       - name: Install dependencies
         run: bun install --frozen-lockfile
       - name: Check UI contract
@@ -34,7 +36,7 @@ jobs:
       - name: Run automated tests
         run: bun run test
       - name: Build Cloudflare Worker bundle
-        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool'
+        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.head_ref == 'fix/fulfillment-ledger-invariant' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool' || github.ref_name == 'fix/fulfillment-ledger-invariant'
         run: bun run build:cloudflare
       - name: Build existing production bundle
         run: bun run build

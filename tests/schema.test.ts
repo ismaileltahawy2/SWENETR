@@ -10,10 +10,11 @@ const migrationPaths = [
   "../migrations/0003_rate_limits.sql",
   "../migrations/0004_storefront_taxonomy_feedback.sql",
   "../migrations/0005_merchant_association_pool.sql",
+  "../migrations/0006_fulfillment_ledger_invariant.sql",
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
-  .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
+  .filter((migration) => migration.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").trim().length > 0);
 let db: Database;
 
 beforeEach(() => {
@@ -78,7 +79,7 @@ describe("ordered D1 commerce migrations", () => {
       "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
     ).run("association-product", "merchant-association", "Association product", "General", 100000, 1);
     db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')",
     ).run("association-order", "association-product", "merchant-association", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP");
 
     db.query(
@@ -166,6 +167,9 @@ describe("ordered D1 commerce migrations", () => {
     ).run("order-fulfilled", "product-1", "merchant-1", "Test Buyer", "01000000000", "Test address", "REF-FULFILLED");
     db.query("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
       .run("order-fulfilled", "merchant-1");
+    // Fulfillment must have a ledger allocation first, even in this inventory fixture.
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("order-fulfilled-allocation", "order-fulfilled", "commission:order-fulfilled", "EGP", 2500, 25, 13, 10, 2);
     db.query(
       "UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?",
     ).run("fulfilled", "order-fulfilled", "merchant-1", "accepted");
@@ -269,10 +273,10 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   const allocation = calculateCommissionAllocation(100000);
 
   db.exec("BEGIN IMMEDIATE");
-  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")
-    .run("order-ledger", "merchant-ledger");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "order-ledger", "merchant-ledger", "order-ledger");
+  db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+    .run("order-ledger", "merchant-ledger", "order-ledger");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .run("reserve-referral", allocationId, allocation.referralShareMinor, allocationId);
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
@@ -344,7 +348,7 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
 
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,'General',10000,'EGP',1,'active',?)")
     .run("immutable-product", "immutable-merchant", "Product", "immutable-identity");
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("immutable-order", "immutable-product", "immutable-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
@@ -371,7 +375,7 @@ test("database rejects allocations that violate the approved 1% gross-sale rate"
     .run("rate-check-merchant", "Rate Check Merchant", "rate-check@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
     .run("rate-check-product", "rate-check-merchant", "Rate Check Product");
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("rate-check-order", "rate-check-product", "rate-check-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
 
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -387,7 +391,7 @@ test("no commission, Association reward, or reserve can be released before payou
     .run("held-merchant", "Held Merchant", "held@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
     .run("held-product", "held-merchant", "Held Product");
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("held-order", "held-product", "held-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("held-allocation", "held-order", "held:commission", "EGP", 10000, 100, 50, 40, 10);
@@ -414,8 +418,11 @@ test("fulfillment guard refuses an already-allocated order and preserves its sta
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("fulfillment-guard-allocation", "fulfillment-guard-order", "commission:fulfillment-guard-order", "EGP", 10000, 100, 50, 40, 10);
 
-  const result = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id)")
-    .run("fulfillment-guard-order", "fulfillment-guard-merchant");
+  const attemptedAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+    .run("fulfillment-guard-second-allocation", "fulfillment-guard-order", "commission:fulfillment-guard-second-attempt", "EGP", 10000, 100, 50, 40, 10, "fulfillment-guard-order", "fulfillment-guard-merchant", "fulfillment-guard-order");
+  expect(attemptedAllocation.changes).toBe(0);
+  const result = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+    .run("fulfillment-guard-order", "fulfillment-guard-merchant", "fulfillment-guard-second-allocation");
   expect(result.changes).toBe(0);
   expect(db.query("SELECT status FROM orders WHERE id='fulfillment-guard-order'").get())
     .toEqual({ status: "accepted" });
@@ -424,3 +431,40 @@ test("fulfillment guard refuses an already-allocated order and preserves its sta
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("fulfillment-guard-duplicate", "fulfillment-guard-order", "commission:duplicate-attempt", "EGP", 10000, 100, 50, 40, 10)).toThrow();
 });
+
+
+test("database rejects fulfillment until the commission allocation exists", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("ledger-invariant-merchant", "Ledger Invariant", "ledger-invariant@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("ledger-invariant-product", "ledger-invariant-merchant", "Invariant product");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("ledger-invariant-order", "ledger-invariant-product", "ledger-invariant-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+
+  expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run()).toThrow();
+  expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
+    .toEqual({ status: "accepted" });
+
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("ledger-invariant-allocation", "ledger-invariant-order", "commission:ledger-invariant-order", "EGP", 10000, 100, 50, 40, 10);
+  expect(db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run().changes).toBe(1);
+  expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
+    .toEqual({ status: "fulfilled" });
+});
+
+
+test("database rejects direct insertion of fulfilled orders without a commission allocation", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("direct-fulfillment-merchant", "Direct Fulfillment", "direct-fulfillment@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
+    .run("direct-fulfillment-product", "direct-fulfillment-merchant", "Guard product");
+
+  expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'fulfilled')")
+    .run("direct-fulfillment-order", "direct-fulfillment-product", "direct-fulfillment-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP")).toThrow();
+
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("accepted-fulfillment-order", "direct-fulfillment-product", "direct-fulfillment-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
+  expect(db.query("SELECT status FROM orders WHERE id='accepted-fulfillment-order'").get())
+    .toEqual({ status: "accepted" });
+});
+
