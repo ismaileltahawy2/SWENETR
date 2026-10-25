@@ -9,7 +9,7 @@ const migrations = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort()
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
-  .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
+  .filter((migration) => migration.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").trim().length > 0);
 let db: Database;
 
 beforeEach(() => {
