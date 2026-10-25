@@ -4,6 +4,10 @@ import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
+function extractPreparedSql(source: string): string[] {
+  return [...source.matchAll(/db\\.prepare\\("([^"]*)"\\)/g)].map((match) => match[1]);
+}
+
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
   expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
@@ -79,9 +83,9 @@ test("cancellation restores stock only when the order transitions once", () => {
   expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')");
   // Assert against the actual SQL argument passed to db.prepare, so failures identify
   // whether extraction failed or the cancellation guard query itself changed.
-  const cancellationGuardMatch = handler.match(/db\.prepare\("(INSERT INTO order_events[^"]*cancellation_guard[^"]*)"\)\.bind/);
-  expect(cancellationGuardMatch?.[1]).toBeDefined();
-  expect(cancellationGuardMatch?.[1]).toContain("SELECT ?,?,'cancellation_guard',NULL WHERE NOT EXISTS");
+  const cancellationGuardSql = extractPreparedSql(handler).find((sql) => sql.includes("'cancellation_guard'"));
+  expect(cancellationGuardSql).toBeDefined();
+  expect(cancellationGuardSql).toContain("SELECT ?,?,'cancellation_guard',NULL WHERE NOT EXISTS");
   expect(handler).not.toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE id=?)");
 });
 
