@@ -260,3 +260,69 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
     db.close();
   }
 });
+
+
+test("commission allocation retries cannot duplicate an order or reuse an idempotency key", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    insertAllocation(db, "idempotency-first-allocation");
+
+    // Retrying the same order with a fresh key must not create a second ledger row.
+    expect(() => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "idempotency-order-replay",
+      "commission-basis-order",
+      "commission:order-replay-fresh-key",
+      "EGP",
+      1000,
+      10,
+      5,
+      4,
+      1,
+    )).toThrow();
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "commission-basis-order-second",
+      "commission-basis-product",
+      "commission-basis-merchant",
+      "Fixture Customer",
+      "0000000000",
+      "Second test fixture",
+      1,
+      1000,
+      1000,
+      "accepted",
+      1000,
+      "EGP",
+    );
+
+    // Reusing the original idempotency key for a different order must also fail.
+    expect(() => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "idempotency-key-replay",
+      "commission-basis-order-second",
+      "commission:idempotency-first-allocation",
+      "EGP",
+      1000,
+      10,
+      5,
+      4,
+      1,
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT id,order_id,idempotency_key FROM commission_allocations").get())
+      .toEqual({
+        id: "idempotency-first-allocation",
+        order_id: "commission-basis-order",
+        idempotency_key: "commission:idempotency-first-allocation",
+      });
+  } finally {
+    db.close();
+  }
+});
