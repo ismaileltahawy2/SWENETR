@@ -26,8 +26,8 @@ jobs:
           name: Typecheck
           command: bun run typecheck
       - run:
-          name: Automated tests
-          command: bun run test
+          name: Automated tests (CircleCI Smarter Testing)
+          command: circleci testsuite run "ci tests"
       - run:
           name: Local D1 migration smoke test (local emulator only)
           command: bun run test:d1:local
@@ -35,7 +35,7 @@ jobs:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states)
+              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 ;;
               *)
