@@ -34,3 +34,20 @@ WHEN NEW.status = 'cancelled'
 BEGIN
   SELECT RAISE(ABORT, 'cancelled orders require cancelled commission status');
 END;
+
+-- An order cannot become commission-eligible before its sale is fulfilled.
+CREATE TRIGGER IF NOT EXISTS trg_eligible_commission_requires_fulfilled_order
+BEFORE UPDATE OF commission_status ON orders
+WHEN NEW.commission_status = 'eligible'
+  AND NEW.status <> 'fulfilled'
+BEGIN
+  SELECT RAISE(ABORT, 'eligible commission requires fulfilled order');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_eligible_commission_insert_requires_fulfilled_order
+BEFORE INSERT ON orders
+WHEN NEW.commission_status = 'eligible'
+  AND NEW.status <> 'fulfilled'
+BEGIN
+  SELECT RAISE(ABORT, 'eligible commission requires fulfilled order');
+END;
