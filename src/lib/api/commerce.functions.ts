@@ -149,10 +149,25 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   const rows = await requireDb().prepare("SELECT users.full_name, COUNT(products.id) AS product_count FROM users LEFT JOIN products ON products.owner_id=users.id AND products.status='active' AND products.deleted_at IS NULL WHERE users.role='merchant' GROUP BY users.id, users.full_name HAVING COUNT(products.id)>0 ORDER BY product_count DESC, users.full_name ASC LIMIT 100").all<{full_name:string;product_count:number}>();
   return { merchants: rows.results ?? [] };
 });
-export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const db = requireDb();
+  // A retry reuses the client-generated key. Resolve an already committed order
+  // before rate limiting or touching inventory so a lost response cannot
+  // reserve stock twice.
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;has_created_event:number}>();
+  if (prior) {
+    const sameRequest = prior.product_id === data.productId
+      && prior.customer_name === data.customerName
+      && prior.customer_phone === data.phone
+      && prior.delivery_address === data.address
+      && prior.quantity === data.quantity
+      && prior.referral_code === (data.referralCode || null);
+    if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لبيانات مختلفة. ابدأ طلبًا جديدًا بمفتاح جديد." };
+    if (prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+  }
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
@@ -183,7 +198,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     // Conditional INSERT ... SELECT statements can affect zero rows without failing a D1 batch.
     // This NOT NULL sentinel forces the entire stock/order/event batch to roll back unless all three exist.
