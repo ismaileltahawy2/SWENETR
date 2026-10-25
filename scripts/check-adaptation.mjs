@@ -320,6 +320,15 @@ if (!reserveImmutabilityMigration.includes("CREATE TRIGGER IF NOT EXISTS trg_com
   failures.push("Commission reserve records must be immutable append-only monetary audit records");
 }
 
+const exactCommissionSplitMigration = read("migrations/0022_exact_commission_split_guard.sql");
+if (!exactCommissionSplitMigration.includes("trg_commission_allocation_exact_50_40_10") ||
+    !exactCommissionSplitMigration.includes("NEW.project_share_minor") ||
+    !exactCommissionSplitMigration.includes("NEW.referral_share_minor") ||
+    !exactCommissionSplitMigration.includes("NEW.association_pool_minor") ||
+    !exactCommissionSplitMigration.includes("largest-remainder split")) {
+  failures.push("Database must enforce the exact approved 50/40/10 commission split using largest-remainder apportionment");
+}
+
 const appendOnlyReplaceGuards = read("migrations/0021_append_only_replace_guards.sql");
 for (const trigger of [
   "trg_commission_allocations_no_replace",
