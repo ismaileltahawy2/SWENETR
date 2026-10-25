@@ -396,7 +396,7 @@ function DashboardPage() {
                         </span>
                         <small>
                           السعر الأساسي للكمية: {money((o.base_unit_price_minor ?? o.unit_price_minor) * o.quantity, o.currency)}
-                          {" · "}عمولة SWENETR منفصلة: {money((o.project_uplift_unit_minor ?? 0) * o.quantity, o.currency)}
+                          {" · "}عمولة SWENETR منفصلة: {money((o.swenetr_commission_unit_minor ?? o.project_uplift_unit_minor ?? 0) * o.quantity, o.currency)}
                         </small>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
