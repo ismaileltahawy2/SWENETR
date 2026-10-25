@@ -96,12 +96,22 @@ test("an allocated order cannot change its commission basis or payable total", (
       "UPDATE orders SET currency = 'USD' WHERE id = 'commission-basis-order'",
     ).run()).toThrow();
 
+    expect(() => db.query(
+      "UPDATE orders SET quantity = quantity + 1 WHERE id = 'commission-basis-order'",
+    ).run()).toThrow(/allocated order attribution is immutable/);
+
+    expect(() => db.query(
+      "UPDATE orders SET unit_price_minor = unit_price_minor + 1 WHERE id = 'commission-basis-order'",
+    ).run()).toThrow(/allocated order attribution is immutable/);
+
     expect(db.query(
-      "SELECT total_minor, commission_basis_minor, currency FROM orders WHERE id = 'commission-basis-order'",
+      "SELECT total_minor, commission_basis_minor, currency, quantity, unit_price_minor FROM orders WHERE id = 'commission-basis-order'",
     ).get()).toEqual({
       total_minor: 1000,
       commission_basis_minor: 1000,
       currency: "EGP",
+      quantity: 1,
+      unit_price_minor: 1000,
     });
   } finally {
     db.close();
