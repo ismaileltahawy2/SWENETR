@@ -353,6 +353,12 @@ if (!positiveCommissionAmounts.includes("trg_commission_reserve_positive_amount"
   failures.push("Commission reserves and Association rewards must reject zero-value ledger rows");
 }
 
+const commissionRuleVersionGuard = read("migrations/0026_commission_rule_version_guard.sql");
+if (!commissionRuleVersionGuard.includes("trg_commission_allocation_rule_version_guard") ||
+    !commissionRuleVersionGuard.includes("commission-split-v1-50-40-10")) {
+  failures.push("Commission allocations must identify the approved commission calculation rule version");
+}
+
 const appendOnlyReplaceGuards = read("migrations/0021_append_only_replace_guards.sql");
 for (const trigger of [
   "trg_commission_allocations_no_replace",
