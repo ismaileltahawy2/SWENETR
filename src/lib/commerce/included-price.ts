@@ -75,3 +75,34 @@ export function calculateIncludedOrderPrice(
     payableTotalMinor: Number(payableTotal),
   };
 }
+
+
+/**
+ * Current merchant-listed pricing contract: preserve the merchant's exact listed
+ * price for the customer and calculate commission independently from that base.
+ * No commission share is added to the payable amount by this helper.
+ */
+export function calculateMerchantListedOrderPrice(
+  listedUnitMinor: number,
+  quantity: number,
+): IncludedOrderPrice {
+  if (!Number.isSafeInteger(listedUnitMinor) || listedUnitMinor < 1) {
+    throw new RangeError("listedUnitMinor must be a positive safe integer in minor units");
+  }
+  if (!Number.isSafeInteger(quantity) || quantity < 1) {
+    throw new RangeError("quantity must be a positive safe integer");
+  }
+
+  const total = BigInt(listedUnitMinor) * BigInt(quantity);
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) {
+    throw new RangeError("listed order total exceeds the safe integer range");
+  }
+
+  return {
+    baseUnitMinor: listedUnitMinor,
+    payableUnitMinor: listedUnitMinor,
+    quantity,
+    commissionBasisMinor: Number(total),
+    payableTotalMinor: Number(total),
+  };
+}

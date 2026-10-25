@@ -1,24 +1,43 @@
 import { expect, test } from "bun:test";
-import { calculateIncludedPrice } from "../src/lib/commerce/included-price";
+import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/included-price";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
-test("included-price example keeps merchant base distinct from customer payable total", () => {
-  const price = calculateIncludedPrice(50_000);
-  expect(price.baseMinor).toBe(50_000);
-  expect(price.includedShareMinor).toBe(500);
-  expect(price.payableMinor).toBe(50_500);
-});
+test("merchant-listed price remains unchanged while commission basis is recorded separately", () => {
+  const order = calculateMerchantListedOrderPrice(50_000, 1);
+  expect(order).toEqual({
+    baseUnitMinor: 50_000,
+    payableUnitMinor: 50_000,
+    quantity: 1,
+    commissionBasisMinor: 50_000,
+    payableTotalMinor: 50_000,
+  });
 
-test("commission on the 500 EGP base splits 50/40/10 into 2.50/2.00/0.50 EGP", () => {
-  const price = calculateIncludedPrice(50_000);
-  const allocation = calculateCommissionAllocation(price.baseMinor);
+  const allocation = calculateCommissionAllocation(order.commissionBasisMinor);
   expect(allocation.commissionMinor).toBe(500);
   expect(allocation.projectShareMinor).toBe(250);
   expect(allocation.referralShareMinor).toBe(200);
   expect(allocation.associationPoolMinor).toBe(50);
-  expect(
-    allocation.projectShareMinor +
-      allocation.referralShareMinor +
-      allocation.associationPoolMinor,
-  ).toBe(allocation.commissionMinor);
+});
+
+test("quantity multiplies the merchant-listed price without adding commission to checkout", () => {
+  const order = calculateMerchantListedOrderPrice(50_000, 3);
+  expect(order).toEqual({
+    baseUnitMinor: 50_000,
+    payableUnitMinor: 50_000,
+    quantity: 3,
+    commissionBasisMinor: 150_000,
+    payableTotalMinor: 150_000,
+  });
+
+  const allocation = calculateCommissionAllocation(order.commissionBasisMinor);
+  expect(allocation.commissionMinor).toBe(1_500);
+  expect(allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor)
+    .toBe(allocation.commissionMinor);
+});
+
+test("merchant-listed pricing rejects invalid quantities, amounts, and overflow", () => {
+  expect(() => calculateMerchantListedOrderPrice(0, 1)).toThrow(RangeError);
+  expect(() => calculateMerchantListedOrderPrice(50_000, 0)).toThrow(RangeError);
+  expect(() => calculateMerchantListedOrderPrice(50_000, 1.5)).toThrow(RangeError);
+  expect(() => calculateMerchantListedOrderPrice(Number.MAX_SAFE_INTEGER, 2)).toThrow(RangeError);
 });
