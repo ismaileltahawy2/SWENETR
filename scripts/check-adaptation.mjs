@@ -131,9 +131,9 @@ if (!statusHandler.includes("SET status='cancelled', commission_status='cancelle
   failures.push("Cancellation must mark commission cancelled for every order, independent of referral attribution");
 }
 if (!statusHandler.includes("'cancellation_guard'") ||
-    !statusHandler.includes("NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='cancelled')") ||
+    !statusHandler.includes("NOT EXISTS (SELECT 1 FROM order_events WHERE id=?)") ||
     !statusHandler.includes("تعذر إلغاء الطلب وإعادة المخزون وتسجيل الحدث معًا")) {
-  failures.push("Cancellation must roll back if stock restoration or the cancellation audit event silently affects zero rows");
+  failures.push("Cancellation must roll back if stock restoration or the exact cancellation audit event silently affects zero rows");
 }
 
 if (!statusHandler.includes("'acceptance_guard'") ||
