@@ -1002,13 +1002,14 @@ test("database split rule conserves every commission minor-unit remainder from o
     expected.forEach(([project, referral, association], index) => {
       const commission = index + 1;
       const orderId = `order-split-remainder-${commission}`;
-      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      const grossMinor = commission * 100;
+      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted");
       insertAllocation.run(
         `allocation-split-remainder-${commission}`,
         orderId,
         `commission:split-remainder:${commission}`,
         "EGP",
-        1000,
+        grossMinor,
         commission,
         project,
         referral,
