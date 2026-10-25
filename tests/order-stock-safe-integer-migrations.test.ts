@@ -150,3 +150,20 @@ test("real commerce migrations accept the exact safe-integer ceiling for product
     db.close();
   }
 });
+
+
+test("real commerce migrations reject fractional money, inventory, and order quantities", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE products SET price_minor=100.5 WHERE id='stock-bound-product'").run()).toThrow();
+    expect(() => db.query("UPDATE products SET stock=1.5 WHERE id='stock-bound-product'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET quantity=1.5 WHERE id='stock-bound-order'").run()).toThrow();
+
+    expect(db.query("SELECT price_minor,stock FROM products WHERE id='stock-bound-product'").get())
+      .toEqual({ price_minor: 100, stock: 1 });
+    expect(db.query("SELECT quantity,unit_price_minor,total_minor,status FROM orders WHERE id='stock-bound-order'").get())
+      .toEqual({ quantity: 1, unit_price_minor: 100, total_minor: 100, status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
