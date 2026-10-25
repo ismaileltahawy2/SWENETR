@@ -89,7 +89,7 @@ test("an allocated order cannot change its commission basis or payable total", (
     ).run()).toThrow();
 
     expect(() => db.query(
-      "UPDATE orders SET total_minor = 1100 WHERE id = 'commission-basis-order'",
+      "UPDATE orders SET total_minor = 1100, commission_basis_minor = 1100 WHERE id = 'commission-basis-order'",
     ).run()).toThrow();
 
     expect(() => db.query(
