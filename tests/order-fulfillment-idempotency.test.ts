@@ -290,11 +290,11 @@ test("stale referral attribution cannot create a commission allocation", () => {
   }
 });
 
-test("failed stock restoration aborts cancellation and preserves its audit history", () => {
+test("missing cancellation audit event aborts the whole cancellation transaction", () => {
   const db = createMigratedDatabase();
   try {
     db.query("UPDATE products SET stock=1 WHERE id='product-1'").run();
-    db.exec("CREATE TRIGGER suppress_stock_restore BEFORE UPDATE OF stock ON products WHEN NEW.stock > OLD.stock BEGIN SELECT RAISE(IGNORE); END");
+    db.exec("CREATE TRIGGER suppress_cancellation_event BEFORE INSERT ON order_events WHEN NEW.event_type='cancelled' BEGIN SELECT RAISE(IGNORE); END");
 
     expect(() => db.transaction(() => {
       db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
