@@ -5,7 +5,7 @@ import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
 function extractPreparedSql(source: string): string[] {
-  return [...source.matchAll(/db\\.prepare\\("([^"]*)"\\)/g)].map((match) => match[1]);
+  return [...source.matchAll(/db\.prepare\("([^"]*)"\)/g)].map((match) => match[1]);
 }
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
