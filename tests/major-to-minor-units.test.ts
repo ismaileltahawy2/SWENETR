@@ -22,3 +22,8 @@ test("supports exponent notation and rejects unsafe or invalid inputs", () => {
   expect(() => majorToMinorUnits(1, 5)).toThrow(RangeError);
   expect(() => majorToMinorUnits(Number.MAX_VALUE, 2)).toThrow(RangeError);
 });
+
+test("accepts the largest safe minor-unit result and rejects the next integer", () => {
+  expect(majorToMinorUnits(90071992547409.9, 2)).toBe(Number.MAX_SAFE_INTEGER - 1);
+  expect(() => majorToMinorUnits(90071992547409.92, 2)).toThrow(RangeError);
+});
