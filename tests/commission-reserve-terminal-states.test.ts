@@ -393,3 +393,41 @@ test("Association reward facts are immutable and payout states remain blocked", 
     db.close();
   }
 });
+
+
+test("Association rewards cannot be duplicated for the same order and merchant", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertReward = db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    );
+    insertReward.run(
+      "association-reward-once",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+
+    expect(() => insertReward.run(
+      "association-reward-replay",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      1,
+      "EGP",
+      "verified-test-fixture-replay",
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='order-reserve-test' AND merchant_id='merchant-reserve-test'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT id,amount_minor,status FROM association_pool_rewards WHERE order_id='order-reserve-test' AND merchant_id='merchant-reserve-test'").get())
+      .toEqual({ id: "association-reward-once", amount_minor: 1, status: "pending" });
+  } finally {
+    db.close();
+  }
+});
