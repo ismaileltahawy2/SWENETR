@@ -27,7 +27,7 @@ test("public contact and suggestion submissions fail closed and rate-limit befor
 
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
-  expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
+  expect(api).toContain("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
   expect(api).toContain("WHERE id=? AND merchant_id=? AND status='accepted'");
   expect(api).toContain("WHERE changes()=1");
   expect(api).toContain("status IN ('pending','accepted')");
@@ -65,7 +65,7 @@ test("cancellation restores stock only when the order transitions once", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
+  expect(handler).toContain("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')");
   expect(handler).toContain("AND changes()=1");
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1");
 });
@@ -157,4 +157,32 @@ test("manual design-test cleanup is narrowly scoped and preserves ledger-linked 
   expect(migration).not.toContain("DELETE FROM commission_allocations");
   expect(migration).not.toContain("DELETE FROM commission_reserves");
   expect(migration).not.toContain("DELETE FROM association_pool_rewards");
+});
+
+test("commission status follows the sale lifecycle regardless of referral attribution", () => {
+  const placeStart = api.indexOf("export const placeOrder");
+  const placeEnd = api.indexOf("export const ", placeStart + 1);
+  const placeHandler = api.slice(placeStart, placeEnd);
+  const transitionStart = api.indexOf("export const updateOrderStatus");
+  const transitionEnd = api.indexOf("export const ", transitionStart + 1);
+  const transitionHandler = api.slice(transitionStart, transitionEnd);
+
+  expect(placeHandler).toContain("data.referralCode || null");
+  expect(placeHandler).toContain('"pending"');
+  expect(placeHandler).not.toContain('data.referralCode ? "pending" : "not_applicable"');
+  expect(transitionHandler).toContain("SET status='fulfilled', commission_status='eligible'");
+  expect(transitionHandler).toContain("SET status='cancelled', commission_status='cancelled'");
+});
+
+test("merchant-set price remains the displayed and ordered price; commission is calculated separately", () => {
+  const landing = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
+  const placeStart = api.indexOf("export const placeOrder");
+  const placeEnd = api.indexOf("export const ", placeStart + 1);
+  const placeHandler = api.slice(placeStart, placeEnd);
+  expect(landing).toContain("product.price_minor,");
+  expect(landing).toContain("selectedProduct.price_minor,");
+  expect(placeHandler).toContain("const total = product.price_minor * data.quantity");
+  expect(placeHandler).toContain("product.price_minor,total,product.currency");
+  expect(placeHandler).not.toContain("allocateIncludedUplift");
+  expect(landing).not.toMatch(/price_minor\s*\*\s*1\.01/);
 });
