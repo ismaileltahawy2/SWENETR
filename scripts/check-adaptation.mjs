@@ -346,6 +346,13 @@ if (!reserveReasonBucketGuard.includes("trg_commission_reserve_reason_matches_bu
   failures.push("Database must enforce consistency between commission reserve reasons and accounting buckets");
 }
 
+const positiveCommissionAmounts = read("migrations/0025_positive_commission_ledger_amounts.sql");
+if (!positiveCommissionAmounts.includes("trg_commission_reserve_positive_amount") ||
+    !positiveCommissionAmounts.includes("trg_association_reward_positive_amount") ||
+    !positiveCommissionAmounts.includes("NEW.amount_minor <= 0")) {
+  failures.push("Commission reserves and Association rewards must reject zero-value ledger rows");
+}
+
 const appendOnlyReplaceGuards = read("migrations/0021_append_only_replace_guards.sql");
 for (const trigger of [
   "trg_commission_allocations_no_replace",
