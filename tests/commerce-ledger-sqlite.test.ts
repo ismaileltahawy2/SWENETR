@@ -194,6 +194,16 @@ test("order snapshot rejects totals that do not equal quantity times unit price"
   }
 });
 
+test("commission basis cannot exceed the customer gross total", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-invalid-basis", "order-1", "commission:invalid-basis", "EGP", 1000, 1001, 10, 5, 4, 1)).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
 test("commission ledger uses the saved 1% merchant-price snapshot, not 1% of customer total", () => {
   const db = createMigratedDatabase();
   try {
