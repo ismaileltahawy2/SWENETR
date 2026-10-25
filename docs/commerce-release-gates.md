@@ -84,7 +84,7 @@ External marketplace/platform fees are not SWENETR commission and must not be in
 
 The current pricing helper, UI, and order snapshots reflect the separate-line model. **Full ledger integration is not yet release-ready:** before considering this complete, reconcile order snapshot columns and any database triggers/checks that assume `total_minor = unit_price_minor * quantity`. The order record must preserve the merchant unit price, SWENETR commission amount/rate, external-platform fee only when actually known/applicable, and final payable total as separate auditable values. Add migration and SQLite regression tests without rewriting migrations that may already have been applied. Verify cancellation/refund/commission-ledger calculations against the new total model.
 
-Latest confirmed CircleCI success before this documentation update: commit `6d4374a55be6963883de9ad0bdb6727eeb16a771` at https://app.circleci.com/workflow/bcb71914-ab50-4d83-8feb-01bd78f62a09/job/4fb187e3-674b-4d1c-bc3d-75b834573926. Recheck CI for the current head after documentation changes.
+Latest confirmed CircleCI success before this documentation update: commit `5a1120379d4d775640425dcfe97c21d61ab8719d` at https://app.circleci.com/workflow/db7cc6d4-8e70-4470-90c6-d53c74afa12e/job/f13917f0-3e1f-43f8-b3da-bda5b1f60a85. Recheck CI for the current head after documentation changes.
 
 ## Order amount integrity and migration numbering
 
