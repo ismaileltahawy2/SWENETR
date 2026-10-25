@@ -90,3 +90,40 @@ test("new orders enforce the merchant price plus per-unit SWENETR commission and
     db.close();
   }
 });
+
+test("external platform fees require policy traceability and are included only as a separate known amount", () => {
+  const db = new Database(":memory:");
+  try {
+    db.exec(`
+      CREATE TABLE orders (
+        id TEXT PRIMARY KEY,
+        unit_price_minor INTEGER NOT NULL,
+        total_minor INTEGER NOT NULL,
+        quantity INTEGER NOT NULL CHECK (quantity > 0)
+      );
+    `);
+    db.exec(readFileSync(new URL("../migrations/0014_order_price_uplift_snapshot.sql", import.meta.url), "utf8"));
+    db.exec(readFileSync(new URL("../migrations/0015_order_separate_commission.sql", import.meta.url), "utf8"));
+
+    db.query(`INSERT INTO orders (
+      id, unit_price_minor, total_minor, quantity,
+      swenetr_commission_unit_minor, swenetr_commission_rate_bps,
+      external_platform_fee_total_minor, external_platform_id, external_platform_fee_policy_version
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run("platform-order", 50000, 51000, 1, 500, 100, 500, "marketplace-x", "fees-v2");
+
+    expect(db.query("SELECT total_minor,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version FROM orders WHERE id='platform-order'").get()).toEqual({
+      total_minor: 51000,
+      external_platform_fee_total_minor: 500,
+      external_platform_id: "marketplace-x",
+      external_platform_fee_policy_version: "fees-v2",
+    });
+
+    expect(() => db.query(`INSERT INTO orders (
+      id, unit_price_minor, total_minor, quantity,
+      swenetr_commission_unit_minor, swenetr_commission_rate_bps,
+      external_platform_fee_total_minor
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("untracked-platform-fee", 50000, 51000, 1, 500, 100, 500)).toThrow();
+  } finally {
+    db.close();
+  }
+});
