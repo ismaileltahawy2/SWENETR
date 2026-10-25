@@ -1387,3 +1387,43 @@ test("Association reward insertion requires a fulfilled order", () => {
     db.close();
   }
 });
+
+
+test("commission reserves and Association rewards cannot be released without reviewed payout controls", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-release-gate", "Example", "Model Release", "new", "example:model-release");
+    db.query("UPDATE products SET canonical_product_id='canonical-release-gate' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-release-gate' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-release-gate", "Release Gate Merchant", "release-gate@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-release-gate", "merchant-release-gate", "Release Gate Product", 1000, 1, "canonical-release-gate");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-release-gate", "order-1", "commission:release-gate", "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-release-gate", "allocation-release-gate", "referral", 4, "no_verified_referral");
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-release-gate'").run())
+      .toThrow(/commission reserves cannot be released before reviewed payout controls exist/);
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-release-gate'").get())
+      .toEqual({ status: "reserved" });
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-release-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", "held", "{}");
+    expect(() => db.query("UPDATE association_pool_rewards SET status='released' WHERE id='reward-release-gate'").run())
+      .toThrow(/Association rewards cannot be released before reviewed payout controls exist/);
+    expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-release-gate'").get())
+      .toEqual({ status: "held" });
+
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-direct-release-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", "released", "{}"))
+      .toThrow(/Association rewards must be created held and released only through reviewed payout controls/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='reward-direct-release-gate'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
