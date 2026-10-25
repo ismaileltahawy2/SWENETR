@@ -811,7 +811,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       const guardedOrderId = `order-unreviewed-reward-${blockedTerminalStatus}`;
       const guardedAllocationId = `allocation-unreviewed-reward-${blockedTerminalStatus}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10100, 10100, "accepted");
+        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10000, 10000, "accepted");
       // Keep the order's canonical identity aligned with the seller product and
       // eligible Association match; this test is isolating the terminal-status
       // reconciliation guard, not the independent eligibility guard.
