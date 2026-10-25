@@ -19,7 +19,7 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
   expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
-  expect(handler).toContain("const pricing = calculateProjectPrice(product.price_minor)");
+  expect(handler).toContain("pricing = calculateProjectPrice(product.price_minor)");
   expect(handler).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
   expect(handler).toContain("swenetr_commission_unit_minor,swenetr_commission_rate_bps");
 });
