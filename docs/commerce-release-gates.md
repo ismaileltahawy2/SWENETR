@@ -17,6 +17,18 @@ Before any integration, establish one canonical migration sequence and renumber/
 
 Do not merge PR #30 directly to `main`; retain PR #25's stale-snapshot guards and reconcile PR #24 and PR #21 before deciding the final migration sequence.
 
+## Verification snapshot — 2026-10-25 01:05 UTC
+
+Statuses are commit-specific; a previous green run does not certify a later commit.
+
+- PR #21 / `fix/commission-order-ledger-consistency`: `3c50b9160278c0d6d71a2a27ec76c8712acb9483` — CircleCI success.
+- `fix/fulfillment-ledger-invariant`: `dbb6a2d46edd1e70098432b5e2cd7a0bddedc872` — CircleCI success.
+- PR #24 / `fix/product-owner-history-guard-minimal`: `dc3b3df29cc32ea542a9d276c1a30563cf33c875` — latest CircleCI status failure. The branch's CircleCI config was added and aligned to the package scripts, but the exact failing step/log still needs inspection.
+- PR #30 / `feat/integrate-project-price-uplift`: `b13ace355196da14fb29c4ef6b801948553e27ad` — latest CircleCI status failure after the order-insert snapshot assertion was updated. The assertion now expects 15 bound values, matching the SQL insert's 15 placeholders; source-level checks of the pricing assertions were also performed, but these are not a substitute for the failed CI log.
+- PR #30 is based on PR #25's `fix/order-placement-snapshot-guard-minimal` branch, not directly on `main`. Keep the dependency explicit when planning integration.
+
+No merge has been performed. Do not infer a passing build from the earlier successful pricing-branch commit; each new commit requires fresh CircleCI verification.
+
 ## Required validation before release
 
 1. Run `bun run test`, `bun run typecheck`, and `bun run build` in an authorized environment.
@@ -32,5 +44,5 @@ Do not merge PR #30 directly to `main`; retain PR #25's stale-snapshot guards an
 ## Current limitations
 
 - Project tests/build and live D1/Worker integration have not been run from this environment; the newly expanded SQLite tests are committed but unexecuted.
-- The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. An intermediate pipeline failed, but the latest checked status for commit `6618977d94a1980e4d9ae8340d0de33a630b3026` is `success` on CircleCI. Keep this status tied to that exact commit; subsequent changes require fresh verification.
+- The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. The older commit `6618977d94a1980e4d9ae8340d0de33a630b3026` was green, but the current pricing head listed in the verification snapshot above is failing. Do not carry the older success forward to the newer commit.
 - This checklist does not authorize merge, deployment, schema changes to production, billing changes, or modifications to secrets/DNS.
