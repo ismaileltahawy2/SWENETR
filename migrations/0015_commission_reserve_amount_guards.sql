@@ -39,3 +39,12 @@ WHEN NEW.amount_minor + COALESCE((
 BEGIN
   SELECT RAISE(ABORT, 'total commission reserves exceed the commission allocation');
 END;
+
+-- A reversed reserve is a terminal accounting state and cannot be reactivated.
+CREATE TRIGGER IF NOT EXISTS trg_commission_reserve_reversed_terminal
+BEFORE UPDATE OF status ON commission_reserves
+WHEN OLD.status = 'reversed'
+  AND NEW.status <> 'reversed'
+BEGIN
+  SELECT RAISE(ABORT, 'reversed commission reserves are terminal');
+END;
