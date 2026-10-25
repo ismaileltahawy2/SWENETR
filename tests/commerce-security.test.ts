@@ -296,7 +296,9 @@ test("order placement binds retries to a unique key and verifies the original pa
 
   expect(handler).toContain("idempotencyKey: z.string().uuid()");
   expect(handler).toContain("WHERE o.idempotency_key=?");
-  expect(handler).toContain("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key");
+  const migration = readFileSync(new URL("../migrations/0060_order_request_idempotency.sql", import.meta.url), "utf8");
+  expect(migration).toContain("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key");
+  expect(migration).toContain("ALTER TABLE orders ADD COLUMN idempotency_key TEXT");
   expect(handler).toContain("data.idempotencyKey");
   expect(handler).toContain("prior.customer_name === data.customerName");
   expect(handler).toContain("prior.customer_phone === data.phone");
