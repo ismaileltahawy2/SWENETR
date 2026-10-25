@@ -28,25 +28,25 @@ test("product creation rejects prices that round down to zero minor units", () =
   expect(handler).not.toContain("data.category,Math.round(data.price * 100),data.stock");
 });
 
-test("public product listings expose the same calculated project price breakdown", () => {
+test("public product listings keep the merchant price unchanged and expose separate commission", () => {
   const start = api.indexOf("export const listProducts");
   const end = api.indexOf("export const createProduct", start + 1);
   const handler = api.slice(start, end);
   expect(handler).toContain("calculateProjectPrice(product.price_minor)");
-  expect(handler).toContain("display_price_minor: pricing.displayedPriceMinor");
-  expect(handler).toContain("project_uplift_minor: pricing.projectUpliftMinor");
+  expect(handler).toContain("display_price_minor: product.price_minor");
+  expect(handler).toContain("project_uplift_minor: pricing.commissionMinor");
   expect(handler).toContain("project_uplift_rate_bps: pricing.rateBps");
 });
 
-test("orders snapshot base price and one-time uplift from the same server calculation", () => {
+test("orders snapshot merchant price, separate commission and customer total from one calculation", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const getMerchantDashboard", start + 1);
   const handler = api.slice(start, end);
   expect(handler).toContain("const pricing = calculateProjectPrice(product.price_minor)");
-  expect(handler).toContain("const total = pricing.displayedPriceMinor * data.quantity");
+  expect(handler).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
   expect(handler).toContain("unit_price_minor,total_minor");
-  expect(handler).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps");
-  expect(handler).toContain("pricing.displayedPriceMinor,total,product.currency");
-  expect(handler).toContain("product.price_minor,pricing.projectUpliftMinor,pricing.rateBps");
+  expect(handler).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version");
+  expect(handler).toContain("product.price_minor,total,product.currency");
+  expect(handler).toContain("product.price_minor,0,0,pricing.commissionMinor,pricing.rateBps,0,null,null");
   expect(handler).toContain("AND price_minor=? AND currency=? AND owner_id=?");
 });
