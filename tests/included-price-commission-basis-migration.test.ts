@@ -27,7 +27,7 @@ function makeDbBeforeIncludedPriceMigration() {
   db.exec("PRAGMA foreign_keys = ON");
   const dir = new URL("../migrations/", import.meta.url).pathname;
   for (const file of readdirSync(dir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0028_included_price_commission_basis.sql")
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name.localeCompare("0028_included_price_commission_basis.sql") < 0)
     .sort()) {
     const migration = readFileSync(join(dir, file), "utf8");
     if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);

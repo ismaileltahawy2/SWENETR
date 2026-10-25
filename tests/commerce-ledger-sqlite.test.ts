@@ -764,9 +764,11 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       .toThrow(/Association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='{}' WHERE id='reward-snapshot'").run())
       .toThrow(/association reward financial facts are immutable/);
-    for (const blockedStatus of ["eligible", "payable", "paid"]) {
+    expect(() => db.query("UPDATE association_pool_rewards SET status='eligible' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association rewards remain held until payout controls exist/);
+    for (const blockedStatus of ["payable", "paid"]) {
       expect(() => db.query("UPDATE association_pool_rewards SET status=? WHERE id='reward-snapshot'").run(blockedStatus))
-        .toThrow(/Association rewards remain held until payout controls exist/);
+        .toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
     }
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
       .toEqual({ status: "held" });
@@ -807,7 +809,10 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       const guardedAllocationId = `allocation-unreviewed-reward-${blockedTerminalStatus}`;
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
         .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10100, 10100, "accepted");
-      db.query("UPDATE orders SET commission_basis_minor=10000 WHERE id=?").run(guardedOrderId);
+      // Keep the order's canonical identity aligned with the seller product and
+      // eligible Association match; this test is isolating the terminal-status
+      // reconciliation guard, not the independent eligibility guard.
+      db.query("UPDATE orders SET canonical_product_id='canonical-snapshot', commission_basis_minor=10000 WHERE id=?").run(guardedOrderId);
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
         .run(guardedAllocationId, guardedOrderId, `commission:unreviewed-reward-${blockedTerminalStatus}`, "EGP", 10000, 100, 50, 40, 10);
        db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(guardedOrderId);
@@ -1266,20 +1271,27 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
     };
     const reversalGuardSql = triggerSql("trg_commission_reserves_no_unreviewed_reversal");
     const releaseGuardSql = triggerSql("trg_commission_reserves_no_release_update");
+    const payoutReleaseGuardSql = triggerSql("trg_commission_reserves_no_unreviewed_release");
     const terminalGuardSql = triggerSql("trg_commission_reserves_terminal_status_immutable");
 
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run())
+      .toThrow(/cannot be released before reviewed payout controls exist/);
+
     db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
+    db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_release").run();
     db.query("DROP TRIGGER trg_commission_reserves_terminal_status_immutable").run();
     db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
     db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
     db.exec(reversalGuardSql);
     db.exec(releaseGuardSql);
+    db.exec(payoutReleaseGuardSql);
     db.exec(terminalGuardSql);
     // Isolate the terminal-state invariant: the release/reversal entry guards
     // must not be the reason these terminal-to-terminal/reopen attempts fail.
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
     db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
+    db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_release").run();
 
     for (const [id, oppositeTerminalStatus] of [
       ["reserve-reversed-terminal", "released"],
