@@ -959,7 +959,7 @@ test("commission allocation financial facts cannot be rewritten or deleted direc
     expect(() => db.query(
       "DELETE FROM commission_allocations WHERE id = ?",
     ).run("allocation-reserve-test"))
-      .toThrow(/commission allocation ledger entries cannot be deleted/);
+      .toThrow(/commission allocations cannot be deleted; use compensating entries/);
 
     expect(db.query(
       "SELECT gross_minor, commission_minor, project_share_minor, referral_share_minor, association_pool_minor FROM commission_allocations WHERE id = ?",
