@@ -462,7 +462,7 @@ test("Association rewards cannot be duplicated for the same order and merchant",
 
     expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE order_id='order-reserve-test' AND merchant_id='association-eligible-merchant'").get())
       .toEqual({ count: 1 });
-    expect(db.query("SELECT id,amount_minor,status FROM association_pool_rewards WHERE order_id='order-reserve-test' AND merchant_id='merchant-reserve-test'").get())
+    expect(db.query("SELECT id,amount_minor,status FROM association_pool_rewards WHERE order_id='order-reserve-test' AND merchant_id='association-eligible-merchant'").get())
       .toEqual({ id: "association-reward-once", amount_minor: 1, status: "pending" });
   } finally {
     db.close();
