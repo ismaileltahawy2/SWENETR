@@ -89,7 +89,7 @@ test("cancelling the same order twice restores stock exactly once and emits one 
     db.exec("COMMIT");
 
     expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 2 });
-    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
+    expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled", commission_status: "cancelled" });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 1 });
   } finally {
     db.close();
@@ -116,7 +116,7 @@ test("cancellation and fulfillment are mutually exclusive in either order", () =
         allocate();
         expect(fulfill().changes).toBe(1);
         expect(cancel().changes).toBe(0);
-        expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
+        expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled", commission_status: "eligible" });
         expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
       }
     } finally {
