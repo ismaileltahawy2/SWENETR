@@ -1446,3 +1446,33 @@ test("commission reserves and ledger payout states remain blocked without review
     db.close();
   }
 });
+
+
+test("commerce ledger rejects monetary integers beyond JavaScript's exact range", () => {
+  const db = createMigratedDatabase();
+  const unsafeMinor = Number.MAX_SAFE_INTEGER + 1;
+  try {
+    expect(() => db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)")
+      .run("product-unsafe-minor", "merchant-1", "Unsafe Amount", unsafeMinor, "EGP", 1))
+      .toThrow(/product price must be an exact safe integer in minor units/);
+    expect(() => db.query("UPDATE products SET price_minor=? WHERE id='product-1'").run(unsafeMinor))
+      .toThrow(/product price must be an exact safe integer in minor units/);
+    expect(() => db.query("UPDATE orders SET total_minor=? WHERE id='order-1'").run(unsafeMinor))
+      .toThrow(/order money fields must be exact safe integers in minor units/);
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-unsafe-minor", "order-1", "commission:unsafe-minor", "EGP", unsafeMinor, 0, 0, 0, 0))
+      .toThrow(/commission allocation amounts must be exact safe integers in minor units/);
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-unsafe-minor", "missing-allocation", "referral", unsafeMinor, "no_verified_referral"))
+      .toThrow(/commission reserve amount must be an exact safe integer in minor units/);
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("reward-unsafe-minor", "missing-allocation", "order-1", "merchant-1", "product-1", unsafeMinor, "EGP", "held", "{}"))
+      .toThrow(/Association reward amount must be an exact safe integer in minor units/);
+    expect(db.query("SELECT COUNT(*) AS count FROM products WHERE id='product-unsafe-minor'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-unsafe-minor'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
