@@ -56,12 +56,20 @@ function insertAcceptedOrder(db: Database, id: string, explicitBasis?: number, q
 }
 
 function insertAllocation(db: Database, orderId: string, grossMinor: number) {
-  const commissionMinor = Math.round(grossMinor / 100);
-  const projectShareMinor = Math.floor(commissionMinor * 0.5);
-  const referralShareMinor = Math.floor(commissionMinor * 0.4);
-  const associationPoolMinor = commissionMinor - projectShareMinor - referralShareMinor;
+  const allocation = calculateCommissionAllocation(grossMinor);
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", grossMinor, commissionMinor, projectShareMinor, referralShareMinor, associationPoolMinor, "pending");
+    .run(
+      "allocation-" + orderId,
+      orderId,
+      "key-" + orderId,
+      "EGP",
+      grossMinor,
+      allocation.commissionMinor,
+      allocation.projectShareMinor,
+      allocation.referralShareMinor,
+      allocation.associationPoolMinor,
+      "pending",
+    );
 }
 
 test("legacy order inserts preserve their previous payable-total commission basis", () => {
