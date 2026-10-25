@@ -9,7 +9,7 @@ test("public contact and suggestion submissions fail closed and rate-limit befor
   const handler = api.slice(start, end);
   const ipCheck = handler.indexOf("const ip = requestIp()");
   const failClosed = handler.indexOf("if (!ip) return { ok: false as const");
-  const rateLimit = handler.indexOf('incrementRateLimit(requireDb(), rateKey) > 5');
+  const rateLimit = handler.indexOf("incrementRateLimit(db, rateKey) > 5");
   const persistence = handler.indexOf('INSERT INTO public_messages');
 
   expect(start).toBeGreaterThanOrEqual(0);
@@ -17,6 +17,7 @@ test("public contact and suggestion submissions fail closed and rate-limit befor
   expect(failClosed).toBeGreaterThan(ipCheck);
   expect(rateLimit).toBeGreaterThan(failClosed);
   expect(persistence).toBeGreaterThan(rateLimit);
+  expect(handler).toContain("const db = requireDb()");
   expect(handler).toContain('digestKey("public-message:" + ip)');
   expect(api).toContain('getRequestHeader("cf-connecting-ip")');
   expect(api).not.toContain('getRequestHeader("x-forwarded-for")');
