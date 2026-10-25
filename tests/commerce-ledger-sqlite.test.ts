@@ -332,6 +332,25 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("terminal commission allocations cannot be reopened or receive new reserves", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-terminal-guard", "order-1", "commission:terminal-guard", "EGP", 1000, 10, 5, 4, 1);
+    db.query("UPDATE commission_allocations SET status='reversed' WHERE id='allocation-terminal-guard'").run();
+
+    expect(() => db.query("UPDATE commission_allocations SET status='pending' WHERE id='allocation-terminal-guard'").run()).toThrow();
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-terminal-guard'").get())
+      .toEqual({ status: "reversed" });
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-after-reversal", "allocation-terminal-guard", "referral", 4, "no_verified_referral")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-terminal-guard'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("zero-value commission reserves are rejected as non-facts", () => {
   const db = createMigratedDatabase();
   try {
