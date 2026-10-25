@@ -766,7 +766,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       .toThrow(/association reward financial facts are immutable/);
     for (const blockedStatus of ["eligible", "payable", "paid"]) {
       expect(() => db.query("UPDATE association_pool_rewards SET status=? WHERE id='reward-snapshot'").run(blockedStatus))
-        .toThrow(/Association rewards remain held until payout controls exist/);
+        .toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
     }
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-snapshot'").get())
       .toEqual({ status: "held" });
@@ -1266,20 +1266,27 @@ test("commission reserves cannot be reversed before reviewed reconciliation cont
     };
     const reversalGuardSql = triggerSql("trg_commission_reserves_no_unreviewed_reversal");
     const releaseGuardSql = triggerSql("trg_commission_reserves_no_release_update");
+    const payoutReleaseGuardSql = triggerSql("trg_commission_reserves_no_unreviewed_release");
     const terminalGuardSql = triggerSql("trg_commission_reserves_terminal_status_immutable");
 
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
+    expect(() => db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run())
+      .toThrow(/cannot be released before reviewed payout controls exist/);
+
     db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
+    db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_release").run();
     db.query("DROP TRIGGER trg_commission_reserves_terminal_status_immutable").run();
     db.query("UPDATE commission_reserves SET status='reversed' WHERE id='reserve-reversed-terminal'").run();
     db.query("UPDATE commission_reserves SET status='released' WHERE id='reserve-released-terminal'").run();
     db.exec(reversalGuardSql);
     db.exec(releaseGuardSql);
+    db.exec(payoutReleaseGuardSql);
     db.exec(terminalGuardSql);
     // Isolate the terminal-state invariant: the release/reversal entry guards
     // must not be the reason these terminal-to-terminal/reopen attempts fail.
     db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_reversal").run();
     db.query("DROP TRIGGER trg_commission_reserves_no_release_update").run();
+    db.query("DROP TRIGGER trg_commission_reserves_no_unreviewed_release").run();
 
     for (const [id, oppositeTerminalStatus] of [
       ["reserve-reversed-terminal", "released"],
