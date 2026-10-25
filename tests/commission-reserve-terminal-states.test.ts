@@ -593,3 +593,43 @@ test("commission reserve updates cannot reduce a held amount to zero or below", 
     db.close();
   }
 });
+
+
+test("commission reserve reasons cannot be assigned to the wrong allocation bucket", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertReserve = db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    );
+
+    expect(() => insertReserve.run(
+      "reserve-wrong-reason-bucket",
+      "allocation-reserve-test",
+      "association",
+      1,
+      "no_verified_referral",
+    )).toThrow(/commission reserve reason does not match its bucket/);
+
+    insertReserve.run(
+      "reserve-reason-update-guard",
+      "allocation-reserve-test",
+      "referral",
+      4,
+      "no_verified_referral",
+    );
+    expect(() => db.query("UPDATE commission_reserves SET reason='no_eligible_merchants' WHERE id='reserve-reason-update-guard'").run())
+      .toThrow(/commission reserve reason does not match its bucket/);
+
+    expect(db.query("SELECT bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='reserve-reason-update-guard'").get())
+      .toEqual({
+        bucket_key: "referral",
+        amount_minor: 4,
+        reason: "no_verified_referral",
+        status: "reserved",
+      });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-wrong-reason-bucket'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
