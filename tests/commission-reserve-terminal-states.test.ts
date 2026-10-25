@@ -975,3 +975,54 @@ test("commission allocation financial facts cannot be rewritten or deleted direc
     db.close();
   }
 });
+
+
+test("database split rule conserves every commission minor-unit remainder from one through ten", () => {
+  const db = createMigratedDatabase();
+  const expected = [
+    [1, 0, 0],
+    [1, 1, 0],
+    [2, 1, 0],
+    [2, 2, 0],
+    [3, 2, 0],
+    [3, 2, 1],
+    [3, 3, 1],
+    [4, 3, 1],
+    [4, 3, 2],
+    [5, 4, 1],
+  ] as const;
+  try {
+    const insertOrder = db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    const insertAllocation = db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+
+    expected.forEach(([project, referral, association], index) => {
+      const commission = index + 1;
+      const orderId = `order-split-remainder-${commission}`;
+      insertOrder.run(orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      insertAllocation.run(
+        `allocation-split-remainder-${commission}`,
+        orderId,
+        `commission:split-remainder:${commission}`,
+        "EGP",
+        1000,
+        commission,
+        project,
+        referral,
+        association,
+      );
+    });
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
+    ).get()).toEqual({ count: 10 });
+    expect(db.query(
+      "SELECT SUM(commission_minor) AS commission, SUM(project_share_minor) AS project, SUM(referral_share_minor) AS referral, SUM(association_pool_minor) AS association FROM commission_allocations WHERE id LIKE 'allocation-split-remainder-%'",
+    ).get()).toEqual({ commission: 55, project: 28, referral: 21, association: 6 });
+  } finally {
+    db.close();
+  }
+});
