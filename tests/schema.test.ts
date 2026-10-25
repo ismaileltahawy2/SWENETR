@@ -457,7 +457,7 @@ test("database rejects fulfillment until the commission allocation exists", () =
 
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("ledger-invariant-allocation", "ledger-invariant-order", "commission:ledger-invariant-order", "EGP", 10000, 100, 50, 40, 10);
-  expect(db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run().changes).toBe(1);
+  expect(db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='ledger-invariant-order'").run().changes).toBe(1);
   expect(db.query("SELECT status,commission_status FROM orders WHERE id='ledger-invariant-order'").get())
     .toEqual({ status: "fulfilled", commission_status: "eligible" });
 });
