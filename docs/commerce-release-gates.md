@@ -54,6 +54,8 @@ This is a proposed ordering, not an authorization to apply schema changes. Befor
 
 The pricing branch now adds a 1% uplift to the merchant-entered base price (for example, 500.00 becomes 505.00). The ledger branch's association migration defines a separate `commission_minor = round(gross_minor / 100)` rule, and its consistency trigger requires `gross_minor = orders.total_minor`. Once the order total includes the uplift, these rules calculate another 1% from the customer-facing total rather than allocating exactly the already-included uplift.
 
+Concrete regression example: a merchant base price of 50,000 piastres (500.00 EGP) produces a single included uplift of 500 piastres and a customer total of 50,500 piastres (505.00 EGP). Applying the ledger's current 1% rule to that customer total yields 505 piastres, not the intended 500 piastres. The five-piastre excess is a second charge on the already-included uplift. The acceptance test must assert `commission_minor = project_uplift_unit_minor * quantity` for this pricing model (with a documented rounding policy for unit vs order totals), and must also assert that the allocation's 50/40/10 shares sum exactly to that one uplift. Do not solve this by silently changing historical orders or only changing the displayed price.
+
 Do not connect the pricing snapshot to commission allocation until the canonical ledger explicitly distinguishes:
 - merchant base amount (the commission/uplift calculation basis),
 - customer-facing total (the order's payable/listed amount),
