@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  allocateCommissionAmount,
   allocateIncludedUplift,
   calculateCommissionAllocation,
   distributeAssociationPool,
@@ -72,9 +73,9 @@ describe("SWENETR 1% commission allocation", () => {
   });
 });
 
-describe("allocation of the already-included project uplift", () => {
-  test("splits the exact uplift snapshot without calculating 1% from the customer total", () => {
-    expect(allocateIncludedUplift(1_500)).toEqual({
+describe("allocation of the saved separate SWENETR commission", () => {
+  test("splits the exact commission snapshot without calculating 1% from the customer total", () => {
+    expect(allocateCommissionAmount(1_500)).toEqual({
       commissionMinor: 1_500,
       projectShareMinor: 750,
       referralShareMinor: 600,
@@ -83,49 +84,54 @@ describe("allocation of the already-included project uplift", () => {
     });
   });
 
-  test("uses the stored uplift snapshot for multi-unit orders instead of 1% of the displayed total", () => {
+  test("uses the stored commission snapshot for multi-unit orders instead of 1% of the displayed total", () => {
     // Merchant base: 50,000 piastres (500 EGP); quantity 3.
     // The 1% uplift is 500 piastres per unit, so 1,500 piastres total.
     const baseUnitMinor = 50_000;
     const quantity = 3;
-    const upliftPerUnitMinor = 500;
-    const displayedTotalMinor = (baseUnitMinor + upliftPerUnitMinor) * quantity;
-    const includedUpliftMinor = upliftPerUnitMinor * quantity;
+    const commissionPerUnitMinor = 500;
+    const customerTotalMinor = (baseUnitMinor + commissionPerUnitMinor) * quantity;
+    const commissionTotalMinor = commissionPerUnitMinor * quantity;
 
-    expect(displayedTotalMinor).toBe(151_500);
-    expect(allocateIncludedUplift(includedUpliftMinor).commissionMinor).toBe(1_500);
+    expect(customerTotalMinor).toBe(151_500);
+    expect(allocateCommissionAmount(commissionTotalMinor).commissionMinor).toBe(1_500);
     // This is the prohibited double-counting path: another 1% of the customer total.
-    expect(calculateCommissionAllocation(displayedTotalMinor).commissionMinor).toBe(1_515);
-    expect(allocateIncludedUplift(includedUpliftMinor).commissionMinor).not.toBe(
-      calculateCommissionAllocation(displayedTotalMinor).commissionMinor,
+    expect(calculateCommissionAllocation(customerTotalMinor).commissionMinor).toBe(1_515);
+    expect(allocateCommissionAmount(commissionTotalMinor).commissionMinor).not.toBe(
+      calculateCommissionAllocation(customerTotalMinor).commissionMinor,
     );
   });
 
-  test("conserves small and odd included uplift amounts", () => {
-    for (let upliftMinor = 0; upliftMinor <= 1_000; upliftMinor += 1) {
-      const allocation = allocateIncludedUplift(upliftMinor);
+  test("conserves small and odd separate commission amounts", () => {
+    for (let commissionMinor = 0; commissionMinor <= 1_000; commissionMinor += 1) {
+      const allocation = allocateCommissionAmount(commissionMinor);
       expect(
         allocation.projectShareMinor +
           allocation.referralShareMinor +
           allocation.associationPoolMinor,
-      ).toBe(upliftMinor);
+      ).toBe(commissionMinor);
     }
   });
 
-  test("rejects invalid included uplift values", () => {
-    expect(() => allocateIncludedUplift(-1)).toThrow(RangeError);
-    expect(() => allocateIncludedUplift(1.5)).toThrow(RangeError);
-    expect(() => allocateIncludedUplift(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  test("rejects invalid separate commission values", () => {
+    expect(() => allocateCommissionAmount(-1)).toThrow(RangeError);
+    expect(() => allocateCommissionAmount(1.5)).toThrow(RangeError);
+    expect(() => allocateCommissionAmount(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
 
   test("conserves a maximum safe-integer uplift without floating-point share drift", () => {
-    const allocation = allocateIncludedUplift(Number.MAX_SAFE_INTEGER);
+    const allocation = allocateCommissionAmount(Number.MAX_SAFE_INTEGER);
     expect(allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor).toBe(Number.MAX_SAFE_INTEGER);
     expect(Number.isSafeInteger(allocation.projectShareMinor)).toBe(true);
     expect(Number.isSafeInteger(allocation.referralShareMinor)).toBe(true);
     expect(Number.isSafeInteger(allocation.associationPoolMinor)).toBe(true);
   });
 });
+
+
+  test("keeps the prior helper name as a compatibility alias only", () => {
+    expect(allocateIncludedUplift(1_500)).toEqual(allocateCommissionAmount(1_500));
+  });
 
 describe("equal merchant association distribution", () => {
   test("splits one EGP equally among 20 distinct merchants (5 piastres each)", () => {
