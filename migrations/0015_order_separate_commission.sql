@@ -15,6 +15,11 @@ WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
+    WHEN NEW.swenetr_commission_rate_bps > 0
+      AND NEW.swenetr_commission_unit_minor != CAST((NEW.unit_price_minor * NEW.swenetr_commission_rate_bps + 5000) / 10000 AS INTEGER)
+    THEN RAISE(ABORT, 'SWENETR commission must match the saved rate and merchant unit price')
+    WHEN NEW.swenetr_commission_rate_bps = 0 AND NEW.swenetr_commission_unit_minor > 0
+    THEN RAISE(ABORT, 'a nonzero SWENETR commission requires a saved rate')
     WHEN NEW.external_platform_fee_total_minor > 0
       AND (NEW.external_platform_id IS NULL OR TRIM(NEW.external_platform_id) = ''
         OR NEW.external_platform_fee_policy_version IS NULL OR TRIM(NEW.external_platform_fee_policy_version) = '')
@@ -34,6 +39,11 @@ WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
+    WHEN NEW.swenetr_commission_rate_bps > 0
+      AND NEW.swenetr_commission_unit_minor != CAST((NEW.unit_price_minor * NEW.swenetr_commission_rate_bps + 5000) / 10000 AS INTEGER)
+    THEN RAISE(ABORT, 'SWENETR commission must match the saved rate and merchant unit price')
+    WHEN NEW.swenetr_commission_rate_bps = 0 AND NEW.swenetr_commission_unit_minor > 0
+    THEN RAISE(ABORT, 'a nonzero SWENETR commission requires a saved rate')
     WHEN NEW.external_platform_fee_total_minor > 0
       AND (NEW.external_platform_id IS NULL OR TRIM(NEW.external_platform_id) = ''
         OR NEW.external_platform_fee_policy_version IS NULL OR TRIM(NEW.external_platform_fee_policy_version) = '')
