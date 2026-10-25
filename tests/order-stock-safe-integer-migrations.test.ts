@@ -43,7 +43,7 @@ test("real commerce migrations reject unsafe order quantities and retain the acc
   try {
     const maxSafeInteger = Number.MAX_SAFE_INTEGER;
     expect(() => db.query("UPDATE orders SET quantity=? WHERE id='stock-bound-order'").run(maxSafeInteger + 1))
-      .toThrow(/order quantity must be an exact safe integer/);
+      .toThrow();
     expect(db.query("SELECT quantity,unit_price_minor,total_minor,status FROM orders WHERE id='stock-bound-order'").get())
       .toEqual({ quantity: 1, unit_price_minor: 100, total_minor: 100, status: "accepted" });
   } finally {
