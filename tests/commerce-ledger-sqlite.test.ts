@@ -194,6 +194,24 @@ test("order snapshot rejects totals that do not equal quantity times unit price"
   }
 });
 
+test("commission ledger uses the saved 1% merchant-price snapshot, not 1% of customer total", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE orders SET total_minor=1010,base_unit_price_minor=1000,swenetr_commission_unit_minor=10,swenetr_commission_rate_bps=100 WHERE id='order-1'").run();
+
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-basis", "order-1", "commission:wrong-basis", "EGP", 1010, 1000, 11, 6, 4, 1)).toThrow();
+
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-snapshot", "order-1", "commission:snapshot", "EGP", 1010, 1000, 10, 5, 4, 1);
+
+    expect(db.query("SELECT gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id='order-1'").get())
+      .toEqual({ gross_minor: 1010, commission_basis_minor: 1000, commission_minor: 10, project_share_minor: 5, referral_share_minor: 4, association_pool_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("an allocated order cannot rewrite product, seller, quantity, unit price, or referral attribution", () => {
   const db = createMigratedDatabase();
   try {
