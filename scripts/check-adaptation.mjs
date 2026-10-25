@@ -140,6 +140,12 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
     reserveGuardMigration.includes("r.status <> 'reversed'")) {
   failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
 }
+const terminalAllocationWritesMigration = read("migrations/0019_terminal_allocation_write_guards.sql");
+if (!terminalAllocationWritesMigration.includes("trg_commission_reserve_requires_open_allocation") ||
+    !terminalAllocationWritesMigration.includes("trg_association_reward_requires_open_allocation") ||
+    !terminalAllocationWritesMigration.includes("a.status NOT IN ('cancelled','reversed','paid')")) {
+  failures.push("Terminal commission allocations must reject new reserve and Association reward writes");
+}
 const associationRewardMigration = read("migrations/0018_association_reward_allocation_guards.sql");
 if (!associationRewardMigration.includes("trg_association_reward_matches_eligible_allocation") ||
     !associationRewardMigration.includes("trg_association_reward_within_pool_share") ||
