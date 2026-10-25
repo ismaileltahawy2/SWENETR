@@ -20,13 +20,13 @@ async function digestKey(value: string) {
 }
 function isValidClientIp(value: string): boolean {
   const ip = value.trim();
-  if (!ip || ip !== value || ip.includes(",") || /\\s/.test(ip)) return false;
+  if (!ip || ip !== value || ip.includes(",") || /\s/.test(ip)) return false;
 
   // Parse IPv4 strictly instead of accepting malformed or ambiguous forwarded values.
   if (ip.includes(".")) {
     const parts = ip.split(".");
     return parts.length === 4 && parts.every((part) =>
-      /^(0|[1-9]\\d{0,2})$/.test(part) && Number(part) <= 255
+      /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255
     );
   }
 
