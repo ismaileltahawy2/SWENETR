@@ -72,8 +72,8 @@ describe("SWENETR 1% commission allocation", () => {
   });
 });
 
-describe("allocation of the already-included project uplift", () => {
-  test("splits the exact uplift snapshot without calculating 1% from the customer total", () => {
+describe("legacy uplift-splitting compatibility helper (not used by current pricing)", () => {
+  test("splits an explicitly supplied legacy uplift snapshot exactly", () => {
     expect(allocateIncludedUplift(1_500)).toEqual({
       commissionMinor: 1_500,
       projectShareMinor: 750,
@@ -83,7 +83,7 @@ describe("allocation of the already-included project uplift", () => {
     });
   });
 
-  test("uses the stored uplift snapshot for multi-unit orders instead of 1% of the displayed total", () => {
+  test("keeps legacy uplift splitting separate from the current merchant-set sale calculation", () => {
     // Merchant base: 50,000 piastres (500 EGP); quantity 3.
     // The 1% uplift is 500 piastres per unit, so 1,500 piastres total.
     const baseUnitMinor = 50_000;
@@ -94,14 +94,14 @@ describe("allocation of the already-included project uplift", () => {
 
     expect(displayedTotalMinor).toBe(151_500);
     expect(allocateIncludedUplift(includedUpliftMinor).commissionMinor).toBe(1_500);
-    // This is the prohibited double-counting path: another 1% of the customer total.
+    // Current commission calculation uses the merchant-set gross sale amount; it does not consume this helper snapshot.
     expect(calculateCommissionAllocation(displayedTotalMinor).commissionMinor).toBe(1_515);
     expect(allocateIncludedUplift(includedUpliftMinor).commissionMinor).not.toBe(
       calculateCommissionAllocation(displayedTotalMinor).commissionMinor,
     );
   });
 
-  test("conserves small and odd included uplift amounts", () => {
+  test("conserves small and odd historical uplift snapshots", () => {
     for (let upliftMinor = 0; upliftMinor <= 1_000; upliftMinor += 1) {
       const allocation = allocateIncludedUplift(upliftMinor);
       expect(
@@ -112,13 +112,13 @@ describe("allocation of the already-included project uplift", () => {
     }
   });
 
-  test("rejects invalid included uplift values", () => {
+  test("rejects invalid historical uplift snapshots", () => {
     expect(() => allocateIncludedUplift(-1)).toThrow(RangeError);
     expect(() => allocateIncludedUplift(1.5)).toThrow(RangeError);
     expect(() => allocateIncludedUplift(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
 
-  test("conserves a maximum safe-integer uplift without floating-point share drift", () => {
+  test("conserves a maximum safe-integer historical snapshot without floating-point share drift", () => {
     const allocation = allocateIncludedUplift(Number.MAX_SAFE_INTEGER);
     expect(allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor).toBe(Number.MAX_SAFE_INTEGER);
     expect(Number.isSafeInteger(allocation.projectShareMinor)).toBe(true);
