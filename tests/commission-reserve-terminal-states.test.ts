@@ -815,10 +815,10 @@ test("commission and Association ledger rows cannot become payable or paid witho
 
       expect(() => rewardDb.query(
         "UPDATE association_pool_rewards SET status='payable' WHERE id='association-payout-guard'",
-      ).run()).toThrow(/Association rewards remain held until payout controls exist/);
+      ).run()).toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
       expect(() => rewardDb.query(
         "UPDATE association_pool_rewards SET status='paid' WHERE id='association-payout-guard'",
-      ).run()).toThrow(/commission allocations cannot become payable or paid before reviewed payout controls exist/);
+      ).run()).toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
       expect(rewardDb.query(
         "SELECT status FROM association_pool_rewards WHERE id='association-payout-guard'",
       ).get()).toEqual({ status: "held" });
@@ -908,7 +908,7 @@ test("legacy payable ledger rows cannot be moved directly to paid", () => {
 
       expect(() => rewardDb.query(
         "UPDATE association_pool_rewards SET status='paid' WHERE id='legacy-payable-association-reward'",
-      ).run()).toThrow(/commission allocation payout status is immutable until reviewed payout controls exist/);
+      ).run()).toThrow(/Association reward payout status is immutable until reviewed payout controls exist/);
       expect(() => rewardDb.query(
         "UPDATE association_pool_rewards SET status='held' WHERE id='legacy-payable-association-reward'",
       ).run()).toThrow(/payout status is immutable until reviewed payout controls exist/);
