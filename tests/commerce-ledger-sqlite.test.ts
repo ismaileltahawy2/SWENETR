@@ -629,3 +629,31 @@ test("seed cleanup deletes only named unreferenced design products", () => {
     db.close();
   }
 });
+
+test("database enforces commission status on fulfillment and cancellation", () => {
+  const fulfillmentDb = createMigratedDatabase();
+  try {
+    fulfillmentDb.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-status-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    expect(() => fulfillmentDb.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run()).toThrow();
+    expect(fulfillmentDb.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted", commission_status: "pending" });
+    fulfillmentDb.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='order-1'").run();
+    expect(fulfillmentDb.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "fulfilled", commission_status: "eligible" });
+  } finally {
+    fulfillmentDb.close();
+  }
+
+  const cancellationDb = createMigratedDatabase();
+  try {
+    expect(() => cancellationDb.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).toThrow();
+    expect(cancellationDb.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted", commission_status: "pending" });
+    cancellationDb.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id='order-1'").run();
+    expect(cancellationDb.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "cancelled", commission_status: "cancelled" });
+  } finally {
+    cancellationDb.close();
+  }
+});
