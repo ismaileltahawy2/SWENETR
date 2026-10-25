@@ -130,3 +130,26 @@ test("missing creation event forces the production-style stock/order batch to ro
   }
 });
 
+test("competing order attempts cannot oversell the final stock unit", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-last-unit", "merchant-a", 1, "active");
+
+    placeOrderLikeSql(db, "p-last-unit", "order-wins", 1);
+    placeOrderLikeSql(db, "p-last-unit", "order-loses", 1);
+
+    expect(db.query("SELECT stock FROM products WHERE id='p-last-unit'").get()).toEqual({ stock: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE product_id='p-last-unit'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT id FROM orders WHERE product_id='p-last-unit'").get())
+      .toEqual({ id: "order-wins" });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-wins' AND event_type='created'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-loses'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
