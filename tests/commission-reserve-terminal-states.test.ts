@@ -282,3 +282,35 @@ test("exchange-rate schema rejects invalid rates and non-identity same-currency 
     db.close();
   }
 });
+
+
+test("settlement currency conversions fail closed until reviewed settlement controls exist", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO exchange_rate_snapshots (id,source_currency,target_currency,rate_scaled,rate_source,source_reference,effective_at,captured_at) VALUES (?,?,?,?,?,?,?,?)")
+      .run("fx-settlement-guard", "USD", "EGP", 5000000000, "official-reference", "settlement-test", "2026-10-25T00:00:00Z", "2026-10-25T00:01:00Z");
+
+    expect(() => db.query(
+      "INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "fx-settlement-blocked",
+      "fx-settlement-guard",
+      "settlement",
+      "commission",
+      "settlement-test-1",
+      100,
+      "USD",
+      5000,
+      "EGP",
+      2,
+      2,
+      "half_up",
+      "fx-minor-units-v1",
+    )).toThrow(/settlement currency conversions are blocked until reviewed settlement controls exist/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE id='fx-settlement-blocked'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
