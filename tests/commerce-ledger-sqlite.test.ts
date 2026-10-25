@@ -320,6 +320,25 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("rounding reserve cannot consume unallocated referral or Association shares", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-rounding-disabled", "order-1", "commission:rounding-disabled", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-rounding-steal", "allocation-rounding-disabled", "rounding", 1, "fractional_minor_unit_remainder")).toThrow();
+
+    // The proper buckets remain independently available and exactly bounded.
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-after-rounding", "allocation-rounding-disabled", "referral", 4, "no_verified_referral");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-association-after-rounding", "allocation-rounding-disabled", "association", 1, "no_eligible_merchants");
+    expect(db.query("SELECT bucket_key,amount_minor FROM commission_reserves WHERE allocation_id='allocation-rounding-disabled' ORDER BY bucket_key").all())
+      .toEqual([{ bucket_key: "association", amount_minor: 1 }, { bucket_key: "referral", amount_minor: 4 }]);
+  } finally { db.close(); }
+});
+
 test("commission reserve writes cannot exceed a bucket or the total distributable shares", () => {
   const db = createMigratedDatabase();
   try {
