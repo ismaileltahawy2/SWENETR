@@ -393,6 +393,16 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'rounding',?,'fractional_minor_unit_remainder')")
     .run("over-total-reserve", "immutable-allocation", 51)).toThrow();
 
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?)")
+    .run("reserve-first-order", "immutable-product", "immutable-merchant", "Buyer Two", "01000000001", "Test", 1, 10000, 10000, "EGP", "immutable-identity");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("reserve-first-allocation", "reserve-first-order", "reserve-first:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='reserve-first-order'").run();
+  db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'held_for_review')")
+    .run("association-reserve-first", "reserve-first-allocation", 10);
+  expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
+    .run("reward-after-reserve", "reserve-first-allocation", "reserve-first-order", "reward-merchant", "reward-product", 1, "EGP", "{\"identity\":\"immutable-identity\"}")).toThrow();
+
   expect(() => db.query("UPDATE commission_allocations SET project_share_minor=51 WHERE id='immutable-allocation'").run()).toThrow();
   expect(() => db.query("DELETE FROM commission_allocations WHERE id='immutable-allocation'").run()).toThrow();
   expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=11 WHERE id='immutable-reward'").run()).toThrow();
