@@ -4,18 +4,22 @@ CREATE TRIGGER IF NOT EXISTS trg_order_total_matches_quantity_and_unit_price_on_
 BEFORE INSERT ON orders
 WHEN NEW.quantity < 1
   OR NEW.unit_price_minor < 1
-  OR NEW.total_minor <> NEW.unit_price_minor * NEW.quantity
+  OR NEW.total_minor <> (NEW.unit_price_minor * NEW.quantity)
+    + (COALESCE(NEW.swenetr_commission_unit_minor, 0) * NEW.quantity)
+    + COALESCE(NEW.external_platform_fee_total_minor, 0)
 BEGIN
-  SELECT RAISE(ABORT, 'order total must equal quantity multiplied by unit price');
+  SELECT RAISE(ABORT, 'order total must equal product subtotal plus saved commission and applicable platform fee');
 END;
 
 CREATE TRIGGER IF NOT EXISTS trg_order_total_matches_quantity_and_unit_price_on_update
 BEFORE UPDATE OF quantity, unit_price_minor, total_minor ON orders
 WHEN NEW.quantity < 1
   OR NEW.unit_price_minor < 1
-  OR NEW.total_minor <> NEW.unit_price_minor * NEW.quantity
+  OR NEW.total_minor <> (NEW.unit_price_minor * NEW.quantity)
+    + (COALESCE(NEW.swenetr_commission_unit_minor, 0) * NEW.quantity)
+    + COALESCE(NEW.external_platform_fee_total_minor, 0)
 BEGIN
-  SELECT RAISE(ABORT, 'order total must equal quantity multiplied by unit price');
+  SELECT RAISE(ABORT, 'order total must equal product subtotal plus saved commission and applicable platform fee');
 END;
 
 -- Once commission has been allocated, prevent rewriting the sale's product,
