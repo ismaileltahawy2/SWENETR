@@ -780,6 +780,25 @@ test("commission and Association ledger rows cannot become payable or paid witho
 
     const rewardDb = createEligibleAssociationRewardDatabase();
     try {
+      rewardDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("order-direct-payout-reward", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+      expect(() => rewardDb.query(
+        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "association-reward-direct-payable",
+        "allocation-reserve-test",
+        "order-direct-payout-reward",
+        "association-eligible-merchant",
+        "association-eligible-product",
+        1,
+        "EGP",
+        "verified-test-fixture",
+        "payable",
+      )).toThrow(/must be created held and paid only through reviewed payout controls/);
+      expect(rewardDb.query(
+        "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-direct-payable'",
+      ).get()).toEqual({ count: 0 });
+
       rewardDb.query(
         "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
       ).run(
