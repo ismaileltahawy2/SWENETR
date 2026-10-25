@@ -5,33 +5,34 @@ const route = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), 
 const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
 test("public listings calculate display prices from stored merchant base prices", () => {
   expect(api).toContain("calculateProjectPrice(product.price_minor)");
-  expect(api).toContain("display_price_minor: pricing.displayedPriceMinor");
+  expect(api).toContain("display_price_minor: product.price_minor");
   expect(route).toContain("product.display_price_minor ?? product.price_minor");
 });
 test("order snapshots store final price, base price, uplift amount and rate", () => {
-  expect(api).toContain("pricing.displayedPriceMinor,total,product.currency");
+  expect(api).toContain("product.price_minor,total,product.currency");
   expect(api).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps");
-  expect(api).toContain("product.price_minor,pricing.projectUpliftMinor,pricing.rateBps");
+  expect(api).toContain("product.price_minor,pricing.commissionMinor,pricing.rateBps");
 });
 test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
   expect(api).toContain("COALESCE(orders.base_unit_price_minor, orders.unit_price_minor) * orders.quantity");
 });
-test("checkout discloses the included uplift and no separate SWENETR admin fee", () => {
-  expect(route).toContain("لا تُضاف رسوم إدارية من SWENETR عند الدفع.");
-  expect(route).toContain("SWENETR adds no separate administrative fee at checkout.");
+test("checkout shows merchant price and SWENETR commission separately and respects external platform policy", () => {
+  expect(route).toContain("سعر المنتج الذي حدده التاجر:");
+  expect(route).toContain("عمولة SWENETR (١٪) — بند منفصل:");
+  expect(route).toContain("وفق سياستها وشروطها");
 });
 test("merchant product form explains base price and previews the final price", () => {
   expect(dashboard).toContain("السعر الأساسي الذي تحدده أنت (جنيه)");
-  expect(dashboard).toContain("حصة SWENETR (١٪)");
-  expect(dashboard).toContain("السعر المعروض للعميل");
-  expect(dashboard).toContain("money(p.price_minor + upliftMinor(p.price_minor), p.currency)");
+  expect(dashboard).toContain("عمولة SWENETR (١٪) — بند منفصل");
+  expect(dashboard).toContain("إجمالي المنتج والعمولة");
+  expect(dashboard).toContain("money(p.price_minor, p.currency)");
 });
 
 test("merchant order rows show the base amount, SWENETR share and customer total separately", () => {
   const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
   expect(dashboard).toContain("الإجمالي المعروض للعميل");
   expect(dashboard).toContain("السعر الأساسي للكمية");
-  expect(dashboard).toContain("حصة SWENETR");
+  expect(dashboard).toContain("عمولة SWENETR منفصلة");
   expect(dashboard).toContain("(o.project_uplift_unit_minor ?? 0) * o.quantity");
 });
 
@@ -58,7 +59,7 @@ test("referral commission follows the order lifecycle without changing non-refer
 });
 
 test("order placement rejects totals outside JavaScript safe integer range", () => {
-  expect(api).toContain("const total = pricing.displayedPriceMinor * data.quantity");
+  expect(api).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
   expect(api).toContain("if (!Number.isSafeInteger(total) || total < 0)");
   expect(api).toContain("إجمالي الطلب أكبر من الحد الآمن للحساب");
   expect(api).toContain("if (!created) return { ok: false as const");
