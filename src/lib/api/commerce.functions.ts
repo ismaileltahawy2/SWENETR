@@ -95,7 +95,7 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
   const products = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
   return { products: (products.results ?? []).map((product) => {
     const pricing = calculateProjectPrice(product.price_minor);
-    return { ...product, display_price_minor: product.price_minor, project_uplift_minor: pricing.commissionMinor, project_uplift_rate_bps: pricing.rateBps };
+    return { ...product, display_price_minor: product.price_minor, swenetr_commission_unit_minor: pricing.commissionMinor, swenetr_commission_rate_bps: pricing.rateBps };
   }) };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
