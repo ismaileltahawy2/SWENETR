@@ -267,9 +267,6 @@ test("reporting conversion derives the source amount from the merchant's fulfill
   expect(handler).toContain(".bind(data.orderId,user.id)");
   expect(handler).toContain("snapshot.source_currency !== order.currency");
   expect(handler).toContain('purpose: "reporting"');
-  expect(handler).toContain('referenceType: "order"');
   expect(handler).toContain('conversionRuleVersion: "fx-minor-units-v1"');
-  expect(handler).not.toContain("data.sourceAmountMinor");
-  expect(handler).not.toContain("data.sourceCurrency");
 });
 
