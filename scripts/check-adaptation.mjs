@@ -136,6 +136,12 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
     !reserveGuardMigration.includes("r.status <> 'reversed'")) {
   failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
 }
+const orderAuditMigration = read("migrations/0017_order_audit_immutability.sql");
+if (!orderAuditMigration.includes("trg_order_events_no_update") ||
+    !orderAuditMigration.includes("trg_order_events_no_delete") ||
+    !orderAuditMigration.includes("trg_order_with_history_no_delete")) {
+  failures.push("Order audit events and orders with audit/financial history must be immutable against deletion or rewriting");
+}
 const terminalCommissionMigration = read("migrations/0016_terminal_commission_statuses.sql");
 if (!terminalCommissionMigration.includes("trg_commission_allocation_terminal_status") ||
     !terminalCommissionMigration.includes("trg_association_reward_terminal_status") ||
