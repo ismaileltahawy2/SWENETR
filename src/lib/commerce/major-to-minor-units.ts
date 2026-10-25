@@ -15,7 +15,7 @@ export function majorToMinorUnits(amount: number, minorDigits: number): number {
   const [coefficient, exponentPart] = String(amount).toLowerCase().split("e");
   const exponent = exponentPart === undefined ? 0 : Number(exponentPart);
   const [whole, fraction = ""] = coefficient.split(".");
-  const digits = BigInt((whole + fraction).replace(/^0+(?=\\d)/, ""));
+  const digits = BigInt((whole + fraction).replace(/^0+(?=\d)/, ""));
   let numerator = digits * 10n ** BigInt(minorDigits);
   const decimalPlaces = fraction.length - exponent;
   let denominator = 1n;
