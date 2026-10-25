@@ -123,6 +123,22 @@ if (!orderHandler.includes("try {") ||
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, then reconcile retries by unique idempotency key without duplicating stock reservations");
 }
 
+const idempotencyMigration = read("migrations/0060_order_request_idempotency.sql");
+if (!orderHandler.includes("idempotencyKey: z.string().uuid()") ||
+    !idempotencyMigration.includes("ALTER TABLE orders ADD COLUMN idempotency_key TEXT") ||
+    !idempotencyMigration.includes("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key") ||
+    !orderHandler.includes("prior.customer_name === data.customerName") ||
+    !orderHandler.includes("prior.customer_phone === data.phone") ||
+    !orderHandler.includes("prior.delivery_address === data.address") ||
+    !orderHandler.includes("prior.quantity === data.quantity")) {
+  failures.push("Order retry keys must be unique, persisted, and accepted only when the retry matches the original customer and order payload");
+}
+if (!home.includes("const orderIdempotencyKey = useRef<string | null>(null)") ||
+    !home.includes("const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID()") ||
+    !home.includes("idempotencyKey,")) {
+  failures.push("The storefront must reuse the same idempotency key for retries of one order submission");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
