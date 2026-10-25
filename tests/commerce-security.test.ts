@@ -3,6 +3,27 @@ import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
+test("public contact and suggestion submissions fail closed and rate-limit before persistence", () => {
+  const start = api.indexOf("export const submitPublicMessage");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const ipCheck = handler.indexOf("const ip = requestIp()");
+  const failClosed = handler.indexOf("if (!ip) return { ok: false as const");
+  const rateLimit = handler.indexOf('incrementRateLimit(requireDb(), rateKey) > 5');
+  const persistence = handler.indexOf('INSERT INTO public_messages');
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(ipCheck).toBeGreaterThanOrEqual(0);
+  expect(failClosed).toBeGreaterThan(ipCheck);
+  expect(rateLimit).toBeGreaterThan(failClosed);
+  expect(persistence).toBeGreaterThan(rateLimit);
+  expect(handler).toContain('digestKey("public-message:" + ip)');
+  expect(api).toContain('getRequestHeader("cf-connecting-ip")');
+  expect(api).not.toContain('getRequestHeader("x-forwarded-for")');
+  expect(api).toContain("function isValidClientIp(value: string): boolean");
+  expect(api).toContain("return ip && isValidClientIp(ip) ? ip : null;");
+});
+
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'");
   expect(api).toContain("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)");
