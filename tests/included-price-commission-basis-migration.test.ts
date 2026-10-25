@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { calculateIncludedOrderPrice } from "../src/lib/commerce/included-price";
+import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 function makeDb() {
@@ -170,6 +171,30 @@ test("included-price order SQL records payable totals and allocates commission f
     });
     expect(db.query("SELECT status,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ status: "fulfilled", unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 150_000 });
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
+      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+  } finally {
+    db.close();
+  }
+});
+
+
+
+test("current merchant-listed order SQL preserves the listed total and allocates commission separately", () => {
+  const db = makeDb();
+  try {
+    const orderId = "merchant-listed-order";
+    const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
+    const allocation = calculateCommissionAllocation(orderPrice.commissionBasisMinor);
+
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+      .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
+
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", allocation.grossMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "pending");
+
+    expect(db.query("SELECT unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
+      .toEqual({ unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
       .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
   } finally {
