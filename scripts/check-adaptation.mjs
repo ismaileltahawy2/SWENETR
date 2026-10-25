@@ -127,6 +127,13 @@ if (!orderHandler.includes("'pending'") ||
     orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
   failures.push("Every newly placed order must begin with pending commission status regardless of referral attribution");
 }
+const reserveGuardMigration = read("migrations/0015_commission_reserve_amount_guards.sql");
+if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket_share") ||
+    !reserveGuardMigration.includes("trg_commission_reserve_total_within_commission") ||
+    !reserveGuardMigration.includes("SUM(r.amount_minor)") ||
+    !reserveGuardMigration.includes("r.status <> 'reversed'")) {
+  failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
+}
 const commissionLifecycleMigration = read("migrations/0014_order_commission_status_consistency.sql");
 if (!commissionLifecycleMigration.includes("trg_fulfilled_order_requires_eligible_commission_status") ||
     !commissionLifecycleMigration.includes("NEW.commission_status <> 'eligible'") ||
