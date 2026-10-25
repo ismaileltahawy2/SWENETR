@@ -73,8 +73,8 @@ test("referral commission follows the order lifecycle without changing non-refer
 
 test("order placement rejects totals outside JavaScript safe integer range", () => {
   expect(api).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
-  expect(api).toContain("if (!Number.isSafeInteger(total) || total < 0)");
-  expect(api).toContain("إجمالي الطلب أكبر من الحد الآمن للحساب");
+  expect(api).toContain("if (!Number.isSafeInteger(total) || total < 1)");
+  expect(api).toContain("قيمة الطلب خارج النطاق المالي الآمن");
   expect(api).toContain("if (!created) return { ok: false as const");
 });
 
@@ -82,8 +82,8 @@ test("order total safety check runs before the database batch", () => {
   const start = api.indexOf("export const placeOrder");
   const end = api.indexOf("export const getMerchantDashboard", start);
   const handler = api.slice(start, end);
-  expect(handler.indexOf("if (!Number.isSafeInteger(total) || total < 0)")).toBeGreaterThan(-1);
-  expect(handler.indexOf("if (!Number.isSafeInteger(total) || total < 0)")).toBeLessThan(handler.indexOf("await db.batch(["));
+  expect(handler.indexOf("if (!Number.isSafeInteger(total) || total < 1)")).toBeGreaterThan(-1);
+  expect(handler.indexOf("if (!Number.isSafeInteger(total) || total < 1)")).toBeLessThan(handler.indexOf("await db.batch(["));
 });
 
 test("commission cannot become eligible before the merchant fulfills the order", () => {
@@ -103,7 +103,7 @@ test("referral codes are rejected until they can be validated", () => {
 
 test("checkout does not invite referral codes while server validation is disabled", () => {
   expect(route).not.toContain('name="referralCode"');
-  expect(route).toContain("نظام الإحالات قيد التجهيز والتحقق");
+  expect(route).toContain("نظام الإحالات قيد التحقق من الملكية والصلاحيات");
   expect(route).toContain("Referral codes are temporarily unavailable");
 });
 
