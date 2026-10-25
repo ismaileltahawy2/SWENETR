@@ -490,3 +490,20 @@ test("database rejects direct insertion of fulfilled orders without a commission
     .toEqual({ status: "accepted" });
 });
 
+
+test("order audit events and referenced order history are immutable", () => {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("audit-merchant", "Audit Merchant", "audit-merchant@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,'Audit Product','General',1000,'EGP',1,'active')")
+    .run("audit-product", "audit-merchant");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'pending')")
+    .run("audit-order", "audit-product", "audit-merchant", "Buyer", "01000000000", "Test address", 1, 1000, 1000, "EGP");
+  db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+    .run("audit-event", "audit-order", "created", "Order created", "audit-merchant");
+
+  expect(() => db.query("UPDATE order_events SET note='rewritten' WHERE id='audit-event'").run()).toThrow();
+  expect(() => db.query("DELETE FROM order_events WHERE id='audit-event'").run()).toThrow();
+  expect(() => db.query("DELETE FROM orders WHERE id='audit-order'").run()).toThrow();
+  expect(db.query("SELECT note FROM order_events WHERE id='audit-event'").get()).toEqual({ note: "Order created" });
+  expect(db.query("SELECT id FROM orders WHERE id='audit-order'").get()).toEqual({ id: "audit-order" });
+});
