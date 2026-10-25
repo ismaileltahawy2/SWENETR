@@ -22,22 +22,22 @@ function isValidClientIp(value: string): boolean {
   const ip = value.trim();
   if (!ip || ip !== value || ip.includes(",") || /\s/.test(ip)) return false;
 
-  // Parse IPv4 strictly instead of accepting malformed or ambiguous forwarded values.
-  if (ip.includes(".")) {
-    const parts = ip.split(".");
-    return parts.length === 4 && parts.every((part) =>
-      /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255
-    );
+  // IPv6 first, including valid IPv4-mapped IPv6 literals.
+  if (ip.includes(":")) {
+    try {
+      const hostname = new URL(`http://[${ip}]/`).hostname;
+      return hostname.startsWith("[") && hostname.endsWith("]");
+    } catch {
+      return false;
+    }
   }
 
-  // The platform URL parser validates bracketed IPv6 literals without importing
-  // Node-only networking APIs into the Cloudflare Worker runtime.
-  if (!ip.includes(":")) return false;
-  try {
-    return new URL(`http://[${ip}]/`).hostname.toLowerCase() === `[${ip}]`.toLowerCase();
-  } catch {
-    return false;
-  }
+  // Parse IPv4 strictly instead of accepting malformed or ambiguous forwarded values.
+  if (!ip.includes(".")) return false;
+  const parts = ip.split(".");
+  return parts.length === 4 && parts.every((part) =>
+    /^(0|[1-9]\d{0,2})$/.test(part) && Number(part) <= 255
+  );
 }
 
 function requestIp(): string | null {
