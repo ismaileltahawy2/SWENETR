@@ -32,5 +32,5 @@ Do not merge PR #30 directly to `main`; retain PR #25's stale-snapshot guards an
 ## Current limitations
 
 - Project tests/build and live D1/Worker integration have not been run from this environment; the newly expanded SQLite tests are committed but unexecuted.
-- No workflow runs were returned for the latest tested commits.
+- CircleCI reports a failed pipeline for the current pricing branch (pipeline #680); the detailed failure log has not been retrieved, so the cause remains unconfirmed. Do not infer that the pricing tests or build passed.
 - This checklist does not authorize merge, deployment, schema changes to production, billing changes, or modifications to secrets/DNS.
