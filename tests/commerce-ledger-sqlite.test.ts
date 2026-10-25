@@ -926,3 +926,32 @@ test("an acceptance audit-event write failure rolls back the order transition", 
     db.close();
   }
 });
+
+
+test("a cancellation audit-event write failure rolls back both cancellation and stock restoration", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=stock-1 WHERE id='product-1' AND stock>=1").run();
+    db.exec("CREATE TRIGGER test_ignore_cancellation_event BEFORE INSERT ON order_events WHEN NEW.event_type='cancelled' BEGIN SELECT RAISE(IGNORE); END");
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
+        .run("cancel-event-ignored", "order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='cancelled')")
+        .run("cancel-guard-event-failure", "order-1", "merchant-1", "order-1", "merchant-1", "order-1");
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted", commission_status: "pending" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
