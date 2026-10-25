@@ -128,7 +128,7 @@ test("manual design-test cleanup is narrowly scoped and preserves ledger-linked 
   expect(migration).toContain("'seed-product-office'");
   expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM commission_allocations");
   expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM association_pool_rewards");
-  expect(migration).toContain("DELETE FROM orders");
+  expect(migration).not.toContain("DELETE FROM orders");
   expect(migration).toContain("DELETE FROM products");
   expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM orders WHERE orders.product_id = products.id");
   expect(migration).toContain("NOT EXISTS (\n  SELECT 1 FROM association_pool_rewards WHERE association_pool_rewards.matched_product_id = products.id");
