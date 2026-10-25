@@ -633,3 +633,51 @@ test("commission reserve reasons cannot be assigned to the wrong allocation buck
     db.close();
   }
 });
+
+
+test("Association reserve updates cannot exceed the remaining combined pool", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-before-reserve-update",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "association-reserve-before-update",
+      "allocation-reserve-test",
+      "association",
+      1,
+      "no_eligible_merchants",
+    );
+
+    const updateGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reserve_pool_cap_update'",
+    ).get() as { sql: string } | null;
+    expect(updateGuard?.sql).toContain("BEFORE UPDATE OF allocation_id, bucket_key, amount_minor");
+
+    // The pool is 2: one unit is rewarded and one is reserved. Raising the
+    // reserve to 2 must fail even though the bucket-only cap would allow it.
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-before-update'",
+    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query(
+      "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-before-update'",
+    ).get()).toEqual({ amount_minor: 1, status: "reserved" });
+    expect(db.query(
+      "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
+    ).get()).toEqual({ amount: 2 });
+  } finally {
+    db.close();
+  }
+});
