@@ -15,6 +15,8 @@ WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
+    WHEN NEW.swenetr_commission_rate_bps > 0 AND NEW.swenetr_commission_rate_bps != 100
+    THEN RAISE(ABORT, 'current SWENETR commission rate must be 100 basis points')
     WHEN NEW.swenetr_commission_rate_bps > 0
       AND NEW.swenetr_commission_unit_minor != CAST((NEW.unit_price_minor * NEW.swenetr_commission_rate_bps + 5000) / 10000 AS INTEGER)
     THEN RAISE(ABORT, 'SWENETR commission must match the saved rate and merchant unit price')
@@ -40,6 +42,8 @@ WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
+    WHEN NEW.swenetr_commission_rate_bps > 0 AND NEW.swenetr_commission_rate_bps != 100
+    THEN RAISE(ABORT, 'current SWENETR commission rate must be 100 basis points')
     WHEN NEW.swenetr_commission_rate_bps > 0
       AND NEW.swenetr_commission_unit_minor != CAST((NEW.unit_price_minor * NEW.swenetr_commission_rate_bps + 5000) / 10000 AS INTEGER)
     THEN RAISE(ABORT, 'SWENETR commission must match the saved rate and merchant unit price')
