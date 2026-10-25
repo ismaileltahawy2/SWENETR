@@ -82,6 +82,20 @@ if (!orderHandler.includes("!product.owner_id")) {
   failures.push("Orders must not be created for unowned demo products");
 }
 
+// Current owner-approved pricing rule: listed price remains the payable price;
+// commission is computed separately from the same immutable sale basis.
+if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
+    orderHandler.includes("calculateIncludedOrderPrice")) {
+  failures.push("Order placement must preserve the merchant-listed price and calculate commission separately");
+}
+const dashboard = read("src/routes/dashboard.tsx");
+if (home.includes("calculateIncludedPrice") ||
+    dashboard.includes("calculateIncludedPrice") ||
+    !home.includes("return priceMinor;") ||
+    !dashboard.includes("return priceMinor;")) {
+  failures.push("Storefront and merchant dashboard must display the merchant-listed price without an automatic SWENETR commission markup");
+}
+
 if (!orderHandler.includes("await db.batch([") ||
     !orderHandler.includes("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?") ||
     !orderHandler.includes("WHERE changes()=1")) {
