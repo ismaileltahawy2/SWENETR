@@ -11,6 +11,9 @@ WHEN NOT EXISTS (
   WHERE a.id = NEW.allocation_id
     AND a.order_id = NEW.order_id
     AND a.currency = NEW.currency
+    AND a.status NOT IN ('cancelled','reversed','paid')
+    AND o.status = 'fulfilled'
+    AND o.commission_status = 'eligible'
     AND o.merchant_id <> NEW.merchant_id
     AND o.canonical_product_id IS NOT NULL
     AND p.owner_id = NEW.merchant_id
@@ -31,6 +34,11 @@ WHEN NEW.amount_minor + COALESCE((
   SELECT SUM(reward.amount_minor)
   FROM association_pool_rewards reward
   WHERE reward.allocation_id = NEW.allocation_id
+), 0) + COALESCE((
+  SELECT SUM(reserve.amount_minor)
+  FROM commission_reserves reserve
+  WHERE reserve.allocation_id = NEW.allocation_id
+    AND reserve.bucket_key = 'association'
 ), 0) > COALESCE((
   SELECT association_pool_minor
   FROM commission_allocations
