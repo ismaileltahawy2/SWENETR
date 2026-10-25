@@ -326,7 +326,7 @@ function DashboardPage() {
                         </select>
                       </label>
                       <label>
-                        السعر الأساسي بالجنيه
+                        سعر البيع بالجنيه
                         <input
                           name="price"
                           type="number"
@@ -338,7 +338,7 @@ function DashboardPage() {
                         />
                       </label>
                     </div>
-                    <p className="sw-form-hint">السعر الذي تدخله هو سعر التاجر الأساسي. يظهر للعميل السعر شاملًا عمولة الشبكة الإجمالية البالغة 1%، وتُوزّع وفق قاعدة 50/40/10 دون إضافتها كرسوم منفصلة عند الطلب.</p>
+                    <p className="sw-form-hint">السعر الذي تدخله هو سعر البيع الذي حدّده التاجر، ويظهر للعميل كما هو دون إضافة عمولة SWENETR إليه. تُحسب عمولة الشبكة الإجمالية البالغة 1% بصورة مستقلة وتُوزّع وفق قاعدة 50/40/10.</p>
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <p className="sw-overline">مطابقة المنتج لجمعية التجار — املأ المواصفات الدقيقة إن توفرت</p>
                     <div className="sw-form-two">
