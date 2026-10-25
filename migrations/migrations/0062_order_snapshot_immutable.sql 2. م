@@ -1,4 +1,4 @@
-
+migrations/0062_order_snapshot_immutable.sql
 -- Freeze the commercial order snapshot from creation onward.
 -- Order status and workflow fields remain mutable under their existing guards.
 -- Permit only the legacy AFTER INSERT initialization of a zero commission basis.
