@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
+const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 
 function extractPreparedSql(source: string): string[] {
   return [...source.matchAll(/db\.prepare\("([^"]*)"\)/g)].map((match) => match[1]);
@@ -307,4 +308,12 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(handler).toContain("concurrent.has_created_event === 1");
   expect(handler).toContain("لم يُخصم المخزون مرة أخرى");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
+});
+
+test("storefront keeps one idempotency key for retries and rotates it for a new order", () => {
+  expect(storefront).toContain("const orderIdempotencyKey = useRef<string | null>(null)");
+  expect(storefront).toContain("const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID()");
+  expect(storefront).toContain("idempotencyKey,");
+  expect(storefront).toContain("orderIdempotencyKey.current = crypto.randomUUID(); setSelectedProduct(product);");
+  expect(storefront).toContain("orderIdempotencyKey.current = null; setSelectedProduct(null);");
 });
