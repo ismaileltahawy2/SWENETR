@@ -532,3 +532,45 @@ test("Association rewards and reserves share one finite allocation pool", () => 
     db.close();
   }
 });
+
+
+test("commission reserves reject zero and negative amounts without consuming a bucket slot", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertReserve = db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    );
+
+    expect(() => insertReserve.run(
+      "reserve-zero-amount",
+      "allocation-reserve-test",
+      "referral",
+      0,
+      "no_verified_referral",
+    )).toThrow(/commission reserves must hold a positive amount/);
+
+    expect(() => insertReserve.run(
+      "reserve-negative-amount",
+      "allocation-reserve-test",
+      "referral",
+      -1,
+      "no_verified_referral",
+    )).toThrow(/commission reserves must hold a positive amount/);
+
+    // A rejected zero-value attempt must not occupy the unique reason slot.
+    insertReserve.run(
+      "reserve-positive-after-rejection",
+      "allocation-reserve-test",
+      "referral",
+      4,
+      "no_verified_referral",
+    );
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='referral'").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT id,amount_minor,status FROM commission_reserves WHERE id='reserve-positive-after-rejection'").get())
+      .toEqual({ id: "reserve-positive-after-rejection", amount_minor: 4, status: "reserved" });
+  } finally {
+    db.close();
+  }
+});
