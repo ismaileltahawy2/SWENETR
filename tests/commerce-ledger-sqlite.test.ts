@@ -17,7 +17,7 @@ function createMigratedDatabase() {
     const executableSql = sql
       .replace(/--[^\n]*/g, "")
       .replace(/\/\*[\s\S]*?\*\//g, "")
-      .trim();rim();
+      .trim();
     if (executableSql.length === 0) continue;
     db.exec(sql);
   }
