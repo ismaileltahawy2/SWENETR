@@ -968,7 +968,7 @@ test("fulfillment rolls back when its commission-allocation audit event is missi
         .run();
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','allocated in test',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id='allocation-missing-event')")
         .run("commission-event-ignored", "order-1", "merchant-1");
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event') OR NOT EXISTS (SELECT 1 FROM order_events WHERE order_id='order-1' AND event_type='commission_allocated')")
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event') OR NOT EXISTS (SELECT 1 FROM order_events WHERE id='commission-event-ignored')")
         .run("fulfillment-guard", "order-1", "merchant-1");
     });
     expect(() => attempt()).toThrow();
