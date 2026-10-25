@@ -1,5 +1,5 @@
 -- Reserve entries may never exceed the allocation's share for their bucket.
--- Existing reservations that were explicitly reversed no longer consume the active reserved cap.
+-- All reserve rows remain part of the immutable monetary history, including reversed rows.
 CREATE TRIGGER IF NOT EXISTS trg_commission_reserve_amount_within_bucket_share
 BEFORE INSERT ON commission_reserves
 WHEN NEW.amount_minor > COALESCE((
@@ -14,7 +14,6 @@ WHEN NEW.amount_minor > COALESCE((
       FROM commission_reserves r
       WHERE r.allocation_id = NEW.allocation_id
         AND r.bucket_key = NEW.bucket_key
-        AND r.status <> 'reversed'
     ), 0)
     - CASE NEW.bucket_key
         WHEN 'association' THEN COALESCE((
@@ -39,7 +38,6 @@ WHEN NEW.amount_minor
       SELECT SUM(r.amount_minor)
       FROM commission_reserves r
       WHERE r.allocation_id = NEW.allocation_id
-        AND r.status <> 'reversed'
     ), 0)
   + COALESCE((
       SELECT SUM(reward.amount_minor)
