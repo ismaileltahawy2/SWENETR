@@ -16,6 +16,14 @@ WHEN NEW.amount_minor > COALESCE((
         AND r.bucket_key = NEW.bucket_key
         AND r.status <> 'reversed'
     ), 0)
+    - CASE NEW.bucket_key
+        WHEN 'association' THEN COALESCE((
+          SELECT SUM(reward.amount_minor)
+          FROM association_pool_rewards reward
+          WHERE reward.allocation_id = a.id
+        ), 0)
+        ELSE 0
+      END
   FROM commission_allocations a
   WHERE a.id = NEW.allocation_id
 ), -1)
