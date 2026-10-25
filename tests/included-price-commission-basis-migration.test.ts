@@ -200,3 +200,30 @@ test("current merchant-listed order SQL preserves the listed total and allocates
     db.close();
   }
 });
+
+test("expanded allocated-order attribution trigger replaces the legacy narrow trigger", () => {
+  const db = makeDb();
+  try {
+    const trigger = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_allocated_order_attribution_immutable'",
+    ).get() as { sql: string } | null;
+
+    expect(trigger?.sql).toBeTruthy();
+    for (const field of [
+      "product_id",
+      "merchant_id",
+      "quantity",
+      "unit_price_minor",
+      "total_minor",
+      "currency",
+      "commission_basis_minor",
+      "canonical_product_id",
+      "referral_code",
+    ]) {
+      expect(trigger?.sql).toContain(field);
+    }
+  } finally {
+    db.close();
+  }
+});
+
