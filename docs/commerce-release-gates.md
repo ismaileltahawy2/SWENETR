@@ -7,8 +7,15 @@ Status: draft engineering checklist. No production deployment is authorized by t
 - PR #24 branch `fix/product-owner-history-guard-minimal` adds `migrations/0005_product_owner_history_guard.sql` and the product-owner-history trigger test. The migration file was verified on that branch (blob `7e3fc02f7508b3bb95fb3c1d86d1b5733269e766`); PR #24 is based on `main`.
 - PR #25 adds stale product snapshot guards to `placeOrder` and is also based on `main`; its changed-file list does not include migration 0005.
 - PR #30 branch `feat/integrate-project-price-uplift` adds `migrations/0006_order_price_uplift_snapshot.sql` and pricing changes on top of PR #25's branch. The 0006 migration was verified on that branch (blob `25abfb9f20ffe6add50469d8175acd308839c227`).
+- PR #21 branch `fix/commission-order-ledger-consistency` contains `0005_merchant_association_pool.sql`, `0006_fulfillment_ledger_invariant.sql`, and `0007_remove_manual_design_seed_products.sql`. These are independent from PR #24's owner-history migration and PR #30's pricing migration; same-number files do not mean equivalent migrations.
 
-**Required before PR #30 can be considered merge-ready:** reconcile the independent PR #24 migration 0005 into the eventual integration branch, ensure migration numbering and application order are valid, and inspect the combined diff for conflicts. Do not assume PR #25 already contains migration 0005. Do not merge PR #30 directly to `main` without preserving the stale-snapshot guards and applying all required migrations in order.
+**Migration-number collision — integration blocker:** the current independent branches reuse migration numbers:
+- `0005_product_owner_history_guard.sql` (PR #24) conflicts by sequence number with `0005_merchant_association_pool.sql` (PR #21).
+- `0006_order_price_uplift_snapshot.sql` (PR #30) conflicts by sequence number with `0006_fulfillment_ledger_invariant.sql` (PR #21).
+
+Before any integration, establish one canonical migration sequence and renumber/reconcile the files so every migration executes exactly once in dependency order. Preserve already-applied migration history: do not silently rename a migration that may already be recorded in a database's migration ledger. The association pool migration must precede the fulfillment invariant and seed cleanup; the owner-history trigger requires the commerce tables; the pricing snapshot migration requires the orders table. Re-run all migrations from a clean schema and test an existing-schema upgrade.
+
+Do not merge PR #30 directly to `main`; retain PR #25's stale-snapshot guards and reconcile PR #24 and PR #21 before deciding the final migration sequence.
 
 ## Required validation before release
 
