@@ -124,6 +124,9 @@ if (!fulfillmentTransition.includes("commission_status='eligible'") ||
     !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must mark commission eligible only when the matching commission allocation exists");
 }
+if (!statusHandler.includes("'fulfillment_guard'") || !statusHandler.includes("event_type='commission_allocated'")) {
+  failures.push("Fulfillment must require the commission-allocation audit event");
+}
 if (!statusHandler.includes("SET status='cancelled', commission_status='cancelled'")) {
   failures.push("Cancellation must mark commission cancelled for every order, independent of referral attribution");
 }
