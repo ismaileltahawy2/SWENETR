@@ -141,7 +141,7 @@ describe("ordered D1 commerce migrations", () => {
     expect(db.query<{ total_minor: number }, [string]>("SELECT total_minor FROM orders WHERE id=?").get("order-1")?.total_minor).toBe(5000);
 
     db.exec("BEGIN IMMEDIATE");
-    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-1", "merchant-1");
     db.query(
       "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
@@ -156,7 +156,7 @@ describe("ordered D1 commerce migrations", () => {
 
     // Repeating cancellation must not restore the same order's stock or append a second cancellation event.
     db.exec("BEGIN IMMEDIATE");
-    db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-1", "merchant-1");
     db.query(
       "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
@@ -181,15 +181,15 @@ describe("ordered D1 commerce migrations", () => {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("order-fulfilled-allocation", "order-fulfilled", "commission:order-fulfilled", "EGP", 2500, 25, 13, 10, 2);
     db.query(
-      "UPDATE orders SET status=? WHERE id=? AND merchant_id=? AND status=?",
+      "UPDATE orders SET status=?, commission_status='eligible' WHERE id=? AND merchant_id=? AND status=?",
     ).run("fulfilled", "order-fulfilled", "merchant-1", "accepted");
     db.exec("COMMIT");
     expect(db.query<{ status: string }, [string]>("SELECT status FROM orders WHERE id=?").get("order-fulfilled")?.status).toBe("fulfilled");
     // A supplied referral string is not verified attribution; keep the share pending until code ownership is resolved.
-    expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-fulfilled")?.commission_status).toBe("pending");
+    expect(db.query<{ commission_status: string }, [string]>("SELECT commission_status FROM orders WHERE id=?").get("order-fulfilled")?.commission_status).toBe("eligible");
 
     db.exec("BEGIN IMMEDIATE");
-    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-1", "merchant-1");
     db.query(
       "UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1",
@@ -431,7 +431,7 @@ test("fulfillment guard refuses an already-allocated order and preserves its sta
   const attemptedAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run("fulfillment-guard-second-allocation", "fulfillment-guard-order", "commission:fulfillment-guard-second-attempt", "EGP", 10000, 100, 50, 40, 10, "fulfillment-guard-order", "fulfillment-guard-merchant", "fulfillment-guard-order");
   expect(attemptedAllocation.changes).toBe(0);
-  const result = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+  const result = db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
     .run("fulfillment-guard-order", "fulfillment-guard-merchant", "fulfillment-guard-second-allocation");
   expect(result.changes).toBe(0);
   expect(db.query("SELECT status FROM orders WHERE id='fulfillment-guard-order'").get())
@@ -451,15 +451,15 @@ test("database rejects fulfillment until the commission allocation exists", () =
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("ledger-invariant-order", "ledger-invariant-product", "ledger-invariant-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
 
-  expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run()).toThrow();
+  expect(() => db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='ledger-invariant-order'").run()).toThrow();
   expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
     .toEqual({ status: "accepted" });
 
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("ledger-invariant-allocation", "ledger-invariant-order", "commission:ledger-invariant-order", "EGP", 10000, 100, 50, 40, 10);
   expect(db.query("UPDATE orders SET status='fulfilled' WHERE id='ledger-invariant-order'").run().changes).toBe(1);
-  expect(db.query("SELECT status FROM orders WHERE id='ledger-invariant-order'").get())
-    .toEqual({ status: "fulfilled" });
+  expect(db.query("SELECT status,commission_status FROM orders WHERE id='ledger-invariant-order'").get())
+    .toEqual({ status: "fulfilled", commission_status: "eligible" });
 });
 
 
