@@ -124,6 +124,7 @@ test("external platform fees require policy traceability and are included only a
       swenetr_commission_unit_minor, swenetr_commission_rate_bps,
       external_platform_fee_total_minor
     ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("untracked-platform-fee", 50000, 51000, 1, 500, 100, 500)).toThrow();
+    expect(() => db.query("UPDATE orders SET external_platform_fee_policy_version=NULL WHERE id='platform-order'").run()).toThrow();
   } finally {
     db.close();
   }
