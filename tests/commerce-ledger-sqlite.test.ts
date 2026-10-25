@@ -276,6 +276,27 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("commission reserves are immutable monetary audit records", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-immutable-reserve", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-immutable", "allocation-immutable-reserve", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query("UPDATE commission_reserves SET amount_minor=1 WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET bucket_key='association' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET allocation_id='missing-allocation' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE commission_reserves SET reason='rewritten' WHERE id='reserve-immutable'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_reserves WHERE id='reserve-immutable'").run()).toThrow();
+
+    expect(db.query("SELECT allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='reserve-immutable'").get())
+      .toEqual({ allocation_id: "allocation-immutable-reserve", bucket_key: "referral", amount_minor: 4, reason: "no_verified_referral", status: "reserved" });
+  } finally {
+    db.close();
+  }
+});
+
 test("cancellation restores stock once and records one event", () => {
   const db = createMigratedDatabase();
   try {
