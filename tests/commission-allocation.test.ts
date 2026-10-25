@@ -83,6 +83,24 @@ describe("allocation of the already-included project uplift", () => {
     });
   });
 
+  test("uses the stored uplift snapshot for multi-unit orders instead of 1% of the displayed total", () => {
+    // Merchant base: 50,000 piastres (500 EGP); quantity 3.
+    // The 1% uplift is 500 piastres per unit, so 1,500 piastres total.
+    const baseUnitMinor = 50_000;
+    const quantity = 3;
+    const upliftPerUnitMinor = 500;
+    const displayedTotalMinor = (baseUnitMinor + upliftPerUnitMinor) * quantity;
+    const includedUpliftMinor = upliftPerUnitMinor * quantity;
+
+    expect(displayedTotalMinor).toBe(151_500);
+    expect(allocateIncludedUplift(includedUpliftMinor).commissionMinor).toBe(1_500);
+    // This is the prohibited double-counting path: another 1% of the customer total.
+    expect(calculateCommissionAllocation(displayedTotalMinor).commissionMinor).toBe(1_515);
+    expect(allocateIncludedUplift(includedUpliftMinor).commissionMinor).not.toBe(
+      calculateCommissionAllocation(displayedTotalMinor).commissionMinor,
+    );
+  });
+
   test("conserves small and odd included uplift amounts", () => {
     for (let upliftMinor = 0; upliftMinor <= 1_000; upliftMinor += 1) {
       const allocation = allocateIncludedUplift(upliftMinor);
