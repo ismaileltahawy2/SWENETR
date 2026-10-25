@@ -1,3 +1,21 @@
+
+-- The explicit base-price snapshot must match the immutable unit-price fact for new commission-bearing orders.
+CREATE TRIGGER IF NOT EXISTS trg_order_base_price_snapshot_matches_unit_price_on_insert
+BEFORE INSERT ON orders
+WHEN COALESCE(NEW.swenetr_commission_rate_bps, 0) > 0
+  AND NEW.base_unit_price_minor <> NEW.unit_price_minor
+BEGIN
+  SELECT RAISE(ABORT, 'base price snapshot must match merchant unit price');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_order_base_price_snapshot_matches_unit_price_on_update
+BEFORE UPDATE OF base_unit_price_minor, unit_price_minor, swenetr_commission_rate_bps ON orders
+WHEN COALESCE(NEW.swenetr_commission_rate_bps, 0) > 0
+  AND NEW.base_unit_price_minor <> NEW.unit_price_minor
+BEGIN
+  SELECT RAISE(ABORT, 'base price snapshot must match merchant unit price');
+END;
+
 -- Enforce the saved order commission snapshot without deriving another 1% from customer total.
 -- Legacy orders with no commission-rate snapshot remain unchanged and are not auto-repriced.
 CREATE TRIGGER IF NOT EXISTS trg_commission_allocation_matches_order_commission_snapshot
