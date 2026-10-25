@@ -56,3 +56,23 @@ test("merchant-listed pricing accepts the exact safe-integer ceiling without cha
   expect(() => calculateMerchantListedOrderPrice(maxSafeInteger + 1, 1)).toThrow(RangeError);
   expect(() => calculateMerchantListedOrderPrice(maxSafeInteger, 2)).toThrow(RangeError);
 });
+
+test("one-percent commission uses half-up rounding at minor-unit boundaries", () => {
+  expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
+  expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
+  expect(calculateCommissionAllocation(149).commissionMinor).toBe(1);
+  expect(calculateCommissionAllocation(150).commissionMinor).toBe(2);
+
+  const oneUnitFee = calculateCommissionAllocation(50);
+  expect(oneUnitFee.projectShareMinor).toBe(1);
+  expect(oneUnitFee.referralShareMinor).toBe(0);
+  expect(oneUnitFee.associationPoolMinor).toBe(0);
+
+  const twoUnitFee = calculateCommissionAllocation(150);
+  expect(twoUnitFee.projectShareMinor).toBe(1);
+  expect(twoUnitFee.referralShareMinor).toBe(1);
+  expect(twoUnitFee.associationPoolMinor).toBe(0);
+  expect(twoUnitFee.projectShareMinor + twoUnitFee.referralShareMinor + twoUnitFee.associationPoolMinor)
+    .toBe(twoUnitFee.commissionMinor);
+});
+
