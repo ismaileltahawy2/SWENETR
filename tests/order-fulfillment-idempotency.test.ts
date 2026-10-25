@@ -192,3 +192,31 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
   }
 });
 
+
+
+test("cancellation stock-overflow failure rolls back the order transition and audit event", () => {
+  const db = createMigratedDatabase();
+  try {
+    const maxSafeStock = Number.MAX_SAFE_INTEGER;
+    db.query("UPDATE products SET stock=? WHERE id='product-1'").run(maxSafeStock);
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
+        .run("cancel-overflow-event", "order-1", "merchant-1");
+    });
+
+    expect(() => attempt()).toThrow(/product stock must be an exact safe integer/);
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get())
+      .toEqual({ stock: maxSafeStock });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='cancel-overflow-event'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
