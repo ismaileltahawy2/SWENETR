@@ -783,9 +783,23 @@ test("Association pool update cap also guards a reserve moved into the Associati
     // Reclassifying a reserve must not let the Association pool exceed 2:
     // one unit is already rewarded, so an attempted two-unit Association reserve
     // must be rejected by the combined-pool update guard.
-    expect(() => db.query(
-      "UPDATE commission_reserves SET bucket_key='association', amount_minor=2, reason='no_eligible_merchants' WHERE id='referral-reserve-before-bucket-move'",
-    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    // Identity is immutable in production. Temporarily remove only that guard so
+    // this fixture can exercise the independent combined-pool update cap directly.
+    // Restore it immediately, regardless of whether the update is rejected.
+    db.exec("DROP TRIGGER trg_commission_reserves_identity_immutable");
+    try {
+      expect(() => db.query(
+        "UPDATE commission_reserves SET bucket_key='association', amount_minor=2, reason='no_eligible_merchants' WHERE id='referral-reserve-before-bucket-move'",
+      ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    } finally {
+      db.exec(`CREATE TRIGGER trg_commission_reserves_identity_immutable
+BEFORE UPDATE OF allocation_id, bucket_key ON commission_reserves
+WHEN NEW.allocation_id IS NOT OLD.allocation_id
+  OR NEW.bucket_key IS NOT OLD.bucket_key
+BEGIN
+  SELECT RAISE(ABORT, 'commission reserve allocation and bucket are immutable');
+END;`);
+    }
 
     expect(db.query(
       "SELECT bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='referral-reserve-before-bucket-move'",
