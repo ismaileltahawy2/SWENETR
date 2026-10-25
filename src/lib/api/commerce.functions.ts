@@ -5,7 +5,7 @@ import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
-import { calculateIncludedOrderPrice } from "../commerce/included-price";
+import { calculateMerchantListedOrderPrice } from "../commerce/included-price";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -164,9 +164,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
     return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   }
-  let orderPrice: ReturnType<typeof calculateIncludedOrderPrice>;
+  let orderPrice: ReturnType<typeof calculateMerchantListedOrderPrice>;
   try {
-    orderPrice = calculateIncludedOrderPrice(product.price_minor, data.quantity);
+    orderPrice = calculateMerchantListedOrderPrice(product.price_minor, data.quantity);
   } catch {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
