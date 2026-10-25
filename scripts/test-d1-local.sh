@@ -25,7 +25,7 @@ while IFS= read -r command; do
   [[ "$command" != *"--remote"* && "$command" != *"--preview"* ]] || { echo "Unsafe remote/preview flag found in a Wrangler D1 command" >&2; exit 1; }
 done <<< "$D1_COMMANDS"
 
-bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG"
 # A second application must be a no-op; Wrangler's migration ledger should prevent reruns.
-bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes
+bun run wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG"
 bun run wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
