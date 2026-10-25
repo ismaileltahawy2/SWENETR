@@ -574,3 +574,22 @@ test("commission reserves reject zero and negative amounts without consuming a b
     db.close();
   }
 });
+
+
+test("commission reserve updates cannot reduce a held amount to zero or below", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-update-positive", "allocation-reserve-test", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query("UPDATE commission_reserves SET amount_minor=0 WHERE id='reserve-update-positive'").run())
+      .toThrow(/commission reserves must hold a positive amount/);
+    expect(() => db.query("UPDATE commission_reserves SET amount_minor=-1 WHERE id='reserve-update-positive'").run())
+      .toThrow(/commission reserves must hold a positive amount/);
+
+    expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-update-positive'").get())
+      .toEqual({ amount_minor: 4, status: "reserved" });
+  } finally {
+    db.close();
+  }
+});
