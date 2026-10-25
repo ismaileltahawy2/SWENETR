@@ -404,7 +404,7 @@ test("commission allocation financial facts cannot be edited or deleted", () => 
 
     expect(() => db.query(
       "DELETE FROM commission_allocations WHERE id='immutable-allocation-facts'",
-    ).run()).toThrow(/commission allocation ledger entries cannot be deleted/);
+    ).run()).toThrow(/commission allocations cannot be deleted; use compensating entries/);
 
     expect(db.query(
       "SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id='immutable-allocation-facts'",
