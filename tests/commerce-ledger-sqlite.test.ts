@@ -815,7 +815,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       // Keep the order's canonical identity aligned with the seller product and
       // eligible Association match; this test is isolating the terminal-status
       // reconciliation guard, not the independent eligibility guard.
-      db.query("UPDATE orders SET canonical_product_id='canonical-snapshot', commission_basis_minor=10000 WHERE id=?").run(guardedOrderId);
+      db.query("UPDATE orders SET canonical_product_id='canonical-snapshot' WHERE id=?").run(guardedOrderId);
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
         .run(guardedAllocationId, guardedOrderId, `commission:unreviewed-reward-${blockedTerminalStatus}`, "EGP", 10000, 100, 50, 40, 10);
        db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(guardedOrderId);
