@@ -9,7 +9,10 @@ function setup() {
       owner_id TEXT NOT NULL,
       stock INTEGER NOT NULL CHECK (stock >= 0),
       status TEXT NOT NULL,
-      deleted_at TEXT DEFAULT NULL
+      deleted_at TEXT DEFAULT NULL,
+      price_minor INTEGER NOT NULL DEFAULT 100,
+      currency TEXT NOT NULL DEFAULT 'EGP',
+      canonical_product_id TEXT DEFAULT NULL
     );
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
@@ -207,6 +210,39 @@ test("idempotency-key uniqueness failure rolls back a concurrent stock claim", (
     expect(db.query("SELECT stock FROM products WHERE id='p-key-race'").get()).toEqual({ stock: 5 });
     expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE idempotency_key='shared-request-key'").get()).toEqual({ count: 1 });
     expect(db.query("SELECT id FROM orders WHERE idempotency_key='shared-request-key'").get()).toEqual({ id: "order-winner" });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("stale product price snapshot cannot claim stock or create an order", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status,price_minor,currency,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
+      .run("p-stale-price", "merchant-a", 3, "active", 1000, "EGP", null);
+
+    // Mirror the production route: it reads a snapshot, then conditionally claims
+    // stock only if the price, currency, owner, and canonical identity still match.
+    const snapshot = db.query("SELECT id,owner_id,price_minor,currency,canonical_product_id FROM products WHERE id=?")
+      .get("p-stale-price") as { id: string; owner_id: string; price_minor: number; currency: string; canonical_product_id: string | null };
+    db.query("UPDATE products SET price_minor=? WHERE id=?").run(1200, "p-stale-price");
+
+    db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?")
+        .run(1, snapshot.id, 1, snapshot.owner_id, snapshot.price_minor, snapshot.currency, snapshot.canonical_product_id);
+      db.query("INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key) SELECT ?,id,owner_id,'pending',? FROM products WHERE id=? AND changes()=1")
+        .run("order-stale-price", "key-stale-price", snapshot.id);
+      db.query("INSERT INTO order_events (id,order_id,event_type) SELECT ?,?,'created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+        .run("event-stale-price", "order-stale-price", "order-stale-price");
+    })();
+
+    expect(db.query("SELECT stock,price_minor FROM products WHERE id='p-stale-price'").get())
+      .toEqual({ stock: 3, price_minor: 1200 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-stale-price'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-stale-price'").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
