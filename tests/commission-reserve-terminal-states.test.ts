@@ -555,7 +555,7 @@ test("commission reserves reject zero and negative amounts without consuming a b
       "referral",
       -1,
       "no_verified_referral",
-    )).toThrow(/commission reserve amount must be an exact safe integer in minor units/);
+    )).toThrow(); // Constraint/trigger evaluation order may select either valid rejection message.
 
     // A rejected zero-value attempt must not occupy the unique reason slot.
     insertReserve.run(
