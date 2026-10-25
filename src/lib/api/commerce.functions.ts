@@ -217,8 +217,30 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     // Do not encourage an immediate retry that could create a duplicate order.
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
-  if (!created) return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
-  return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+  if (created) {
+    return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+  }
+  // A concurrent retry may have won the unique-key race while this batch rolled
+  // back. Reconcile by the stable client key and verify the full request payload.
+  let concurrent: { id: string; product_id: string; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; has_created_event: number } | null = null;
+  try {
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;has_created_event:number}>();
+  } catch {
+    return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
+  }
+  if (concurrent) {
+    const sameRequest = concurrent.product_id === data.productId
+      && concurrent.customer_name === data.customerName
+      && concurrent.customer_phone === data.phone
+      && concurrent.delivery_address === data.address
+      && concurrent.quantity === data.quantity
+      && concurrent.referral_code === (data.referralCode || null);
+    if (sameRequest && concurrent.has_created_event === 1) {
+      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    }
+    if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لبيانات مختلفة. ابدأ طلبًا جديدًا بمفتاح جديد." };
+  }
+  return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
 });
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
   const user = await currentUser();
