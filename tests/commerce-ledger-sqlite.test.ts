@@ -344,6 +344,27 @@ test("zero-value commission reserves are rejected as non-facts", () => {
   } finally { db.close(); }
 });
 
+test("zero-value Association rewards are rejected while positive eligible rewards remain valid", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+      .run("canonical-positive-reward", "Example", "Model Reward", "new", "example:model-positive-reward");
+    db.query("UPDATE products SET canonical_product_id='canonical-positive-reward' WHERE id='product-1'").run();
+    db.query("UPDATE orders SET canonical_product_id='canonical-positive-reward',status='fulfilled',commission_status='eligible' WHERE id='order-1'").run();
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("merchant-positive-reward", "Association Merchant", "positive-reward@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
+      .run("product-positive-reward", "merchant-positive-reward", "Matched Product", 1000, 2, "canonical-positive-reward");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-positive-reward", "order-1", "commission:positive-reward", "EGP", 1000, 10, 5, 4, 1);
+
+    const insertReward = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)");
+    expect(() => insertReward.run("reward-zero", "allocation-positive-reward", "order-1", "merchant-positive-reward", "product-positive-reward", 0, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" }))).toThrow();
+    insertReward.run("reward-positive", "allocation-positive-reward", "order-1", "merchant-positive-reward", "product-positive-reward", 1, "EGP", "held", JSON.stringify({ ruleVersion: "association-v1" }));
+    expect(db.query("SELECT amount_minor FROM association_pool_rewards WHERE id='reward-positive'").get()).toEqual({ amount_minor: 1 });
+  } finally { db.close(); }
+});
+
 test("commission reserve reason must match its accounting bucket", () => {
   const db = createMigratedDatabase();
   try {
