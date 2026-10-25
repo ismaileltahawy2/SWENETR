@@ -224,6 +224,8 @@ if (!localD1Harness.includes('export SWENETR_D1_TEST_MODE=local') ||
     !localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
     !localD1Harness.includes('grep -Fq \'"database_id": "00000000-0000-0000-0000-000000000000"\' "$CONFIG"') ||
+    !localD1Harness.includes('grep -c \'"database_id"\' "$CONFIG")" -eq 1') ||
+    !localD1Harness.includes('grep -c \'"database_name"\' "$CONFIG")" -eq 1') ||
     !localD1Harness.includes('grep -nE \'wrangler[[:space:]]+d1[[:space:]]\' "$0" | grep -Ev -- \'--local([[:space:]]|$)\'') ||
     !localD1Harness.includes('grep -nE \'wrangler[[:space:]]+d1[[:space:]]\' "$0" | grep -Eq -- \'--remote|--preview\'') ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
