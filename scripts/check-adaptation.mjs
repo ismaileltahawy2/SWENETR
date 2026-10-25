@@ -127,7 +127,7 @@ if (!orderHandler.includes("'pending'") ||
     orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
   failures.push("Every newly placed order must begin with pending commission status regardless of referral attribution");
 }
-if (!statusHandler.includes("distribution.eligibleMerchantIds.length,expectedRewardCount,reserveReason")) {
+if (!statusHandler.includes("distribution.eligibleMerchantIds.length,expectedRewardCount,reserveReason") || !statusHandler.includes("CASE WHEN ?=1 THEN")) {
   failures.push("Association reserve reason must distinguish no eligible merchants from eligible merchants whose per-merchant reward rounds to zero");
 }
 const reserveGuardMigration = read("migrations/0015_commission_reserve_amount_guards.sql");
