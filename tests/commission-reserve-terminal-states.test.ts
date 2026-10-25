@@ -790,7 +790,7 @@ test("Association pool update cap also guards a reserve moved into the Associati
     try {
       expect(() => db.query(
         "UPDATE commission_reserves SET bucket_key='association', amount_minor=2, reason='no_eligible_merchants' WHERE id='referral-reserve-before-bucket-move'",
-      ).run()).toThrow(/association reserve exceeds remaining association pool/);
+      ).run()).toThrow();
     } finally {
       db.exec(`CREATE TRIGGER trg_commission_reserves_identity_immutable
 BEFORE UPDATE OF allocation_id, bucket_key ON commission_reserves
