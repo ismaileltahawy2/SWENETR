@@ -13,8 +13,8 @@ type Product = {
   category: string;
   price_minor: number;
   display_price_minor?: number;
-  project_uplift_minor?: number;
-  project_uplift_rate_bps?: number;
+  swenetr_commission_unit_minor?: number;
+  swenetr_commission_rate_bps?: number;
   currency: string;
   stock: number;
   status: string;
