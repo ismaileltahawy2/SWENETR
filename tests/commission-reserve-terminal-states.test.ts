@@ -359,3 +359,37 @@ test("Association reward writes reject fractional and unsafe minor-unit amounts"
     db.close();
   }
 });
+
+
+test("Association reward facts are immutable and payout states remain blocked", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-immutable",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+
+    expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=0 WHERE id='association-reward-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='rewritten' WHERE id='association-reward-immutable'").run()).toThrow();
+    expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='association-reward-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE association_pool_rewards SET status='payable' WHERE id='association-reward-immutable'").run()).toThrow();
+
+    expect(db.query("SELECT amount_minor,currency,eligibility_snapshot,status FROM association_pool_rewards WHERE id='association-reward-immutable'").get())
+      .toEqual({
+        amount_minor: 1,
+        currency: "EGP",
+        eligibility_snapshot: "verified-test-fixture",
+        status: "pending",
+      });
+  } finally {
+    db.close();
+  }
+});
