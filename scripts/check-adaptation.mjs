@@ -325,6 +325,8 @@ if (!exactCommissionSplitMigration.includes("trg_commission_allocation_exact_50_
     !exactCommissionSplitMigration.includes("NEW.project_share_minor") ||
     !exactCommissionSplitMigration.includes("NEW.referral_share_minor") ||
     !exactCommissionSplitMigration.includes("NEW.association_pool_minor") ||
+    !exactCommissionSplitMigration.includes("NEW.gross_minor / 100") ||
+    !exactCommissionSplitMigration.includes("NEW.gross_minor % 100 >= 50") ||
     !exactCommissionSplitMigration.includes("largest-remainder split")) {
   failures.push("Database must enforce the exact approved 50/40/10 commission split using largest-remainder apportionment");
 }
