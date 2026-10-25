@@ -19,7 +19,8 @@ function setup() {
     CREATE TABLE order_events (
       id TEXT PRIMARY KEY,
       order_id TEXT NOT NULL,
-      event_type TEXT NOT NULL
+      event_type TEXT NOT NULL,
+      note TEXT NOT NULL DEFAULT ''
     );
   `);
   return db;
@@ -39,6 +40,12 @@ function placeOrderLikeSql(db: Database, productId: string, orderId: string, qua
       INSERT INTO order_events (id,order_id,event_type)
       SELECT ?,?,'created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)
     `).run("event-" + orderId, orderId, orderId);
+    db.query(`
+      INSERT INTO order_events (id,order_id,event_type,note)
+      SELECT ?,?,'order_creation_guard',NULL
+      WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)
+        AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='created')
+    `).run("guard-" + orderId, orderId, orderId, orderId);
   })();
 }
 
@@ -79,6 +86,22 @@ test("inactive product cannot be ordered even if stock remains", () => {
       .run("p-paused", "merchant-a", 4, "paused");
     placeOrderLikeSql(db, "p-paused", "order-paused", 1);
     expect(db.query("SELECT stock FROM products WHERE id='p-paused'").get()).toEqual({ stock: 4 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("a zero-row creation-event write rolls back stock and the order", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-event-rollback", "merchant-a", 3, "active");
+    db.exec("CREATE TRIGGER test_ignore_created_event BEFORE INSERT ON order_events WHEN NEW.event_type='created' BEGIN SELECT RAISE(IGNORE); END");
+
+    expect(() => placeOrderLikeSql(db, "p-event-rollback", "order-event-rollback", 1)).toThrow();
+    expect(db.query("SELECT stock FROM products WHERE id='p-event-rollback'").get()).toEqual({ stock: 3 });
     expect(db.query("SELECT COUNT(*) AS count FROM orders").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events").get()).toEqual({ count: 0 });
   } finally {
