@@ -1,5 +1,7 @@
+import { COMMISSION_RATE_BASIS_POINTS } from "./commerce/commission-allocation";
+
 /** SWENETR commission is calculated separately from the merchant's listed product price. */
-export const PROJECT_COMMISSION_RATE_BPS = 100;
+export const PROJECT_COMMISSION_RATE_BPS = COMMISSION_RATE_BASIS_POINTS;
 const BASIS_POINT_DENOMINATOR = 10_000n;
 
 export type ProjectPriceBreakdown = {
