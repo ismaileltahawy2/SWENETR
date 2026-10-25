@@ -12,5 +12,11 @@ AND NOT EXISTS (
   SELECT 1 FROM orders WHERE orders.product_id = products.id
 )
 AND NOT EXISTS (
+  SELECT 1 FROM commission_allocations
+  WHERE commission_allocations.order_id IN (
+    SELECT orders.id FROM orders WHERE orders.product_id = products.id
+  )
+)
+AND NOT EXISTS (
   SELECT 1 FROM association_pool_rewards WHERE association_pool_rewards.matched_product_id = products.id
 );
