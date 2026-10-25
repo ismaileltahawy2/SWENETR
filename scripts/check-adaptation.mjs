@@ -302,7 +302,8 @@ if (!localD1Harness.includes('export SWENETR_D1_TEST_MODE=local') ||
     !localD1Harness.includes('test -n "$D1_COMMANDS"') ||
     !localD1Harness.includes('[[ "$command" == *"--local"* ]]') ||
     !localD1Harness.includes('[[ "$command" != *"--remote"* && "$command" != *"--preview"* ]]') ||
-    !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
+    !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG"') ||
+    localD1Harness.includes('--yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
