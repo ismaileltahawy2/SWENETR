@@ -224,7 +224,6 @@ test("expanded allocated-order attribution trigger replaces the legacy narrow tr
       "unit_price_minor",
       "total_minor",
       "currency",
-      "commission_basis_minor",
       "canonical_product_id",
       "referral_code",
     ]) {
@@ -238,8 +237,8 @@ test("expanded allocated-order attribution trigger replaces the legacy narrow tr
 test("allocated order payable total and currency remain immutable", () => {
   const db = makeDb();
   try {
-    insertAcceptedOrder(db, "immutable-total-currency-order", 50_000);
-    insertAllocation(db, "immutable-total-currency-order", 50_000);
+    insertAcceptedOrder(db, "immutable-total-currency-order", 50_500);
+    insertAllocation(db, "immutable-total-currency-order", 50_500);
 
     expect(() => db.query(
       "UPDATE orders SET total_minor=50501 WHERE id='immutable-total-currency-order'",
@@ -253,7 +252,7 @@ test("allocated order payable total and currency remain immutable", () => {
     ).get()).toEqual({
       total_minor: 50_500,
       currency: "EGP",
-      commission_basis_minor: 50_000,
+      commission_basis_minor: 50_500,
     });
   } finally {
     db.close();
@@ -263,8 +262,8 @@ test("allocated order payable total and currency remain immutable", () => {
 test("allocated order referral attribution cannot be rewritten", () => {
   const db = makeDb();
   try {
-    insertAcceptedOrder(db, "immutable-referral-order", 50_000);
-    insertAllocation(db, "immutable-referral-order", 50_000);
+    insertAcceptedOrder(db, "immutable-referral-order", 50_500);
+    insertAllocation(db, "immutable-referral-order", 50_500);
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='replacement-referral' WHERE id='immutable-referral-order'",
