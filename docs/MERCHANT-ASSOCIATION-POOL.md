@@ -12,7 +12,7 @@ The owner explicitly selected the second option: split the **total commission ch
 - **40% — referral-user share**, payable only where valid referral attribution is established under the referral policy
 - **10% — Merchant Association Pool**, shared equally among eligible merchants who listed the same exact product and specifications, excluding the merchant who completed the sale.
 
-The commission remains 1% of the eligible gross sale value, consistent with the existing approved model. For a 1,000 EGP fulfilled sale, commission is 10 EGP: project 5 EGP, referral share 4 EGP, association pool 1 EGP. If 20 eligible other merchants qualify, each receives 0.05 EGP (5 piastres), subject to the payout and rounding controls below.
+The commission remains 1% of the merchant-listed product subtotal (listed unit price × quantity), excluding SWENETR commission itself and any external-platform fee. It is shown as a separate line item and saved on the order before fulfillment. For a 1,000 EGP product subtotal, the separate commission is 10 EGP: project 5 EGP, referral share 4 EGP, association pool 1 EGP. If 20 eligible other merchants qualify, each receives 0.05 EGP (5 piastres), subject to payout and rounding controls below.
 
 **Important boundary:** 50/40/10 is a split of the commission, not of the product's gross sale value. Never charge the buyer an extra association fee beyond the approved commission model.
 
@@ -41,7 +41,7 @@ The commission remains 1% of the eligible gross sale value, consistent with the 
 
 ## 4. Separation of concerns and security
 
-The Association is separate from referral attribution and from the project's revenue ledger, but shares a common commission-allocation event and canonical product identity service. It must not modify the existing 1% commission basis or merchant order ownership rules.
+The Association is separate from referral attribution and from the project's revenue ledger, but shares a common commission-allocation event and canonical product identity service. It must not modify the 1% commission basis on the merchant-listed product subtotal or merchant order ownership rules.
 
 Suggested logical records (final schema must follow migration review):
 1. **Canonical product identity / validated attributes** — durable product matching independent of merchant-owned listing records.
