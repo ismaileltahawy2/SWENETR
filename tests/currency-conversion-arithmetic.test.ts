@@ -74,4 +74,27 @@ describe("calculateTargetMinorUnits", () => {
       rateScaled: 100_000_000n, rateScale,
     })).toThrow(/Target amount/);
   });
+
+  test("accepts the exact SQLite signed-integer ceiling as a converted target amount", () => {
+    const maxSqliteInteger = (1n << 63n) - 1n;
+    expect(calculateTargetMinorUnits({
+      sourceAmountMinor: maxSqliteInteger,
+      sourceMinorDigits: 2,
+      targetMinorDigits: 2,
+      rateScaled: rateScale,
+      rateScale,
+    })).toBe(maxSqliteInteger);
+  });
+
+  test("rejects a conversion that rounds or scales beyond the SQLite signed-integer ceiling", () => {
+    const maxSqliteInteger = (1n << 63n) - 1n;
+    expect(() => calculateTargetMinorUnits({
+      sourceAmountMinor: maxSqliteInteger,
+      sourceMinorDigits: 0,
+      targetMinorDigits: 0,
+      rateScaled: rateScale + 1n,
+      rateScale,
+    })).toThrow(/Target amount is outside the supported database integer range/);
+  });
+
 });
