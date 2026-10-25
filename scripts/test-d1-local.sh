@@ -14,6 +14,8 @@ grep -Fq '"name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected Wrangl
 grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected D1 test database name" >&2; exit 1; }
 grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
 grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 migrations directory" >&2; exit 1; }
+test "$(grep -c '"database_id"' "$CONFIG")" -eq 1 || { echo "D1 test config must contain exactly one database ID" >&2; exit 1; }
+test "$(grep -c '"database_name"' "$CONFIG")" -eq 1 || { echo "D1 test config must contain exactly one database name" >&2; exit 1; }
 
 # Every Wrangler D1 invocation must be explicit and local. Inspect all invocations,
 # not only lines with a particular shell prefix; any remote/preview flag is fatal.
