@@ -385,14 +385,25 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
     .bind(data.identityId).first<{id:string;verification_status:"unverified"|"verified"|"held"|"rejected"}>();
   if (!identity) return { ok: false as const, message: "هوية المنتج غير موجودة." };
   const verifiedAt = data.status === "verified";
-  const results = await db.batch([
-    db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
-      .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
-    db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
-      .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,data.note),
-  ]);
-  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
-    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا." };
+  const reviewEventId = uuid();
+  let results;
+  try {
+    results = await db.batch([
+      db.prepare("UPDATE canonical_product_identities SET verification_status=?, verified_at=CASE WHEN ?=1 THEN datetime('now') ELSE NULL END WHERE id=? AND verification_status=?")
+        .bind(data.status,verifiedAt ? 1 : 0,data.identityId,identity.verification_status),
+      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,? WHERE changes()=1")
+        .bind(reviewEventId,data.identityId,actor.id,identity.verification_status,data.status,data.note),
+      // Conditional writes can affect zero rows without aborting a D1 batch.
+      // A NULL note deliberately violates NOT NULL unless this exact review event exists,
+      // forcing the status change and audit evidence to commit or roll back together.
+      db.prepare("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)")
+        .bind(uuid(),data.identityId,actor.id,identity.verification_status,data.status,reviewEventId,data.identityId,actor.id,identity.verification_status,data.status),
+    ]);
+  } catch {
+    return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
+  }
+  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[2]?.meta?.changes) {
+    return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
   }
   return { ok: true as const, status: data.status, message: data.status === "verified"
     ? "تم توثيق هوية المنتج. ستظل المكافآت خاضعة لقواعد الاستحقاق والتسوية."
