@@ -15,8 +15,8 @@ function createDatabase() {
   for (const path of migrationPaths) {
     const sql = readFileSync(new URL(path, import.meta.url), "utf8").trim();
     const executableSql = sql
-      .replace(/--[^\\n]*/g, "")
-      .replace(/\\/\\*[\\s\\S]*?\\*\\//g, "")
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
       .trim();
     if (executableSql.length === 0) continue;
     db.exec(sql);
