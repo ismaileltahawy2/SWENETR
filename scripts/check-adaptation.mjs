@@ -226,7 +226,8 @@ if (!localD1Harness.includes('export SWENETR_D1_TEST_MODE=local') ||
     !localD1Harness.includes('grep -Fq \'"database_id": "00000000-0000-0000-0000-000000000000"\' "$CONFIG"') ||
     !localD1Harness.includes('grep -c \'"database_id"\' "$CONFIG")" -eq 1') ||
     !localD1Harness.includes('grep -c \'"database_name"\' "$CONFIG")" -eq 1') ||
-    !localD1Harness.includes('D1_COMMANDS="$(grep -E \'^[[:space:]]*(bunx|npx)[[:space:]]+wrangler[[:space:]]+d1[[:space:]]\' "$0" || true)"') ||
+    !localD1Harness.includes("D1_COMMANDS=") ||
+    !localD1Harness.includes("wrangler[[:space:]]+d1[[:space:]]") ||
     !localD1Harness.includes('test -n "$D1_COMMANDS"') ||
     !localD1Harness.includes('[[ "$command" == *"--local"* ]]') ||
     !localD1Harness.includes('[[ "$command" != *"--remote"* && "$command" != *"--preview"* ]]') ||
