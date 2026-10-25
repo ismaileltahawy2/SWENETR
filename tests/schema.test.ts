@@ -370,8 +370,10 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("over-referral-reserve", "immutable-allocation", 1)).toThrow();
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'held_for_review')")
     .run("over-association-reserve", "immutable-allocation", 11)).toThrow();
-  db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'no_eligible_merchants')")
-    .run("association-reserve-cap", "immutable-allocation", 10);
+  // The allocation's association share is already fully represented by the reward above.
+  // A second reserve must be rejected instead of double-counting the same funds.
+  expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'no_eligible_merchants')")
+    .run("association-reserve-overlap", "immutable-allocation", 1)).toThrow();
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'rounding',?,'fractional_minor_unit_remainder')")
     .run("over-total-reserve", "immutable-allocation", 51)).toThrow();
 
