@@ -8,6 +8,7 @@ import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
+import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -328,15 +329,13 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     if (sourceAmountMinor < 0n || rateScaled <= 0n || rateScale !== 100_000_000n) {
       return { ok: false as const, message: "بيانات لقطة سعر الصرف غير صالحة؛ تم رفض التحويل." };
     }
-    const pow10 = (n: number) => 10n ** BigInt(n);
-    const numerator = sourceAmountMinor * rateScaled * pow10(targetMinorDigits);
-    const denominator = rateScale * pow10(sourceMinorDigits);
-    let targetAmountMinor = numerator / denominator;
-    if ((numerator % denominator) * 2n >= denominator) targetAmountMinor += 1n;
-    const maxSqliteInteger = (1n << 63n) - 1n;
-    if (targetAmountMinor > maxSqliteInteger) {
-      return { ok: false as const, message: "قيمة التحويل تتجاوز الحد المدعوم للتخزين؛ تم رفض العملية." };
-    }
+    const targetAmountMinor = calculateTargetMinorUnits({
+      sourceAmountMinor,
+      sourceMinorDigits,
+      targetMinorDigits,
+      rateScaled,
+      rateScale,
+    });
     const saved = await persistCurrencyConversion(db as unknown as CurrencyConversionDatabase, {
       purpose: "reporting",
       referenceType: "order",
