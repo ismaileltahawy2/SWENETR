@@ -14,7 +14,7 @@ const migrationPaths = [
 ];
 const migrations = migrationPaths
   .map((path) => readFileSync(join(import.meta.dir, path), "utf8"))
-  .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
+  .filter((migration) => migration.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").trim().length > 0);
 let db: Database;
 
 beforeEach(() => {
