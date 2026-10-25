@@ -900,3 +900,29 @@ test("database enforces commission status on fulfillment and cancellation", () =
     cancellationDb.close();
   }
 });
+
+
+test("an acceptance audit-event write failure rolls back the order transition", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-acceptance-audit", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
+    db.exec("CREATE TRIGGER test_ignore_acceptance_event BEFORE INSERT ON order_events WHEN NEW.event_type='accepted' BEGIN SELECT RAISE(IGNORE); END");
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'")
+        .run("order-acceptance-audit", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
+        .run("acceptance-event", "order-acceptance-audit", "accepted", "accepted in test", "merchant-1");
+      // Mirrors the production sentinel: a missing audit event must abort the status change.
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'acceptance_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='accepted')")
+        .run("acceptance-guard", "order-acceptance-audit", "merchant-1", "order-acceptance-audit", "merchant-1", "order-acceptance-audit");
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-acceptance-audit'").get()).toEqual({ status: "pending" });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-acceptance-audit'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
