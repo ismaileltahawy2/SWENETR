@@ -62,8 +62,8 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(api).toContain('import { allocateIncludedUplift, distributeAssociationPool } from "../commerce/commission-allocation"');
-  expect(handler).toContain("allocateIncludedUplift(commissionMinor)");
+  expect(api).toContain('import { allocateCommissionAmount, distributeAssociationPool } from "../commerce/commission-allocation"');
+  expect(handler).toContain("allocateCommissionAmount(commissionMinor)");
   expect(handler).toContain("grossMinor: order.total_minor");
   expect(handler).toContain("commissionBasisMinor");
   expect(handler).toContain("swenetr_commission_unit_minor * order.quantity");
