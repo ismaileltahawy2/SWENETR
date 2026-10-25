@@ -241,7 +241,7 @@ test("allocated order payable total and currency remain immutable", () => {
     insertAllocation(db, "immutable-total-currency-order", 50_500);
 
     expect(() => db.query(
-      "UPDATE orders SET total_minor=50501 WHERE id='immutable-total-currency-order'",
+      "UPDATE orders SET total_minor=50501, commission_basis_minor=50501 WHERE id='immutable-total-currency-order'",
     ).run()).toThrow();
     expect(() => db.query(
       "UPDATE orders SET currency='USD' WHERE id='immutable-total-currency-order'",
