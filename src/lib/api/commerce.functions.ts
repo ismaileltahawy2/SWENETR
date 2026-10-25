@@ -192,7 +192,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,"pending",product.canonical_product_id ?? null),
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId),
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'order_creation_guard',NULL WHERE EXISTS (SELECT 1 FROM orders WHERE id=?) AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='created')").bind(uuid(),orderId,orderId,orderId)
     ]);
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
