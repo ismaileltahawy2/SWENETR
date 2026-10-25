@@ -577,3 +577,40 @@ test("database blocks settlement conversions until the reviewed settlement workf
     sqlite.close();
   }
 });
+
+
+test("database rejects direct mutation or deletion of immutable FX evidence", async () => {
+  const { sqlite, db } = createMigratedDatabase();
+  try {
+    await persistCurrencyConversion(db, request);
+
+    expect(() => sqlite.query(
+      "UPDATE exchange_rate_snapshots SET rate_scaled = rate_scaled + 1 WHERE id = ?",
+    ).run("fx-writer-usd-egp"))
+      .toThrow(/exchange rate snapshots are immutable/);
+    expect(() => sqlite.query(
+      "DELETE FROM exchange_rate_snapshots WHERE id = ?",
+    ).run("fx-writer-usd-egp"))
+      .toThrow(/exchange rate snapshots cannot be deleted/);
+
+    expect(() => sqlite.query(
+      "UPDATE currency_conversions SET target_amount_minor = target_amount_minor + 1 WHERE reference_id = ?",
+    ).run(request.referenceId))
+      .toThrow(/currency conversion records are immutable/);
+    expect(() => sqlite.query(
+      "DELETE FROM currency_conversions WHERE reference_id = ?",
+    ).run(request.referenceId))
+      .toThrow(/currency conversion records cannot be deleted/);
+
+    expect(sqlite.query(
+      "SELECT rate_scaled FROM exchange_rate_snapshots WHERE id = ?",
+    ).get("fx-writer-usd-egp"))
+      .toEqual({ rate_scaled: 5_000_000_000 });
+    expect(sqlite.query(
+      "SELECT CAST(target_amount_minor AS TEXT) AS target_amount_minor FROM currency_conversions WHERE reference_id = ?",
+    ).get(request.referenceId))
+      .toEqual({ target_amount_minor: "50000" });
+  } finally {
+    sqlite.close();
+  }
+});
