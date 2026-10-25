@@ -955,3 +955,28 @@ test("a cancellation audit-event write failure rolls back both cancellation and 
     db.close();
   }
 });
+
+
+test("fulfillment rolls back when its commission-allocation audit event is missing", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.exec("CREATE TRIGGER test_ignore_commission_allocated_event BEFORE INSERT ON order_events WHEN NEW.event_type='commission_allocated' BEGIN SELECT RAISE(IGNORE); END");
+    const attempt = db.transaction(() => {
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id='order-1' AND status='accepted')")
+        .run("allocation-missing-event", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1, "commission-split-v1-50-40-10");
+      db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='order-1' AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE id='allocation-missing-event')")
+        .run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','allocated in test',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id='allocation-missing-event')")
+        .run("commission-event-ignored", "order-1", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='order-1' AND o.merchant_id='merchant-1' AND o.status='fulfilled' AND a.id='allocation-missing-event') OR NOT EXISTS (SELECT 1 FROM order_events WHERE order_id='order-1' AND event_type='commission_allocated')")
+        .run("fulfillment-guard", "order-1", "merchant-1");
+    });
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted", commission_status: "pending" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='commission_allocated'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
