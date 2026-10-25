@@ -32,5 +32,5 @@ Do not merge PR #30 directly to `main`; retain PR #25's stale-snapshot guards an
 ## Current limitations
 
 - Project tests/build and live D1/Worker integration have not been run from this environment; the newly expanded SQLite tests are committed but unexecuted.
-- The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. Await a new CircleCI result for this commit before treating any tests/build as passed.
+- The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. The subsequent CircleCI status for the current branch reports `Your tests failed on CircleCI` (pipeline #672). The detailed job log is still needed to identify the failing step; do not treat tests or build as passed until the specific failure is corrected and CI succeeds.
 - This checklist does not authorize merge, deployment, schema changes to production, billing changes, or modifications to secrets/DNS.
