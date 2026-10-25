@@ -633,6 +633,8 @@ test("seed cleanup deletes only named unreferenced design products", () => {
 test("database enforces commission status on fulfillment and cancellation", () => {
   const fulfillmentDb = createMigratedDatabase();
   try {
+    expect(() => fulfillmentDb.query("UPDATE orders SET commission_status='eligible' WHERE id='order-1'").run()).toThrow();
+    expect(() => fulfillmentDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_status) VALUES ('order-eligible-insert','product-1','merchant-1','Buyer','0000000000','Test address',1,1000,1000,'pending','eligible')").run()).toThrow();
     fulfillmentDb.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-status-guard", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
     expect(() => fulfillmentDb.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run()).toThrow();
