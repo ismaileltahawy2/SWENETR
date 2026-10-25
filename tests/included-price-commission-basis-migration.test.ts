@@ -252,3 +252,21 @@ test("allocated order payable total and currency remain immutable", () => {
   }
 });
 
+test("allocated order referral attribution cannot be rewritten", () => {
+  const db = makeDb();
+  try {
+    insertAcceptedOrder(db, "immutable-referral-order", 50_000);
+    insertAllocation(db, "immutable-referral-order", 50_000);
+
+    expect(() => db.query(
+      "UPDATE orders SET referral_code='replacement-referral' WHERE id='immutable-referral-order'",
+    ).run()).toThrow(/allocated order attribution is immutable/);
+
+    expect(db.query(
+      "SELECT referral_code FROM orders WHERE id='immutable-referral-order'",
+    ).get()).toEqual({ referral_code: null });
+  } finally {
+    db.close();
+  }
+});
+
