@@ -2,13 +2,14 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
+import { allocateIncludedUplift, distributeAssociationPool } from "../commerce/commission-allocation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { calculateProjectPrice } from "../project-pricing";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
-type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null };
-type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; display_price_minor?: number; swenetr_commission_unit_minor?: number; swenetr_commission_rate_bps?: number };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; base_unit_price_minor?: number; project_uplift_unit_minor?: number; project_uplift_rate_bps?: number; swenetr_commission_unit_minor?: number; swenetr_commission_rate_bps?: number; external_platform_fee_total_minor?: number; external_platform_id?: string | null; external_platform_fee_policy_version?: string | null; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -116,7 +117,10 @@ export const getAccount = createServerFn({ method: "GET" }).handler(async () => 
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
   const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
-  return { products: products.results ?? [] };
+  return { products: (products.results ?? []).map((product) => {
+    const pricing = calculateProjectPrice(product.price_minor);
+    return { ...product, display_price_minor: product.price_minor, swenetr_commission_unit_minor: pricing.commissionMinor, swenetr_commission_rate_bps: pricing.rateBps };
+  }) };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => Math.round(price * 100) >= 1, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
   const user = await currentUser();
@@ -161,7 +165,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
     return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   }
-  const total = product.price_minor * data.quantity;
+  const pricing = calculateProjectPrice(product.price_minor);
+  const total = pricing.customerUnitTotalMinor * data.quantity;
   if (!Number.isSafeInteger(total) || total < 1) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
@@ -169,7 +174,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id,base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,product.price_minor,0,0,pricing.commissionMinor,pricing.rateBps,0,null,null),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
     ]);
   } catch {
@@ -186,7 +191,7 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
   const [products, orders, stats] = await Promise.all([
     db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE owner_id=? AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 50").bind(user.id).all<Product>(),
     db.prepare("SELECT orders.*, products.title AS product_title FROM orders JOIN products ON products.id=orders.product_id AND products.owner_id=orders.merchant_id WHERE orders.merchant_id=? ORDER BY orders.created_at DESC LIMIT 50").bind(user.id).all<Order>(),
-    db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END) AS salesMinor FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;salesMinor:number|null}>()
+    db.prepare("SELECT COUNT(DISTINCT CASE WHEN products.status='active' AND products.deleted_at IS NULL THEN products.id END) AS products, COUNT(orders.id) AS orders, SUM(CASE WHEN orders.status='pending' THEN 1 ELSE 0 END) AS pending, SUM(CASE WHEN orders.status='fulfilled' THEN orders.unit_price_minor * orders.quantity ELSE 0 END) AS salesMinor FROM products LEFT JOIN orders ON orders.product_id=products.id AND orders.merchant_id=products.owner_id WHERE products.owner_id=?").bind(user.id).first<{products:number;orders:number;pending:number;salesMinor:number|null}>()
   ]);
   return { user, products: products.results ?? [], orders: orders.results ?? [], stats: { products: stats?.products ?? 0, orders: stats?.orders ?? 0, pending: stats?.pending ?? 0, salesMinor: stats?.salesMinor ?? 0 } };
 });
@@ -207,10 +212,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
+      const order = await db.prepare("SELECT id,total_minor,unit_price_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_rate_bps,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;unit_price_minor:number;quantity:number;swenetr_commission_unit_minor:number;swenetr_commission_rate_bps:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!Number.isSafeInteger(order.swenetr_commission_rate_bps) || order.swenetr_commission_rate_bps <= 0) {
+        return { ok: false as const, message: "هذا الطلب لا يحتوي على لقطة عمولة معتمدة؛ يلزم مراجعته قبل إتمامه." };
+      }
+      const commissionBasisMinor = order.unit_price_minor * order.quantity;
+      const commissionMinor = order.swenetr_commission_unit_minor * order.quantity;
+      if (!Number.isSafeInteger(commissionBasisMinor) || !Number.isSafeInteger(commissionMinor)) {
+        return { ok: false as const, message: "تعذر التحقق من أساس العمولة بأمان؛ يلزم مراجعة الطلب." };
+      }
       const allocationId = uuid();
-      const allocation = calculateCommissionAllocation(order.total_minor);
+      const allocation = { grossMinor: order.total_minor, ...allocateIncludedUplift(commissionMinor) };
       const identity = order.canonical_product_id
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
         : null;
@@ -224,7 +237,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const statements = [
         // Create the unique ledger entry while the order is still accepted.
         // The database trigger then prevents fulfillment unless this entry exists.
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor,order.id,user.id,order.id),
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,commissionBasisMinor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor,order.id,user.id,order.id),
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)").bind(data.orderId,user.id,allocationId),
       ];
       if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));
