@@ -32,18 +32,41 @@ function createMigratedDatabase() {
 
 
 function createEligibleAssociationRewardDatabase() {
-  const db = createMigratedDatabase();
-  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-    .run("association-eligible-merchant", "Eligible Association Merchant", "association-eligible@example.invalid", "test-hash", "test-salt", "merchant");
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  const files = readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .sort();
+
+  for (const file of files) {
+    const migration = readFileSync(join(migrationDir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
+  }
+
+  const insertUser = db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)");
+  insertUser.run("merchant-reserve-test", "Reserve Test Merchant", "reserve-merchant@example.invalid", "test-hash", "test-salt", "merchant");
+  insertUser.run("customer-reserve-test", "Reserve Test Customer", "reserve-customer@example.invalid", "test-hash", "test-salt", "customer");
+  insertUser.run("association-eligible-merchant", "Eligible Association Merchant", "association-eligible@example.invalid", "test-hash", "test-salt", "merchant");
+
   db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
     .run("association-canonical-product", "Fixture Brand", "Fixture Model", "new", "fixture-brand-model-new", "verified", "2026-10-25T00:00:00Z");
-  db.query("UPDATE products SET canonical_product_id='association-canonical-product' WHERE id='product-reserve-test'").run();
-  db.query("UPDATE orders SET canonical_product_id='association-canonical-product',status='fulfilled' WHERE id='order-reserve-test'").run();
+
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
+    .run("product-reserve-test", "merchant-reserve-test", "Reserve Fixture", 1000, 5, "association-canonical-product", "active");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id,status) VALUES (?,?,?,?,?,?,?)")
     .run("association-eligible-product", "association-eligible-merchant", "Matching Association Listing", 1000, 5, "association-canonical-product", "active");
+
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-reserve-test", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending", "association-canonical-product");
+  db.query("UPDATE orders SET status='accepted' WHERE id='order-reserve-test'").run();
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-test'").run();
+
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("allocation-reserve-test", "order-reserve-test", "commission:reserve-test", "EGP", 1000, 10, 5, 4, 1);
+
   return db;
 }
-
 const releaseGuard = `CREATE TRIGGER trg_commission_reserves_no_release_update
 BEFORE UPDATE OF status ON commission_reserves
 WHEN NEW.status = 'released'
