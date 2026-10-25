@@ -168,6 +168,9 @@ test("fulfillment reports success only after both allocation and order transitio
   // These SQL statements and their IDs are assembled before db.batch is invoked.
   expect(handler).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'");
   expect(handler).toContain("'fulfillment_guard',NULL");
+  expect(handler).toContain("SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'");
+  expect(handler).toContain("SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id");
+  expect(handler).toContain("a.association_pool_minor");
   expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
   expect(handler.slice(batchStart, successResponse)).toContain("catch {");
   expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
