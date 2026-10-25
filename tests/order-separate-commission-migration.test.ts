@@ -85,6 +85,7 @@ test("new orders enforce the merchant price plus per-unit SWENETR commission and
       external_platform_fee_total_minor
     ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("bad-total", 50000, 151499, 3, 500, 100, 0)).toThrow();
 
+    expect(() => db.query("UPDATE orders SET swenetr_commission_rate_bps=200,swenetr_commission_unit_minor=1000,total_minor=153000 WHERE id='new-order'").run()).toThrow();
     expect(() => db.query("UPDATE orders SET total_minor=150000 WHERE id='new-order'").run()).toThrow();
   } finally {
     db.close();
