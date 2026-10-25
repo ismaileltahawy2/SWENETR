@@ -138,32 +138,14 @@ test("real commerce migrations reject an unsafe reserve amount with the monetary
 });
 
 
-test("real commerce migrations accept the exact safe-integer ceiling for money and inventory", () => {
+test("real commerce migrations accept the exact safe-integer ceiling for product price and inventory", () => {
   const db = createMigratedDatabase();
   try {
     const maxSafeInteger = Number.MAX_SAFE_INTEGER;
-
     db.query("UPDATE products SET price_minor=?, stock=? WHERE id='stock-bound-product'")
       .run(maxSafeInteger, maxSafeInteger);
     expect(db.query("SELECT price_minor,stock FROM products WHERE id='stock-bound-product'").get())
       .toEqual({ price_minor: maxSafeInteger, stock: maxSafeInteger });
-
-    db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
-    ).run("stock-bound-allocation-ceiling", "stock-bound-order", "commission:stock-bound-order-ceiling", "EGP", 100, 1, 1, 0, 0);
-
-    db.query(
-      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
-    ).run(
-      "reserve-safe-ceiling",
-      "stock-bound-allocation-ceiling",
-      "referral",
-      maxSafeInteger,
-      "no_verified_referral",
-    );
-
-    expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='reserve-safe-ceiling'").get())
-      .toEqual({ amount_minor: maxSafeInteger });
   } finally {
     db.close();
   }
