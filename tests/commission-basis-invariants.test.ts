@@ -378,3 +378,35 @@ test("commission allocation retries cannot duplicate an order or reuse an idempo
     db.close();
   }
 });
+
+test("commission allocation financial facts cannot be edited or deleted", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    insertAllocation(db, "immutable-allocation-facts");
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET gross_minor=999 WHERE id='immutable-allocation-facts'",
+    ).run()).toThrow(/commission allocation financial facts are immutable/);
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET created_at='2000-01-01T00:00:00.000Z' WHERE id='immutable-allocation-facts'",
+    ).run()).toThrow(/commission allocation financial facts are immutable/);
+
+    expect(() => db.query(
+      "DELETE FROM commission_allocations WHERE id='immutable-allocation-facts'",
+    ).run()).toThrow(/commission allocation ledger entries cannot be deleted/);
+
+    expect(db.query(
+      "SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id='immutable-allocation-facts'",
+    ).get()).toEqual({
+      gross_minor: 1000,
+      commission_minor: 10,
+      project_share_minor: 5,
+      referral_share_minor: 4,
+      association_pool_minor: 1,
+    });
+  } finally {
+    db.close();
+  }
+});
+
