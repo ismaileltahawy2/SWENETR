@@ -149,6 +149,7 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
+  if (data.referralCode) return { ok: false as const, message: "نظام الإحالات قيد التحقق؛ لا يمكن قبول كود إحالة قبل تفعيل التحقق من الملكية والصلاحيات." };
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const db = requireDb();
