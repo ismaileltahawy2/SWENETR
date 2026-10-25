@@ -274,3 +274,26 @@ test("reporting conversion derives the source amount from the merchant's fulfill
   expect(handler).toContain('conversionRuleVersion: "fx-minor-units-v1"');
 });
 
+test("order placement keeps stock reservation, order creation, and audit event in one atomic batch", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const batchStart = handler.indexOf("await db.batch([");
+  const batchEnd = handler.indexOf("]);", batchStart);
+  const batch = handler.slice(batchStart, batchEnd);
+
+  expect(batchStart).toBeGreaterThanOrEqual(0);
+  expect(batchEnd).toBeGreaterThan(batchStart);
+  expect(batch.indexOf("UPDATE products SET stock=stock-?")).toBeLessThan(batch.indexOf("INSERT INTO orders"));
+  expect(batch).toContain("stock>=? AND owner_id=? AND price_minor=? AND currency=?");
+  expect(batch).toContain("WHERE changes()=1");
+  expect(batch).toContain("INSERT INTO order_events");
+  expect(batch).toContain("'order_creation_guard',NULL");
+  expect(batch).toContain("e.id=? AND e.event_type='created'");
+  expect(handler).toContain("catch {");
+  expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e");
+  expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain(".bind(creationEventId,orderId,product.owner_id)");
+  expect(handler.indexOf("SELECT o.id FROM orders o JOIN order_events e")).toBeGreaterThan(handler.indexOf("catch {"));
+});
+
