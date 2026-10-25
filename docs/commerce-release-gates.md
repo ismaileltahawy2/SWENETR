@@ -81,3 +81,13 @@ Add database constraints and regression tests that prove the allocation sums exa
 - Project tests/build and live D1/Worker integration have not been run from this environment; the newly expanded SQLite tests are committed but unexecuted.
 - The pricing branch initially had no `.circleci/config.yml`; CircleCI explicitly reported `No configuration was found in your project` (pipeline #685). Restored the verification configuration from the known working fulfillment branch in commit `a90a6d68`. Commit `bcd4f4c321d883578b3a174a5dd5af7edacf282f` passed, but the latest documentation-only head `6d47fd36ee79f5f292fe1af52588b4fcb0fd86f6` failed CircleCI. The failure's exact step/log remains unavailable; do not infer its cause or carry the earlier success forward.
 - This checklist does not authorize merge, deployment, schema changes to production, billing changes, or modifications to secrets/DNS.
+
+## Pricing policy change — 2026-10-25
+
+The active product-price rule is now: the merchant's listed price remains unchanged and visible as the product price; SWENETR's 1% commission is calculated from that merchant price and shown as a separate line item. The customer total for a SWENETR-direct order is the merchant price multiplied by quantity plus the separately calculated SWENETR commission multiplied by quantity. Never calculate the commission from the already-totalled amount.
+
+External marketplace/platform fees are not SWENETR commission and must not be invented or universally applied by SWENETR. Show or collect them only when the specific external platform's policy actually applies; identify them as that platform's own fee, separately from the merchant's product price and SWENETR commission.
+
+The current pricing helper and UI now reflect the separate-line model. **Database integration is not yet release-ready:** before considering this complete, reconcile order snapshot columns and any database triggers/checks that assume `total_minor = unit_price_minor * quantity`. The order record must preserve the merchant unit price, SWENETR commission amount/rate, external-platform fee only when actually known/applicable, and final payable total as separate auditable values. Add migration and SQLite regression tests without rewriting migrations that may already have been applied. Verify cancellation/refund/commission-ledger calculations against the new total model.
+
+Latest observed CI for PR #30 commit `50dfcaaf6cd136035eba8fe92fd5ab29b1ae72ef`: pending at https://app.circleci.com/workflow/b23bee92-2cd6-4018-a228-0770d0e33b4f/job/c0593f27-bbb3-4860-b403-dd3f57450700. Do not call the current revision green until CircleCI reports success.
