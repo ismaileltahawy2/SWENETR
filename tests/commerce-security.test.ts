@@ -19,7 +19,9 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
   expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
-  expect(handler).toContain("const total = product.price_minor * data.quantity");
+  expect(handler).toContain("const pricing = calculateProjectPrice(product.price_minor)");
+  expect(handler).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
+  expect(handler).toContain("swenetr_commission_unit_minor,swenetr_commission_rate_bps");
 });
 
 test("login and registration use bounded attempt windows", () => {
@@ -60,8 +62,12 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(api).toContain('import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation"');
-  expect(handler).toContain("calculateCommissionAllocation(order.total_minor)");
+  expect(api).toContain('import { allocateIncludedUplift, distributeAssociationPool } from "../commerce/commission-allocation"');
+  expect(handler).toContain("allocateIncludedUplift(commissionMinor)");
+  expect(handler).toContain("grossMinor: order.total_minor");
+  expect(handler).toContain("commissionBasisMinor");
+  expect(handler).toContain("swenetr_commission_unit_minor * order.quantity");
+  expect(handler).not.toContain("calculateCommissionAllocation(order.total_minor)");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
   expect(handler).toContain("AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
