@@ -310,6 +310,23 @@ if (!reserveImmutabilityMigration.includes("CREATE TRIGGER IF NOT EXISTS trg_com
   failures.push("Commission reserve records must be immutable append-only monetary audit records");
 }
 
+const appendOnlyReplaceGuards = read("migrations/0021_append_only_replace_guards.sql");
+for (const trigger of [
+  "trg_commission_allocations_no_replace",
+  "trg_association_rewards_no_replace",
+  "trg_commission_reserves_no_replace",
+  "trg_identity_review_events_no_replace",
+  "trg_order_events_no_replace",
+]) {
+  if (!appendOnlyReplaceGuards.includes(`CREATE TRIGGER IF NOT EXISTS ${trigger}`)) {
+    failures.push(`Append-only ledger migration must block SQLite REPLACE bypass: ${trigger}`);
+  }
+}
+if ((appendOnlyReplaceGuards.match(/BEFORE INSERT ON/g) ?? []).length !== 5 ||
+    !appendOnlyReplaceGuards.includes("INSERT OR REPLACE")) {
+  failures.push("Append-only ledger migration must guard all five immutable record tables before conflict replacement");
+}
+
 if (failures.length > 0) {
   console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
