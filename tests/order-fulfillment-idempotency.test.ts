@@ -192,3 +192,29 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
   }
 });
 
+test("cancellation sentinel rolls back status and stock when its audit event is missing", () => {
+  const db = createMigratedDatabase();
+  try {
+    // Model the already-reserved unit before cancellation.
+    db.query("UPDATE products SET stock=1 WHERE id=?").run("product-1");
+
+    const attempt = db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      // Inject a missing audit event. The production sentinel must make the whole batch fail closed.
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE 0")
+        .run("cancel-event-missing", "order-1", "cancelled", "test cancellation", "merchant-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')")
+        .run("cancel-guard", "order-1", "merchant-1", "cancel-event-missing", "order-1", "merchant-1");
+    });
+
+    expect(() => attempt()).toThrow();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
