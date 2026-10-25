@@ -681,3 +681,39 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
     db.close();
   }
 });
+
+
+test("Association rewards cannot overdraw a pool already consumed by reserves", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "association-reserve-before-reward",
+      "allocation-reserve-test",
+      "association",
+      1,
+      "no_eligible_merchants",
+    );
+
+    expect(() => db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-over-reserved-pool",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      2,
+      "EGP",
+      "verified-test-fixture",
+    )).toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-over-reserved-pool'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'").get())
+      .toEqual({ amount: 1 });
+  } finally {
+    db.close();
+  }
+});
