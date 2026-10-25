@@ -28,12 +28,10 @@ WHEN NOT EXISTS (
   )
   SELECT 1
   FROM ranked
-  WHERE
-    (bucket = 'project' AND NEW.project_share_minor = base_amount + CASE WHEN leftover > remainder_rank THEN 1 ELSE 0 END)
-    OR (bucket = 'referral' AND NEW.referral_share_minor = base_amount + CASE WHEN leftover > remainder_rank THEN 1 ELSE 0 END)
-    OR (bucket = 'association' AND NEW.association_pool_minor = base_amount + CASE WHEN leftover > remainder_rank THEN 1 ELSE 0 END)
-  GROUP BY bucket
-  HAVING COUNT(*) = 3
+  GROUP BY leftover
+  HAVING SUM(CASE WHEN bucket = 'project' AND NEW.project_share_minor = base_amount + CASE WHEN leftover > remainder_rank THEN 1 ELSE 0 END THEN 1 ELSE 0 END)
+       + SUM(CASE WHEN bucket = 'referral' AND NEW.referral_share_minor = base_amount + CASE WHEN leftover > remainder_rank THEN 1 ELSE 0 END THEN 1 ELSE 0 END)
+       + SUM(CASE WHEN bucket = 'association' AND NEW.association_pool_minor = base_amount + CASE WHEN leftover > remainder_rank THEN 1 ELSE 0 END THEN 1 ELSE 0 END) = 3
 )
 BEGIN
   SELECT RAISE(ABORT, 'commission allocation must follow the exact 50/40/10 largest-remainder split');
