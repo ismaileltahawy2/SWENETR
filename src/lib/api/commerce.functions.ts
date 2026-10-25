@@ -402,7 +402,7 @@ export const reviewCanonicalProductIdentity = createServerFn({ method: "POST" })
   } catch {
     return { ok: false as const, message: "تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية." };
   }
-  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes || !results[2]?.meta?.changes) {
+  if (!results[0]?.meta?.changes || !results[1]?.meta?.changes) {
     return { ok: false as const, message: "تعذر تأكيد مراجعة هوية المنتج وسجل التدقيق معًا." };
   }
   return { ok: true as const, status: data.status, message: data.status === "verified"
