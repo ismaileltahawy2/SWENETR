@@ -126,6 +126,18 @@ test("a fulfilled order cannot receive a second commission allocation on retry",
   } finally { db.close(); }
 });
 
+test("commission allocations must declare the approved rule version", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-stale-rule", "order-1", "commission:stale-rule", "EGP", 1000, 10, 5, 4, 1, "commission-split-v0-60-40")).toThrow();
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-approved-rule", "order-1", "commission:approved-rule", "EGP", 1000, 10, 5, 4, 1, "commission-split-v1-50-40-10");
+    expect(db.query("SELECT rule_version FROM commission_allocations WHERE id='allocation-approved-rule'").get())
+      .toEqual({ rule_version: "commission-split-v1-50-40-10" });
+  } finally { db.close(); }
+});
+
 test("commission fee must match gross at one percent", () => {
   const db = createMigratedDatabase();
   try {
