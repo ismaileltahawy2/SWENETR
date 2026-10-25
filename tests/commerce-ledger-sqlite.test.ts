@@ -276,6 +276,34 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
+test("commission reserve writes cannot exceed a bucket or the total distributable shares", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-reserve-cap", "order-1", "commission:reserve-cap", "EGP", 1000, 10, 5, 4, 1);
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-full", "allocation-reserve-cap", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-over", "allocation-reserve-cap", "referral", 1, "held_for_review")).toThrow();
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-association-full", "allocation-reserve-cap", "association", 1, "no_eligible_merchants");
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-rounding-overall", "allocation-reserve-cap", "rounding", 1, "fractional_minor_unit_remainder")).toThrow();
+
+    expect(db.query("SELECT bucket_key,amount_minor FROM commission_reserves WHERE allocation_id='allocation-reserve-cap' ORDER BY bucket_key").all())
+      .toEqual([
+        { bucket_key: "association", amount_minor: 1 },
+        { bucket_key: "referral", amount_minor: 4 },
+      ]);
+  } finally {
+    db.close();
+  }
+});
+
 test("commission reserves are immutable monetary audit records", () => {
   const db = createMigratedDatabase();
   try {
