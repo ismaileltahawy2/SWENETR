@@ -351,14 +351,15 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("immutable-merchant", "Immutable Merchant", "immutable@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("reward-merchant", "Reward Merchant", "reward-merchant@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
+    .run("immutable-identity", "Brand", "Model", "new", "immutable-brand-model");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,'Reward Product','General',10000,'EGP',1,'active',?)")
     .run("reward-product", "reward-merchant", "immutable-identity");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("reward-merchant-2", "Reward Merchant Two", "reward-merchant-2@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,'Reward Product Two','General',10000,'EGP',1,'active',?)")
     .run("reward-product-2", "reward-merchant-2", "immutable-identity");
-  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-    .run("immutable-identity", "Brand", "Model", "new", "immutable-brand-model");
+
   db.query("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) VALUES (?,?,?,?,?,?)")
     .run("immutable-review-event", "immutable-identity", "immutable-merchant", "unverified", "verified", "Verified product identity");
   expect(() => db.query("UPDATE canonical_product_identity_events SET note='rewritten' WHERE id='immutable-review-event'").run()).toThrow();
