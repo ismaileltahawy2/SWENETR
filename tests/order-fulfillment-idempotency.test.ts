@@ -290,3 +290,30 @@ test("stale referral attribution cannot create a commission allocation", () => {
   }
 });
 
+test("failed stock restoration aborts cancellation and preserves its audit history", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("UPDATE products SET stock=1 WHERE id='product-1'").run();
+    db.exec("CREATE TRIGGER suppress_stock_restore BEFORE UPDATE OF stock ON products WHEN NEW.stock > OLD.stock BEGIN SELECT RAISE(IGNORE); END");
+
+    expect(() => db.transaction(() => {
+      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+        .run("order-1", "merchant-1");
+      db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
+        .run("order-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
+        .run("cancel-event-suppressed", "order-1", "merchant-1");
+      // Mirrors the production sentinel: if stock restoration/event is missing,
+      // the NOT NULL note constraint aborts the batch and rolls the status back.
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')")
+        .run("cancel-guard", "order-1", "merchant-1", "cancel-event-suppressed", "order-1", "merchant-1");
+    })()).toThrow();
+
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
