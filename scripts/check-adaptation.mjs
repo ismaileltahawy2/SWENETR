@@ -224,8 +224,11 @@ const createProductEnd = commerceApi.indexOf("export const deleteMerchantProduct
 const createProductHandler = createProductStart >= 0
   ? commerceApi.slice(createProductStart, createProductEnd > createProductStart ? createProductEnd : undefined)
   : "";
-if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
-  failures.push("Product prices must remain at least one minor currency unit after conversion to stored cents");
+const usesSharedMinorUnitConversion = commerceApi.includes('from "../commerce/major-to-minor-units"') &&
+  createProductHandler.includes("majorToMinorUnits(price, 2) >= 1") &&
+  createProductHandler.includes("majorToMinorUnits(data.price, 2)");
+if (!usesSharedMinorUnitConversion) {
+  failures.push("Product prices must use the shared decimal-safe majorToMinorUnits conversion for both minimum-price validation and stored minor units");
 }
 
 
