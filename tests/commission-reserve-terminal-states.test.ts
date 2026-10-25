@@ -495,3 +495,40 @@ test("Association reward eligibility cannot be bypassed by a direct database ins
     db.close();
   }
 });
+
+
+test("Association rewards and reserves share one finite allocation pool", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-pool-share",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+
+    // The allocation's Association pool is 2 minor units; 1 is already rewarded.
+    expect(() => db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "association-reserve-over-combined-pool",
+      "allocation-reserve-test",
+      "association",
+      2,
+      "no_eligible_merchants",
+    )).toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'").get())
+      .toEqual({ amount: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='association-reserve-over-combined-pool'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
