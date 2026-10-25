@@ -115,7 +115,7 @@ test("migration backfills a populated pre-migration database without changing hi
 });
 
 
-test("quantity-three order snapshots payable total and commission basis separately", () => {
+test("historical included-price quantity-three order preserves its payable total and commission basis separately", () => {
   const db = makeDb();
   try {
     insertAcceptedOrder(db, "included-order-qty-three", 150_000, 3);
