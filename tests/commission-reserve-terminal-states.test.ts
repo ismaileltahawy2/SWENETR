@@ -717,3 +717,40 @@ test("Association rewards cannot overdraw a pool already consumed by reserves", 
     db.close();
   }
 });
+
+
+test("commission reserve retries cannot duplicate the same allocation bucket and reason", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertReserve = db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    );
+    insertReserve.run(
+      "reserve-idempotency-first",
+      "allocation-reserve-test",
+      "referral",
+      2,
+      "no_verified_referral",
+    );
+
+    // Leave enough bucket capacity that the duplicate is rejected by logical
+    // identity, not by the aggregate amount cap.
+    expect(() => insertReserve.run(
+      "reserve-idempotency-replay",
+      "allocation-reserve-test",
+      "referral",
+      1,
+      "no_verified_referral",
+    )).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count, SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='referral' AND reason='no_verified_referral'",
+    ).get()).toEqual({ count: 1, amount: 2 });
+    expect(db.query("SELECT id,amount_minor,status FROM commission_reserves WHERE id='reserve-idempotency-first'").get())
+      .toEqual({ id: "reserve-idempotency-first", amount_minor: 2, status: "reserved" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-idempotency-replay'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
