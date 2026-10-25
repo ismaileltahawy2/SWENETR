@@ -74,7 +74,7 @@ test("SQLite ledger invariant allows a matching allocation and fulfillment exact
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='order-1' AND status='accepted'").run();
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -95,7 +95,7 @@ test("an order with a commission allocation cannot be cancelled or have stock re
     // Mirror the complete cancellation batch inside one SQLite transaction.
     // The trigger must abort the first statement before stock restoration or event insertion.
     const cancelBatch = db.transaction(() => {
-      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
@@ -119,7 +119,7 @@ test("a fulfilled order cannot receive a second commission allocation on retry",
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(id, "order-1", key, "EGP", 1000, 10, 5, 4, 1);
     insertAllocation("allocation-first", "commission:order-1");
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='order-1' AND status='accepted'").run();
     expect(() => insertAllocation("allocation-retry", "commission:order-1-retry")).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 1 });
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "fulfilled" });
@@ -157,7 +157,7 @@ test("commission allocation cannot be created for an order outside accepted stat
 test("cancelled orders cannot receive commission allocations", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run();
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id='order-1'").run();
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-cancelled", "order-1", "commission:cancelled-order", "EGP", 1000, 10, 5, 4, 1)).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
@@ -217,7 +217,7 @@ test("order status transitions follow the server-side lifecycle and terminal sta
   const db = createMigratedDatabase();
   try {
     expect(() => db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run()).toThrow();
-    expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).not.toThrow();
+    expect(() => db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id='order-1'").run()).not.toThrow();
     expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='order-1'").run()).toThrow();
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run()).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "cancelled" });
@@ -232,7 +232,7 @@ test("fulfilled orders are terminal and cannot be cancelled or reopened", () => 
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-1", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
-    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='order-1' AND status='accepted'").run();
 
     expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).toThrow();
     expect(() => db.query("UPDATE orders SET status='pending' WHERE id='order-1'").run()).toThrow();
@@ -284,7 +284,7 @@ test("cancellation restores stock once and records one event", () => {
     db.query("UPDATE orders SET referral_code='ref-test', commission_status='pending' WHERE id='order-1'").run();
     // Mirror D1 batch atomicity so a failure in any cancellation step rolls back all steps.
     const cancel = db.transaction(() => {
-      db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+      db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
         .run("order-1", "merchant-1");
       db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
         .run("order-1", "order-1");
