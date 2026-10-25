@@ -152,6 +152,10 @@ test("fulfillment reports success only after both allocation and order transitio
   expect(successResponse).toBeGreaterThan(transitionFailure);
   expect(handler.slice(batchStart, successResponse)).toContain("ربما تغيّرت حالته في طلب متزامن");
   expect(handler.slice(batchStart, successResponse)).not.toContain("DELETE FROM commission_allocations");
+  expect(handler.slice(batchStart, successResponse)).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)");
+  expect(handler.slice(batchStart, successResponse)).toContain("'fulfillment_guard',NULL");
+  expect(handler.slice(batchStart, successResponse)).toContain("catch {");
+  expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
 });
 
 test("database rejects fulfilled orders without a commission allocation", () => {
