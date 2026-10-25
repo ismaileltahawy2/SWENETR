@@ -155,7 +155,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const db = requireDb();
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"|"deleted_at">>();
+  const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
   // Seed/demo products have no merchant owner; never create an orphan order for them.
   if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
