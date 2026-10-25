@@ -641,6 +641,7 @@ test("database enforces commission status on fulfillment and cancellation", () =
     fulfillmentDb.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='order-1'").run();
     expect(fulfillmentDb.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
       .toEqual({ status: "fulfilled", commission_status: "eligible" });
+    expect(() => fulfillmentDb.query("UPDATE orders SET commission_status='pending' WHERE id='order-1'").run()).toThrow();
   } finally {
     fulfillmentDb.close();
   }
@@ -653,6 +654,8 @@ test("database enforces commission status on fulfillment and cancellation", () =
     cancellationDb.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id='order-1'").run();
     expect(cancellationDb.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
       .toEqual({ status: "cancelled", commission_status: "cancelled" });
+    expect(() => cancellationDb.query("UPDATE orders SET commission_status='pending' WHERE id='order-1'").run()).toThrow();
+    expect(() => cancellationDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES ('order-cancelled-insert','product-1','merchant-1','Buyer','0000000000','Test address',1,1000,1000,'cancelled')").run()).toThrow();
   } finally {
     cancellationDb.close();
   }
