@@ -152,8 +152,11 @@ if (!terminalAllocationWritesMigration.includes("trg_commission_reserve_requires
 const associationRewardMigration = read("migrations/0018_association_reward_allocation_guards.sql");
 if (!associationRewardMigration.includes("trg_association_reward_matches_eligible_allocation") ||
     !associationRewardMigration.includes("trg_association_reward_within_pool_share") ||
+    !associationRewardMigration.includes("o.status = 'fulfilled'") ||
+    !associationRewardMigration.includes("o.commission_status = 'eligible'") ||
+    !associationRewardMigration.includes("reserve.bucket_key = 'association'") ||
     !associationRewardMigration.includes("association_pool_minor")) {
-  failures.push("Association rewards must match a verified eligible order/product and remain within the allocated Association pool");
+  failures.push("Association rewards must match a fulfilled eligible order and verified product while conserving the full Association pool including reserves");
 }
 const orderAuditMigration = read("migrations/0017_order_audit_immutability.sql");
 if (!orderAuditMigration.includes("trg_order_events_no_update") ||
