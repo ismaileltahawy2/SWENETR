@@ -209,3 +209,54 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
     db.close();
   }
 });
+
+
+test("database rejects policy-invalid 50/40/10 splits even when the fee total is conserved", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
+      const orderId = `invalid-split-order-${commissionMinor}`;
+      const grossMinor = commissionMinor * 100;
+      const allocation = calculateCommissionAllocation(grossMinor);
+      db.query(
+        "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        orderId,
+        "commission-basis-product",
+        "commission-basis-merchant",
+        "Fixture Customer",
+        "0000000000",
+        "Invalid split fixture",
+        1,
+        grossMinor,
+        grossMinor,
+        "accepted",
+        grossMinor,
+        "EGP",
+      );
+
+      // Move one minor unit from the project share to the referral share.
+      // The sum remains equal to the fee, but the policy allocation is wrong.
+      expect(
+        allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor,
+      ).toBe(allocation.commissionMinor);
+      expect(() => db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        `invalid-split-allocation-${commissionMinor}`,
+        orderId,
+        `commission:invalid-split-${commissionMinor}`,
+        "EGP",
+        allocation.grossMinor,
+        allocation.commissionMinor,
+        allocation.projectShareMinor - 1,
+        allocation.referralShareMinor + 1,
+        allocation.associationPoolMinor,
+      )).toThrow(/approved 50\/40\/10 split/);
+    }
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'invalid-split-allocation-%'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
