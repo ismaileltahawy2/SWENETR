@@ -209,8 +209,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
     // A single atomic batch enforces valid transitions, restores stock once, and records the event.
-    // The final sentinel turns a conditional no-op into a SQL error so a partial cancellation
-    // cannot commit if stock restoration or its audit event did not occur.
+    // The final sentinel must fail the batch unless this exact attempt recorded its cancellation
+    // event. This also detects a missing product/stock-restoration update before commit.
     const cancellationEventId = uuid();
     let results;
     try {
@@ -218,7 +218,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
         db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
         db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(cancellationEventId,data.orderId,data.status,eventNote,user.id),
-        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE id=?)").bind(uuid(),data.orderId,user.id,data.orderId,user.id,cancellationEventId)
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='cancelled' WHERE o.id=? AND o.merchant_id=? AND o.status='cancelled')").bind(uuid(),data.orderId,user.id,cancellationEventId,data.orderId,user.id)
       ]);
     } catch {
       return { ok: false as const, message: "تعذر إلغاء الطلب بالكامل؛ تم التراجع عن العملية للحفاظ على حالة الطلب والمخزون وسجل التدقيق." };
