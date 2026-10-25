@@ -800,7 +800,7 @@ test("commission and Association ledger rows cannot become payable or paid witho
       ).get()).toEqual({ count: 0 });
 
       rewardDb.query(
-        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         "association-payout-guard",
         "allocation-reserve-test",
@@ -809,6 +809,7 @@ test("commission and Association ledger rows cannot become payable or paid witho
         "association-eligible-product",
         1,
         "EGP",
+        "held",
         "verified-test-fixture",
       );
 
@@ -837,11 +838,22 @@ test("legacy payable ledger rows cannot be moved directly to paid", () => {
     ).get() as { sql: string } | null;
     if (!allocationGuard?.sql) throw new Error("Missing commission allocation payout guard");
 
-    db.exec("DROP TRIGGER trg_commission_allocations_no_unreviewed_payout");
+    // Simulate a pre-existing legacy payable row in this isolated in-memory fixture.
+    // Temporarily remove only status-related triggers, seed the historical state, then
+    // restore every trigger before asserting that the row cannot transition to paid.
+    const allocationStatusTriggers = db.query(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='commission_allocations' AND lower(sql) LIKE '%status%'",
+    ).all() as Array<{ name: string; sql: string }>;
+    if (!allocationStatusTriggers.some((trigger) => trigger.name === "trg_commission_allocations_no_unreviewed_payout")) {
+      throw new Error("Missing commission allocation payout guard");
+    }
+    for (const trigger of allocationStatusTriggers) {
+      db.exec(`DROP TRIGGER "${trigger.name.replace(/"/g, '""')}"`);
+    }
     try {
       db.query("UPDATE commission_allocations SET status='payable' WHERE id='allocation-reserve-test'").run();
     } finally {
-      db.exec(allocationGuard.sql);
+      for (const trigger of allocationStatusTriggers) db.exec(trigger.sql);
     }
 
     expect(() => db.query(
