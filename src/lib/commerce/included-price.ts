@@ -1,10 +1,10 @@
 /**
- * Exact integer arithmetic for SWENETR's approved included total-commission pricing rule.
+ * Legacy arithmetic for the superseded included-price experiment.
  *
- * The merchant's base price remains distinct from the customer's payable price:
- * the total 1% commission amount is included in the customer price, not charged as a separate checkout fee.
- * This helper is groundwork only; callers must not switch production price paths
- * until order snapshots and commission basis are migrated together.
+ * Retained for historical compatibility and explicit tests only. Current order
+ * placement must use calculateMerchantListedOrderPrice so a merchant's listed
+ * price remains the customer's payable price and commission is accounted for
+ * separately. Do not use this legacy helper in live order-placement paths.
  */
 export const INCLUDED_SHARE_BASIS_POINTS = 100;
 export const INCLUDED_SHARE_DENOMINATOR = 10_000;
@@ -15,7 +15,7 @@ export type IncludedPrice = {
   payableMinor: number;
 };
 
-/** Calculate the included 1% share in minor currency units, rounding half up. */
+/** Legacy included-share calculation; not used by current order placement. */
 export function calculateIncludedPrice(baseMinor: number): IncludedPrice {
   if (!Number.isSafeInteger(baseMinor) || baseMinor < 1) {
     throw new RangeError("baseMinor must be a positive safe integer in minor units");
@@ -48,7 +48,7 @@ export type IncludedOrderPrice = {
   payableTotalMinor: number;
 };
 
-/** Calculate payable and commission snapshots together for a quantity-based order. */
+/** Legacy included-price order snapshot; retained for compatibility tests only. */
 export function calculateIncludedOrderPrice(
   baseUnitMinor: number,
   quantity: number,
