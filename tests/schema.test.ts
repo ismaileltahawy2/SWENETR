@@ -385,6 +385,7 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   // Lifecycle state can change without rewriting the monetary fact itself.
   expect(db.query("UPDATE association_pool_rewards SET status='cancelled' WHERE id='immutable-reward'").run().changes).toBe(1);
   expect(db.query("UPDATE commission_reserves SET status='reversed' WHERE id='immutable-reserve'").run().changes).toBe(1);
+  expect(() => db.query("UPDATE commission_reserves SET status='reserved' WHERE id='immutable-reserve'").run()).toThrow();
 });
 
 
