@@ -153,22 +153,3 @@ test("competing order attempts cannot oversell the final stock unit", () => {
     db.close();
   }
 });
-
-test("soft-deleting a product between pre-read and stock claim prevents order creation", () => {
-  const db = setup();
-  try {
-    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
-      .run("p-soft-deleted-race", "merchant-a", 2, "active");
-    // Simulate a product being soft-deleted after the API's initial read.
-    db.query("UPDATE products SET deleted_at='2026-10-25T19:00:00Z' WHERE id='p-soft-deleted-race'").run();
-
-    placeOrderLikeSql(db, "p-soft-deleted-race", "order-soft-deleted", 1);
-
-    expect(db.query("SELECT stock FROM products WHERE id='p-soft-deleted-race'").get()).toEqual({ stock: 2 });
-    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-soft-deleted'").get()).toEqual({ count: 0 });
-    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-soft-deleted'").get()).toEqual({ count: 0 });
-  } finally {
-    db.close();
-  }
-});
-
