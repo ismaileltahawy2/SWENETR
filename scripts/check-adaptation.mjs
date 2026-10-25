@@ -94,6 +94,10 @@ if (!orderHandler.includes("INSERT INTO orders") ||
     !orderHandler.includes("if (!created) return { ok: false as const")) {
   failures.push("Order placement must gate order insertion on a successful stock claim, gate its creation event on the persisted order, and fail closed if the order cannot be confirmed");
 }
+if (!orderHandler.includes("'order_creation_guard'") ||
+    !orderHandler.includes("NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='created')")) {
+  failures.push("Order placement must roll back the stock claim and order if the creation audit event silently affects zero rows");
+}
 
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
