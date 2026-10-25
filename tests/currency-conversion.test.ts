@@ -135,3 +135,25 @@ describe("convertCurrencyMinor", () => {
     })).toThrow(RangeError);
   });
 });
+
+
+test("cross-currency conversion accepts the exact safe output ceiling and rejects the next value", () => {
+  const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+  const base = {
+    amountMinor: maxSafeInteger,
+    sourceCurrency: "USD",
+    targetCurrency: "EUR",
+    sourceMinorDigits: 2,
+    targetMinorDigits: 2,
+  } as const;
+
+  expect(convertCurrencyMinor({
+    ...base,
+    rateScaled: 100_000_000,
+  })).toBe(maxSafeInteger);
+
+  expect(() => convertCurrencyMinor({
+    ...base,
+    rateScaled: 100_000_001,
+  })).toThrow(/Converted amount exceeds the safe integer range/);
+});
