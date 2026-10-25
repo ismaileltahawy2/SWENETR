@@ -17,7 +17,7 @@ function money(minor: number, currency = "EGP") {
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
-function upliftMinor(baseMinor: number) { return calculateProjectPrice(baseMinor).projectUpliftMinor; }
+function commissionMinor(baseMinor: number) { return calculateProjectPrice(baseMinor).commissionMinor; }
 function DashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getMerchantDashboard>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -328,14 +328,14 @@ function DashboardPage() {
                           value={productBasePrice}
                           onChange={(event) => setProductBasePrice(event.target.value)}
                         />
-                        <small>تُضاف حصة SWENETR بنسبة ١٪ مرة واحدة إلى السعر الأساسي، ولا تُخصم من مستحقاتك.</small>
+                        <small>السعر الذي تحدده هو سعر المنتج. عمولة SWENETR بنسبة ١٪ تُعرض وتُحسب في بند منفصل عن سعر المنتج.</small>
                       </label>
                     </div>
                     {Number(productBasePrice) > 0 && Number.isFinite(Number(productBasePrice)) && Number(productBasePrice) <= 100000000 && <div className="sw-price-preview" aria-live="polite">
-                      <span>السعر الأساسي: <b>{money(Math.round(Number(productBasePrice) * 100))}</b></span>
-                      <span>حصة SWENETR (١٪): <b>{money(upliftMinor(Math.round(Number(productBasePrice) * 100)))}</b></span>
-                      <span>السعر المعروض للعميل: <b>{money(Math.round(Number(productBasePrice) * 100) + upliftMinor(Math.round(Number(productBasePrice) * 100)))}</b></span>
-                      <small>لا تُضاف رسوم إدارية منفصلة من SWENETR عند الدفع. قد تطبق المنصة الخارجية رسومها الخاصة بشكل منفصل.</small>
+                      <span>سعر المنتج الذي حددته: <b>{money(Math.round(Number(productBasePrice) * 100))}</b></span>
+                      <span>عمولة SWENETR (١٪) — بند منفصل: <b>{money(commissionMinor(Math.round(Number(productBasePrice) * 100)))}</b></span>
+                      <span>إجمالي المنتج والعمولة: <b>{money(Math.round(Number(productBasePrice) * 100) + commissionMinor(Math.round(Number(productBasePrice) * 100)))}</b></span>
+                      <small>أي رسوم تفرضها منصة خارجية تُحدد وفق سياستها وشروطها بشكل منفصل.</small>
                     </div>}
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <label className="sw-custom-category-toggle"><input type="checkbox" checked={customCategory} onChange={(event) => { setCustomCategory(event.target.checked); if (event.target.checked) { setCategoryMain("أخرى / صنف جديد"); setCategorySub(""); } else { setCategoryMain(PRODUCT_CATEGORIES[0].name); setCategorySub(PRODUCT_CATEGORIES[0].subs[0]); } }} /> المنتج غير موجود في التصنيف؟ أضف صنفًا جديدًا</label>
@@ -375,7 +375,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><div><small>أساسي: {money(p.price_minor, p.currency)}</small><b>معروض: {money(p.price_minor + upliftMinor(p.price_minor), p.currency)}</b></div><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><div><small>أساسي: {money(p.price_minor, p.currency)}</small><b>سعر المنتج: {money(p.price_minor, p.currency)}</b></div><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (
@@ -396,7 +396,7 @@ function DashboardPage() {
                         </span>
                         <small>
                           السعر الأساسي للكمية: {money((o.base_unit_price_minor ?? o.unit_price_minor) * o.quantity, o.currency)}
-                          {" · "}حصة SWENETR: {money((o.project_uplift_unit_minor ?? 0) * o.quantity, o.currency)}
+                          {" · "}عمولة SWENETR منفصلة: {money((o.project_uplift_unit_minor ?? 0) * o.quantity, o.currency)}
                         </small>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
