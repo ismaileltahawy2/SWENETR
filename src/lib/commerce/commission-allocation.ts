@@ -43,6 +43,8 @@ function assertMinorAmount(value: number, label: string): void {
 }
 
 /**
+ * @deprecated Legacy basis-only helper. Current orders must use calculateProjectPrice()
+ * and allocateCommissionAmount() with the saved commission snapshot.
  * Legacy basis calculator: round 1% of the supplied amount, ties upward.
  * Never pass a customer payable total that already includes SWENETR commission.
  * The current order flow calculates the fee from the merchant-listed unit price and then
