@@ -371,6 +371,7 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("immutable-order", "immutable-product", "immutable-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP", "immutable-identity");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
+  db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id='immutable-order'").run();
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("immutable-reward", "immutable-allocation", "immutable-order", "reward-merchant", "reward-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
   expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
