@@ -943,3 +943,35 @@ test("database rejects a direct commission allocation with a conserved but incor
     db.close();
   }
 });
+
+
+test("commission allocation financial facts cannot be rewritten or deleted directly", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query(
+      "UPDATE commission_allocations SET project_share_minor = 4 WHERE id = ?",
+    ).run("allocation-reserve-test"))
+      .toThrow(/commission allocation financial facts are immutable/);
+    expect(() => db.query(
+      "UPDATE commission_allocations SET gross_minor = 999 WHERE id = ?",
+    ).run("allocation-reserve-test"))
+      .toThrow(/commission allocation financial facts are immutable/);
+    expect(() => db.query(
+      "DELETE FROM commission_allocations WHERE id = ?",
+    ).run("allocation-reserve-test"))
+      .toThrow(/commission allocation ledger entries cannot be deleted/);
+
+    expect(db.query(
+      "SELECT gross_minor, commission_minor, project_share_minor, referral_share_minor, association_pool_minor FROM commission_allocations WHERE id = ?",
+    ).get("allocation-reserve-test"))
+      .toEqual({
+        gross_minor: 1000,
+        commission_minor: 10,
+        project_share_minor: 5,
+        referral_share_minor: 4,
+        association_pool_minor: 1,
+      });
+  } finally {
+    db.close();
+  }
+});
