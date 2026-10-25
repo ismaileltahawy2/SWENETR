@@ -528,3 +528,24 @@ describe("persistCurrencyConversion", () => {
     }
   });
 });
+
+
+test("database blocks settlement conversions until the reviewed settlement workflow exists", () => {
+  const { sqlite } = createMigratedDatabase();
+  try {
+    expect(() => sqlite.query(`
+      INSERT INTO currency_conversions (
+        id, rate_snapshot_id, purpose, reference_type, reference_id,
+        source_amount_minor, source_currency, target_amount_minor, target_currency,
+        source_minor_digits, target_minor_digits, rounding_rule, conversion_rule_version
+      ) VALUES (?, ?, 'settlement', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      "settlement-conversion-blocked", "fx-writer-usd-egp", "order", "order-settlement-1",
+      1000, "USD", 50000, "EGP", 2, 2, "half_up", "fx-minor-units-v1",
+    )).toThrow(/settlement currency conversions are blocked until reviewed settlement controls exist/);
+    expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE purpose='settlement'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    sqlite.close();
+  }
+});
