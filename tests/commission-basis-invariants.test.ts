@@ -96,9 +96,17 @@ test("an allocated order cannot change its commission basis or payable total", (
       "UPDATE orders SET currency = 'USD' WHERE id = 'commission-basis-order'",
     ).run()).toThrow();
 
+    // Even when quantity × unit price preserves the same total, the allocated
+    // order line-item snapshot must not be rewritten after ledger creation.
+    expect(() => db.query(
+      "UPDATE orders SET quantity = 2, unit_price_minor = 500 WHERE id = 'commission-basis-order'",
+    ).run()).toThrow();
+
     expect(db.query(
-      "SELECT total_minor, commission_basis_minor, currency FROM orders WHERE id = 'commission-basis-order'",
+      "SELECT quantity, unit_price_minor, total_minor, commission_basis_minor, currency FROM orders WHERE id = 'commission-basis-order'",
     ).get()).toEqual({
+      quantity: 1,
+      unit_price_minor: 1000,
       total_minor: 1000,
       commission_basis_minor: 1000,
       currency: "EGP",
