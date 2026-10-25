@@ -93,8 +93,10 @@ test("product prices cannot round down to zero stored minor units", () => {
   const start = api.indexOf("export const createProduct");
   const end = api.indexOf("export const deleteMerchantProduct", start + 1);
   const handler = api.slice(start, end);
-  expect(handler).toContain("Math.round(price * 100) >= 1");
-  expect(handler).toContain("Math.round(data.price * 100)");
+  // Product creation uses the shared decimal-safe conversion for both the minimum
+  // one-minor-unit guard and the value persisted to the database.
+  expect(handler).toContain("majorToMinorUnits(price, 2) >= 1");
+  expect(handler).toContain("majorToMinorUnits(data.price, 2)");
 });
 
 test("fulfilled orders allocate the commission once and reserve unverified shares", () => {
