@@ -75,14 +75,14 @@ test("legacy order inserts preserve their previous payable-total commission basi
   }
 });
 
-test("included-price order accepts commission only on the recorded merchant base", () => {
+test("merchant-listed order accepts commission only on the exact listed sale total", () => {
   const db = makeDb();
   try {
-    insertAcceptedOrder(db, "included-order", 50_000);
-    expect(() => insertAllocation(db, "included-order", 50_500)).toThrow();
-    insertAllocation(db, "included-order", 50_000);
-    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("included-order"))
-      .toEqual({ gross_minor: 50_000, commission_minor: 500, project_share_minor: 250, referral_share_minor: 200, association_pool_minor: 50 });
+    insertAcceptedOrder(db, "listed-order", 50_500);
+    expect(() => insertAllocation(db, "listed-order", 50_000)).toThrow();
+    insertAllocation(db, "listed-order", 50_500);
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order"))
+      .toEqual({ gross_minor: 50_500, commission_minor: 505, project_share_minor: 253, referral_share_minor: 202, association_pool_minor: 50 });
   } finally {
     db.close();
   }
@@ -91,10 +91,10 @@ test("included-price order accepts commission only on the recorded merchant base
 test("allocated order's commission basis cannot be rewritten", () => {
   const db = makeDb();
   try {
-    insertAcceptedOrder(db, "immutable-order", 50_000);
-    insertAllocation(db, "immutable-order", 50_000);
-    expect(() => db.query("UPDATE orders SET commission_basis_minor=50000 WHERE id='immutable-order'").run()).not.toThrow();
-    expect(() => db.query("UPDATE orders SET commission_basis_minor=49999 WHERE id='immutable-order'").run()).toThrow();
+    insertAcceptedOrder(db, "immutable-order", 50_500);
+    insertAllocation(db, "immutable-order", 50_500);
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=50500 WHERE id='immutable-order'").run()).not.toThrow();
+    expect(() => db.query("UPDATE orders SET commission_basis_minor=50499 WHERE id='immutable-order'").run()).toThrow();
   } finally {
     db.close();
   }
@@ -115,16 +115,16 @@ test("migration backfills a populated pre-migration database without changing hi
 });
 
 
-test("historical included-price quantity-three order preserves its payable total and commission basis separately", () => {
+test("merchant-listed quantity-three order preserves listed total as commission basis", () => {
   const db = makeDb();
   try {
-    insertAcceptedOrder(db, "included-order-qty-three", 150_000, 3);
-    expect(db.query("SELECT quantity,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get("included-order-qty-three"))
-      .toEqual({ quantity: 3, unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 150_000 });
+    insertAcceptedOrder(db, "listed-order-qty-three", 151_500, 3);
+    expect(db.query("SELECT quantity,unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get("listed-order-qty-three"))
+      .toEqual({ quantity: 3, unit_price_minor: 50_500, total_minor: 151_500, commission_basis_minor: 151_500 });
 
-    insertAllocation(db, "included-order-qty-three", 150_000);
-    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("included-order-qty-three"))
-      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+    insertAllocation(db, "listed-order-qty-three", 151_500);
+    expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order-qty-three"))
+      .toEqual({ gross_minor: 151_500, commission_minor: 1_515, project_share_minor: 758, referral_share_minor: 606, association_pool_minor: 151 });
   } finally {
     db.close();
   }
