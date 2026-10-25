@@ -41,3 +41,18 @@ test("merchant-listed pricing rejects invalid quantities, amounts, and overflow"
   expect(() => calculateMerchantListedOrderPrice(50_000, 1.5)).toThrow(RangeError);
   expect(() => calculateMerchantListedOrderPrice(Number.MAX_SAFE_INTEGER, 2)).toThrow(RangeError);
 });
+
+
+test("merchant-listed pricing accepts the exact safe-integer ceiling without changing the listed price", () => {
+  const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+  expect(calculateMerchantListedOrderPrice(maxSafeInteger, 1)).toEqual({
+    baseUnitMinor: maxSafeInteger,
+    payableUnitMinor: maxSafeInteger,
+    quantity: 1,
+    commissionBasisMinor: maxSafeInteger,
+    payableTotalMinor: maxSafeInteger,
+  });
+
+  expect(() => calculateMerchantListedOrderPrice(maxSafeInteger + 1, 1)).toThrow(RangeError);
+  expect(() => calculateMerchantListedOrderPrice(maxSafeInteger, 2)).toThrow(RangeError);
+});
