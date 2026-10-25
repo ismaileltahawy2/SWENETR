@@ -758,17 +758,21 @@ test("commission reserve retries cannot duplicate the same allocation bucket and
 test("Association reserve update cap accounts for rewards and other reserves in the same pool", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
-    const updateGuard = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reserve_pool_cap_update'",
-    ).get() as { sql: string } | null;
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run("association-pool-update-cap", "allocation-association-pool", "association", 1, "no_eligible_merchants");
 
-    expect(updateGuard?.sql).toContain("BEFORE UPDATE OF allocation_id, bucket_key, amount_minor");
-    expect(updateGuard?.sql).toContain("FROM association_pool_rewards r");
-    expect(updateGuard?.sql).toContain("FROM commission_reserves cr");
-    expect(updateGuard?.sql).toContain("cr.id <> OLD.id");
-    expect(updateGuard?.sql).toContain("NEW.amount_minor");
-    expect(updateGuard?.sql).toContain("a.association_pool_minor");
-    expect(updateGuard?.sql).toContain("association reserve exceeds remaining association pool");
+    // The eligible fixture already allocates the full two-unit Association pool
+    // to a reward. Increasing this one-unit reserve to two must fail atomically.
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=? WHERE id=?",
+    ).run(2, "association-pool-update-cap")).toThrow(
+      /association reserve exceeds remaining association pool/,
+    );
+
+    expect(db.query(
+      "SELECT amount_minor FROM commission_reserves WHERE id=?",
+    ).get("association-pool-update-cap")).toEqual({ amount_minor: 1 });
   } finally {
     db.close();
   }
