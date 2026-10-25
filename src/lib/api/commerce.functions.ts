@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { allocateIncludedUplift, distributeAssociationPool } from "../commerce/commission-allocation";
+import { allocateCommissionAmount, distributeAssociationPool } from "../commerce/commission-allocation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { calculateProjectPrice } from "../project-pricing";
 
@@ -234,7 +234,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "تعذر التحقق من أساس العمولة بأمان؛ يلزم مراجعة الطلب." };
       }
       const allocationId = uuid();
-      const allocation = { grossMinor: order.total_minor, ...allocateIncludedUplift(commissionMinor) };
+      const allocation = { grossMinor: order.total_minor, ...allocateCommissionAmount(commissionMinor) };
       const identity = order.canonical_product_id
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
         : null;
