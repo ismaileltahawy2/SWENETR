@@ -116,8 +116,16 @@ if (!statusHandler.includes("merchant_id=?") ||
 
 const fulfillmentTransition = statusHandler.match(/UPDATE orders SET status='fulfilled'[^"]*/)?.[0] ?? "";
 const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations[^"]*/)?.[0] ?? "";
-if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
-  failures.push("Fulfillment must transition only when the matching commission allocation exists");
+if (!fulfillmentTransition.includes("commission_status='eligible'") ||
+    !fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
+  failures.push("Fulfillment must mark commission eligible only when the matching commission allocation exists");
+}
+if (!statusHandler.includes("SET status='cancelled', commission_status='cancelled'")) {
+  failures.push("Cancellation must mark commission cancelled for every order, independent of referral attribution");
+}
+if (!orderHandler.includes("'pending'") ||
+    orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
+  failures.push("Every newly placed order must begin with pending commission status regardless of referral attribution");
 }
 if (!allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')") ||
     !allocationInsert.includes("NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")) {
