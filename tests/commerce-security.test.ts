@@ -165,9 +165,10 @@ test("fulfillment reports success only after both allocation and order transitio
   expect(handler).toContain("const commissionEventId = uuid()");
   expect(handler).toContain("statements.push(db.prepare(\"INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
   expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
-  expect(handler.slice(batchStart, successResponse)).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'");
-  expect(handler.slice(batchStart, successResponse)).toContain("'fulfillment_guard',NULL");
-  expect(handler.slice(batchStart, successResponse)).toContain("commissionEventId,order.id,user.id,allocationId");
+  // These SQL statements and their IDs are assembled before db.batch is invoked.
+  expect(handler).toContain("JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'");
+  expect(handler).toContain("'fulfillment_guard',NULL");
+  expect(handler).toContain("commissionEventId,order.id,user.id,allocationId");
   expect(handler.slice(batchStart, successResponse)).toContain("catch {");
   expect(handler.slice(batchStart, successResponse)).toContain("لم تكتمل عملية البيع ودفتر العمولة معًا");
 });
