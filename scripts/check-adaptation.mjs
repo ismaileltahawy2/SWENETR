@@ -302,6 +302,14 @@ if (!localD1Harness.includes('export SWENETR_D1_TEST_MODE=local') ||
   failures.push("Local D1 test harness must fail closed on unexpected test config and keep every Wrangler D1 command local-only");
 }
 
+const reserveImmutabilityMigration = read("migrations/0020_commission_reserve_immutability.sql");
+if (!reserveImmutabilityMigration.includes("CREATE TRIGGER IF NOT EXISTS trg_commission_reserves_no_update") ||
+    !reserveImmutabilityMigration.includes("CREATE TRIGGER IF NOT EXISTS trg_commission_reserves_no_delete") ||
+    !reserveImmutabilityMigration.includes("BEFORE UPDATE ON commission_reserves") ||
+    !reserveImmutabilityMigration.includes("BEFORE DELETE ON commission_reserves")) {
+  failures.push("Commission reserve records must be immutable append-only monetary audit records");
+}
+
 if (failures.length > 0) {
   console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
