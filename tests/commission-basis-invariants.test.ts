@@ -108,15 +108,16 @@ test("an allocated order cannot change its commission basis or payable total", (
   }
 });
 
-test("included-price order allocates commission from base amount, not payable total", () => {
+test("merchant-listed order allocates commission from the exact customer payable total", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
-    // Merchant base is 1,000 minor units; the customer pays 1,010 with the 1% share included.
+    // The customer pays the merchant-listed price directly; commission uses that same sale basis.
     db.query(
-      "UPDATE orders SET unit_price_minor = 1010, total_minor = 1010, commission_basis_minor = 1000 WHERE id = 'commission-basis-order'",
+      "UPDATE orders SET unit_price_minor = 1000, total_minor = 1000, commission_basis_minor = 1000 WHERE id = 'commission-basis-order'",
     ).run();
 
-    expect(() => insertAllocation(db, "included-price-wrong-basis", {
+    // An allocation may not use a different gross amount, even if its fee rounds to the same minor unit.
+    expect(() => insertAllocation(db, "merchant-listed-wrong-basis", {
       grossMinor: 1010,
       commissionMinor: 10,
       projectShareMinor: 5,
@@ -124,7 +125,7 @@ test("included-price order allocates commission from base amount, not payable to
       associationPoolMinor: 1,
     })).toThrow();
 
-    insertAllocation(db, "included-price-allocation", {
+    insertAllocation(db, "merchant-listed-allocation", {
       grossMinor: 1000,
       commissionMinor: 10,
       projectShareMinor: 5,
@@ -134,9 +135,9 @@ test("included-price order allocates commission from base amount, not payable to
 
     expect(db.query(
       "SELECT total_minor, commission_basis_minor FROM orders WHERE id = 'commission-basis-order'",
-    ).get()).toEqual({ total_minor: 1010, commission_basis_minor: 1000 });
+    ).get()).toEqual({ total_minor: 1000, commission_basis_minor: 1000 });
     expect(db.query(
-      "SELECT gross_minor, commission_minor FROM commission_allocations WHERE id = 'included-price-allocation'",
+      "SELECT gross_minor, commission_minor FROM commission_allocations WHERE id = 'merchant-listed-allocation'",
     ).get()).toEqual({ gross_minor: 1000, commission_minor: 10 });
   } finally {
     db.close();
