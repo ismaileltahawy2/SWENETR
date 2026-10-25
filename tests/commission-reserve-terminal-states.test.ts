@@ -754,3 +754,49 @@ test("commission reserve retries cannot duplicate the same allocation bucket and
     db.close();
   }
 });
+
+test("commission and Association ledger rows cannot become payable or paid without reviewed payout controls", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query(
+      "UPDATE commission_allocations SET status='payable' WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/cannot become payable or paid before reviewed payout controls exist/);
+    expect(() => db.query(
+      "UPDATE commission_allocations SET status='paid' WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/cannot become payable or paid before reviewed payout controls exist/);
+    expect(db.query(
+      "SELECT status FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get()).toEqual({ status: "pending" });
+
+    const rewardDb = createEligibleAssociationRewardDatabase();
+    try {
+      rewardDb.query(
+        "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+      ).run(
+        "association-payout-guard",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "association-eligible-merchant",
+        "association-eligible-product",
+        1,
+        "EGP",
+        "verified-test-fixture",
+      );
+
+      expect(() => rewardDb.query(
+        "UPDATE association_pool_rewards SET status='payable' WHERE id='association-payout-guard'",
+      ).run()).toThrow(/cannot become payable or paid before reviewed payout controls exist/);
+      expect(() => rewardDb.query(
+        "UPDATE association_pool_rewards SET status='paid' WHERE id='association-payout-guard'",
+      ).run()).toThrow(/cannot become payable or paid before reviewed payout controls exist/);
+      expect(rewardDb.query(
+        "SELECT status FROM association_pool_rewards WHERE id='association-payout-guard'",
+      ).get()).toEqual({ status: "held" });
+    } finally {
+      rewardDb.close();
+    }
+  } finally {
+    db.close();
+  }
+});
+
