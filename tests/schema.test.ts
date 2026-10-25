@@ -375,6 +375,8 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'no_eligible_merchants')")
     .run("association-reserve-overlap", "immutable-allocation", 1)).toThrow();
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'rounding',?,'fractional_minor_unit_remainder')")
+    .run("overlap-rounding-reserve", "immutable-allocation", 1)).toThrow();
+  expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'rounding',?,'fractional_minor_unit_remainder')")
     .run("over-total-reserve", "immutable-allocation", 51)).toThrow();
 
   expect(() => db.query("UPDATE commission_allocations SET project_share_minor=51 WHERE id='immutable-allocation'").run()).toThrow();
