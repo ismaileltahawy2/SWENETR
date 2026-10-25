@@ -132,7 +132,12 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const db = requireDb();
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status FROM products WHERE id=? AND deleted_at IS NULL").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status">>();
   if (!product || product.status !== "active" || !product.owner_id) return { ok: false as const, message: "المنتج غير متاح حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
-  if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
+  if (!Number.isSafeInteger(product.price_minor) || product.price_minor < 1) {
+    return { ok: false as const, message: "سعر المنتج المخزن غير صالح؛ راجع بيانات المنتج قبل تسجيل الطلب." };
+  }
+  if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
+    return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح أو أن بيانات المخزون غير صالحة." };
+  }
   const orderId = uuid();
   let pricing: ReturnType<typeof calculateProjectPrice>;
   try {
