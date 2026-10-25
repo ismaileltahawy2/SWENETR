@@ -133,7 +133,9 @@ if (!commissionLifecycleMigration.includes("trg_fulfilled_order_requires_eligibl
     !commissionLifecycleMigration.includes("trg_cancelled_order_requires_cancelled_commission_status") ||
     !commissionLifecycleMigration.includes("NEW.commission_status <> 'cancelled'") ||
     !commissionLifecycleMigration.includes("trg_terminal_order_commission_status_immutable") ||
-    !commissionLifecycleMigration.includes("trg_cancelled_order_insert_requires_cancelled_commission_status")) {
+    !commissionLifecycleMigration.includes("trg_cancelled_order_insert_requires_cancelled_commission_status") ||
+    !commissionLifecycleMigration.includes("trg_eligible_commission_requires_fulfilled_order") ||
+    !commissionLifecycleMigration.includes("trg_eligible_commission_insert_requires_fulfilled_order")) {
   failures.push("Database migration must enforce matching, immutable terminal order and commission statuses");
 }
 if (!allocationInsert.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted')") ||
