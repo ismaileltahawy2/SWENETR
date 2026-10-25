@@ -89,3 +89,25 @@ test("real commerce migrations reject unsafe commission ledger amounts without c
     db.close();
   }
 });
+
+
+test("real commerce migrations reject order arithmetic overflow without corrupting the accepted snapshot", () => {
+  const db = createMigratedDatabase();
+  try {
+    const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+    expect(() => db.query(
+      "UPDATE orders SET unit_price_minor=?, quantity=2, total_minor=? WHERE id='stock-bound-order'",
+    ).run(maxSafeInteger, maxSafeInteger)).toThrow(/order total must equal quantity multiplied by unit price/);
+
+    expect(db.query(
+      "SELECT quantity,unit_price_minor,total_minor,status FROM orders WHERE id='stock-bound-order'",
+    ).get()).toEqual({
+      quantity: 1,
+      unit_price_minor: 100,
+      total_minor: 100,
+      status: "accepted",
+    });
+  } finally {
+    db.close();
+  }
+});
