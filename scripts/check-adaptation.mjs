@@ -130,6 +130,8 @@ if (!orderHandler.includes("'pending'") ||
 const reserveGuardMigration = read("migrations/0015_commission_reserve_amount_guards.sql");
 if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket_share") ||
     !reserveGuardMigration.includes("trg_commission_reserve_total_within_commission") ||
+    !reserveGuardMigration.includes("trg_commission_reserve_reversed_terminal") ||
+    !reserveGuardMigration.includes("OLD.status = 'reversed'") ||
     !reserveGuardMigration.includes("SUM(r.amount_minor)") ||
     !reserveGuardMigration.includes("r.status <> 'reversed'")) {
   failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
