@@ -154,6 +154,31 @@ test("merchant-listed order allocates commission from the exact customer payable
   }
 });
 
+test("new orders cannot understate the merchant-listed sale total for commission", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    expect(() => db.query(
+      "UPDATE orders SET commission_basis_minor = 900 WHERE id = 'commission-basis-order'",
+    ).run()).toThrow(/commission basis must equal the merchant-listed sale total/);
+
+    expect(() => db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run("understated-basis-order", "commission-basis-product", "commission-basis-merchant", "Fixture Customer", "0000000000", "Test fixture", 1, 1000, 1000, "accepted", 900, "EGP"))
+      .toThrow(/commission basis must equal the merchant-listed sale total/);
+
+    // Legacy inserts that omit the new field still receive the total through the existing default trigger.
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    ).run("default-basis-order", "commission-basis-product", "commission-basis-merchant", "Fixture Customer", "0000000000", "Test fixture", 1, 1000, 1000, "accepted", "EGP");
+
+    expect(db.query(
+      "SELECT total_minor, commission_basis_minor FROM orders WHERE id = 'default-basis-order'",
+    ).get()).toEqual({ total_minor: 1000, commission_basis_minor: 1000 });
+  } finally {
+    db.close();
+  }
+});
+
 test("commission basis must remain positive and cannot exceed the customer payable total", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
