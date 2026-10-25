@@ -126,6 +126,10 @@ test("canonical identity review is fail-closed and server-authorized", () => {
   expect(handler).toContain("UPDATE canonical_product_identities SET verification_status=?");
   expect(handler).toContain("AND verification_status=?");
   expect(handler).toContain("canonical_product_identity_events");
+  expect(handler).toContain("const reviewEventId = uuid()");
+  expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM canonical_product_identity_events WHERE id=? AND canonical_product_id=? AND actor_user_id=? AND previous_status=? AND new_status=?)");
+  expect(handler).toContain("SELECT ?,?,?,?,?,NULL WHERE NOT EXISTS");
+  expect(handler).toContain("تعذر حفظ مراجعة هوية المنتج وسجل التدقيق معًا؛ تم التراجع عن العملية.");
   expect(handler).not.toContain("adminUserId: z.string()");
 });
 
