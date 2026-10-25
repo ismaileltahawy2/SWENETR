@@ -323,7 +323,7 @@ for (const trigger of [
   }
 }
 if ((appendOnlyReplaceGuards.match(/BEFORE INSERT ON/g) ?? []).length !== 5 ||
-    !appendOnlyReplaceGuards.includes("INSERT OR REPLACE")) {
+    !appendOnlyReplaceGuards.includes("REPLACE conflict algorithm")) {
   failures.push("Append-only ledger migration must guard all five immutable record tables before conflict replacement");
 }
 
