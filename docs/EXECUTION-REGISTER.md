@@ -126,7 +126,7 @@ Open draft PRs observed: #13 Association pool; #12 minimum product price/referra
 
 
 ## Follow-up checkpoint — 2026-10-20 06:41 UTC
-- Added a database-level constraint requiring `commission_minor = round(gross_minor × 1%)` using integer minor units, in addition to requiring the three allocation components to sum exactly to the commission.
+- Historical implementation note (superseded 2026-10-25): the original `commission_minor = round(gross_minor × 1%)` constraint was incompatible with a customer total that includes the separate commission. The draft integration now records `commission_basis_minor` as the merchant-listed product subtotal, keeps `gross_minor` as the customer payable total for order matching, and validates the allocation against the saved per-unit order commission snapshot. The three 50/40/10 components must still sum exactly to the commission.
 - Added a schema regression test that rejects a 99-minor commission for a 10,000-minor gross order and accepts the correct 100-minor amount with a 50/40/10 split.
 - CI passed for the database constraint commit `48a4337842f61a72da37720b41c01f2e42754d00` (run [39381679866](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39381679866)) and the new regression-test commit `596f4be810c718f1c4129cd3cc7737b874c713b1` (run [39381698519](https://github.com/ismaileltahawy2/SWENETR/actions/runs/39381698519)). Both completed successfully including automated tests, Worker bundle and production bundle.
 - PR #13 remains draft/open/unmerged on `feat/merchant-association-pool`, based on `fix/minimum-product-price`; mergeable at the last status check. No production migration or payout occurred.
