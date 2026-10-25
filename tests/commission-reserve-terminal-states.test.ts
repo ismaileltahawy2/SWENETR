@@ -322,3 +322,40 @@ test("settlement currency conversions fail closed until reviewed settlement cont
     db.close();
   }
 });
+
+
+test("Association reward writes reject fractional and unsafe minor-unit amounts", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertReward = db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    );
+
+    expect(() => insertReward.run(
+      "association-reward-fractional",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      1.5,
+      "EGP",
+      "test-fixture",
+    )).toThrow();
+
+    expect(() => insertReward.run(
+      "association-reward-unsafe",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      Number.MAX_SAFE_INTEGER + 1,
+      "EGP",
+      "test-fixture",
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional','association-reward-unsafe')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
