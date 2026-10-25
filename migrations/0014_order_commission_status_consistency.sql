@@ -16,3 +16,21 @@ WHEN NEW.status = 'cancelled'
 BEGIN
   SELECT RAISE(ABORT, 'cancelled orders require cancelled commission status');
 END;
+
+-- Prevent terminal commission status from being silently rewritten independently.
+CREATE TRIGGER IF NOT EXISTS trg_terminal_order_commission_status_immutable
+BEFORE UPDATE OF commission_status ON orders
+WHEN (OLD.status = 'fulfilled' AND NEW.commission_status <> 'eligible')
+  OR (OLD.status = 'cancelled' AND NEW.commission_status <> 'cancelled')
+BEGIN
+  SELECT RAISE(ABORT, 'terminal order commission status is immutable');
+END;
+
+-- Direct inserts must not create a cancelled order with a pending commission status.
+CREATE TRIGGER IF NOT EXISTS trg_cancelled_order_insert_requires_cancelled_commission_status
+BEFORE INSERT ON orders
+WHEN NEW.status = 'cancelled'
+  AND NEW.commission_status <> 'cancelled'
+BEGIN
+  SELECT RAISE(ABORT, 'cancelled orders require cancelled commission status');
+END;
