@@ -12,7 +12,14 @@ function createMigratedDatabase() {
     .sort();
 
   for (const file of files) {
-    db.exec(readFileSync(join(migrationDir, file), "utf8"));
+    const sql = readFileSync(join(migrationDir, file), "utf8").trim();
+    // Ignore empty or comment-only migration files; SQLite rejects empty queries.
+    const executableSql = sql
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim();
+    if (executableSql.length === 0) continue;
+    db.exec(sql);
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
