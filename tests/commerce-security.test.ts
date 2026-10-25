@@ -67,6 +67,8 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("grossMinor: order.total_minor");
   expect(handler).toContain("commissionBasisMinor");
   expect(handler).toContain("swenetr_commission_unit_minor * order.quantity");
+  expect(handler).toContain("order.swenetr_commission_rate_bps <= 0");
+  expect(handler).toContain("هذا الطلب لا يحتوي على لقطة عمولة معتمدة");
   expect(handler).not.toContain("calculateCommissionAllocation(order.total_minor)");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
