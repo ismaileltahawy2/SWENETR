@@ -654,7 +654,7 @@ function HomePage() {
                   <div className="sw-product-buy">
                     <strong>
                       {money(
-                        (product.display_price_minor ?? product.price_minor),
+                        product.price_minor,
                         product.currency,
                         language === "ar" ? "ar-EG" : "en-EG",
                       )}
