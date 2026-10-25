@@ -16,7 +16,7 @@ test("price-uplift migration preserves historical customer prices and snapshots 
     `);
 
     const migration = readFileSync(
-      new URL("../migrations/0006_order_price_uplift_snapshot.sql", import.meta.url),
+      new URL("../migrations/0014_order_price_uplift_snapshot.sql", import.meta.url),
       "utf8",
     );
     db.exec(migration);
@@ -51,7 +51,7 @@ test("price-uplift migration backfills a zero-priced historical order without ch
     `);
 
     const migration = readFileSync(
-      new URL("../migrations/0006_order_price_uplift_snapshot.sql", import.meta.url),
+      new URL("../migrations/0014_order_price_uplift_snapshot.sql", import.meta.url),
       "utf8",
     );
     db.exec(migration);
