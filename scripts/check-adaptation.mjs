@@ -136,6 +136,12 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
     !reserveGuardMigration.includes("r.status <> 'reversed'")) {
   failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
 }
+const terminalCommissionMigration = read("migrations/0016_terminal_commission_statuses.sql");
+if (!terminalCommissionMigration.includes("trg_commission_allocation_terminal_status") ||
+    !terminalCommissionMigration.includes("trg_association_reward_terminal_status") ||
+    !terminalCommissionMigration.includes("OLD.status IN ('cancelled','reversed','paid')")) {
+  failures.push("Cancelled, reversed, and paid commission ledger statuses must not be reactivated");
+}
 const commissionLifecycleMigration = read("migrations/0014_order_commission_status_consistency.sql");
 if (!commissionLifecycleMigration.includes("trg_fulfilled_order_requires_eligible_commission_status") ||
     !commissionLifecycleMigration.includes("NEW.commission_status <> 'eligible'") ||
