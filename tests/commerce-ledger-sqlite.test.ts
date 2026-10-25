@@ -604,3 +604,21 @@ test("seed cleanup preserves order history even when no commission allocation ex
     db.close();
   }
 });
+
+test("seed cleanup deletes only named unreferenced design products", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("seed-product-home", "merchant-1", "Unused legacy design product", 1000, 1);
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("ordinary-product", "merchant-1", "Ordinary merchant product", 1000, 1);
+
+    const cleanup = readFileSync(new URL("../migrations/0007_remove_manual_design_seed_products.sql", import.meta.url), "utf8");
+    db.exec(cleanup);
+
+    expect(db.query("SELECT id FROM products WHERE id='seed-product-home'").get()).toBeNull();
+    expect(db.query("SELECT id FROM products WHERE id='ordinary-product'").get()).toEqual({ id: "ordinary-product" });
+  } finally {
+    db.close();
+  }
+});
