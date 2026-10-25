@@ -43,10 +43,11 @@ function assertMinorAmount(value: number, label: string): void {
 }
 
 /**
- * Legacy gross-sale calculation: round 1% of the supplied gross amount, ties upward.
- * Do not pass an uplift-inclusive customer total here: that would calculate a second 1%.
- * For the approved included-uplift pricing model, pass the saved uplift snapshot to
- * allocateIncludedUplift() instead.
+ * Current sale rule: calculate 1% of the merchant-set gross sale value, ties upward.
+ * The displayed/product/order price remains the merchant's price; the commission is
+ * accounted separately. Do not add the commission to the price before calling this function.
+ * allocateIncludedUplift() remains a compatibility helper for explicit historical snapshots,
+ * not the active product-pricing or order-commission path.
  */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
@@ -61,9 +62,9 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
 }
 
 /**
- * Allocate an already-calculated, included project uplift without calculating another 1%.
- * Callers must pass the exact uplift snapshot (for example, unit uplift × quantity).
- * This function only splits that amount; it never derives a fee from the customer total.
+ * Compatibility helper for splitting an explicit, already-calculated historical uplift snapshot.
+ * It is not used by the current order-pricing/commission flow, which calculates the commission
+ * separately from the merchant-set gross sale price using calculateCommissionAllocation().
  */
 export function allocateIncludedUplift(upliftMinor: number): CommissionShares {
   assertMinorAmount(upliftMinor, "upliftMinor");
