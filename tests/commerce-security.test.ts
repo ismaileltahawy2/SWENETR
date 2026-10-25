@@ -289,3 +289,20 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
+test("order placement binds retries to a unique key and verifies the original payload", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain("idempotencyKey: z.string().uuid()");
+  expect(handler).toContain("WHERE o.idempotency_key=?");
+  expect(handler).toContain("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key");
+  expect(handler).toContain("data.idempotencyKey");
+  expect(handler).toContain("prior.customer_name === data.customerName");
+  expect(handler).toContain("prior.customer_phone === data.phone");
+  expect(handler).toContain("prior.delivery_address === data.address");
+  expect(handler).toContain("prior.quantity === data.quantity");
+  expect(handler).toContain("concurrent.has_created_event === 1");
+  expect(handler).toContain("لم يُخصم المخزون مرة أخرى");
+  expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
+});
