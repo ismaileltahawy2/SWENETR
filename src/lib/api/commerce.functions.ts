@@ -192,8 +192,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
   }
-  const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
-  if (!created) return { ok: false as const, message: "تعذر تأكيد الطلب بسبب تحديث المخزون. حاول مرة أخرى." };
+  // Do not infer success from an order row alone after a batch error. Confirm this
+  // request's exact creation event and merchant-owned order before reporting success.
+  const created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
+  if (!created) return { ok: false as const, message: "تعذر تأكيد الطلب وسجل التدقيق معًا بسبب تحديث المخزون. حاول مرة أخرى." };
   return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
 });
 export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(async () => {
