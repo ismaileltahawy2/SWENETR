@@ -90,4 +90,12 @@ External marketplace/platform fees are not SWENETR commission and must not be in
 
 The current pricing helper and UI now reflect the separate-line model. **Database integration is not yet release-ready:** before considering this complete, reconcile order snapshot columns and any database triggers/checks that assume `total_minor = unit_price_minor * quantity`. The order record must preserve the merchant unit price, SWENETR commission amount/rate, external-platform fee only when actually known/applicable, and final payable total as separate auditable values. Add migration and SQLite regression tests without rewriting migrations that may already have been applied. Verify cancellation/refund/commission-ledger calculations against the new total model.
 
-Latest observed CI for PR #30 commit `50dfcaaf6cd136035eba8fe92fd5ab29b1ae72ef`: pending at https://app.circleci.com/workflow/b23bee92-2cd6-4018-a228-0770d0e33b4f/job/c0593f27-bbb3-4860-b403-dd3f57450700. Do not call the current revision green until CircleCI reports success.
+Latest confirmed CircleCI success before this documentation update: commit `6d4374a55be6963883de9ad0bdb6727eeb16a771` at https://app.circleci.com/workflow/bcb71914-ab50-4d83-8feb-01bd78f62a09/job/4fb187e3-674b-4d1c-bc3d-75b834573926. Recheck CI for the current head after documentation changes.
+
+## Order amount integrity and migration numbering
+
+The pricing schema is reserved as `0014_order_price_uplift_snapshot.sql` followed by `0015_order_separate_commission.sql` on this draft branch, avoiding the known parallel-branch collisions at `0005` and `0006`. This does not resolve the separate PR #21 / PR #24 `0005` collision; reconcile the complete migration ledger before any integration or application of migrations.
+
+Migration `0015` adds explicit per-unit SWENETR commission, its rate, and optional external-platform fee metadata. Insert/update triggers require a fee-bearing order's `total_minor` to equal `unit_price_minor × quantity + swenetr_commission_unit_minor × quantity + external_platform_fee_total_minor`. Historical rows with defaulted new fee fields are preserved and are not retroactively repriced. External-platform fees remain zero unless the applicable platform policy supplies a known amount.
+
+SQLite logic validation on 2026-10-25 confirmed a valid example (50,000 minor-unit merchant price × 3 + 500 commission per unit × 3 = 151,500 total) is accepted, while a one-minor-unit mismatch is rejected on both insert and update. This isolated SQLite check is supplementary; CircleCI remains the authoritative repository test/build result.
