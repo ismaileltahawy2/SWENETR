@@ -132,6 +132,8 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
     !reserveGuardMigration.includes("trg_commission_reserve_total_within_commission") ||
     !reserveGuardMigration.includes("FROM association_pool_rewards reward") ||
     !reserveGuardMigration.includes("reward.allocation_id = a.id") ||
+    !reserveGuardMigration.includes("referral_share_minor + association_pool_minor") ||
+    !reserveGuardMigration.includes("reserves and Association rewards exceed distributable commission shares") ||
     !reserveGuardMigration.includes("trg_commission_reserve_reversed_terminal") ||
     !reserveGuardMigration.includes("OLD.status = 'reversed'") ||
     !reserveGuardMigration.includes("SUM(r.amount_minor)") ||
