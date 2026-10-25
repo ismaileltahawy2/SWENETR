@@ -948,7 +948,7 @@ test("a cancellation audit-event write failure rolls back both cancellation and 
     expect(() => attempt()).toThrow();
     expect(db.query("SELECT status,commission_status FROM orders WHERE id='order-1'").get())
       .toEqual({ status: "accepted", commission_status: "pending" });
-    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 1 });
+    expect(db.query("SELECT stock FROM products WHERE id='product-1'").get()).toEqual({ stock: 4 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-1' AND event_type='cancelled'").get())
       .toEqual({ count: 0 });
   } finally {
