@@ -366,6 +366,14 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("immutable-reward", "immutable-allocation", "immutable-order", "immutable-merchant", "immutable-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("immutable-reserve", "immutable-allocation", 40);
+  expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'held_for_review')")
+    .run("over-referral-reserve", "immutable-allocation", 1)).toThrow();
+  expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'held_for_review')")
+    .run("over-association-reserve", "immutable-allocation", 11)).toThrow();
+  db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'no_eligible_merchants')")
+    .run("association-reserve-cap", "immutable-allocation", 10);
+  expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'rounding',?,'fractional_minor_unit_remainder')")
+    .run("over-total-reserve", "immutable-allocation", 51)).toThrow();
 
   expect(() => db.query("UPDATE commission_allocations SET project_share_minor=51 WHERE id='immutable-allocation'").run()).toThrow();
   expect(() => db.query("DELETE FROM commission_allocations WHERE id='immutable-allocation'").run()).toThrow();
