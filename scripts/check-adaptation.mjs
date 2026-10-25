@@ -127,6 +127,9 @@ if (!orderHandler.includes("'pending'") ||
     orderHandler.includes('data.referralCode ? "pending" : "not_applicable"')) {
   failures.push("Every newly placed order must begin with pending commission status regardless of referral attribution");
 }
+if (!statusHandler.includes("distribution.eligibleMerchantIds.length,expectedRewardCount,reserveReason")) {
+  failures.push("Association reserve reason must distinguish no eligible merchants from eligible merchants whose per-merchant reward rounds to zero");
+}
 const reserveGuardMigration = read("migrations/0015_commission_reserve_amount_guards.sql");
 if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket_share") ||
     !reserveGuardMigration.includes("trg_commission_reserve_total_within_commission") ||
@@ -138,7 +141,7 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
     !reserveGuardMigration.includes("OLD.status = 'reversed'") ||
     !reserveGuardMigration.includes("SUM(r.amount_minor)") ||
     reserveGuardMigration.includes("r.status <> 'reversed'")) {
-  failures.push("Commission reserve inserts must conserve each allocation bucket and the total commission, excluding reversed reservations");
+  failures.push("Commission reserve inserts must conserve each allocation bucket and distributable shares, retaining reversed reserve amounts in historical caps");
 }
 const terminalAllocationWritesMigration = read("migrations/0019_terminal_allocation_write_guards.sql");
 if (!terminalAllocationWritesMigration.includes("trg_commission_reserve_requires_open_allocation") ||
