@@ -85,8 +85,10 @@ if (!orderHandler.includes("!product.owner_id")) {
 // Current owner-approved pricing rule: listed price remains the payable price;
 // commission is computed separately from the same immutable sale basis.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
-    orderHandler.includes("calculateIncludedOrderPrice")) {
-  failures.push("Order placement must preserve the merchant-listed price and calculate commission separately");
+    orderHandler.includes("calculateIncludedOrderPrice") ||
+    !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
+    commerceApi.includes('from "../commerce/included-price"')) {
+  failures.push("Order placement must use the dedicated merchant-listed pricing module and calculate commission separately");
 }
 const dashboard = read("src/routes/dashboard.tsx");
 if (home.includes("calculateIncludedPrice") ||
