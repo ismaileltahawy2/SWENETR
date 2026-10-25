@@ -16,6 +16,11 @@ test("order snapshots store final price, base price, uplift amount and rate", ()
 test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
   expect(api).toContain("COALESCE(orders.base_unit_price_minor, orders.unit_price_minor) * orders.quantity");
 });
+test("public product cards keep merchant price and SWENETR commission as separate visible lines", () => {
+  expect(route).toContain("product.price_minor");
+  expect(route).toContain("Separate SWENETR commission (1%): ");
+  expect(route).toContain("product.project_uplift_minor ?? 0");
+});
 test("checkout shows merchant price and SWENETR commission separately and respects external platform policy", () => {
   expect(route).toContain("سعر المنتج الذي حدده التاجر:");
   expect(route).toContain("عمولة SWENETR (١٪) — بند منفصل:");
