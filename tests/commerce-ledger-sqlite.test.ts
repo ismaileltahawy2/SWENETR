@@ -56,7 +56,7 @@ test("a duplicate allocation no-op cannot fulfill an accepted order", () => {
     const fulfillmentAttempt = db.transaction(() => {
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
         .run("allocation-retry", "order-1", "commission:order-1-retry", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", "order-1");
-      db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
+      db.query("UPDATE orders SET status='fulfilled', commission_status='eligible' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-retry");
     });
 
@@ -317,7 +317,7 @@ test("cancellation does not restore stock for another merchant's order", () => {
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-other-merchant", "product-2", "merchant-2", "Test Customer", "0000000000", "Disposable test fixture", 2, 1000, 2000, "accepted");
 
-    db.query("UPDATE orders SET status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
       .run("order-other-merchant", "merchant-1");
     db.query("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1")
       .run("order-other-merchant", "order-other-merchant");
@@ -561,7 +561,7 @@ test("order state machine rejects skipped and terminal-state transitions", () =>
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-pending-state", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending");
     expect(() => db.query("UPDATE orders SET status='fulfilled' WHERE id='order-pending-state'").run()).toThrow();
-    db.query("UPDATE orders SET status='cancelled' WHERE id='order-pending-state'").run();
+    db.query("UPDATE orders SET status='cancelled', commission_status='cancelled' WHERE id='order-pending-state'").run();
     expect(() => db.query("UPDATE orders SET status='accepted' WHERE id='order-pending-state'").run()).toThrow();
     expect(db.query("SELECT status FROM orders WHERE id='order-pending-state'").get()).toEqual({ status: "cancelled" });
   } finally {
