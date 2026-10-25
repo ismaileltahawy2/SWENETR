@@ -1472,7 +1472,7 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
       .toThrow(/product price must be an exact safe integer in minor units/);
     expect(() => db.query("UPDATE products SET price_minor=? WHERE id='product-1'").run(unsafeMinor))
       .toThrow(/product price must be an exact safe integer in minor units/);
-    expect(() => db.query("UPDATE orders SET total_minor=? WHERE id='order-1'").run(unsafeMinor))
+    expect(() => db.query("UPDATE orders SET total_minor=?, commission_basis_minor=? WHERE id='order-1'").run(unsafeMinor, unsafeMinor))
       .toThrow(/order money fields must be exact safe integers in minor units/);
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-unsafe-minor", "order-1", "commission:unsafe-minor", "EGP", unsafeMinor, 0, 0, 0, 0))
