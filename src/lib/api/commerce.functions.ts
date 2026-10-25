@@ -280,7 +280,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
       // This final sentinel deliberately violates NOT NULL if the expected fulfilled+allocation state is absent,
       // forcing the entire batch (ledger, state transition, reserves, rewards, and events) to roll back.
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)").bind(uuid(),order.id,user.id,order.id,user.id,allocationId));
+      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?) OR NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='commission_allocated')").bind(uuid(),order.id,user.id,order.id,user.id,allocationId,order.id));
       let results;
       try {
         results = await db.batch(statements);
