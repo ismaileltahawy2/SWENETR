@@ -73,7 +73,7 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("SELECT ?,?,'order_creation_guard',NULL WHERE NOT EXISTS");
   expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
-  expect(handler).toContain("تعذر تأكيد الطلب وسجل التدقيق معًا");
+  expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
 
 test("cancellation restores stock only when the order transitions once", () => {
