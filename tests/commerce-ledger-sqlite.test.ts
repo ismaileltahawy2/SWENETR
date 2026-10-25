@@ -126,6 +126,20 @@ test("a fulfilled order cannot receive a second commission allocation on retry",
   } finally { db.close(); }
 });
 
+test("SQLite rejects a commission split that sums correctly but violates 50/40/10", () => {
+  const db = createMigratedDatabase();
+  try {
+    // For a 10-minor-unit commission, the approved split is 5/4/1, not any split that sums to 10.
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-invalid-split", "order-1", "commission:invalid-split", "EGP", 1000, 10, 4, 5, 1)).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-valid-split", "order-1", "commission:valid-split", "EGP", 1000, 10, 5, 4, 1);
+    expect(db.query("SELECT project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id='allocation-valid-split'").get())
+      .toEqual({ project_share_minor: 5, referral_share_minor: 4, association_pool_minor: 1 });
+  } finally { db.close(); }
+});
+
 test("commission allocation must match the accepted order's exact gross amount and currency", () => {
   const db = createMigratedDatabase();
   try {
