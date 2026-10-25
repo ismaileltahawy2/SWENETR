@@ -18,10 +18,32 @@ async function digestKey(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return base64(new Uint8Array(digest));
 }
+function isValidClientIp(value: string): boolean {
+  const ip = value.trim();
+  if (!ip || ip !== value || ip.includes(",") || /\\s/.test(ip)) return false;
+
+  // Parse IPv4 strictly instead of accepting malformed or ambiguous forwarded values.
+  if (ip.includes(".")) {
+    const parts = ip.split(".");
+    return parts.length === 4 && parts.every((part) =>
+      /^(0|[1-9]\\d{0,2})$/.test(part) && Number(part) <= 255
+    );
+  }
+
+  // The platform URL parser validates bracketed IPv6 literals without importing
+  // Node-only networking APIs into the Cloudflare Worker runtime.
+  if (!ip.includes(":")) return false;
+  try {
+    return new URL(`http://[${ip}]/`).hostname.toLowerCase() === `[${ip}]`.toLowerCase();
+  } catch {
+    return false;
+  }
+}
+
 function requestIp(): string | null {
-  // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
+  // Only trust Cloudflare's edge-provided client address; do not trust caller-controlled X-Forwarded-For.
   const ip = getRequestHeader("cf-connecting-ip");
-  return ip && ip.trim() ? ip : null;
+  return ip && isValidClientIp(ip) ? ip : null;
 }
 async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
