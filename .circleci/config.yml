@@ -28,6 +28,8 @@ jobs:
       - run:
           name: Automated tests (CircleCI Smarter Testing)
           command: circleci testsuite run "ci tests"
+      - store_test_results:
+          path: test-results
       - run:
           name: Complete test suite (no selective test skipping)
           command: bun run test
