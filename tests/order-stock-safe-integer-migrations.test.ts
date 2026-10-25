@@ -96,8 +96,8 @@ test("real commerce migrations reject order arithmetic overflow without corrupti
   try {
     const maxSafeInteger = Number.MAX_SAFE_INTEGER;
     expect(() => db.query(
-      "UPDATE orders SET unit_price_minor=?, quantity=2, total_minor=? WHERE id='stock-bound-order'",
-    ).run(maxSafeInteger, maxSafeInteger)).toThrow(/order total must equal quantity multiplied by unit price/);
+      "UPDATE orders SET unit_price_minor=?, quantity=2, total_minor=?, commission_basis_minor=? WHERE id='stock-bound-order'",
+    ).run(maxSafeInteger, maxSafeInteger, maxSafeInteger)).toThrow(/order total must equal quantity multiplied by unit price/);
 
     expect(db.query(
       "SELECT quantity,unit_price_minor,total_minor,status FROM orders WHERE id='stock-bound-order'",
