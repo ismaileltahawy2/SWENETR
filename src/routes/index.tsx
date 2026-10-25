@@ -226,6 +226,7 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const orderIdempotencyKey = useRef<string | null>(null);
   const [language, setLanguage] = useState("ar");
   const [localeReady, setLocaleReady] = useState(false);
   const [languageQuery, setLanguageQuery] = useState("العربية");
@@ -373,10 +374,13 @@ function HomePage() {
     setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
+    const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID();
+    orderIdempotencyKey.current = idempotencyKey;
     try {
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
+          idempotencyKey,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
           address: String(form.get("address") || ""),
@@ -386,6 +390,7 @@ function HomePage() {
       });
       if (result.ok) {
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
+        orderIdempotencyKey.current = null;
         setSelectedProduct(null);
         await refreshProducts();
       } else setMessage(result.message);
@@ -661,7 +666,7 @@ function HomePage() {
                     </strong>
                     <button
                       disabled={product.stock < 1}
-                      onClick={() => setSelectedProduct(product)}
+                      onClick={() => { orderIdempotencyKey.current = crypto.randomUUID(); setSelectedProduct(product); }}
                     >
                       {product.stock < 1
                         ? t("نفد المخزون", "Out of stock")
@@ -864,7 +869,7 @@ function HomePage() {
           className="sw-modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setSelectedProduct(null);
+            if (event.target === event.currentTarget) { orderIdempotencyKey.current = null; setSelectedProduct(null); }
           }}
         >
           <section
@@ -875,7 +880,7 @@ function HomePage() {
           >
             <button
               className="sw-modal-close"
-              onClick={() => setSelectedProduct(null)}
+              onClick={() => { orderIdempotencyKey.current = null; setSelectedProduct(null); }}
               aria-label="إغلاق"
             >
               ×
