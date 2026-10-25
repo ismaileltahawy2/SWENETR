@@ -284,10 +284,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (!results[1]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
       return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية." };
     }
-    const results = await db.batch([
-      db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
-      db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
-    ]);
+    const acceptanceEventId = uuid();
+    let results;
+    try {
+      results = await db.batch([
+        db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(acceptanceEventId,data.orderId,data.status,eventNote,user.id),
+        // Conditional inserts can silently affect zero rows. Require the exact accepted
+        // event and state so an audit-event failure rolls the state transition back.
+        db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'acceptance_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='accepted' WHERE o.id=? AND o.merchant_id=? AND o.status='accepted')").bind(uuid(),data.orderId,user.id,acceptanceEventId,data.orderId,user.id)
+      ]);
+    } catch {
+      return { ok: false as const, message: "تعذر تحديث الطلب وتسجيل حدث التدقيق معًا؛ تم التراجع عن العملية." };
+    }
     result = results[0];
   }
   if (!result.meta.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
