@@ -2,6 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 function createDatabaseWithAcceptedOrder() {
   const db = new Database(":memory:");
@@ -156,6 +157,54 @@ test("commission basis must remain positive and cannot exceed the customer payab
     expect(db.query(
       "SELECT total_minor, commission_basis_minor FROM orders WHERE id = 'commission-basis-order'",
     ).get()).toEqual({ total_minor: 1000, commission_basis_minor: 1000 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("database 50/40/10 split trigger agrees with the accounting helper across every minor-unit remainder", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
+      const orderId = `split-rule-order-${commissionMinor}`;
+      const grossMinor = commissionMinor * 100;
+      const allocation = calculateCommissionAllocation(grossMinor);
+
+      db.query(
+        "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        orderId,
+        "commission-basis-product",
+        "commission-basis-merchant",
+        "Fixture Customer",
+        "0000000000",
+        "Split rule fixture",
+        1,
+        grossMinor,
+        grossMinor,
+        "accepted",
+        grossMinor,
+        "EGP",
+      );
+
+      expect(() => db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        `split-rule-allocation-${commissionMinor}`,
+        orderId,
+        `commission:split-rule-${commissionMinor}`,
+        "EGP",
+        allocation.grossMinor,
+        allocation.commissionMinor,
+        allocation.projectShareMinor,
+        allocation.referralShareMinor,
+        allocation.associationPoolMinor,
+      )).not.toThrow();
+    }
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'split-rule-allocation-%'").get())
+      .toEqual({ count: 99 });
   } finally {
     db.close();
   }
