@@ -391,7 +391,8 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("immutable-reserve", "immutable-allocation", 40);
   expect(() => db.query("INSERT OR REPLACE INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('immutable-reserve','immutable-allocation','referral',0,'no_verified_referral')").run()).toThrow();
-  expect(db.query("SELECT amount_minor FROM commission_reserves WHERE id='immutable-reserve'").get()).toEqual({ amount_minor: 40 });
+  expect(() => db.query("INSERT OR REPLACE INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES ('replacement-reserve-id','immutable-allocation','referral',0,'no_verified_referral')").run()).toThrow();
+  expect(db.query("SELECT id,amount_minor FROM commission_reserves WHERE allocation_id='immutable-allocation' AND bucket_key='referral' AND reason='no_verified_referral'").get()).toEqual({ id: "immutable-reserve", amount_minor: 40 });
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'held_for_review')")
     .run("over-referral-reserve", "immutable-allocation", 1)).toThrow();
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'association',?,'held_for_review')")
