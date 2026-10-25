@@ -764,7 +764,9 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
       .toThrow(/Association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='{}' WHERE id='reward-snapshot'").run())
       .toThrow(/association reward financial facts are immutable/);
-    for (const blockedStatus of ["eligible", "payable", "paid"]) {
+    expect(() => db.query("UPDATE association_pool_rewards SET status='eligible' WHERE id='reward-snapshot'").run())
+      .toThrow(/Association rewards remain held until payout controls exist/);
+    for (const blockedStatus of ["payable", "paid"]) {
       expect(() => db.query("UPDATE association_pool_rewards SET status=? WHERE id='reward-snapshot'").run(blockedStatus))
         .toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
     }
