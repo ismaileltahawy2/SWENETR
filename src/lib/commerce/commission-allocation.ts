@@ -5,7 +5,7 @@
  * This module deliberately does not settle money or infer referral/product eligibility.
  */
 export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
-export const COMMISSION_RATE_BASIS_POINTS = 100; // 1.00% of gross eligible sale value
+export const COMMISSION_RATE_BASIS_POINTS = 100; // 1.00% of merchant-listed product subtotal
 export const BASIS_POINTS_DENOMINATOR = 10_000;
 
 export type CommissionAllocation = {
@@ -43,10 +43,10 @@ function assertMinorAmount(value: number, label: string): void {
 }
 
 /**
- * Legacy gross-sale calculation: round 1% of the supplied gross amount, ties upward.
- * Do not pass an uplift-inclusive customer total here: that would calculate a second 1%.
- * For the approved included-uplift pricing model, pass the saved uplift snapshot to
- * allocateIncludedUplift() instead.
+ * Legacy basis calculator: round 1% of the supplied amount, ties upward.
+ * Never pass a customer payable total that already includes SWENETR commission.
+ * The current order flow calculates the fee from the merchant-listed unit price and then
+ * passes the saved commission snapshot to allocateCommissionAmount().
  */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
@@ -57,17 +57,17 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
   );
   assertMinorAmount(commissionMinor, "commissionMinor");
 
-  return { grossMinor, ...allocateIncludedUplift(commissionMinor) };
+  return { grossMinor, ...allocateCommissionAmount(commissionMinor) };
 }
 
 /**
- * Allocate an already-calculated, included project uplift without calculating another 1%.
- * Callers must pass the exact uplift snapshot (for example, unit uplift × quantity).
- * This function only splits that amount; it never derives a fee from the customer total.
+ * Allocate an already-calculated SWENETR commission snapshot across the 50/40/10 shares.
+ * Callers pass the saved commission amount (per-unit commission × quantity); this helper
+ * never derives a fee from the product price or customer total.
  */
-export function allocateIncludedUplift(upliftMinor: number): CommissionShares {
-  assertMinorAmount(upliftMinor, "upliftMinor");
-  const commissionMinor = upliftMinor;
+export function allocateCommissionAmount(commissionAmountMinor: number): CommissionShares {
+  assertMinorAmount(commissionAmountMinor, "commissionAmountMinor");
+  const commissionMinor = commissionAmountMinor;
   const allocated = SHARES.map((share, order) => {
     // BigInt avoids precision loss when a valid safe-integer amount is multiplied by a share weight.
     const numerator = BigInt(commissionMinor) * BigInt(share.weight);
@@ -105,6 +105,9 @@ export function allocateIncludedUplift(upliftMinor: number): CommissionShares {
     ruleVersion: COMMISSION_RULE_VERSION,
   };
 }
+
+/** @deprecated Use allocateCommissionAmount; retained for compatibility with earlier drafts. */
+export const allocateIncludedUplift = allocateCommissionAmount;
 
 export type AssociationDistribution = {
   eligibleMerchantIds: string[];
