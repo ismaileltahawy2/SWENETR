@@ -140,6 +140,25 @@ test("SQLite rejects a commission split that sums correctly but violates 50/40/1
   } finally { db.close(); }
 });
 
+test("SQLite preserves deterministic largest-remainder tie priority for tiny commissions", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+      .run("product-tiny-commission", "merchant-1", "Tiny Commission Fixture", 500, 1);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-tiny-commission", "product-tiny-commission", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 500, 500, "accepted");
+
+    // A 5-unit commission has equal remainders for project and Association;
+    // deterministic priority gives the extra unit to the project: 3/2/0.
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-tiny-invalid", "order-tiny-commission", "commission:tiny-invalid", "EGP", 500, 5, 2, 2, 1)).toThrow();
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-tiny-valid", "order-tiny-commission", "commission:tiny-valid", "EGP", 500, 5, 3, 2, 0);
+    expect(db.query("SELECT project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id='allocation-tiny-valid'").get())
+      .toEqual({ project_share_minor: 3, referral_share_minor: 2, association_pool_minor: 0 });
+  } finally { db.close(); }
+});
+
 test("commission allocation must match the accepted order's exact gross amount and currency", () => {
   const db = createMigratedDatabase();
   try {
