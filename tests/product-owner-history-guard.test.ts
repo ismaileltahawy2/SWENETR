@@ -13,7 +13,13 @@ const migrationPaths = [
 function createDatabase() {
   const db = new Database(":memory:");
   for (const path of migrationPaths) {
-    db.exec(readFileSync(new URL(path, import.meta.url), "utf8"));
+    const sql = readFileSync(new URL(path, import.meta.url), "utf8").trim();
+    const executableSql = sql
+      .replace(/--[^\\n]*/g, "")
+      .replace(/\\/\\*[\\s\\S]*?\\*\\//g, "")
+      .trim();
+    if (executableSql.length === 0) continue;
+    db.exec(sql);
   }
   db.exec(`
     INSERT INTO users (id, full_name, email, password_hash, password_salt, role)
