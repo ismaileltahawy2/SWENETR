@@ -27,6 +27,13 @@ test("checkout shows merchant price and SWENETR commission separately and respec
   expect(route).toContain("عمولة SWENETR (١٪) — بند منفصل:");
   expect(route).toContain("وفق سياستها وشروطها");
 });
+test("checkout recalculates subtotal, separate commission, and total when quantity changes", () => {
+  expect(route).toContain("const [orderQuantity, setOrderQuantity] = useState(\"1\")");
+  expect(route).toContain("selectedProduct.price_minor * parsedOrderQuantity");
+  expect(route).toContain("(selectedProduct.project_uplift_minor ?? 0) * parsedOrderQuantity");
+  expect(route).toContain("(selectedProduct.price_minor + (selectedProduct.project_uplift_minor ?? 0)) * parsedOrderQuantity");
+  expect(route).toContain("orderQuantityValid");
+});
 test("merchant product form explains base price and previews the final price", () => {
   expect(dashboard).toContain("السعر الأساسي الذي تحدده أنت (جنيه)");
   expect(dashboard).toContain("عمولة SWENETR (١٪) — بند منفصل");
