@@ -50,3 +50,42 @@ test("real commerce migrations reject unsafe order quantities and retain the acc
     db.close();
   }
 });
+
+
+test("real commerce migrations reject unsafe product prices without changing the saved price", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query("UPDATE products SET price_minor=? WHERE id='stock-bound-product'")
+      .run(Number.MAX_SAFE_INTEGER + 1)).toThrow();
+    expect(db.query("SELECT price_minor FROM products WHERE id='stock-bound-product'").get())
+      .toEqual({ price_minor: 100 });
+  } finally {
+    db.close();
+  }
+});
+
+test("real commerce migrations reject unsafe commission ledger amounts without creating an allocation", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "unsafe-commission-allocation",
+      "stock-bound-order",
+      "commission:unsafe-commission-allocation",
+      "EGP",
+      100,
+      Number.MAX_SAFE_INTEGER + 1,
+      5,
+      4,
+      1,
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='unsafe-commission-allocation'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM orders WHERE id='stock-bound-order'").get())
+      .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
