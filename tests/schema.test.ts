@@ -355,6 +355,10 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("reward-identity", "Brand", "Model", "new", "reward-brand-model");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,'Reward Product','General',10000,'EGP',1,'active',?)")
     .run("reward-product", "reward-merchant", "reward-identity");
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("reward-merchant-2", "Reward Merchant Two", "reward-merchant-2@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,'Reward Product Two','General',10000,'EGP',1,'active',?)")
+    .run("reward-product-2", "reward-merchant-2", "reward-identity");
   db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,'unverified')")
     .run("immutable-identity", "Brand", "Model", "new", "immutable-brand-model");
   db.query("INSERT INTO canonical_product_identity_events (id,canonical_product_id,actor_user_id,previous_status,new_status,note) VALUES (?,?,?,?,?,?)")
@@ -370,6 +374,8 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("immutable-reward", "immutable-allocation", "immutable-order", "reward-merchant", "reward-product", 10, "EGP", "{\"identity\":\"reward-identity\"}");
+  expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
+    .run("reward-over-pool", "immutable-allocation", "immutable-order", "reward-merchant-2", "reward-product-2", 1, "EGP", "{\"identity\":\"reward-identity\"}")).toThrow();
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
     .run("immutable-reserve", "immutable-allocation", 40);
   expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'held_for_review')")
