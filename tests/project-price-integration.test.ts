@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 const route = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
 const dashboard = readFileSync(new URL("../src/routes/dashboard.tsx", import.meta.url), "utf8");
-test("public listings calculate display prices from stored merchant base prices", () => {
+test("public listings display the merchant's listed price without adding commission to it", () => {
   expect(api).toContain("calculateProjectPrice(product.price_minor)");
   expect(api).toContain("display_price_minor: product.price_minor");
-  expect(route).toContain("product.display_price_minor ?? product.price_minor");
+  expect(route).toContain("money(\n                        product.price_minor,");
+  expect(route).not.toContain("product.display_price_minor ?? product.price_minor");
 });
 test("order snapshots store final price, base price, uplift amount and rate", () => {
   expect(api).toContain("product.price_minor,total,product.currency");
