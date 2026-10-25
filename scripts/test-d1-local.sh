@@ -1,23 +1,27 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# This harness is explicitly test-only and always uses Wrangler's local D1 emulator.
+export SWENETR_D1_TEST_MODE=local
 CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
 
-# Fail closed if this harness is changed to point at a non-test database.
+test "${SWENETR_D1_TEST_MODE:-}" = "local" || { echo "D1 harness requires SWENETR_D1_TEST_MODE=local" >&2; exit 1; }
 test -f "$CONFIG" || { echo "Missing local D1 test config: $CONFIG" >&2; exit 1; }
+
+# Fail closed: this config must identify only the disposable local test database.
 grep -Fq '"name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected Wrangler test config name" >&2; exit 1; }
 grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected D1 test database name" >&2; exit 1; }
 grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
 grep -Fq '"migrations_dir": "migrations"' "$CONFIG" || { echo "Unexpected D1 migrations directory" >&2; exit 1; }
 
-# This harness intentionally always uses Wrangler's local D1 emulator.
-# Never remove --local, add --remote, or add a remote database identifier here.
-if grep -E '^[[:space:]]*bunx wrangler d1 ' "$0" | grep -Ev -- '--local'; then
+# Every Wrangler D1 invocation must be explicit and local. Inspect all invocations,
+# not only lines with a particular shell prefix; any remote/preview flag is fatal.
+if grep -nE 'wrangler[[:space:]]+d1[[:space:]]' "$0" | grep -Ev -- '--local([[:space:]]|$)'; then
   echo "Every Wrangler D1 command in this harness must include --local" >&2
   exit 1
 fi
-if grep -E '^[[:space:]]*bunx wrangler d1 ' "$0" | grep -Eq -- '--remote|--preview'; then
+if grep -nE 'wrangler[[:space:]]+d1[[:space:]]' "$0" | grep -Eq -- '--remote|--preview'; then
   echo "Unsafe remote/preview flag found in a Wrangler D1 command" >&2
   exit 1
 fi
