@@ -1233,9 +1233,9 @@ test("product ownership cannot change after an order references it", () => {
 test("a tiny Association pool with eligible merchants is reserved as a minor-unit remainder", () => {
   const db = createMigratedDatabase();
   try {
-    // 550 base minor units produce a 6-unit commission and a 1-unit Association share.
+    // A 550-unit merchant-listed price produces a 6-unit commission and a 1-unit Association share.
     // Two eligible merchants cannot each receive a whole minor unit from this pool.
-    db.query("UPDATE orders SET unit_price_minor=556,total_minor=556,commission_basis_minor=550 WHERE id='order-1'").run();
+    db.query("UPDATE orders SET unit_price_minor=550,total_minor=550,commission_basis_minor=550 WHERE id='order-1'").run();
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-tiny-association", "order-1", "commission:tiny-association", "EGP", 550, 6, 3, 2, 1);
 
