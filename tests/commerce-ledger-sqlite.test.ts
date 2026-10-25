@@ -915,8 +915,8 @@ test("an acceptance audit-event write failure rolls back the order transition", 
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1")
         .run("acceptance-event", "order-acceptance-audit", "accepted", "accepted in test", "merchant-1");
       // Mirrors the production sentinel: a missing audit event must abort the status change.
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'acceptance_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='accepted')")
-        .run("acceptance-guard", "order-acceptance-audit", "merchant-1", "order-acceptance-audit", "merchant-1", "order-acceptance-audit");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'acceptance_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM order_events WHERE id='acceptance-event')")
+        .run("acceptance-guard", "order-acceptance-audit", "merchant-1", "order-acceptance-audit", "merchant-1");
     });
 
     expect(() => attempt()).toThrow();
@@ -941,8 +941,8 @@ test("a cancellation audit-event write failure rolls back both cancellation and 
         .run("order-1", "order-1");
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancelled','cancelled in test',? WHERE changes()=1")
         .run("cancel-event-ignored", "order-1", "merchant-1");
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE order_id=? AND event_type='cancelled')")
-        .run("cancel-guard-event-failure", "order-1", "merchant-1", "order-1", "merchant-1", "order-1");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'cancellation_guard',NULL,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='cancelled') AND NOT EXISTS (SELECT 1 FROM order_events WHERE id='cancel-event-ignored')")
+        .run("cancel-guard-event-failure", "order-1", "merchant-1", "order-1", "merchant-1");
     });
 
     expect(() => attempt()).toThrow();
