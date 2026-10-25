@@ -256,3 +256,37 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
   }
 });
 
+test("stale referral attribution cannot create a commission allocation", () => {
+  const db = createMigratedDatabase();
+  try {
+    // The API pre-read saw no referral code; another valid write changes attribution
+    // before the commission batch attempts to persist its snapshot.
+    db.query("UPDATE orders SET referral_code='new-referral-code' WHERE id='order-1' AND status='accepted'").run();
+    expect(db.query("SELECT referral_code FROM orders WHERE id='order-1'").get())
+      .toEqual({ referral_code: "new-referral-code" });
+
+    const result = db.query(`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor)
+      SELECT ?,?,?,?,?,?,?,?,?
+      WHERE EXISTS (
+        SELECT 1 FROM orders
+        WHERE id=? AND merchant_id=? AND status='accepted'
+          AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?
+      )
+      AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
+    `).run(
+      "allocation-stale-referral", "order-1", "commission:order-1", "EGP",
+      1000, 10, 5, 4, 1, "order-1", "merchant-1", 1000, null, null, "order-1",
+    );
+
+    expect(result.changes).toBe(0);
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
