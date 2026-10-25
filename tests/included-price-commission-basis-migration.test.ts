@@ -227,3 +227,28 @@ test("expanded allocated-order attribution trigger replaces the legacy narrow tr
   }
 });
 
+test("allocated order payable total and currency remain immutable", () => {
+  const db = makeDb();
+  try {
+    insertAcceptedOrder(db, "immutable-total-currency-order", 50_000);
+    insertAllocation(db, "immutable-total-currency-order", 50_000);
+
+    expect(() => db.query(
+      "UPDATE orders SET total_minor=50501 WHERE id='immutable-total-currency-order'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE orders SET currency='USD' WHERE id='immutable-total-currency-order'",
+    ).run()).toThrow();
+
+    expect(db.query(
+      "SELECT total_minor,currency,commission_basis_minor FROM orders WHERE id='immutable-total-currency-order'",
+    ).get()).toEqual({
+      total_minor: 50_500,
+      currency: "EGP",
+      commission_basis_minor: 50_000,
+    });
+  } finally {
+    db.close();
+  }
+});
+
