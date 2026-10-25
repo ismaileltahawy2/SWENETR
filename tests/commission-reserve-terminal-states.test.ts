@@ -923,3 +923,23 @@ test("legacy payable ledger rows cannot be moved directly to paid", () => {
   }
 });
 
+
+
+test("database rejects a direct commission allocation with a conserved but incorrect 50/40/10 split", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-wrong-split", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+
+    // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 1000, 10, 4, 5, 1))
+      .toThrow(/commission allocation does not match the approved 50\/40\/10 split/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id = ?")
+      .get("allocation-wrong-split"))
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
