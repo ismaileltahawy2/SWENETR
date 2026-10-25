@@ -3,6 +3,13 @@
 **Status:** Living execution ledger; additive to the Master Project Plan.  
 **Owner constraints:** zero-cash unless separately approved; preserve every accepted requirement and its provenance; no public Higgsfield gallery publishing; do not delete project versions; do not merge to `main`, deploy, change production secrets/data/DNS/access controls, or move money without the required explicit authorization.
 
+## Owner-approved pricing clarification — 2026-10-25
+
+- [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
+- [x] Compute the 1% commission separately from the eligible sale basis and preserve the 50/40/10 split and isolated-ledger architecture.
+- [x] External marketplace commission/display policies remain independent. The included-price helper is legacy compatibility only; current order placement and storefront/dashboard display use the merchant-listed price.
+- [ ] Verify all storefront, merchant dashboard, order-placement, order-snapshot, reporting, and test paths use the same current pricing rule while preserving historical orders.
+
 ## Current error triage
 
 Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup index. Keep this register cumulative; do not create duplicate per-error trackers or mark work complete without evidence.

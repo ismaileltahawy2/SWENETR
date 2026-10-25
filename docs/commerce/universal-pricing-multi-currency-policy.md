@@ -2,19 +2,27 @@
 
 Status: approved product rule; implementation requirements for the commerce and financial architecture.
 
-## 1. Transaction price is local to the place of sale
+## 1. Merchant-listed price and commission are separate (owner decision, 2026-10-25)
+
+The customer-facing product price must be the exact price recorded by the merchant. SWENETR must not automatically add its 1% commission to the listed price or show that commission as a checkout markup. Record the merchant-listed unit price and the customer payable total as separate order facts even when they are numerically equal.
+
+Calculate SWENETR's 1% commission separately from the eligible gross sale value, in integer minor units, and record it through the isolated commission-allocation ledger. This pricing decision changes the customer-facing amount, not the approved commission rate, the 50/40/10 allocation, the commission ledger, or the order's immutable financial snapshots. Historical orders retain their recorded price and commission basis; do not rewrite them to match the current rule.
+
+If a product is displayed or sold through an external marketplace, that marketplace's own commission, fees, display rules, and checkout policy remain separate and must not be silently conflated with SWENETR's commission.
+
+## 2. Transaction price is local to the place of sale
 
 Every completed deal has one authoritative transaction currency: the legally applicable local currency for the country/place where the deal is concluded. This rule applies across all product categories and regardless of the product's country of manufacture, seller's country, buyer's country, or the country where a merchant account was created.
 
 The transaction records must preserve the original amount and currency. Do not silently rewrite the agreed price into a different currency.
 
-## 2. Commission is calculated from the original transaction amount
+## 3. Commission is calculated from the original transaction amount
 
 SWENETR's current commission rule is 1% of gross eligible sales value. Calculate the commission first in the transaction currency using integer minor units and the existing rounding rule. The order, allocation, and commission record must agree on the original currency and gross amount.
 
 A foreign-currency order is not invalid merely because it is not EGP. The integrity guard must reject a currency mismatch between the accepted order and its allocation, not reject every non-EGP currency.
 
-## 3. Conversion priority and immutable evidence
+## 4. Conversion priority and immutable evidence
 
 For reporting, comparison, or a separately authorized settlement representation, use this priority:
 
@@ -27,30 +35,31 @@ The gold fallback values both currencies against the same gram of fine gold, the
 
 The gold reference is a **valuation bridge**, not an instruction to buy, sell, transfer, or settle in physical gold. Gold prices may include local premiums, taxes, restrictions, and market differences; therefore this fallback must be clearly labeled and must not be represented as an official fiat FX quote. For financial settlement, it may be used only if the applicable legal/compliance and settlement policy explicitly permits it; otherwise it is for comparison/reporting and the transaction must be held for review.
 
-## 4. Conversion is separate from the transaction and commission
+## 5. Conversion is separate from the transaction and commission
 
 When a commission, balance, report, comparison, or settlement must be represented in another currency, persist an immutable conversion snapshot. Never change the original order amount/currency or the original-currency commission. A later quote creates a new conversion record, never an edit to an old one.
 
 Never compare raw numeric amounts in different currencies as though they were the same unit. Convert both values to a common comparison currency and display the currency, method (direct, gold-reference, or cross-rate), source snapshots, and effective timestamp.
 
-## 5. Examples
+## 6. Examples
 
 - A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try same-time documented fine-gold reference prices, then an auditable cross-rate.
 - A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting requires SAR, use a verified EGP/SAR quote first; if unavailable, use the documented gold reference, then an auditable cross-rate.
 
-## 6. Required invariants
+## 7. Required invariants
 
-1. Exactly one transaction currency is authoritative per deal.
-2. The accepted order and its commission allocation must have identical gross amount and currency.
-3. Commission arithmetic and conversion arithmetic use integer minor units and deterministic integer/rational math; no binary floating-point money arithmetic.
-4. FX conversion never changes the original transaction facts or commission basis.
-5. Cross-currency conversions retain source, timestamp, direction, rounding method, and exact immutable snapshot IDs.
-6. Gold fallback requires two positive, documented fine-gold reference prices with matching effective timestamps and known minor-unit precision.
-7. Gold fallback must be labeled as such and must not silently be treated as a fiat FX quote or physical-gold settlement instruction.
-8. Missing or unverifiable reference data never becomes a zero rate or an implicit 1:1 rate.
-9. Reports label each amount with its currency; consolidated totals state the reporting currency and rate-selection policy.
+1. The customer payable amount equals the merchant-listed price multiplied by quantity; SWENETR commission is calculated separately and is not automatically added to checkout.
+2. Exactly one transaction currency is authoritative per deal.
+3. The accepted order and its commission allocation must have identical commission-basis amount and currency.
+4. Commission arithmetic and conversion arithmetic use integer minor units and deterministic integer/rational math; no binary floating-point money arithmetic.
+5. FX conversion never changes the original transaction facts or commission basis.
+6. Cross-currency conversions retain source, timestamp, direction, rounding method, and exact immutable snapshot IDs.
+7. Gold fallback requires two positive, documented fine-gold reference prices with matching effective timestamps and known minor-unit precision.
+8. Gold fallback must be labeled as such and must not silently be treated as a fiat FX quote or physical-gold settlement instruction.
+9. Missing or unverifiable reference data never becomes a zero rate or an implicit 1:1 rate.
+10. Reports label each amount with its currency; consolidated totals state the reporting currency and rate-selection policy.
 
-## 7. Implementation sequence
+## 8. Implementation sequence
 
 - Keep order/commission currency-consistency checks; they protect the integrity of a single deal.
 - Ensure accepted orders support validated ISO 4217 currency codes rather than a hard-coded EGP-only assumption.
