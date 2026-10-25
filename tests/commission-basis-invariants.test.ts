@@ -212,6 +212,57 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
 });
 
 
+test("database 50/40/10 split remains exact at the largest safe application gross amount", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    const grossMinor = Number.MAX_SAFE_INTEGER;
+    const allocation = calculateCommissionAllocation(grossMinor);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "split-rule-order-max-safe",
+      "commission-basis-product",
+      "commission-basis-merchant",
+      "Fixture Customer",
+      "0000000000",
+      "Maximum safe amount fixture",
+      1,
+      grossMinor,
+      grossMinor,
+      "accepted",
+      grossMinor,
+      "EGP",
+    );
+
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "split-rule-allocation-max-safe",
+      "split-rule-order-max-safe",
+      "commission:split-rule-max-safe",
+      "EGP",
+      allocation.grossMinor,
+      allocation.commissionMinor,
+      allocation.projectShareMinor,
+      allocation.referralShareMinor,
+      allocation.associationPoolMinor,
+    );
+
+    expect(db.query(
+      "SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id='split-rule-allocation-max-safe'",
+    ).get()).toEqual({
+      gross_minor: grossMinor,
+      commission_minor: allocation.commissionMinor,
+      project_share_minor: allocation.projectShareMinor,
+      referral_share_minor: allocation.referralShareMinor,
+      association_pool_minor: allocation.associationPoolMinor,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("database rejects policy-invalid 50/40/10 splits even when the fee total is conserved", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
