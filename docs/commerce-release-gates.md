@@ -29,6 +29,27 @@ Statuses are commit-specific; a previous green run does not certify a later comm
 
 No merge has been performed. Do not infer a passing build from the earlier successful pricing-branch commit; each new commit requires fresh CircleCI verification.
 
+## Canonical migration sequence proposal (not yet applied)
+
+The ledger branch currently contains the following additive sequence after the shared base migrations 0001–0004:
+
+1. `0005_merchant_association_pool.sql` — association membership, canonical product identity, commission allocations/reserves and reward structures.
+2. `0006_fulfillment_ledger_invariant.sql` — requires `commission_allocations` from 0005.
+3. `0007_remove_manual_design_seed_products.sql` — inspect its exact data effects against the existing seed inventory before adopting.
+4. `0008_commission_order_consistency.sql` — requires `commission_allocations`.
+5. `0009_order_snapshot_integrity.sql` — requires association migration's `canonical_product_id` order column and commission ledger.
+6. `0010_order_state_machine.sql`.
+7. `0011_order_merchant_product_consistency.sql`.
+8. `0012_allocated_order_cannot_be_cancelled.sql`.
+9. `0013_product_owner_immutable_after_orders.sql`.
+
+Two branch-level adjustments are required before a unified integration branch can be considered:
+
+- PR #24's `0005_product_owner_history_guard.sql` installs the same trigger name, condition and abort message as PR #21's `0013_product_owner_immutable_after_orders.sql`. If the ledger sequence is adopted, retain one canonical migration (prefer the existing 0013 ledger migration) and do not ship both copies. This is a semantic duplicate, not merely a numbering collision.
+- PR #30's `0006_order_price_uplift_snapshot.sql` must not overwrite the ledger branch's 0006. In a unified sequence based on the ledger branch, place the pricing snapshot after 0013 as a new `0014_order_price_uplift_snapshot.sql`, then update tests/docs that reference its path. Keep the current PR #30 migration unchanged while its branch remains based on PR #25; do not rename an already-applied migration. The canonical rename belongs only in a coordinated integration branch after checking migration ledgers.
+
+This is a proposed ordering, not an authorization to apply schema changes. Before finalizing it, inspect 0007's cleanup predicate and verify whether any database has recorded any of the colliding migration names or numbers. If migrations are tracked by filename, preserve recorded identifiers and use a compatibility migration strategy rather than renaming applied files.
+
 ## Required validation before release
 
 1. Run `bun run test`, `bun run typecheck`, and `bun run build` in an authorized environment.
