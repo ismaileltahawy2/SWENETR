@@ -153,3 +153,20 @@ test("competing order attempts cannot oversell the final stock unit", () => {
     db.close();
   }
 });
+
+test("soft-deleted product cannot be claimed for a new order", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status,deleted_at) VALUES (?,?,?,?,?)")
+      .run("p-deleted", "merchant-a", 3, "active", "2026-10-25T19:00:00Z");
+
+    placeOrderLikeSql(db, "p-deleted", "order-deleted", 1);
+
+    expect(db.query("SELECT stock FROM products WHERE id='p-deleted'").get()).toEqual({ stock: 3 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-deleted'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-deleted'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
