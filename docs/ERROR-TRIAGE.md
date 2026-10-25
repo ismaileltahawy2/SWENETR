@@ -1,6 +1,6 @@
 # SWENETR — Error Triage and Cleanup Register
 
-**Updated:** 2026-10-24  
+**Updated:** 2026-10-25  
 **Working branch:** `fix/commission-reserve-terminal-states`  
 **Reviewed head before this register:** `00d1f523f2f3157eb77e653daacf1c623f20db8e`
 
@@ -59,3 +59,10 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Verification: commit [`41df146`](https://github.com/ismaileltahawy2/SWENETR/commit/41df146f6cca73991b67c35c8a4815106fca6621) passed CircleCI run [#454](https://circleci.com/gh/ismaileltahawy2/SWENETR/454). The suite includes invalid `-00:00` for source and target timestamps, `+05:60`, offsets beyond ±14:00, and equivalent valid offsets. Mark this timestamp-validation defect **VERIFIED CLOSED** for that commit.
 - Conversion-identity changes `e6c5341` and `3f22229` were present in the tested branch head; run #454 is the relevant current full-suite result. Do not infer that unrelated open Worker/RPC, security, payout, or legal acceptance items are closed.
 - Migration numbering: the two `0024` files are both discovered and applied successfully by the local D1 smoke test on run #454, including a second no-op application. Their shared numeric prefix remains a naming/history concern, not a demonstrated migration execution failure. Avoid renaming existing migration files without a ledger-aware plan.
+
+
+## 2026-10-25 follow-up — current merchant-listed pricing regression verified
+
+- CircleCI run [#967](https://circleci.com/gh/ismaileltahawy2/SWENETR/967) failed after a new SQL-level test was added; the exact failure was later supplied as a stale source assertion in `tests/commerce-security.test.ts`, which expected the legacy `calculateIncludedOrderPrice` call although current `placeOrder` correctly uses `calculateMerchantListedOrderPrice`.
+- Updated the assertion and added direct safety/overflow coverage against the current helper. Also found and corrected a second stale worker-contract SQL test that still used the legacy included-price helper and expected a 505 EGP unit price / 1515 EGP total for a 500 EGP × 3 order. The current contract now verifies 500 EGP × 3 = 1500 EGP payable, with the 15 EGP SWENETR commission calculated separately and allocated 7.50 / 6.00 / 1.50 EGP (represented in minor units in tests).
+- Verification: commit [`0c690e7`](https://github.com/ismaileltahawy2/SWENETR/commit/0c690e799ca5794e185e0f769bbbc04d074a6192) passed CircleCI run [#969](https://circleci.com/gh/ismaileltahawy2/SWENETR/969). This verifies the automated suite on that commit only; authenticated Worker/D1 end-to-end acceptance remains open.
