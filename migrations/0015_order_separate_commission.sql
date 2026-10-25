@@ -15,6 +15,10 @@ WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
+    WHEN NEW.external_platform_fee_total_minor > 0
+      AND (NEW.external_platform_id IS NULL OR TRIM(NEW.external_platform_id) = ''
+        OR NEW.external_platform_fee_policy_version IS NULL OR TRIM(NEW.external_platform_fee_policy_version) = '')
+    THEN RAISE(ABORT, 'external platform fees require a platform ID and policy version')
     WHEN NEW.total_minor != (NEW.unit_price_minor * NEW.quantity)
       + (NEW.swenetr_commission_unit_minor * NEW.quantity)
       + NEW.external_platform_fee_total_minor
@@ -30,6 +34,10 @@ WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
+    WHEN NEW.external_platform_fee_total_minor > 0
+      AND (NEW.external_platform_id IS NULL OR TRIM(NEW.external_platform_id) = ''
+        OR NEW.external_platform_fee_policy_version IS NULL OR TRIM(NEW.external_platform_fee_policy_version) = '')
+    THEN RAISE(ABORT, 'external platform fees require a platform ID and policy version')
     WHEN NEW.total_minor != (NEW.unit_price_minor * NEW.quantity)
       + (NEW.swenetr_commission_unit_minor * NEW.quantity)
       + NEW.external_platform_fee_total_minor
