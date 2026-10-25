@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  allocateIncludedUplift,
   calculateCommissionAllocation,
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
@@ -68,6 +69,35 @@ describe("SWENETR 1% commission allocation", () => {
         allocation.referralShareMinor +
         allocation.associationPoolMinor,
     ).toBe(allocation.commissionMinor);
+  });
+});
+
+describe("allocation of the already-included project uplift", () => {
+  test("splits the exact uplift snapshot without calculating 1% from the customer total", () => {
+    expect(allocateIncludedUplift(1_500)).toEqual({
+      commissionMinor: 1_500,
+      projectShareMinor: 750,
+      referralShareMinor: 600,
+      associationPoolMinor: 150,
+      ruleVersion: "commission-split-v1-50-40-10",
+    });
+  });
+
+  test("conserves small and odd included uplift amounts", () => {
+    for (let upliftMinor = 0; upliftMinor <= 1_000; upliftMinor += 1) {
+      const allocation = allocateIncludedUplift(upliftMinor);
+      expect(
+        allocation.projectShareMinor +
+          allocation.referralShareMinor +
+          allocation.associationPoolMinor,
+      ).toBe(upliftMinor);
+    }
+  });
+
+  test("rejects invalid included uplift values", () => {
+    expect(() => allocateIncludedUplift(-1)).toThrow(RangeError);
+    expect(() => allocateIncludedUplift(1.5)).toThrow(RangeError);
+    expect(() => allocateIncludedUplift(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
 });
 
