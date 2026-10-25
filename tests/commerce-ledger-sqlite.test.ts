@@ -1409,31 +1409,39 @@ test("commission reserves and ledger payout states remain blocked without review
       .toThrow(/commission reserves cannot be released before reviewed payout controls exist/);
     expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-release-gate'").get())
       .toEqual({ status: "reserved" });
-    expect(() => db.query("UPDATE commission_allocations SET status='paid' WHERE id='allocation-release-gate'").run())
-      .toThrow(/commission allocations cannot become payable or paid before reviewed payout controls exist/);
+    for (const payoutStatus of ["payable", "paid"] as const) {
+      expect(() => db.query("UPDATE commission_allocations SET status=? WHERE id='allocation-release-gate'").run(payoutStatus))
+        .toThrow(/commission allocations cannot become payable or paid before reviewed payout controls exist/);
+    }
     expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-release-gate'").get())
       .toEqual({ status: "pending" });
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
       .run("order-direct-paid", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
-    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("allocation-direct-paid", "order-direct-paid", "commission:direct-paid", "EGP", 1000, 10, 5, 4, 1, "paid"))
-      .toThrow(/commission allocations must be created pending and paid only through reviewed payout controls/);
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-direct-paid'").get())
-      .toEqual({ count: 0 });
+    for (const payoutStatus of ["payable", "paid"] as const) {
+      expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("allocation-direct-" + payoutStatus, "order-direct-paid", "commission:direct-" + payoutStatus, "EGP", 1000, 10, 5, 4, 1, payoutStatus))
+        .toThrow(/commission allocations must be created pending and paid only through reviewed payout controls/);
+      expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id=?").get("allocation-direct-" + payoutStatus))
+        .toEqual({ count: 0 });
+    }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-release-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", "held", "{}");
-    expect(() => db.query("UPDATE association_pool_rewards SET status='paid' WHERE id='reward-release-gate'").run())
-      .toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
+    for (const payoutStatus of ["payable", "paid"] as const) {
+      expect(() => db.query("UPDATE association_pool_rewards SET status=? WHERE id='reward-release-gate'").run(payoutStatus))
+        .toThrow(/Association rewards cannot become payable or paid before reviewed payout controls exist/);
+    }
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-release-gate'").get())
       .toEqual({ status: "held" });
 
-    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("reward-direct-release-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", "paid", "{}"))
-      .toThrow(/Association rewards must be created held and paid only through reviewed payout controls/);
-    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='reward-direct-release-gate'").get())
-      .toEqual({ count: 0 });
+    for (const payoutStatus of ["payable", "paid"] as const) {
+      expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("reward-direct-" + payoutStatus + "-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", payoutStatus, "{}"))
+        .toThrow(/Association rewards must be created held and paid only through reviewed payout controls/);
+      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id=?").get("reward-direct-" + payoutStatus + "-gate"))
+        .toEqual({ count: 0 });
+    }
   } finally {
     db.close();
   }
