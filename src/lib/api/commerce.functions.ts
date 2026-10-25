@@ -101,8 +101,12 @@ export const listProducts = createServerFn({ method: "GET" }).handler(async () =
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000), stock: z.number().int().min(0).max(1000000) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "يجب تسجيل الدخول بحساب تاجر لإضافة منتج." };
+  const priceMinor = Math.round(data.price * 100);
+  if (!Number.isSafeInteger(priceMinor) || priceMinor < 1) {
+    return { ok: false as const, message: "يجب ألا يقل سعر المنتج عن أصغر وحدة نقدية قابلة للتداول." };
+  }
   const id = uuid();
-  await requireDb().prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'EGP',?,'active')").bind(id,user.id,data.title,data.description,data.category,Math.round(data.price * 100),data.stock).run();
+  await requireDb().prepare("INSERT INTO products (id,owner_id,title,description,category,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'EGP',?,'active')").bind(id,user.id,data.title,data.description,data.category,priceMinor,data.stock).run();
   return { ok: true as const, id };
 });
 export const deleteMerchantProduct = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1) })).handler(async ({ data }) => {
