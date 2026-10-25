@@ -1413,6 +1413,13 @@ test("commission reserves and ledger payout states remain blocked without review
       .toThrow(/commission allocations cannot become payable or paid before reviewed payout controls exist/);
     expect(db.query("SELECT status FROM commission_allocations WHERE id='allocation-release-gate'").get())
       .toEqual({ status: "pending" });
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-direct-paid", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-direct-paid", "order-direct-paid", "commission:direct-paid", "EGP", 1000, 10, 5, 4, 1, "paid"))
+      .toThrow(/commission allocations must be created pending and paid only through reviewed payout controls/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-direct-paid'").get())
+      .toEqual({ count: 0 });
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
