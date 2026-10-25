@@ -10,8 +10,8 @@ test("public listings calculate display prices from stored merchant base prices"
 });
 test("order snapshots store final price, base price, uplift amount and rate", () => {
   expect(api).toContain("product.price_minor,total,product.currency");
-  expect(api).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps");
-  expect(api).toContain("product.price_minor,pricing.commissionMinor,pricing.rateBps");
+  expect(api).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version");
+  expect(api).toContain("product.price_minor,0,0,pricing.commissionMinor,pricing.rateBps,0,null,null");
 });
 test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
   expect(api).toContain("COALESCE(orders.base_unit_price_minor, orders.unit_price_minor) * orders.quantity");
@@ -33,7 +33,7 @@ test("merchant order rows show the base amount, SWENETR share and customer total
   expect(dashboard).toContain("الإجمالي المعروض للعميل");
   expect(dashboard).toContain("السعر الأساسي للكمية");
   expect(dashboard).toContain("عمولة SWENETR منفصلة");
-  expect(dashboard).toContain("(o.project_uplift_unit_minor ?? 0) * o.quantity");
+  expect(dashboard).toContain("(o.swenetr_commission_unit_minor ?? o.project_uplift_unit_minor ?? 0) * o.quantity");
 });
 
 test("order cancellation only restores stock after a valid pending/accepted transition", () => {
