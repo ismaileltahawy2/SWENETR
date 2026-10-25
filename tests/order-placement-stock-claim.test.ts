@@ -8,7 +8,8 @@ function setup() {
       id TEXT PRIMARY KEY,
       owner_id TEXT NOT NULL,
       stock INTEGER NOT NULL CHECK (stock >= 0),
-      status TEXT NOT NULL
+      status TEXT NOT NULL,
+      deleted_at TEXT DEFAULT NULL
     );
     CREATE TABLE orders (
       id TEXT PRIMARY KEY,
@@ -30,7 +31,7 @@ function placeOrderLikeSql(db: Database, productId: string, orderId: string, qua
   // Mirror the server's atomic D1 batch: stock claim, order row, and creation event.
   // Any SQL error must roll back the stock claim instead of leaving a partial order.
   db.transaction(() => {
-    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?")
+    db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=?")
       .run(quantity, productId, quantity);
     db.query(`
       INSERT INTO orders (id,product_id,merchant_id,status)
@@ -148,6 +149,24 @@ test("competing order attempts cannot oversell the final stock unit", () => {
       .toEqual({ count: 1 });
     expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-loses'").get())
       .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("soft-deleting a product between pre-read and stock claim prevents order creation", () => {
+  const db = setup();
+  try {
+    db.query("INSERT INTO products (id,owner_id,stock,status) VALUES (?,?,?,?)")
+      .run("p-soft-deleted-race", "merchant-a", 2, "active");
+    // Simulate a product being soft-deleted after the API's initial read.
+    db.query("UPDATE products SET deleted_at='2026-10-25T19:00:00Z' WHERE id='p-soft-deleted-race'").run();
+
+    placeOrderLikeSql(db, "p-soft-deleted-race", "order-soft-deleted", 1);
+
+    expect(db.query("SELECT stock FROM products WHERE id='p-soft-deleted-race'").get()).toEqual({ stock: 2 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-soft-deleted'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-soft-deleted'").get()).toEqual({ count: 0 });
   } finally {
     db.close();
   }
