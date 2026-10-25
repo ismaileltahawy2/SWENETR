@@ -15,9 +15,9 @@ function createMigratedDatabase() {
     const sql = readFileSync(join(migrationDir, file), "utf8").trim();
     // Ignore empty or comment-only migration files; SQLite rejects empty queries.
     const executableSql = sql
-      .replace(/--[^\\n]*/g, "")
-      .replace(/\\/\\*[\\s\\S]*?\\*\\//g, "")
-      .trim();
+      .replace(/--[^\n]*/g, "")
+      .replace(/\/\*[\s\S]*?\*\//g, "")
+      .trim();rim();
     if (executableSql.length === 0) continue;
     db.exec(sql);
   }
