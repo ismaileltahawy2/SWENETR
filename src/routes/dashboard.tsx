@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
-import { calculateIncludedPrice } from "@/lib/commerce/included-price";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
@@ -10,9 +9,9 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
-function customerPriceMinor(baseMinor: number): number {
-  if (!Number.isSafeInteger(baseMinor) || baseMinor < 1) return baseMinor;
-  return calculateIncludedPrice(baseMinor).payableMinor;
+function listedPriceMinor(priceMinor: number): number {
+  // Display the merchant's recorded price without adding SWENETR commission.
+  return priceMinor;
 }
 function money(minor: number, currency = "EGP") {
   return new Intl.NumberFormat("ar-EG", {
@@ -397,7 +396,7 @@ function DashboardPage() {
                             {p.category} · مخزون: {p.stock}
                           </small>
                         </div>
-                        <div className="sw-inventory-actions"><b>{money(customerPriceMinor(p.price_minor), p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
+                        <div className="sw-inventory-actions"><b>{money(listedPriceMinor(p.price_minor), p.currency)}</b><button type="button" className="sw-delete-product" disabled={busy} onClick={() => void removeProduct(p.id, p.title)}>حذف المنتج</button></div>
                       </div>
                     ))
                   ) : (

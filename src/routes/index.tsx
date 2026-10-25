@@ -2,13 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
-import { calculateIncludedPrice } from "@/lib/commerce/included-price";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
-function customerPriceMinor(baseMinor: number): number {
-  if (!Number.isSafeInteger(baseMinor) || baseMinor < 1) return baseMinor;
-  return calculateIncludedPrice(baseMinor).payableMinor;
+function listedPriceMinor(priceMinor: number): number {
+  // Display the merchant's recorded price without adding SWENETR commission.
+  return priceMinor;
 }
 type Product = {
   id: string;
@@ -655,7 +654,7 @@ function HomePage() {
                   <div className="sw-product-buy">
                     <strong>
                       {money(
-                        customerPriceMinor(product.price_minor),
+                        listedPriceMinor(product.price_minor),
                         product.currency,
                         language === "ar" ? "ar-EG" : "en-EG",
                       )}
@@ -889,7 +888,7 @@ function HomePage() {
               <span>{selectedProduct.category}</span>
               <strong>
                 {money(
-                  customerPriceMinor(selectedProduct.price_minor),
+                  listedPriceMinor(selectedProduct.price_minor),
                   selectedProduct.currency,
                   language === "ar" ? "ar-EG" : "en-EG",
                 )}
