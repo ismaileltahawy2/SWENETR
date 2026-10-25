@@ -3,6 +3,15 @@ import { readFileSync } from "node:fs";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 
+test("order placement rejects unsafe stored product price and stock values", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const getMerchantDashboard", start);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
+  expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
+  expect(handler).toContain("!Number.isSafeInteger(total) || total < 0");
+});
+
 test("order transitions are enforced by the server and event writes are conditional", () => {
   expect(api).toContain('const expectedStatus = data.status === "accepted" ? "pending" : "accepted"');
   expect(api).toContain("AND status=?");
