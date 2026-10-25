@@ -35,7 +35,8 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS trg_orders_separate_commission_total_update
 BEFORE UPDATE OF unit_price_minor, total_minor, quantity, swenetr_commission_unit_minor,
-  swenetr_commission_rate_bps, external_platform_fee_total_minor ON orders
+  swenetr_commission_rate_bps, external_platform_fee_total_minor, external_platform_id,
+  external_platform_fee_policy_version ON orders
 WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.swenetr_commission_unit_minor > 0
   OR NEW.external_platform_fee_total_minor > 0
