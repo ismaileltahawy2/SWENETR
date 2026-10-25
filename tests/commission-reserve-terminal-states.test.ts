@@ -252,6 +252,14 @@ test("exchange-rate snapshots and conversion records are immutable and currency-
     db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("fx-conversion-valid", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5000, "EGP", 2, 2, "half_up", "fx-minor-units-v1");
 
+
+    // A second row for the same logical conversion must be rejected even if the payload differs.
+    expect(() => db.query("INSERT INTO currency_conversions (id,rate_snapshot_id,purpose,reference_type,reference_id,source_amount_minor,source_currency,target_amount_minor,target_currency,source_minor_digits,target_minor_digits,rounding_rule,conversion_rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("fx-conversion-replay", "fx-usd-egp-1", "reporting", "commission", "commission-test-1", 100, "USD", 5001, "EGP", 2, 2, "half_up", "fx-minor-units-v1"))
+      .toThrow(/identity already exists/);
+    expect(db.query("SELECT COUNT(*) AS count FROM currency_conversions WHERE purpose='reporting' AND reference_type='commission' AND reference_id='commission-test-1' AND rate_snapshot_id='fx-usd-egp-1'").get())
+      .toEqual({ count: 1 });
+
     expect(() => db.query("UPDATE exchange_rate_snapshots SET rate_scaled=6000000000 WHERE id='fx-usd-egp-1'").run()).toThrow();
     expect(() => db.query("DELETE FROM exchange_rate_snapshots WHERE id='fx-usd-egp-1'").run()).toThrow();
     expect(() => db.query("UPDATE currency_conversions SET target_amount_minor=6000 WHERE id='fx-conversion-valid'").run()).toThrow();
