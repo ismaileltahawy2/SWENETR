@@ -23,8 +23,8 @@ Statuses are commit-specific; a previous green run does not certify a later comm
 
 - PR #21 / `fix/commission-order-ledger-consistency`: `3c50b9160278c0d6d71a2a27ec76c8712acb9483` — CircleCI success.
 - `fix/fulfillment-ledger-invariant`: `dbb6a2d46edd1e70098432b5e2cd7a0bddedc872` — CircleCI success.
-- PR #24 / `fix/product-owner-history-guard-minimal`: `dc3b3df29cc32ea542a9d276c1a30563cf33c875` — latest CircleCI status failure. The branch's CircleCI config was added and aligned to the package scripts, but the exact failing step/log still needs inspection.
-- PR #30 / `feat/integrate-project-price-uplift`: `b13ace355196da14fb29c4ef6b801948553e27ad` — latest CircleCI status failure after the order-insert snapshot assertion was updated. The assertion now expects 15 bound values, matching the SQL insert's 15 placeholders; source-level checks of the pricing assertions were also performed, but these are not a substitute for the failed CI log.
+- PR #24 / `fix/product-owner-history-guard-minimal`: latest head `09ed4342abb4254806151ec492368c0b1a97bdf1` — CircleCI failure persists after adding a comment-only migration guard and correcting its SQL comment-stripping regex. The exact failing step/log is still unavailable through the current status endpoint, so do not assume the guard was the only failure.
+- PR #30 / `feat/integrate-project-price-uplift`: latest head `79aa7f23034e0f8f245950420eed96f86cf93fe4` — CircleCI success. The order-insert snapshot assertion expects 15 bound values, matching the SQL insert's 15 placeholders; source-level checks were performed. A documented financial-basis conflict still blocks ledger integration even while this branch is green.
 - PR #30 is based on PR #25's `fix/order-placement-snapshot-guard-minimal` branch, not directly on `main`. Keep the dependency explicit when planning integration.
 
 No merge has been performed. Do not infer a passing build from the earlier successful pricing-branch commit; each new commit requires fresh CircleCI verification.
