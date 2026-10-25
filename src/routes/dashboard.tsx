@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateProjectPrice } from "@/lib/project-pricing";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
@@ -9,6 +10,7 @@ import {
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
+function commissionMinor(baseMinor: number) { return calculateProjectPrice(baseMinor).commissionMinor; }
 function money(minor: number, currency = "EGP") {
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
@@ -23,6 +25,7 @@ function DashboardPage() {
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [scenarioPrice, setScenarioPrice] = useState("500");
+  const [productPrice, setProductPrice] = useState("");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
   const [scenarioDemand, setScenarioDemand] = useState("20");
@@ -86,6 +89,7 @@ function DashboardPage() {
       if (r.ok) {
         setMessage("تمت إضافة المنتج بنجاح.");
         el.reset();
+        setProductPrice("");
         await refresh();
       } else setMessage(r.message);
     } catch (err) {
@@ -322,7 +326,7 @@ function DashboardPage() {
                         </select>
                       </label>
                       <label>
-                        السعر بالجنيه
+                        سعر المنتج الذي تحدده أنت (جنيه)
                         <input
                           name="price"
                           type="number"
@@ -331,9 +335,18 @@ function DashboardPage() {
                           max="100000000"
                           step="0.01"
                           placeholder="250"
+                          value={productPrice}
+                          onChange={(event) => setProductPrice(event.target.value)}
                         />
+                        <small>سعر التاجر لا يتضمن عمولة SWENETR؛ تظهر العمولة في بند مستقل.</small>
                       </label>
                     </div>
+                    {Number(productPrice) > 0 && Number.isFinite(Number(productPrice)) && Number(productPrice) <= 100000000 && <div className="sw-price-preview" aria-live="polite">
+                      <span>سعر المنتج: <b>{money(Math.round(Number(productPrice) * 100))}</b></span>
+                      <span>عمولة SWENETR (١٪) — بند منفصل: <b>{money(commissionMinor(Math.round(Number(productPrice) * 100)))}</b></span>
+                      <span>إجمالي المنتج والعمولة: <b>{money(Math.round(Number(productPrice) * 100) + commissionMinor(Math.round(Number(productPrice) * 100)))}</b></span>
+                      <small>أي رسوم منصة خارجية تُعرض فقط عند انطباق سياستها وتوفر قيمتها المعتمدة.</small>
+                    </div>}
                     <input type="hidden" name="category" value={customCategory ? (String(categoryMain === "أخرى / صنف جديد" ? "أخرى / صنف جديد" : categoryMain) + " / " + categorySub).slice(0, 120) : (categoryMain + " / " + categorySub).slice(0, 120)} />
                     <p className="sw-overline">مطابقة المنتج لجمعية التجار — املأ المواصفات الدقيقة إن توفرت</p>
                     <div className="sw-form-two">
@@ -408,8 +421,12 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {money(o.total_minor, o.currency)}
+                          {o.customer_name} · {o.quantity} قطعة · الإجمالي على العميل: {money(o.total_minor, o.currency)}
                         </span>
+                        <small>
+                          سعر المنتجات: {money((o.base_unit_price_minor ?? o.unit_price_minor) * o.quantity, o.currency)}
+                          {" · "}عمولة SWENETR المنفصلة: {money((o.swenetr_commission_unit_minor ?? 0) * o.quantity, o.currency)}
+                        </small>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
                         </small>
