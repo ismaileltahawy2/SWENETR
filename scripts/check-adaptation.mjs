@@ -331,6 +331,13 @@ if (!exactCommissionSplitMigration.includes("trg_commission_allocation_exact_50_
   failures.push("Database must enforce the exact approved 50/40/10 commission split using largest-remainder apportionment");
 }
 
+const roundingReserveGuard = read("migrations/0023_disable_unallocated_rounding_bucket.sql");
+if (!roundingReserveGuard.includes("trg_commission_rounding_reserve_disabled") ||
+    !roundingReserveGuard.includes("NEW.bucket_key = 'rounding'") ||
+    !roundingReserveGuard.includes("rounding reserves are not a distributable commission bucket")) {
+  failures.push("Database must prevent generic rounding reserves from consuming already allocated commission shares");
+}
+
 const appendOnlyReplaceGuards = read("migrations/0021_append_only_replace_guards.sql");
 for (const trigger of [
   "trg_commission_allocations_no_replace",
