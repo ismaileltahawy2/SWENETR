@@ -143,7 +143,7 @@ if (!reserveGuardMigration.includes("trg_commission_reserve_amount_within_bucket
 const associationRewardMigration = read("migrations/0018_association_reward_allocation_guards.sql");
 if (!associationRewardMigration.includes("trg_association_reward_matches_eligible_allocation") ||
     !associationRewardMigration.includes("trg_association_reward_within_pool_share") ||
-    !associationRewardMigration.includes("referral_share_minor")) {
+    !associationRewardMigration.includes("association_pool_minor")) {
   failures.push("Association rewards must match a verified eligible order/product and remain within the allocated Association pool");
 }
 const orderAuditMigration = read("migrations/0017_order_audit_immutability.sql");
