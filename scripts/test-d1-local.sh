@@ -30,7 +30,7 @@ bun run wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
 
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
-ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name='commission_basis_minor';")"
+ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id');")"
 printf '%s\n' "$ORDER_COLUMNS"
 printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
   echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
