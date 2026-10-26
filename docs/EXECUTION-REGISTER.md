@@ -761,3 +761,12 @@ This section is the active dependency order. Older checklists remain historical 
 - Extended `scripts/test-d1-local.sh` to assert the setting/audit tables and required triggers exist, and that the initial policy state is disabled/version zero. All D1 commands remain explicitly local-only.
 - Verification: CircleCI `ci/circleci: verify` **success** for migration commit `3700d358ae5964ba23bc79709ea0da9068723738`, after the migration was present on the feature branch. The earlier smoke-check commit `9dffe5ab000c2b648327d16b9f24d8b98f12cf33` failed before that migration was available on the feature branch; CircleCI logs are not accessible unauthenticated, so no more specific failed-step claim is made.
 - This is schema and migration-smoke coverage only. The UI checkbox stays disabled and no mutation handler or payout path is enabled. Next gates: implement the owner-authenticated, transactional, idempotent setting handler; test audit-required writes, immutable audit history, denied non-owner requests, retries/conflicts, rollback, and unchanged Budget Surplus/third-party ledgers; then complete legal/accounting/security review before any money movement.
+
+
+## Owner policy audit-state consistency tests — 2026-10-26
+
+- Added migration `0107_owner_policy_audit_state_guard.sql`, which rejects an audit row unless its claimed prior enabled state and version match the current setting and its next version increments exactly once.
+- Expanded `tests/owner-policy-settings.test.ts` to cover the initial disabled state, unaudited setting update rejection, valid audit-first update, append-only audit history, unique idempotency keys, and rejection of stale/fabricated audit transitions.
+- The stale-event fixture initially violated the action-direction table constraint before reaching the intended trigger. Corrected it to a valid-shaped `disabled` transition with a stale prior version/state so the test exercises the target guard rather than an unrelated CHECK constraint.
+- Verification: CircleCI `ci/circleci: verify` **success** for commit `75f8935369bbd79f5e091fdb0d6453f56cb704f2`.
+- Remaining: owner-authenticated mutation handler and direct Worker RPC authorization/idempotency tests. The checkbox remains disabled; no live financial action is enabled.
