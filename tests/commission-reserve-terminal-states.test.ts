@@ -2588,3 +2588,54 @@ test("setting the existing commission basis to the order total is an idempotent 
 });
 
 
+
+
+test("referral reward ledger entries cannot be deleted to erase financial history", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "tree-reward-no-delete",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "customer-reserve-test",
+      1,
+      1,
+      "EGP",
+      "referral-tree-v1-parent-half-child",
+      "test ancestry snapshot",
+      "test attribution evidence",
+    );
+    db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "transaction-reward-no-delete",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "customer-reserve-test",
+      1,
+      "EGP",
+      "transaction-referral-v1",
+      "test reroute evidence",
+    );
+
+    expect(() => db.query(
+      "DELETE FROM referral_tree_rewards WHERE id='tree-reward-no-delete'",
+    ).run()).toThrow(/referral tree rewards cannot be deleted; use compensating entries/);
+    expect(() => db.query(
+      "DELETE FROM transaction_referral_rewards WHERE id='transaction-reward-no-delete'",
+    ).run()).toThrow(/transaction referral rewards cannot be deleted; use compensating entries/);
+
+    expect(db.query(
+      "SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-no-delete'",
+    ).get()).toEqual({ amount_minor: 1 });
+    expect(db.query(
+      "SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-reward-no-delete'",
+    ).get()).toEqual({ amount_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
