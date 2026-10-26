@@ -4,8 +4,10 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
-function createMigratedDatabase() {
+type OrderFixtureOptions = { priceMinor?: number };
+function createMigratedDatabase(options: OrderFixtureOptions = {}) {
   const db = new Database(":memory:");
+  const priceMinor = options.priceMinor ?? 1000;
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
   const files = readdirSync(migrationDir)
