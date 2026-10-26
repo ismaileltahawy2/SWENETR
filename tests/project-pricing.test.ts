@@ -22,6 +22,15 @@ describe("SWENETR separate commission", () => {
     expect(calculateProjectPrice(149).commissionMinor).toBe(1);
     expect(calculateProjectPrice(150).commissionMinor).toBe(2);
   });
+  test("rounds commission once on the full order subtotal, not once per unit", () => {
+    const unitPriceMinor = 49;
+    const quantity = 3;
+    const perUnitDisplayEstimate = calculateProjectPrice(unitPriceMinor).commissionMinor;
+    const orderCommission = calculateProjectPrice(unitPriceMinor * quantity).commissionMinor;
+    expect(perUnitDisplayEstimate * quantity).toBe(0);
+    expect(orderCommission).toBe(1);
+    expect(calculateProjectPrice(unitPriceMinor * quantity).customerUnitTotalMinor).toBe(148);
+  });
   test("allows a zero base price without inventing a fee", () => expect(calculateProjectPrice(0)).toEqual({
     basePriceMinor: 0, rateBps: 100, commissionMinor: 0, customerUnitTotalMinor: 0,
   }));
