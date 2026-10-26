@@ -79,18 +79,6 @@ async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = 
   return { response, body, wire, okValue: decodeOkValue(wire) };
 }
 
-function assertDenied(result, label) {
-  if (result.response.status >= 500) {
-    throw new Error(label + " returned HTTP " + result.response.status + ": " + result.body.slice(0, 800));
-  }
-  if (result.response.status < 400 && result.okValue?.t === 2 && result.okValue?.s === 2) {
-    throw new Error(label + " unexpectedly returned a successful server-function result: " + result.body.slice(0, 800));
-  }
-  if (result.response.status < 400 && !(result.okValue?.t === 2 && result.okValue?.s === 3)) {
-    throw new Error(label + " returned neither an HTTP denial nor a decoded ok:false result: " + result.body.slice(0, 800));
-  }
-}
-
 try {
   const config = readFileSync(configPath, "utf8");
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
@@ -151,15 +139,17 @@ try {
   }
   console.log("[http-rpc-security] same-origin unauthenticated updateOrderStatus denied through actual RPC.");
 
-  const crossOrigin = await postServerFunction(id, { orderId: "rpc-no-order", status: "fulfilled" }, { origin: "https://attacker.invalid" });
+  const crossOrigin = await postServerFunction(id, { orderId: "rpc-no-order", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
   }
   console.log("[http-rpc-security] cross-origin server-function request rejected with HTTP " + crossOrigin.response.status + ".");
 
   const missingOrigin = await postServerFunction(id, { orderId: "rpc-no-order", status: "fulfilled" }, { includeOrigin: false, includeReferer: false });
-  assertDenied(missingOrigin, "server-function request with Origin and Referer absent");
-  console.log("[http-rpc-security] request with no Origin/Referer was denied.");
+  if (missingOrigin.response.status < 400 || missingOrigin.response.status >= 500) {
+    throw new Error("Request without Origin/Referer was not rejected with a client error (HTTP " + missingOrigin.response.status + "): " + missingOrigin.body.slice(0, 800));
+  }
+  console.log("[http-rpc-security] request with no Origin/Referer rejected with HTTP " + missingOrigin.response.status + ".");
 
   const finalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM order_events)||'|'||(SELECT COUNT(*) FROM commission_allocations) AS state;"]);
   if (!finalState.includes("0|0|0")) throw new Error("Unauthenticated/CSRF requests changed local commerce state: " + finalState);
