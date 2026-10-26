@@ -40,7 +40,44 @@ function claim(overrides: Record<string, string | null> = {}) {
   };
 }
 
-function insertEntry(row: ReturnType<typeof claim>) {
+function seedReferralEntitlement(row: ReturnType<typeof claim>) {
+  const sourceId = row.source_entitlement_id;
+  const orderId = `aggregation-order-${sourceId}`;
+  const allocationId = `aggregation-allocation-${sourceId}`;
+  const sourceCurrency = row.source_currency;
+  const childUserId = row.account_user_id === "other-user" ? "aggregation-user" : "other-user";
+
+  db.query(`
+    INSERT INTO orders (
+      id, product_id, merchant_id, customer_name, customer_phone,
+      delivery_address, quantity, unit_price_minor, total_minor, currency, status
+    ) VALUES (?, 'aggregation-product', 'aggregation-merchant', 'Test Customer',
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
+  `).run(orderId, sourceCurrency);
+
+  db.query(`
+    INSERT INTO commission_allocations (
+      id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+      project_share_minor, referral_share_minor, association_pool_minor, rule_version
+    ) VALUES (?, ?, ?, ?, 1000000, 10000, 5000, 4000, 1000, 'commission-split-v1-50-40-10')
+  `).run(allocationId, orderId, `allocation:${sourceId}`, sourceCurrency);
+
+  db.query(`
+    INSERT INTO referral_tree_rewards (
+      id, allocation_id, order_id, beneficiary_user_id, child_user_id,
+      depth_from_root, amount_minor, currency, rule_version, ancestry_snapshot,
+      attribution_evidence, status, amount_tahawy
+    ) VALUES (?, ?, ?, ?, ?, 1, 1000, ?, 'referral-tree-v1-parent-half-child',
+      'test-ancestry', 'test-attribution', 'held', ?)
+  `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
+}
+
+function insertEntry(row: ReturnType<typeof claim>, seedSource = true) {
+  if (seedSource && row.entry_kind === "claim" && row.source_entitlement_type === "referral_tree_reward") {
+    const existing = db.query("SELECT id FROM referral_tree_rewards WHERE id = ?").get(row.source_entitlement_id);
+    if (!existing) seedReferralEntitlement(row);
+  }
+
   db.query(`
     INSERT INTO tahawy_aggregation_book_entries (
       id, account_user_id, entry_kind, route_choice, source_entitlement_type,
@@ -67,6 +104,11 @@ beforeEach(() => {
   }
   insertUser("aggregation-user");
   insertUser("other-user");
+  insertUser("aggregation-merchant", "merchant");
+  db.query(`
+    INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
+    VALUES ('aggregation-product', 'aggregation-merchant', 'Test Product', 1000000, 'EGP', 10)
+  `).run();
 });
 
 afterEach(() => db.close());
