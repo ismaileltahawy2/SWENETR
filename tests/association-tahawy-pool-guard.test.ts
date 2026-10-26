@@ -230,7 +230,7 @@ describe("TAHAWY Association pool context guard", () => {
 
     expect(() => db.query(
       "DELETE FROM association_reward_tahawy WHERE id = 'association-reward-immutable'",
-    ).run()).toThrow(/facts are immutable/);
+    ).run()).toThrow(/cannot be deleted; use reviewed compensating entries/);
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET merchant_id = 'merchant-two-association' WHERE id = 'association-reward-immutable'",
