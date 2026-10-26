@@ -31,6 +31,14 @@ The owner shell should expose stable module boundaries and navigation for:
 
 A module may be visibly marked “not connected yet” until its real API, authorization, data contract, tests, and audit behavior exist. Do not present placeholders as live features.
 
+## Project-owned commission-share exception control
+
+- Provide a distinct opt-in setting in the private owner/developer interface for the project's own 50% commission share only.
+- Default to disabled. Do not apply the exception automatically, and never expose the control to ordinary merchants, customers, referral participants, Association members, or non-owner admins.
+- The exception may relax TAHAWY denomination/aggregation and SWENETR no-conversion/no-trading constraints only for the project-owned share. It does not change the commission split and must not affect other entitlements or Budget Surplus.
+- Until a server-backed persisted setting, strict owner authorization, explicit confirmation, append-only audit event, idempotent operation semantics, and tests exist, render the control as visibly unavailable/disabled. A client-side checkbox must never itself authorize or perform a financial action.
+- Enabling this policy setting does not by itself activate payment rails, wallet transfers, SWENETR issuance, or any payout. Actual movement remains separately gated by legal, accounting, reconciliation, and security review.
+
 ## Wallet/payment integration boundary
 
 - Define provider-neutral server-side interfaces when wallet integration work begins; do not couple the owner UI to a single provider.
