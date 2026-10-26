@@ -190,6 +190,57 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
+  test("requires reversal FX evidence to exactly match the original claim", () => {
+    db.query(`
+      INSERT INTO exchange_rate_snapshots
+        (id, source_currency, target_currency, rate_scaled, rate_scale, rate_source, effective_at, captured_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      "aggregation-fx-snapshot",
+      "USD",
+      "EGP",
+      5_000_000_000,
+      100_000_000,
+      "approved-test-source",
+      "2026-10-26T05:00:00Z",
+      "2026-10-26T05:01:00Z",
+    );
+
+    insertEntry(claim({
+      id: "aggregation-fx-claim",
+      source_entitlement_id: "source-entitlement-fx",
+      amount_tahawy: "200000",
+      source_amount_minor: "1000",
+      source_currency: "USD",
+      source_fx_snapshot_id: "aggregation-fx-snapshot",
+      source_fx_rule_version: "fx-minor-units-v1",
+      source_fx_rate_source: "approved-test-source",
+      source_fx_effective_at: "2026-10-26T05:00:00Z",
+      source_fx_context: "USD/EGP:reporting",
+      idempotency_key: "aggregate:source-entitlement-fx",
+    }));
+
+    expect(() => insertEntry(claim({
+      id: "aggregation-fx-reversal-wrong-context",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-fx-claim",
+      source_entitlement_id: "source-entitlement-fx",
+      amount_tahawy: "200000",
+      source_amount_minor: "1000",
+      source_currency: "USD",
+      source_fx_snapshot_id: "aggregation-fx-snapshot",
+      source_fx_rule_version: "fx-minor-units-v1",
+      source_fx_rate_source: "approved-test-source",
+      source_fx_effective_at: "2026-10-26T05:00:00Z",
+      source_fx_context: "USD/EGP:settlement",
+      idempotency_key: "reverse:aggregation-fx-claim",
+    }))).toThrow(/must exactly compensate its original claim/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 1 });
+  });
+
   test("enforces unique idempotency keys", () => {
     insertEntry(claim());
     expect(() => insertEntry(claim({
