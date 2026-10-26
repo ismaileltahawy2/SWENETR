@@ -114,6 +114,21 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 describe("TAHAWY aggregation source precision integrity", () => {
+  test("rejects claiming another account's existing referral entitlement", () => {
+    insertUser("other-user");
+    insertClaim("owned-source-claim");
+
+    expect(() => insertClaim("wrong-owner-source-claim", {
+      account_user_id: "other-user",
+      source_entitlement_id: "source-entitlement-precision",
+      idempotency_key: "aggregate:wrong-owner-source-claim",
+    })).toThrow(/must match an existing beneficiary-owned source entitlement/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 1 });
+  });
+
   test("rejects a reversal when source currency precision differs from its original claim", () => {
     insertClaim("precision-claim");
     expect(() => insertClaim("precision-reversal", {
