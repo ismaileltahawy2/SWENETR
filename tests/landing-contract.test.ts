@@ -89,7 +89,7 @@ describe("landing and workspace route contracts", () => {
 
   test("validates login role from route search without synchronous effect state updates", () => {
     const loginRoute = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
-    const accountEffect = loginRoute.match(/useEffect\(\(\)=>\{([\s\S]*?)\},\[\]\);/)?.[1] ?? "";
+    const accountEffect = loginRoute.split("useEffect(()=>{")[1]?.split("},[]);")[0] ?? "";
 
     expect(loginRoute).toContain("validateSearch:");
     expect(loginRoute).toContain("const { role: requestedRole } = Route.useSearch();");
