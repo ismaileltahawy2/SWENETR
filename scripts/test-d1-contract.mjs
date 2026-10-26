@@ -53,18 +53,30 @@ try {
   assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run with malformed config");
   console.log("PASS rejects malformed config before any Wrangler command");
 
-  await rm(callLog, { force: true });
-  const unsafeHarness = harness.replace(
-    'migrations apply "$DATABASE" --local --config "$CONFIG" --yes',
-    'migrations apply "$DATABASE" --remote --config "$CONFIG" --yes',
-  );
-  assert.notEqual(unsafeHarness, harness, "remote-command mutation fixture must change the harness");
-  await writeFile(join(temp, "scripts-test-d1-local.sh"), unsafeHarness);
-  const remoteAttempt = runHarness();
-  assert.equal(remoteAttempt.error, undefined, "test harness process should start");
-  assert.notEqual(remoteAttempt.status, 0, "harness must reject a remote Wrangler command");
-  assert.equal(await readFile(callLog).catch(() => ""), "", "remote command must be rejected before Wrangler runs");
-  console.log("PASS rejects a modified harness containing a remote D1 command");
+  const unsafeHarnessCases = [
+    ["remote D1 command", harness.replace(
+      'migrations apply "$DATABASE" --local --config "$CONFIG" --yes',
+      'migrations apply "$DATABASE" --remote --config "$CONFIG" --yes',
+    )],
+    ["missing --local", harness.replace(
+      'migrations apply "$DATABASE" --local --config "$CONFIG" --yes',
+      'migrations apply "$DATABASE" --config "$CONFIG" --yes',
+    )],
+    ["preview D1 command", harness.replace(
+      'migrations apply "$DATABASE" --local --config "$CONFIG" --yes',
+      'migrations apply "$DATABASE" --local --preview --config "$CONFIG" --yes',
+    )],
+  ];
+  for (const [label, unsafeHarness] of unsafeHarnessCases) {
+    await rm(callLog, { force: true });
+    assert.notEqual(unsafeHarness, harness, label + ": mutation fixture must change the harness");
+    await writeFile(join(temp, "scripts-test-d1-local.sh"), unsafeHarness);
+    const result = runHarness();
+    assert.equal(result.error, undefined, label + ": test harness process should start");
+    assert.notEqual(result.status, 0, label + ": harness must reject unsafe command");
+    assert.equal(await readFile(callLog).catch(() => ""), "", label + ": unsafe command must be rejected before Wrangler runs");
+    console.log("PASS rejects a modified harness containing " + label);
+  }
   await writeFile(join(temp, "scripts-test-d1-local.sh"), harness);
 
   const cases = [
