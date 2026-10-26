@@ -745,6 +745,28 @@ test("commission reserve reasons cannot be assigned to the wrong allocation buck
 });
 
 
+test("Association reserve updates cannot consume amounts already assigned to Budget Surplus", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+      .run("association-surplus-before-reserve-update", "allocation-reserve-test", "association", 1, "EGP", "no_eligible_merchants", "surplus:association-reserve-update");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("association-reserve-with-surplus", "allocation-reserve-test", "association", 1, "fractional_minor_unit_remainder");
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=2 WHERE id='association-reserve-with-surplus'",
+    ).run()).toThrow(/association reserve exceeds remaining association pool/);
+    expect(db.query(
+      "SELECT amount_minor,status FROM commission_reserves WHERE id='association-reserve-with-surplus'",
+    ).get()).toEqual({ amount_minor: 1, status: "reserved" });
+    expect(db.query(
+      "SELECT amount_minor FROM budget_surplus_entries WHERE id='association-surplus-before-reserve-update'",
+    ).get()).toEqual({ amount_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("Association reserve updates cannot exceed the remaining combined pool", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
