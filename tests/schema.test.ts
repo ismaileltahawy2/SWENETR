@@ -31,6 +31,7 @@ describe("ordered D1 commerce migrations", () => {
 
   test("upgrades legacy orders without repricing historical customer totals", () => {
     const upgradeDb = new Database(":memory:");
+    upgradeDb.exec("PRAGMA foreign_keys = ON");
     try {
       // Create the order on the pre-ledger schema, then apply every remaining migration.
       for (const name of migrationNames.filter((entry) => Number(entry.slice(0, 4)) <= 2)) {
