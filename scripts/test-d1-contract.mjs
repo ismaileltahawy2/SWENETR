@@ -3,7 +3,6 @@ import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 
 const root = process.cwd();
 const harness = await readFile(join(root, "scripts/test-d1-local.sh"), "utf8");
