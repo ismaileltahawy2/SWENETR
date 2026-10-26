@@ -124,8 +124,11 @@ test("migration preserves existing referral codes while backfilling only missing
     insertUser.run("legacy-referral-missing", "Missing Legacy", "missing-legacy@example.invalid", "hash", "salt", "merchant");
 
     db.query(
-      "INSERT INTO user_referral_codes (user_id,referral_code) VALUES (?,?)",
-    ).run("legacy-referral-existing", "SWLEGACYCODE0001");
+      "UPDATE user_referral_codes SET referral_code=? WHERE user_id=?",
+    ).run("SWLEGACYCODE0001", "legacy-referral-existing");
+    db.query(
+      "DELETE FROM user_referral_codes WHERE user_id=?",
+    ).run("legacy-referral-missing");
 
     db.exec(readFileSync(
       join(import.meta.dir, "../migrations/0105_referral_code_collision_resistance.sql"),
