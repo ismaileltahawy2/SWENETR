@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   calculateCommissionAllocation,
+  calculateFixedCommissionComponents,
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
 
@@ -235,8 +236,6 @@ test("conserves an association pool at the largest accepted safe integer", () =>
   expect(distribution.undistributedMinor).toBe(1);
 });
 
-
-import { calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 describe("owner-approved fixed 50/20/20/10 commission components", () => {
   test("allocates a 1,000 EGP sale as project 5 EGP, tree 2 EGP, transaction referral 2 EGP, Association 1 EGP", () => {
