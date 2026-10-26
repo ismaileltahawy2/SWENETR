@@ -224,9 +224,12 @@ test("cancellation stock-overflow failure rolls back the order transition and au
 test("stale pre-read price snapshot cannot create a commission allocation", () => {
   const db = createMigratedDatabase();
   try {
-    // Model another valid order mutation between the API pre-read and its conditional batch.
-    db.query("UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1' AND status='accepted'").run();
-    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='order-1'").get())
+    // An accepted order's commercial snapshot is immutable. Represent the newer
+    // persisted sale as a separate valid order while this allocation attempt retains
+    // the stale 1000-minor-unit pre-read.
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-stale-price", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 900, 900, "accepted");
+    expect(db.query("SELECT commission_basis_minor FROM orders WHERE id='order-stale-price'").get())
       .toEqual({ commission_basis_minor: 900 });
 
     // Match the production allocation guard: all monetary and identity facts from
@@ -242,14 +245,14 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
       )
       AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `).run(
-      "allocation-stale-snapshot", "order-1", "commission:order-1", "EGP",
-      1000, 10, 5, 4, 1, "order-1", "merchant-1", 1000, "order-1",
+      "allocation-stale-snapshot", "order-stale-price", "commission:order-stale-price", "EGP",
+      1000, 10, 5, 4, 1, "order-stale-price", "merchant-1", 1000, "order-stale-price",
     );
 
     expect(result.changes).toBe(0);
-    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get())
+    expect(db.query("SELECT status FROM orders WHERE id='order-stale-price'").get())
       .toEqual({ status: "accepted" });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get())
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-stale-price'").get())
       .toEqual({ count: 0 });
   } finally {
     db.close();
@@ -259,10 +262,12 @@ test("stale pre-read price snapshot cannot create a commission allocation", () =
 test("stale referral attribution cannot create a commission allocation", () => {
   const db = createMigratedDatabase();
   try {
-    // The API pre-read saw no referral code; another valid write changes attribution
-    // before the commission batch attempts to persist its snapshot.
-    db.query("UPDATE orders SET referral_code='new-referral-code' WHERE id='order-1' AND status='accepted'").run();
-    expect(db.query("SELECT referral_code FROM orders WHERE id='order-1'").get())
+    // The API pre-read saw no referral code, but the persisted accepted order
+    // already has attribution. Keep the immutable snapshot intact and model the
+    // mismatch by using a separate order created with that attribution.
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,referral_code) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("order-stale-referral", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted", "new-referral-code");
+    expect(db.query("SELECT referral_code FROM orders WHERE id='order-stale-referral'").get())
       .toEqual({ referral_code: "new-referral-code" });
 
     const result = db.query(`
@@ -276,14 +281,14 @@ test("stale referral attribution cannot create a commission allocation", () => {
       )
       AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)
     `).run(
-      "allocation-stale-referral", "order-1", "commission:order-1", "EGP",
-      1000, 10, 5, 4, 1, "order-1", "merchant-1", 1000, null, null, "order-1",
+      "allocation-stale-referral", "order-stale-referral", "commission:order-stale-referral", "EGP",
+      1000, 10, 5, 4, 1, "order-stale-referral", "merchant-1", 1000, null, null, "order-stale-referral",
     );
 
     expect(result.changes).toBe(0);
-    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get())
+    expect(db.query("SELECT status FROM orders WHERE id='order-stale-referral'").get())
       .toEqual({ status: "accepted" });
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get())
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-stale-referral'").get())
       .toEqual({ count: 0 });
   } finally {
     db.close();
