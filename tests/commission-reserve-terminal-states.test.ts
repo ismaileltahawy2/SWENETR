@@ -1272,7 +1272,7 @@ test("commission reserve identity and positive amount cannot be rewritten", () =
 
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=0 WHERE id='reserve-identity-immutable'",
-    ).run()).toThrow(/positive amount/);
+    ).run()).toThrow(/commission reserve amount must be a positive safe integer minor-unit amount/);
 
     expect(db.query(
       "SELECT id, allocation_id, bucket_key, amount_minor FROM commission_reserves WHERE id='reserve-identity-immutable'",
@@ -1387,20 +1387,37 @@ test("commission allocation referral subcomponents are immutable after insertion
 test("referral ledgers cannot transition into payout states before review controls pass", () => {
   const db = createMigratedDatabase();
   try {
-    db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-    ).run(
-      "tree-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
-      "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP",
-      "referral-tree-v1-parent-half-child", "review-fixture", "review-fixture", "held",
-    );
-    db.query(
-      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
-    ).run(
-      "transaction-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
-      "merchant-reserve-test", "merchant-reserve-test", 2, "EGP",
-      "transaction-referral-test-v1", "review-fixture", "held",
-    );
+    // This test targets payout-state controls, not the independent component caps.
+    // The base fixture is a legacy 50/40/10 allocation with no v2 subcomponent
+    // amounts, so temporarily isolate the payout gate while seeding held rewards.
+    const capNames = [
+      "trg_referral_tree_reward_component_cap",
+      "trg_transaction_referral_reward_component_cap",
+    ];
+    const savedCaps = capNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing referral component cap: ${name}`);
+      return row.sql;
+    });
+    for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
+    try {
+      db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP",
+        "referral-tree-v1-parent-half-child", "review-fixture", "review-fixture", "held",
+      );
+      db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "merchant-reserve-test", 2, "EGP",
+        "transaction-referral-test-v1", "review-fixture", "held",
+      );
+    } finally {
+      for (const sql of savedCaps) db.exec(sql);
+    }
 
     for (const status of ["eligible", "payable", "paid"] as const) {
       expect(() => db.query(
