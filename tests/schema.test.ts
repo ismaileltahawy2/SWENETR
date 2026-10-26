@@ -51,6 +51,7 @@ describe("ordered D1 commerce migrations", () => {
 
     const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all();
     expect(orderColumns.map((column) => column.name)).toContain("canonical_product_id");
+    expect(orderColumns.map((column) => column.name)).toContain("swenetr_commission_total_minor");
   });
 
   test("automatically enrolls merchants and enforces commission ledger conservation", () => {
