@@ -35,6 +35,7 @@ try {
   };
 
   const writeConfig = async (config) => writeFile(configPath, JSON.stringify(config, null, 2) + "\n");
+  const writeRawConfig = async (contents) => writeFile(configPath, contents);
   await rm(callLog, { force: true });
   await writeConfig(sourceConfig);
   const missingMode = runHarness("");
