@@ -134,6 +134,8 @@ VALUES ('rpc-product-association-sale','rpc-merchant-a','RPC Association sale fi
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-association-match','rpc-merchant-b','RPC Association matching fixture',1000,'EGP',5,'active','rpc-canonical-association');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-association-match-duplicate','rpc-merchant-b','RPC Association duplicate listing fixture',1000,'EGP',5,'active','rpc-canonical-association');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-association-valid','rpc-merchant-a','RPC Association valid-sale fixture',1000,'EGP',4,'active','rpc-canonical-association');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
