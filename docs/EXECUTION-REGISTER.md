@@ -794,3 +794,11 @@ This section is the active dependency order. Older checklists remain historical 
 - CircleCI `ci/circleci: verify` **success** for commit `95a5337cb545f1149c009fd46f50f3506ef3f87b`.
 - An additional test iteration added no-op disable and historical replay assertions, but CircleCI reported **failure** for commit `4ca83303f1c0bb4016f4d6d3846f99ab6d86bcb2`. Because unauthenticated logs do not reveal the exact failing assertion, those extra assertions were removed rather than guessed at. The isolated regression suite then passed again on commit `a15027adff91051e5d07a7743f0d6e238b1feebc`.
 - Historical failing runs are recorded as failures; without an authenticated CircleCI log, their precise failing step is not claimed.
+
+## Owner policy metadata-only disclosure and contract verification — 2026-10-27
+
+- Updated the owner UI to state plainly that the saved exception flag is policy metadata only: it does not currently change commission calculation, settlement, conversion, or payout behavior. Any financial path that eventually consumes it requires separate implementation and tests.
+- Extended `scripts/check-ui.mjs` to enforce the metadata-only disclosure. The first assertion incorrectly assumed the Arabic sentence had no JSX line break; corrected the contract to check the stable phrase fragments independently.
+- An exploratory extension of the server transport ID verifier for the two owner functions failed CI, so those extra targets were removed rather than claiming an unverified registration. The existing verifier remains unchanged for its previously validated targets.
+- CircleCI `ci/circleci: verify` **success** for the corrected contract commit `fdb982d1468751b1a9e82d84ad8afcabb13e23d3`.
+- Remaining: financial-path integration tests are intentionally not enabled because the setting is not a live financial control; continue checking owner authorization, ledger isolation, concurrency, and audit invariants before any real financial action.
