@@ -52,7 +52,7 @@ describe("non-issuing TAHAWY aggregation planning", () => {
     const summary = summarizeTahawyAggregationLedger([
       { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000" },
       { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "5000000000" },
-    ]);
+    ] as const);
     expect(summary.thresholdPathTahawy).toBe(5_000_000_000n);
     expect(summary.liveCurrencyChoiceTahawy).toBe(5_000_000_000n);
     expect(summary.eligibleTahawyTotal).toBe(TAHAWY_PER_CHOICE_THRESHOLD);
@@ -63,12 +63,12 @@ describe("non-issuing TAHAWY aggregation planning", () => {
     const summary = summarizeTahawyAggregationLedger([
       { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "10000000000" },
       { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1000000000" },
-    ]);
+    ] as const);
     expect(summary.eligibleTahawyTotal).toBe(9_000_000_000n);
     expect(summary.plan.choiceThresholdReached).toBe(false);
     expect(() => summarizeTahawyAggregationLedger([
       { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1" },
-    ])).toThrow(RangeError);
+    ] as const)).toThrow(RangeError);
   });
 
   test("rejects malformed or negative amounts", () => {
