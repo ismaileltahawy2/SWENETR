@@ -64,6 +64,7 @@ async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = 
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
+    "cf-connecting-ip": "198.51.100.42",
     accept: "application/json",
   };
   if (includeOrigin && origin) headers.origin = origin;
@@ -120,6 +121,10 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-fulfill','rpc-merchant-a','RPC fulfillment fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-race','rpc-merchant-a','RPC terminal-race fixture',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-checkout','rpc-merchant-a','RPC final-unit fixture',1000,'EGP',1,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-insert-failure','rpc-merchant-a','RPC rollback fixture',1000,'EGP',1,'active');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -146,6 +151,12 @@ INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
+CREATE TRIGGER rpc_force_order_insert_failure
+BEFORE INSERT ON orders
+WHEN NEW.product_id='rpc-product-insert-failure'
+BEGIN
+  SELECT RAISE(ABORT, 'forced checkout insert failure');
+END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
@@ -155,6 +166,7 @@ VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
   }
 
   const id = findRpcId("updateOrderStatus");
+  const placeOrderId = findRpcId("placeOrder");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -174,6 +186,41 @@ VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
+  const checkoutPayloads = [
+    { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000001" },
+    { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000002" },
+  ];
+  const checkoutSettled = await Promise.allSettled(checkoutPayloads.map((payload) => postServerFunction(placeOrderId, payload)));
+  const checkoutTransportErrors = checkoutSettled.filter((result) => result.status === "rejected").map((result) => String(result.reason));
+  if (checkoutTransportErrors.length) throw new Error("Concurrent checkout RPC transport failed: " + JSON.stringify(checkoutTransportErrors) + "; Worker logs: " + logStream.join("").slice(-10000));
+  const checkoutResults = checkoutSettled.map((result) => result.value);
+  if (checkoutResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))) {
+    throw new Error("Concurrent checkout returned an unexpected HTTP/RPC result: " + JSON.stringify(checkoutResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 800), ok: result.okValue }))));
+  }
+  const checkoutWinners = checkoutResults.filter((result) => result.okValue?.s === 2).length;
+  const checkoutStateQuery = "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-checkout') AS state FROM products WHERE id='rpc-product-checkout';";
+  const checkoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", checkoutStateQuery]);
+  if (checkoutWinners !== 1 || !checkoutState.includes("0|1|1")) {
+    throw new Error("Checkout final-unit race violated stock/order/event conservation: winners=" + checkoutWinners + "; state=" + checkoutState + "; responses=" + JSON.stringify(checkoutResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
+  }
+  const winningIndex = checkoutResults.findIndex((result) => result.okValue?.s === 2);
+  const checkoutRetry = await postServerFunction(placeOrderId, checkoutPayloads[winningIndex]);
+  if (checkoutRetry.response.status >= 500 || !(checkoutRetry.okValue?.t === 2 && checkoutRetry.okValue?.s === 2)) {
+    throw new Error("Idempotent checkout retry was not accepted: HTTP " + checkoutRetry.response.status + " " + checkoutRetry.body.slice(0, 800));
+  }
+  const checkoutRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", checkoutStateQuery]);
+  if (!checkoutRetryState.includes("0|1|1")) throw new Error("Idempotent checkout retry changed stock/orders/events: " + checkoutRetryState);
+  console.log("[http-rpc-security] concurrent checkout sold the final unit once; idempotent retry did not reserve stock again.");
+
+  const failedCheckoutPayload = { productId: "rpc-product-insert-failure", customerName: "Rollback Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000003" };
+  const failedCheckout = await postServerFunction(placeOrderId, failedCheckoutPayload);
+  if (failedCheckout.response.status >= 500 || !(failedCheckout.okValue?.t === 2 && failedCheckout.okValue?.s === 3)) {
+    throw new Error("Injected order INSERT failure did not return a rejected checkout result: HTTP " + failedCheckout.response.status + " " + failedCheckout.body.slice(0, 800));
+  }
+  const rollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-insert-failure')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-insert-failure') AS state FROM products WHERE id='rpc-product-insert-failure';"]);
+  if (!rollbackState.includes("1|0|0")) throw new Error("Injected order INSERT failure left partial stock/order/event writes: " + rollbackState);
+  console.log("[http-rpc-security] injected checkout INSERT failure rolled back stock, order, and event atomically.");
 
   const unauthenticated = await postServerFunction(id, { orderId: "rpc-order-own", status: "accepted" });
   if (unauthenticated.response.status >= 500 || !(unauthenticated.okValue?.t === 2 && unauthenticated.okValue?.s === 3)) {
