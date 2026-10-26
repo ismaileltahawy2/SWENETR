@@ -522,3 +522,105 @@ test("fixed commission component calculation rejects invalid minor-unit amounts"
     );
   }
 });
+
+
+test("database versioned split guard accepts helper-matched 50/20/20/10 allocations", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
+      const orderId = `fixed-split-order-${commissionMinor}`;
+      const grossMinor = commissionMinor * 100;
+      const components = calculateFixedCommissionComponents(commissionMinor);
+
+      db.query(
+        "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        orderId,
+        "commission-basis-product",
+        "commission-basis-merchant",
+        "Fixed split fixture",
+        "0000000000",
+        "Fixed split guard fixture",
+        1,
+        grossMinor,
+        grossMinor,
+        "accepted",
+        grossMinor,
+        "EGP",
+      );
+
+      db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        `fixed-split-allocation-${commissionMinor}`,
+        orderId,
+        `commission:fixed-split-${commissionMinor}`,
+        "EGP",
+        grossMinor,
+        commissionMinor,
+        components.projectShareMinor,
+        components.referralTreeShareMinor + components.transactionReferralShareMinor,
+        components.associationPoolMinor,
+        components.referralTreeShareMinor,
+        components.transactionReferralShareMinor,
+        components.ruleVersion,
+      );
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'fixed-split-allocation-%'",
+    ).get()).toEqual({ count: 99 });
+  } finally {
+    db.close();
+  }
+});
+
+test("database versioned split guard rejects policy-invalid 50/20/20/10 allocations", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    const commissionMinor = 10;
+    const grossMinor = 1000;
+    const components = calculateFixedCommissionComponents(commissionMinor);
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "fixed-split-invalid-order",
+      "commission-basis-product",
+      "commission-basis-merchant",
+      "Fixed split invalid fixture",
+      "0000000000",
+      "Invalid fixed split fixture",
+      1,
+      grossMinor,
+      grossMinor,
+      "accepted",
+      grossMinor,
+      "EGP",
+    );
+
+    // Preserve the total while shifting one minor unit away from the protected project share.
+    expect(() => db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "fixed-split-invalid-allocation",
+      "fixed-split-invalid-order",
+      "commission:fixed-split-invalid",
+      "EGP",
+      grossMinor,
+      commissionMinor,
+      components.projectShareMinor - 1,
+      components.referralTreeShareMinor + components.transactionReferralShareMinor + 1,
+      components.associationPoolMinor,
+      components.referralTreeShareMinor + 1,
+      components.transactionReferralShareMinor,
+      components.ruleVersion,
+    )).toThrow(/does not match its versioned fixed split/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE id='fixed-split-invalid-allocation'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
