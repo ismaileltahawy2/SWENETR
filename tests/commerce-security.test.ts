@@ -144,6 +144,20 @@ test("a supplied referral string is not treated as verified referral attribution
   expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
 });
 
+test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and market trading disabled", () => {
+  const start = api.indexOf("export const getMyTahawyAggregationLedgerStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end < 0 ? undefined : end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('createServerFn({ method: "GET" })');
+  expect(handler).toContain("WHERE account_user_id=?");
+  expect(handler).toContain("issuanceEnabled: false as const");
+  expect(handler).toContain("liveCurrencySettlementEnabled: false as const");
+  expect(handler).toContain("marketTradingEnabled: false as const");
+  expect(handler).not.toMatch(/\\b(?:INSERT\\s+INTO|UPDATE\\s+\\w+|DELETE\\s+FROM)\\b/i);
+});
+
 
 
 
