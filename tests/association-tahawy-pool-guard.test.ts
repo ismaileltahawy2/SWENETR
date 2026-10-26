@@ -222,6 +222,28 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
+  test("Association reward source facts cannot be deleted or reassigned", () => {
+    insertAssociationReward("400", "association-reward-immutable");
+
+    expect(() => db.query(
+      "DELETE FROM association_reward_tahawy WHERE id = 'association-reward-immutable'",
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET merchant_id = 'merchant-two-association' WHERE id = 'association-reward-immutable'",
+    ).run()).toThrow();
+
+    expect(db.query(
+      "SELECT id, allocation_id, order_id, merchant_id, amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward-immutable'",
+    ).get()).toEqual({
+      id: "association-reward-immutable",
+      allocation_id: "association-allocation",
+      order_id: "association-order",
+      merchant_id: "association-merchant",
+      amount_tahawy: "400",
+    });
+  });
+
   test("keeps every Association payout state disabled", () => {
     insertAssociationReward("1000");
     for (const status of ["eligible", "payable", "paid"]) {
