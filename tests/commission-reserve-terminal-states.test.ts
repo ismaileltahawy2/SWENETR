@@ -2065,6 +2065,41 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
         "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
         "transaction-referral-v1", "test reroute evidence",
       )).toThrow(/transaction referral reward must match its allocation order and currency/);
+
+      // Validly attributed rows must remain bound to the same order and currency after insertion.
+      db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-update-binding", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
+        "referral-tree-v1", "test ancestry", "test attribution",
+      );
+      expect(() => db.query(
+        "UPDATE referral_tree_rewards SET order_id='order-referral-cross-order' WHERE id='tree-update-binding'",
+      ).run()).toThrow(/referral tree reward must match its allocation order and currency/);
+      expect(() => db.query(
+        "UPDATE referral_tree_rewards SET currency='USD' WHERE id='tree-update-binding'",
+      ).run()).toThrow(/referral tree reward must match its allocation order and currency/);
+      expect(db.query(
+        "SELECT order_id,currency FROM referral_tree_rewards WHERE id='tree-update-binding'",
+      ).get()).toEqual({ order_id: "order-reserve-test", currency: "EGP" });
+
+      db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-update-binding", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
+        "transaction-referral-v1", "test reroute evidence",
+      );
+      expect(() => db.query(
+        "UPDATE transaction_referral_rewards SET order_id='order-referral-cross-order' WHERE id='transaction-update-binding'",
+      ).run()).toThrow(/transaction referral reward must match its allocation order and currency/);
+      expect(() => db.query(
+        "UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-update-binding'",
+      ).run()).toThrow(/transaction referral reward must match its allocation order and currency/);
+      expect(db.query(
+        "SELECT order_id,currency FROM transaction_referral_rewards WHERE id='transaction-update-binding'",
+      ).get()).toEqual({ order_id: "order-reserve-test", currency: "EGP" });
     } finally {
       for (const sql of saved) db.exec(sql);
     }
