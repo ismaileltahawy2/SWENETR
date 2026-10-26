@@ -90,6 +90,18 @@ test("new orders enforce the merchant price plus order-level SWENETR commission 
 
     expect(() => db.query("UPDATE orders SET swenetr_commission_rate_bps=200,swenetr_commission_unit_minor=1000,total_minor=153000 WHERE id='new-order'").run()).toThrow();
     expect(() => db.query("UPDATE orders SET total_minor=150000 WHERE id='new-order'").run()).toThrow();
+
+    // Commission is rounded once against the order subtotal, not per unit.
+    db.query(`INSERT INTO orders (
+      id, unit_price_minor, total_minor, quantity,
+      swenetr_commission_unit_minor, swenetr_commission_total_minor, swenetr_commission_rate_bps,
+      external_platform_fee_total_minor
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run("small-unit-order", 49, 148, 3, 0, 1, 100, 0);
+    expect(db.query("SELECT total_minor,swenetr_commission_unit_minor,swenetr_commission_total_minor FROM orders WHERE id='small-unit-order'").get()).toEqual({
+      total_minor: 148,
+      swenetr_commission_unit_minor: 0,
+      swenetr_commission_total_minor: 1,
+    });
   } finally {
     db.close();
   }
