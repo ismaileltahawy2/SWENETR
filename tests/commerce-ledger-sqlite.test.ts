@@ -237,6 +237,46 @@ test("cancelled orders cannot receive commission allocations", () => {
   }
 });
 
+test("commercial order snapshot is immutable before commission allocation", () => {
+  const db = createMigratedDatabase({ canonicalProductId: "canonical-unallocated-snapshot" });
+  try {
+    // No commission allocation exists yet: the original commercial facts must
+    // still be frozen, while ordinary workflow fields remain independently managed.
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get())
+      .toEqual({ count: 0 });
+
+    const rejectedSnapshotRewrites = [
+      "UPDATE orders SET quantity=2 WHERE id='order-1'",
+      "UPDATE orders SET unit_price_minor=1200 WHERE id='order-1'",
+      "UPDATE orders SET total_minor=1200 WHERE id='order-1'",
+      "UPDATE orders SET currency='USD' WHERE id='order-1'",
+      "UPDATE orders SET commission_basis_minor=900 WHERE id='order-1'",
+      "UPDATE orders SET canonical_product_id=NULL WHERE id='order-1'",
+      "UPDATE orders SET referral_code='late-referral' WHERE id='order-1'",
+    ];
+    for (const sql of rejectedSnapshotRewrites) {
+      expect(() => db.query(sql).run()).toThrow();
+    }
+
+    expect(db.query("SELECT quantity,unit_price_minor,total_minor,currency,commission_basis_minor,canonical_product_id,referral_code FROM orders WHERE id='order-1'").get())
+      .toEqual({
+        quantity: 1,
+        unit_price_minor: 1000,
+        total_minor: 1000,
+        currency: "EGP",
+        commission_basis_minor: 1000,
+        canonical_product_id: "canonical-unallocated-snapshot",
+        referral_code: null,
+      });
+
+    // Workflow transitions are not commercial-snapshot fields.
+    expect(() => db.query("UPDATE orders SET status='cancelled' WHERE id='order-1'").run()).not.toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+
 test("an allocated order cannot have its original amount or currency rewritten", () => {
   const db = createMigratedDatabase();
   try {
