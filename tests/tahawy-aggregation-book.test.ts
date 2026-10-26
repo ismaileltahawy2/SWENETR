@@ -103,7 +103,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       status, canonical_product_id
     ) VALUES ('association-source-order', 'association-sold-product',
       'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
-      1, 1000000, 1000000, 'EGP', 'fulfilled', 'association-canonical')
+      1, 1000000, 1000000, 'EGP', 'accepted', 'association-canonical')
   `).run();
   db.query(`
     INSERT INTO commission_allocations (
@@ -118,6 +118,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       1000, 2000, 2000, '10000', '5000', '2000', '2000', '1000',
       'tahawy-v1', 'commission-split-v2-50-20-20-10')
   `).run();
+  db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
   db.query(`
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
