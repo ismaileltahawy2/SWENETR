@@ -1,19 +1,19 @@
 # SWENETR — Real Worker/D1 Integration Test Plan
 
-**Status:** SPECIFIED / NOT IMPLEMENTED  
-**Branch:** `fix/commission-order-ledger-consistency`  
+**Status:** IMPLEMENTED / CI VERIFIED for the local built-Worker RPC cases listed below; remote/production behavior is not verified.  
+**Branch:** `fix/commission-reserve-terminal-states`  
 **Scope:** Test-only. No production migration, deployment, payout, or shared/preview database access is authorized by this document.
 
 ## Purpose
 
-The current Bun tests use `bun:sqlite` and reproduce selected SQL statements. They are useful unit/regression tests, but they do not execute the real TanStack Start server-function transport, Cloudflare Worker runtime, or D1 batch implementation. This plan defines the evidence required before the commerce ledger change can be called integration-tested.
+The Bun tests remain useful unit/regression tests. They are now supplemented by `scripts/test-http-rpc-security.mjs`, which builds and invokes the actual TanStack Start server-function RPC transport through a local Wrangler Worker backed by a disposable local D1 database. The suite verifies persisted state, not just copied SQL or handler calls.
 
 ## Isolation and fail-closed requirements
 
-1. Use Cloudflare's Workers Vitest integration and a test-only config pointing to `wrangler.d1-test.jsonc`.
-2. Keep the D1 database ID as the local-only all-zero placeholder. Never configure a real remote or preview ID in test files.
+1. Use the built Worker entry `dist/server/index.js` through Wrangler local mode with `wrangler.http-rpc-test.jsonc`; derive server-function IDs from the exact build and verify matching client references.
+2. Keep the dedicated HTTP test D1 ID as the dummy value `00000000-0000-0000-0000-000000000001`; every Wrangler D1 command must use `--local` and a temporary persistence directory. Never configure a real remote or preview ID in test files.
 3. Test startup must assert the expected test config/database name and reject remote/preview flags. CI must run without credentials capable of mutating production D1.
-4. Apply migrations only to the isolated local Miniflare D1 binding. Seed disposable, clearly named test users/products/orders; never use real customer data.
+4. Apply migrations only to the isolated local D1 emulator. Seed disposable, clearly named test users/products/orders; never use real customer data.
 5. Do not add the test D1 binding to `app.manifest.json` or platform preview/production configuration.
 6. If isolation cannot be proven, abort the test rather than falling back to a shared database.
 
@@ -54,16 +54,32 @@ The current Bun tests use `bun:sqlite` and reproduce selected SQL statements. Th
 
 ## CI and evidence gate
 
-- Pin compatible `vitest` and `@cloudflare/vitest-plugin` versions and regenerate `bun.lock` with Bun; do not hand-edit lockfile entries.
-- Add the integration suite as a separate CircleCI step after the existing unit tests and local migration smoke test.
+- Install dependencies with `bun install --frozen-lockfile`; the current HTTP harness does not add a separate Vitest dependency.
+- CircleCI runs `check:server-transport` and `test:http-rpc-security` after the Cloudflare Worker bundle build on the configured ledger/Cloudflare branches.
 - CI evidence must show dependency installation with frozen lockfile, integration tests passing, typecheck/build passing, and the exact commit SHA tested.
 - Record the CI run URL and any known limitation in `docs/EXECUTION-REGISTER.md`.
-- Keep PR #21 draft until this suite actually runs and its assertions pass. A green existing `verify` job is not proof that these integration cases ran.
+- Keep PR #21 draft until the same integration code and passing checks are present on that PR's exact head. A green check on this separate branch is not evidence that PR #21 contains the suite.
 
 ## Implementation notes
 
 - The server functions are declared with `createServerFn` in `src/lib/api/commerce.functions.ts`; `src/server.ts` delegates to TanStack Start's server entry, and `src/lib/bindings.server.ts` reads Cloudflare's `env` binding.
-- The test must exercise the real server-function RPC protocol. Calling an exported server-function object as if it were a plain HTTP handler is not sufficient.
-- Cloudflare references:
-  - https://developers.cloudflare.com/workers/testing/vitest-integration/write-your-first-test/
-  - https://developers.cloudflare.com/workers/testing/vitest-integration/test-apis/
+- The test exercises the real server-function RPC protocol through the built Worker and dynamically derives the RPC IDs for `registerAccount`, `loginAccount`, `logoutAccount`, `placeOrder`, and `updateOrderStatus`. Calling an exported server-function object as if it were a plain HTTP handler is not sufficient.
+## Verified implementation checkpoint — 2026-10-26
+
+**Code commit:** [`6130532`](https://github.com/ismaileltahawy2/SWENETR/commit/613053271213445be503d2a1e774705035ca5341)  
+**CircleCI:** [successful verify run](https://app.circleci.com/workflow/28cace72-2783-4519-910b-53c4ad4450e3/job/fe005d6d-e4a1-4010-a8bc-9911ecaeaccc)
+
+The passing suite exercises these cases through actual HTTP/RPC requests to the built Worker, using disposable local D1 only:
+
+- Generated IDs for registration, login, logout, checkout, and order-status RPCs are derived from the server bundle and matched against client references.
+- Registration/login issue cookies matching persisted sessions; injected initial-session failure rolls account creation back. Logout deletes the session, expires the cookie, and rejects stale-cookie replay.
+- Empty `cf-connecting-ip`, missing session, expired session, customer role, cross-merchant access, cross-origin Origin, and absent Origin/Referer fail closed.
+- Paused, soft-deleted, ownerless, and zero-price products cannot be ordered.
+- Two simultaneous checkout requests for the final unit produce exactly one order/event; retry with the same idempotency key does not reserve stock again.
+- An injected order INSERT failure leaves stock/order/event unchanged.
+- Merchant acceptance, cancellation/stock restoration, fulfillment, idempotent retries, and cancellation-versus-fulfillment race preserve a single valid terminal outcome.
+- An injected commission-component accrual failure rolls back the allocation, order transition, component accruals, reserves, and audit events.
+- Eligible Association rewards enforce verified canonical identity, active membership/listing, seller exclusion, and one reward per merchant despite duplicate listings. The fractional minor-unit remainder goes to Budget Surplus while TAHAWY shares remain in their own ledger.
+- A membership suspension injected between candidate discovery and reward insertion causes fulfillment to fail closed and roll back without an incomplete Association ledger.
+
+**Boundaries:** This is local Worker/D1 integration evidence, not remote Cloudflare D1 verification, production acceptance, payout authorization, or permission to deploy. No production/preview database is used.
