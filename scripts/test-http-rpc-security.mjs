@@ -534,7 +534,7 @@ END;
     throw new Error("TAHAWY aggregation choice did not persist exactly once or source amount diverged: " + aggregationLedgerState);
   }
   const budgetSurplusAfterAggregationChoice = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries;"]);
-  const budgetState = (output) => output.match(/(\\d+\\|\\d+)/)?.[1];
+  const budgetState = (output) => output.match(/(\d+\|\d+)/)?.[1];
   if (!budgetState(budgetSurplusBeforeAggregationChoice) || budgetState(budgetSurplusBeforeAggregationChoice) !== budgetState(budgetSurplusAfterAggregationChoice)) {
     throw new Error("TAHAWY aggregation choice unexpectedly mutated Budget Surplus: before=" + budgetSurplusBeforeAggregationChoice + " after=" + budgetSurplusAfterAggregationChoice);
   }
