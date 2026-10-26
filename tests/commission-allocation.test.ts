@@ -234,3 +234,31 @@ test("conserves an association pool at the largest accepted safe integer", () =>
   expect(rewardedMinor + distribution.undistributedMinor).toBe(poolMinor);
   expect(distribution.undistributedMinor).toBe(1);
 });
+
+
+import { calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+
+describe("owner-approved fixed 50/20/20/10 commission components", () => {
+  test("allocates a 1,000 EGP sale as project 5 EGP, tree 2 EGP, transaction referral 2 EGP, Association 1 EGP", () => {
+    const commissionMinor = calculateCommissionAllocation(100_000).commissionMinor;
+    expect(calculateFixedCommissionComponents(commissionMinor)).toEqual({
+      commissionMinor: 1_000,
+      projectShareMinor: 500,
+      referralTreeShareMinor: 200,
+      transactionReferralShareMinor: 200,
+      associationPoolMinor: 100,
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+  });
+
+  test("conserves every minor unit and rejects invalid inputs", () => {
+    for (let commissionMinor = 0; commissionMinor <= 20_000; commissionMinor += 1) {
+      const allocation = calculateFixedCommissionComponents(commissionMinor);
+      expect(allocation.projectShareMinor + allocation.referralTreeShareMinor +
+        allocation.transactionReferralShareMinor + allocation.associationPoolMinor)
+        .toBe(commissionMinor);
+    }
+    expect(() => calculateFixedCommissionComponents(-1)).toThrow(RangeError);
+    expect(() => calculateFixedCommissionComponents(1.25)).toThrow(RangeError);
+  });
+});
