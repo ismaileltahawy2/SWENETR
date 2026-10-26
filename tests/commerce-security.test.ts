@@ -346,9 +346,15 @@ test("account creation and initial session are persisted in one atomic batch bef
   expect(end).toBeGreaterThan(start);
   expect(handler).toContain('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)');
   expect(handler).toContain('INSERT INTO sessions (id,user_id,expires_at)');
-  expect(handler).toContain("const statements = [");
-  expect(batchCall).toBeGreaterThanOrEqual(0);
+  const statementListStart = handler.indexOf("const statements = [");
+  expect(statementListStart).toBeGreaterThanOrEqual(0);
+  expect(batchCall).toBeGreaterThan(statementListStart);
   expect(cookieIssue).toBeGreaterThan(batchCall);
+  const atomicStatements = handler.slice(statementListStart, batchCall);
+  expect(atomicStatements).toContain('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)');
+  expect(atomicStatements).toContain('INSERT INTO sessions (id,user_id,expires_at)');
+  expect(atomicStatements).toContain('.bind(id,data.fullName,email,hash,salt,data.role)');
+  expect(atomicStatements).toContain('.bind(token,id)');
   expect(handler.slice(0, batchCall)).toContain("statements.push(");
   expect(handler.slice(batchCall + "await db.batch(statements)".length, cookieIssue)).not.toContain("INSERT INTO users");
   expect(handler).not.toContain('await db.prepare("INSERT INTO users');
