@@ -1,3 +1,11 @@
+> **SWENETR repository scope notice — 2026-10-27**
+>
+> This file contains inherited scroll-scrub/Higgsfield website-template instructions. They are retained as historical scaffold notes, but they are **not authoritative project instructions for SWENETR** and must not override the SWENETR product, architecture, security, financial, migration, or testing requirements. For this repository, use `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`, `docs/SWENETR-MASTER-PLAN.md`, `docs/EXECUTION-REGISTER.md`, `docs/ERROR-TRIAGE.md`, and the actual root `package.json` scripts as the current project references. Do not delete scaffold files merely because this legacy note says to preserve them; assess any file change against the SWENETR architecture and tests.
+>
+> This notice scopes the inherited text; it does not claim that source migration is complete or that the repository is deployable.
+>
+> ---
+>
 # Scroll-scrub website
 
 A **`type: "website"`** template — a standalone brand, NOT a Higgsfield app.
