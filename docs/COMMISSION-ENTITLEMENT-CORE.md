@@ -134,3 +134,12 @@ The TAHAWY/SWENETR wallet model above is an approved core requirement. It supers
 - The account holder may keep SWENETR in the independent wallet indefinitely. If the account holder selects the local-currency path, the conversion consumes eligible TAHAWY directly; it does not pass through SWENETR.
 - No default auto-conversion; the choice is explicit and authenticated. Local-currency conversion fails closed when a valid, approved rate or lawful settlement rule is missing. This decision supersedes all earlier wording that offered conversion of SWENETR to local or transaction currency.
 
+
+
+## Corrected owner decision — 2026-10-26: TAHAWY conversion choices
+
+- The account holder chooses between two paths for eligible TAHAWY units: (A) aggregate TAHAWY into SWENETR at the fixed denomination rule of 100,000,000 TAHAWY = 1 SWENETR, or (B) convert TAHAWY directly to the account holder's local/home **live currency** using a confirmed, documented FX quote.
+- SWENETR is an aggregation/denomination of TAHAWY, **not a live currency**. No exchange or conversion is permitted between SWENETR and any live currency in either direction: SWENETR -> live currency and live currency -> SWENETR are both forbidden.
+- The local-currency path consumes TAHAWY directly and never passes through SWENETR. The SWENETR path retains the aggregate in the account's independent wallet.
+- No default auto-conversion; the choice is explicit and authenticated. Local-currency conversion fails closed when a valid, approved rate or lawful settlement rule is missing. This decision supersedes all earlier wording that offered conversion of SWENETR to local or transaction currency.
+
