@@ -192,3 +192,11 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Review of `placeOrder` found that the initial idempotency replay path compared `orders.customer_user_id` with the authenticated customer, but the concurrent-retry reconciliation path did not select or compare that field.
 - Fix: concurrent reconciliation now reads `o.customer_user_id` and requires it to equal the current authenticated customer identity before treating the prior order as the same request. Added a regression assertion in `tests/commerce-security.test.ts`.
 - Verification: implementation commit `2894541c768f0fb8f8c16092b3cc2e4e9c896b55` passed CircleCI; regression-test commit `891679319455dac669b86d42ba28fe1e4b102b30` also passed CircleCI. This closes this specific retry identity mismatch; it does not close the broader P0 transaction/security audit.
+
+
+## P0 — Current verification correction (2026-10-27)
+
+- Earlier status checks for the customer-bound retry change were later reported as failed; do not rely on the earlier transient green observations recorded above.
+- Investigation found an existing source-contract assertion expected the concurrent retry comparison to end at the referral-code clause. Adding the customer identity comparison changed that exact text, so the regression assertion was updated and consolidated with the existing idempotency test.
+- `scripts/check-adaptation.mjs` now also requires the concurrent retry query to select `customer_user_id` and compare it with `customerUserId`.
+- Latest code/test-contract commit `c5fefc2223ed4851ed431012bf61528e8389c475` has CircleCI **success** at the latest status query. Recheck on subsequent commits; this validates the current commit, not the entire P0 audit.
