@@ -86,7 +86,8 @@ A module may be visibly marked “not connected yet” until its real API, autho
 ## Owner project-share exception persistence foundation — 2026-10-26
 
 - Migration `0106_owner_policy_settings_audit.sql` adds a singleton `project_share_exception` setting with a disabled/version-zero default, plus an idempotency-keyed audit event table.
-- Database triggers reject audit updates/deletes and reject setting updates without a matching pre-inserted audit event, actor, before/after values, timestamp, and monotonic version in the same transaction.
-- The migration is schema-only: no server mutation endpoint or UI activation is implemented, and the UI checkbox remains disabled. The configured owner identity must still be verified on every server mutation.
-- The local D1 smoke harness now checks the setting/audit tables, guard triggers, and safe disabled default.
+- Migration `0107_owner_policy_audit_state_guard.sql` requires each new audit event to match the setting's current enabled state and version before the event can be inserted.
+- Database triggers reject audit updates/deletes, reject stale/fabricated audit events, and reject setting updates without a matching pre-inserted audit event, actor, before/after values, timestamp, and monotonic version in the same transaction.
+- Schema tests cover the disabled default, unaudited update rejection, matching audited update, immutable audit rows, duplicate idempotency keys, and stale audit event rejection. The local D1 smoke harness checks the tables, guard triggers, and safe default.
+- The migrations remain schema-only: no server mutation endpoint or UI activation is implemented, and the UI checkbox remains disabled. The configured owner identity must still be verified on every server mutation.
 - Remaining acceptance gates: owner-authorized transactional handler, explicit confirmation/reason, idempotent replay behavior, audit and rollback tests, proof of Budget Surplus/third-party ledger invariance, and legal/accounting/security review before any financial action.
