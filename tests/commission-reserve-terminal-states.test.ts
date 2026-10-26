@@ -2108,6 +2108,35 @@ test("allocated order cannot use the legacy zero-basis initialization exception"
   }
 });
 
+test("allocated order price and quantity snapshots cannot be rewritten", () => {
+  const db = createMigratedDatabase();
+  try {
+    const mutations = [
+      "UPDATE orders SET total_minor=999 WHERE id='order-reserve-test'",
+      "UPDATE orders SET unit_price_minor=999 WHERE id='order-reserve-test'",
+      "UPDATE orders SET quantity=2 WHERE id='order-reserve-test'",
+      "UPDATE orders SET merchant_id='customer-reserve-test' WHERE id='order-reserve-test'",
+    ];
+    for (const sql of mutations) {
+      expect(() => db.exec(sql)).toThrow(/order commercial snapshot is immutable/);
+    }
+
+    expect(db.query(
+      "SELECT merchant_id, quantity, unit_price_minor, total_minor FROM orders WHERE id='order-reserve-test'",
+    ).get()).toEqual({
+      merchant_id: "merchant-reserve-test",
+      quantity: 1,
+      unit_price_minor: 1000,
+      total_minor: 1000,
+    });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-reserve-test'",
+    ).get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("unallocated order commercial snapshot cannot be rewritten", () => {
   const db = createMigratedDatabase();
   try {
