@@ -541,3 +541,54 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Added a schema regression test requiring every numbered migration file to have a unique numeric prefix.
 - Verification: CircleCI `ci/circleci: verify` passed on commit `d81e27371db0854500fab86982de321581e64e8f`. This is branch-level migration-chain validation only; no production database migration was run.
 - Separate integration warning: PR #15's branch contains a different migration `0017_partial_beneficiary_reversals.sql`, while the current commission-reserve branch has `0017_commission_rounding_reserve_fail_closed.sql`. These belong to divergent histories and must not be combined by copying files or merging the branches wholesale; reconcile schema/service history before integration.
+
+
+## Architecture-wide reprioritization — 2026-10-26 (current execution order)
+
+This is the active dependency order and supersedes the order of older unchecked task lists where they conflict. It does not delete or downgrade any accepted requirement, previous task, historical checkpoint, or branch. The Master Project Plan's new architecture-wide review is the canonical explanation; this register remains the task-level ledger.
+
+### P0 — Truthful baseline and secure foundations
+- [ ] Inventory active branches, open PRs, schema/migration differences and check status; do not merge divergent migration histories wholesale.
+- [ ] Keep CircleCI as active verification; do not rely on GitHub Actions while its billing lock remains unresolved.
+- [ ] Verify server-side authentication/authorization, owner-only access, role/tenant isolation, rate limiting, CSRF/replay/IDOR protection, secrets handling, immutable audit events and fail-closed behavior.
+- [ ] Reconcile migration numbering/dependencies and test the full migration chain in isolated SQLite/D1; establish backup/restore/rollback plan before any real database operation.
+- [ ] Continue to distinguish CODED, TESTED and PRODUCTION VERIFIED. No production migration, deployment, merge or payout is implied by a green CI result.
+
+### P0 — Product/order data contracts and stock invariants
+- [ ] Inspect real schemas and query paths before creating any stockout/referral migration.
+- [ ] Verify atomic order creation, stock decrement/restoration, duplicate-submit idempotency, cancellation/return/reversal and terminal-state invariants under concurrency.
+- [ ] Ensure immutable order/product snapshots preserve canonical product identity, exact specifications, manufacturing year, color/variant, merchant-listed price, currency and verification evidence; missing/unverified attributes fail closed.
+
+### P1 — Financial rules and ledger reconciliation
+- [ ] Preserve the owner-approved commission components: 50% SWENETR, 20% registration-referral tree, 20% transaction referral/reroute, 10% Association. The 50% project share cannot change without the owner's personal, direct authorization.
+- [ ] Preserve merchant-listed display price; calculate SWENETR commission separately from the eligible sale basis. External platform fees/display rules remain independent.
+- [ ] Finish separate, versioned ledgers, immutable attribution snapshots, idempotency, compensating reversals, TAHAWY (100,000,000 per smallest currency unit), settlement/remainder handling and cross-ledger reconciliation.
+- [ ] Integrate the verified registration-referral ancestry separately from actual transaction-reroute evidence. A referral code or customer link alone is not evidence of a reward.
+- [ ] Keep uncertain entitlement in protected review reserve; send only confirmed unearned amounts to the owner-only Budget Surplus ledger with audit reason/idempotency key. No real payouts before tests, reconciliation and legal review.
+
+### P1 — Stockout referral and exact-match Association policy (owner-approved 2026-10-26)
+- [ ] Source stock must be zero, canonical product identity verified, and at least three confirmed fulfilled sales of the exact product evidenced before stockout referral can start.
+- [ ] Target is either the source merchant's trusted merchant selected in advance or a system recommendation. Once referral starts, source merchant cannot cancel or change the route.
+- [ ] Enforce at most three **distinct** referral events per product using durable records, unique idempotency keys, concurrency-safe database/server checks and immutable route snapshots. Duplicate retries do not consume an additional attempt.
+- [ ] Enqueue a durable, retry-safe notification for the source merchant on every referral, requesting replenishment. Store delivery status/time and only mark sent after successful delivery.
+- [ ] After the third distinct referral, hide/remove the product from the source merchant's active display and notify the merchant. Preserve order/product/audit history; no hard deletion of evidence.
+- [ ] Any merchant receiving transaction-referral or Association rewards must have at least three confirmed fulfilled sales of the exact same product. Exclude canceled, returned, reversed, fraudulent, duplicate and merely placed orders.
+- [ ] Never apply Association to the source seller's out-of-stock product. Exclude the seller as reward recipient. Every candidate match must be exact across canonical identity, description/specifications, manufacturing year, color/variant, listed price and currency; no fuzzy title matching or inferred missing values.
+- [ ] Add D1 integration tests for concurrent attempts, idempotent retries, maximum count, immutable route, notifications/outbox retries, product hiding, exact identity/price match, three-sale evidence, refunds/reversals/fraud and Association stockout exclusions. Existing pure eligibility helpers are only guard-level groundwork, not end-to-end enforcement.
+
+### P1 — Private owner/developer control center
+- [ ] Continue extending the owner-only module shell without fabricating stats or presenting unconnected modules as active.
+- [ ] Verify owner/non-owner direct API access, missing owner configuration, account/role review, commerce/routing, separate ledgers, TAHAWY, reconciliation, Budget Surplus privacy, audit/re-audit, agent delegation and future integration boundaries.
+- [ ] Do not allow owner authority to bypass authentication, audit, tenant isolation, idempotency, immutable financial facts or safe state transitions.
+
+### P2/P3 — UX, operations and approved expansion
+- [ ] Finish Arabic-first RTL/mobile accessibility, actual translations, global language selector, controlled audio, reduced-motion behavior, merchant/customer role flows, product search/validation, dashboard/reporting and policy/support content.
+- [ ] After commerce and accounting foundations are stable, progress Store OS/POS, barcode/QR, inventory/channel integrations, supplier alternatives, agency/dropshipping/affiliate and Local Brand Launchpad.
+- [ ] Keep Opportunity Exchange, Reverse Marketplace, Collective Buying, Dynamic Supply Formation, Merchant Cooperative, Inventory Exchange, Dead Stock Recovery, Product Substitution Graph, import/export, Digital Twin, Emergency Commerce Mode, reputation, sustainability, multi-agent orchestration, Zero-Trust/meta-audit, legal/government services and IP work in the approved roadmap; do not mark them implemented prematurely.
+- [ ] Provider/API permissions, external costs, legal review and owner approvals are explicit gates; maintain zero-cash-first execution.
+
+### Daily progress reporting — required from 2026-10-26
+- [ ] Publish one daily report using [docs/DAILY-PROGRESS-REPORT.md](DAILY-PROGRESS-REPORT.md).
+- [ ] Include overall percentage, phase percentages, daily changes with commit and CI/test evidence, blockers, and next dependency-ready tasks.
+- [ ] Use the maintained weighted deliverable inventory (weights total 100) and evidence-based completion levels: NOT STARTED 0%, IN PROGRESS 25%, CODED 50%, TESTED 75%, PRODUCTION VERIFIED 100%. A blocked task keeps only independently evidenced credit; a green CI is not production verification.
+- [ ] If the deliverable inventory/weights have not been reconciled against current branch state, say **baseline pending audit** and do not guess an overall percentage.
