@@ -668,6 +668,33 @@ test("seed cleanup deletes only named unreferenced design products", () => {
 });
 
 
+test("order total guard includes a separately tracked external-platform fee", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(`INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,currency,status,
+      base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,
+      swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,
+      external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("order-platform-fee","product-1","merchant-1","Test Customer","0000000000",
+        "Disposable test fixture",1,1000,1035,"EGP","accepted",1000,0,0,10,10,100,25,"platform-x","fees-v2");
+
+    expect(db.query("SELECT total_minor,swenetr_commission_total_minor,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version FROM orders WHERE id='order-platform-fee'").get()).toEqual({
+      total_minor:1035,swenetr_commission_total_minor:10,external_platform_fee_total_minor:25,
+      external_platform_id:"platform-x",external_platform_fee_policy_version:"fees-v2",
+    });
+    expect(() => db.query("UPDATE orders SET external_platform_fee_total_minor=26 WHERE id='order-platform-fee'").run()).toThrow();
+    db.query("UPDATE orders SET total_minor=1036,external_platform_fee_total_minor=26 WHERE id='order-platform-fee'").run();
+    expect(db.query("SELECT total_minor,external_platform_fee_total_minor FROM orders WHERE id='order-platform-fee'").get()).toEqual({
+      total_minor:1036,external_platform_fee_total_minor:26,
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test("order-level commission rounding can be lower than the sum of per-unit rounded fees", () => {
   const db = createMigratedDatabase();
   try {
