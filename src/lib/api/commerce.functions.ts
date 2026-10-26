@@ -606,9 +606,11 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
   if (thresholdPathTahawy < 0n || liveCurrencyChoiceTahawy < 0n) {
     return { ok: false as const, message: "رصيد سجل التجميع غير متزن. يلزم التدقيق قبل المتابعة." };
   }
-  const plan = calculateTahawyAggregationPlan(thresholdPathTahawy);
+  const eligibleTahawyTotal = thresholdPathTahawy + liveCurrencyChoiceTahawy;
+  const plan = calculateTahawyAggregationPlan(eligibleTahawyTotal);
   return {
     ok: true as const,
+    eligibleTahawyTotal: eligibleTahawyTotal.toString(),
     thresholdPathTahawy: thresholdPathTahawy.toString(),
     plannedSwenetrUnits: plan.plannedSwenetrUnits.toString(),
     tahawyRemainder: plan.tahawyRemainder.toString(),
