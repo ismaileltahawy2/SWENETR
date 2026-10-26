@@ -1413,6 +1413,19 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     expect(db.query(
       "SELECT status FROM commission_component_accruals WHERE id='component-accrual-reversed-terminal'",
     ).get()).toEqual({ status: "reversed" });
+
+    db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "referral-edge-reversed-terminal", "merchant-reserve-test", "customer-reserve-test",
+      "SW-test-reversed", "reversed", "reviewed reversal fixture",
+    );
+    expect(() => db.query(
+      "UPDATE referral_tree_edges SET status='verified' WHERE id='referral-edge-reversed-terminal'",
+    ).run()).toThrow(/reversed referral ancestry is immutable/);
+    expect(db.query(
+      "SELECT status FROM referral_tree_edges WHERE id='referral-edge-reversed-terminal'",
+    ).get()).toEqual({ status: "reversed" });
   } finally {
     db.close();
   }
