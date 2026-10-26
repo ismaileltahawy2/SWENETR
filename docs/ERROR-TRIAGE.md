@@ -74,3 +74,15 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Updated order placement to give the creation event a stable per-request ID and append a fail-closed NOT NULL sentinel. The batch can now commit only when the order and its exact `created` event both exist for the expected merchant; otherwise the sentinel causes the entire batch to roll back.
 - Updated cancellation's final sentinel to require the exact `cancelled` event for the current attempt and order state. Added source-contract regression assertions for both guards in `tests/commerce-security.test.ts`.
 - Verification: CircleCI passed on commit [`3f0682a`](https://github.com/ismaileltahawy2/SWENETR/commit/3f0682a8c3551cf751e74e18a8481e4c659bae0e), run [#973](https://circleci.com/gh/ismaileltahawy2/SWENETR/973). These are regression checks; real Worker/RPC integration and concurrent transition acceptance remain open.
+
+
+## Current branch checkpoint — 2026-10-26 05:15 UTC
+
+- Latest inspected branch head before this triage update: `94734f5928789b49b3c1f31274493447526fa903`; CircleCI verify run #1347 was **pending** at inspection. The CircleCI page could not be read through the available page fetch, so no pass/fail conclusion is inferred.
+- Static source audit: `validateCurrencyConversionWrite` **is present** in `src/lib/commerce/currency-conversion-idempotency.ts`; it validates the frozen snapshot and delegates retry identity/payload comparison. The canonical conversion rule version in source and current writer tests is `fx-minor-units-v1`. The earlier report of a missing validator / alternate version string is therefore not reproduced by the files inspected on this branch; CI confirmation is still required.
+- Static source audit: `tests/commission-reserve-terminal-states.test.ts` contains explicit terminal-state, immutable-facts, direct-terminal-insert, and reserve-pool conservation tests. Some tests temporarily remove guards only to seed an otherwise unreachable terminal fixture and restore the guards; do not remove these tests or weaken the production triggers without a demonstrated failing assertion.
+- Current next actions:
+  1. Read the latest CI result after it finishes and inspect exact failure logs if red.
+  2. If green, run/verify the latest source-level validation evidence and proceed to the isolated Worker/D1 handler gap (TRIAGE-002).
+  3. Only after the P0 queue is understood, audit the schema for a dedicated SWENETR-path TAHAWY aggregation book before proposing any new migration.
+- This checkpoint is source inspection only; no code tests were executed by this review and no implementation is marked tested or production-verified.
