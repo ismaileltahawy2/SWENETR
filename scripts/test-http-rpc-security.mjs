@@ -515,7 +515,7 @@ END;
   }
   const conflictingSameKeyChoice = await postServerFunction(aggregationChoiceId, {
     ...aggregationChoicePayload,
-    routeChoice: "direct_live_currency",
+    sourceEntitlementId: aggregationSourceId + "-conflict",
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (conflictingSameKeyChoice.response.status >= 500 || conflictingSameKeyChoice.okValue?.s !== 3) {
     throw new Error("A reused idempotency key with a conflicting route was not rejected: HTTP " + conflictingSameKeyChoice.response.status + " " + conflictingSameKeyChoice.body.slice(0, 900));
