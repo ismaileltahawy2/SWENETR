@@ -18,10 +18,11 @@ test("separate-commission migration preserves historical totals and defaults unk
     for (const name of ["0014_order_price_uplift_snapshot.sql", "0015_order_separate_commission.sql"]) {
       db.exec(readFileSync(new URL(`../migrations/${name}`, import.meta.url), "utf8"));
     }
-    expect(db.query("SELECT unit_price_minor,total_minor,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version FROM orders WHERE id='legacy-order'").get()).toEqual({
+    expect(db.query("SELECT unit_price_minor,total_minor,swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version FROM orders WHERE id='legacy-order'").get()).toEqual({
       unit_price_minor: 50500,
       total_minor: 151500,
       swenetr_commission_unit_minor: 0,
+      swenetr_commission_total_minor: 0,
       swenetr_commission_rate_bps: 0,
       external_platform_fee_total_minor: 0,
       external_platform_id: null,
@@ -66,15 +67,16 @@ test("new orders enforce the merchant price plus per-unit SWENETR commission and
 
     db.query(`INSERT INTO orders (
       id, unit_price_minor, total_minor, quantity,
-      swenetr_commission_unit_minor, swenetr_commission_rate_bps,
+      swenetr_commission_unit_minor, swenetr_commission_total_minor, swenetr_commission_rate_bps,
       external_platform_fee_total_minor
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("new-order", 50000, 151500, 3, 500, 100, 0);
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run("new-order", 50000, 151500, 3, 500, 1500, 100, 0);
 
-    expect(db.query("SELECT unit_price_minor,total_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor FROM orders WHERE id='new-order'").get()).toEqual({
+    expect(db.query("SELECT unit_price_minor,total_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor FROM orders WHERE id='new-order'").get()).toEqual({
       unit_price_minor: 50000,
       total_minor: 151500,
       quantity: 3,
       swenetr_commission_unit_minor: 500,
+      swenetr_commission_total_minor: 1500,
       swenetr_commission_rate_bps: 100,
       external_platform_fee_total_minor: 0,
     });
@@ -83,7 +85,7 @@ test("new orders enforce the merchant price plus per-unit SWENETR commission and
       id, unit_price_minor, total_minor, quantity,
       swenetr_commission_unit_minor, swenetr_commission_rate_bps,
       external_platform_fee_total_minor
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("bad-total", 50000, 151499, 3, 500, 100, 0)).toThrow();
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`).run("bad-total", 50000, 151499, 3, 500, 1500, 100, 0)).toThrow();
 
     expect(() => db.query("UPDATE orders SET swenetr_commission_rate_bps=200,swenetr_commission_unit_minor=1000,total_minor=153000 WHERE id='new-order'").run()).toThrow();
     expect(() => db.query("UPDATE orders SET total_minor=150000 WHERE id='new-order'").run()).toThrow();
@@ -110,7 +112,7 @@ test("external platform fees require policy traceability and are included only a
       id, unit_price_minor, total_minor, quantity,
       swenetr_commission_unit_minor, swenetr_commission_rate_bps,
       external_platform_fee_total_minor, external_platform_id, external_platform_fee_policy_version
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`).run("platform-order", 50000, 51000, 1, 500, 100, 500, "marketplace-x", "fees-v2");
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run("platform-order", 50000, 51000, 1, 500, 500, 100, 500, "marketplace-x", "fees-v2");
 
     expect(db.query("SELECT total_minor,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version FROM orders WHERE id='platform-order'").get()).toEqual({
       total_minor: 51000,
