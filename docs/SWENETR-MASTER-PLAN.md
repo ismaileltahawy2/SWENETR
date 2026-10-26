@@ -735,3 +735,12 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 
 ### Change-control gate
 No new feature request is implemented directly from chat. Record the requirement and approval status, identify affected architecture/data/security/financial boundaries, set dependencies and acceptance tests, update the master plan and execution register, then implement the highest-priority unblocked task. Preserve every accepted requirement and the historic milestone **2026-10-01 — ولادة الفكرة واختيار الاسم**.
+
+
+## 2026-10-27 — Repository instruction scope and verification evidence
+
+The root `AGENTS.md` retains its inherited scroll-scrub/Higgsfield text, but a new opening notice explicitly scopes that text as legacy template notes rather than authoritative SWENETR requirements. This resolves the instruction conflict without deleting the original material or treating any scaffold cleanup as automatically approved. Root `package.json` and the current SWENETR source/test/documentation structure are the operational evidence for this repository.
+
+The readiness conflict is **not** resolved by this notice: `README.md` still says full source migration is incomplete and the repository is not deployable. Treat readiness as unverified until source, configuration, bindings, and tests support a clear conclusion.
+
+Latest observed CI evidence at the time of this note: commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d`, CircleCI `ci/circleci: verify` failure, run 1748. The pipeline page requires login, so no step-level failure cause was observed. Newer documentation commits require their own commit-specific status checks.
