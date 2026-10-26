@@ -56,7 +56,7 @@ for COLUMN in referral_tree_share_minor transaction_referral_share_minor commiss
   }
 done
 
-for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries; do
+for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries association_reward_tahawy; do
   TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
   printf '%s\n' "$TABLE_CHECK"
   printf '%s' "$TABLE_CHECK" | grep -Fq "$TABLE" || {
@@ -65,7 +65,7 @@ for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_ed
   }
 done
 
-for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_commission_component_accrual_matches_snapshot trg_budget_surplus_tahawy_currency_matches trg_user_referral_code_on_user_insert; do
+for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_commission_component_accrual_matches_snapshot trg_budget_surplus_tahawy_currency_matches trg_association_reward_tahawy_eligibility_guard trg_association_reward_tahawy_no_payout_insert trg_user_referral_code_on_user_insert; do
   TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TRIGGER_CHECK"
   printf '%s' "$TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
