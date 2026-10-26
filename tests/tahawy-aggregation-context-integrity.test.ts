@@ -210,4 +210,24 @@ describe("TAHAWY aggregation source precision integrity", () => {
     ).get()).toEqual({ count: 0 });
   });
 
+
+  test("requires a compensating ledger reversal before cancelling a claimed referral entitlement", () => {
+    const sourceId = "claimed-referral-source-cancel";
+    insertClaim("claimed-referral-source-cancel-claim", {
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:claimed-referral-source-cancel",
+    });
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status = 'cancelled' WHERE id = ?",
+    ).run(sourceId)).toThrow(/requires a compensating reversal before source cancellation or reversal/);
+
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'claim'",
+    ).get()).toEqual({ count: 1 });
+  });
+
 });
