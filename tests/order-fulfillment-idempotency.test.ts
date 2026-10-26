@@ -232,12 +232,30 @@ test("accepted order commercial snapshot cannot be rewritten before commission a
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
     ).run()).toThrow(/order commercial snapshot is immutable/);
 
+    // Every field that determines the sale or its attribution is immutable,
+    // not only the displayed price. Each attempted rewrite must fail atomically.
+    const forbiddenSnapshotUpdates = [
+      "UPDATE orders SET product_id='rewritten-product' WHERE id='order-1'",
+      "UPDATE orders SET merchant_id='rewritten-merchant' WHERE id='order-1'",
+      "UPDATE orders SET quantity=2 WHERE id='order-1'",
+      "UPDATE orders SET currency='USD' WHERE id='order-1'",
+      "UPDATE orders SET canonical_product_id='rewritten-canonical-product' WHERE id='order-1'",
+    ];
+    for (const sql of forbiddenSnapshotUpdates) {
+      expect(() => db.exec(sql)).toThrow(/order commercial snapshot is immutable/);
+    }
+
     expect(db.query(
-      "SELECT unit_price_minor,total_minor,commission_basis_minor,referral_code,status FROM orders WHERE id='order-1'",
+      "SELECT product_id,merchant_id,quantity,unit_price_minor,total_minor,currency,commission_basis_minor,canonical_product_id,referral_code,status FROM orders WHERE id='order-1'",
     ).get()).toEqual({
+      product_id: "product-1",
+      merchant_id: "merchant-1",
+      quantity: 1,
       unit_price_minor: 1000,
       total_minor: 1000,
+      currency: "EGP",
       commission_basis_minor: 1000,
+      canonical_product_id: null,
       referral_code: null,
       status: "accepted",
     });
