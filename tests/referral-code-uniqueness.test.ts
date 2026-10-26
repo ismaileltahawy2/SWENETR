@@ -113,3 +113,39 @@ test("migration repairs legacy users skipped by prefix-colliding referral codes"
     db.close();
   }
 });
+
+test("migration preserves existing referral codes while backfilling only missing users", () => {
+  const db = createMigratedDatabase(0, 104);
+  try {
+    const insertUser = db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    );
+    insertUser.run("legacy-referral-existing", "Existing Legacy", "existing-legacy@example.invalid", "hash", "salt", "merchant");
+    insertUser.run("legacy-referral-missing", "Missing Legacy", "missing-legacy@example.invalid", "hash", "salt", "merchant");
+
+    db.query(
+      "INSERT INTO user_referral_codes (user_id,referral_code) VALUES (?,?)",
+    ).run("legacy-referral-existing", "SWLEGACYCODE0001");
+
+    db.exec(readFileSync(
+      join(import.meta.dir, "../migrations/0105_referral_code_collision_resistance.sql"),
+      "utf8",
+    ));
+
+    const codes = db.query(
+      "SELECT user_id,referral_code FROM user_referral_codes WHERE user_id IN (?,?) ORDER BY user_id",
+    ).all("legacy-referral-existing", "legacy-referral-missing") as Array<{
+      user_id: string;
+      referral_code: string;
+    }>;
+
+    expect(codes).toHaveLength(2);
+    expect(codes.find((entry) => entry.user_id === "legacy-referral-existing")?.referral_code)
+      .toBe("SWLEGACYCODE0001");
+    expect(codes.find((entry) => entry.user_id === "legacy-referral-missing")?.referral_code)
+      .toMatch(/^SW[0-9A-F]{32}$/);
+  } finally {
+    db.close();
+  }
+});
+
