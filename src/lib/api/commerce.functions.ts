@@ -619,3 +619,111 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     marketTradingEnabled: false as const,
   };
 });
+
+
+/**
+ * Record an account holder's explicit TAHAWY aggregation route choice.
+ * This is a ledger-choice record only: it never settles cash or issues SWENETR.
+ * Source amount/currency and beneficiary are derived server-side, never trusted
+ * from client-supplied financial fields.
+ */
+export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" })
+  .validator(z.object({
+    sourceEntitlementType: z.enum(["association_reward_tahawy", "referral_tree_reward"]),
+    sourceEntitlementId: z.string().trim().min(1).max(120),
+    routeChoice: z.enum(["swenetr_threshold", "direct_live_currency"]),
+    idempotencyKey: z.string().trim().min(8).max(180).regex(/^[A-Za-z0-9:_-]+$/),
+  }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor) {
+      return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
+    }
+
+    const db = requireDb();
+    const existing = await db.prepare(
+      "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
+    ).bind(data.idempotencyKey).first<{
+      id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
+      source_entitlement_id:string; amount_tahawy:string; source_currency:string;
+      source_minor_digits:number; idempotency_key:string;
+    }>();
+
+    if (existing) {
+      const sameRequest = existing.account_user_id === actor.id
+        && existing.route_choice === data.routeChoice
+        && existing.source_entitlement_type === data.sourceEntitlementType
+        && existing.source_entitlement_id === data.sourceEntitlementId;
+      if (!sameRequest) {
+        return { ok: false as const, message: "مفتاح التكرار مستخدم لطلب مختلف؛ تم رفض التغيير." };
+      }
+      return { ok: true as const, repeated: true as const, entryId: existing.id,
+        routeChoice: existing.route_choice, amountTahawy: existing.amount_tahawy,
+        sourceCurrency: existing.source_currency, sourceMinorDigits: existing.source_minor_digits,
+        issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
+    }
+
+    type Source = { id:string; beneficiary_user_id:string; amount_tahawy:string; currency:string; status:string; amount_minor?:string };
+    let source: Source | null = null;
+    if (data.sourceEntitlementType === "referral_tree_reward") {
+      source = await db.prepare(
+        "SELECT id,beneficiary_user_id,amount_tahawy,currency,status,CAST(amount_minor AS TEXT) AS amount_minor FROM referral_tree_rewards WHERE id=? LIMIT 1"
+      ).bind(data.sourceEntitlementId).first<Source>();
+    } else {
+      source = await db.prepare(
+        "SELECT id,merchant_id AS beneficiary_user_id,amount_tahawy,currency,status FROM association_reward_tahawy WHERE id=? LIMIT 1"
+      ).bind(data.sourceEntitlementId).first<Source>();
+    }
+
+    if (!source || source.beneficiary_user_id !== actor.id
+      || !/^[1-9][0-9]*$/.test(source.amount_tahawy)
+      || !/^[A-Z]{3}$/.test(source.currency)) {
+      return { ok: false as const, message: "الاستحقاق غير موجود أو لا يتبع حسابك أو بياناته غير صالحة." };
+    }
+    if (source.status === "cancelled" || source.status === "reversed") {
+      return { ok: false as const, message: "لا يمكن اختيار مسار لاستحقاق ملغى أو معكوس." };
+    }
+
+    let sourceMinorDigits: number;
+    try {
+      sourceMinorDigits = getCurrencyMinorDigits(source.currency);
+    } catch {
+      return { ok: false as const, message: "تعذر التحقق من دقة العملة الأصلية؛ لم يُسجل الاختيار." };
+    }
+
+    const entryId = uuid();
+    const confirmedAt = new Date().toISOString();
+    try {
+      await db.prepare(
+        "INSERT INTO tahawy_aggregation_book_entries (id,account_user_id,entry_kind,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_amount_minor,source_currency,source_minor_digits,source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context,choice_confirmed_at,choice_policy_version,idempotency_key,compensates_entry_id) VALUES (?,?,'claim',?,?,?,?,?,?,?,NULL,NULL,NULL,NULL,NULL,?,'tahawy-aggregation-choice-v1',?,NULL)"
+      ).bind(
+        entryId, actor.id, data.routeChoice, data.sourceEntitlementType, source.id,
+        source.amount_tahawy, source.amount_minor ?? null, source.currency,
+        sourceMinorDigits, confirmedAt, data.idempotencyKey,
+      ).run();
+    } catch {
+      // A concurrent request may have won either the idempotency key or source claim.
+      const retry = await db.prepare(
+        "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
+      ).bind(data.idempotencyKey).first<{
+        id:string; account_user_id:string; route_choice:string; source_entitlement_type:string;
+        source_entitlement_id:string; amount_tahawy:string; source_currency:string;
+        source_minor_digits:number; idempotency_key:string;
+      }>();
+      if (retry && retry.account_user_id === actor.id
+        && retry.route_choice === data.routeChoice
+        && retry.source_entitlement_type === data.sourceEntitlementType
+        && retry.source_entitlement_id === data.sourceEntitlementId) {
+        return { ok: true as const, repeated: true as const, entryId: retry.id,
+          routeChoice: retry.route_choice, amountTahawy: retry.amount_tahawy,
+          sourceCurrency: retry.source_currency, sourceMinorDigits: retry.source_minor_digits,
+          issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
+      }
+      return { ok: false as const, message: "تعذر تسجيل الاختيار؛ ربما استُخدم الاستحقاق بالفعل أو حدث تعارض متزامن. لم تُنفذ أي تسوية." };
+    }
+
+    return { ok: true as const, repeated: false as const, entryId,
+      routeChoice: data.routeChoice, amountTahawy: source.amount_tahawy,
+      sourceCurrency: source.currency, sourceMinorDigits,
+      issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
+  });
