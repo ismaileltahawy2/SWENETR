@@ -32,6 +32,24 @@ describe("convertTahawy", () => {
       .toBe(50_000_000n);
   });
 
+  test("conserves exact conversion numerator across whole units and fractional carry", () => {
+    const cases = [
+      { amountTahawy: 123_456_789n, sourceCurrency: "USD", targetCurrency: "JPY", rateScaled: 151_234_567n, sourceMinorDigits: 2, targetMinorDigits: 0 },
+      { amountTahawy: 987_654_321n, sourceCurrency: "JPY", targetCurrency: "KWD", rateScaled: 125_000_000n, sourceMinorDigits: 0, targetMinorDigits: 3 },
+      { amountTahawy: 1n, sourceCurrency: "EUR", targetCurrency: "USD", rateScaled: 33_333_333n, sourceMinorDigits: 3, targetMinorDigits: 2 },
+    ] as const;
+
+    for (const input of cases) {
+      const result = convertTahawyExact(input);
+      const numerator = input.amountTahawy * input.rateScaled * 10n ** BigInt(input.targetMinorDigits);
+      const denominator = FX_RATE_SCALE * 10n ** BigInt(input.sourceMinorDigits);
+      expect(result.remainderDenominator).toBe(denominator);
+      expect(result.remainderNumerator).toBeGreaterThanOrEqual(0n);
+      expect(result.remainderNumerator).toBeLessThan(denominator);
+      expect(result.amountTahawy * denominator + result.remainderNumerator).toBe(numerator);
+    }
+  });
+
   test("keeps very large internal amounts exact with BigInt", () => {
     const amount = 9_007_199_254_740_991n * 100_000_000n + 123n;
     expect(convertTahawy({
