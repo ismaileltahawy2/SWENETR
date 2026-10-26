@@ -11,8 +11,8 @@ test("public listings display the merchant's listed price without adding commiss
 });
 test("order snapshots store final price, base price, uplift amount and rate", () => {
   expect(api).toContain("product.price_minor,total,product.currency");
-  expect(api).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version");
-  expect(api).toContain("product.price_minor,0,0,pricing.commissionMinor,pricing.rateBps,0,null,null");
+  expect(api).toContain("base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version");
+  expect(api).toContain("product.price_minor,0,0,unitPricing.commissionMinor,orderPricing.commissionMinor,unitPricing.rateBps,0,null,null");
 });
 test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
   expect(api).toContain("orders.unit_price_minor * orders.quantity");
@@ -30,8 +30,8 @@ test("checkout shows merchant price and SWENETR commission separately and respec
 test("checkout recalculates subtotal, separate commission, and total when quantity changes", () => {
   expect(route).toContain("const [orderQuantity, setOrderQuantity] = useState(\"1\")");
   expect(route).toContain("selectedProduct.price_minor * parsedOrderQuantity");
-  expect(route).toContain("(selectedProduct.swenetr_commission_unit_minor ?? 0) * parsedOrderQuantity");
-  expect(route).toContain("(selectedProduct.price_minor + (selectedProduct.swenetr_commission_unit_minor ?? 0)) * parsedOrderQuantity");
+  expect(route).toContain("calculateProjectPrice(selectedProduct.price_minor * parsedOrderQuantity).commissionMinor");
+  expect(route).toContain("calculateProjectPrice(selectedProduct.price_minor * parsedOrderQuantity).customerUnitTotalMinor");
   expect(route).toContain("orderQuantityValid");
 });
 test("merchant product form explains base price and previews the final price", () => {
@@ -46,7 +46,7 @@ test("merchant order rows show the base amount, SWENETR share and customer total
   expect(dashboard).toContain("الإجمالي المعروض للعميل");
   expect(dashboard).toContain("سعر المنتجات للكمية");
   expect(dashboard).toContain("عمولة SWENETR منفصلة");
-  expect(dashboard).toContain("(o.swenetr_commission_unit_minor ?? o.project_uplift_unit_minor ?? 0) * o.quantity");
+  expect(dashboard).toContain("(o.swenetr_commission_total_minor ?? ((o.swenetr_commission_unit_minor ?? o.project_uplift_unit_minor ?? 0) * o.quantity))");
 });
 
 test("order cancellation only restores stock after a valid pending/accepted transition", () => {
