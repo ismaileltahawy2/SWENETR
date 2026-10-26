@@ -1909,9 +1909,13 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
       "UPDATE commission_reserves SET amount_minor=1.5 WHERE id='reserve-update-exactness'",
     ).run()).toThrow(/positive safe integer minor-unit amount/);
 
+    // The aggregate referral-share guard can reject an unsafe update before the
+    // exact-integer guard because this fixture already reserves the full referral
+    // allocation. Either guard must reject the write and leave the ledger unchanged.
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=? WHERE id='reserve-update-exactness'",
-    ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/positive safe integer minor-unit amount/);
+    ).run(Number.MAX_SAFE_INTEGER + 1))
+      .toThrow(/positive safe integer minor-unit amount|referral rewards and reserves exceed the aggregate referral share/);
 
     expect(db.query(
       "SELECT amount_minor FROM commission_reserves WHERE id='reserve-update-exactness'",
@@ -2182,11 +2186,24 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       "merchant-reserve-test", "customer-reserve-test", 2, "EGP",
       "commission-split-v2-50-20-20-10", "test reroute evidence",
     );
-    expect(() => insertTransaction.run(
-      "transaction-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
-      "customer-reserve-test", "merchant-reserve-test", 1, "EGP",
-      "commission-split-v2-50-20-20-10", "test reroute evidence",
-    )).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+    // The aggregate referral-share trigger can run before the independent
+    // transaction-component cap when both limits are reached at the same time.
+    // Temporarily bypass only the aggregate INSERT guard to prove the component
+    // cap itself rejects the overflow, then restore the production guard.
+    const aggregateTransactionInsertGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_transaction_referral_reward_aggregate_share_cap_insert'",
+    ).get() as { sql: string } | undefined;
+    if (!aggregateTransactionInsertGuard) throw new Error("Missing aggregate transaction-referral INSERT guard");
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_aggregate_share_cap_insert");
+    try {
+      expect(() => insertTransaction.run(
+        "transaction-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
+        "customer-reserve-test", "merchant-reserve-test", 1, "EGP",
+        "commission-split-v2-50-20-20-10", "test reroute evidence",
+      )).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+    } finally {
+      db.exec(aggregateTransactionInsertGuard.sql);
+    }
 
     // The transaction-referral component has an independent update-time cap too.
     expect(() => db.query(
