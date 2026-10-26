@@ -1462,7 +1462,7 @@ test("commission reserves and ledger payout states remain blocked without review
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
       .run("product-release-gate", "merchant-release-gate", "Release Gate Product", 1000, 1, "canonical-release-gate");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("allocation-release-gate", "order-1", "commission:release-gate", "EGP", 1000, 10, 4, 4, 2);
+      .run("allocation-release-gate", "order-1", "commission:release-gate", "EGP", 1000, 10, 5, 4, 1);
 
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-release-gate", "allocation-release-gate", "referral", 4, "no_verified_referral");
@@ -1527,7 +1527,7 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
       .toThrow(/order money fields must be exact safe integers in minor units/);
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-unsafe-minor", "order-1", "commission:unsafe-minor", "EGP", unsafeMinor, 0, 0, 0, 0))
-      .toThrow(/commission allocation amounts must be exact safe integers in minor units/);
+      .toThrow(/commission allocation amounts must be exact safe integer minor-unit amounts/);
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-unsafe-minor", "missing-allocation", "referral", unsafeMinor, "no_verified_referral"))
       .toThrow();
