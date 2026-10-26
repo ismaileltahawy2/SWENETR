@@ -124,7 +124,7 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       id, allocation_id, order_id, merchant_id, matched_product_id,
       amount_tahawy, currency, rule_version, eligibility_snapshot, status
     ) VALUES (?, 'association-source-allocation', 'association-source-order',
-      ?, 'association-match-product', '200000', 'EGP',
+      ?, 'association-match-product', '1000', 'EGP',
       'commission-split-v2-50-20-20-10', 'verified-product-and-membership', 'held')
   `).run(sourceId, beneficiaryUserId);
 }
@@ -230,7 +230,7 @@ describe("isolated TAHAWY aggregation book", () => {
       account_user_id: "association-beneficiary",
       source_entitlement_type: "association_reward_tahawy",
       source_entitlement_id: "association-source-reward",
-      amount_tahawy: "200000",
+      amount_tahawy: "1000",
       idempotency_key: "aggregate:association-reversed",
     }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
