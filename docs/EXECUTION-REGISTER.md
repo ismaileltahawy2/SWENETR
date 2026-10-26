@@ -744,7 +744,7 @@ This section is the active dependency order. Older checklists remain historical 
 
 - The project-share exception section now renders only after the existing server-authorized owner ledger response returns `ok: true`; it remains disabled even for the owner until the separate persisted setting and audit-backed mutation contract exists.
 - Extended the UI contract check to require this server-response gate as well as the disabled checkbox, explicit 50% project-share scope, and clear unavailable-state disclosure.
-- Latest CI status for commit ffab2b46a3df71fb61b9c29dbf1575fc6a3f2405: **pending**. No claim of passing verification until CircleCI completes.
+- CI follow-up: commit `ffab2b46a3df71fb61b9c29dbf1575fc6a3f2405` later reported failure; the unauthenticated CircleCI page did not expose the failed step, so the cause remains unverified. The corrected render gate and contract check subsequently passed on `f85b546cf307bf6d11729218f504f8f6b1703b46` and `3e33cfbd479d0cefa019316f08eebbba4e345bf7`. Do not infer that a later docs-only commit's status is green from those earlier successes.
 
 
 ## Completed owner-control render gate — 2026-10-26
