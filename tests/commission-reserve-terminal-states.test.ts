@@ -533,6 +533,13 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
     )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
 
+    db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "tree-referral-shared-pool-valid", "allocation-referral-shared-pool", "order-referral-shared-pool",
+      "merchant-reserve-test", "customer-reserve-test", 1, 1, "EGP",
+      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+    );
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=4 WHERE id='reserve-referral-shared-pool'",
     ).run()).toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
@@ -542,6 +549,9 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
     expect(db.query(
       "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-referral-shared-pool'",
     ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-referral-shared-pool-valid'",
+    ).get()).toEqual({ amount_minor: 1 });
   } finally {
     db.close();
   }
