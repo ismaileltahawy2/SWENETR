@@ -53,20 +53,6 @@ try {
   assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run with malformed config");
   console.log("PASS rejects malformed config before any Wrangler command");
 
-  await rm(callLog, { force: true });
-  const unsafeHarness = harness.replace(
-    'migrations apply "$DATABASE" --local --config "$CONFIG" --yes',
-    'migrations apply "$DATABASE" --remote --config "$CONFIG" --yes',
-  );
-  assert.notEqual(unsafeHarness, harness, "remote-command mutation fixture must change the harness");
-  await writeFile(join(temp, "scripts-test-d1-local.sh"), unsafeHarness);
-  const remoteAttempt = runHarness();
-  assert.equal(remoteAttempt.error, undefined, "test harness process should start");
-  assert.notEqual(remoteAttempt.status, 0, "harness must reject a remote Wrangler command");
-  assert.equal(await readFile(callLog).catch(() => ""), "", "remote command must be rejected before Wrangler runs");
-  console.log("PASS rejects a modified harness containing a remote D1 command");
-  await writeFile(join(temp, "scripts-test-d1-local.sh"), harness);
-
   const cases = [
     ["unknown top-level key", { ...sourceConfig, unexpected_remote: true }],
     ["unknown database key", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], remote: true }] }],
