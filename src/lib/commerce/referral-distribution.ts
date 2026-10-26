@@ -40,7 +40,6 @@ export function distributeReferralTreePool(
     return { shares: [], undistributedMinor: poolMinor };
   }
 
-  const count = verifiedRootToLeafUserIds.length;
   const weights = verifiedRootToLeafUserIds.map((userId, index) => ({
     userId,
     depthFromRoot: index,
@@ -61,8 +60,6 @@ export function distributeReferralTreePool(
   );
   for (let i = 0; left > 0; i += 1, left -= 1) priority[i].amountMinor += 1;
 
-  // Exact geometric relation is preserved in weights; minor-unit payouts can
-  // differ by one unit only where indivisible currency precision requires it.
   const shares = parts.map(({ userId, depthFromRoot, weight, amountMinor }) => ({
     userId, depthFromRoot, weight, amountMinor,
   }));
