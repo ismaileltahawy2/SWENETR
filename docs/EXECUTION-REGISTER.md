@@ -25,6 +25,10 @@
 - [x] Align storefront, merchant dashboard, order placement, commission-basis snapshots, and pricing regression tests with the current merchant-listed-price rule; preserve historical order behavior in migration tests. The stale handler assertion and worker-contract SQL test were updated to the current merchant-listed helper; CircleCI passed on `0c690e799ca5794e185e0f769bbbc04d074a6192` (run [#969](https://circleci.com/gh/ismaileltahawy2/SWENETR/969)). Follow-up hardening of cancellation and order-creation atomicity also passed CircleCI on `3f0682a8c3551cf751e74e18a8481e4c659bae0e` (run [#973](https://circleci.com/gh/ismaileltahawy2/SWENETR/973)).
 - [ ] Complete authenticated Worker/D1 end-to-end acceptance and verify migration against a real populated pre-migration D1 database before closing the pricing item.
 
+## Cross-branch policy conflict found — 2026-10-27
+
+- [ ] **P0 / do not merge PR #35 yet:** its draft description still referenced the historical 50/40/10 commission split. The PR description has now been corrected to explicitly require the current owner-approved 50/20/20/10 split, and to block integration while any 50/40/10 code/schema/test behavior remains. This metadata correction is not a code fix: inspect PR #35's 59-file diff and reconcile its implementation, migrations, and tests against `docs/COMMISSION-ENTITLEMENT-CORE.md` before any integration. Keep the PR draft and settlement disabled. [PR #35](https://github.com/ismaileltahawy2/SWENETR/pull/35)
+
 ## Current error triage
 
 Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup index. Keep this register cumulative; do not create duplicate per-error trackers or mark work complete without evidence.
