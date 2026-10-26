@@ -606,3 +606,17 @@ This section is the current dependency order for execution. It **reorders implem
 
 ### Daily progress percentage — mandatory reporting rule
 Every daily progress report must include (a) a single overall completion percentage, (b) percentages by phase/workstream, (c) what changed that day with commit/test evidence, (d) current blockers, and (e) the next dependency-ready tasks. Compute the overall percentage from a maintained list of concrete deliverables with explicit weights summing to 100; calculate each deliverable's credit from evidence-backed status only (NOT STARTED 0%, IN PROGRESS 25%, CODED 50%, TESTED 75%, PRODUCTION VERIFIED 100%). A blocked item receives credit only for independently verified stages already completed; never count an unverified claim. Publish the denominator/weights and date of calculation so the percentage is reproducible. A green CI run alone cannot make a feature production-verified. Until the weighted inventory is reconciled against the current branch, report the percentage as **baseline pending audit**, not a guessed number. Use `docs/DAILY-PROGRESS-REPORT.md` as the required daily format.
+
+
+## Owner-approved TAHAWY / SWENETR independent wallet model — 2026-10-26
+
+This addition is part of the core architecture and is not an optional future idea:
+
+- Each registered account has an independent, server-authorized wallet and auditable ledger; no cross-account balance access or implicit pooling.
+- TAHAWY (طحاوي) is an internal integer precision unit. Every complete 100,000,000 TAHAWY units converts to one **SWENETR (سوينتر)** internal subcurrency unit. Preserve any remainder exactly; never round up, discard remainder, or duplicate conversion on retry.
+- Do not auto-convert TAHAWY or SWENETR into a national currency's smallest unit. This supersedes the earlier TAHAWY-to-minor-unit interpretation.
+- The account holder chooses per SWENETR balance whether to retain it in the wallet, request conversion to their local currency, or request conversion to a qualifying transaction's currency. The default is to retain it; no automatic conversion.
+- Currency conversion requires an explicit quote and confirmation, a documented rate source/version/time, immutable consent/quote snapshot, idempotency, atomic ledger entries, reconciliation and fail-closed behavior. Never invent an FX rate or assume SWENETR is 1:1 with any fiat currency.
+- TAHAWY/SWENETR balances, denomination context, source transaction and conversion records must remain traceable and account-isolated. Budget Surplus remains separate and owner-only.
+- P1 dependency order: audit current TAHAWY implementation and schema; define denomination/currency metadata; design additive per-account wallet/ledger migrations; implement atomic 100,000,000-unit conversion and remainder preservation; build the three-choice wallet flow; then add concurrency, idempotency, authorization, currency/rate, failure/reversal and reconciliation tests.
+- Wallet implementation and real-money conversion are **not claimed complete**. Any legal/regulatory classification, redemption backing, payout, or payment-provider activation remains blocked pending legal/accounting/security review and explicit release gates.
