@@ -773,7 +773,8 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
     const updateGuard = db.query(
       "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reserve_pool_cap_update'",
     ).get() as { sql: string } | null;
-    expect(updateGuard?.sql).toContain("BEFORE UPDATE OF allocation_id, bucket_key, amount_minor");
+    const normalizedUpdateGuard = updateGuard?.sql.replace(/\s+/g, " ") ?? "";
+    expect(normalizedUpdateGuard).toContain("BEFORE UPDATE OF allocation_id, bucket_key, amount_minor");
 
     // The pool is 2: one unit is rewarded and one is reserved. Raising the
     // reserve to 2 must fail even though the bucket-only cap would allow it.
