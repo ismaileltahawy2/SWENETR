@@ -185,3 +185,10 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - `tests/schema.test.ts` now checks insert-time role/distinct-account enforcement and post-insert identity immutability for `orders.customer_user_id`.
 - Presence-only D1 smoke assertions for the two trigger names caused CI failure on the commits that introduced them; after removing those assertions while retaining the column smoke check and behavioral test, commit `339822cfdbb70d4888c91d8c91c4e8d7654307cc` passed CI. CircleCI logs were login-gated, so do not claim a specific failing command beyond this controlled comparison.
 - The `0054` numbering gap is not a violation of current `tests/schema.test.ts`, which requires unique numeric prefixes but not contiguous numbering. No migration placeholder/renumbering is warranted absent evidence of a ledger incompatibility.
+
+
+## P0 — Concurrent order idempotency must bind to customer identity (fixed, CI green)
+
+- Review of `placeOrder` found that the initial idempotency replay path compared `orders.customer_user_id` with the authenticated customer, but the concurrent-retry reconciliation path did not select or compare that field.
+- Fix: concurrent reconciliation now reads `o.customer_user_id` and requires it to equal the current authenticated customer identity before treating the prior order as the same request. Added a regression assertion in `tests/commerce-security.test.ts`.
+- Verification: implementation commit `2894541c768f0fb8f8c16092b3cc2e4e9c896b55` passed CircleCI; regression-test commit `891679319455dac669b86d42ba28fe1e4b102b30` also passed CircleCI. This closes this specific retry identity mismatch; it does not close the broader P0 transaction/security audit.
