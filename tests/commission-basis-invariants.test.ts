@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
+import { calculateCommissionAllocation, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 function createDatabaseWithAcceptedOrder() {
   const db = new Database(":memory:");
@@ -482,5 +482,44 @@ test("commercial order snapshot cannot be rewritten before commission allocation
     } finally {
       db.close();
     }
+  }
+});
+
+
+test("fixed 50/20/20/10 commission components conserve every minor unit", () => {
+  for (let commissionMinor = 0; commissionMinor <= 10_000; commissionMinor += 1) {
+    const components = calculateFixedCommissionComponents(commissionMinor);
+
+    expect(
+      components.projectShareMinor +
+        components.referralTreeShareMinor +
+        components.transactionReferralShareMinor +
+        components.associationPoolMinor,
+    ).toBe(commissionMinor);
+    expect(components.ruleVersion).toBe("commission-split-v2-50-20-20-10");
+  }
+});
+
+test("fixed 50/20/20/10 commission components stay exact at the largest safe integer", () => {
+  const commissionMinor = Number.MAX_SAFE_INTEGER;
+  const components = calculateFixedCommissionComponents(commissionMinor);
+
+  expect(
+    components.projectShareMinor +
+      components.referralTreeShareMinor +
+      components.transactionReferralShareMinor +
+      components.associationPoolMinor,
+  ).toBe(commissionMinor);
+  expect(components.projectShareMinor).toBeGreaterThanOrEqual(
+    Math.floor((commissionMinor * 50) / 100) - 1,
+  );
+  expect(components.ruleVersion).toBe("commission-split-v2-50-20-20-10");
+});
+
+test("fixed commission component calculation rejects invalid minor-unit amounts", () => {
+  for (const invalidAmount of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
+    expect(() => calculateFixedCommissionComponents(invalidAmount)).toThrow(
+      /commissionMinor must be a non-negative safe integer in minor units/,
+    );
   }
 });
