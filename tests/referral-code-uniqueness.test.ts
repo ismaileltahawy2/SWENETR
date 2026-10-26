@@ -3,11 +3,15 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-function createMigratedDatabase() {
+function createMigratedDatabase(minPrefix = 0, maxPrefix = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
   const migrationDir = join(import.meta.dir, "../migrations");
   const files = readdirSync(migrationDir)
     .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .filter((name) => {
+      const prefix = Number(name.match(/^(\d+)_/)?.[1] ?? 0);
+      return prefix >= minPrefix && prefix <= maxPrefix;
+    })
     .sort();
 
   for (const file of files) {
@@ -59,6 +63,52 @@ test("new referral codes do not collide when user IDs share the same prefix", ()
       "merchant-referral-fixture-alpha",
       "merchant-referral-fixture-beta",
     )).toEqual({ count: 2 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("migration repairs legacy users skipped by prefix-colliding referral codes", () => {
+  const db = new Database(":memory:");
+  try {
+    const migrationDir = join(import.meta.dir, "../migrations");
+    const files = readdirSync(migrationDir)
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
+      .sort();
+
+    for (const file of files.filter((name) => Number(name.slice(0, 4)) < 66)) {
+      const sql = readFileSync(join(migrationDir, file), "utf8");
+      if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+    }
+
+    const insertUser = db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    );
+    insertUser.run("merchant-referral-fixture-alpha", "Legacy Alpha", "legacy-alpha@example.invalid", "hash", "salt", "merchant");
+    insertUser.run("merchant-referral-fixture-beta", "Legacy Beta", "legacy-beta@example.invalid", "hash", "salt", "merchant");
+
+    for (const file of files.filter((name) => {
+      const prefix = Number(name.match(/^(\d+)_/)?.[1] ?? 0);
+      return prefix >= 66 && prefix < 105;
+    })) {
+      const sql = readFileSync(join(migrationDir, file), "utf8");
+      if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM user_referral_codes WHERE user_id IN (?, ?)",
+    ).get("merchant-referral-fixture-alpha", "merchant-referral-fixture-beta")).toEqual({ count: 1 });
+
+    db.exec(readFileSync(join(migrationDir, "0105_referral_code_collision_resistance.sql"), "utf8"));
+
+    const codes = db.query(
+      "SELECT user_id,referral_code FROM user_referral_codes WHERE user_id IN (?, ?) ORDER BY user_id",
+    ).all("merchant-referral-fixture-alpha", "merchant-referral-fixture-beta") as Array<{user_id:string;referral_code:string}>;
+
+    expect(codes).toHaveLength(2);
+    expect(new Set(codes.map((entry) => entry.referral_code)).size).toBe(2);
+    expect(codes.every((entry) => /^SW[0-9A-F]{32}$/.test(entry.referral_code))).toBe(true);
   } finally {
     db.close();
   }
