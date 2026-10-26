@@ -164,6 +164,14 @@ describe("TAHAWY Association pool context guard", () => {
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 2 });
+
+    // The aggregate cap must not be bypassable by increasing a reward after insertion.
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET amount_tahawy = '601' WHERE id = 'association-reward-first'",
+    ).run()).toThrow(/facts are immutable/);
+    expect(db.query(
+      "SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward-first'",
+    ).get()).toEqual({ amount_tahawy: "600" });
   });
 
   test("uses exact decimal arithmetic for pool totals beyond JavaScript safe integers", () => {
