@@ -1,0 +1,151 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDirectory = join(import.meta.dir, "../migrations");
+const migrationNames = readdirSync(migrationDirectory)
+  .filter((name) => /^\d+_.*\.sql$/.test(name))
+  .sort();
+let db: Database;
+
+function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "customer") {
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run(id, id, `${id}@example.test`, "hash", "salt", role);
+}
+
+function claim(overrides: Record<string, string | null> = {}) {
+  return {
+    id: "aggregation-claim-1",
+    account_user_id: "aggregation-user",
+    entry_kind: "claim",
+    route_choice: "swenetr_threshold",
+    source_entitlement_type: "commission_component_accrual",
+    source_entitlement_id: "source-entitlement-1",
+    amount_tahawy: "200000",
+    source_amount_minor: "35",
+    source_currency: "EGP",
+    source_minor_digits: "2",
+    source_fx_snapshot_id: null,
+    source_fx_rule_version: null,
+    source_fx_rate_source: null,
+    source_fx_effective_at: null,
+    source_fx_context: null,
+    choice_confirmed_at: "2026-10-26T05:00:00Z",
+    choice_policy_version: "tahawy-aggregation-choice-v1",
+    idempotency_key: "aggregate:source-entitlement-1",
+    compensates_entry_id: null,
+    ...overrides,
+  };
+}
+
+function insertEntry(row: ReturnType<typeof claim>) {
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+      source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+      source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+      source_fx_rate_source, source_fx_effective_at, source_fx_context,
+      choice_confirmed_at, choice_policy_version, idempotency_key, compensates_entry_id
+    ) VALUES (
+      $id, $account_user_id, $entry_kind, $route_choice, $source_entitlement_type,
+      $source_entitlement_id, $amount_tahawy, $source_amount_minor, $source_currency,
+      $source_minor_digits, $source_fx_snapshot_id, $source_fx_rule_version,
+      $source_fx_rate_source, $source_fx_effective_at, $source_fx_context,
+      $choice_confirmed_at, $choice_policy_version, $idempotency_key, $compensates_entry_id
+    )
+  `).run(row);
+}
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const name of migrationNames) {
+    const sql = readFileSync(join(migrationDirectory, name), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+  insertUser("aggregation-user");
+  insertUser("other-user");
+});
+
+afterEach(() => db.close());
+
+describe("isolated TAHAWY aggregation book", () => {
+  test("stores a confirmed route choice without minting or moving live currency", () => {
+    insertEntry(claim());
+    expect(db.query("SELECT account_user_id, route_choice, amount_tahawy, source_currency FROM tahawy_aggregation_book_entries WHERE id = ?")
+      .get("aggregation-claim-1")).toEqual({
+        account_user_id: "aggregation-user",
+        route_choice: "swenetr_threshold",
+        amount_tahawy: "200000",
+        source_currency: "EGP",
+      });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
+  });
+
+  test("prevents the same source entitlement from being claimed through both routes", () => {
+    insertEntry(claim());
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-2",
+      route_choice: "direct_live_currency",
+      idempotency_key: "aggregate:source-entitlement-1:live",
+    }))).toThrow();
+  });
+
+  test("requires reversals to exactly match the original claim and account", () => {
+    insertEntry(claim());
+    expect(() => insertEntry(claim({
+      id: "aggregation-reversal-invalid",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:wrong-amount",
+      amount_tahawy: "199999",
+    }))).toThrow();
+    expect(() => insertEntry(claim({
+      id: "aggregation-reversal-wrong-owner",
+      entry_kind: "reversal",
+      account_user_id: "other-user",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:wrong-owner",
+    }))).toThrow();
+    insertEntry(claim({
+      id: "aggregation-reversal-valid",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:exact-claim",
+    }));
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get()).toEqual({ count: 2 });
+  });
+
+  test("keeps original currency metadata and exact TAHAWY values immutable", () => {
+    insertEntry(claim());
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET amount_tahawy = '300000' WHERE id = 'aggregation-claim-1'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "DELETE FROM tahawy_aggregation_book_entries WHERE id = 'aggregation-claim-1'",
+    ).run()).toThrow();
+  });
+
+  test("rejects malformed amount, currency, and incomplete FX evidence", () => {
+    expect(() => insertEntry(claim({ id: "bad-amount", amount_tahawy: "2.5", source_entitlement_id: "source-2", idempotency_key: "aggregate:source-2" }))).toThrow();
+    expect(() => insertEntry(claim({ id: "bad-currency", source_currency: "egp", source_entitlement_id: "source-3", idempotency_key: "aggregate:source-3" }))).toThrow();
+    expect(() => insertEntry(claim({
+      id: "bad-fx-evidence",
+      source_entitlement_id: "source-4",
+      idempotency_key: "aggregate:source-4",
+      source_fx_rule_version: "fx-v1",
+    }))).toThrow();
+  });
+
+  test("enforces unique idempotency keys", () => {
+    insertEntry(claim());
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-duplicate-key",
+      source_entitlement_id: "source-entitlement-2",
+      idempotency_key: "aggregate:source-entitlement-1",
+    }))).toThrow();
+  });
+});
