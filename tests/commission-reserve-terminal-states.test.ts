@@ -282,6 +282,17 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-rounding-unallocated", "allocation-reserve-test", "rounding", 1, "fractional_minor_unit_remainder")).toThrow();
 
+    // Updating an existing reserve must not bypass the same bucket cap enforced on insert.
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=4 WHERE id='reserve-referral-valid'",
+    ).run()).toThrow(/commission reserves exceed the allocation bucket share/);
+    expect(db.query(
+      "SELECT id,amount_minor FROM commission_reserves WHERE id IN ('reserve-referral-valid','reserve-referral-valid-2') ORDER BY id",
+    ).all()).toEqual([
+      { id: "reserve-referral-valid", amount_minor: 3 },
+      { id: "reserve-referral-valid-2", amount_minor: 1 },
+    ]);
+
     expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='referral'").get())
       .toEqual({ amount: 4 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-referral-overflow','reserve-association-overflow','reserve-rounding-unallocated')").get())
