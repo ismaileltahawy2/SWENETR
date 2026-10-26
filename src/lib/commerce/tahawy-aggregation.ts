@@ -63,6 +63,12 @@ export function summarizeTahawyAggregationLedger(
   let thresholdPathTahawy = 0n;
   let liveCurrencyChoiceTahawy = 0n;
   for (const entry of entries) {
+    if (entry.entry_kind !== "claim" && entry.entry_kind !== "reversal") {
+      throw new TypeError("TAHAWY ledger entry kind is invalid");
+    }
+    if (entry.route_choice !== "swenetr_threshold" && entry.route_choice !== "direct_live_currency") {
+      throw new TypeError("TAHAWY ledger route choice is invalid");
+    }
     const amount = parseExactTahawy(entry.amount_tahawy);
     if (amount === 0n) throw new RangeError("TAHAWY ledger entry must be positive");
     const signedAmount = entry.entry_kind === "claim" ? amount : -amount;
