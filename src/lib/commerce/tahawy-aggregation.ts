@@ -26,9 +26,9 @@ function parseExactTahawy(value: bigint | string): bigint {
 }
 
 /**
- * Call only with eligible TAHAWY already explicitly selected for the SWENETR path.
- * The caller remains responsible for account isolation, source eligibility,
- * route-choice authorization, currency-context grouping, and ledger persistence.
+ * Pure arithmetic only; the caller must provide an already validated net balance.
+ * This helper never authorizes a route, validates a source, persists a claim, or
+ * groups/settles currency contexts. Those remain server and ledger responsibilities.
  */
 export function calculateTahawyAggregationPlan(
   eligibleTahawy: bigint | string,
