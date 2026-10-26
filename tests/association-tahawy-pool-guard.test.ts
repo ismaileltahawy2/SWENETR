@@ -65,17 +65,23 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true) {
   if (fulfillOrder) db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
 }
 
-function insertAssociationReward(amountTahawy: string, id = "association-reward", status = "held") {
+function insertAssociationReward(
+  amountTahawy: string,
+  id = "association-reward",
+  status = "held",
+  merchantId = "association-merchant",
+  productId = "association-product",
+) {
   db.query(`
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
       amount_tahawy, currency, rule_version, eligibility_snapshot, status
     ) VALUES (
-      ?, 'association-allocation', 'association-order', 'association-merchant',
-      'association-product', ?, 'EGP', 'commission-split-v2-50-20-20-10',
+      ?, 'association-allocation', 'association-order', ?, ?,
+      ?, 'EGP', 'commission-split-v2-50-20-20-10',
       'verified-product-and-membership', ?
     )
-  `).run(id, amountTahawy, status);
+  `).run(id, merchantId, productId, amountTahawy, status);
 }
 
 beforeEach(() => {
@@ -104,6 +110,48 @@ describe("TAHAWY Association pool context guard", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
       .toEqual({ count: 0 });
   });
+
+  test("rejects aggregate rewards that exceed the pool using exact decimal arithmetic", () => {
+    insertAssociationReward("600", "association-reward-first");
+    insertUser("association-merchant-2", "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-product-2', 'association-merchant-2', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
+
+    expect(() => insertAssociationReward(
+      "401",
+      "association-reward-second",
+      "held",
+      "association-merchant-2",
+      "association-product-2",
+    )).toThrow(/must fit the fulfilled order allocation pool/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy").get())
+      .toEqual({ amount_tahawy: "600" });
+  });
+
+  test("accepts aggregate rewards exactly equal to the pool", () => {
+    insertAssociationReward("600", "association-reward-first");
+    insertUser("association-merchant-2", "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-product-2', 'association-merchant-2', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
+
+    insertAssociationReward(
+      "400",
+      "association-reward-second",
+      "held",
+      "association-merchant-2",
+      "association-product-2",
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 2 });
+  });
+
+
 
   test("rejects zero-value Association rewards", () => {
     expect(() => insertAssociationReward("0")).toThrow(
