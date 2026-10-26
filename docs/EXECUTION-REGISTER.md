@@ -624,3 +624,18 @@ This is the active dependency order and supersedes the order of older unchecked 
 - [ ] Keep this surplus line separate from customer wallets and all ordinary operating/scheme ledgers; do not call it SWENETR backing or customer reserves without a separate approved legal/accounting design.
 - [ ] Implement only after the valuation formula, source evidence, currency metadata, audit controls and legal/accounting treatment are approved.
 - [ ] Keep mining/issuance and real-money movement disabled until legal/regulatory, accounting/tax, security, reconciliation and explicit owner approval gates pass.
+
+
+## Owner decision: independent TAHAWY aggregation financial book — 2026-10-26
+
+This corrects and supersedes the earlier checklist item that placed aggregation valuation in Budget Surplus.
+
+- [x] Decide that TAHAWY units selected for the future SWENETR path require a dedicated financial book, fully separate from Budget Surplus.
+- [x] Require each record to retain exact TAHAWY units and the original source amount plus original currency code.
+- [ ] Audit current schema and migrations for an existing aggregation book before changing database structure.
+- [ ] Define a typed, immutable event contract with source entitlement/transaction IDs, account scope, timestamps, idempotency, eligibility status, and reversal linkage.
+- [ ] Preserve actual source FX quote/rate metadata and currency minor-unit metadata when relevant; never invent a historical conversion value.
+- [ ] Keep planned SWENETR denomination/units separate from TAHAWY amount and original-currency amount; do not activate issuance before legal and owner approval gates.
+- [ ] Add server-side authorization, duplicate/concurrency protection, reversal handling, reconciliation, and tests proving aggregation entries never mutate Budget Surplus.
+- [ ] Audit docs and code for older language that conflates the aggregation book with Budget Surplus or describes SWENETR as convertible to/from live currency.
+- [ ] Do not mark implementation complete until schema, code, and test evidence are verified.
