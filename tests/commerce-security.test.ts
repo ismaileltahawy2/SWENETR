@@ -367,6 +367,7 @@ test("order placement binds retries to a unique key and verifies the original pa
   expect(handler).toContain("concurrent.delivery_address === data.address");
   expect(handler).toContain("concurrent.quantity === data.quantity");
   expect(handler).toContain("concurrent.referral_code === (data.referralCode || null)");
+  expect(handler).toContain("concurrent.customer_user_id === customerUserId");
   expect(handler).toContain("مفتاح الطلب مستخدم لبيانات مختلفة");
   expect(handler).toContain("concurrent.has_created_event === 1");
   expect(handler).toContain("لم يُخصم المخزون مرة أخرى");
