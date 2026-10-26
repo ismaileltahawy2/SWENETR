@@ -71,6 +71,15 @@ describe("non-issuing TAHAWY aggregation planning", () => {
     ] as const)).toThrow(RangeError);
   });
 
+  test("fails closed on invalid persisted ledger enum values", () => {
+    expect(() => summarizeTahawyAggregationLedger([
+      { entry_kind: "unexpected", route_choice: "swenetr_threshold", amount_tahawy: "1" },
+    ] as never)).toThrow(TypeError);
+    expect(() => summarizeTahawyAggregationLedger([
+      { entry_kind: "claim", route_choice: "unknown_route", amount_tahawy: "1" },
+    ] as never)).toThrow(TypeError);
+  });
+
   test("rejects malformed or negative amounts", () => {
     for (const value of ["", "-1", "+1", "01", "1.0", "1e6", " 100 "]) {
       expect(() => calculateTahawyAggregationPlan(value)).toThrow(TypeError);
