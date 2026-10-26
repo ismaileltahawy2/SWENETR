@@ -5,9 +5,9 @@ import { join, resolve } from "node:path";
 import { toJSONAsync } from "seroval";
 
 const root = process.cwd();
-const configPath = resolve(root, "wrangler.d1-test.jsonc");
-const expectedConfigName = "swenetr-d1-test-only";
-const expectedDatabaseId = "00000000-0000-0000-0000-000000000000";
+const configPath = resolve(root, "wrangler.http-rpc-test.jsonc");
+const expectedConfigName = "swenetr-http-rpc-test";
+const expectedDatabaseId = "00000000-0000-0000-0000-000000000001";
 const databaseName = expectedConfigName;
 const baseUrl = "http://127.0.0.1:8803";
 const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
@@ -96,7 +96,9 @@ try {
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
       !config.includes('"database_name": "' + expectedConfigName + '"') ||
       !config.includes('"database_id": "' + expectedDatabaseId + '"') ||
-      !config.includes('"binding": "DB"')) {
+      !config.includes('"main": "dist/server/index.js"') ||
+      !config.includes('"binding": "DB"') ||
+      !config.includes('"directory": "./dist/client"')) {
     throw new Error("Refusing HTTP RPC test: D1 config is not the expected local-only test configuration.");
   }
   if (!readFileSync(join(root, "dist/server/index.js"), "utf8")) {
