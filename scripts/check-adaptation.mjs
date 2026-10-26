@@ -222,7 +222,19 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
 
 const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
+const orderTotalMigration = read("migrations/0017_order_total_uses_order_commission_snapshot.sql");
+const ledgerSqliteTests = read("tests/commerce-ledger-sqlite.test.ts");
 const packageJson = JSON.parse(read("package.json"));
+if (!orderTotalMigration.includes("DROP TRIGGER IF EXISTS trg_order_total_matches_quantity_and_unit_price_on_insert") ||
+    !orderTotalMigration.includes("DROP TRIGGER IF EXISTS trg_order_total_matches_quantity_and_unit_price_on_update") ||
+    !orderTotalMigration.includes("COALESCE(NEW.swenetr_commission_rate_bps, 0) > 0") ||
+    !orderTotalMigration.includes("COALESCE(NEW.swenetr_commission_total_minor, 0)") ||
+    !orderTotalMigration.includes("COALESCE(NEW.swenetr_commission_unit_minor, 0) * NEW.quantity") ||
+    !orderTotalMigration.includes("external_platform_fee_total_minor") ||
+    !ledgerSqliteTests.includes("order-level commission rounding is accepted when it differs from per-unit rounding") ||
+    !ledgerSqliteTests.includes("order-level commission rounding can be lower than the sum of per-unit rounded fees")) {
+  failures.push("Order-total database guards must use the saved order-level commission for current orders, preserve legacy arithmetic, and test both rounding directions");
+}
 const wranglerD1Commands = localD1Harness
   .split("\n")
   .map((line) => line.trim())
