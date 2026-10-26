@@ -26,7 +26,7 @@ try {
       PATH: bin + ":" + process.env.PATH,
       D1_TEST_CALL_LOG: callLog,
     };
-    if (testMode === undefined) delete env.SWENETR_D1_TEST_MODE;
+    if (testMode === null) Reflect.deleteProperty(env, "SWENETR_D1_TEST_MODE");
     else env.SWENETR_D1_TEST_MODE = testMode;
     return spawnSync("bash", [join(temp, "scripts-test-d1-local.sh")], {
       cwd: temp,
@@ -39,7 +39,7 @@ try {
   const writeRawConfig = async (contents) => writeFile(configPath, contents);
   await rm(callLog, { force: true });
   await writeConfig(sourceConfig);
-  const missingMode = runHarness(undefined);
+  const missingMode = runHarness(null);
   assert.equal(missingMode.error, undefined, "test harness process should start");
   assert.notEqual(missingMode.status, 0, "missing explicit test mode must be rejected");
   assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run without explicit test mode");
