@@ -650,7 +650,7 @@ SWENETR is intended to become a digital currency mined/issued against eligible T
 - Keep TAHAWY units, original-currency amount, planned SWENETR units, and any actual live-currency settlement as separate typed fields/ledger events. Do not infer a SWENETR market value or fiat exchange rate from the planned 100,000,000 TAHAWY denomination rule.
 - The aggregation book is independent of Budget Surplus, all customer wallets, merchant funds, commission/referral/Association ledgers, and the ordinary project budget. Reconcile through source-event references without double-counting.
 - Budget Surplus remains an owner-only project accounting bucket for its separately governed purposes; it must not receive the aggregation book's original-currency amounts merely because they are associated with future SWENETR mining.
-- SWENETR mining/issuance remains deferred pending lawful method and structure, legal/regulatory and accounting/tax review, security, disclosures, reconciliation, and explicit owner approval. Prohibit SWENETR/live-currency conversion in either direction and prohibit SWENETR-to-TAHAWY conversion after issuance.
+- SWENETR mining/issuance remains deferred pending lawful method and structure, legal/regulatory and accounting/tax review, security, disclosures, reconciliation, and explicit owner approval. **Superseded by the later owner decision below:** buying/selling SWENETR is prohibited, while only the conditional 100-unit threshold route to a live-currency wallet may be considered after all approval gates; prohibit SWENETR-to-TAHAWY conversion after issuance.
 - Status: documentation decision; implementation is not verified until schema, server-side authorization, migrations, tests, and ledger reconciliation are inspected and pass.
 
 
