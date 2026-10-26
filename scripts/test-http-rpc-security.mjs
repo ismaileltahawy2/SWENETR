@@ -481,7 +481,7 @@ END;
   }
   console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, duplicate-listing deduplication, and exact pool conservation.");
   const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT id||'|'||amount_tahawy FROM association_reward_tahawy WHERE order_id='rpc-order-association-valid' AND merchant_id='rpc-merchant-b' LIMIT 1;"]);
-  const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\\|([1-9][0-9]*)/i);
+  const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\|([1-9][0-9]*)/i);
   if (!associationSourceMatch) throw new Error("Could not locate the generated Association TAHAWY source entitlement: " + associationSourceOutput);
   const aggregationSourceId = associationSourceMatch[1];
   const aggregationChoicePayload = {
