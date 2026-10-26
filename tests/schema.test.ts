@@ -5,9 +5,10 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 const migrationDirectory = join(import.meta.dir, "../migrations");
-const migrations = readdirSync(migrationDirectory)
+const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
-  .sort()
+  .sort();
+const migrations = migrationNames
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--[^\n]*/g, "").replace(/\/\*[\s\S]*?\*\//g, "").trim().length > 0);
 let db: Database;
@@ -22,6 +23,12 @@ afterEach(() => {
 });
 
 describe("ordered D1 commerce migrations", () => {
+  test("uses a unique numeric prefix for every migration file", () => {
+    const prefixes = migrationNames.map((name) => name.match(/^(\d+)_/)?.[1] ?? "");
+    expect(prefixes.every(Boolean)).toBe(true);
+    expect(new Set(prefixes).size).toBe(prefixes.length);
+  });
+
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
