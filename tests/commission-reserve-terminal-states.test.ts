@@ -1957,3 +1957,34 @@ test("referral reward ledgers reject direct payout-state inserts as well as tran
     db.close();
   }
 });
+
+
+test("database rejects referral ancestry cycles while preserving the first edge", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "referral-cycle-edge-forward", "merchant-reserve-test", "customer-reserve-test",
+      "SWmerchant", "held", "cycle guard integration fixture",
+    );
+
+    expect(() => db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "referral-cycle-edge-backward", "customer-reserve-test", "merchant-reserve-test",
+      "SWcustomer", "held", "must be rejected as a cycle",
+    )).toThrow(/referral ancestry cannot contain a cycle/);
+
+    expect(db.query(
+      "SELECT id,parent_user_id,child_user_id,status FROM referral_tree_edges WHERE id LIKE 'referral-cycle-edge-%' ORDER BY id",
+    ).all()).toEqual([{
+      id: "referral-cycle-edge-forward",
+      parent_user_id: "merchant-reserve-test",
+      child_user_id: "customer-reserve-test",
+      status: "held",
+    }]);
+  } finally {
+    db.close();
+  }
+});
