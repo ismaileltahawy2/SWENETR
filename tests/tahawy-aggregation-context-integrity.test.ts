@@ -83,7 +83,7 @@ describe("TAHAWY aggregation source precision integrity", () => {
     ).get()).toEqual({ count: 1 });
   });
 
-  test("rejects a reversal when FX evidence differs from its original claim", () => {
+  test("rejects a reversal whose FX evidence references a nonexistent rate snapshot", () => {
     insertClaim("fx-context-claim", {
       source_entitlement_id: "source-entitlement-fx-context",
       idempotency_key: "aggregate:fx-context-claim",
