@@ -66,6 +66,27 @@ for (const file of files) {
   }
 }
 
+const developerRoutePath = join(root, "src/routes/developer.tsx");
+if (existsSync(developerRoutePath)) {
+  const developerRoute = readFileSync(developerRoutePath, "utf8");
+  const projectShareSection = developerRoute.match(
+    /<section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">[\\s\\S]*?<\\/section>/,
+  )?.[0];
+  if (!projectShareSection) {
+    failures.push("src/routes/developer.tsx — missing owner project-share policy control");
+  } else {
+    if (!projectShareSection.includes('type="checkbox" disabled')) {
+      failures.push("src/routes/developer.tsx — project-share policy option must remain disabled until server authorization/audit exists");
+    }
+    if (!projectShareSection.includes("حصة SWENETR البالغة 50%")) {
+      failures.push("src/routes/developer.tsx — project-share exception scope must be explicit");
+    }
+    if (!projectShareSection.includes("غير قابل للتفعيل حاليًا")) {
+      failures.push("src/routes/developer.tsx — unavailable project-share control must be clearly disclosed");
+    }
+  }
+}
+
 const layoutPath = join(root, "src/layouts/custom.tsx");
 if (existsSync(layoutPath)) {
   const layout = readFileSync(layoutPath, "utf8");
