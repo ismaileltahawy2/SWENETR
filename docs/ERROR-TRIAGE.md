@@ -178,3 +178,10 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Status: **OPEN / investigate history**. This alone does not prove Wrangler will fail; do not create or renumber a migration without determining whether a migration was intentionally removed, renamed, or never committed.
 - Acceptance: inspect migration file history and the repository's Wrangler migration ledger expectations; run the existing local-only D1 harness twice from a clean test environment; confirm the second application is a no-op and the required triggers/schema exist. Do not use remote/production D1.
 - Separate observation: `0062_order_snapshot_immutable.sql` allows only the narrow pre-allocation legacy initialization from zero commission basis to order total. Review all later exceptions and dependent triggers before changing snapshot rules.
+
+
+## 2026-10-27 — Update: customer identity guards verified behaviorally
+
+- `tests/schema.test.ts` now checks insert-time role/distinct-account enforcement and post-insert identity immutability for `orders.customer_user_id`.
+- Presence-only D1 smoke assertions for the two trigger names caused CI failure on the commits that introduced them; after removing those assertions while retaining the column smoke check and behavioral test, commit `339822cfdbb70d4888c91d8c91c4e8d7654307cc` passed CI. CircleCI logs were login-gated, so do not claim a specific failing command beyond this controlled comparison.
+- The `0054` numbering gap is not a violation of current `tests/schema.test.ts`, which requires unique numeric prefixes but not contiguous numbering. No migration placeholder/renumbering is warranted absent evidence of a ledger incompatibility.
