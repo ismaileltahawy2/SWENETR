@@ -28,6 +28,7 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
+const clientIpValidator = read("src/lib/commerce/client-ip.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
 const publicMerchantEnd = commerceApi.indexOf("export const ", publicMerchantStart + 1);
@@ -153,7 +154,8 @@ if (!publicMessageHandler.includes("const ip = requestIp();") ||
     !publicMessageHandler.includes("incrementRateLimit(db, rateKey) > 5")) {
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
-if (!commerceApi.includes("function isValidClientIp(value: string): boolean") ||
+if (!clientIpValidator.includes("export function isValidClientIp(value: string): boolean") ||
+    !commerceApi.includes('import { isValidClientIp } from "../commerce/client-ip"') ||
     !commerceApi.includes('getRequestHeader("cf-connecting-ip")') ||
     !commerceApi.includes("return isValidClientIp(ip) ? ip : null") ||
     commerceApi.includes('getRequestHeader("x-forwarded-for")')) {
