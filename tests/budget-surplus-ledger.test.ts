@@ -83,3 +83,30 @@ test("Budget Surplus cannot consume amounts already reserved in referral or Asso
     db.close();
   }
 });
+
+
+test("Budget Surplus allocations block later reserves and Association rewards from reusing the same share", () => {
+  const db = migratedDatabase();
+  try {
+    const surplus = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+    surplus.run("surplus-full-referral", "surplus-allocation", "referral", 400, "EGP", "no_referral_attribution", "budget-surplus:full-referral");
+    surplus.run("surplus-full-association", "surplus-allocation", "association", 100, "EGP", "no_eligible_merchants", "budget-surplus:full-association");
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-after-surplus-referral", "surplus-allocation", "referral", 1, "no_verified_referral"))
+      .toThrow(/commission reserves exceed the allocation bucket share/);
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-after-surplus-association", "surplus-allocation", "association", 1, "no_eligible_merchants"))
+      .toThrow(/association reserve exceeds remaining association pool/);
+
+    expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)")
+      .run("association-reward-after-surplus", "surplus-allocation", "surplus-order", "surplus-merchant", "surplus-product", 1, "EGP", "test-fixture"))
+      .toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-after-surplus-referral','reserve-after-surplus-association')").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-after-surplus'").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
