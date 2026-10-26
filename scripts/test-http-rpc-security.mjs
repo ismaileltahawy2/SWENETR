@@ -259,6 +259,7 @@ END;
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
 
+  const ownerPolicyFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const ownerPolicyEnablePayload = {
     enabled: true,
     idempotencyKey: "10000000-0000-4000-8000-000000000020",
@@ -314,7 +315,13 @@ END;
   if (!disabledOwnerPolicyState.includes("0|2|2")) {
     throw new Error("Owner policy disable did not preserve sequential state/audit history: " + disabledOwnerPolicyState);
   }
-  console.log("[http-rpc-security] owner policy mutation verified configured-owner authorization, non-owner denial, audit atomicity, idempotent replay/conflict handling, and explicit disable.");
+  const ownerPolicyFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const financialStateBefore = ownerPolicyFinancialStateBefore.match(/0\\|0\\|0\\|0\\|0\\|0/);
+  const financialStateAfter = ownerPolicyFinancialStateAfter.match(/0\\|0\\|0\\|0\\|0\\|0/);
+  if (!financialStateBefore || !financialStateAfter) {
+    throw new Error("Owner policy mutation altered or unexpectedly found financial ledger rows: before=" + ownerPolicyFinancialStateBefore + " after=" + ownerPolicyFinancialStateAfter);
+  }
+  console.log("[http-rpc-security] owner policy mutation verified configured-owner authorization, non-owner denial, audit atomicity, idempotent replay/conflict handling, explicit disable, and financial-ledger isolation.");
 
   const failedRegistration = await postServerFunction(registerId, {
     fullName: "Rollback Registration",
