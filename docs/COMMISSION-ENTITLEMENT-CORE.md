@@ -1,0 +1,46 @@
+# SWENETR Commission Policy — Owner Approved
+Effective: 2026-10-26
+
+This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
+
+## Fixed split of total commission
+- 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
+- 20% referral-code registration/login tree.
+- 20% transaction referral/reroute, divided equally among verified entitled distinct merchants.
+- 10% Merchant Association, divided equally among eligible distinct merchants matching the verified product description/identity, regardless of their number.
+
+The two referral mechanisms are separate components and ledgers. They must not be combined into a discretionary 40% pool or paid twice.
+
+## Referral tree
+For each qualifying transaction, referral-code attribution must be verified. In the ancestry chain, each parent is entitled to half of the child account's referral-tree entitlement, recursively up the verified tree. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The whole tree must reconcile to the 20% tree component. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
+
+## Transaction referral
+The transaction-referral component is 20% of total commission, divided equally among verified distinct merchants entitled to the qualifying completed sale/reroute. Deduplicate merchants and exclude self-purchases, duplicate claims, cancelled/returned/reversed orders and fraud. Record indivisible remainders explicitly; never change the project's 50%.
+
+## Association
+The Association component is 10% of total commission, divided equally among distinct eligible merchants matching the verified product identity/description. Exclude the seller and duplicate listings for the same merchant. Ambiguous matches remain in review reserve. A confirmed absence of eligible merchants routes the unearned amount to Budget Surplus. Record indivisible minor-unit remainders explicitly.
+
+## TAHAWY arithmetic
+TAHAWY precision must be active in the project calculator and every sale-derived commission calculation:
+- 100,000,000 TAHAWY equals one smallest currency unit.
+- TAHAWY are internal precision units, not independently spendable.
+- Accumulate fractional amounts exactly and settle to the smallest currency unit only when a whole unit is reached.
+- Avoid intermediate rounding loss. Persist currency precision, rate snapshot/version, calculation version, TAHAWY remainder, and settlement/rounding events for audit.
+- Use exact integer arithmetic and range checks; never guess missing exchange rates.
+
+## Accounting invariants
+1. Component targets remain 50/20/20/10.
+2. Each sale has one idempotent allocation snapshot.
+3. All individual payments, reserves, and approved surplus/remainder entries reconcile exactly to the total commission.
+4. Funds cannot move between components.
+5. Uncertain entitlement stays protected in review reserve; confirmed non-entitlement goes to Budget Surplus.
+6. Retries, returns, reversals and repeated fulfillment cannot duplicate or erase entitlements.
+7. Do not enable real-money payouts until migrations, authorization, legal/policy review, and reconciliation tests pass.
+
+## Mandatory acceptance tests
+- A 1,000 EGP qualifying sale with 10 EGP commission allocates 5 EGP project, 2 EGP tree, 2 EGP transaction referral and 1 EGP Association.
+- Multi-level tree tests verify every parent receives half the child entitlement and the tree sums exactly to its 20% component.
+- Transaction-referral tests prove equal distribution among eligible distinct merchants.
+- Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
+- Missing/unverified codes, ambiguous attribution, confirmed no-entitlement, odd minor units, duplicate listings and idempotent retries are covered.
+- TAHAWY accumulation tests prove that many fractional accruals settle without losing or creating value.
