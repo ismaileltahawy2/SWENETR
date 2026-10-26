@@ -768,7 +768,7 @@ This section is the active dependency order. Older checklists remain historical 
 - Added migration `0107_owner_policy_audit_state_guard.sql`, which rejects an audit row unless its claimed prior enabled state and version match the current setting and its next version increments exactly once.
 - Expanded `tests/owner-policy-settings.test.ts` to cover the initial disabled state, unaudited setting update rejection, valid audit-first update, append-only audit history, unique idempotency keys, and rejection of stale/fabricated audit transitions.
 - The stale-event fixture initially violated the action-direction table constraint before reaching the intended trigger. Corrected it to a valid-shaped `disabled` transition with a stale prior version/state so the test exercises the target guard rather than an unrelated CHECK constraint.
-- Verification: CircleCI `ci/circleci: verify` **success** for commit `75f8935369bbd79f5e091fdb0d6453f56cb704f2`.
+- Verification: CircleCI `ci/circleci: verify` **failure** for commit `75f8935369bbd79f5e091fdb0d6453f56cb704f2` (run 1702). The authenticated job log was not available for step-level diagnosis; the result must not be described as passing.
 - Remaining: owner-authenticated mutation handler and direct Worker RPC authorization/idempotency tests. The checkbox remains disabled; no live financial action is enabled.
 
 
@@ -777,7 +777,7 @@ This section is the active dependency order. Older checklists remain historical 
 - Added `updateOwnerProjectShareException`: server-side configured-owner authorization, Arabic confirmation phrase, required audit reason, per-owner rate limiting, idempotent replay and conflicting-key rejection, and a transactional audit-first state/version update. The database state guard rejects stale transitions.
 - The owner ledger response now includes the persisted policy state/version. The developer UI renders the control only after the owner-authorized response succeeds and the policy row exists; saving requires a reason and the exact confirmation phrase.
 - Extended the local Worker RPC security harness with a test-only configured owner identity and session. It checks non-owner denial, owner enable/disable, exactly-once audit/version changes, idempotent retry, conflicting key reuse, and no change to Budget Surplus or commission/referral/Association ledger row counts.
-- Verification: CircleCI `ci/circleci: verify` **success** for implementation commit `aa1ea14e1bede4540d5c526d15d74d0bd4f5821f`, UI commit `9a0082c179c045105f1bce42b79632de75087439`, and UI contract test commit `df503dac22bb3ae33aac8c94a0fa63775477436f`. The later styling/docs commits are being checked separately; do not infer their status from earlier green runs.
+- Verification: CircleCI `ci/circleci: verify` **success** for implementation commit `aa1ea14e1bede4540d5c526d15d74d0bd4f5821f` and UI commit `9a0082c179c045105f1bce42b79632de75087439`. The UI contract test commit `df503dac22bb3ae33aac8c94a0fa63775477436f` later reported **failure**; do not infer its status from the earlier green runs.
 - Safety boundary: this enables an owner-only policy flag, not a money movement. The exception remains scoped to the project's 50% share; no ordinary wallet, referral, Association, Budget Surplus, or third-party entitlement is changed.
 
 
@@ -785,5 +785,12 @@ This section is the active dependency order. Older checklists remain historical 
 
 - The owner-authorized ledger response now returns the 20 most recent immutable policy audit events, and the private owner control displays action, version transition, reason, actor identity, and timestamp.
 - The UI contract checker now looks for server mutation and confirmation validation in the route module rather than incorrectly requiring those implementation details to be inside the JSX section. The visible audit list remains checked within the section itself.
-- Verification: CircleCI `ci/circleci: verify` **success** for checker correction commit `86b9bb3bff1917d43e96c0cc4e727ba127d852d7`, including the corrected contract check and the then-current route, API, audit UI, and Worker RPC tests.
+- Verification: CircleCI `ci/circleci: verify` **failure** for checker correction commit `86b9bb3bff1917d43e96c0cc4e727ba127d852d7` (run 1723). The previous success note was incorrect and is corrected here; CircleCI's step log is unavailable without authentication.
 - No payment, conversion, payout, or transfer is performed by this setting; it only persists the explicitly confirmed project-share policy and its audit history.
+
+## Owner confirmation-validator test correction — 2026-10-27
+
+- Corrected the invalid confirmation RPC assertion to accept either a normal 4xx validation rejection or the server-function's structured denial response, while continuing to fail on 5xx and unexpected successful responses. This avoids incorrectly assuming every schema-level validation error is serialized as the same handler-level result.
+- CircleCI `ci/circleci: verify` **success** for commit `95a5337cb545f1149c009fd46f50f3506ef3f87b`.
+- Added further regression checks for a no-op disable and replaying an older idempotent request after a newer disable; these assert the setting remains disabled at version 2 with exactly two audit events. Verification is pending for commit `4ca83303f1c0bb4016f4d6d3846f99ab6d86bcb2`.
+- Historical failing runs are recorded as failures; without an authenticated CircleCI log, their precise failing step is not claimed.
