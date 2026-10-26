@@ -1296,6 +1296,44 @@ test("commission allocation referral subcomponents are immutable after insertion
 
 
 
+
+test("TAHAWY ledger idempotency keys reject empty and whitespace-only values", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query(
+      "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "surplus-blank-idempotency", "allocation-reserve-test", "project", "1", "EGP",
+      "confirmed_unearned", "   ",
+    )).toThrow(/TAHAWY surplus idempotency key must not be blank/);
+
+    const snapshotGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_component_accrual_matches_snapshot'",
+    ).get() as { sql: string } | null;
+    if (!snapshotGuard?.sql) throw new Error("Missing TAHAWY component accrual snapshot guard");
+    db.exec("DROP TRIGGER trg_commission_component_accrual_matches_snapshot");
+    try {
+      expect(() => db.query(
+        "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "component-blank-idempotency", "allocation-reserve-test", "order-reserve-test",
+        "project", "1", "EGP", "commission-split-v2-50-20-20-10", "held", " ",
+      )).toThrow(/TAHAWY component accrual idempotency key must not be blank/);
+    } finally {
+      db.exec(snapshotGuard.sql);
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries WHERE id='surplus-blank-idempotency'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_component_accruals WHERE id='component-blank-idempotency'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("TAHAWY component accruals cannot enter payout states before reviewed settlement exists", () => {
   const db = createMigratedDatabase();
   try {
