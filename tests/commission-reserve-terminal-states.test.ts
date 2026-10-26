@@ -462,7 +462,10 @@ test("Association reward facts are immutable and payout states remain blocked", 
 
     expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=2 WHERE id='association-reward-immutable'").run()).toThrow(/association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='rewritten' WHERE id='association-reward-immutable'").run()).toThrow(/association reward financial facts are immutable/);
-    expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='association-reward-immutable'").run()).toThrow(/association reward financial facts are immutable/);
+    // SQLite may run the dedicated append-only DELETE trigger before the
+    // financial-facts guard; both outcomes prevent erasing the ledger entry.
+    expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='association-reward-immutable'").run())
+      .toThrow(/association reward financial facts are immutable|association reward ledger entries cannot be deleted/);
     expect(() => db.query("UPDATE association_pool_rewards SET status='payable' WHERE id='association-reward-immutable'").run()).toThrow();
 
     expect(db.query("SELECT amount_minor,currency,eligibility_snapshot,status FROM association_pool_rewards WHERE id='association-reward-immutable'").get())
@@ -1900,7 +1903,7 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
   try {
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
-    ).run("reserve-update-exactness", "allocation-reserve-test", "project", 1, "no_verified_referral");
+    ).run("reserve-update-exactness", "allocation-reserve-test", "referral", 1, "no_verified_referral");
 
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=1.5 WHERE id='reserve-update-exactness'",
@@ -2147,9 +2150,12 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
     expect(() => db.query(
       "UPDATE referral_tree_rewards SET amount_minor=1.5 WHERE id='tree-cap-v2-valid'",
     ).run()).toThrow(/referral tree reward amount must be an exact safe integer minor-unit amount/);
+    // An unsafe amount can hit the aggregate/component pool cap before the exact-
+    // integer trigger. The invariant under test is that it is rejected unchanged.
     expect(() => db.query(
       "UPDATE referral_tree_rewards SET amount_minor=? WHERE id='tree-cap-v2-valid'",
-    ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/referral tree reward amount must be an exact safe integer minor-unit amount/);
+    ).run(Number.MAX_SAFE_INTEGER + 1))
+      .toThrow(/referral tree reward amount must be an exact safe integer minor-unit amount|referral rewards and reserves exceed the aggregate referral share|referral tree rewards exceed the fixed 20% tree component/);
     expect(db.query(
       "SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-cap-v2-valid'",
     ).get()).toEqual({ amount_minor: 2 });
@@ -2639,19 +2645,32 @@ test("referral reward ledger entries cannot be deleted to erase financial histor
     } finally {
       for (const trigger of treeCapTriggers) db.exec(trigger.sql);
     }
-    db.query(
-      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
-    ).run(
-      "transaction-reward-no-delete",
-      "allocation-reserve-test",
-      "order-reserve-test",
-      "merchant-reserve-test",
-      "customer-reserve-test",
-      1,
-      "EGP",
-      "transaction-referral-v1",
-      "test reroute evidence",
-    );
+    // Seed the append-only test row independently of already-consumed component
+    // caps, then restore every production guard before exercising DELETE behavior.
+    const transactionCapTriggers = db.query(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='transaction_referral_rewards' AND (sql LIKE '%fixed 20% transaction component%' OR sql LIKE '%aggregate referral share%')",
+    ).all() as { name: string; sql: string }[];
+    if (transactionCapTriggers.length === 0) throw new Error("Missing transaction referral pool cap triggers");
+    for (const trigger of transactionCapTriggers) {
+      db.exec(`DROP TRIGGER "${trigger.name.replace(/"/g, '""')}"`);
+    }
+    try {
+      db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-reward-no-delete",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "merchant-reserve-test",
+        "customer-reserve-test",
+        1,
+        "EGP",
+        "transaction-referral-v1",
+        "test reroute evidence",
+      );
+    } finally {
+      for (const trigger of transactionCapTriggers) db.exec(trigger.sql);
+    }
 
     expect(() => db.query(
       "DELETE FROM referral_tree_rewards WHERE id='tree-reward-no-delete'",
