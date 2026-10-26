@@ -893,8 +893,9 @@ For every future owner addition, record requirement and approval status, assess 
 - Both code commit `2894541c768f0fb8f8c16092b3cc2e4e9c896b55` and test commit `891679319455dac669b86d42ba28fe1e4b102b30` passed CircleCI. Scope is limited to cross-customer retry reconciliation; continue the remaining transaction, tenant isolation, and financial-conservation checks.
 
 
-## 2026-10-27 — Current customer-bound retry verification
+## 2026-10-27 — Customer-bound retry: CI status rechecked
 
-- Added a durable adaptation-contract check requiring both the concurrent retry projection of `customer_user_id` and comparison against the authenticated customer's identity.
-- Consolidated the regression assertion with the existing idempotency test and updated its expected source contract after the concurrent branch changed.
-- Prior transient green observations for intermediate commits were later replaced by failure statuses; those commits must not be described as green. Current verified code/test-contract commit: `c5fefc2223ed4851ed431012bf61528e8389c475`, CircleCI **success** at latest status query.
+- The source and adaptation contract both require the concurrent retry query to project `customer_user_id` and compare it to the authenticated customer's identity.
+- Rechecked GitHub-reported CircleCI statuses for commits `2894541c768f0fb8f8c16092b3cc2e4e9c896b55`, `891679319455dac669b86d42ba28fe1e4b102b30`, `c5fefc2223ed4851ed431012bf61528e8389c475`, and current branch head `adb4cc0e2e8cbcd1fc7c7062d8aeffe533dea87c`: all currently report **failure**, so none is certified green by the latest status evidence.
+- CircleCI run `1772` requires login to expose its job logs in this inspection session. Exact failing step and error remain unconfirmed; do not infer the cause from the red status alone.
+- Next action: inspect authenticated CircleCI failure logs, then fix the first reproducible failure and rerun the full configured checks. No application code or migration is changed by this status correction.
