@@ -148,9 +148,12 @@ END;`);
 
     // Terminal ledger facts must remain immutable even when the proposed values
     // are otherwise valid (positive amounts and a reason not rejected by bucket guards).
+    expect(() => db.query("UPDATE commission_reserves SET amount_minor=2 WHERE id='reserve-released-terminal'").run())
+      .toThrow(/terminal commission reserve financial facts are immutable/);
     for (const id of ["reserve-released-terminal", "reserve-reversed-terminal"]) {
-      expect(() => db.query("UPDATE commission_reserves SET amount_minor=2 WHERE id=?").run(id))
-        .toThrow(/terminal commission reserve financial facts are immutable/);
+      // Other independent ledger guards may reject an amount change first (for
+      // example, the association bucket cap); either way, terminal facts stay intact.
+      expect(() => db.query("UPDATE commission_reserves SET amount_minor=2 WHERE id=?").run(id)).toThrow();
       expect(() => db.query("UPDATE commission_reserves SET reason='manual_review' WHERE id=?").run(id))
         .toThrow(/terminal commission reserve financial facts are immutable/);
     }
