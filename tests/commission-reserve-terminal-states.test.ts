@@ -816,6 +816,43 @@ test("Association reserve updates cannot exceed the remaining combined pool", ()
 });
 
 
+test("Association reward updates cannot overdraw the shared pool", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    const pool = db.query(
+      "SELECT association_pool_minor AS amount FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get() as { amount: number } | null;
+    if (!pool || pool.amount < 1) throw new Error("Expected a positive Association pool fixture");
+
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-update-cap",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+
+    expect(() => db.query(
+      "UPDATE association_pool_rewards SET amount_minor=? WHERE id='association-reward-update-cap'",
+    ).run(pool.amount + 1)).toThrow(/association reward exceeds remaining association pool/);
+
+    expect(db.query(
+      "SELECT amount_minor FROM association_pool_rewards WHERE id='association-reward-update-cap'",
+    ).get()).toEqual({ amount_minor: 1 });
+    expect(db.query(
+      "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
+    ).get()).toEqual({ amount: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("Association rewards cannot overdraw a pool already consumed by reserves", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
