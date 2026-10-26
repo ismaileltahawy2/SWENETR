@@ -363,12 +363,28 @@ test("allocated order commercial snapshot remains immutable while workflow statu
       "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
     ).run()).toThrow();
 
+    const forbiddenAllocatedSnapshotUpdates = [
+      "UPDATE orders SET product_id='rewritten-product' WHERE id='order-1'",
+      "UPDATE orders SET merchant_id='rewritten-merchant' WHERE id='order-1'",
+      "UPDATE orders SET quantity=2 WHERE id='order-1'",
+      "UPDATE orders SET currency='USD' WHERE id='order-1'",
+      "UPDATE orders SET canonical_product_id='rewritten-canonical-product' WHERE id='order-1'",
+    ];
+    for (const sql of forbiddenAllocatedSnapshotUpdates) {
+      expect(() => db.exec(sql)).toThrow();
+    }
+
     expect(db.query(
-      "SELECT referral_code,unit_price_minor,total_minor,commission_basis_minor,status FROM orders WHERE id='order-1'",
+      "SELECT product_id,merchant_id,quantity,referral_code,unit_price_minor,total_minor,currency,canonical_product_id,commission_basis_minor,status FROM orders WHERE id='order-1'",
     ).get()).toEqual({
+      product_id: "product-1",
+      merchant_id: "merchant-1",
+      quantity: 1,
       referral_code: null,
       unit_price_minor: 1000,
       total_minor: 1000,
+      currency: "EGP",
+      canonical_product_id: null,
       commission_basis_minor: 1000,
       status: "accepted",
     });
