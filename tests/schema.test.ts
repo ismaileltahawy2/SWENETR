@@ -29,6 +29,37 @@ describe("ordered D1 commerce migrations", () => {
     expect(new Set(prefixes).size).toBe(prefixes.length);
   });
 
+  test("upgrades legacy orders without repricing historical customer totals", () => {
+    const upgradeDb = new Database(":memory:");
+    try {
+      // Create the order on the pre-ledger schema, then apply every remaining migration.
+      for (const name of migrationNames.filter((entry) => Number(entry.slice(0, 4)) <= 2)) {
+        upgradeDb.exec(readFileSync(join(migrationDirectory, name), "utf8"));
+      }
+      upgradeDb.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run("legacy-merchant", "Legacy Merchant", "legacy@example.test", "hash", "salt", "merchant");
+      upgradeDb.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+        .run("legacy-product", "legacy-merchant", "Legacy Product", 50500, 5);
+      upgradeDb.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run("legacy-order", "legacy-product", "legacy-merchant", "Buyer", "01000000000", "Legacy address", 3, 50500, 151500, "EGP", "accepted");
+
+      for (const name of migrationNames.filter((entry) => Number(entry.slice(0, 4)) > 2)) {
+        upgradeDb.exec(readFileSync(join(migrationDirectory, name), "utf8"));
+      }
+
+      expect(upgradeDb.query("SELECT total_minor,base_unit_price_minor,swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor FROM orders WHERE id='legacy-order'").get()).toEqual({
+        total_minor: 151500,
+        base_unit_price_minor: 50500,
+        swenetr_commission_unit_minor: 0,
+        swenetr_commission_total_minor: 0,
+        swenetr_commission_rate_bps: 0,
+        external_platform_fee_total_minor: 0,
+      });
+    } finally {
+      upgradeDb.close();
+    }
+  });
+
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
