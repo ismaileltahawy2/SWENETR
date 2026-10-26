@@ -161,3 +161,12 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Current binding commission split is **50% project / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association**. Historical 50/40/10 statements must not be used to implement or test current allocation behavior.
 - Repository source conflicts remain open: root `AGENTS.md` describes a scroll-scrub website template; `README.md` says source migration is incomplete; older Master Plan wording implies a deployed first release. Resolve against actual code, bindings, build/test evidence, and owner scope before treating repository readiness as established.
 - Progress percentages must be calculated only after task scope and denominators are reconciled. Until then, use evidence-based statuses (coded, tested, reviewed, blocked) rather than invented whole-project percentages.
+
+
+## 2026-10-27 — Active baseline: governance scoped; latest CI still pending
+
+- Root `AGENTS.md` now contains an opening scope notice: inherited scroll-scrub/Higgsfield instructions are preserved as legacy scaffold notes and do not govern SWENETR architecture or task scope. The underlying text was not deleted.
+- Latest commit at the time of this update: `ce28d95e770766ec6aa67393138dfe12f91330c4`; CircleCI `ci/circleci: verify` was **pending** (run 1751). Re-check the exact head/status before using this as current evidence.
+- The preceding commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d` had a CircleCI **failure** (run 1748). Its public pipeline page requires login, so the failing step/assertion could not be inspected. Cause remains **unknown**; do not label this a docs-only issue or a flaky test without evidence.
+- `README.md` readiness statement remains unresolved: full source migration is described as incomplete. The AGENTS scope notice does not establish deployability.
+- Next active P0: get exact step logs if authenticated access is available; otherwise run/reproduce checks with logs, then audit ordered migrations and local Worker/D1 behavior. Keep financial activation disabled.
