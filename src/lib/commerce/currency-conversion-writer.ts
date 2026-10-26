@@ -190,14 +190,14 @@ export async function persistCurrencyConversion(
     let winner: ExistingCurrencyConversion | null;
     try {
       winner = await readExisting(db, requested);
-    } catch {
-      throw new Error("Currency conversion write outcome is indeterminate; retry safely after checking the record");
+    } catch (readError) {
+      throw new Error("Currency conversion write outcome is indeterminate; retry safely after checking the record", { cause: readError });
     }
     if (!winner) throw insertError;
 
     const retry = validateCurrencyConversionWrite(requested, snapshot, winner);
     if (retry.outcome !== "reuse") {
-      throw new Error("Currency conversion conflict could not be reconciled safely");
+      throw new Error("Currency conversion conflict could not be reconciled safely", { cause: insertError });
     }
     return { outcome: "reused", record: retry.record };
   }
