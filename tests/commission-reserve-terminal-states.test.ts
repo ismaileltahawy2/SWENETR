@@ -1367,7 +1367,7 @@ test("TAHAWY ledger idempotency keys reject empty and whitespace-only values", (
       "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
     ).run(
       "surplus-blank-idempotency", "allocation-reserve-test", "project", "1", "EGP",
-      "confirmed_unearned", "\\t\\n",
+      "confirmed_unearned", "\t\n",
     )).toThrow(/TAHAWY surplus idempotency key must not be blank/);
 
     const snapshotGuard = db.query(
@@ -1380,7 +1380,7 @@ test("TAHAWY ledger idempotency keys reject empty and whitespace-only values", (
         "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         "component-blank-idempotency", "allocation-reserve-test", "order-reserve-test",
-        "project", "1", "EGP", "commission-split-v2-50-20-20-10", "held", "\\r\\n\\t",
+        "project", "1", "EGP", "commission-split-v2-50-20-20-10", "held", "\r\n\t",
       )).toThrow(/TAHAWY component accrual idempotency key must not be blank/);
     } finally {
       db.exec(snapshotGuard.sql);
