@@ -522,6 +522,24 @@ test("Association rewards must use the allocation currency", () => {
     expect(db.query(
       "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-wrong-currency'",
     ).get()).toEqual({ count: 0 });
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-update-currency",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+    expect(() => db.query(
+      "UPDATE association_pool_rewards SET currency='USD' WHERE id='association-reward-update-currency'",
+    ).run()).toThrow(/Association reward must match its allocation order and currency/);
+    expect(db.query(
+      "SELECT order_id,currency,amount_minor FROM association_pool_rewards WHERE id='association-reward-update-currency'",
+    ).get()).toEqual({ order_id: "order-reserve-test", currency: "EGP", amount_minor: 1 });
   } finally {
     db.close();
   }
