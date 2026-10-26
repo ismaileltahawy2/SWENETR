@@ -450,38 +450,6 @@ test("commission allocation financial facts cannot be edited or deleted", () => 
   }
 });
 
-
-test("commercial order snapshot cannot be rewritten before commission allocation", () => {
-  const mutations = [
-    {
-      sql: "UPDATE orders SET quantity = 2, total_minor = 2000, commission_basis_minor = 2000 WHERE id = 'commission-basis-order'",
-    },
-    {
-      sql: "UPDATE orders SET unit_price_minor = 1100, total_minor = 1100, commission_basis_minor = 1100 WHERE id = 'commission-basis-order'",
-    },
-    {
-      sql: "UPDATE orders SET referral_code = 'rewritten-referral' WHERE id = 'commission-basis-order'",
-    },
-  ];
-
-  for (const mutation of mutations) {
-    const db = createDatabaseWithAcceptedOrder();
-
-    try {
-      expect(() => db.query(mutation.sql).run())
-        .toThrow(/order commercial snapshot is immutable/);
-
-      expect(db.query(
-        "SELECT quantity, unit_price_minor, total_minor, commission_basis_minor, referral_code FROM orders WHERE id = 'commission-basis-order'",
-      ).get()).toEqual({
-        quantity: 1,
-        unit_price_minor: 1000,
-        total_minor: 1000,
-        commission_basis_minor: 1000,
-        referral_code: null,
-      });
-    } finally {
-      db.close()
 test("commercial order snapshot cannot be rewritten before commission allocation", () => {
   const mutations = [
     {
@@ -516,42 +484,3 @@ test("commercial order snapshot cannot be rewritten before commission allocation
     }
   }
 });
-;
-    }
-  }
-})
-test("commercial order snapshot cannot be rewritten before commission allocation", () => {
-  const mutations = [
-    {
-      sql: "UPDATE orders SET quantity = 2, total_minor = 2000, commission_basis_minor = 2000 WHERE id = 'commission-basis-order'",
-    },
-    {
-      sql: "UPDATE orders SET unit_price_minor = 1100, total_minor = 1100, commission_basis_minor = 1100 WHERE id = 'commission-basis-order'",
-    },
-    {
-      sql: "UPDATE orders SET referral_code = 'rewritten-referral' WHERE id = 'commission-basis-order'",
-    },
-  ];
-
-  for (const mutation of mutations) {
-    const db = createDatabaseWithAcceptedOrder();
-
-    try {
-      expect(() => db.query(mutation.sql).run())
-        .toThrow(/order commercial snapshot is immutable/);
-
-      expect(db.query(
-        "SELECT quantity, unit_price_minor, total_minor, commission_basis_minor, referral_code FROM orders WHERE id = 'commission-basis-order'",
-      ).get()).toEqual({
-        quantity: 1,
-        unit_price_minor: 1000,
-        total_minor: 1000,
-        commission_basis_minor: 1000,
-        referral_code: null,
-      });
-    } finally {
-      db.close();
-    }
-  }
-});
-;
