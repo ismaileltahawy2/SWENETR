@@ -1972,7 +1972,7 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
     try {
       const insertTree = db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
       const insertTransaction = db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)");
-  
+
       for (const [id, amount] of [
         ["tree-fractional", 1.5],
         ["tree-unsafe", Number.MAX_SAFE_INTEGER + 1],
@@ -1982,7 +1982,7 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
           0, amount, "EGP", "referral-test-v1", "test-ancestry", "test-attribution",
         )).toThrow(/referral tree reward amount must be an exact safe integer minor-unit amount/);
       }
-  
+
       for (const [id, amount] of [
         ["transaction-fractional", 1.5],
         ["transaction-unsafe", Number.MAX_SAFE_INTEGER + 1],
@@ -1992,12 +1992,11 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
           amount, "EGP", "transaction-referral-test-v1", "test-eligibility",
         )).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
       }
-  
+
       expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id IN ('tree-fractional','tree-unsafe')").get())
         .toEqual({ count: 0 });
       expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id IN ('transaction-fractional','transaction-unsafe')").get())
         .toEqual({ count: 0 });
-  
     } finally {
       for (const sql of saved) db.exec(sql);
     }
