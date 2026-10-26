@@ -126,6 +126,14 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
+  test("prevents the same merchant from claiming the same allocation pool twice", () => {
+    insertAssociationReward("600", "association-reward-first");
+    expect(() => insertAssociationReward("400", "association-reward-duplicate")).toThrow();
+    expect(db.query(
+      "SELECT id, amount_tahawy FROM association_reward_tahawy",
+    ).all()).toEqual([{ id: "association-reward-first", amount_tahawy: "600" }]);
+  });
+
   test("rejects aggregate rewards that exceed the pool using exact decimal arithmetic", () => {
     insertAssociationReward("600", "association-reward-first");
     insertUser("merchant-two-association", "merchant");
