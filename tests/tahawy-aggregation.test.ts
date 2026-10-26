@@ -4,6 +4,7 @@ import {
   PLANNED_SWENETR_CHOICE_THRESHOLD,
   TAHAWY_PER_CHOICE_THRESHOLD,
   TAHAWY_PER_PLANNED_SWENETR,
+  summarizeTahawyAggregationLedger,
 } from "../src/lib/commerce/tahawy-aggregation";
 
 describe("non-issuing TAHAWY aggregation planning", () => {
@@ -45,6 +46,29 @@ describe("non-issuing TAHAWY aggregation planning", () => {
     const plan = calculateTahawyAggregationPlan(amount);
     expect(plan.eligibleTahawy.toString()).toBe(amount);
     expect(plan.tahawyRemainder).toBe(1n);
+  });
+
+  test("calculates the choice threshold across both route buckets exactly", () => {
+    const summary = summarizeTahawyAggregationLedger([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000" },
+      { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "5000000000" },
+    ]);
+    expect(summary.thresholdPathTahawy).toBe(5_000_000_000n);
+    expect(summary.liveCurrencyChoiceTahawy).toBe(5_000_000_000n);
+    expect(summary.eligibleTahawyTotal).toBe(TAHAWY_PER_CHOICE_THRESHOLD);
+    expect(summary.plan.choiceThresholdReached).toBe(true);
+  });
+
+  test("subtracts compensating reversals without deleting original claims", () => {
+    const summary = summarizeTahawyAggregationLedger([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "10000000000" },
+      { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1000000000" },
+    ]);
+    expect(summary.eligibleTahawyTotal).toBe(9_000_000_000n);
+    expect(summary.plan.choiceThresholdReached).toBe(false);
+    expect(() => summarizeTahawyAggregationLedger([
+      { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1" },
+    ])).toThrow(RangeError);
   });
 
   test("rejects malformed or negative amounts", () => {
