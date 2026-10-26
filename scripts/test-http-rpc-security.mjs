@@ -114,10 +114,22 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-cancel','rpc-merchant-a','RPC cancellation fixture',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-fulfill','rpc-merchant-a','RPC fulfillment fixture',1000,'EGP',4,'active');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-own','rpc-product-own','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','pending','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-cancel','rpc-product-cancel','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -178,6 +190,34 @@ VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
     throw new Error("Owning merchant could not accept its pending order through RPC: HTTP " + ownMerchant.response.status + " " + ownMerchant.body.slice(0, 800));
   }
   console.log("[http-rpc-security] owning merchant accepted the order through actual RPC.");
+
+  const cancelled = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (cancelled.response.status >= 500 || !(cancelled.okValue?.t === 2 && cancelled.okValue?.s === 2)) {
+    throw new Error("Owning merchant could not cancel its accepted order: HTTP " + cancelled.response.status + " " + cancelled.body.slice(0, 800));
+  }
+  const cancelledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
+  if (!cancelledState.includes("cancelled|1|5|0")) throw new Error("Cancellation did not restore stock and write one event exactly once: " + cancelledState);
+  const cancelledRetry = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (cancelledRetry.response.status >= 500 || !(cancelledRetry.okValue?.t === 2 && cancelledRetry.okValue?.s === 3)) {
+    throw new Error("Repeated cancellation was not rejected: HTTP " + cancelledRetry.response.status + " " + cancelledRetry.body.slice(0, 800));
+  }
+  const cancelledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
+  if (!cancelledRetryState.includes("cancelled|1|5|0")) throw new Error("Cancellation retry changed stock/events/allocation: " + cancelledRetryState);
+  console.log("[http-rpc-security] cancellation restored stock once; retry was idempotently denied.");
+
+  const fulfilled = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (fulfilled.response.status >= 500 || !(fulfilled.okValue?.t === 2 && fulfilled.okValue?.s === 2)) {
+    throw new Error("Owning merchant could not fulfill its accepted order through RPC: HTTP " + fulfilled.response.status + " " + fulfilled.body.slice(0, 1000));
+  }
+  const fulfilledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
+  if (!fulfilledState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment failed to create exactly one allocation/event without restoring reserved stock: " + fulfilledState);
+  const fulfilledRetry = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (fulfilledRetry.response.status >= 500 || !(fulfilledRetry.okValue?.t === 2 && fulfilledRetry.okValue?.s === 3)) {
+    throw new Error("Repeated fulfillment was not rejected: HTTP " + fulfilledRetry.response.status + " " + fulfilledRetry.body.slice(0, 800));
+  }
+  const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
+  if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
+  console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
