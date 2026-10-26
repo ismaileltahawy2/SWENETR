@@ -545,3 +545,64 @@ This is an architecture constraint, not a claim that all controls are already im
 
 ## Execution register link — 2026-10-20
 The dependency-aware task queue, all major accepted workstreams, current PR inventory, owner constraints, and immediate execution order are tracked in [`docs/EXECUTION-REGISTER.md`](EXECUTION-REGISTER.md). It is additive to this master plan and does not replace any approved requirements.
+
+
+## 2026-10-26 — Architecture-wide execution-plan review (latest ordering)
+
+This section is the current dependency order for execution. It **reorders implementation only**; it does not delete, weaken, or silently supersede any previously accepted requirement. The full approved vision remains in Sections 1–10 and the detailed implementation/error history remains in the execution register.
+
+### Non-negotiable project constraints carried forward
+- Preserve the founding milestone **2026-10-01 — ولادة الفكرة واختيار الاسم**.
+- Free-tools-first / EGP 0 cash spend unless the owner explicitly approves a cost after a real unavoidable paywall. Keep CircleCI as the current verification path; GitHub Actions remains paused until the billing restriction is resolved.
+- No production data changes, live migrations, merge, external money movement, payouts, or access-control weakening without the relevant explicit authorization and release gates. A green CI run is not production acceptance.
+- Keep the product-price policy current: display the merchant's listed price; calculate SWENETR commission separately from the eligible sale basis. External marketplace display/fee rules remain governed by each platform.
+- Fixed commission components are **50% SWENETR / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association**. Only the owner may personally and directly authorize a change to this split. Do not collapse the two referral mechanisms into one.
+- Use integer-safe money arithmetic and TAHAWY precision (100,000,000 TAHAWY = one smallest currency unit); keep scheme ledgers isolated, records immutable, operations idempotent, and ambiguous eligibility in a named review reserve. Confirmed unearned amounts go to the separate owner-only Budget Surplus ledger. Do not enable payouts before reconciliation, security and legal gates.
+- The private owner/developer control center is a first-class, extensible product surface. Owner privileges do not bypass authentication, audit, tenant isolation, ledger invariants or state machines. Budget Surplus details remain owner-only on the server.
+- Stockout referral and Association eligibility use exact verified product identity/specification/year/color/variant/price/currency matching; missing or unverified data fails closed. Only confirmed fulfilled sales count toward the three-sale threshold; canceled, returned, reversed, duplicate, fraudulent or merely placed orders do not.
+- Keep all accepted older modules (unified Store OS/POS, supplier and alternative routes, agency/dropshipping/affiliate, Local Brand Launchpad, Opportunity Exchange and resilience modules, multilingual/RTL brand UX, multi-agent orchestration, Zero-Trust/meta-audit, legal/government/integration architecture and IP register) in the roadmap even when not in the active implementation phase.
+
+### Dependency-ordered work phases
+
+**P0-A — Source of truth, CI, migration integrity and security baseline**
+1. Preserve master plan, execution register, policy docs, historic decisions, branch history and audit trail; reconcile divergent branches deliberately rather than copying migration files wholesale.
+2. Maintain a single dependency-aware task queue and error-triage index; record each item as NOT STARTED / IN PROGRESS / CODED / TESTED / BLOCKED / PRODUCTION VERIFIED.
+3. Keep CircleCI as the active CI authority; run UI contracts, typecheck, unit/integration tests, migration-chain tests and builds. Never report a check as passed without an observed result.
+4. Review server-side authentication/authorization, owner-only endpoints, IDOR, session/cookie handling, rate limits, CSRF/replay, secrets, concurrent writes, idempotency and audit coverage. Fail closed on missing trusted identity/configuration.
+5. Audit ordered migration numbering, schema dependencies, immutable snapshots/triggers, rollback/backup strategy and synthetic-vs-real product data. No production migration during this phase.
+
+**P0-B — Canonical commerce data and transaction invariants**
+6. Inspect actual product/order/merchant schema and all current migrations before adding new schema; resolve divergent migration histories first.
+7. Verify atomic order creation, stock reservation/restoration, terminal order transitions, price/specification snapshots, cancellation/return/reversal behavior and concurrent request safety.
+8. Establish authoritative canonical product identity and immutable sale snapshot fields for product key, all relevant specifications, manufacturing year, color/variant, listed price, currency and verification evidence. Unknown fields must not be treated as matching.
+
+**P1-A — Commission and accounting correctness (no payout activation)**
+9. Reconcile commission basis against merchant-listed price and test exact 50/20/20/10 component conservation, caps, odd minor units, TAHAWY accumulation/settlement and versioned rate snapshots.
+10. Enforce distinct ledgers and append-only facts for direct sale, registration-referral tree, transaction referral/reroute, Association, agency and future schemes; use compensating reversal entries rather than editing financial history.
+11. Implement verified referral ancestry (cycle-safe, bounded, snapshot-based) separately from transaction reroute evidence. A referral code or customer account link alone is not proof of either entitlement.
+12. Keep all unsupported/ambiguous components held in a named review reserve. Route only confirmed unearned residuals to Budget Surplus with an auditable reason/idempotency key; enforce owner-only read/export at server boundary.
+13. Build reconciliation across commission allocations, reserves, rewards, TAHAWY, reversals and surplus before considering payout workflows. Legal/accounting review remains mandatory.
+
+**P1-B — Stockout referral and Merchant Association rules**
+14. Implement durable stockout referral events with unique idempotency keys, immutable route/target once started, concurrency-safe maximum of three distinct referral events per product, and server/database enforcement.
+15. Permit referral only when source stock is zero, exact product identity is verified, and the source merchant has at least three confirmed fulfilled sales of that exact product. Target may be a preselected trusted merchant or a system recommendation.
+16. Notify the original merchant for each referral using a durable retry-safe outbox; record actual delivery outcome/time. Do not claim sent before delivery succeeds.
+17. After the third distinct referral, durably hide/remove the product from the source merchant's active display, notify the merchant, and preserve product/order/audit history. The original merchant cannot cancel or change a route once it has started.
+18. Apply the three-confirmed-fulfilled-sales threshold to any merchant receiving transaction-referral or Association rewards. Exclude the source seller from Association rewards; do not apply Association to the source seller's stockout product. Require exact matching identity/specs/year/color/variant/price/currency for every eligible Association candidate.
+19. Add D1 integration tests for race conditions, duplicate retries, count cap, route immutability, notification retries, listing hiding, threshold evidence, returns/reversals/fraud and Association stockout exclusions. Pure helper tests alone do not complete this workstream.
+
+**P1-C — Owner/developer control center**
+20. Continue the private owner control center with explicit modules for accounts/access, commerce/routing, separate ledgers/TAHAWY/reconciliation, owner-only Budget Surplus, real-source statistics, agent delegation/approvals, integrations/configuration and security/audit. Label unconnected modules honestly.
+21. Verify owner and non-owner access by direct server/API tests, including missing owner configuration, exports and future wallet boundaries. No wallet, payout or real-money movement until security, legal and reconciliation gates pass.
+
+**P2 — Product UX and merchant operations**
+22. Complete merchant/customer role flows, catalog and product validation, Arabic-first responsive/RTL usability, global language selector with real translations, accessible motion/reduced-motion, controlled audio, search, category taxonomy, footer/policies/support, dashboards and daily operational reports.
+23. Complete unified Store OS/POS, barcode/QR, inventory and multi-channel operations only after core order/stock data contracts and tests are stable.
+
+**P2/P3 — External dependencies and expansion**
+24. For each external platform, payment, shipping, supplier, government or AI provider, document official API/permission, commercial approval, manual fallback or unavailable status. Do not scrape or promise unauthorized integration.
+25. Finish privacy/terms, tax/accounting, consumer protection, referral/agency contracts, dispute/refund policy and jurisdiction-specific legal review before real-money activity.
+26. After core correctness is verified, sequence AI agents, Local Brand Launchpad, dropshipping/agency, Opportunity Exchange, Reverse Marketplace, Collective Buying, Dynamic Supply Formation, Inventory Exchange, Dead Stock Recovery, Product Substitution Graph, import/export, Digital Twin, Emergency Commerce Mode, reputation and sustainability modules by evidence and capacity. Preserve them all in the roadmap.
+
+### Daily progress percentage — mandatory reporting rule
+Every daily progress report must include (a) a single overall completion percentage, (b) percentages by phase/workstream, (c) what changed that day with commit/test evidence, (d) current blockers, and (e) the next dependency-ready tasks. Compute the overall percentage from a maintained list of concrete deliverables with explicit weights summing to 100; calculate each deliverable's credit from evidence-backed status only (NOT STARTED 0%, IN PROGRESS 25%, CODED 50%, TESTED 75%, PRODUCTION VERIFIED 100%). A blocked item receives credit only for independently verified stages already completed; never count an unverified claim. Publish the denominator/weights and date of calculation so the percentage is reproducible. A green CI run alone cannot make a feature production-verified. Until the weighted inventory is reconciled against the current branch, report the percentage as **baseline pending audit**, not a guessed number. Use `docs/DAILY-PROGRESS-REPORT.md` as the required daily format.
