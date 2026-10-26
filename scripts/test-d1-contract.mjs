@@ -20,14 +20,14 @@ try {
   await writeFile(fakeBunx, '#!/usr/bin/env sh\nprintf "%s\\n" "$*" >> "$D1_TEST_CALL_LOG"\ncase " $* " in *" --local "*) exit 0 ;; *) echo "D1 command missing --local" >&2; exit 42 ;; esac\n');
   await chmod(fakeBunx, 0o755);
 
-  const runHarness = () => {
+  const runHarness = (testMode = "1") => {
     return spawnSync("bash", [join(temp, "scripts-test-d1-local.sh")], {
       cwd: temp,
       encoding: "utf8",
       env: {
         ...process.env,
         PATH: bin + ":" + process.env.PATH,
-        SWENETR_D1_TEST_MODE: "1",
+        SWENETR_D1_TEST_MODE: testMode,
         D1_TEST_CALL_LOG: callLog,
       },
       input: undefined,
@@ -35,6 +35,20 @@ try {
   };
 
   const writeConfig = async (config) => writeFile(configPath, JSON.stringify(config, null, 2) + "\n");
+  await rm(callLog, { force: true });
+  await writeConfig(sourceConfig);
+  const missingMode = runHarness("");
+  assert.notEqual(missingMode.status, 0, "missing explicit test mode must be rejected");
+  assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run without explicit test mode");
+  console.log("PASS refuses to run without explicit D1 test mode");
+
+  await rm(callLog, { force: true });
+  await writeRawConfig("{ invalid json");
+  const malformed = runHarness();
+  assert.notEqual(malformed.status, 0, "malformed JSON config must be rejected");
+  assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run with malformed config");
+  console.log("PASS rejects malformed config before any Wrangler command");
+
   const cases = [
     ["unknown top-level key", { ...sourceConfig, unexpected_remote: true }],
     ["unknown database key", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], remote: true }] }],
