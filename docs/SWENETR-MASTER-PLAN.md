@@ -545,3 +545,13 @@ This is an architecture constraint, not a claim that all controls are already im
 
 ## Execution register link — 2026-10-20
 The dependency-aware task queue, all major accepted workstreams, current PR inventory, owner constraints, and immediate execution order are tracked in [`docs/EXECUTION-REGISTER.md`](EXECUTION-REGISTER.md). It is additive to this master plan and does not replace any approved requirements.
+
+
+### 2026-10-26 — exact order-level commission rounding and identity hardening
+
+- Current draft integration calculates the 1% SWENETR commission once from the merchant-listed order subtotal (unit_price_minor × quantity) and rounds once to the currency's smallest unit. A per-unit display amount is indicative only and is not used as the accounting source of truth.
+- Orders persist swenetr_commission_total_minor; checkout totals, fulfillment allocations, database arithmetic triggers, and allocated-order immutability all use that exact saved order-level amount. Historical orders keep their original totals and receive no inferred commission.
+- Regression coverage includes a 49-minor-unit item ordered three times: the indicative per-unit fee rounds to zero, while the order-level commission rounds to one minor unit and the payable total is 148 minor units.
+- Association distribution now rejects a padded seller identity and ignores padded candidate identities to prevent identity variants and self-reward.
+- CircleCI passed on commit ec0bcc01c01ccd50a75d084312b46ec44c811bd9 (lint, typecheck, automated tests, local-only D1 migration smoke test, Cloudflare Worker build, and app build). Documentation has since been updated; recheck CI on the current head.
+- Still blocked from merge: reconcile the complete migration ledger and verify D1 batch/transaction semantics against disposable Cloudflare D1 staging; complete refund/chargeback, multi-currency, payout/settlement, and legal/policy review. No live migration, production deployment, or merge has occurred.
