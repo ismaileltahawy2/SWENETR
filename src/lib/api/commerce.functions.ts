@@ -3,6 +3,7 @@ import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/serve
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
+import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
@@ -490,7 +491,7 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
 export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).handler(async () => {
   const actor = await currentUser();
   const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
-  if (!actor || !ownerId || actor.id !== ownerId) {
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
     return { ok: false as const, message: "دفتر فائض الميزانية متاح لصاحب المشروع فقط." };
   }
   const db = requireDb();
