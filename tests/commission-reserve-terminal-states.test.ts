@@ -1338,3 +1338,26 @@ test("referral reward ledgers reject fractional and unsafe minor-unit amounts", 
     db.close();
   }
 });
+
+
+test("Association pool reward ledger rejects fractional and unsafe minor-unit amounts", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insert = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)");
+
+    expect(() => insert.run(
+      "association-reward-fractional-minor", "allocation-reserve-test", "order-reserve-test",
+      "merchant-reserve-test", "product-reserve-test", 0.5, "EGP", "{}",
+    )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount/);
+
+    expect(() => insert.run(
+      "association-reward-unsafe-minor", "allocation-reserve-test", "order-reserve-test",
+      "merchant-reserve-test", "product-reserve-test", Number.MAX_SAFE_INTEGER + 1, "EGP", "{}",
+    )).toThrow(/Association pool reward amount must be an exact safe integer minor-unit amount/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional-minor','association-reward-unsafe-minor')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
