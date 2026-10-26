@@ -77,7 +77,7 @@ WHEN NEW.entry_kind = 'reversal'
      AND original.source_entitlement_type = NEW.source_entitlement_type
      AND original.source_entitlement_id = NEW.source_entitlement_id
      AND original.amount_tahawy = NEW.amount_tahawy
-     AND original.source_amount_minor = NEW.source_amount_minor
+     AND original.source_amount_minor IS NEW.source_amount_minor
      AND original.source_currency = NEW.source_currency
      AND original.source_minor_digits = NEW.source_minor_digits
      AND original.source_fx_snapshot_id IS NEW.source_fx_snapshot_id
