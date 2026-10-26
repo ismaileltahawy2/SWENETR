@@ -80,4 +80,13 @@ A module may be visibly marked “not connected yet” until its real API, autho
 - This aggregation book is separate from Budget Surplus and all customer, merchant, commission, referral-tree, transaction-referral, and Association ledgers. It is not a wallet balance and does not establish cash custody, collateral, backing, or a redemption right.
 - Existing `budget_surplus_tahawy_entries` records eligible/unearned TAHAWY disposition for surplus reasons defined by its schema. Do not repurpose this table as the aggregation book, and do not move aggregation amounts into it just because both are denominated in TAHAWY.
 - Keep owner-only Budget Surplus access rules intact. The aggregation book must have its own data contract, server authorization, immutable source references, idempotency, reversal/reconciliation rules, and tests.
-- Status: requirement documented; no dedicated aggregation-book schema or runtime implementation is claimed until the current schema and handlers are audited and a separately reviewed migration is implemented.
+- Status: requirement documented; this is still a separate future aggregation-book workstream. Do not confuse the owner policy-setting migration with an aggregation-book schema or runtime implementation.
+
+
+## Owner project-share exception persistence foundation — 2026-10-26
+
+- Migration `0106_owner_policy_settings_audit.sql` adds a singleton `project_share_exception` setting with a disabled/version-zero default, plus an idempotency-keyed audit event table.
+- Database triggers reject audit updates/deletes and reject setting updates without a matching pre-inserted audit event, actor, before/after values, timestamp, and monotonic version in the same transaction.
+- The migration is schema-only: no server mutation endpoint or UI activation is implemented, and the UI checkbox remains disabled. The configured owner identity must still be verified on every server mutation.
+- The local D1 smoke harness now checks the setting/audit tables, guard triggers, and safe disabled default.
+- Remaining acceptance gates: owner-authorized transactional handler, explicit confirmation/reason, idempotent replay behavior, audit and rollback tests, proof of Budget Surplus/third-party ledger invariance, and legal/accounting/security review before any financial action.
