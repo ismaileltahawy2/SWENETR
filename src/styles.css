@@ -721,4 +721,10 @@ a { color: inherit; text-decoration: none; }
 .sw-owner-policy-form textarea { resize:vertical; }
 .sw-owner-policy-form input:focus-visible, .sw-owner-policy-form textarea:focus-visible, .sw-owner-policy-form button:focus-visible { outline:2px solid var(--sw-gold-light); outline-offset:2px; }
 .sw-owner-policy-form button:disabled { cursor:not-allowed; opacity:.45; }
+.sw-owner-policy-audit { margin-top:22px; padding-top:16px; border-top:1px solid rgba(215,181,109,.18); }
+.sw-owner-policy-audit h3 { margin:0 0 10px; color:var(--sw-text,#f4f0e8); font-size:15px; }
+.sw-owner-policy-audit-list { display:grid; gap:10px; margin:0; padding-inline-start:22px; }
+.sw-owner-policy-audit-list li { padding:12px; border:1px solid rgba(215,181,109,.14); border-radius:10px; background:rgba(0,0,0,.14); }
+.sw-owner-policy-audit-list p { margin:0 0 6px; overflow-wrap:anywhere; }
+.sw-owner-policy-audit-list small { color:var(--sw-muted,#aaa); font-size:11px; overflow-wrap:anywhere; }
 #project-share-policy-status { color:var(--sw-muted,#aaa); font-size:12px; line-height:1.9; }
