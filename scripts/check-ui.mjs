@@ -104,6 +104,10 @@ if (existsSync(developerRoutePath)) {
     if (!projectShareSection.includes("حصة SWENETR البالغة 50%")) {
       failures.push("src/routes/developer.tsx — project-share exception scope must be explicit");
     }
+    if (!projectShareSection.includes("هذه القيمة تسجّل سياسة المالك فقط") ||
+        !projectShareSection.includes("لا تغيّر حاليًا طريقة احتساب أو تسوية الأموال")) {
+      failures.push("src/routes/developer.tsx — owner policy must clearly disclose that it is metadata only, not an active financial control");
+    }
   }
 }
 
