@@ -77,6 +77,12 @@ WHEN NEW.entry_kind = 'reversal'
      AND original.source_amount_minor = NEW.source_amount_minor
      AND original.source_currency = NEW.source_currency
      AND original.source_minor_digits = NEW.source_minor_digits
+     AND original.source_fx_snapshot_id IS NEW.source_fx_snapshot_id
+     AND original.source_fx_rule_version IS NEW.source_fx_rule_version
+     AND original.source_fx_rate_source IS NEW.source_fx_rate_source
+     AND original.source_fx_effective_at IS NEW.source_fx_effective_at
+     AND original.source_fx_context IS NEW.source_fx_context
+     AND original.choice_policy_version = NEW.choice_policy_version
  )
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY aggregation reversal must exactly compensate its original claim');
