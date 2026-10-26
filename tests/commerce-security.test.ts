@@ -333,3 +333,23 @@ test("storefront keeps one idempotency key for retries and rotates it for a new 
   expect(storefront).toContain("orderIdempotencyKey.current = crypto.randomUUID(); setSelectedProduct(product);");
   expect(storefront).toContain("orderIdempotencyKey.current = null; setSelectedProduct(null);");
 });
+
+
+test("account creation and initial session are persisted in one atomic batch before the session cookie is issued", () => {
+  const start = api.indexOf("export const registerAccount");
+  const end = api.indexOf("export const loginAccount", start + 1);
+  const handler = api.slice(start, end);
+  const batchCall = handler.indexOf("await db.batch(statements)");
+  const cookieIssue = handler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)");
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler).toContain('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)');
+  expect(handler).toContain('INSERT INTO sessions (id,user_id,expires_at)');
+  expect(handler).toContain("const statements = [");
+  expect(batchCall).toBeGreaterThanOrEqual(0);
+  expect(cookieIssue).toBeGreaterThan(batchCall);
+  expect(handler.slice(0, batchCall)).toContain("statements.push(");
+  expect(handler.slice(batchCall + "await db.batch(statements)".length, cookieIssue)).not.toContain("INSERT INTO users");
+  expect(handler).not.toContain('INSERT INTO sessions (id,user_id,expires_at)').toContain("await db.prepare");
+});
