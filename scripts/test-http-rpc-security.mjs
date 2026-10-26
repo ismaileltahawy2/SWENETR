@@ -498,6 +498,7 @@ END;
   if (crossAccountAggregationChoice.response.status >= 500 || crossAccountAggregationChoice.okValue?.s !== 3) {
     throw new Error("Cross-account TAHAWY aggregation claim was not denied: HTTP " + crossAccountAggregationChoice.response.status + " " + crossAccountAggregationChoice.body.slice(0, 900));
   }
+  const budgetSurplusBeforeAggregationChoice = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries;"]);
   const recordedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (recordedAggregationChoice.response.status >= 500 || recordedAggregationChoice.okValue?.s !== 2) {
     throw new Error("Beneficiary's TAHAWY aggregation choice failed: HTTP " + recordedAggregationChoice.response.status + " " + recordedAggregationChoice.body.slice(0, 900));
@@ -531,6 +532,11 @@ END;
   const aggregationLedgerState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(MAX(route_choice),'none')||'|'||COALESCE(MAX(amount_tahawy),'none') FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim';"]);
   if (!aggregationLedgerState.includes("1|swenetr_threshold|" + associationSourceMatch[2])) {
     throw new Error("TAHAWY aggregation choice did not persist exactly once or source amount diverged: " + aggregationLedgerState);
+  }
+  const budgetSurplusAfterAggregationChoice = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries;"]);
+  const budgetState = (output) => output.match(/(?:^|\\n)\\s*(\\d+\\|\\d+)\\s*(?:\\n|$)/)?.[1];
+  if (!budgetState(budgetSurplusBeforeAggregationChoice) || budgetState(budgetSurplusBeforeAggregationChoice) !== budgetState(budgetSurplusAfterAggregationChoice)) {
+    throw new Error("TAHAWY aggregation choice unexpectedly mutated Budget Surplus: before=" + budgetSurplusBeforeAggregationChoice + " after=" + budgetSurplusAfterAggregationChoice);
   }
   console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, exact idempotent retry, source amount snapshot, and premature cash-route denial.");
 
