@@ -47,4 +47,43 @@ describe("owner-approved 50/20/20/10 commission components", () => {
     expect(() => calculateFixedCommissionComponents(1.5)).toThrow(RangeError);
     expect(() => calculateFixedCommissionComponents(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
   });
+
+
+  test("uses deterministic component-order tie breaks for indivisible minor units", () => {
+    expect(calculateFixedCommissionComponents(1)).toEqual({
+      commissionMinor: 1,
+      projectShareMinor: 1,
+      referralTreeShareMinor: 0,
+      transactionReferralShareMinor: 0,
+      associationPoolMinor: 0,
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    expect(calculateFixedCommissionComponents(3)).toEqual({
+      commissionMinor: 3,
+      projectShareMinor: 1,
+      referralTreeShareMinor: 1,
+      transactionReferralShareMinor: 1,
+      associationPoolMinor: 0,
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+  });
+
+  test("conserves the maximum safe integer commission with exact BigInt apportionment", () => {
+    const commissionMinor = Number.MAX_SAFE_INTEGER;
+    const result = calculateFixedCommissionComponents(commissionMinor);
+    expect(
+      result.projectShareMinor + result.referralTreeShareMinor +
+      result.transactionReferralShareMinor + result.associationPoolMinor,
+    ).toBe(commissionMinor);
+    for (const amount of [
+      result.projectShareMinor,
+      result.referralTreeShareMinor,
+      result.transactionReferralShareMinor,
+      result.associationPoolMinor,
+    ]) {
+      expect(Number.isSafeInteger(amount)).toBe(true);
+      expect(amount).toBeGreaterThanOrEqual(0);
+    }
+    expect(result.ruleVersion).toBe("commission-split-v2-50-20-20-10");
+  });
 });
