@@ -1055,6 +1055,33 @@ test("fulfillment allocation rejects a stale canonical-product snapshot", () => 
 });
 
 
+test("a fulfilled order cannot receive a second commission allocation under a new idempotency key", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertAllocation = db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+    insertAllocation.run("allocation-first-attempt", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+
+    expect(() => insertAllocation.run(
+      "allocation-retry-attempt", "order-1", "commission:order-1:retry", "EGP", 1000, 10, 5, 4, 1,
+    )).toThrow();
+
+    expect(db.query(
+      "SELECT id,idempotency_key,status FROM commission_allocations WHERE order_id='order-1'",
+    ).all()).toEqual([{
+      id: "allocation-first-attempt",
+      idempotency_key: "commission:order-1",
+      status: "pending",
+    }]);
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("allocated order attribution cannot be rewritten", () => {
   const db = createMigratedDatabase({ referralCode: "REFERRAL-ORIGINAL" });
   try {
