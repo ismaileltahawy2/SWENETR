@@ -175,6 +175,8 @@ describe("equal merchant association distribution", () => {
       "",
       "   ",
       "seller",
+      " seller ",
+      " merchant-a ",
       null,
       42,
     ] as unknown as string[];
