@@ -28,6 +28,13 @@ TAHAWY precision must be active in the project calculator and every sale-derived
 - Avoid intermediate rounding loss. Persist currency precision, rate snapshot/version, calculation version, TAHAWY remainder, and settlement/rounding events for audit.
 - Use exact integer arithmetic and range checks; never guess missing exchange rates.
 
+## Budget Surplus privacy and access control
+- Every confirmed unearned TAHAWY/minor-unit amount is routed directly to the separate Budget Surplus ledger with a distinct, auditable reason and idempotency key.
+- Budget Surplus is not a normal operating budget, merchant balance, referral pool, or Association pool. It must never be silently reassigned to another component.
+- The surplus ledger and its balances/details are visible only to the project owner through the private developer interface. Merchants, customers, referral participants, Association participants, ordinary administrators, and AI agents must not be able to read it.
+- Enforce this restriction server-side on every read and export; hiding a UI element is not authorization. Deny access by default and test unauthorized roles and direct API calls.
+- Review-pending or ambiguous entitlements remain in a protected review reserve until evidence resolves them; they must not be booked as confirmed surplus prematurely.
+
 ## Accounting invariants
 1. Component targets remain 50/20/20/10.
 2. Each sale has one idempotent allocation snapshot.
@@ -44,3 +51,4 @@ TAHAWY precision must be active in the project calculator and every sale-derived
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
 - Missing/unverified codes, ambiguous attribution, confirmed no-entitlement, odd minor units, duplicate listings and idempotent retries are covered.
 - TAHAWY accumulation tests prove that many fractional accruals settle without losing or creating value.
+- Budget Surplus tests prove direct routing of confirmed unearned amounts, immutable audit reasons, idempotency, and owner-only access through the developer interface, including rejection of direct API access by every other role.
