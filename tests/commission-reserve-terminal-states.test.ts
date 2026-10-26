@@ -2045,6 +2045,29 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
 
 
 
+test("allocated order commercial snapshot cannot be rewritten", () => {
+  const db = createMigratedDatabase();
+  try {
+    // createMigratedDatabase seeds this order with a commission allocation.
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-reserve-test'",
+    ).get()).toEqual({ count: 1 });
+
+    expect(() => db.query(
+      "UPDATE orders SET referral_code='rewritten-after-allocation' WHERE id='order-reserve-test'",
+    ).run()).toThrow(/order commercial snapshot is immutable/);
+
+    expect(db.query(
+      "SELECT referral_code FROM orders WHERE id='order-reserve-test'",
+    ).get()).toEqual({ referral_code: null });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-reserve-test'",
+    ).get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("unallocated order commercial snapshot cannot be rewritten", () => {
   const db = createMigratedDatabase();
   try {
