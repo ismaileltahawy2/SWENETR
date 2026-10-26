@@ -1335,12 +1335,12 @@ test("referral ledgers cannot transition into payout states before review contro
   }
 });
 
-test("TAHAWY Association payout kill switch rejects real INSERT and UPDATE attempts", () => {
+test("TAHAWY Association payout kill switch rejects every payout state on INSERT and UPDATE", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
-    // Isolate the payout gate from the separate allocation/eligibility/pool guards.
-    // The fixture is intentionally inserted as held, then the production guards are restored
-    // before attempting the forbidden state transition.
+    // Isolate the payout gate from separate allocation/eligibility/pool guards.
+    // A held fixture is seeded with those unrelated guards temporarily disabled;
+    // all production guards are restored before state-transition assertions.
     const unrelatedGuards = [
       "trg_association_reward_tahawy_allocation_matches",
       "trg_association_reward_tahawy_eligibility_guard",
@@ -1353,13 +1353,15 @@ test("TAHAWY Association payout kill switch rejects real INSERT and UPDATE attem
     });
     for (const name of unrelatedGuards) db.exec(`DROP TRIGGER ${name}`);
     try {
-      expect(() => db.query(
-        "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
-      ).run(
-        "association-payout-insert-blocked", "allocation-reserve-test", "order-reserve-test",
-        "association-eligible-merchant", "association-eligible-product", "1", "EGP",
-        "commission-split-v2-50-20-20-10", "test-only payout-gate fixture", "payable",
-      )).toThrow(/payouts remain disabled pending full reconciliation/);
+      for (const status of ["eligible", "payable", "paid"] as const) {
+        expect(() => db.query(
+          "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        ).run(
+          `association-payout-insert-${status}`, "allocation-reserve-test", "order-reserve-test",
+          "association-eligible-merchant", "association-eligible-product", "1", "EGP",
+          "commission-split-v2-50-20-20-10", "test-only payout-gate fixture", status,
+        )).toThrow(/payouts remain disabled pending full reconciliation/);
+      }
 
       db.query(
         "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -1372,19 +1374,22 @@ test("TAHAWY Association payout kill switch rejects real INSERT and UPDATE attem
       for (const sql of saved) db.exec(sql);
     }
 
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status='payable' WHERE id='association-payout-update-blocked'",
-    ).run()).toThrow(/payouts remain disabled pending full reconciliation/);
+    for (const status of ["eligible", "payable", "paid"] as const) {
+      expect(() => db.query(
+        "UPDATE association_reward_tahawy SET status=? WHERE id='association-payout-update-blocked'",
+      ).run(status)).toThrow(/payouts remain disabled pending full reconciliation/);
+      expect(db.query(
+        "SELECT status FROM association_reward_tahawy WHERE id='association-payout-update-blocked'",
+      ).get()).toEqual({ status: "held" });
+    }
     expect(db.query(
-      "SELECT status FROM association_reward_tahawy WHERE id='association-payout-update-blocked'",
-    ).get()).toEqual({ status: "held" });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM association_reward_tahawy WHERE id='association-payout-insert-blocked'",
+      "SELECT COUNT(*) AS count FROM association_reward_tahawy WHERE id IN ('association-payout-insert-eligible','association-payout-insert-payable','association-payout-insert-paid')",
     ).get()).toEqual({ count: 0 });
   } finally {
     db.close();
   }
 });
+
 
 test("TAHAWY-native Association ledger has database-level settlement kill switch", () => {
   const db = createMigratedDatabase();
