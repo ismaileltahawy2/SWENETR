@@ -104,7 +104,13 @@ export function distributeAssociationPool(
   if (!sellerMerchantId.trim()) throw new TypeError("sellerMerchantId is required");
 
   const eligibleMerchantIds = [...new Set(candidateMerchantIds)]
-    .filter((id) => typeof id === "string" && id.trim().length > 0 && id !== sellerMerchantId)
+    .filter(
+      (id) =>
+        typeof id === "string" &&
+        id.length > 0 &&
+        id === id.trim() &&
+        id !== sellerMerchantId,
+    )
     .sort();
 
   if (eligibleMerchantIds.length === 0) {
