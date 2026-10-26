@@ -129,10 +129,14 @@ export function distributeAssociationPool(
   candidateMerchantIds: readonly string[],
 ): AssociationDistribution {
   assertMinorAmount(poolMinor, "poolMinor");
-  if (!sellerMerchantId.trim()) throw new TypeError("sellerMerchantId is required");
+  if (!sellerMerchantId.trim() || sellerMerchantId.trim() !== sellerMerchantId) {
+    throw new TypeError("sellerMerchantId must be a canonical, non-empty identity");
+  }
 
+  // Identity values are keys, not display labels: reject padded candidates rather than
+  // silently treating them as distinct merchants or allowing a padded seller to self-reward.
   const eligibleMerchantIds = [...new Set(candidateMerchantIds)]
-    .filter((id) => typeof id === "string" && id.trim().length > 0 && id !== sellerMerchantId)
+    .filter((id) => typeof id === "string" && id.length > 0 && id.trim() === id && id !== sellerMerchantId)
     .sort();
 
   if (eligibleMerchantIds.length === 0) {
