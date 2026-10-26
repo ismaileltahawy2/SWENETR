@@ -21,25 +21,34 @@ function normalize(value: string): string {
 
 /**
  * Exact eligibility includes verified product identity/specification, production
- * year, and the listed price/currency. A price mismatch intentionally disqualifies.
+ * year, and the listed price/currency. Missing values intentionally fail closed.
  */
 export function hasExactProductAndPriceMatch(
   candidate: ExactProductMatch,
   source: ExactProductMatch,
 ): boolean {
+  const candidateYear = normalize(candidate.manufacturingYear);
+  const sourceYear = normalize(source.manufacturingYear);
+  const candidateCurrency = candidate.currency.trim().toUpperCase();
+  const sourceCurrency = source.currency.trim().toUpperCase();
+
   return Boolean(
     candidate.canonicalProductKey.trim() &&
     source.canonicalProductKey.trim() &&
     normalize(candidate.canonicalProductKey) === normalize(source.canonicalProductKey) &&
-    normalize(candidate.manufacturingYear) === normalize(source.manufacturingYear) &&
+    candidateYear &&
+    sourceYear &&
+    candidateYear === sourceYear &&
     Number.isSafeInteger(candidate.priceMinor) &&
     Number.isSafeInteger(source.priceMinor) &&
     candidate.priceMinor >= 0 &&
     source.priceMinor >= 0 &&
     candidate.priceMinor === source.priceMinor &&
-    normalize(candidate.currency) === normalize(source.currency) &&
-    /^[A-Z]{3}$/.test(candidate.currency.trim().toUpperCase()) &&
-    /^[A-Z]{3}$/.test(source.currency.trim().toUpperCase())
+    candidateCurrency &&
+    sourceCurrency &&
+    candidateCurrency === sourceCurrency &&
+    /^[A-Z]{3}$/.test(candidateCurrency) &&
+    /^[A-Z]{3}$/.test(sourceCurrency)
   );
 }
 
