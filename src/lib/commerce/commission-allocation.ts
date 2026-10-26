@@ -142,3 +142,75 @@ export function distributeAssociationPool(
     undistributedMinor: poolMinor - distributedMinor,
   };
 }
+
+
+/**
+ * Owner-approved four-component commission split. This is the authoritative
+ * 50/20/20/10 target for new commission paths; legacy 50/40/10 allocation
+ * remains available only for existing persisted schema until its migration
+ * and all consumers are switched atomically.
+ *
+ * Amounts are integer minor units. Largest-remainder apportionment conserves
+ * every unit; ties are resolved in the fixed order project, referral tree,
+ * transaction referral, Association. The project target weight is never edited
+ * by runtime policy or automated code.
+ */
+export const FIXED_COMMISSION_RULE_VERSION = "commission-split-v2-50-20-20-10" as const;
+
+export type FixedCommissionComponents = {
+  commissionMinor: number;
+  projectShareMinor: number;
+  referralTreeShareMinor: number;
+  transactionReferralShareMinor: number;
+  associationPoolMinor: number;
+  ruleVersion: typeof FIXED_COMMISSION_RULE_VERSION;
+};
+
+const FIXED_COMPONENT_WEIGHTS = [
+  { key: "projectShareMinor", weight: 50 },
+  { key: "referralTreeShareMinor", weight: 20 },
+  { key: "transactionReferralShareMinor", weight: 20 },
+  { key: "associationPoolMinor", weight: 10 },
+] as const;
+
+export function calculateFixedCommissionComponents(
+  commissionMinor: number,
+): FixedCommissionComponents {
+  assertMinorAmount(commissionMinor, "commissionMinor");
+
+  const parts = FIXED_COMPONENT_WEIGHTS.map((component, order) => {
+    const numerator = BigInt(commissionMinor) * BigInt(component.weight);
+    return {
+      ...component,
+      order,
+      amount: Number(numerator / 100n),
+      remainder: Number(numerator % 100n),
+    };
+  });
+
+  let unallocated = commissionMinor - parts.reduce((sum, part) => sum + part.amount, 0);
+  const priority = [...parts].sort(
+    (a, b) => b.remainder - a.remainder || a.order - b.order,
+  );
+  for (let i = 0; unallocated > 0; i += 1, unallocated -= 1) {
+    priority[i % priority.length].amount += 1;
+  }
+
+  const byKey = Object.fromEntries(parts.map((part) => [part.key, part.amount])) as
+    Pick<FixedCommissionComponents,
+      "projectShareMinor" | "referralTreeShareMinor" |
+      "transactionReferralShareMinor" | "associationPoolMinor">;
+
+  if (
+    byKey.projectShareMinor + byKey.referralTreeShareMinor +
+      byKey.transactionReferralShareMinor + byKey.associationPoolMinor !== commissionMinor
+  ) {
+    throw new Error("Fixed 50/20/20/10 commission conservation invariant failed");
+  }
+
+  return {
+    commissionMinor,
+    ...byKey,
+    ruleVersion: FIXED_COMMISSION_RULE_VERSION,
+  };
+}
