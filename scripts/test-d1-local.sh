@@ -44,3 +44,32 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
   echo "D1 smoke check failed: commission allocation guard is missing after migrations" >&2
   exit 1
 }
+
+
+# Commission-policy schema smoke checks. These run only against the local test D1.
+for COLUMN in referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version; do
+  COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='$COLUMN';")"
+  printf '%s\n' "$COLUMN_CHECK"
+  printf '%s' "$COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: commission_allocations.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries; do
+  TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\n' "$TABLE_CHECK"
+  printf '%s' "$TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: required commission table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_user_referral_code_on_user_insert; do
+  TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$TRIGGER_CHECK"
+  printf '%s' "$TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: required commission guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
