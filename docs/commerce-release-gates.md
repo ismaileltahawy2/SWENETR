@@ -3,15 +3,15 @@
 ## Accepted pricing rule (2026-10-25)
 
 - Product listings show the merchant's listed unit price unchanged.
-- SWENETR commission is calculated once from the merchant-listed unit price, rounded to the smallest currency unit, and shown as a separate line item.
-- Customer total for a SWENETR-direct order is `unit_price_minor × quantity + swenetr_commission_unit_minor × quantity + external_platform_fee_total_minor`.
+- SWENETR commission is calculated once from the full merchant-listed order subtotal (`unit_price_minor × quantity`) and rounded to the smallest currency unit. Any per-unit commission shown on product cards is indicative only, not the accounting source of truth.
+- Customer total for a SWENETR-direct order is `unit_price_minor × quantity + swenetr_commission_total_minor + external_platform_fee_total_minor`.
 - External-platform fees are recorded only when the platform policy actually applies and the amount, platform ID, and policy version are known.
 - The commission allocation is 50% SWENETR / 40% referral share / 10% Merchant Association Pool. Shares are split from the saved commission snapshot, never recalculated as 1% of the customer total.
 
 ## Migration sequence and integrity
 
 - `0014_order_price_uplift_snapshot.sql` adds historical base-price snapshots without changing historical order totals.
-- `0015_order_separate_commission.sql` adds per-unit commission and optional platform-fee snapshots; SQL triggers validate the rate, arithmetic, policy metadata, and total.
+- `0015_order_separate_commission.sql` adds an indicative per-unit commission, the exact order-level commission snapshot, and optional platform-fee snapshots; SQL triggers validate the rate, arithmetic, policy metadata, and total.
 - `0016_commission_basis_integrity.sql` records and validates `commission_basis_minor` separately from `gross_minor` (the customer total), and locks commission snapshots after allocation.
 - The original 1%-of-`gross_minor` table check was removed from the draft `0005_merchant_association_pool.sql` because it would double-count a commission already included in the customer total. The draft integration now validates the allocation against the saved order commission snapshot.
 - PR #24's `0005_product_owner_history_guard.sql` duplicates the equivalent trigger already in `0013_product_owner_immutable_after_orders.sql`; do not add a second migration under the colliding number.
@@ -19,10 +19,10 @@
 
 ## Required verification
 
-- [x] Pure pricing helper tests cover 1% rounding, zero prices, safe-integer bounds, and multi-unit totals.
+- [x] Pure pricing helper tests cover 1% rounding, zero prices, safe-integer bounds, and order-subtotal rounding (including small-unit multi-quantity orders).
 - [x] Migration tests preserve historical totals and reject invalid commission/platform-fee snapshots.
 - [x] Ledger SQLite tests verify 50/40/10 conservation and reject commission calculated from the customer total.
 - [x] API rejects fulfillment for legacy orders without a saved commission-rate snapshot.
-- [ ] Verify the current integration branch's latest CircleCI run after every new commit.
+- [x] CircleCI passed on commit `ec0bcc01c01ccd50a75d084312b46ec44c811bd9` (lint, typecheck, automated tests, local-only D1 migration smoke test, Cloudflare Worker build, and app build). Recheck after subsequent commits.
 - [ ] Reconcile the full migration ledger and test the complete chain against Cloudflare D1 staging before any deployment decision.
 - [ ] Review refunds, chargebacks, multi-currency conversions, and payout/settlement controls separately; settlement remains disabled.
