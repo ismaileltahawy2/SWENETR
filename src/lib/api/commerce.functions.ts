@@ -640,6 +640,13 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "سجّل الدخول أولًا لتسجيل اختيار تجميع الطحاوي." };
     }
 
+    // The current schema stores one route per source claim, but the approved
+    // live-wallet option is a single threshold-level decision over the accumulated
+    // balance. Do not misrepresent a per-source row as authorization to settle cash.
+    if (data.routeChoice === "direct_live_currency") {
+      return { ok: false as const, message: "اختيار التحويل إلى المحفظة النقدية يتطلب سجل قرار مستقلًا عند بلوغ العتبة؛ لم يُسجل أي اختيار أو تحويل." };
+    }
+
     const db = requireDb();
     const existing = await db.prepare(
       "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
