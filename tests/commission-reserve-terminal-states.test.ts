@@ -2128,27 +2128,26 @@ test("unallocated order commercial snapshot cannot be rewritten", () => {
 
 
 
-test("legacy commission-basis initialization cannot smuggle a commercial snapshot rewrite", () => {
+test("commercial snapshot rewrite cannot be combined with a commission-basis no-op", () => {
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-snapshot-combined-rewrite", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 0, "pending",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
     );
 
-    // Confirm this fixture really exercises the legacy zero-basis exception.
+    // Current schema requires the basis to match the merchant-listed total.
     expect(db.query(
       "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-combined-rewrite'",
     ).get()).toEqual({
-      commission_basis_minor: 0,
+      commission_basis_minor: 1000,
       total_minor: 1000,
       referral_code: null,
     });
 
-    // The legacy initialization exception must not permit referral attribution
-    // to change in the same write.
+    // Repeating the basis value must not create an exception for rewriting attribution.
     expect(() => db.query(
       "UPDATE orders SET commission_basis_minor=total_minor, referral_code='rewritten-referral' WHERE id='order-snapshot-combined-rewrite'",
     ).run()).toThrow(/order commercial snapshot is immutable/);
@@ -2156,7 +2155,7 @@ test("legacy commission-basis initialization cannot smuggle a commercial snapsho
     expect(db.query(
       "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-combined-rewrite'",
     ).get()).toEqual({
-      commission_basis_minor: 0,
+      commission_basis_minor: 1000,
       total_minor: 1000,
       referral_code: null,
     });
@@ -2170,20 +2169,20 @@ test("legacy commission-basis initialization cannot smuggle a commercial snapsho
 
 
 
-test("legacy commission-basis initialization is allowed without snapshot changes", () => {
+test("setting the existing commission basis to the order total is an idempotent no-op", () => {
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-snapshot-legacy-basis-only", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 0, "pending",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
     );
 
     expect(db.query(
       "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-legacy-basis-only'",
     ).get()).toEqual({
-      commission_basis_minor: 0,
+      commission_basis_minor: 1000,
       total_minor: 1000,
       referral_code: null,
     });
