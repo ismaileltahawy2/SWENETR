@@ -861,3 +861,11 @@ For every future owner addition, record requirement and approval status, assess 
 - The local D1 harness explicitly uses `wrangler.d1-test.jsonc`, the test-only database name, a zero placeholder ID, and `--local`; it applies migrations twice and checks schema/trigger presence. This is a good safety boundary, but no local execution was performed from this read-only repository inspection.
 - Existing `0062_order_snapshot_immutable.sql` contains a narrow legacy initialization exception for `commission_basis_minor` from zero to `total_minor` only when no commission allocation exists; later migration `0098_order_snapshot_guard_exception.sql` should be checked against that invariant before any trigger edits. No migration was changed in this audit.
 - Next evidence step: inspect the Git history around the migration-number gap and run the local D1 harness in an executable repository environment. Keep schema and production data untouched.
+
+
+## 2026-10-27 — D1 smoke-check coverage improvement
+
+- Static review found `scripts/test-d1-local.sh` queried both `commission_basis_minor` and `customer_user_id` from `pragma_table_info('orders')`, but only asserted the first column. The harness now explicitly fails if `orders.customer_user_id` is missing, matching migration `0070_order_customer_account_link.sql` and the customer-identity/referral-tree dependency.
+- This is a test-coverage correction only; it does not change schema or financial behavior.
+- Verification boundary: the new commit `338c138854ea8704c970c09a66edf86dea868445` has CircleCI status **pending** at last check. The previous documentation-only commit `77a18ea8e15c633dccdc37d348a297c2e8444d16` was **success**. Do not transfer that result to the newer script commit.
+- Local D1 migration execution has not been run from this read-only connector session. CI must confirm the new smoke check passes before this change is called verified.
