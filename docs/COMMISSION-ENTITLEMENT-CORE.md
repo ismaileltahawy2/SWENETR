@@ -52,3 +52,22 @@ TAHAWY precision must be active in the project calculator and every sale-derived
 - Missing/unverified codes, ambiguous attribution, confirmed no-entitlement, odd minor units, duplicate listings and idempotent retries are covered.
 - TAHAWY accumulation tests prove that many fractional accruals settle without losing or creating value.
 - Budget Surplus tests prove direct routing of confirmed unearned amounts, immutable audit reasons, idempotency, and owner-only access through the developer interface, including rejection of direct API access by every other role.
+
+
+## Implementation status — 2026-10-26 (do not interpret as completed payouts)
+
+Implemented in source:
+- Pure fixed-split helper calculateFixedCommissionComponents for 50/20/20/10 with deterministic largest-remainder conservation and tests.
+- Exact TAHAWY arithmetic helper using bigint, with fraction-preserving settlement helper and arithmetic tests.
+- Additive migrations 0064–0067 for v2 component snapshots, referral-tree and transaction-referral reward ledgers, generated referral codes, ancestry edges, version-aware database split validation, per-component caps, and fail-closed payout-state guards.
+- Local D1 smoke checks now assert the new commission columns, tables, split guard, referral component caps and payout gates.
+- Budget Surplus owner-only server endpoint and private developer ledger screen; owner identity is configured separately and access fails closed if unset.
+
+Not yet complete:
+- placeOrder/fulfillment still calls the legacy 50/40/10 allocator. The new v2 helper and schema are not yet the active end-to-end transaction path.
+- The order's existing referral_code is currently only text and is not verified registration ancestry or proof of a merchant-to-merchant reroute. Never infer one mechanism from the other.
+- Referral-tree ancestry verification, reroute evidence, component-by-component dispositions, full TAHAWY accrual/settlement and reconciliation are not yet wired end-to-end.
+- The private surplus screen reads the existing minor-unit surplus ledger; it is not yet a complete TAHAWY accrual ledger.
+- No commission payout may be enabled until these gaps have implementation tests and reconciliation proof.
+
+Last recorded CircleCI verification for commit abc97582af09420197db718c59fd7aba35ac0fea succeeded. That verifies the repository's configured CI checks at that commit, not the unfinished end-to-end financial workflow above.
