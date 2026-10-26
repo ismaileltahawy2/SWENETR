@@ -284,7 +284,7 @@ test("commission reserve totals cannot exceed the allocation's matching split", 
 
     // Updating an existing reserve must not bypass the same bucket cap enforced on insert.
     expect(() => db.query(
-      "UPDATE commission_reserves SET amount_minor=4 WHERE id='reserve-referral-valid'",
+      "UPDATE commission_reserves SET amount_minor=8 WHERE id='reserve-referral-valid'",
     ).run()).toThrow(/commission reserves exceed the allocation bucket share/);
     expect(db.query(
       "SELECT id,amount_minor FROM commission_reserves WHERE id IN ('reserve-referral-valid','reserve-referral-valid-2') ORDER BY id",
