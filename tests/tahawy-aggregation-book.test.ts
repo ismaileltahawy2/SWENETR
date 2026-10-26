@@ -137,6 +137,8 @@ describe("isolated TAHAWY aggregation book", () => {
 
   test("rejects malformed amount, currency, and incomplete FX evidence", () => {
     expect(() => insertEntry(claim({ id: "bad-amount", amount_tahawy: "2.5", source_entitlement_id: "source-2", idempotency_key: "aggregate:source-2" }))).toThrow();
+    expect(() => insertEntry(claim({ id: "leading-zero-amount", amount_tahawy: "0200", source_entitlement_id: "source-2b", idempotency_key: "aggregate:source-2b" }))).toThrow();
+    expect(() => insertEntry(claim({ id: "leading-zero-source-amount", source_amount_minor: "0200", source_entitlement_id: "source-2c", idempotency_key: "aggregate:source-2c" }))).toThrow();
     expect(() => insertEntry(claim({ id: "bad-currency", source_currency: "egp", source_entitlement_id: "source-3", idempotency_key: "aggregate:source-3" }))).toThrow();
     expect(() => insertEntry(claim({
       id: "bad-fx-evidence",
