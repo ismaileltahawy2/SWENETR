@@ -728,3 +728,13 @@ This section is the active dependency order. Older checklists remain historical 
 - Added `placeOrder` to the generated transport ID contract check so the test derives the RPC ID from the exact build instead of hard-coding it.
 - Verification: CircleCI `ci/circleci: verify` reported **success** on [`20d6a6e`](https://github.com/ismaileltahawy2/SWENETR/commit/20d6a6eb5c8897faaf02bf24fadcf86b17019c96), [run details](https://app.circleci.com/workflow/d8996642-256b-4f5c-b861-187e2aae2316/job/75665a0a-fc9f-4882-9561-91db3d152169).
 - Status: **TESTED** for the listed Worker/RPC cases on the exact code commit. Remaining: registration/login cookie issuance and Association eligibility-race testing. The temporary DB and forced-failure trigger are confined to the local test harness.
+
+
+## Owner-only project commission-share exception control — 2026-10-26
+
+- Added a clearly scoped, visibly disabled opt-in control to the private /developer owner interface for the project's own 50% commission share only.
+- Added styling and documented the acceptance gates: persisted server-side setting, trusted owner authorization on every request, explicit confirmation, append-only audit record, idempotent semantics, and regression tests. The client checkbox must never authorize a financial operation.
+- The control is intentionally disabled and is not a financial feature. It does not alter the 50/20/20/10 split, referral/Association entitlements, customer/merchant balances, or Budget Surplus; it does not enable payments, payouts, or SWENETR issuance.
+- Added check:ui assertions to prevent accidental removal of the explicit scope, disabled state, or user-facing disclosure. The matcher was changed to simple bounded string slicing to avoid regex-escaping ambiguity.
+- Verification status: the last confirmed status for commit 0bd4a25 was CircleCI failure ([run #1679](https://circleci.com/gh/ismaileltahawy2/SWENETR/1679)); CircleCI's job details require authentication, so the precise failing step has not been confirmed. Later commits are queued/awaiting status at this checkpoint. Do not label this UI change verified until CircleCI passes.
+- Next: inspect the exact failing CircleCI step when its logs are accessible; run full UI contract, adaptation check, lint, typecheck, full test suite, local D1 smoke, Worker RPC security tests, and both build targets. Then implement a server-backed policy setting only after a migration/schema, owner-only read/write handlers, immutable audit events, concurrency/idempotency design, and direct API authorization tests are defined.
