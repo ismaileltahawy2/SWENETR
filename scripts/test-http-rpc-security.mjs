@@ -112,9 +112,13 @@ VALUES ('rpc-merchant-a','RPC Test Merchant A','rpc-merchant-a@example.invalid',
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-b','RPC Test Merchant B','rpc-merchant-b@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-c','RPC Test Merchant C','rpc-merchant-c@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-association','SWENETR Test Brand','RPC Model','new','rpc-association-canonical-key','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-association-remainder','SWENETR Test Brand','RPC Remainder Model','new','rpc-association-remainder-key','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -145,6 +149,12 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-association-match-duplicate','rpc-merchant-b','RPC Association duplicate listing fixture',1000,'EGP',5,'active','rpc-canonical-association');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-association-valid','rpc-merchant-a','RPC Association valid-sale fixture',1000,'EGP',4,'active','rpc-canonical-association');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-association-remainder-sale','rpc-merchant-a','RPC Association remainder-sale fixture',1000,'EGP',4,'active','rpc-canonical-association-remainder');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-association-remainder-match-b','rpc-merchant-b','RPC Association remainder matching B',1000,'EGP',5,'active','rpc-canonical-association-remainder');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-association-remainder-match-c','rpc-merchant-c','RPC Association remainder matching C',1000,'EGP',5,'active','rpc-canonical-association-remainder');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -173,6 +183,10 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
 VALUES
   ('rpc-order-association-valid','rpc-product-association-valid','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-order-association-remainder','rpc-product-association-remainder-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-remainder');
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -210,7 +224,7 @@ END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=7 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
     throw new Error("Local Worker fixture did not seed exactly one order: " + status);
   }
@@ -462,7 +476,17 @@ END;
   if (!associationValidState.includes("fulfilled|1|1|1|rpc-merchant-b|rpc-product-association-match|0|0")) {
     throw new Error("Eligible Association reward failed seller exclusion/pool conservation: " + associationValidState);
   }
-  console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, and exact pool conservation.");
+  console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, duplicate-listing deduplication, and exact pool conservation.");
+
+  const associationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (associationRemainder.response.status >= 500 || !(associationRemainder.okValue?.t === 2 && associationRemainder.okValue?.s === 2)) {
+    throw new Error("Association fractional-remainder fulfillment failed: HTTP " + associationRemainder.response.status + " " + associationRemainder.body.slice(0, 1000));
+  }
+  const associationRemainderState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-remainder';"]);
+  if (!associationRemainderState.includes("fulfilled|1|0|1|fractional_minor_unit_remainder|0|2")) {
+    throw new Error("Association fractional-minor-unit remainder was not conserved in Budget Surplus: " + associationRemainderState);
+  }
+  console.log("[http-rpc-security] Association minor-unit remainder was conserved in Budget Surplus while TAHAWY shares were recorded separately.");
 
   const associationRace = await postServerFunction(id, { orderId: "rpc-order-association-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (associationRace.response.status >= 500 || !(associationRace.okValue?.t === 2 && associationRace.okValue?.s === 3)) {
