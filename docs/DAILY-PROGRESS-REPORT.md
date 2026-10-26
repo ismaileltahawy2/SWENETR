@@ -96,3 +96,14 @@ For each workstream, compute its percentage as the weighted average of its concr
 - No SWENETR/live-currency conversion in either direction; no assumption that SWENETR equals any live currency or its smallest unit.
 - A separate owner-only Budget Surplus line is required to record the live-currency valuation associated with aggregation activity in TAHAWY units, using a formula still to be defined and approved. This is not part of customer wallets and must not be described as SWENETR backing without separate approval.
 - Implementation remains pending design, legal/accounting review and tests; project completion remains **baseline pending audit**.
+
+
+## Owner correction — independent aggregation financial book — 2026-10-26
+
+The original-currency amount associated with TAHAWY units selected for the future SWENETR path must be recorded in a **dedicated financial book**, not in Budget Surplus. This supersedes the earlier report wording that placed this aggregation valuation in a separate Budget Surplus line.
+
+Required record: exact TAHAWY quantity; original source amount and currency code; source event/entitlement reference; and, where relevant, the actual FX quote/rate metadata and currency minor-unit rules. Any planned SWENETR units remain a separate deferred field/reference and are not a fiat valuation.
+
+Keep this book separate from Budget Surplus, customer wallets, merchant balances, commission/referral/Association ledgers and ordinary operating budget. Do not claim backing, reserves, cash custody or market value based on the original-currency amount. Mining/issuance remains deferred pending lawful method, legal/accounting/tax/security review and explicit owner approval.
+
+**Implementation status:** documentation decision recorded; schema and runtime enforcement still require audit and tests. Do not report the book as implemented until verified.
