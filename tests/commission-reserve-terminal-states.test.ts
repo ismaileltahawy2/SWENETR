@@ -1956,33 +1956,51 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
 test("referral reward ledgers reject fractional and unsafe minor-unit amounts", () => {
   const db = createMigratedDatabase();
   try {
-    const insertTree = db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
-    const insertTransaction = db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)");
-
-    for (const [id, amount] of [
-      ["tree-fractional", 1.5],
-      ["tree-unsafe", Number.MAX_SAFE_INTEGER + 1],
-    ] as const) {
-      expect(() => insertTree.run(
-        id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test", "customer-reserve-test",
-        0, amount, "EGP", "referral-test-v1", "test-ancestry", "test-attribution",
-      )).toThrow(/referral tree reward amount must be an exact safe integer minor-unit amount/);
+    // Isolate exact-amount validation from independent component and shared-pool caps.
+    const capNames = [
+      "trg_referral_tree_reward_component_cap",
+      "trg_transaction_referral_reward_component_cap",
+      "trg_referral_tree_reward_aggregate_share_cap_insert",
+      "trg_transaction_referral_reward_aggregate_share_cap_insert",
+    ];
+    const saved = capNames.map((name) => {
+      const row = db.query(`SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?`).get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing referral validation-isolation trigger: ${name}`);
+      return row.sql;
+    });
+    for (const name of capNames) db.exec(`DROP TRIGGER "${name}"`);
+    try {
+      const insertTree = db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)");
+      const insertTransaction = db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)");
+  
+      for (const [id, amount] of [
+        ["tree-fractional", 1.5],
+        ["tree-unsafe", Number.MAX_SAFE_INTEGER + 1],
+      ] as const) {
+        expect(() => insertTree.run(
+          id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test", "customer-reserve-test",
+          0, amount, "EGP", "referral-test-v1", "test-ancestry", "test-attribution",
+        )).toThrow(/referral tree reward amount must be an exact safe integer minor-unit amount/);
+      }
+  
+      for (const [id, amount] of [
+        ["transaction-fractional", 1.5],
+        ["transaction-unsafe", Number.MAX_SAFE_INTEGER + 1],
+      ] as const) {
+        expect(() => insertTransaction.run(
+          id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test", "customer-reserve-test",
+          amount, "EGP", "transaction-referral-test-v1", "test-eligibility",
+        )).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
+      }
+  
+      expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id IN ('tree-fractional','tree-unsafe')").get())
+        .toEqual({ count: 0 });
+      expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id IN ('transaction-fractional','transaction-unsafe')").get())
+        .toEqual({ count: 0 });
+  
+    } finally {
+      for (const sql of saved) db.exec(sql);
     }
-
-    for (const [id, amount] of [
-      ["transaction-fractional", 1.5],
-      ["transaction-unsafe", Number.MAX_SAFE_INTEGER + 1],
-    ] as const) {
-      expect(() => insertTransaction.run(
-        id, "allocation-reserve-test", "order-reserve-test", "merchant-reserve-test", "customer-reserve-test",
-        amount, "EGP", "transaction-referral-test-v1", "test-eligibility",
-      )).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
-    }
-
-    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id IN ('tree-fractional','tree-unsafe')").get())
-      .toEqual({ count: 0 });
-    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id IN ('transaction-fractional','transaction-unsafe')").get())
-      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
