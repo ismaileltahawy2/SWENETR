@@ -24,7 +24,7 @@ function claim(overrides: Record<string, string | null> = {}) {
     source_entitlement_type: "referral_tree_reward",
     source_entitlement_id: "source-entitlement-1",
     amount_tahawy: "200000",
-    source_amount_minor: "35",
+    source_amount_minor: null,
     source_currency: "EGP",
     source_minor_digits: "2",
     source_fx_snapshot_id: null,
