@@ -1988,3 +1988,57 @@ test("database rejects referral ancestry cycles while preserving the first edge"
     db.close();
   }
 });
+
+
+test("referral reward ledgers reject cross-order allocation attribution", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-referral-cross-order", "product-reserve-test", "merchant-reserve-test",
+      "Test Customer", "0000000000", "Cross-order attribution fixture", 1, 1000, 1000, "accepted",
+    );
+
+    // Keep this test focused on allocation/order binding rather than the separate
+    // v2 component-cap policy; restore the production caps before closing the DB.
+    const capNames = [
+      "trg_referral_tree_reward_component_cap",
+      "trg_transaction_referral_reward_component_cap",
+    ];
+    const saved = capNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing referral component cap: ${name}`);
+      return row.sql;
+    });
+    for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
+    try {
+      expect(() => db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
+        "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP",
+        "referral-tree-v1", "test ancestry", "test attribution",
+      )).toThrow(/referral tree reward must match its allocation order and currency/);
+
+      expect(() => db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-cross-order-reward", "allocation-reserve-test", "order-referral-cross-order",
+        "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
+        "transaction-referral-v1", "test reroute evidence",
+      )).toThrow(/transaction referral reward must match its allocation order and currency/);
+    } finally {
+      for (const sql of saved) db.exec(sql);
+    }
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-cross-order-reward'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='transaction-cross-order-reward'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
