@@ -87,3 +87,47 @@ export function distributeTransactionReferralPool(
   const distributed = shares.reduce((sum, item) => sum + item.amountMinor, 0);
   return { shares, undistributedMinor: poolMinor - distributed };
 }
+
+
+export type TreeReferralTahawyShare = {
+  userId: string;
+  depthFromRoot: number;
+  weight: bigint;
+  amountTahawy: bigint;
+};
+
+/** Exact TAHAWY equivalent of the fixed parent-half-child tree rule. */
+export function distributeReferralTreePoolTahawy(
+  poolTahawy: bigint,
+  verifiedRootToLeafUserIds: readonly string[],
+): { shares: TreeReferralTahawyShare[]; undistributedTahawy: bigint } {
+  if (typeof poolTahawy !== "bigint" || poolTahawy < 0n) {
+    throw new RangeError("poolTahawy must be a non-negative bigint");
+  }
+  assertDistinctIds(verifiedRootToLeafUserIds);
+  if (verifiedRootToLeafUserIds.length === 0) {
+    return { shares: [], undistributedTahawy: poolTahawy };
+  }
+  const weights = verifiedRootToLeafUserIds.map((userId, index) => ({
+    userId,
+    depthFromRoot: index,
+    weight: 1n << BigInt(index),
+  }));
+  const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0n);
+  const parts = weights.map((item) => {
+    const numerator = poolTahawy * item.weight;
+    return { ...item, amountTahawy: numerator / totalWeight, remainder: numerator % totalWeight };
+  });
+  let left = poolTahawy - parts.reduce((sum, item) => sum + item.amountTahawy, 0n);
+  const priority = [...parts].sort((a, b) =>
+    a.remainder === b.remainder ? a.depthFromRoot - b.depthFromRoot : a.remainder > b.remainder ? -1 : 1
+  );
+  for (let i = 0; left > 0n; i += 1, left -= 1n) priority[i].amountTahawy += 1n;
+  const shares = parts.map(({ userId, depthFromRoot, weight, amountTahawy }) => ({
+    userId, depthFromRoot, weight, amountTahawy,
+  }));
+  if (shares.reduce((sum, item) => sum + item.amountTahawy, 0n) !== poolTahawy) {
+    throw new Error("TAHAWY referral tree conservation invariant failed");
+  }
+  return { shares, undistributedTahawy: 0n };
+}

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { calculateCommissionAllocation, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
@@ -301,7 +302,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
+      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
       // Keep the legacy rounded minor-unit total required by existing order constraints,
@@ -310,6 +311,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const allocation = calculateFixedCommissionComponents(roundedCommission.commissionMinor);
       const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
+      // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
         ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
         : null;

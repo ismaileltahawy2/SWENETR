@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   distributeReferralTreePool,
+  distributeReferralTreePoolTahawy,
   distributeTransactionReferralPool,
 } from "../src/lib/commerce/referral-distribution";
 
@@ -43,5 +44,25 @@ describe("referral distribution rules", () => {
 
   test("transaction referral sends all amount to undistributed handling if nobody qualifies", () => {
     expect(distributeTransactionReferralPool(20, [])).toEqual({ shares: [], undistributedMinor: 20 });
+  });
+});
+
+
+describe("exact TAHAWY referral-tree distribution", () => {
+  test("conserves the exact pool with parent-half-child weights", () => {
+    const result = distributeReferralTreePoolTahawy(7_000_000_001n, ["root", "middle", "nearest"]);
+    expect(result.undistributedTahawy).toBe(0n);
+    expect(result.shares.reduce((sum, share) => sum + share.amountTahawy, 0n)).toBe(7_000_000_001n);
+    expect(result.shares.map((share) => share.userId)).toEqual(["root", "middle", "nearest"]);
+    expect(result.shares.map((share) => share.weight)).toEqual([1n, 2n, 4n]);
+  });
+
+  test("routes the entire pool to unearned when ancestry is empty", () => {
+    expect(distributeReferralTreePoolTahawy(123n, [])).toEqual({ shares: [], undistributedTahawy: 123n });
+  });
+
+  test("rejects negative values and duplicate ancestry", () => {
+    expect(() => distributeReferralTreePoolTahawy(-1n, ["root"])).toThrow(RangeError);
+    expect(() => distributeReferralTreePoolTahawy(10n, ["root", "root"])).toThrow(TypeError);
   });
 });
