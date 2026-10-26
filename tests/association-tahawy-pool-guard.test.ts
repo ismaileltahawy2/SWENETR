@@ -15,7 +15,7 @@ function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
 }
 
-function seedFulfilledOrderAndAllocation() {
+function seedFulfilledOrderAndAllocation(fulfillOrder = true) {
   insertUser("customer", "customer");
   insertUser("seller", "merchant");
   insertUser("association-merchant", "merchant");
@@ -62,7 +62,7 @@ function seedFulfilledOrderAndAllocation() {
     )
   `).run();
 
-  db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
+  if (fulfillOrder) db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
 }
 
 function insertAssociationReward(amountTahawy: string, id = "association-reward", status = "held") {
@@ -136,9 +136,18 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("rejects association rewards before order fulfillment", () => {
-    db.query("UPDATE orders SET status = 'accepted' WHERE id = 'association-order'").run();
+    db.close();
+    db = new Database(":memory:");
+    db.exec("PRAGMA foreign_keys = ON");
+    for (const name of migrationNames) {
+      const sql = readFileSync(join(migrationDirectory, name), "utf8");
+      if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+    }
+    seedFulfilledOrderAndAllocation(false);
     expect(() => insertAssociationReward("1000")).toThrow(
       /must fit the fulfilled order allocation pool/,
     );
+    expect(db.query("SELECT status FROM orders WHERE id = 'association-order'").get())
+      .toEqual({ status: "accepted" });
   });
 });
