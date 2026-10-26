@@ -22,13 +22,21 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   const allocationId = `precision-allocation-${sourceId}`;
   const productId = `precision-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+  const childUserId = row.account_user_id === "other-user" ? "precision-context-user" : "other-user";
+
+  // Seed every referenced principal before product/order/reward rows to respect FKs.
+  for (const userId of new Set(["aggregation-merchant", childUserId])) {
+    db.query(`
+      INSERT OR IGNORE INTO users (id,full_name,email,password_hash,password_salt,role)
+      VALUES (?, ?, ?, 'test-hash', 'test-salt', 'merchant')
+    `).run(userId, userId, `${userId}@example.test`);
+  }
 
   db.query(`
     INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
     VALUES (?, 'aggregation-merchant', 'Precision Test Product', 1000000, ?, 10)
   `).run(productId, sourceCurrency);
 
-  const childUserId = row.account_user_id === "other-user" ? "precision-context-user" : "other-user";
   db.query(`
     INSERT INTO orders (
       id, product_id, merchant_id, customer_name, customer_phone,
