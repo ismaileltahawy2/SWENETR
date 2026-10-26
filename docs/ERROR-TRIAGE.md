@@ -170,3 +170,11 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - The preceding commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d` had a CircleCI **failure** (run 1748). Its public pipeline page requires login, so the failing step/assertion could not be inspected. Cause remains **unknown**; do not label this a docs-only issue or a flaky test without evidence.
 - `README.md` readiness statement remains unresolved: full source migration is described as incomplete. The AGENTS scope notice does not establish deployability.
 - Next active P0: get exact step logs if authenticated access is available; otherwise run/reproduce checks with logs, then audit ordered migrations and local Worker/D1 behavior. Keep financial activation disabled.
+
+
+## P0 — Migration sequence history gap (newly observed 2026-10-27)
+
+- Static inventory found 106 migration files numbered through `0107`, with `0054` absent between `0053` and `0055`.
+- Status: **OPEN / investigate history**. This alone does not prove Wrangler will fail; do not create or renumber a migration without determining whether a migration was intentionally removed, renamed, or never committed.
+- Acceptance: inspect migration file history and the repository's Wrangler migration ledger expectations; run the existing local-only D1 harness twice from a clean test environment; confirm the second application is a no-op and the required triggers/schema exist. Do not use remote/production D1.
+- Separate observation: `0062_order_snapshot_immutable.sql` allows only the narrow pre-allocation legacy initialization from zero commission basis to order total. Review all later exceptions and dependent triggers before changing snapshot rules.
