@@ -19,10 +19,34 @@ async function digestKey(value: string) {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return base64(new Uint8Array(digest));
 }
+function isValidClientIp(value: string): boolean {
+  const ip = value.trim();
+  if (!ip || ip.length > 45 || ip.includes("%")) return false;
+
+  // Strict dotted-decimal IPv4; reject hostnames, ports, lists, and ambiguous forms.
+  if (!ip.includes(":")) {
+    const parts = ip.split(".");
+    return parts.length === 4 && parts.every((part) =>
+      /^(0|[1-9][0-9]{0,2})$/.test(part) && Number(part) <= 255
+    );
+  }
+
+  // Validate IPv6 structure without Node-only networking APIs (this runs on Workers).
+  if (!/^[0-9a-fA-F:]+$/.test(ip) || ip.includes(":::")) return false;
+  const doubleColon = ip.indexOf("::");
+  if (doubleColon !== -1 && ip.indexOf("::", doubleColon + 2) !== -1) return false;
+  const groups = ip.split(":").filter(Boolean);
+  if (!groups.every((group) => /^[0-9a-fA-F]{1,4}$/.test(group))) return false;
+  return doubleColon === -1 ? groups.length === 8 : groups.length < 8;
+}
+
 function requestIp(): string | null {
-  // Cloudflare sets this header at the edge; never merge unrelated visitors into a shared fallback bucket.
-  const ip = getRequestHeader("cf-connecting-ip");
-  return ip && ip.trim() ? ip : null;
+  // Cloudflare overwrites this edge header. Do not trust client-controlled X-Forwarded-For
+  // or merge visitors into a shared fallback bucket when the trusted header is absent.
+  const header = getRequestHeader("cf-connecting-ip");
+  if (!header) return null;
+  const ip = header.trim();
+  return isValidClientIp(ip) ? ip : null;
 }
 async function incrementRateLimit(db: ReturnType<typeof requireDb>, key: string) {
   // Keep the auxiliary table bounded; stale counters have no security value.
