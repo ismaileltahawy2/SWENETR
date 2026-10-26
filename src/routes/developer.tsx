@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { getOwnerBudgetSurplusLedger } from "@/lib/api/commerce.functions";
+import { getOwnerBudgetSurplusLedger, updateOwnerProjectShareException } from "@/lib/api/commerce.functions";
 
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
@@ -59,6 +59,11 @@ function formatMinor(amountMinor: number, currency: string) {
 function DeveloperBudgetSurplusPage() {
   const [result, setResult] = useState<PageLedgerResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [projectShareDraft, setProjectShareDraft] = useState<boolean | null>(null);
+  const [projectShareReason, setProjectShareReason] = useState("");
+  const [projectShareConfirmation, setProjectShareConfirmation] = useState("");
+  const [projectShareSaving, setProjectShareSaving] = useState(false);
+  const [projectShareFeedback, setProjectShareFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -70,6 +75,59 @@ function DeveloperBudgetSurplusPage() {
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
+
+  const currentProjectShareEnabled =
+    result?.ok === true && result.projectShareException?.enabled === true;
+  const canSaveProjectSharePolicy =
+    result?.ok === true &&
+    result.projectShareException !== null &&
+    projectShareDraft !== null &&
+    projectShareDraft !== currentProjectShareEnabled &&
+    projectShareReason.trim().length >= 10 &&
+    projectShareConfirmation.trim() === "تأكيد استثناء حصة المشروع" &&
+    !projectShareSaving;
+
+  async function saveProjectSharePolicy() {
+    if (!canSaveProjectSharePolicy) return;
+    setProjectShareSaving(true);
+    setProjectShareFeedback(null);
+    try {
+      const response = await updateOwnerProjectShareException({
+        data: {
+          enabled: projectShareDraft as boolean,
+          idempotencyKey: crypto.randomUUID(),
+          reason: projectShareReason.trim(),
+          confirmationPhrase: "تأكيد استثناء حصة المشروع",
+        },
+      });
+      if (!response.ok) {
+        setProjectShareFeedback(response.message);
+        return;
+      }
+
+      const refreshed = await getOwnerBudgetSurplusLedger();
+      if (refreshed.ok) {
+        setResult(refreshed);
+        setProjectShareFeedback(
+          response.changed
+            ? response.enabled
+              ? "تم حفظ تفعيل استثناء حصة المشروع وتسجيله في سجل التدقيق."
+              : "تم حفظ تعطيل استثناء حصة المشروع وتسجيله في سجل التدقيق."
+            : "الإعداد محفوظ بالفعل بالقيمة المطلوبة؛ لم يُنشأ تغيير مالي.",
+        );
+      } else {
+        setResult({ ok: false, message: "تعذر تحميل دفتر الفائض بأمان." });
+        setProjectShareFeedback("تم إرسال الطلب، لكن تعذر إعادة قراءة الحالة المحفوظة. يلزم تحديث الصفحة والتحقق من سجل التدقيق.");
+      }
+      setProjectShareDraft(null);
+      setProjectShareReason("");
+      setProjectShareConfirmation("");
+    } catch {
+      setProjectShareFeedback("تعذر التحقق من نتيجة حفظ الإعداد. راجع سجل التدقيق قبل إعادة المحاولة.");
+    } finally {
+      setProjectShareSaving(false);
+    }
+  }
 
   return (
     <main className="sw-page sw-dashboard-page" dir="rtl">
