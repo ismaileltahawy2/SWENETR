@@ -1078,6 +1078,46 @@ test("database rejects a direct commission allocation with a conserved but incor
 });
 
 
+test("database enforces exact versioned 50/20/20/10 split and largest-remainder allocation", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertOrder = db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    const insertAllocation = db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    );
+
+    insertOrder.run("order-v2-split-valid", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1100, 1100, "accepted");
+    insertAllocation.run(
+      "allocation-v2-split-valid", "order-v2-split-valid", "commission:v2-split-valid", "EGP",
+      1100, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+    );
+
+    insertOrder.run("order-v2-split-wrong", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1100, 1100, "accepted");
+    // Conserved total (5 + 2 + 2 + 2 = 11), but not the exact largest-remainder split.
+    expect(() => insertAllocation.run(
+      "allocation-v2-split-wrong", "order-v2-split-wrong", "commission:v2-split-wrong", "EGP",
+      1100, 11, 5, 4, 2, 2, 2, "commission-split-v2-50-20-20-10",
+    )).toThrow(/commission allocation does not match its versioned fixed split/);
+
+    expect(db.query(
+      "SELECT project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id='allocation-v2-split-valid'",
+    ).get()).toEqual({
+      project_share_minor: 6,
+      referral_tree_share_minor: 2,
+      transaction_referral_share_minor: 2,
+      referral_share_minor: 4,
+      association_pool_minor: 1,
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-v2-split-wrong'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("commission allocation financial facts cannot be rewritten or deleted directly", () => {
   const db = createMigratedDatabase();
   try {
