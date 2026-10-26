@@ -60,13 +60,13 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
+async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
-    "cf-connecting-ip": "198.51.100.42",
     accept: "application/json",
   };
+  if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
@@ -173,6 +173,12 @@ WHEN NEW.order_id='rpc-order-association-race'
 BEGIN
   UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='rpc-merchant-b';
 END;
+CREATE TRIGGER rpc_force_registration_session_failure
+BEFORE INSERT ON sessions
+WHEN NEW.user_id IN (SELECT id FROM users WHERE email='rpc-register-failure@example.invalid')
+BEGIN
+  SELECT RAISE(ABORT, 'forced registration session failure');
+END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
@@ -183,6 +189,8 @@ END;
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
+  const registerId = findRpcId("registerAccount");
+  const loginId = findRpcId("loginAccount");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -202,6 +210,53 @@ END;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
+  const failedRegistration = await postServerFunction(registerId, {
+    fullName: "Rollback Registration",
+    email: "rpc-register-failure@example.invalid",
+    password: "RPC-Test-Password-123!",
+    role: "customer",
+    referralCode: "",
+  });
+  if (failedRegistration.response.status < 400 && failedRegistration.okValue?.s === 2) {
+    throw new Error("Registration unexpectedly succeeded despite the forced session INSERT failure.");
+  }
+  const registrationRollback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN (SELECT COUNT(*) FROM users WHERE email='rpc-register-failure@example.invalid')=0 AND (SELECT COUNT(*) FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register-failure@example.invalid')=0 THEN 'rolled-back' ELSE 'partial' END AS state;"]);
+  if (!registrationRollback.includes("rolled-back")) throw new Error("Failed registration left an account/session behind: " + registrationRollback);
+  console.log("[http-rpc-security] forced initial-session failure rolled back account creation.");
+
+  const registrationPassword = "RPC-Test-Password-123!";
+  const registration = await postServerFunction(registerId, {
+    fullName: "RPC Registered Customer",
+    email: "rpc-register@example.invalid",
+    password: registrationPassword,
+    role: "customer",
+    referralCode: "",
+  });
+  if (registration.response.status >= 500 || !(registration.okValue?.t === 2 && registration.okValue?.s === 2)) {
+    throw new Error("Registration RPC failed: HTTP " + registration.response.status + " " + registration.body.slice(0, 1000));
+  }
+  const registrationCookie = registration.response.headers.get("set-cookie") ?? "";
+  const registrationToken = registrationCookie.match(/swenetr_session=([^;]+)/)?.[1];
+  if (!registrationToken || !registrationCookie.includes("Max-Age=2592000")) {
+    throw new Error("Registration did not issue a persistent session cookie: " + registrationCookie);
+  }
+  if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(registrationToken))) throw new Error("Registration returned a malformed session token.");
+  const registrationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='" + decodeURIComponent(registrationToken) + "') THEN 'account-session-ok' ELSE 'account-session-missing' END AS state;"]);
+  if (!registrationState.includes("account-session-ok")) throw new Error("Registration cookie does not match the persisted account/session: " + registrationState);
+  console.log("[http-rpc-security] registration created account+session atomically and issued the matching cookie.");
+
+  const login = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword });
+  if (login.response.status >= 500 || !(login.okValue?.t === 2 && login.okValue?.s === 2)) {
+    throw new Error("Login RPC failed for the freshly registered account: HTTP " + login.response.status + " " + login.body.slice(0, 1000));
+  }
+  const loginCookie = login.response.headers.get("set-cookie") ?? "";
+  const loginToken = loginCookie.match(/swenetr_session=([^;]+)/)?.[1];
+  if (!loginToken || !loginCookie.includes("Max-Age=2592000")) throw new Error("Login did not issue a persistent session cookie: " + loginCookie);
+  if (!/^[a-f0-9-]+$/i.test(decodeURIComponent(loginToken))) throw new Error("Login returned a malformed session token.");
+  const loginState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN EXISTS (SELECT 1 FROM users u JOIN sessions s ON s.user_id=u.id WHERE u.email='rpc-register@example.invalid' AND s.id='" + decodeURIComponent(loginToken) + "') THEN 'login-session-ok' ELSE 'login-session-missing' END AS state;"]);
+  if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
+  console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
 
   const checkoutPayloads = [
     { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000001" },
