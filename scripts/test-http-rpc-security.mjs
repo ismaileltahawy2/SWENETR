@@ -233,6 +233,7 @@ END;
   const placeOrderId = findRpcId("placeOrder");
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
+  const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -479,6 +480,46 @@ END;
     throw new Error("Eligible Association reward failed seller exclusion/pool conservation: " + associationValidState);
   }
   console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, duplicate-listing deduplication, and exact pool conservation.");
+  const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT id||'|'||amount_tahawy FROM association_reward_tahawy WHERE order_id='rpc-order-association-valid' AND merchant_id='rpc-merchant-b' LIMIT 1;"]);
+  const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\\|([1-9][0-9]*)/i);
+  if (!associationSourceMatch) throw new Error("Could not locate the generated Association TAHAWY source entitlement: " + associationSourceOutput);
+  const aggregationSourceId = associationSourceMatch[1];
+  const aggregationChoicePayload = {
+    sourceEntitlementType: "association_reward_tahawy",
+    sourceEntitlementId: aggregationSourceId,
+    routeChoice: "swenetr_threshold",
+    idempotencyKey: "rpc:aggregation:association-source-1",
+  };
+  const unauthenticatedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload);
+  if (unauthenticatedAggregationChoice.response.status >= 500 || unauthenticatedAggregationChoice.okValue?.s !== 3) {
+    throw new Error("Unauthenticated TAHAWY aggregation choice was not denied: HTTP " + unauthenticatedAggregationChoice.response.status + " " + unauthenticatedAggregationChoice.body.slice(0, 900));
+  }
+  const crossAccountAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (crossAccountAggregationChoice.response.status >= 500 || crossAccountAggregationChoice.okValue?.s !== 3) {
+    throw new Error("Cross-account TAHAWY aggregation claim was not denied: HTTP " + crossAccountAggregationChoice.response.status + " " + crossAccountAggregationChoice.body.slice(0, 900));
+  }
+  const recordedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (recordedAggregationChoice.response.status >= 500 || recordedAggregationChoice.okValue?.s !== 2) {
+    throw new Error("Beneficiary's TAHAWY aggregation choice failed: HTTP " + recordedAggregationChoice.response.status + " " + recordedAggregationChoice.body.slice(0, 900));
+  }
+  const repeatedAggregationChoice = await postServerFunction(aggregationChoiceId, aggregationChoicePayload, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (repeatedAggregationChoice.response.status >= 500 || repeatedAggregationChoice.okValue?.s !== 2) {
+    throw new Error("Exact idempotent TAHAWY aggregation retry failed: HTTP " + repeatedAggregationChoice.response.status + " " + repeatedAggregationChoice.body.slice(0, 900));
+  }
+  const prematureCashChoice = await postServerFunction(aggregationChoiceId, {
+    ...aggregationChoicePayload,
+    routeChoice: "direct_live_currency",
+    idempotencyKey: "rpc:aggregation:premature-cash",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (prematureCashChoice.response.status >= 500 || prematureCashChoice.okValue?.s !== 3) {
+    throw new Error("Premature live-currency route was not failed closed: HTTP " + prematureCashChoice.response.status + " " + prematureCashChoice.body.slice(0, 900));
+  }
+  const aggregationLedgerState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(MAX(route_choice),'none')||'|'||COALESCE(MAX(amount_tahawy),'none') FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim';"]);
+  if (!aggregationLedgerState.includes("1|swenetr_threshold|" + associationSourceMatch[2])) {
+    throw new Error("TAHAWY aggregation choice did not persist exactly once or source amount diverged: " + aggregationLedgerState);
+  }
+  console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, exact idempotent retry, source amount snapshot, and premature cash-route denial.");
+
 
   const associationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (associationRemainder.response.status >= 500 || !(associationRemainder.okValue?.t === 2 && associationRemainder.okValue?.s === 2)) {
