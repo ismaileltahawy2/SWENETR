@@ -802,3 +802,9 @@ This section is the active dependency order. Older checklists remain historical 
 - An exploratory extension of the server transport ID verifier for the two owner functions failed CI, so those extra targets were removed rather than claiming an unverified registration. The existing verifier remains unchanged for its previously validated targets.
 - CircleCI `ci/circleci: verify` **success** for the corrected contract commit `fdb982d1468751b1a9e82d84ad8afcabb13e23d3`.
 - Remaining: financial-path integration tests are intentionally not enabled because the setting is not a live financial control; continue checking owner authorization, ledger isolation, concurrency, and audit invariants before any real financial action.
+
+## Private owner ledger read authorization — 2026-10-27
+
+- Extended the local Worker RPC security harness to call `getOwnerBudgetSurplusLedger` through its GET transport and verify unauthenticated and ordinary merchant sessions are denied, while the configured owner can read the private ledger and owner-policy audit history.
+- CircleCI `ci/circleci: verify` **success** for commit `27f95174195af226eccf134a9aa6ae86712f1933`.
+- This validates read authorization on the same endpoint that supplies the owner UI. It does not activate any financial movement or make the project-share policy flag a live settlement control.
