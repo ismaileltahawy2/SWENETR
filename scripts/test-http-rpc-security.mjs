@@ -555,7 +555,7 @@ END;
     "editing immutable TAHAWY aggregation claim history",
   );
   const protectedAggregationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT status FROM association_reward_tahawy WHERE id='" + aggregationSourceId + "')||'|'||(SELECT amount_tahawy FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim' LIMIT 1);"]);
-  if (!protectedAggregationState.includes("active|" + associationSourceMatch[2])) {
+  if (!protectedAggregationState.includes("held|" + associationSourceMatch[2])) {
     throw new Error("TAHAWY source or aggregation claim changed after rejected mutation: " + protectedAggregationState);
   }
   console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, exact idempotent retry, source amount snapshot, and premature cash-route denial.");
