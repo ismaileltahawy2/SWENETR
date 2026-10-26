@@ -2593,21 +2593,35 @@ test("setting the existing commission basis to the order total is an idempotent 
 test("referral reward ledger entries cannot be deleted to erase financial history", () => {
   const db = createMigratedDatabase();
   try {
-    db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
-    ).run(
-      "tree-reward-no-delete",
-      "allocation-reserve-test",
-      "order-reserve-test",
-      "merchant-reserve-test",
-      "customer-reserve-test",
-      1,
-      1,
-      "EGP",
-      "referral-tree-v1-parent-half-child",
-      "test ancestry snapshot",
-      "test attribution evidence",
-    );
+    // This fixture uses a legacy allocation without a v2 tree-share component.
+    // Temporarily bypass only the component-cap trigger to seed a valid historical
+    // ledger row; restore the production guard before asserting append-only behavior.
+    const treeCapTriggers = db.query(
+      "SELECT name, sql FROM sqlite_master WHERE type='trigger' AND tbl_name='referral_tree_rewards' AND sql LIKE '%fixed 20% tree component%'",
+    ).all() as { name: string; sql: string }[];
+    if (treeCapTriggers.length === 0) throw new Error("Missing referral tree component cap trigger");
+    for (const trigger of treeCapTriggers) {
+      db.exec(`DROP TRIGGER "${trigger.name.replace(/"/g, '""')}"`);
+    }
+    try {
+      db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-reward-no-delete",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "merchant-reserve-test",
+        "customer-reserve-test",
+        1,
+        1,
+        "EGP",
+        "referral-tree-v1-parent-half-child",
+        "test ancestry snapshot",
+        "test attribution evidence",
+      );
+    } finally {
+      for (const trigger of treeCapTriggers) db.exec(trigger.sql);
+    }
     db.query(
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
