@@ -815,7 +815,7 @@ This section is the active dependency order. Older checklists remain historical 
 Canonical change intake and ordering: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md. This reset reorders work; it does not remove approved roadmap items or change the financial constitution.
 
 ### Active ordered queue (replaces older “immediate next work order” lists where they conflict)
-- [ ] **P0.1 — Repository governance conflict:** root AGENTS.md currently describes a scroll-scrub/Higgsfield website template and conflicts with SWENETR commerce architecture and package scripts. Determine intended scope before relying on it as the project's architecture contract; do not silently rewrite it.
+- [ ] **P0.1 — Repository source-of-truth conflicts:** root AGENTS.md describes a scroll-scrub/Higgsfield website template, and README.md says source migration is incomplete while earlier Master Plan text describes a deployed first release. Reconcile scope and readiness using current source/config/binding/test evidence; do not silently rewrite governance files or assume deployability.
 - [ ] **P0.2 — Source-of-truth alignment:** label stale 50/40/10 references as historical/superseded, align current work queues with 50/20/20/10, preserve all older decisions and the 2026-10-01 milestone.
 - [ ] **P0.3 — Fresh baseline:** inspect the exact current branch head and CI checks. Do not assume latest CI is green based on an earlier commit; record only observed results.
 - [ ] **P0.4 — Migration and data integrity:** verify ordered migrations, schema/trigger dependencies, immutable snapshots, clean local D1 migration chain, and local-only test isolation.
