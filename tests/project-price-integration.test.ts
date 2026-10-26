@@ -61,6 +61,12 @@ test("order cancellation only restores stock after a valid pending/accepted tran
   expect(handler).toContain('status === "cancelled"');
 });
 
+test("Association reserve classification distinguishes eligible merchants with zero-sized rewards", () => {
+  expect(api).toContain("const eligibleMerchantCount = distribution.eligibleMerchantIds.length");
+  expect(api).toContain("CASE WHEN ?=0 THEN ? WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN ? ELSE 'fractional_minor_unit_remainder' END");
+  expect(api).toContain(".bind(uuid(),allocationId,eligibleMerchantCount,reserveReason,expectedRewardCount,reserveReason,allocationId)");
+});
+
 test("referral commission follows the order lifecycle without changing non-referral orders", () => {
   const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
   const start = api.indexOf("export const updateOrderStatus");
