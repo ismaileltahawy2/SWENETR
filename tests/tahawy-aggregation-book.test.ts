@@ -110,6 +110,13 @@ describe("isolated TAHAWY aggregation book", () => {
       compensates_entry_id: "aggregation-claim-1",
       idempotency_key: "reverse:wrong-owner",
     }))).toThrow();
+    expect(() => insertEntry(claim({
+      id: "aggregation-reversal-wrong-nullable-source-amount",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:wrong-nullable-source-amount",
+      source_amount_minor: "1",
+    }))).toThrow();
     insertEntry(claim({
       id: "aggregation-reversal-valid",
       entry_kind: "reversal",
