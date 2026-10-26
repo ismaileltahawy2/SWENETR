@@ -5,8 +5,7 @@ import { join } from "node:path";
 
 function createMigratedDatabase() {
   const db = new Database(":memory:");
-  db.exec("PRAGMA foreign_keys = ON");
-  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  const migrationDir = join(import.meta.dir, "../migrations");
   const files = readdirSync(migrationDir)
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort();
