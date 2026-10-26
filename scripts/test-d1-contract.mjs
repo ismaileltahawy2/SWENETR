@@ -20,7 +20,7 @@ try {
   await writeFile(fakeBunx, '#!/usr/bin/env sh\nprintf "%s\\n" "$*" >> "$D1_TEST_CALL_LOG"\ncase " $* " in *" --local "*) exit 0 ;; *) echo "D1 command missing --local" >&2; exit 42 ;; esac\n');
   await chmod(fakeBunx, 0o755);
 
-  const runHarness = (config) => {
+  const runHarness = () => {
     return spawnSync("bash", [join(temp, "scripts-test-d1-local.sh")], {
       cwd: temp,
       encoding: "utf8",
@@ -45,7 +45,7 @@ try {
   for (const [label, invalidConfig] of cases) {
     await rm(callLog, { force: true });
     await writeConfig(invalidConfig);
-    const result = runHarness(invalidConfig);
+    const result = runHarness();
     assert.notEqual(result.status, 0, label + ": harness should reject config");
     assert.equal(await readFile(callLog).catch(() => ""), "", label + ": Wrangler must not run before rejection");
     console.log("PASS rejects " + label + " before any Wrangler command");
@@ -53,7 +53,7 @@ try {
 
   await rm(callLog, { force: true });
   await writeConfig(sourceConfig);
-  const valid = runHarness(sourceConfig);
+  const valid = runHarness();
   assert.equal(valid.status, 0, "known-good config should proceed: " + valid.stderr + valid.stdout);
   const calls = (await readFile(callLog, "utf8")).trim().split("\n");
   assert.equal(calls.length, 3, "expected exactly three local migration/list commands");
