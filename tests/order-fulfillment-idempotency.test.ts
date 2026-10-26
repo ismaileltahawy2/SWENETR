@@ -295,6 +295,51 @@ test("stale referral attribution cannot create a commission allocation", () => {
   }
 });
 
+test("allocated order commercial snapshot remains immutable while workflow status can advance", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "allocation-immutable-snapshot",
+      "order-1",
+      "commission:order-1",
+      "EGP",
+      1000,
+      10,
+      5,
+      4,
+      1,
+    );
+
+    expect(() => db.query(
+      "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
+    ).run()).toThrow(/allocated order attribution is immutable/);
+
+    expect(() => db.query(
+      "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
+    ).run()).toThrow();
+
+    expect(db.query(
+      "SELECT referral_code,unit_price_minor,total_minor,commission_basis_minor,status FROM orders WHERE id='order-1'",
+    ).get()).toEqual({
+      referral_code: null,
+      unit_price_minor: 1000,
+      total_minor: 1000,
+      commission_basis_minor: 1000,
+      status: "accepted",
+    });
+
+    // The financial snapshot is frozen, but normal order lifecycle transitions
+    // must remain available after a valid allocation.
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get())
+      .toEqual({ status: "fulfilled" });
+  } finally {
+    db.close();
+  }
+});
+
 test("missing cancellation audit event aborts the whole cancellation transaction", () => {
   const db = createMigratedDatabase();
   try {
