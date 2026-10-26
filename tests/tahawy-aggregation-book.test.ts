@@ -117,6 +117,13 @@ describe("isolated TAHAWY aggregation book", () => {
       idempotency_key: "reverse:wrong-nullable-source-amount",
       source_amount_minor: "1",
     }))).toThrow();
+    expect(() => insertEntry(claim({
+      id: "aggregation-reversal-wrong-currency-context",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:wrong-currency-context",
+      source_currency: "USD",
+    }))).toThrow();
     insertEntry(claim({
       id: "aggregation-reversal-valid",
       entry_kind: "reversal",
