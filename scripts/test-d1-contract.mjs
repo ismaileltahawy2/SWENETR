@@ -21,16 +21,17 @@ try {
   await chmod(fakeBunx, 0o755);
 
   const runHarness = (testMode = "1") => {
+    const env = {
+      ...process.env,
+      PATH: bin + ":" + process.env.PATH,
+      D1_TEST_CALL_LOG: callLog,
+    };
+    if (testMode === undefined) delete env.SWENETR_D1_TEST_MODE;
+    else env.SWENETR_D1_TEST_MODE = testMode;
     return spawnSync("bash", [join(temp, "scripts-test-d1-local.sh")], {
       cwd: temp,
       encoding: "utf8",
-      env: {
-        ...process.env,
-        PATH: bin + ":" + process.env.PATH,
-        SWENETR_D1_TEST_MODE: testMode,
-        D1_TEST_CALL_LOG: callLog,
-      },
-      input: undefined,
+      env,
     });
   };
 
@@ -38,7 +39,8 @@ try {
   const writeRawConfig = async (contents) => writeFile(configPath, contents);
   await rm(callLog, { force: true });
   await writeConfig(sourceConfig);
-  const missingMode = runHarness("");
+  const missingMode = runHarness(undefined);
+  assert.equal(missingMode.error, undefined, "test harness process should start");
   assert.notEqual(missingMode.status, 0, "missing explicit test mode must be rejected");
   assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run without explicit test mode");
   console.log("PASS refuses to run without explicit D1 test mode");
@@ -46,6 +48,7 @@ try {
   await rm(callLog, { force: true });
   await writeRawConfig("{ invalid json");
   const malformed = runHarness();
+  assert.equal(malformed.error, undefined, "test harness process should start");
   assert.notEqual(malformed.status, 0, "malformed JSON config must be rejected");
   assert.equal(await readFile(callLog).catch(() => ""), "", "Wrangler must not run with malformed config");
   console.log("PASS rejects malformed config before any Wrangler command");
@@ -61,6 +64,7 @@ try {
     await rm(callLog, { force: true });
     await writeConfig(invalidConfig);
     const result = runHarness();
+    assert.equal(result.error, undefined, label + ": test harness process should start");
     assert.notEqual(result.status, 0, label + ": harness should reject config");
     assert.equal(await readFile(callLog).catch(() => ""), "", label + ": Wrangler must not run before rejection");
     console.log("PASS rejects " + label + " before any Wrangler command");
