@@ -541,6 +541,12 @@ test("Referral rewards and reserves cannot double-consume the aggregate referral
       "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
     );
     expect(() => db.query(
+      "UPDATE referral_tree_rewards SET amount_minor=2 WHERE id='tree-referral-shared-pool-valid'",
+    ).run()).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
+    expect(db.query(
+      "SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-referral-shared-pool-valid'",
+    ).get()).toEqual({ amount_minor: 1 });
+    expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=4 WHERE id='reserve-referral-shared-pool'",
     ).run()).toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
     expect(db.query(
