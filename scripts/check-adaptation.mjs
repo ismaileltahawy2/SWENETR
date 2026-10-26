@@ -153,6 +153,12 @@ if (!publicMessageHandler.includes("const ip = requestIp();") ||
     !publicMessageHandler.includes("incrementRateLimit(db, rateKey) > 5")) {
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
+if (!commerceApi.includes("function isValidClientIp(value: string): boolean") ||
+    !commerceApi.includes('getRequestHeader("cf-connecting-ip")') ||
+    !commerceApi.includes("return isValidClientIp(ip) ? ip : null") ||
+    commerceApi.includes('getRequestHeader("x-forwarded-for")')) {
+  failures.push("Rate-limited endpoints must validate the trusted Cloudflare client IP and reject malformed or client-spoofable proxy headers");
+}
 if (!commerceApi.includes("incrementRateLimit")) {
   failures.push("src/lib/api/commerce.functions.ts is missing: shared rate-limit helper");
 }
@@ -218,6 +224,9 @@ if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
     !localD1Harness.includes('grep -Fq "\"database_id\": \"00000000-0000-0000-0000-000000000000\""') ||
     !localD1Harness.includes('grep -E \'^[[:space:]]*bunx wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
+    !localD1Harness.includes('SWENETR_D1_TEST_MODE:-') ||
+    !localD1Harness.includes('node - "$CONFIG"') ||
+    !localD1Harness.includes('databases.length === 1') ||
     !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
     !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
