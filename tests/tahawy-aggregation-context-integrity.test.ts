@@ -274,4 +274,21 @@ describe("TAHAWY aggregation source precision integrity", () => {
     ).get(sourceId)).toEqual({ status: "cancelled" });
   });
 
+
+  test("requires compensation before reversing a claimed referral entitlement", () => {
+    const sourceId = "claimed-referral-source-reverse";
+    insertClaim("claimed-referral-source-reverse-claim", {
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:claimed-referral-source-reverse",
+    });
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = ?",
+    ).run(sourceId)).toThrow(/requires a compensating reversal before source cancellation or reversal/);
+
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "held" });
+  });
+
 });
