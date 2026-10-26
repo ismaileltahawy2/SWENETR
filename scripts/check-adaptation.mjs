@@ -222,21 +222,40 @@ if (!createProductHandler.includes("Math.round(price * 100) >= 1")) {
 
 const localD1Harness = read("scripts/test-d1-local.sh");
 const localD1Config = read("wrangler.d1-test.jsonc");
+const packageJson = JSON.parse(read("package.json"));
+const wranglerD1Commands = localD1Harness
+  .split("\n")
+  .map((line) => line.trim())
+  .filter((line) => line.includes("wrangler d1"));
+const configValidationPosition = localD1Harness.indexOf("const valid = exactKeys(config, expectedTopLevelKeys)");
+const firstD1OperationPosition = localD1Harness.indexOf("bunx wrangler d1");
 if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
-    !localD1Harness.includes('grep -Fq "\"database_id\": \"00000000-0000-0000-0000-000000000000\""') ||
-    !localD1Harness.includes('grep -E \'^[[:space:]]*bunx wrangler d1 \' "$0" | grep -Ev -- \'--local\'') ||
-    !localD1Harness.includes('SWENETR_D1_TEST_MODE:-') ||
+    !localD1Harness.includes('if [[ "${SWENETR_D1_TEST_MODE:-}" != "1" ]]') ||
     !localD1Harness.includes('node - "$CONFIG"') ||
-    !localD1Harness.includes('databases.length === 1') ||
-    !localD1Harness.includes('migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
-    !localD1Harness.includes('migrations list "$DATABASE" --local --config "$CONFIG"') ||
+    !localD1Harness.includes("const exactKeys = (value, expected)") ||
+    !localD1Harness.includes("expectedTopLevelKeys") ||
+    !localD1Harness.includes("expectedDatabaseKeys") ||
+    !localD1Harness.includes('Object.keys(value).sort().join(",")') ||
+    !localD1Harness.includes("process.exit(1)") ||
+    configValidationPosition < 0 ||
+    firstD1OperationPosition < 0 ||
+    configValidationPosition > firstD1OperationPosition ||
+    !localD1Harness.includes('config.database_id') && !localD1Harness.includes('databases[0].database_id === "00000000-0000-0000-0000-000000000000"') ||
+    !localD1Harness.includes('databases[0].database_name === "swenetr-d1-test-only"') ||
+    !localD1Harness.includes('databases[0].migrations_dir === "migrations"') ||
+    !localD1Harness.includes('bunx wrangler d1 migrations apply "$DATABASE" --local --config "$CONFIG" --yes') ||
+    !localD1Harness.includes('bunx wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"') ||
+    wranglerD1Commands.length < 3 ||
+    wranglerD1Commands.some((command) => !command.startsWith("bunx wrangler d1 ") || !command.includes("--local")) ||
+    wranglerD1Commands.some((command) => /--remote|--preview/.test(command)) ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
-    !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"')) {
-  failures.push("Local D1 test harness must fail closed on unexpected test config and keep every Wrangler D1 command local-only");
+    !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"') ||
+    !Array.isArray(packageJson.scripts ? [packageJson.scripts["test:d1:local"]] : null) ||
+    packageJson.scripts["test:d1:local"] !== "SWENETR_D1_TEST_MODE=1 bash scripts/test-d1-local.sh") {
+  failures.push("Local D1 harness must strictly reject unknown config keys/values before database operations and keep every Wrangler D1 command local-only");
 }
-
 if (failures.length > 0) {
   console.error("SWENETR adaptation contract failed:\n");
   for (const failure of failures) console.error(`- ${failure}`);
