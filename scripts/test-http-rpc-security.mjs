@@ -81,6 +81,21 @@ async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = 
   return { response, body, wire, okValue: decodeOkValue(wire) };
 }
 
+async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie } = {}) {
+  const headers = {
+    "x-tsr-serverFn": "true",
+    accept: "application/json",
+  };
+  if (includeOrigin && origin) headers.origin = origin;
+  if (includeReferer) headers.referer = baseUrl + "/";
+  if (cookie) headers.cookie = cookie;
+  const response = await fetch(baseUrl + "/_serverFn/" + id, { method: "GET", headers });
+  const body = await response.text();
+  let wire;
+  try { wire = JSON.parse(body); } catch { wire = null; }
+  return { response, body, wire, okValue: decodeOkValue(wire) };
+}
+
 try {
   const config = readFileSync(configPath, "utf8");
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
@@ -239,6 +254,7 @@ END;
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
+  const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -258,6 +274,19 @@ END;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
+  const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
+    throw new Error("Non-owner was not denied private Budget Surplus/owner-policy audit read: " + nonOwnerLedgerRead.body.slice(0, 900));
+  }
+  const unauthenticatedLedgerRead = await getServerFunction(ownerLedgerId);
+  if (unauthenticatedLedgerRead.response.status >= 500 || unauthenticatedLedgerRead.okValue?.s !== 3) {
+    throw new Error("Unauthenticated caller was not denied private Budget Surplus/owner-policy audit read: " + unauthenticatedLedgerRead.body.slice(0, 900));
+  }
+  const configuredOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (configuredOwnerLedgerRead.response.status >= 500 || configuredOwnerLedgerRead.okValue?.s !== 2) {
+    throw new Error("Configured owner could not read the private owner policy ledger: " + configuredOwnerLedgerRead.body.slice(0, 900));
+  }
 
   const ownerPolicyFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const ownerPolicyEnablePayload = {
