@@ -357,7 +357,7 @@ test("allocated order commercial snapshot remains immutable while workflow statu
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
-    ).run()).toThrow(/allocated order attribution is immutable/);
+    ).run()).toThrow(/order commercial snapshot is immutable/);
 
     expect(() => db.query(
       "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
