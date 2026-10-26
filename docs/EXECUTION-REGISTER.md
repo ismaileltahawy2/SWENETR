@@ -594,15 +594,10 @@ This is the active dependency order and supersedes the order of older unchecked 
 - [ ] If the deliverable inventory/weights have not been reconciled against current branch state, say **baseline pending audit** and do not guess an overall percentage.
 
 
-## Owner-approved independent account wallet — 2026-10-26 (P1, core)
+## Corrected owner wallet rule — 2026-10-26 (supersedes prior wallet choices)
 
-- [x] Record policy: each account has its own isolated wallet; TAHAWY stays an internal precision unit; every complete 100,000,000 TAHAWY units converts to one SWENETR (سوينتر) unit; preserve the exact remainder.
-- [ ] Audit actual TAHAWY helper, reward/commission columns, all numbered migrations, currency metadata and existing wallet/account schema before coding any migration.
-- [ ] Define typed denominations and explicit currency context; do not aggregate unlike currency values or treat TAHAWY as fiat.
-- [ ] Add an additive per-account wallet ledger with server-side account ownership, append-only monetary facts, idempotency, source transaction references, audit evidence and database-enforced denomination invariants.
-- [ ] Implement concurrency-safe conversion of each complete 100,000,000 TAHAWY units into one SWENETR unit, retaining the remainder without rounding or duplicate credit.
-- [ ] Implement the account holder's explicit choice to retain SWENETR, request local-currency conversion, or request conversion to a transaction currency. No automatic fiat settlement.
-- [ ] Require a confirmed, unexpired rate quote and documented source/version/time for conversions; no assumed 1:1 rate. Failed/ambiguous conversion must leave funds unchanged.
-- [ ] Add unit + D1 integration tests for account isolation, exact threshold, multi-block conversion, remainders, concurrency, replay/idempotency, authorization, quote expiry, unsupported currencies, rollback, reversals and reconciliation.
-- [ ] Keep real-money redemption and payout disabled until legal/accounting/security and reconciliation gates pass.
-
+- [x] Customer chooses between converting eligible TAHAWY directly to SWENETR at 100,000,000 TAHAWY = 1 SWENETR, or converting eligible TAHAWY directly to their local/home currency using an approved confirmed quote.
+- [x] SWENETR can be retained in the independent account wallet; it cannot be converted to fiat, local currency, transaction currency, or TAHAWY. Reverse conversion is prohibited.
+- [ ] Remove any API/UI path that would permit SWENETR redemption or conversion; add database/server guards that reject denomination changes from SWENETR.
+- [ ] Implement direct TAHAWY-to-local-currency conversion as a separate explicit path, with documented quote and settlement policy, atomic ledger and idempotency.
+- [ ] Test both allowed TAHAWY routes, and explicitly test that every SWENETR-to-anything and any-to-SWENETR reverse conversion attempt is rejected.
