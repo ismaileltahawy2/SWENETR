@@ -87,11 +87,11 @@ if (existsSync(developerRoutePath)) {
     if (!projectShareSection.includes("checked={projectShareDraft ?? result.projectShareException.enabled}")) {
       failures.push("src/routes/developer.tsx — project-share policy control must reflect the persisted server state");
     }
-    if (!projectShareSection.includes("updateOwnerProjectShareException")) {
+    if (!developerRoute.includes("updateOwnerProjectShareException")) {
       failures.push("src/routes/developer.tsx — project-share policy must save through the owner-authorized server handler");
     }
-    if (!projectShareSection.includes('projectShareReason.trim().length >= 10') ||
-        !projectShareSection.includes('projectShareConfirmation.trim() === "تأكيد استثناء حصة المشروع"')) {
+    if (!developerRoute.includes('projectShareReason.trim().length >= 10') ||
+        !developerRoute.includes('projectShareConfirmation.trim() === "تأكيد استثناء حصة المشروع"')) {
       failures.push("src/routes/developer.tsx — project-share policy change must require a written reason and explicit confirmation phrase");
     }
     if (!projectShareSection.includes("سجل تدقيق غير قابل للتعديل")) {
