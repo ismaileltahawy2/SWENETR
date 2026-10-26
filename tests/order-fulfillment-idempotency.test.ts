@@ -221,6 +221,31 @@ test("cancellation stock-overflow failure rolls back the order transition and au
   }
 });
 
+test("accepted order commercial snapshot cannot be rewritten before commission allocation", () => {
+  const db = createMigratedDatabase();
+  try {
+    expect(() => db.query(
+      "UPDATE orders SET unit_price_minor=900,total_minor=900,commission_basis_minor=900 WHERE id='order-1'",
+    ).run()).toThrow(/order commercial snapshot is immutable/);
+
+    expect(() => db.query(
+      "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-1'",
+    ).run()).toThrow(/order commercial snapshot is immutable/);
+
+    expect(db.query(
+      "SELECT unit_price_minor,total_minor,commission_basis_minor,referral_code,status FROM orders WHERE id='order-1'",
+    ).get()).toEqual({
+      unit_price_minor: 1000,
+      total_minor: 1000,
+      commission_basis_minor: 1000,
+      referral_code: null,
+      status: "accepted",
+    });
+  } finally {
+    db.close();
+  }
+});
+
 test("stale pre-read price snapshot cannot create a commission allocation", () => {
   const db = createMigratedDatabase();
   try {
