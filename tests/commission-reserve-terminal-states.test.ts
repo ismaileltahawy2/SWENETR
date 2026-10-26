@@ -503,6 +503,50 @@ test("Association reward writes cannot reward the selling merchant itself", () =
 });
 
 
+test("Referral rewards and reserves cannot double-consume the aggregate referral share", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-referral-shared-pool", "product-reserve-test", "merchant-reserve-test",
+      "Test Customer", "0000000000", "Referral shared pool fixture", 1, 1100, 1100, "accepted",
+    );
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "allocation-referral-shared-pool", "order-referral-shared-pool", "commission:referral-shared-pool",
+      "EGP", 1100, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+    );
+
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run(
+      "reserve-referral-shared-pool", "allocation-referral-shared-pool", "referral", 3, "no_verified_referral",
+    );
+
+    expect(() => db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "tree-referral-shared-pool", "allocation-referral-shared-pool", "order-referral-shared-pool",
+      "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
+      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+    )).toThrow(/referral rewards and reserves exceed the aggregate referral share/);
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=4 WHERE id='reserve-referral-shared-pool'",
+    ).run()).toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
+    expect(db.query(
+      "SELECT amount_minor FROM commission_reserves WHERE id='reserve-referral-shared-pool'",
+    ).get()).toEqual({ amount_minor: 3 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-referral-shared-pool'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("Association rewards must use the allocation currency", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
