@@ -20,13 +20,39 @@ The transaction-referral component is 20% of total commission, divided equally a
 ## Association
 The Association component is 10% of total commission, divided equally among distinct eligible merchants matching the verified product identity/description. Exclude the seller and duplicate listings for the same merchant. Ambiguous matches remain in review reserve. A confirmed absence of eligible merchants routes the unearned amount to Budget Surplus. Record indivisible minor-unit remainders explicitly.
 
-## TAHAWY arithmetic
-TAHAWY precision must be active in the project calculator and every sale-derived commission calculation:
-- 100,000,000 TAHAWY equals one smallest currency unit.
-- TAHAWY are internal precision units, not independently spendable.
-- Accumulate fractional amounts exactly and settle to the smallest currency unit only when a whole unit is reached.
-- Avoid intermediate rounding loss. Persist currency precision, rate snapshot/version, calculation version, TAHAWY remainder, and settlement/rounding events for audit.
-- Use exact integer arithmetic and range checks; never guess missing exchange rates.
+## TAHAWY precision and account wallets — owner-approved 2026-10-26
+
+### Unit model
+- TAHAWY (طحاوي) is the internal precision unit used to represent fractional entitlements exactly. **100,000,000 TAHAWY units convert into one SWENETR subcurrency unit**, not into a national currency's minor unit.
+- TAHAWY amounts are integer-only and must be stored with an explicit currency/denomination context for the underlying earning or transaction. Never add unlike currency-denominated amounts together, and never apply an exchange rate to TAHAWY itself as though it were a standalone fiat currency.
+- SWENETR is a separate internal subcurrency/denomination in the account wallet. Its legal/economic status, backing, redemption terms, transferability, and applicable regulatory treatment must be reviewed before any real-money conversion or payout is enabled.
+- Do not automatically settle TAHAWY or SWENETR into the smallest unit of the user's local currency. The earlier “100,000,000 TAHAWY = one smallest unit of the deal currency” interpretation is superseded by this owner-approved wallet model.
+
+### Independent per-account wallet
+- Every account has its own isolated wallet and immutable ledger. Wallet ownership is enforced server-side from the authenticated account; clients cannot submit another account's ID to read, credit, debit, or convert its balance.
+- Keep TAHAWY precision balances and SWENETR-denominated balances distinguishable in storage and UI. Every ledger entry carries account ID, denomination/unit, earning currency context where relevant, source transaction, rule/calculation version, idempotency key, status, timestamp, and audit evidence.
+- Once an eligible TAHAWY balance reaches each complete block of 100,000,000 units, atomically move exactly one SWENETR unit per block into the account's SWENETR balance and preserve any TAHAWY remainder. Retries must never create duplicate SWENETR units or erase remainders.
+- The conversion is an internal denomination conversion only. It does not mean that SWENETR equals one EGP, USD, or any other national-currency unit.
+
+### Account-holder choice for SWENETR
+For a SWENETR balance, the account holder may choose:
+1. Keep it as SWENETR in the independent wallet.
+2. Request conversion to their configured home/local currency.
+3. Request conversion to the currency of a specific qualifying transaction.
+
+- No choice is made automatically on the user's behalf. A conversion request is an explicit, authenticated, reviewable action; show the quoted amount, source and target currencies, rate source/version/time, fees if any, expiry, and resulting amount before confirmation.
+- Local/deal-currency conversion must use an approved rate snapshot and explicit valuation/redemption rules for SWENETR. Never assume a 1:1 rate or invent a rate. If rate, eligibility, legal status, or settlement destination is missing or ambiguous, fail closed and keep the balance unchanged.
+- Execute conversion with an atomic double-entry/compensating-ledger workflow, idempotency key, immutable quote/consent snapshot, concurrency-safe balance reservation, and audit/reconciliation. A failed/expired conversion releases any reservation without losing value.
+- Keep wallet balances and entries private to their owner; administrative or AI-agent access must be role-limited and audited. Budget Surplus remains a separate owner-only ledger and must not be mixed into user wallets.
+
+### Required implementation order and tests
+1. Audit the existing TAHAWY helper, all TAHAWY columns, migrations, commission allocation/reward ledgers, currency metadata and any existing wallet schema before changing the schema.
+2. Specify and implement typed denominations (TAHAWY, SWENETR, and supported transaction currencies) and authoritative currency minor-unit metadata without assuming every currency has the same decimal scale.
+3. Add additive migrations for isolated per-account wallet accounts/ledger entries only after verifying actual schema and migration numbering. Enforce ownership, append-only facts, nonnegative/reserved balance invariants where applicable, uniqueness/idempotency, and denomination consistency at the database boundary.
+4. Implement atomic block conversion: floor(balance / 100,000,000) SWENETR units; preserve balance modulo 100,000,000 as TAHAWY remainder; never round up.
+5. Implement the explicit three-way account-holder choice and conversion quote/confirm flow. Do not activate real-money redemption until legal, accounting, FX, security and reconciliation gates pass.
+6. Test isolation across accounts, fractional accruals, exact 100,000,000 boundary, multiple blocks, remainders, duplicate retries, concurrent requests, missing/stale FX quotes, unsupported currencies, failed conversion rollback, reversals, and owner/non-owner access.
+
 
 ## Budget Surplus privacy and access control
 - Every confirmed unearned TAHAWY/minor-unit amount is routed directly to the separate Budget Surplus ledger with a distinct, auditable reason and idempotency key.
@@ -94,3 +120,8 @@ Last recorded CircleCI verification before the stock-out eligibility work was su
 - `tests/stockout-referral-eligibility.test.ts` covers these pure rules.
 - These guards are not yet the complete production event workflow. Do not claim the route lock, notifications, listing removal, persisted attempt counter, or three-sale history are end-to-end enforced until server operations, transactional schema constraints, and D1 integration tests are implemented.
 - No reward payout may rely solely on these helpers; the final server/database write boundary must revalidate all eligibility facts and preserve idempotency.
+
+
+## Owner-approved independent wallet addition — 2026-10-26
+
+The TAHAWY/SWENETR wallet model above is an approved core requirement. It supersedes the prior assumption that 100,000,000 TAHAWY settles directly to one smallest unit of the underlying currency. The implementation remains pending schema/code audit and integration verification; this policy text does not claim wallets or conversions are live.
