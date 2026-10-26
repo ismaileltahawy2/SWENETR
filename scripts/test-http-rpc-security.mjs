@@ -333,6 +333,29 @@ END;
   if (!disabledOwnerPolicyState.includes("0|2|2")) {
     throw new Error("Owner policy disable did not preserve sequential state/audit history: " + disabledOwnerPolicyState);
   }
+
+  const ownerPolicyNoopDisable = await postServerFunction(ownerPolicyId, {
+    enabled: false,
+    idempotencyKey: "10000000-0000-4000-8000-000000000023",
+    reason: "Confirm disabled state remains unchanged",
+    confirmationPhrase: "تأكيد استثناء حصة المشروع",
+  }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerPolicyNoopDisable.response.status >= 500 || ownerPolicyNoopDisable.okValue?.s !== 2 || ownerPolicyNoopDisable.okValue?.changed !== false) {
+    throw new Error("No-op policy disable did not return unchanged state: " + ownerPolicyNoopDisable.body.slice(0, 900));
+  }
+  const ownerPolicyNoopState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
+  if (!ownerPolicyNoopState.includes("0|2|2")) {
+    throw new Error("No-op policy disable unexpectedly changed state/version/audit history: " + ownerPolicyNoopState);
+  }
+
+  const ownerPolicyOldReplay = await postServerFunction(ownerPolicyId, ownerPolicyEnablePayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerPolicyOldReplay.response.status >= 500 || ownerPolicyOldReplay.okValue?.s !== 2 || ownerPolicyOldReplay.okValue?.replayed !== true) {
+    throw new Error("Previously completed owner policy request was not idempotently replayed: " + ownerPolicyOldReplay.body.slice(0, 900));
+  }
+  const ownerPolicyAfterOldReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
+  if (!ownerPolicyAfterOldReplayState.includes("0|2|2")) {
+    throw new Error("Replaying an older policy request changed the newer disabled setting: " + ownerPolicyAfterOldReplayState);
+  }
   const ownerPolicyFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const financialStateBefore = ownerPolicyFinancialStateBefore.match(/0\|0\|0\|0\|0\|0/);
   const financialStateAfter = ownerPolicyFinancialStateAfter.match(/0\|0\|0\|0\|0\|0/);
