@@ -73,3 +73,30 @@ for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_
     exit 1
   }
 done
+
+# Owner policy persistence smoke checks. The project-share exception must start disabled,
+# and every setting update must be paired with an append-only audit event.
+for TABLE in owner_policy_settings owner_policy_audit_events; do
+  OWNER_POLICY_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$OWNER_POLICY_TABLE_CHECK"
+  printf '%s' "$OWNER_POLICY_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: owner policy table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_owner_policy_audit_no_update trg_owner_policy_audit_no_delete trg_owner_policy_setting_requires_audit; do
+  OWNER_POLICY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$OWNER_POLICY_TRIGGER_CHECK"
+  printf '%s' "$OWNER_POLICY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: owner policy guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
+OWNER_POLICY_DEFAULT="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT policy_key||'|'||enabled||'|'||version FROM owner_policy_settings WHERE policy_key='project_share_exception';")"
+printf '%s\\n' "$OWNER_POLICY_DEFAULT"
+printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || {
+  echo "D1 smoke check failed: project-share exception must default to disabled at version zero" >&2
+  exit 1
+}
