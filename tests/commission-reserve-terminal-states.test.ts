@@ -1290,6 +1290,14 @@ test("commission allocations reject fractional and unsafe minor-unit snapshots",
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id IN ('allocation-fractional-commission','allocation-unsafe-commission')").get())
       .toEqual({ count: 0 });
+
+    insertOrder.run("order-fractional-referral-components", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?)").run(
+      "allocation-fractional-referral-components", "order-fractional-referral-components", "commission:fractional-referral-components", "EGP",
+      1000, 10, 5, 4, 1, 1.5, 2.5,
+    )).toThrow(/exact safe integer minor-unit amounts/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-fractional-referral-components'").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
