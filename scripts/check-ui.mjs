@@ -69,7 +69,7 @@ for (const file of files) {
 const developerRoutePath = join(root, "src/routes/developer.tsx");
 if (existsSync(developerRoutePath)) {
   const developerRoute = readFileSync(developerRoutePath, "utf8");
-  if (!developerRoute.includes("{!loading && result?.ok === true && (")) {
+  if (!developerRoute.includes("{!loading && result?.ok === true && result.projectShareException !== null && (")) {
     failures.push("src/routes/developer.tsx — project-share policy control must render only after owner-authorized server response");
   }
   const projectShareStart = developerRoute.indexOf(
@@ -84,14 +84,21 @@ if (existsSync(developerRoutePath)) {
   if (!projectShareSection) {
     failures.push("src/routes/developer.tsx — missing owner project-share policy control");
   } else {
-    if (!projectShareSection.includes('type="checkbox" disabled')) {
-      failures.push("src/routes/developer.tsx — project-share policy option must remain disabled until server authorization/audit exists");
+    if (!projectShareSection.includes("checked={projectShareDraft ?? result.projectShareException.enabled}")) {
+      failures.push("src/routes/developer.tsx — project-share policy control must reflect the persisted server state");
+    }
+    if (!projectShareSection.includes("updateOwnerProjectShareException")) {
+      failures.push("src/routes/developer.tsx — project-share policy must save through the owner-authorized server handler");
+    }
+    if (!projectShareSection.includes('projectShareReason.trim().length >= 10') ||
+        !projectShareSection.includes('projectShareConfirmation.trim() === "تأكيد استثناء حصة المشروع"')) {
+      failures.push("src/routes/developer.tsx — project-share policy change must require a written reason and explicit confirmation phrase");
+    }
+    if (!projectShareSection.includes("سجل تدقيق غير قابل للتعديل")) {
+      failures.push("src/routes/developer.tsx — project-share policy must disclose its immutable audit trail");
     }
     if (!projectShareSection.includes("حصة SWENETR البالغة 50%")) {
       failures.push("src/routes/developer.tsx — project-share exception scope must be explicit");
-    }
-    if (!projectShareSection.includes("غير قابل للتفعيل حاليًا")) {
-      failures.push("src/routes/developer.tsx — unavailable project-share control must be clearly disclosed");
     }
   }
 }
