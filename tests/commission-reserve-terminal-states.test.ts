@@ -2042,3 +2042,25 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
     db.close();
   }
 });
+
+
+test("allocated order commercial snapshot cannot be rewritten", () => {
+  const db = createMigratedDatabase();
+  try {
+    // The fixture already has a commission allocation for this order. The
+    // allocation must not disable the immutable commercial snapshot guard.
+    expect(() => db.query(
+      "UPDATE orders SET total_minor=1100 WHERE id='order-reserve-test'",
+    ).run()).toThrow(/order commercial snapshot is immutable/);
+
+    expect(db.query(
+      "SELECT total_minor,unit_price_minor,commission_basis_minor FROM orders WHERE id='order-reserve-test'",
+    ).get()).toEqual({
+      total_minor: 1000,
+      unit_price_minor: 1000,
+      commission_basis_minor: 1000,
+    });
+  } finally {
+    db.close();
+  }
+});
