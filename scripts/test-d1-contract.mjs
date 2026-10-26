@@ -1,0 +1,68 @@
+import assert from "node:assert/strict";
+import { chmod, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = process.cwd();
+const harness = await readFile(join(root, "scripts/test-d1-local.sh"), "utf8");
+const sourceConfig = JSON.parse(await readFile(join(root, "wrangler.d1-test.jsonc"), "utf8"));
+const temp = await mkdtemp(join(tmpdir(), "swenetr-d1-contract-"));
+const configPath = join(temp, "wrangler.d1-test.jsonc");
+const bin = join(temp, "bin");
+const callLog = join(temp, "wrangler-calls.log");
+const fakeBunx = join(bin, "bunx");
+
+try {
+  await mkdir(bin);
+  await writeFile(join(temp, "scripts-test-d1-local.sh"), harness);
+  await chmod(join(temp, "scripts-test-d1-local.sh"), 0o755);
+  await writeFile(fakeBunx, '#!/usr/bin/env sh\nprintf "%s\\n" "$*" >> "$D1_TEST_CALL_LOG"\ncase " $* " in *" --local "*) exit 0 ;; *) echo "D1 command missing --local" >&2; exit 42 ;; esac\n');
+  await chmod(fakeBunx, 0o755);
+
+  const runHarness = (config) => {
+    return spawnSync("bash", [join(temp, "scripts-test-d1-local.sh")], {
+      cwd: temp,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: bin + ":" + process.env.PATH,
+        SWENETR_D1_TEST_MODE: "1",
+        D1_TEST_CALL_LOG: callLog,
+      },
+      input: undefined,
+    });
+  };
+
+  const writeConfig = async (config) => writeFile(configPath, JSON.stringify(config, null, 2) + "\n");
+  const cases = [
+    ["unknown top-level key", { ...sourceConfig, unexpected_remote: true }],
+    ["unknown database key", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], remote: true }] }],
+    ["non-placeholder database id", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], database_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }] }],
+    ["wrong database name", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], database_name: "production" }] }],
+  ];
+
+  for (const [label, invalidConfig] of cases) {
+    await rm(callLog, { force: true });
+    await writeConfig(invalidConfig);
+    const result = runHarness(invalidConfig);
+    assert.notEqual(result.status, 0, label + ": harness should reject config");
+    assert.equal(await readFile(callLog).catch(() => ""), "", label + ": Wrangler must not run before rejection");
+    console.log("PASS rejects " + label + " before any Wrangler command");
+  }
+
+  await rm(callLog, { force: true });
+  await writeConfig(sourceConfig);
+  const valid = runHarness(sourceConfig);
+  assert.equal(valid.status, 0, "known-good config should proceed: " + valid.stderr + valid.stdout);
+  const calls = (await readFile(callLog, "utf8")).trim().split("\n");
+  assert.equal(calls.length, 3, "expected exactly three local migration/list commands");
+  for (const call of calls) {
+    assert.match(call, /(^| )--local( |$)/, "every Wrangler D1 command must use --local: " + call);
+    assert.doesNotMatch(call, /--remote|--preview/, "remote/preview flags must never be used");
+  }
+  console.log("PASS known-good config runs only three --local Wrangler D1 commands");
+} finally {
+  await rm(temp, { recursive: true, force: true });
+}
