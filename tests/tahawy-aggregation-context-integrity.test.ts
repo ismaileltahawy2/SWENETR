@@ -171,4 +171,43 @@ describe("TAHAWY aggregation source precision integrity", () => {
       "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
     ).get()).toEqual({ count: 1 });
   });
+
+  test("rejects claiming a referral entitlement after it is cancelled", () => {
+    const sourceId = "cancelled-source-entitlement";
+    const row = claim({
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:cancelled-source",
+    });
+    seedReferralEntitlement(row);
+    db.query("UPDATE referral_tree_rewards SET status = 'cancelled' WHERE id = ?").run(sourceId);
+
+    expect(() => insertClaim("cancelled-source-claim", {
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:cancelled-source-attempt",
+    })).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 0 });
+  });
+
+  test("rejects claiming a referral entitlement after it is reversed", () => {
+    const sourceId = "reversed-source-entitlement";
+    const row = claim({
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:reversed-source",
+    });
+    seedReferralEntitlement(row);
+    db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = ?").run(sourceId);
+
+    expect(() => insertClaim("reversed-source-claim", {
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:reversed-source-attempt",
+    })).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 0 });
+  });
+
 });
