@@ -770,3 +770,12 @@ This section is the active dependency order. Older checklists remain historical 
 - The stale-event fixture initially violated the action-direction table constraint before reaching the intended trigger. Corrected it to a valid-shaped `disabled` transition with a stale prior version/state so the test exercises the target guard rather than an unrelated CHECK constraint.
 - Verification: CircleCI `ci/circleci: verify` **success** for commit `75f8935369bbd79f5e091fdb0d6453f56cb704f2`.
 - Remaining: owner-authenticated mutation handler and direct Worker RPC authorization/idempotency tests. The checkbox remains disabled; no live financial action is enabled.
+
+
+## Owner project-share policy runtime and UI — 2026-10-26
+
+- Added `updateOwnerProjectShareException`: server-side configured-owner authorization, Arabic confirmation phrase, required audit reason, per-owner rate limiting, idempotent replay and conflicting-key rejection, and a transactional audit-first state/version update. The database state guard rejects stale transitions.
+- The owner ledger response now includes the persisted policy state/version. The developer UI renders the control only after the owner-authorized response succeeds and the policy row exists; saving requires a reason and the exact confirmation phrase.
+- Extended the local Worker RPC security harness with a test-only configured owner identity and session. It checks non-owner denial, owner enable/disable, exactly-once audit/version changes, idempotent retry, conflicting key reuse, and no change to Budget Surplus or commission/referral/Association ledger row counts.
+- Verification: CircleCI `ci/circleci: verify` **success** for implementation commit `aa1ea14e1bede4540d5c526d15d74d0bd4f5821f`, UI commit `9a0082c179c045105f1bce42b79632de75087439`, and UI contract test commit `df503dac22bb3ae33aac8c94a0fa63775477436f`. The later styling/docs commits are being checked separately; do not infer their status from earlier green runs.
+- Safety boundary: this enables an owner-only policy flag, not a money movement. The exception remains scoped to the project's 50% share; no ordinary wallet, referral, Association, Budget Surplus, or third-party entitlement is changed.
