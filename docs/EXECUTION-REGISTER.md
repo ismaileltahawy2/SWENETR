@@ -532,3 +532,12 @@ Compared the branch with `main`. The main-branch version of `submitPublicMessage
 - Test change commit: `98b8cc94a5b455ce01e694117b2b43dbbb9fec03`; follow-up retry assertion commit: `f7f454b19557722a73da7ff3f9bb65b98c5956f6`. CircleCI `ci/circleci: verify`: **success** on `f7f454b19557722a73da7ff3f9bb65b98c5956f6`.
 - Clarified `docs/CURRENCY-CONVERSION-WRITE-BOUNDARY.md`: the reusable writer only accepts `reporting` and `comparison`; settlement requires a separate approved workflow. Documentation commit: `2b243bc06fe582e49bc046d8697fae8cd2c79b51`; CircleCI `ci/circleci: verify`: **success**.
 - Acceptance gate remains open: no authenticated server action yet enforces ownership for the business reference, and the writer has not been exercised through a real isolated Wrangler D1/Worker request. SQLite tests and green CI are not proof of that integration.
+
+
+## Migration numbering collision — 2026-10-26
+
+- Found two distinct migration files sharing numeric prefix `0024`: `0024_currency_conversion_canonical_identity.sql` and `0024_gold_reference_conversion_rule_version.sql`.
+- Preserved both SQL guards and moved the currency-conversion canonical-identity guard to `0063_currency_conversion_canonical_identity.sql`, after the existing `0062_order_snapshot_immutable.sql`. Removed the duplicate `0024` filename; no migration SQL logic was weakened or deleted.
+- Added a schema regression test requiring every numbered migration file to have a unique numeric prefix.
+- Verification: CircleCI `ci/circleci: verify` passed on commit `d81e27371db0854500fab86982de321581e64e8f`. This is branch-level migration-chain validation only; no production database migration was run.
+- Separate integration warning: PR #15's branch contains a different migration `0017_partial_beneficiary_reversals.sql`, while the current commission-reserve branch has `0017_commission_rounding_reserve_fail_closed.sql`. These belong to divergent histories and must not be combined by copying files or merging the branches wholesale; reconcile schema/service history before integration.
