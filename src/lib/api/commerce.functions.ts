@@ -12,7 +12,7 @@ import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-p
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
-import { calculateTahawyAggregationPlan } from "../commerce/tahawy-aggregation";
+import { summarizeTahawyAggregationLedger } from "../commerce/tahawy-aggregation";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -588,26 +588,14 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     "SELECT entry_kind,route_choice,amount_tahawy FROM tahawy_aggregation_book_entries WHERE account_user_id=? ORDER BY created_at,id"
   ).bind(actor.id).all<{entry_kind:"claim"|"reversal";route_choice:"swenetr_threshold"|"direct_live_currency";amount_tahawy:string}>();
 
-  let thresholdPathTahawy = 0n;
-  let liveCurrencyChoiceTahawy = 0n;
-  for (const row of rows.results ?? []) {
-    let amount: bigint;
-    try {
-      if (!/^(0|[1-9][0-9]*)$/.test(row.amount_tahawy)) throw new TypeError("invalid TAHAWY ledger amount");
-      amount = BigInt(row.amount_tahawy);
-    } catch {
-      // Fail closed if stored ledger facts are malformed; never return a guessed balance.
-      return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
-    }
-    const signedAmount = row.entry_kind === "claim" ? amount : -amount;
-    if (row.route_choice === "swenetr_threshold") thresholdPathTahawy += signedAmount;
-    else liveCurrencyChoiceTahawy += signedAmount;
+  let summary;
+  try {
+    summary = summarizeTahawyAggregationLedger(rows.results ?? []);
+  } catch {
+    // Fail closed if stored ledger facts are malformed or net to an impossible balance.
+    return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
-  if (thresholdPathTahawy < 0n || liveCurrencyChoiceTahawy < 0n) {
-    return { ok: false as const, message: "رصيد سجل التجميع غير متزن. يلزم التدقيق قبل المتابعة." };
-  }
-  const eligibleTahawyTotal = thresholdPathTahawy + liveCurrencyChoiceTahawy;
-  const plan = calculateTahawyAggregationPlan(eligibleTahawyTotal);
+  const { thresholdPathTahawy, liveCurrencyChoiceTahawy, eligibleTahawyTotal, plan } = summary;
   return {
     ok: true as const,
     eligibleTahawyTotal: eligibleTahawyTotal.toString(),
