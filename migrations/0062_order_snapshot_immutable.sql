@@ -1,4 +1,4 @@
- 
+
 -- Freeze the commercial order snapshot from creation onward.
 -- Permit only the legacy commission-basis initialization from zero to sale total.
 -- Workflow fields remain governed by the existing state-machine triggers.
