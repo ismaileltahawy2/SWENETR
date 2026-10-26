@@ -75,3 +75,30 @@ Forbidden, permanently:
 
 The local-currency path converts TAHAWY directly; it must never convert through SWENETR. This correction supersedes any earlier language suggesting that a SWENETR balance can be redeemed or converted.
 
+
+
+## Future SWENETR mining specification — owner-approved direction, activation deferred
+
+### Product intent
+SWENETR is intended to become a future digital currency mined/issued against eligible TAHAWY accrued from completed transactions, sales commissions, and qualifying project referrals. This is a roadmap intention, not an active mining system or a representation that SWENETR currently has market value, liquidity, backing, or legal tender status.
+
+### Planned unit rule
+- Each complete 100,000,000 eligible TAHAWY units may account for one planned SWENETR mining unit.
+- Preserve TAHAWY remainder exactly. Eligibility must be based on finalized, auditable source events; canceled, returned, reversed, fraudulent, duplicate, or merely placed transactions do not qualify.
+- This is an internal planned issuance rule, **not** an exchange rate between SWENETR and any live currency.
+
+### Wallet and prohibited conversions
+- Maintain isolated per-account wallet/ledger records.
+- Never exchange or convert SWENETR and any live currency in either direction.
+- Do not enable SWENETR minting/mining, trading, redemption, or imply availability before the legal activation gate is passed.
+- Keep transaction/commission/referral accrual accounting distinct from any future mining/issuance records so the same TAHAWY cannot be counted twice.
+
+### Deferred activation gates
+Before implementation or activation, obtain a legally suitable structure/method and qualified review of jurisdictional regulation, consumer disclosures, accounting/tax treatment, security, governance and supply rules, plus explicit owner approval. Until all gates are satisfied, the mining/issuance module stays inactive.
+
+### Implementation sequence
+1. Implement/test robust source-entitlement ledgers and reversal/idempotency rules.
+2. Keep the wallet schema extensible and per-account isolated; do not activate a minting process.
+3. After legal method review, produce a separate approved technical design for supply, issuance authorization, audit and abuse prevention.
+4. Add unit/integration/security/accounting tests and obtain explicit activation approval before enabling issuance.
+
