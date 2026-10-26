@@ -316,8 +316,8 @@ END;
     throw new Error("Owner policy disable did not preserve sequential state/audit history: " + disabledOwnerPolicyState);
   }
   const ownerPolicyFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
-  const financialStateBefore = ownerPolicyFinancialStateBefore.match(/0\\|0\\|0\\|0\\|0\\|0/);
-  const financialStateAfter = ownerPolicyFinancialStateAfter.match(/0\\|0\\|0\\|0\\|0\\|0/);
+  const financialStateBefore = ownerPolicyFinancialStateBefore.match(/0\|0\|0\|0\|0\|0/);
+  const financialStateAfter = ownerPolicyFinancialStateAfter.match(/0\|0\|0\|0\|0\|0/);
   if (!financialStateBefore || !financialStateAfter) {
     throw new Error("Owner policy mutation altered or unexpectedly found financial ledger rows: before=" + ownerPolicyFinancialStateBefore + " after=" + ownerPolicyFinancialStateAfter);
   }
