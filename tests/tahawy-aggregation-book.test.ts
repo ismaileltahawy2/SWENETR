@@ -80,6 +80,54 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 }
 
+function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "association-beneficiary") {
+  insertUser(beneficiaryUserId, "merchant");
+  db.query(`
+    INSERT INTO canonical_product_identities (
+      id, brand, model, condition, canonical_key, verification_status, verified_at
+    ) VALUES ('association-canonical', 'Test', 'Association Model', 'new',
+      'association-test-model-new', 'verified', '2026-10-26T00:00:00Z')
+  `).run();
+  db.query(`
+    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+    VALUES ('association-sold-product', 'aggregation-merchant', 'Association Sale', 1000000, 'EGP', 10, 'association-canonical')
+  `).run();
+  db.query(`
+    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+    VALUES ('association-match-product', ?, 'Matching Association Product', 1000000, 'EGP', 10, 'association-canonical')
+  `).run(beneficiaryUserId);
+  db.query(`
+    INSERT INTO orders (
+      id, product_id, merchant_id, customer_name, customer_phone,
+      delivery_address, quantity, unit_price_minor, total_minor, currency,
+      status, canonical_product_id
+    ) VALUES ('association-source-order', 'association-sold-product',
+      'aggregation-merchant', 'Test Customer', '0000000000', 'Test Address',
+      1, 1000000, 1000000, 'EGP', 'fulfilled', 'association-canonical')
+  `).run();
+  db.query(`
+    INSERT INTO commission_allocations (
+      id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+      project_share_minor, referral_share_minor, association_pool_minor,
+      referral_tree_share_minor, transaction_referral_share_minor,
+      commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
+      transaction_referral_share_tahawy, association_share_tahawy,
+      tahawy_rule_version, rule_version
+    ) VALUES ('association-source-allocation', 'association-source-order',
+      'association-source-allocation-key', 'EGP', 1000000, 10000, 5000, 4000,
+      1000, 2000, 2000, '10000', '5000', '2000', '2000', '1000',
+      'tahawy-v1', 'commission-split-v2-50-20-20-10')
+  `).run();
+  db.query(`
+    INSERT INTO association_reward_tahawy (
+      id, allocation_id, order_id, merchant_id, matched_product_id,
+      amount_tahawy, currency, rule_version, eligibility_snapshot, status
+    ) VALUES (?, 'association-source-allocation', 'association-source-order',
+      ?, 'association-match-product', '200000', 'EGP',
+      'commission-split-v2-50-20-20-10', 'verified-product-and-membership', 'held')
+  `).run(sourceId, beneficiaryUserId);
+}
+
 function insertEntry(row: ReturnType<typeof claim>, seedSource = true) {
   if (seedSource && row.entry_kind === "claim" && row.source_entitlement_type === "referral_tree_reward") {
     const existing = db.query("SELECT id FROM referral_tree_rewards WHERE id = ?").get(row.source_entitlement_id);
@@ -169,6 +217,21 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(() => insertEntry(claim(), false)).toThrow(
       /cannot claim a cancelled or reversed source entitlement/,
     );
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects a reversed Association reward as an aggregation source", () => {
+    seedAssociationEntitlement("association-source-reward");
+    db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-source-reward'").run();
+    expect(() => insertEntry(claim({
+      id: "association-reversed-claim",
+      account_user_id: "association-beneficiary",
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: "association-source-reward",
+      amount_tahawy: "200000",
+      idempotency_key: "aggregate:association-reversed",
+    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
