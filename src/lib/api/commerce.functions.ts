@@ -569,6 +569,12 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   const projectSharePolicy = await db.prepare(
     "SELECT enabled,version,updated_at FROM owner_policy_settings WHERE policy_key='project_share_exception'"
   ).first<{enabled:number;version:number;updated_at:string|null}>();
+  const projectShareAudit = await db.prepare(
+    "SELECT id,actor_user_id,action,previous_enabled,next_enabled,previous_version,next_version,reason,created_at FROM owner_policy_audit_events WHERE policy_key='project_share_exception' ORDER BY created_at DESC,id DESC LIMIT 20"
+  ).all<{
+    id:string;actor_user_id:string;action:"enabled"|"disabled";previous_enabled:number;next_enabled:number;
+    previous_version:number;next_version:number;reason:string;created_at:string;
+  }>();
   return {
     ok: true as const,
     entries: rows.results ?? [],
@@ -578,6 +584,7 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
     projectShareException: projectSharePolicy
       ? { enabled: projectSharePolicy.enabled === 1, version: projectSharePolicy.version, updatedAt: projectSharePolicy.updated_at }
       : null,
+    projectShareAudit: projectShareAudit.results ?? [],
   };
 });
 
