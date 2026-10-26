@@ -234,6 +234,27 @@ function DeveloperBudgetSurplusPage() {
             يغيّر حقوق بقية المستحقين أو أرصدتهم.
           </p>
           {projectShareFeedback && <p role="status">{projectShareFeedback}</p>}
+          <div className="sw-owner-policy-audit" aria-labelledby="project-share-audit-title">
+            <h3 id="project-share-audit-title">سجل تدقيق استثناء حصة المشروع</h3>
+            {result.projectShareAudit.length === 0 ? (
+              <p>لا توجد تغييرات مسجلة على هذا الإعداد حتى الآن.</p>
+            ) : (
+              <ol className="sw-owner-policy-audit-list">
+                {result.projectShareAudit.map((event) => (
+                  <li key={event.id}>
+                    <p>
+                      <strong>{event.action === "enabled" ? "تفعيل الاستثناء" : "تعطيل الاستثناء"}</strong>
+                      {" · "}الإصدار {event.previous_version} ← {event.next_version}
+                    </p>
+                    <p>{event.reason}</p>
+                    <small>
+                      بواسطة {event.actor_user_id} · <time dateTime={event.created_at}>{new Date(event.created_at).toLocaleString("ar-EG")}</time>
+                    </small>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
         </section>
       )}
 
