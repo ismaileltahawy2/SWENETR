@@ -65,7 +65,7 @@ for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_ed
   }
 done
 
-for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_user_referral_code_on_user_insert; do
+for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_user_referral_code_on_user_insert; do
   TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TRIGGER_CHECK"
   printf '%s' "$TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
