@@ -113,17 +113,17 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects aggregate rewards that exceed the pool using exact decimal arithmetic", () => {
     insertAssociationReward("600", "association-reward-first");
-    insertUser("association-merchant-2", "merchant");
+    insertUser("merchant-two-association", "merchant");
     db.query(`
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-product-2', 'association-merchant-2', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
+      VALUES ('association-product-2', 'merchant-two-association', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
 
     expect(() => insertAssociationReward(
       "401",
       "association-reward-second",
       "held",
-      "association-merchant-2",
+      "merchant-two-association",
       "association-product-2",
     )).toThrow(/must fit the fulfilled order allocation pool/);
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
@@ -134,17 +134,17 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("accepts aggregate rewards exactly equal to the pool", () => {
     insertAssociationReward("600", "association-reward-first");
-    insertUser("association-merchant-2", "merchant");
+    insertUser("merchant-two-association", "merchant");
     db.query(`
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
-      VALUES ('association-product-2', 'association-merchant-2', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
+      VALUES ('association-product-2', 'merchant-two-association', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
 
     insertAssociationReward(
       "400",
       "association-reward-second",
       "held",
-      "association-merchant-2",
+      "merchant-two-association",
       "association-product-2",
     );
     expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
