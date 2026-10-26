@@ -15,7 +15,12 @@ function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
 }
 
-function seedFulfilledOrderAndAllocation(fulfillOrder = true) {
+function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000") {
+  const associationShare = BigInt(associationShareTahawy);
+  const commissionTahawy = (associationShare * 10n).toString();
+  const projectShareTahawy = (associationShare * 5n).toString();
+  const referralTreeShareTahawy = (associationShare * 2n).toString();
+  const transactionReferralShareTahawy = (associationShare * 2n).toString();
   insertUser("customer", "customer");
   insertUser("seller", "merchant");
   insertUser("association-merchant", "merchant");
@@ -57,10 +62,16 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true) {
     ) VALUES (
       'association-allocation', 'association-order', 'association-allocation-key',
       'EGP', 10000, 100, 50, 40, 10, 20, 20,
-      '10000', '5000', '2000', '2000', '1000',
+      ?, ?, ?, ?, ?,
       'tahawy-v1', 'commission-split-v2-50-20-20-10'
     )
-  `).run();
+  `).run(
+    commissionTahawy,
+    projectShareTahawy,
+    referralTreeShareTahawy,
+    transactionReferralShareTahawy,
+    associationShareTahawy,
+  );
 
   if (fulfillOrder) db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
 }
@@ -84,14 +95,18 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
-beforeEach(() => {
+function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true) {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
   }
-  seedFulfilledOrderAndAllocation();
+  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy);
+}
+
+beforeEach(() => {
+  resetDatabase();
 });
 
 afterEach(() => db.close());
@@ -151,6 +166,28 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 2 });
   });
 
+  test("uses exact decimal arithmetic for pool totals beyond JavaScript safe integers", () => {
+    db.close();
+    resetDatabase("10000000000000000000");
+
+    insertAssociationReward("6000000000000000000", "association-large-first");
+    insertUser("merchant-two-association", "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-product-large-2', 'merchant-two-association', 'Large-pool matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
+
+    expect(() => insertAssociationReward(
+      "4000000000000000001",
+      "association-large-second",
+      "held",
+      "merchant-two-association",
+      "association-product-large-2",
+    )).toThrow(/must fit the fulfilled order allocation pool/);
+    expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy").get())
+      .toEqual({ amount_tahawy: "6000000000000000000" });
+  });
+
 
 
   test("rejects zero-value Association rewards", () => {
@@ -185,13 +222,7 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("rejects association rewards before order fulfillment", () => {
     db.close();
-    db = new Database(":memory:");
-    db.exec("PRAGMA foreign_keys = ON");
-    for (const name of migrationNames) {
-      const sql = readFileSync(join(migrationDirectory, name), "utf8");
-      if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
-    }
-    seedFulfilledOrderAndAllocation(false);
+    resetDatabase("1000", false);
     expect(() => insertAssociationReward("1000")).toThrow(
       /must fit the fulfilled order allocation pool/,
     );
