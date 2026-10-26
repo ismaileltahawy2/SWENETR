@@ -12,11 +12,12 @@ CREATE TABLE IF NOT EXISTS tahawy_aggregation_book_entries (
   source_entitlement_id TEXT NOT NULL CHECK (length(trim(source_entitlement_id)) > 0),
   amount_tahawy TEXT NOT NULL CHECK (
     length(amount_tahawy) > 0 AND amount_tahawy NOT GLOB '*[^0-9]*'
-    AND amount_tahawy <> '0'
+    AND amount_tahawy NOT GLOB '0*'
   ),
   source_amount_minor TEXT CHECK (
-    source_amount_minor IS NULL OR
-    (length(source_amount_minor) > 0 AND source_amount_minor NOT GLOB '*[^0-9]*')
+    source_amount_minor IS NULL OR source_amount_minor = '0' OR
+    (length(source_amount_minor) > 0 AND source_amount_minor NOT GLOB '*[^0-9]*'
+      AND source_amount_minor NOT GLOB '0*')
   ),
   source_currency TEXT NOT NULL CHECK (
     length(source_currency) = 3 AND source_currency GLOB '[A-Z][A-Z][A-Z]'
