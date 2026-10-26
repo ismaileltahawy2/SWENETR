@@ -122,6 +122,8 @@ VALUES ('rpc-product-cancel','rpc-merchant-a','RPC cancellation fixture',1000,'E
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-fulfill','rpc-merchant-a','RPC fulfillment fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-fulfill-failure','rpc-merchant-a','RPC ledger rollback fixture',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-race','rpc-merchant-a','RPC terminal-race fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-checkout','rpc-merchant-a','RPC final-unit fixture',1000,'EGP',1,'active');
@@ -146,6 +148,10 @@ VALUES
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
+  ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
   ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
@@ -167,6 +173,12 @@ WHEN NEW.product_id='rpc-product-insert-failure'
 BEGIN
   SELECT RAISE(ABORT, 'forced checkout insert failure');
 END;
+CREATE TRIGGER rpc_force_component_accrual_failure
+BEFORE INSERT ON commission_component_accruals
+WHEN NEW.order_id='rpc-order-fulfill-failure'
+BEGIN
+  SELECT RAISE(ABORT, 'forced component accrual failure');
+END;
 CREATE TRIGGER rpc_suspend_association_during_fulfillment
 AFTER INSERT ON commission_allocations
 WHEN NEW.order_id='rpc-order-association-race'
@@ -182,7 +194,7 @@ END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=5 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=6 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
     throw new Error("Local Worker fixture did not seed exactly one order: " + status);
   }
@@ -362,6 +374,16 @@ END;
   const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
   console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
+
+  const failedFulfillment = await postServerFunction(id, { orderId: "rpc-order-fulfill-failure", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (failedFulfillment.response.status >= 500 || !(failedFulfillment.okValue?.t === 2 && failedFulfillment.okValue?.s === 3)) {
+    throw new Error("Injected commission-component INSERT failure was not rejected: HTTP " + failedFulfillment.response.status + " " + failedFulfillment.body.slice(0, 1000));
+  }
+  const failedFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-failure') AS state FROM orders o WHERE o.id='rpc-order-fulfill-failure';"]);
+  if (!failedFulfillmentState.includes("accepted|0|0|0|0|4")) {
+    throw new Error("Injected commission-component failure left partial ledger/order writes: " + failedFulfillmentState);
+  }
+  console.log("[http-rpc-security] injected component-accrual failure rolled back allocation, order state, reserves, events and stock.");
 
   const terminalAttempts = await Promise.allSettled([
     postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
