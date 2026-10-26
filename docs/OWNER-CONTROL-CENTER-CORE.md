@@ -64,3 +64,12 @@ A module may be visibly marked “not connected yet” until its real API, autho
 - Future modules can be added through defined server contracts without granting them implicit access to every ledger.
 - UI never claims a module is active unless a real source and tested operation back it.
 - No real-money payout or wallet transfer is enabled by the owner dashboard foundation alone.
+
+
+## Owner decision: independent TAHAWY aggregation book vs Budget Surplus — 2026-10-26
+
+- TAHAWY units explicitly selected for the future SWENETR path must be recorded in a dedicated aggregation financial book with exact TAHAWY quantity and original source amount/currency.
+- This aggregation book is separate from Budget Surplus and all customer, merchant, commission, referral-tree, transaction-referral, and Association ledgers. It is not a wallet balance and does not establish cash custody, collateral, backing, or a redemption right.
+- Existing `budget_surplus_tahawy_entries` records eligible/unearned TAHAWY disposition for surplus reasons defined by its schema. Do not repurpose this table as the aggregation book, and do not move aggregation amounts into it just because both are denominated in TAHAWY.
+- Keep owner-only Budget Surplus access rules intact. The aggregation book must have its own data contract, server authorization, immutable source references, idempotency, reversal/reconciliation rules, and tests.
+- Status: requirement documented; no dedicated aggregation-book schema or runtime implementation is claimed until the current schema and handlers are audited and a separately reviewed migration is implemented.
