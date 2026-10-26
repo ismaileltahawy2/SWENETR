@@ -674,3 +674,13 @@ This section is the active dependency order. Older checklists remain historical 
 - [ ] Reconcile old docs and code comments against current approved financial decisions while preserving dated history.
 - [ ] Inventory branch/PR dependencies and check results before any merge decision; do not merge, deploy, move money or alter production controls without explicit authorization.
 - [ ] Close work only with reproducible test evidence and a status distinguishing CODED, TESTED, BLOCKED and PRODUCTION VERIFIED.
+
+## Implementation checkpoint — TAHAWY aggregation foundation (2026-10-26)
+
+- Added `migrations/0072_tahawy_aggregation_book.sql`: an isolated append-only book for explicit account-holder route claims, exact TAHAWY amounts, original source-currency metadata, optional FX evidence, idempotency keys, and exact compensating reversals.
+- Source types are restricted to beneficiary-owned reward ledgers (`association_reward_tahawy`, `referral_tree_reward`, `transaction_referral_reward`). Project-level `commission_component_accruals` and undefined generic sources are excluded so they cannot be claimed as a user's personal entitlement.
+- Added uniqueness guards so a source entitlement can be claimed only once across route choices and can receive at most one reversal. Original rows cannot be updated or deleted.
+- Added `src/lib/commerce/tahawy-aggregation.ts` for exact BigInt planning only: 100,000,000 TAHAWY per planned SWENETR unit and the 100-unit/10,000,000,000-TAHAWY choice threshold. This helper does not mint, settle, price, or authorize anything.
+- Added database and arithmetic tests covering exact remainders, threshold boundaries, duplicate source claims, duplicate/mismatched reversals, malformed metadata, and isolation from Budget Surplus.
+- Verification: CircleCI `ci/circleci: verify` reported **success** for commit `9a618021af737dc2192ca90d73dc959f7bc3cd18` (branch `fix/commission-reserve-terminal-states`). This verifies the repository pipeline on that commit; it does not mean the future claim/choice server workflow, issuance, or live-currency settlement is implemented.
+- Remaining P1/P0 gate: implement a server-side claim workflow that derives the account from `currentUser()`, proves the reward row belongs to that account, verifies finalized eligibility and currency-context grouping, enforces the 100-unit choice gate, and batches claim plus audit evidence atomically. Keep issuance and live-currency settlement disabled until the separately required approvals and controls are complete.
