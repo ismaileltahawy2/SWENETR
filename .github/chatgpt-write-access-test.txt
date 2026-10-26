@@ -1,0 +1,2 @@
+Temporary write-permission verification.
+Created on 2026-10-26 and intended to be removed immediately.
