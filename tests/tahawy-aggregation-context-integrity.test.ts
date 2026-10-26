@@ -64,8 +64,9 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
 }
 
-function insertClaim(id: string, overrides: Record<string, string | null> = {}) {
-  const row = {
+function claim(overrides: Record<string, string | null> = {}) {
+  const id = overrides.id ?? "seed-referral-entitlement";
+  return {
     id,
     account_user_id: "precision-context-user",
     entry_kind: "claim",
@@ -87,6 +88,10 @@ function insertClaim(id: string, overrides: Record<string, string | null> = {}) 
     compensates_entry_id: null,
     ...overrides,
   };
+}
+
+function insertClaim(id: string, overrides: Record<string, string | null> = {}) {
+  const row = claim({ ...overrides, id });
   if (row.entry_kind === "claim" && row.source_entitlement_type === "referral_tree_reward") {
     const source = db.query("SELECT id FROM referral_tree_rewards WHERE id = ?").get(row.source_entitlement_id);
     if (!source) seedReferralEntitlement(row);
