@@ -1176,3 +1176,37 @@ test("Association rewards cannot be released or paid before reviewed payout cont
   }
 });
 
+test("commission reserve identity and positive amount cannot be rewritten", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-identity-immutable", "allocation-reserve-test", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET id='reserve-renamed' WHERE id='reserve-identity-immutable'",
+    ).run()).toThrow(/identity is immutable/);
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET allocation_id='missing-allocation' WHERE id='reserve-identity-immutable'",
+    ).run()).toThrow(/allocation and bucket are immutable/);
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET bucket_key='association' WHERE id='reserve-identity-immutable'",
+    ).run()).toThrow(/allocation and bucket are immutable/);
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=0 WHERE id='reserve-identity-immutable'",
+    ).run()).toThrow(/positive amount/);
+
+    expect(db.query(
+      "SELECT id, allocation_id, bucket_key, amount_minor FROM commission_reserves WHERE id='reserve-identity-immutable'",
+    ).get()).toEqual({
+      id: "reserve-identity-immutable",
+      allocation_id: "allocation-reserve-test",
+      bucket_key: "referral",
+      amount_minor: 4,
+    });
+  } finally {
+    db.close();
+  }
+});
