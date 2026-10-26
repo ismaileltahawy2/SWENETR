@@ -23,6 +23,9 @@ jobs:
           name: Check SWENETR adaptation contract
           command: bun run check:adapted
       - run:
+          name: Lint
+          command: bun run lint
+      - run:
           name: Typecheck
           command: bun run typecheck
       - run:
@@ -35,7 +38,7 @@ jobs:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
             case "$CIRCLE_BRANCH" in
-              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency)
+              hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|feat/separate-commission-ledger-integration)
                 bun run build:cloudflare
                 ;;
               *)
