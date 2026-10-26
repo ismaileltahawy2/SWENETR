@@ -39,3 +39,13 @@
 ## Acceptance boundary
 
 The reusable persistence writer and SQLite-backed tests exist, and the authenticated server action now enforces merchant ownership and fulfilled-order scope in code. Application integration remains **open** until isolated D1/Worker handler tests cover authorization, arithmetic, retries, and failure behavior. CircleCI success confirms only the checks configured in that run; it does not prove real D1/Worker integration.
+
+
+## Owner decision: TAHAWY aggregation book and conversion scope — 2026-10-26
+
+- The existing conversion writer is reporting/comparison-only and explicitly excludes `settlement`; it is not proof that TAHAWY-to-local-currency payout or settlement is implemented.
+- A future direct TAHAWY-to-live-local-currency path requires a separate authenticated and legally approved settlement workflow, explicit account-holder choice, trusted quote/rate snapshot, currency minor-unit metadata, atomic ledger entries, idempotency, failure/reversal handling, and reconciliation. It must never route through SWENETR.
+- For TAHAWY selected for the deferred future SWENETR path, create a separate aggregation financial book recording exact TAHAWY units and the original source amount/currency. Do not use `budget_surplus_entries` or `budget_surplus_tahawy_entries` as that book; those tables serve their existing surplus/unearned-disposition purposes.
+- Keep original-currency amount, TAHAWY units, planned future SWENETR units, and any actual direct TAHAWY settlement as distinct typed records. Do not infer a historical FX amount or treat the 100,000,000-TAHAWY planned denomination as an FX rate.
+- SWENETR/live-currency conversion is prohibited in both directions, and SWENETR cannot be converted back to TAHAWY after issuance. SWENETR mining/issuance and real-money settlement remain disabled pending legal/accounting/security review and explicit owner approval.
+- Implementation status: documentation decision only; current reporting conversion code must not be described as live TAHAWY settlement.
