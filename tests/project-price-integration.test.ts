@@ -72,7 +72,7 @@ test("referral commission follows the order lifecycle without changing non-refer
 });
 
 test("order placement rejects totals outside JavaScript safe integer range", () => {
-  expect(api).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
+  expect(api).toContain("const total = orderPricing.customerUnitTotalMinor");
   expect(api).toContain("if (!Number.isSafeInteger(total) || total < 1)");
   expect(api).toContain("قيمة الطلب خارج النطاق المالي الآمن");
   expect(api).toContain("if (!created) return { ok: false as const");
