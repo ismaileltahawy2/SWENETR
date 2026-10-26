@@ -27,6 +27,13 @@ describe("TAHAWY commission arithmetic", () => {
     });
   });
 
+  test("conserves even odd TAHAWY values without losing precision", () => {
+    for (let amount = 0n; amount <= 1_000n; amount += 1n) {
+      const split = splitCommissionTahawy(amount);
+      expect(split.projectTahawy + split.referralTreeTahawy + split.transactionReferralTahawy + split.associationTahawy).toBe(amount);
+    }
+  });
+
   test("preserves fractions until a full smallest currency unit is reached", () => {
     const first = settleTahawy(99_999_999n);
     expect(first).toEqual({ settledMinorUnits: 0n, remainderTahawy: 99_999_999n });
@@ -34,7 +41,7 @@ describe("TAHAWY commission arithmetic", () => {
     expect(settleTahawy(accumulated)).toEqual({ settledMinorUnits: 1n, remainderTahawy: 0n });
   });
 
-  test("conserves TAHAWY for many amounts and rejects negative values", () => {
+  test("conserves TAHAWY for many sale amounts and rejects negative values", () => {
     for (let grossMinor = 0n; grossMinor <= 10_000n; grossMinor += 1n) {
       const commission = calculateCommissionTahawy(grossMinor);
       const split = splitCommissionTahawy(commission);

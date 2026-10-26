@@ -3,8 +3,6 @@
  *
  * One smallest currency unit = 100,000,000 TAHAWY. TAHAWY are internal
  * precision units and are not independently spendable. Keep values as bigint.
- * This module is a pure arithmetic boundary; database/payout integration must
- * preserve these values and their rule version before this becomes authoritative.
  */
 export const TAHAWY_PER_MINOR_UNIT = 100_000_000n;
 export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n; // 1% * 100,000,000
@@ -31,33 +29,46 @@ export function minorUnitsToTahawy(minorUnits: bigint): bigint {
   return minorUnits * TAHAWY_PER_MINOR_UNIT;
 }
 
-/**
- * Calculate the 1% commission in TAHAWY. Input is the eligible sale total in
- * integer minor currency units; the result keeps the 1% fraction exactly.
- */
+/** Calculate 1% of the eligible sale total in exact TAHAWY precision. */
 export function calculateCommissionTahawy(grossMinor: bigint): bigint {
   assertNonNegativeBigInt(grossMinor, "grossMinor");
   return grossMinor * COMMISSION_RATE_BASIS_POINTS_TAHAWY;
 }
 
-/** Apply the immutable 50/20/20/10 component split using exact integer math. */
+/**
+ * Apply the immutable 50/20/20/10 component split with largest-remainder
+ * apportionment so even arbitrary fractional-precision TAHAWY are conserved.
+ */
 export function splitCommissionTahawy(commissionTahawy: bigint): TahawyCommissionComponents {
   assertNonNegativeBigInt(commissionTahawy, "commissionTahawy");
-  const projectTahawy = commissionTahawy * 50n / 100n;
-  const referralTreeTahawy = commissionTahawy * 20n / 100n;
-  const transactionReferralTahawy = commissionTahawy * 20n / 100n;
-  const associationTahawy = commissionTahawy * 10n / 100n;
-  if (projectTahawy + referralTreeTahawy + transactionReferralTahawy + associationTahawy !== commissionTahawy) {
+  const weights = [
+    { key: "projectTahawy" as const, weight: 50 },
+    { key: "referralTreeTahawy" as const, weight: 20 },
+    { key: "transactionReferralTahawy" as const, weight: 20 },
+    { key: "associationTahawy" as const, weight: 10 },
+  ];
+  const parts = weights.map((item, order) => {
+    const numerator = commissionTahawy * BigInt(item.weight);
+    return {
+      ...item,
+      order,
+      amount: numerator / 100n,
+      remainder: numerator % 100n,
+    };
+  });
+  let left = commissionTahawy - parts.reduce((sum, item) => sum + item.amount, 0n);
+  const priority = [...parts].sort((a, b) =>
+    a.remainder === b.remainder ? a.order - b.order : a.remainder > b.remainder ? -1 : 1
+  );
+  for (let i = 0; left > 0n; i += 1, left -= 1n) priority[i].amount += 1n;
+  const result = Object.fromEntries(parts.map((item) => [item.key, item.amount])) as Pick<
+    TahawyCommissionComponents,
+    "projectTahawy" | "referralTreeTahawy" | "transactionReferralTahawy" | "associationTahawy"
+  >;
+  if (result.projectTahawy + result.referralTreeTahawy + result.transactionReferralTahawy + result.associationTahawy !== commissionTahawy) {
     throw new Error("TAHAWY commission conservation invariant failed");
   }
-  return {
-    commissionTahawy,
-    projectTahawy,
-    referralTreeTahawy,
-    transactionReferralTahawy,
-    associationTahawy,
-    ruleVersion: TAHAWY_COMMISSION_RULE_VERSION,
-  };
+  return { commissionTahawy, ...result, ruleVersion: TAHAWY_COMMISSION_RULE_VERSION };
 }
 
 /** Settle whole smallest-currency units and preserve every fractional TAHAWY. */
