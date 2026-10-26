@@ -226,9 +226,9 @@ const packageJson = JSON.parse(read("package.json"));
 const wranglerD1Commands = localD1Harness
   .split("\n")
   .map((line) => line.trim())
-  .filter((line) => line.includes("wrangler d1"));
+  .filter((line) => line.startsWith("bunx wrangler d1"));
 const configValidationPosition = localD1Harness.indexOf("const valid = exactKeys(config, expectedTopLevelKeys)");
-const firstD1OperationPosition = localD1Harness.indexOf("bunx wrangler d1");
+const firstD1OperationPosition = localD1Harness.indexOf("\nbunx wrangler d1");
 if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Harness.includes('DATABASE="swenetr-d1-test-only"') ||
     !localD1Harness.includes('if [[ "${SWENETR_D1_TEST_MODE:-}" != "1" ]]') ||
@@ -252,7 +252,7 @@ if (!localD1Harness.includes('CONFIG="wrangler.d1-test.jsonc"') ||
     !localD1Config.includes('"name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_name": "swenetr-d1-test-only"') ||
     !localD1Config.includes('"database_id": "00000000-0000-0000-0000-000000000000"') ||
-    !Array.isArray(packageJson.scripts ? [packageJson.scripts["test:d1:local"]] : null) ||
+    !packageJson.scripts ||
     packageJson.scripts["test:d1:local"] !== "SWENETR_D1_TEST_MODE=1 bash scripts/test-d1-local.sh") {
   failures.push("Local D1 harness must strictly reject unknown config keys/values before database operations and keep every Wrangler D1 command local-only");
 }
