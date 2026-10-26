@@ -264,7 +264,7 @@ END;
     enabled: true,
     idempotencyKey: "10000000-0000-4000-8000-000000000020",
     reason: "Owner approved controlled project share exception test",
-    confirmationPhrase: "PROJECT_SHARE_EXCEPTION",
+    confirmationPhrase: "تأكيد استثناء حصة المشروع",
   };
   const unauthorizedOwnerPolicy = await postServerFunction(ownerPolicyId, ownerPolicyEnablePayload, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (unauthorizedOwnerPolicy.response.status >= 500 || unauthorizedOwnerPolicy.okValue?.s !== 3) {
@@ -306,7 +306,7 @@ END;
     enabled: false,
     idempotencyKey: "10000000-0000-4000-8000-000000000021",
     reason: "Owner explicitly disabled controlled project share exception test",
-    confirmationPhrase: "PROJECT_SHARE_EXCEPTION",
+    confirmationPhrase: "تأكيد استثناء حصة المشروع",
   }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (ownerPolicyDisable.response.status >= 500 || ownerPolicyDisable.okValue?.s !== 2) {
     throw new Error("Configured owner could not disable the explicitly confirmed policy: " + ownerPolicyDisable.body.slice(0, 900));
