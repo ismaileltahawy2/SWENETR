@@ -9,12 +9,13 @@ describe("SWENETR separate commission", () => {
       customerUnitTotalMinor: 50500,
     });
   });
-  test("shows product price and commission as separate lines for multi-unit orders", () => {
-    const pricing = calculateProjectPrice(50000);
+  test("shows product subtotal and order-level commission as separate lines for multi-unit orders", () => {
+    const unitPricing = calculateProjectPrice(50000);
     const quantity = 3;
-    expect(pricing.basePriceMinor * quantity).toBe(150000);
-    expect(pricing.commissionMinor * quantity).toBe(1500);
-    expect(pricing.customerUnitTotalMinor * quantity).toBe(151500);
+    const orderPricing = calculateProjectPrice(unitPricing.basePriceMinor * quantity);
+    expect(unitPricing.basePriceMinor * quantity).toBe(150000);
+    expect(orderPricing.commissionMinor).toBe(1500);
+    expect(orderPricing.customerUnitTotalMinor).toBe(151500);
   });
   test("rounds half minor units up consistently at multiple boundaries", () => {
     expect(calculateProjectPrice(49).commissionMinor).toBe(0);
