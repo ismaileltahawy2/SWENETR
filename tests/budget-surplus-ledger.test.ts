@@ -45,7 +45,12 @@ test("Budget Surplus rejects currency mismatch, over-allocation, duplicate entri
     insert.run("surplus-immutable", "surplus-allocation", "association", 100, "EGP", "no_eligible_merchants", "budget-surplus:surplus-allocation:association");
     expect(() => db.query("UPDATE budget_surplus_entries SET amount_minor=99 WHERE id='surplus-immutable'").run()).toThrow(/immutable/);
     expect(() => db.query("DELETE FROM budget_surplus_entries WHERE id='surplus-immutable'").run()).toThrow(/cannot be deleted/);
-    expect(() => insert.run("surplus-duplicate", "surplus-allocation", "association", 1, "EGP", "fractional_minor_unit_remainder", "budget-surplus:duplicate")).toThrow();
+    // Reuse the existing idempotency key but a different bucket, so this
+    // assertion isolates the idempotency constraint from allocation/bucket uniqueness.
+    expect(() => insert.run("surplus-duplicate", "surplus-allocation", "referral", 1, "EGP", "no_referral_attribution", "budget-surplus:surplus-allocation:association"))
+      .toThrow(/UNIQUE constraint failed: budget_surplus_entries\.idempotency_key/);
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='surplus-duplicate'").get())
+      .toEqual({ count: 0 });
   } finally { db.close(); }
 });
 
