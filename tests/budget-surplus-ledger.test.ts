@@ -110,3 +110,24 @@ test("Budget Surplus allocations block later reserves and Association rewards fr
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
+
+
+test("Budget Surplus rejects fractional and unsafe minor-unit amounts", () => {
+  const db = migratedDatabase();
+  try {
+    const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+
+    expect(() => insert.run(
+      "surplus-fractional", "surplus-allocation", "referral", 1.5,
+      "EGP", "no_referral_attribution", "budget-surplus:fractional",
+    )).toThrow(/positive safe integer minor-unit amount/);
+
+    expect(() => insert.run(
+      "surplus-unsafe", "surplus-allocation", "referral", Number.MAX_SAFE_INTEGER + 1,
+      "EGP", "no_referral_attribution", "budget-surplus:unsafe",
+    )).toThrow(/positive safe integer minor-unit amount/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id IN ('surplus-fractional','surplus-unsafe')").get())
+      .toEqual({ count: 0 });
+  } finally { db.close(); }
+});
