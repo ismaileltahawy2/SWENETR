@@ -1270,6 +1270,51 @@ test("commission reserves reject fractional and unsafe minor-unit amounts", () =
 
 
 
+test("referral reward ledgers reject zero-value entries", () => {
+  const db = createMigratedDatabase();
+  try {
+    // Disable unrelated allocation-cap triggers so this test isolates the
+    // positive-entitlement invariant rather than the fixture's historical v1 split.
+    const capNames = [
+      "trg_referral_tree_reward_component_cap",
+      "trg_transaction_referral_reward_component_cap",
+    ];
+    const saved = capNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing referral component cap: ${name}`);
+      return row.sql;
+    });
+    for (const name of capNames) db.exec(`DROP TRIGGER ${name}`);
+    try {
+      expect(() => db.query(
+        "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "tree-zero-reward", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "customer-reserve-test", 1, 0, "EGP",
+        "test-v1", "test ancestry", "test attribution", "held",
+      )).toThrow(/referral tree rewards must have a positive amount/);
+
+      expect(() => db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-zero-reward", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "customer-reserve-test", 0, "EGP",
+        "test-v1", "test eligibility", "held",
+      )).toThrow(/transaction referral rewards must have a positive amount/);
+    } finally {
+      for (const sql of saved) db.exec(sql);
+    }
+
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-zero-reward'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='transaction-zero-reward'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("commission allocation referral subcomponents are immutable after insertion", () => {
   const db = createMigratedDatabase();
   try {
