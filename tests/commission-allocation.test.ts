@@ -167,6 +167,25 @@ describe("equal merchant association distribution", () => {
     expect(() => distributeAssociationPool(-1, "seller", ["merchant-a"])).toThrow(RangeError);
     expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
   });
+
+  test("does not allocate an association reward to blank, duplicate, seller, or malformed identities", () => {
+    const candidates = [
+      "merchant-a",
+      "merchant-a",
+      "",
+      "   ",
+      "seller",
+      null,
+      42,
+    ] as unknown as string[];
+
+    expect(distributeAssociationPool(100, "seller", candidates)).toEqual({
+      eligibleMerchantIds: ["merchant-a"],
+      rewardPerMerchantMinor: 100,
+      rewards: [{ merchantId: "merchant-a", amountMinor: 100 }],
+      undistributedMinor: 0,
+    });
+  });
 });
 
 
