@@ -99,6 +99,33 @@ describe("ordered D1 commerce migrations", () => {
     ).toThrow();
   });
 
+  test("customer account identity is role-checked on insert and immutable afterward", () => {
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("merchant-customer-guard", "Guard Merchant", "guard-merchant@example.test", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("customer-customer-guard", "Guard Customer", "guard-customer@example.test", "hash", "salt", "customer");
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run("customer-customer-guard-2", "Second Guard Customer", "guard-customer-2@example.test", "hash", "salt", "customer");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?, ?,?,'EGP',?,'active')",
+    ).run("product-customer-guard", "merchant-customer-guard", "Identity guard product", "General", 2500, 2);
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,customer_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?)",
+    ).run("order-customer-guard", "product-customer-guard", "merchant-customer-guard", "Guard Customer", "01000000000", "Test address", 1, 2500, 2500, "EGP", "customer-customer-guard");
+
+    expect(() => db.query(
+      "UPDATE orders SET customer_user_id=? WHERE id=?",
+    ).run("customer-customer-guard-2", "order-customer-guard")).toThrow();
+
+    expect(() => db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,customer_user_id) VALUES (?,?,?,?,?,?,?,?,?,?,'pending',?)",
+    ).run("order-invalid-customer-role", "product-customer-guard", "merchant-customer-guard", "Guard Merchant", "01000000001", "Test address", 1, 2500, 2500, "EGP", "merchant-customer-guard")).toThrow();
+  });
+
   test("supports registration, session, product creation, and public counter queries", () => {
     db.query(
       "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
