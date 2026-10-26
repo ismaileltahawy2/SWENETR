@@ -1,0 +1,114 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDirectory = join(import.meta.dir, "../migrations");
+const migrationNames = readdirSync(migrationDirectory)
+  .filter((name) => /^\d+_.*\.sql$/.test(name))
+  .sort();
+let db: Database;
+
+function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run(id, id, `${id}@example.test`, "hash", "salt", role);
+}
+
+function seedFulfilledOrderAndAllocation() {
+  insertUser("customer", "customer");
+  insertUser("seller", "merchant");
+  insertUser("association-merchant", "merchant");
+
+  db.query(`
+    INSERT INTO canonical_product_identities (
+      id, brand, model, condition, canonical_key, verification_status, verified_at
+    ) VALUES ('canonical-product', 'Test', 'Model', 'new', 'test-model-new', 'verified', '2026-10-26T00:00:00Z')
+  `).run();
+
+  db.query(`
+    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+    VALUES ('sold-product', 'seller', 'Test Product', 10000, 'EGP', 10, 'canonical-product')
+  `).run();
+  db.query(`
+    INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+    VALUES ('association-product', 'association-merchant', 'Same Test Product', 10000, 'EGP', 10, 'canonical-product')
+  `).run();
+
+  db.query(`
+    INSERT INTO orders (
+      id, product_id, merchant_id, customer_name, customer_phone,
+      delivery_address, quantity, unit_price_minor, total_minor, currency,
+      status, canonical_product_id
+    ) VALUES (
+      'association-order', 'sold-product', 'seller', 'Test Customer', '0000000000',
+      'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product'
+    )
+  `).run();
+
+  db.query(`
+    INSERT INTO commission_allocations (
+      id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+      project_share_minor, referral_share_minor, association_pool_minor,
+      referral_tree_share_minor, transaction_referral_share_minor,
+      commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
+      transaction_referral_share_tahawy, association_share_tahawy,
+      tahawy_rule_version, rule_version
+    ) VALUES (
+      'association-allocation', 'association-order', 'association-allocation-key',
+      'EGP', 10000, 100, 50, 40, 10, 20, 20,
+      '10000', '5000', '2000', '2000', '1000',
+      'tahawy-v1', 'commission-split-v2-50-20-20-10'
+    )
+  `).run();
+
+  db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
+}
+
+function insertAssociationReward(amountTahawy: string, id = "association-reward") {
+  db.query(`
+    INSERT INTO association_reward_tahawy (
+      id, allocation_id, order_id, merchant_id, matched_product_id,
+      amount_tahawy, currency, rule_version, eligibility_snapshot, status
+    ) VALUES (
+      ?, 'association-allocation', 'association-order', 'association-merchant',
+      'association-product', ?, 'EGP', 'commission-split-v2-50-20-20-10',
+      'verified-product-and-membership', 'held'
+    )
+  `).run(id, amountTahawy);
+}
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const name of migrationNames) {
+    const sql = readFileSync(join(migrationDirectory, name), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+  seedFulfilledOrderAndAllocation();
+});
+
+afterEach(() => db.close());
+
+describe("TAHAWY Association pool context guard", () => {
+  test("accepts a reward no greater than the immutable pool", () => {
+    insertAssociationReward("1000");
+    expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward'").get())
+      .toEqual({ amount_tahawy: "1000" });
+  });
+
+  test("rejects a single reward larger than the immutable pool", () => {
+    expect(() => insertAssociationReward("1001")).toThrow(
+      /must fit the fulfilled order allocation pool/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects association rewards before order fulfillment", () => {
+    db.query("UPDATE orders SET status = 'accepted' WHERE id = 'association-order'").run();
+    expect(() => insertAssociationReward("1000")).toThrow(
+      /must fit the fulfilled order allocation pool/,
+    );
+  });
+});
