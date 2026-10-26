@@ -89,7 +89,7 @@ test("owner policy audit rows cannot claim a stale or fabricated prior state", (
   const db = migratedDatabase();
   try {
     expect(() => db.query("INSERT INTO owner_policy_audit_events (id,policy_key,actor_user_id,action,previous_enabled,next_enabled,previous_version,next_version,idempotency_key,reason,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
-      .run("owner-policy-stale-event", "project_share_exception", "owner-policy-owner", "enabled", 1, 0, 4, 5, "owner-policy-stale-idem", "Attempt to describe a stale state", "2026-10-26T22:32:00.000Z"))
+      .run("owner-policy-stale-event", "project_share_exception", "owner-policy-owner", "disabled", 1, 0, 4, 5, "owner-policy-stale-idem", "Attempt to describe a stale state", "2026-10-26T22:32:00.000Z"))
       .toThrow(/owner policy audit event does not match current setting state/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM owner_policy_audit_events").get())
