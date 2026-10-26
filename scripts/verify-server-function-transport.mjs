@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 const serverRoot = "dist/server";
 const clientRoot = "dist/client";
-const targetFunctions = ["loginAccount", "logoutAccount", "updateOrderStatus"];
+const targetFunctions = ["loginAccount", "logoutAccount", "placeOrder", "updateOrderStatus"];
 
 async function collectJavaScript(root) {
   const files = [];
