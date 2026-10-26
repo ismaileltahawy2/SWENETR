@@ -17,6 +17,17 @@
 - PR #24's `0005_product_owner_history_guard.sql` duplicates the equivalent trigger already in `0013_product_owner_immutable_after_orders.sql`; do not add a second migration under the colliding number.
 - These are draft-branch migrations. Do not apply them to any live database until the complete migration ledger is reconciled and the full integration branch is reviewed.
 
+## Parallel-branch migration reconciliation (merge blocker)
+
+The migration history is currently divergent and must not be combined by copying files wholesale:
+
+- `main` currently has `0001`–`0004`.
+- This draft branch adds `0005`–`0016` for the merchant association, fulfillment guards, product-owner history, order snapshots, and separate commission.
+- PR #24 independently proposes `0005_product_owner_history_guard.sql`, which duplicates the intent of this branch's `0013_product_owner_immutable_after_orders.sql`.
+- PR #15 is based on `feat/merchant-association-pool` and has a different `0005`–`0021` history, including beneficiary/referral ledgers and reversals.
+
+All these branches have unique numeric prefixes internally, but their histories are not mutually compatible as-is. Choose a canonical migration ledger, preserve each approved invariant, assign unique migration numbers and dependencies deliberately, and run a full clean-upgrade test before any merge. Never apply this draft sequence to a live database.
+
 ## Required verification
 
 - [x] Pure pricing helper tests cover 1% rounding, zero prices, safe-integer bounds, and order-subtotal rounding (including small-unit multi-quantity orders).
