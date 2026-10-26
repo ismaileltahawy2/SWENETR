@@ -41,7 +41,7 @@ For a SWENETR balance, the account holder may choose:
 3. Request conversion to the currency of a specific qualifying transaction.
 
 - No choice is made automatically on the user's behalf. A conversion request is an explicit, authenticated, reviewable action; show the quoted amount, source and target currencies, rate source/version/time, fees if any, expiry, and resulting amount before confirmation.
-- Local/deal-currency conversion must use an approved rate snapshot and explicit valuation/redemption rules for SWENETR. Never assume a 1:1 rate or invent a rate. If rate, eligibility, legal status, or settlement destination is missing or ambiguous, fail closed and keep the balance unchanged.
+- SWENETR has no live-currency exchange/redemption route. Only TAHAWY may be converted directly to the account holder's local currency under an approved, confirmed quote. Never assume a 1:1 rate or invent a rate. If rate, eligibility, legal status, or settlement destination is missing or ambiguous, fail closed and keep the balance unchanged.
 - Execute conversion with an atomic double-entry/compensating-ledger workflow, idempotency key, immutable quote/consent snapshot, concurrency-safe balance reservation, and audit/reconciliation. A failed/expired conversion releases any reservation without losing value.
 - Keep wallet balances and entries private to their owner; administrative or AI-agent access must be role-limited and audited. Budget Surplus remains a separate owner-only ledger and must not be mixed into user wallets.
 
@@ -156,3 +156,13 @@ SWENETR is planned as a future digital currency to be mined/issued using eligibl
 - **Mining/issuance is deferred** until a legally suitable structure and method are identified and reviewed. Until then, do not enable mining, minting, trading, transfers, fiat conversion, or represent SWENETR as available/live. Preserve the architecture seams and records needed for later implementation without activating issuance.
 - Before activation, require legal/regulatory review in relevant jurisdictions, accounting and tax treatment, security/threat review, governance of supply/issuance, clear user disclosures and consent, and an explicit owner approval/release gate.
 
+
+
+## Owner decision: deferred SWENETR mining and separate surplus valuation record — 2026-10-26
+
+- SWENETR is a planned digital currency/mining system, not a live currency today. Mining/issuance is deferred until a legally suitable method and structure are identified and reviewed.
+- Eligible TAHAWY may arise from completed transactions, sales commissions and qualifying project referrals. With the account holder's explicit choice, eligible TAHAWY may be directed either to the future SWENETR mining path (planned rule: 100,000,000 TAHAWY per SWENETR unit, with remainder preserved) or directly to the account holder's live local currency using a verified rate and lawful settlement workflow. Do not treat the planned mining ratio as an FX rate.
+- There is no conversion or exchange between SWENETR and any live currency in either direction, and no conversion between SWENETR and TAHAWY after mining/issuance. SWENETR is not equal to any live currency or its smallest unit.
+- Record the live-currency valuation associated with eligible aggregation activity as a **separate, owner-only Budget Surplus line**, represented/accounted for in TAHAWY units under a dedicated, versioned rule and separate ledger. This is project-side accounting only; it must not be pooled with a customer's wallet, counted as a customer asset, or described as SWENETR backing/reserve unless a future approved legal/accounting design explicitly establishes that relationship.
+- The method for calculating that line from total aggregation amounts must be formally specified, versioned and audited before implementation. Do not infer a value, invent an FX price, or use the line to imply a SWENETR market price. Budget Surplus remains distinct from ordinary operating budget and all customer wallets.
+- Keep issuance inactive until legal/regulatory, accounting/tax, security, supply governance, user disclosure and explicit owner approval gates pass.
