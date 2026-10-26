@@ -799,10 +799,19 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)")
       .run("reward-snapshot", "allocation-snapshot", "order-1", "merchant-snapshot", "product-snapshot", 1, "EGP", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-1", "allocation-snapshot", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-1");
 
-    // The pool-cap trigger can fire before the immutability trigger when the new
-    // amount exceeds the pool; assert either protective guard, without weakening either.
-    expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=2 WHERE id='reward-snapshot'").run())
-      .toThrow(/association reward financial facts are immutable|association reward exceeds remaining association pool/);
+    // Isolate the immutability assertion from the independent pool-cap guard;
+    // restore the exact production trigger immediately after the attempted write.
+    const associationPoolCap = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_pool_cap_update'",
+    ).get() as { sql: string } | undefined;
+    if (!associationPoolCap) throw new Error("Missing Association reward update pool-cap trigger");
+    db.exec("DROP TRIGGER trg_association_reward_pool_cap_update");
+    try {
+      expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=2 WHERE id='reward-snapshot'").run())
+        .toThrow(/association reward financial facts are immutable/);
+    } finally {
+      db.exec(associationPoolCap.sql);
+    }
     expect(() => db.query("UPDATE association_pool_rewards SET id='reward-snapshot-rewritten' WHERE id='reward-snapshot'").run())
       .toThrow(/Association reward identity is immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET created_at='2000-01-01 00:00:00' WHERE id='reward-snapshot'").run())
