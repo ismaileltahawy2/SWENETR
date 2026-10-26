@@ -270,6 +270,20 @@ END;
   if (unauthorizedOwnerPolicy.response.status >= 500 || unauthorizedOwnerPolicy.okValue?.s !== 3) {
     throw new Error("Non-owner was not denied project-share policy mutation: " + unauthorizedOwnerPolicy.body.slice(0, 900));
   }
+
+  const unauthenticatedOwnerPolicy = await postServerFunction(ownerPolicyId, ownerPolicyEnablePayload);
+  if (unauthenticatedOwnerPolicy.response.status >= 500 || unauthenticatedOwnerPolicy.okValue?.s !== 3) {
+    throw new Error("Unauthenticated project-share policy mutation was not denied: " + unauthenticatedOwnerPolicy.body.slice(0, 900));
+  }
+
+  const invalidOwnerPolicyConfirmation = await postServerFunction(ownerPolicyId, {
+    ...ownerPolicyEnablePayload,
+    idempotencyKey: "10000000-0000-4000-8000-000000000022",
+    confirmationPhrase: "wrong confirmation",
+  }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (invalidOwnerPolicyConfirmation.response.status >= 500 || invalidOwnerPolicyConfirmation.okValue?.s !== 3) {
+    throw new Error("Owner policy mutation accepted a missing/incorrect confirmation phrase: " + invalidOwnerPolicyConfirmation.body.slice(0, 900));
+  }
   const initialOwnerPolicyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
   if (!initialOwnerPolicyState.includes("0|0|0")) {
     throw new Error("Denied owner policy mutation changed the setting or audit history: " + initialOwnerPolicyState);
