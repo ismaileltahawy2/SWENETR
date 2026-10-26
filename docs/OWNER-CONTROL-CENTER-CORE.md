@@ -1,0 +1,66 @@
+# SWENETR Owner Control Center — Core Architecture
+
+Status: owner-approved foundation requirement, 2026-10-26.
+
+## Purpose
+
+The private Owner/Developer Control Center is a first-class system surface from the start, not a late-stage add-on. It has its own visual identity and is the future single point of oversight for SWENETR. The route and modules must remain extensible without rebuilding the authorization model.
+
+## Authority model
+
+- The verified project owner receives all ordinary application capabilities available through any supported login role, plus owner-only developer, configuration, review, and oversight capabilities.
+- Owner privileges do not disable data-integrity constraints, immutable financial rules, idempotency, audit records, or safe transaction state machines.
+- Owner authority is determined on the server from a trusted configured owner identity and authenticated session. Client role claims, route visibility, query parameters, and local storage are never authorization.
+- Fail closed if owner identity or authentication context is missing, invalid, or ambiguous.
+- Re-check authorization on every protected server operation, including reads, mutations, exports, wallet actions, and future integrations.
+- High-risk changes should require explicit confirmation and create append-only audit records. Do not add a universal “bypass checks” mechanism.
+- Keep Budget Surplus balances and entries private to the project owner through the developer interface. Ordinary admins, agents, merchants, customers, and referral participants cannot read them.
+
+## Extensible module map
+
+The owner shell should expose stable module boundaries and navigation for:
+1. Overview and system health (only real, sourced measurements; no fabricated demo totals).
+2. Identity, accounts, roles, and access review.
+3. Commerce, orders, inventory, routing, and merchant systems.
+4. Commission engine, component ledgers, TAHAWY precision, reconciliation, and audit/re-audit.
+5. Separate financial ledgers and Budget Surplus, with strict owner-only server authorization.
+6. Statistics, trends, operational reports, and export history.
+7. AI agents, delegated responsibilities, approvals, and activity/audit history.
+8. Integrations and configuration, including future e-wallet/payment providers.
+9. Security events, failed authorization attempts, and configuration health.
+
+A module may be visibly marked “not connected yet” until its real API, authorization, data contract, tests, and audit behavior exist. Do not present placeholders as live features.
+
+## Wallet/payment integration boundary
+
+- Define provider-neutral server-side interfaces when wallet integration work begins; do not couple the owner UI to a single provider.
+- Never store provider secrets, private keys, payment credentials, or webhook signing secrets in browser code or client-visible configuration.
+- Verify provider callbacks server-side, validate idempotency and signatures, and record immutable transaction references and reconciliation results.
+- No wallet provider, real-money transfer, or payout is considered enabled until credentials, legal/policy review, authorization tests, reconciliation, and failure/reversal handling are complete.
+
+## Security requirements
+
+- Authentication and owner authorization are separate checks.
+- Server-side least privilege for non-owner users; owner-only scope is explicit and testable.
+- Audit actor, action, target, timestamp, outcome, correlation/idempotency identifier, and relevant rule/configuration version without logging secrets.
+- Protect against CSRF where applicable, replay, duplicate submission, IDOR, privilege escalation, stale sessions, and unsafe bulk exports.
+- Rate-limit sensitive endpoints and avoid leaking whether protected records exist to unauthorized callers.
+- Use secure session/cookie defaults and re-authentication/step-up confirmation for future high-risk operations when supported by the auth stack.
+- Apply migrations additively, preserve existing commerce behavior, and test direct API calls as well as UI access.
+
+## Design requirements
+
+- Dedicated owner-only visual shell, distinct from customer and merchant interfaces, aligned with SWENETR brand.
+- RTL-first Arabic presentation with mobile support, accessible keyboard navigation, clear loading/empty/error/denied states, and no sensitive values in unauthorized states.
+- Navigation and panels are modular. Each module must define its data source, permissions, status, loading/error state, and audit requirements.
+- Keep the first screen useful before all integrations exist: show the real status of connected modules and safe links to available modules.
+
+## Acceptance gates
+
+- An authenticated non-owner is denied on the server and cannot read protected data by direct API call.
+- Missing owner configuration, missing session, and identity mismatch all fail closed.
+- Owner can access ordinary application capabilities plus explicit owner modules without breaking tenant isolation or financial invariants.
+- Sensitive reads, writes, exports, and future wallet actions have server authorization and auditable outcomes.
+- Future modules can be added through defined server contracts without granting them implicit access to every ledger.
+- UI never claims a module is active unless a real source and tested operation back it.
+- No real-money payout or wallet transfer is enabled by the owner dashboard foundation alone.
