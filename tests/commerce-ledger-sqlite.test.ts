@@ -686,6 +686,9 @@ test("order-level commission rounding is accepted when it differs from per-unit 
     expect(db.query("SELECT unit_price_minor,total_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_total_minor FROM orders WHERE id='order-order-rounded-commission'").get()).toEqual({
       unit_price_minor:49,total_minor:148,quantity:3,swenetr_commission_unit_minor:0,swenetr_commission_total_minor:1,
     });
+    // The order-total trigger must reject a mismatched commission snapshot even before ledger allocation.
+    expect(() => db.query("UPDATE orders SET swenetr_commission_total_minor=0 WHERE id='order-order-rounded-commission'").run()).toThrow();
+    expect(db.query("SELECT swenetr_commission_total_minor FROM orders WHERE id='order-order-rounded-commission'").get()).toEqual({ swenetr_commission_total_minor:1 });
 
     db.query(`INSERT INTO commission_allocations
       (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,
