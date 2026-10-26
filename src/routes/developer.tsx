@@ -230,8 +230,9 @@ function DeveloperBudgetSurplusPage() {
           </div>
           <p id="project-share-policy-status" role="status">
             الحفظ يتطلب صلاحية المالك على الخادم، وسببًا مكتوبًا، وتأكيدًا صريحًا. كل تغيير
-            يسجّل في سجل تدقيق غير قابل للتعديل؛ هذا الإعداد لا ينفّذ تحويلات أو صرفًا ولا
-            يغيّر حقوق بقية المستحقين أو أرصدتهم.
+            يسجّل في سجل تدقيق غير قابل للتعديل. هذه القيمة تسجّل سياسة المالك فقط؛ لا تغيّر
+            حاليًا طريقة احتساب أو تسوية الأموال، ولا تنفّذ تحويلات أو صرفًا، ولا تغيّر حقوق
+            بقية المستحقين أو أرصدتهم. أي مسار مالي يعتمد عليها يحتاج تنفيذًا واختبارات مستقلة.
           </p>
           {projectShareFeedback && <p role="status">{projectShareFeedback}</p>}
           <div className="sw-owner-policy-audit" aria-labelledby="project-share-audit-title">
