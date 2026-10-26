@@ -4,8 +4,30 @@ set -euo pipefail
 CONFIG="wrangler.d1-test.jsonc"
 DATABASE="swenetr-d1-test-only"
 
+# Only the package's explicit test script may invoke this harness.
+if [[ "${SWENETR_D1_TEST_MODE:-}" != "1" ]]; then
+  echo "Refusing D1 test command: SWENETR_D1_TEST_MODE=1 is required" >&2
+  exit 1
+fi
+
 # Fail closed if this harness is changed to point at a non-test database.
 test -f "$CONFIG" || { echo "Missing local D1 test config: $CONFIG" >&2; exit 1; }
+node - "$CONFIG" <<'NODE'
+const fs = require("node:fs");
+const config = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+const databases = config.d1_databases;
+const valid = config.name === "swenetr-d1-test-only"
+  && Array.isArray(databases)
+  && databases.length === 1
+  && databases[0].binding === "DB"
+  && databases[0].database_name === "swenetr-d1-test-only"
+  && databases[0].database_id === "00000000-0000-0000-0000-000000000000"
+  && databases[0].migrations_dir === "migrations";
+if (!valid) {
+  console.error("Unexpected D1 test config; expected exactly the local-only SWENETR test database");
+  process.exit(1);
+}
+NODE
 grep -Fq '"name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected Wrangler test config name" >&2; exit 1; }
 grep -Fq '"database_name": "swenetr-d1-test-only"' "$CONFIG" || { echo "Unexpected D1 test database name" >&2; exit 1; }
 grep -Fq '"database_id": "00000000-0000-0000-0000-000000000000"' "$CONFIG" || { echo "D1 test config must use the local-only placeholder ID" >&2; exit 1; }
