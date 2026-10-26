@@ -1269,6 +1269,31 @@ test("commission reserves reject fractional and unsafe minor-unit amounts", () =
 });
 
 
+
+test("commission allocation referral subcomponents are immutable after insertion", () => {
+  const db = createMigratedDatabase();
+  try {
+    const before = db.query(
+      "SELECT referral_tree_share_minor, transaction_referral_share_minor FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get();
+    expect(before).not.toBeNull();
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET referral_tree_share_minor=2 WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/commission allocation referral components are immutable/);
+
+    expect(() => db.query(
+      "UPDATE commission_allocations SET transaction_referral_share_minor=3 WHERE id='allocation-reserve-test'",
+    ).run()).toThrow(/commission allocation referral components are immutable/);
+
+    expect(db.query(
+      "SELECT referral_tree_share_minor, transaction_referral_share_minor FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get()).toEqual(before);
+  } finally {
+    db.close();
+  }
+});
+
 test("commission allocations reject fractional and unsafe minor-unit snapshots", () => {
   const db = createMigratedDatabase();
   try {
