@@ -510,9 +510,8 @@ test("fixed 50/20/20/10 commission components stay exact at the largest safe int
       components.transactionReferralShareMinor +
       components.associationPoolMinor,
   ).toBe(commissionMinor);
-  expect(components.projectShareMinor).toBeGreaterThanOrEqual(
-    Math.floor((commissionMinor * 50) / 100) - 1,
-  );
+  const projectFloor = Number((BigInt(commissionMinor) * 50n) / 100n);
+  expect(Math.abs(components.projectShareMinor - projectFloor)).toBeLessThanOrEqual(1);
   expect(components.ruleVersion).toBe("commission-split-v2-50-20-20-10");
 });
 
