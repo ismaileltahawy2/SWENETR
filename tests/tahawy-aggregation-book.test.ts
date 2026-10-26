@@ -528,4 +528,21 @@ describe("isolated TAHAWY aggregation book", () => {
     ).get(claimId)).toEqual({ count: 1 });
   });
 
+
+  test("a reversed Association TAHAWY entitlement cannot be reopened", () => {
+    seedAssociationEntitlement("terminal-association-source");
+
+    db.query(
+      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
+    ).run("terminal-association-source");
+
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status = 'held' WHERE id = ?",
+    ).run("terminal-association-source")).toThrow(/terminal status is immutable/);
+
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id = ?",
+    ).get("terminal-association-source")).toEqual({ status: "reversed" });
+  });
+
 });
