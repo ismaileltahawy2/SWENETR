@@ -694,3 +694,20 @@ a { color: inherit; text-decoration: none; }
 .sw-nav-join-customer { color:var(--sw-gold-light); background:rgba(215,181,109,.055); border-color:rgba(215,181,109,.24); }
 @media(max-width:980px) { .sw-nav-join-merchant,.sw-nav-join-customer { padding-inline:12px; font-size:10px; gap:5px; } }
 @media(max-width:640px) { .sw-nav-join-merchant,.sw-nav-join-customer { min-height:34px; padding-inline:8px; font-size:9px; gap:3px; } .sw-nav-join-merchant svg,.sw-nav-join-customer svg { width:12px; height:12px; } }
+
+
+/* Private owner control center: modular shell and future integration boundaries. */
+.sw-owner-module-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-top:22px; }
+.sw-owner-module { display:flex; min-width:0; flex-direction:column; gap:10px; padding:22px; border:1px solid rgba(215,181,109,.17); border-radius:18px; background:linear-gradient(145deg,rgba(255,255,255,.035),rgba(255,255,255,.012)); color:inherit; text-decoration:none; }
+.sw-owner-module h3 { margin:0; color:var(--sw-gold-light); font-size:18px; }
+.sw-owner-module p { margin:0; color:var(--sw-muted,#aaa); line-height:1.8; }
+.sw-owner-module small { margin-top:auto; padding-top:6px; color:var(--sw-muted,#aaa); line-height:1.7; }
+.sw-owner-module .sw-overline { font-size:10px; letter-spacing:.08em; }
+.sw-owner-module-active { border-color:rgba(215,181,109,.48); background:linear-gradient(145deg,rgba(215,181,109,.12),rgba(255,255,255,.02)); transition:border-color .2s ease,transform .2s ease; }
+.sw-owner-module-active:hover { border-color:rgba(215,181,109,.8); transform:translateY(-2px); }
+.sw-owner-module-active>span:last-child { color:var(--sw-gold-light); font-weight:600; }
+.sw-dashboard-page #budget-surplus { scroll-margin-top:24px; }
+.sw-dashboard-page #owner-security-title { color:var(--sw-gold-light); }
+.sw-dashboard-page ul { padding-inline-start:1.25rem; line-height:1.9; }
+@media(max-width:900px) { .sw-owner-module-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:600px) { .sw-owner-module-grid { grid-template-columns:1fr; gap:10px; } .sw-owner-module { padding:18px; } .sw-owner-module h3 { font-size:16px; } }
