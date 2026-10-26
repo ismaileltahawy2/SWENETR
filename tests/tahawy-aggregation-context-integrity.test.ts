@@ -257,4 +257,21 @@ describe("TAHAWY aggregation source precision integrity", () => {
     ).get(claimId)).toEqual({ count: 1 });
   });
 
+
+  test("terminal referral source states cannot be reopened", () => {
+    const sourceId = "terminal-referral-source";
+    seedReferralEntitlement(claim({
+      source_entitlement_id: sourceId,
+      idempotency_key: "seed:terminal-referral-source",
+    }));
+
+    db.query("UPDATE referral_tree_rewards SET status = 'cancelled' WHERE id = ?").run(sourceId);
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status = 'held' WHERE id = ?",
+    ).run(sourceId)).toThrow(/terminal status is immutable/);
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "cancelled" });
+  });
+
 });
