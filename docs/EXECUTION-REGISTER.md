@@ -891,3 +891,10 @@ For every future owner addition, record requirement and approval status, assess 
 - Fixed a mismatch between the two idempotency reconciliation paths in `placeOrder`: the concurrent-retry path now checks `customer_user_id` against the authenticated customer's identity, matching the initial replay path.
 - Added regression coverage in `tests/commerce-security.test.ts` to lock the query projection and comparison.
 - Both code commit `2894541c768f0fb8f8c16092b3cc2e4e9c896b55` and test commit `891679319455dac669b86d42ba28fe1e4b102b30` passed CircleCI. Scope is limited to cross-customer retry reconciliation; continue the remaining transaction, tenant isolation, and financial-conservation checks.
+
+
+## 2026-10-27 — Current customer-bound retry verification
+
+- Added a durable adaptation-contract check requiring both the concurrent retry projection of `customer_user_id` and comparison against the authenticated customer's identity.
+- Consolidated the regression assertion with the existing idempotency test and updated its expected source contract after the concurrent branch changed.
+- Prior transient green observations for intermediate commits were later replaced by failure statuses; those commits must not be described as green. Current verified code/test-contract commit: `c5fefc2223ed4851ed431012bf61528e8389c475`, CircleCI **success** at latest status query.
