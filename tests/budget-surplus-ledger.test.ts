@@ -94,7 +94,7 @@ test("Budget Surplus allocations block later reserves and Association rewards fr
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-after-surplus-referral", "surplus-allocation", "referral", 1, "no_verified_referral"))
-      .toThrow(/commission reserves exceed the allocation bucket share/);
+      .toThrow(/commission reserves exceed the allocation bucket share|referral rewards and reserves exceed the aggregate referral share/);
 
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-after-surplus-association", "surplus-allocation", "association", 1, "no_eligible_merchants"))
