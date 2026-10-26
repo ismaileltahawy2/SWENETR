@@ -1917,14 +1917,8 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
   try {
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
-    ).run("reserve-update-exactness", "allocation-reserve-test", "referral", 1, "no_verified_referral");
+    ).run("reserve-update-exactness", "allocation-reserve-test", "project", 1, "no_verified_referral");
 
-    // Keep the aggregate-pool invariant out of this focused amount-validation
-    // test; the dedicated conservation tests exercise that guard independently.
-    const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_referral_reserve_aggregate_share_cap_update'").get() as { sql: string } | null;
-    if (!row?.sql) throw new Error("Missing referral reserve aggregate update cap");
-    db.exec("DROP TRIGGER trg_referral_reserve_aggregate_share_cap_update");
-    try {
       expect(() => db.query(
         "UPDATE commission_reserves SET amount_minor=1.5 WHERE id='reserve-update-exactness'",
       ).run()).toThrow(/positive safe integer minor-unit amount/);
@@ -1936,9 +1930,6 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
       expect(db.query(
         "SELECT amount_minor FROM commission_reserves WHERE id='reserve-update-exactness'",
       ).get()).toEqual({ amount_minor: 1 });
-    } finally {
-      db.exec(row.sql);
-    }
   } finally {
     db.close();
   }
