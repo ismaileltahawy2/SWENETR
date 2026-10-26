@@ -460,9 +460,9 @@ test("Association reward facts are immutable and payout states remain blocked", 
       "verified-test-fixture",
     );
 
-    expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=0 WHERE id='association-reward-immutable'").run()).toThrow();
-    expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='rewritten' WHERE id='association-reward-immutable'").run()).toThrow();
-    expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='association-reward-immutable'").run()).toThrow();
+    expect(() => db.query("UPDATE association_pool_rewards SET amount_minor=2 WHERE id='association-reward-immutable'").run()).toThrow(/association reward financial facts are immutable/);
+    expect(() => db.query("UPDATE association_pool_rewards SET eligibility_snapshot='rewritten' WHERE id='association-reward-immutable'").run()).toThrow(/association reward financial facts are immutable/);
+    expect(() => db.query("DELETE FROM association_pool_rewards WHERE id='association-reward-immutable'").run()).toThrow(/association reward financial facts are immutable/);
     expect(() => db.query("UPDATE association_pool_rewards SET status='payable' WHERE id='association-reward-immutable'").run()).toThrow();
 
     expect(db.query("SELECT amount_minor,currency,eligibility_snapshot,status FROM association_pool_rewards WHERE id='association-reward-immutable'").get())
