@@ -172,7 +172,7 @@ function DeveloperBudgetSurplusPage() {
         </div>
       </section>
 
-      {!loading && result?.ok === true && (
+      {!loading && result?.ok === true && result.projectShareException !== null && (
         <section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">
           <p className="sw-overline">OWNER ONLY · POLICY CONTROL</p>
           <h2 id="project-share-policy-title">استثناء حصة المشروع</h2>
@@ -180,14 +180,60 @@ function DeveloperBudgetSurplusPage() {
             هذا الإعداد مخصص لحصة SWENETR البالغة 50% فقط، ولا يغيّر تقسيم العمولة
             ولا يمتد إلى أرصدة العملاء أو التجار أو الإحالات أو الجمعية أو فائض الميزانية.
           </p>
+          <p>
+            الحالة المحفوظة: <strong>{result.projectShareException.enabled ? "الاستثناء مفعّل" : "الاستثناء غير مفعّل"}</strong>
+            {" · "}إصدار السياسة {result.projectShareException.version}
+          </p>
           <label className="sw-owner-policy-option">
-            <input type="checkbox" disabled aria-describedby="project-share-policy-status" />
+            <input
+              type="checkbox"
+              checked={projectShareDraft ?? result.projectShareException.enabled}
+              disabled={projectShareSaving}
+              aria-describedby="project-share-policy-status"
+              onChange={(event) => {
+                setProjectShareDraft(event.currentTarget.checked);
+                setProjectShareFeedback(null);
+              }}
+            />
             <span>السماح باستثناء حصة المشروع من قيود طحاوي وSWENETR</span>
           </label>
+          <div className="sw-owner-policy-form">
+            <label htmlFor="project-share-policy-reason">سبب التغيير (إلزامي، 10 أحرف على الأقل)</label>
+            <textarea
+              id="project-share-policy-reason"
+              value={projectShareReason}
+              minLength={10}
+              maxLength={500}
+              rows={3}
+              disabled={projectShareSaving}
+              onChange={(event) => setProjectShareReason(event.currentTarget.value)}
+              placeholder="اكتب سببًا واضحًا يمكن مراجعته لاحقًا"
+            />
+            <label htmlFor="project-share-policy-confirmation">اكتب عبارة التأكيد التالية كما هي: تأكيد استثناء حصة المشروع</label>
+            <input
+              id="project-share-policy-confirmation"
+              value={projectShareConfirmation}
+              maxLength={100}
+              disabled={projectShareSaving}
+              onChange={(event) => setProjectShareConfirmation(event.currentTarget.value)}
+              autoComplete="off"
+              spellCheck={false}
+            />
+            <button
+              type="button"
+              className="sw-nav-cta"
+              disabled={!canSaveProjectSharePolicy}
+              onClick={() => void saveProjectSharePolicy()}
+            >
+              {projectShareSaving ? "جارٍ حفظ الإعداد..." : "حفظ التغيير وتسجيله"}
+            </button>
+          </div>
           <p id="project-share-policy-status" role="status">
-            الخيار ظاهر للتوضيح فقط وغير قابل للتفعيل حاليًا؛ لن يعمل قبل ربط إعداد محفوظ
-            ومتحقق منه على الخادم، وتأكيد المالك، وسجل تدقيق واختبارات صلاحيات وتراجع.
+            الحفظ يتطلب صلاحية المالك على الخادم، وسببًا مكتوبًا، وتأكيدًا صريحًا. كل تغيير
+            يسجّل في سجل تدقيق غير قابل للتعديل؛ هذا الإعداد لا ينفّذ تحويلات أو صرفًا ولا
+            يغيّر حقوق بقية المستحقين أو أرصدتهم.
           </p>
+          {projectShareFeedback && <p role="status">{projectShareFeedback}</p>}
         </section>
       )}
 
