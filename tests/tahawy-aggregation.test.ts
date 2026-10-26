@@ -106,6 +106,17 @@ describe("currency-scoped TAHAWY aggregation", () => {
     expect(summaries[1].summary.plan.choiceThresholdReached).toBe(false);
   });
 
+  test("keeps conflicting precision metadata in separate contexts", () => {
+    const summaries = summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EUR", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "7000000000", source_currency: "EUR", source_minor_digits: 3 },
+    ] as const);
+    expect(summaries).toHaveLength(2);
+    expect(summaries.map((item) => item.sourceMinorDigits)).toEqual([2, 3]);
+    expect(summaries[0].summary.eligibleTahawyTotal).toBe(7_000_000_000n);
+    expect(summaries[1].summary.eligibleTahawyTotal).toBe(7_000_000_000n);
+  });
+
   test("fails closed on malformed currency context", () => {
     expect(() => summarizeTahawyAggregationByCurrencyContext([
       { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "egp", source_minor_digits: 2 },
