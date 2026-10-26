@@ -107,3 +107,14 @@ Required record: exact TAHAWY quantity; original source amount and currency code
 Keep this book separate from Budget Surplus, customer wallets, merchant balances, commission/referral/Association ledgers and ordinary operating budget. Do not claim backing, reserves, cash custody or market value based on the original-currency amount. Mining/issuance remains deferred pending lawful method, legal/accounting/tax/security review and explicit owner approval.
 
 **Implementation status:** documentation decision recorded; schema and runtime enforcement still require audit and tests. Do not report the book as implemented until verified.
+
+
+## Work checkpoint — architecture-ordered plan and owner decision (2026-10-26)
+
+- **Completed:** recorded the owner-approved rule that buying/selling SWENETR is prohibited, while a future conditional threshold option at 100 planned units may offer a separately approved live-currency-wallet route. Mining/issuance and real-money settlement remain disabled until all legal/accounting/tax/security and explicit owner-approval gates pass.
+- **Completed:** added an architecture-ordered execution sequence to `docs/SWENETR-MASTER-PLAN.md` and a prioritized P0/P1/P2 task queue to `docs/EXECUTION-REGISTER.md`.
+- **Completed:** updated the TAHAWY/SWENETR wallet, commission entitlement and currency-conversion boundary docs to distinguish the future threshold route from prohibited buying/selling and to preserve the dedicated aggregation book outside Budget Surplus.
+- **Verified:** GitHub file updates returned commit SHAs; latest CircleCI status must still be checked against the final resulting branch head. Documentation changes are not implementation evidence.
+- **Not yet verified:** a dedicated aggregation-book migration/runtime handler; actual threshold-choice UI; any live-currency settlement; any SWENETR issuance; complete Worker/D1 end-to-end acceptance.
+- **Next priority:** inspect current CI and reproduce the current branch's highest-priority code/test failure, especially conversion validation and commission-reserve terminal-state regressions. Fix one reproducible issue at a time and preserve the invariant under test.
+- **Status:** documentation roadmap updated; code execution remains subject to current CI and source-level verification. Overall project completion remains **baseline pending audit**.
