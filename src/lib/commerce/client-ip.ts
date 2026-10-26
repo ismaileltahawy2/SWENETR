@@ -16,6 +16,8 @@ export function isValidClientIp(value: string): boolean {
 
   // IPv6 validation without Node-only networking APIs (this runs on Workers).
   if (!/^[0-9a-fA-F:]+$/.test(ip) || ip.includes(":::")) return false;
+  if ((ip.startsWith(":") && !ip.startsWith("::")) ||
+      (ip.endsWith(":") && !ip.endsWith("::"))) return false;
   const doubleColon = ip.indexOf("::");
   if (doubleColon !== -1 && ip.indexOf("::", doubleColon + 2) !== -1) return false;
   const groups = ip.split(":").filter(Boolean);
