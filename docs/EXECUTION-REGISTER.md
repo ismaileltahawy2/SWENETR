@@ -3,6 +3,20 @@
 **Status:** Living execution ledger; additive to the Master Project Plan.  
 **Owner constraints:** zero-cash unless separately approved; preserve every accepted requirement and its provenance; no public Higgsfield gallery publishing; do not delete project versions; do not merge to `main`, deploy, change production secrets/data/DNS/access controls, or move money without the required explicit authorization.
 
+## Current architecture checkpoint — 2026-10-27
+
+**Canonical ordering:** `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md` supersedes earlier conflicting "Immediate next work order" lists for task ordering only. It does not delete accepted requirements or authorize deployment/financial activation.
+
+**Observed branch head at checkpoint:** `153acf3c17e4cfaa62a1abad4555afdff353a23e` — documentation reconciliation commit. CircleCI `ci/circleci: verify` reported **success** for this exact commit. The nearby predecessor `06f44f3eea04a7a28d6797c53e6c13edea18585b` reported failure; its precise failure cause is not inferred. Recheck status on every new head.
+
+**Current priority status (scope, not a percentage claim):**
+- P0 governance/source reconciliation: **IN PROGRESS** — root `AGENTS.md` conflicts with SWENETR's commerce architecture; README source-migration statement conflicts with older Master Plan readiness wording. The conflict is documented; intended scope and actual source/bindings still need evidence-based resolution.
+- P0 migration/security/transaction acceptance: **OPEN** — local migration smoke checks exist; do not confuse migration smoke coverage with populated pre-migration compatibility or complete Worker/D1 acceptance.
+- P1 commission/referral/Association/TAHAWY invariants: **PARTIALLY IMPLEMENTED; ACCEPTANCE OPEN** — code/schema/tests exist, but outstanding concurrency, compensation, rollback, and end-to-end proofs remain as itemized below.
+- P2/P3/P4: **QUEUED BEHIND FOUNDATION** — preserve requirements, but do not begin unrelated feature work while an unblocked P0 defect remains.
+
+**Progress-reporting rule:** report per-workstream status using evidence-backed denominators (requirements/tasks accepted, coded, test-passing, reviewed, blocked). Do not invent a whole-project completion percentage until the requirements inventory and task denominator are reconciled. CI success means only that commit's configured checks passed.
+
 ## Owner-approved pricing clarification — 2026-10-25
 
 - [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
@@ -120,7 +134,7 @@ Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup i
 ## Current repository snapshot (2026-10-20)
 Open draft PRs observed: #13 Association pool; #12 minimum product price/referral commission fixes; #11 and #10 IP-wide login limiter; #9 auth/public commerce security; #8 documentation/account network/referral economics; #7 role-aware auth redirect; #5 and #4 AI agent governance/architecture; #2 isolated Cloudflare adapter. All remain unmerged at this checkpoint. PR #4 and #2 were reported as not mergeable in the initial snapshot; inspect actual conflict details before changing them. No branch or PR should be deleted as a cleanup shortcut.
 
-## Immediate next work order
+## Historical immediate next work order — superseded for ordering on 2026-10-27
 1. Inspect and reconcile PR dependency graph and branch diffs; preserve fixes and avoid duplicate/conflicting changes.
 2. Audit migration `0005_merchant_association_pool.sql`, accounting write paths and order transitions; add focused schema/accounting isolation tests.
 3. Add database enforcement/tests for immutable audit events and idempotent allocations without blocking legitimate status transitions.
