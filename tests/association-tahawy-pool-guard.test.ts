@@ -121,14 +121,18 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
-  test("keeps Association payout transitions disabled", () => {
-    insertAssociationReward("1000");
-    expect(() => db.query(
-      "UPDATE association_reward_tahawy SET status = 'eligible' WHERE id = 'association-reward'",
-    ).run()).toThrow();
-    expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-reward'").get())
-      .toEqual({ status: "held" });
-    expect(() => insertAssociationReward("1000", "direct-paid-attempt", "paid")).toThrow();
+  test("keeps every Association payout state disabled", () => {
+    for (const status of ["eligible", "payable", "paid"]) {
+      insertAssociationReward("1000", `reward-${status}`);
+      expect(() => db.query(
+        "UPDATE association_reward_tahawy SET status = ? WHERE id = ?",
+      ).run(status, `reward-${status}`)).toThrow();
+      expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = ?")
+        .get(`reward-${status}`)).toEqual({ status: "held" });
+      expect(() => insertAssociationReward("1000", `direct-${status}-attempt`, status)).toThrow();
+    }
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 3 });
   });
 
   test("rejects association rewards before order fulfillment", () => {
