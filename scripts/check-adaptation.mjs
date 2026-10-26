@@ -28,6 +28,8 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
+const cancellationService = read("src/lib/commerce/cancellation.ts");
+const fulfillmentService = read("src/lib/commerce/fulfillment.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
 const publicMerchantEnd = commerceApi.indexOf("export const ", publicMerchantStart + 1);
@@ -82,10 +84,13 @@ const statusHandler = statusStart >= 0
   ? commerceApi.slice(statusStart, statusEnd > statusStart ? statusEnd : undefined)
   : "";
 if (!statusHandler.includes("merchant_id=?") ||
-    !statusHandler.includes("status IN ('pending','accepted')") ||
-    !statusHandler.includes("stock=stock+(SELECT quantity FROM orders") ||
-    !statusHandler.includes("WHERE changes()=1")) {
-  failures.push("Order status updates must be merchant-scoped, state-checked, and restore stock only on a successful cancellation");
+    !statusHandler.includes("cancelPendingOrder(db, user.id, data.orderId)") ||
+    !statusHandler.includes("fulfillAcceptedOrder(db, user.id, data.orderId)") ||
+    !cancellationService.includes("status IN ('pending','accepted')") ||
+    !cancellationService.includes("stock=stock+(SELECT quantity FROM orders") ||
+    !cancellationService.includes("WHERE changes()=1") ||
+    !fulfillmentService.includes("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'")) {
+  failures.push("Order lifecycle must use merchant-scoped, state-checked fulfillment/cancellation services and restore stock only on successful cancellation");
 }
 
 const registerStart = commerceApi.indexOf("export const registerAccount");

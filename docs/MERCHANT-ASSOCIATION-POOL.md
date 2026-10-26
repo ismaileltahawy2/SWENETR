@@ -33,9 +33,11 @@ The commission remains 1% of the eligible gross sale value, consistent with the 
 - Allocate the commission to the 50/40/10 buckets using a deterministic integer-minor-unit algorithm (largest-remainder or equivalent), with a strict conservation invariant: project + referral/reserve + association pool = commission total.
 - Create a unique, immutable commission allocation record per qualifying order, with currency, basis, rule version, component amounts, status, timestamps and references. Prevent duplicate processing using a unique order/idempotency key.
 - Create one association reward record per qualifying merchant per order/product identity. Store the matching evidence and the eligibility snapshot needed for audit.
-- Divide the association pool equally in minor units. Any indivisible remainder must follow a documented deterministic fairness rule and remain fully accounted for; do not silently discard or transfer it. A merchant must never receive duplicate shares for duplicate listings.
-- If no valid referral is attributed, keep the 40% referral bucket unallocated/reserved pending an approved policy; do not silently transfer it to the project or association.
-- If no eligible matching merchants exist, keep the 10% association bucket in a visible, reconciled reserve/undistributed state; do not silently reassign it.
+- Divide the association pool equally in minor units. Any indivisible remainder is recorded directly in budget surplus and remains fully accounted for; never silently discard it. A merchant must never receive duplicate shares for duplicate listings.
+- **Owner-approved rule (2026-10-20 23:27 UTC):** any amount confirmed not to be owed to any transaction/project party, however small, flows directly to SWENETR budget surplus. It is not retained in a separate unclaimed reserve.
+- If no verified referral recipient is entitled under the active referral policy, route that referral share directly to the budget-surplus ledger with a source/reason record; never silently assign it to the project or Association.
+- If the canonical product identity is verified and no eligible matching merchants exist, route the entire undistributed Association pool directly to budget surplus. Any indivisible minor-unit remainder also flows directly to surplus.
+- If entitlement remains unresolved (for example, the product identity is still unverified), keep the amount held for review; uncertainty alone does not prove that nobody is entitled. When review establishes that no party is owed the amount, move it to surplus through an auditable accounting entry.
 - Commission and reward states must be explicit (e.g. pending, eligible, held_for_review, cancelled/reversed, payable, paid) and separate from order state. Only the verified fulfillment/settlement policy may move them toward payable.
 - Cancellation, refund, return, chargeback or a reversed/invalid fulfillment must reverse or hold the relevant allocations exactly once. Every transition needs an append-only audit event. Never pay solely because a client reports an order as fulfilled.
 
@@ -65,8 +67,8 @@ Before any real payouts or public claim of financial benefit:
 
 1. 1,000 EGP qualifying sale → 10 EGP commission, 5 EGP project, 4 EGP referral, 1 EGP association pool.
 2. Twenty distinct eligible matching merchants → 5 piastres each; shares sum to exactly 1 EGP.
-3. Zero matching merchants → 1 EGP remains visible as undistributed reserve.
-4. No valid referral → referral 4 EGP is reserved and not silently reallocated.
+3. Verified identity with zero matching merchants → 1 EGP goes directly to budget surplus.
+4. No verified/entitled referral recipient → referral 4 EGP goes directly to budget surplus; unresolved attribution is held only until entitlement is decided.
 5. Seller is excluded; a merchant with two matching listings counts once; different color/storage/condition/model/version does not match.
 6. Same canonical product identity with unvalidated/ambiguous attributes is held for review, not auto-rewarded.
 7. Duplicate fulfillment events/retries cannot create duplicate commission or rewards (idempotency).
@@ -123,3 +125,39 @@ This principle applies to direct sales, referral links/affiliate sales, agency, 
 - Unauthorized configuration changes fail closed; existing transaction snapshots never change when future rates are edited.
 - No participant sees another participant's private financial records without lawful, role-authorized grounds.
 - Each live scheme has independent reconciliation, reversal handling, owner-approved configuration version and release/monitoring checks.
+
+
+## Owner clarification — referral is deal-based, not buyer-only (2026-10-20 23:37:58 UTC)
+
+A referral can introduce a buyer **or a seller**, or connect any relevant parties to a commercial opportunity: merchant, supplier, factory, distributor, service provider, and other approved business roles. SWENETR deals are not limited to a customer purchasing a product.
+
+- A referral URL or code is an attribution method, not the qualifying event itself.
+- Attribution and reward eligibility must be tied to a qualifying commercial deal and its actual lifecycle/settlement evidence. A click, signup, listing, or introduction alone does not earn commission.
+- The current code path handles fulfilled eligible product orders only. Generalizing referrals across supply, services, seller acquisition, and other deal types is an approved requirement but remains **not implemented / not tested** until deal schemas, qualifying events, commission bases, attribution windows, duplicate/self-referral protections, reversals, ledger isolation, and settlement policy are defined per type.
+- This clarification does not by itself change the approved 1% gross-sale commission or 50/40/10 split for eligible sales. Any new commission basis or rate requires explicit owner approval.
+
+
+## Owner clarification — two distinct referral cases (2026-10-20 23:44:12 UTC)
+
+The owner distinguishes two mechanisms under the approved 40% commission share:
+
+- **Sequential-generation earnings (شجرة الأجيال):** a traceable chain/tree where one participant introduces another, who may introduce the next. Entitlement must follow a separately specified generation-tree policy and qualifying activity.
+- **Sale-by-referral / alternative merchant fulfillment (البيع بالإحالة):** a customer starts an order with Merchant A, the item is unavailable, and Merchant A or SWENETR routes the opportunity to Merchant B who can fulfill it. When the redirected deal qualifies and completes, Merchant A is the originator entitled to the 40% referral share of the commission under the approved policy.
+
+These are different attribution mechanisms, not interchangeable labels for a buyer clicking a link. Each needs its own auditable attribution evidence and lifecycle rules. The same 40% bucket must not be allocated twice to one deal: if both mechanisms appear to qualify, hold the conflict pending an explicit owner-approved stacking/priority rule. This clarification does not change the overall 1% commission or the 50/40/10 split. Implementation and end-to-end tests for both mechanisms remain pending; no reward is payable solely from this documentation.
+
+
+## Owner-approved overlap rule — generation tree + merchant reroute (2026-10-20 23:47:37 UTC)
+
+The owner clarified that overlap between the two referral mechanisms is expected and approved a deterministic split of the existing 40% referral portion of the platform commission:
+
+- **20 percentage points of the platform commission** are allocated to the eligible generation-tree mechanism.
+- **20 percentage points of the platform commission** are allocated to the original merchant who initiated the sale opportunity and whose unavailable product/order was rerouted to an alternative fulfilling merchant.
+- These are each 20% of the **platform commission**, not 20% of gross sale value. The total referral bucket remains exactly 40% of the platform commission; do not allocate 40% to each mechanism.
+- The platform commission remains 1% of gross sale, with the overall commission split unchanged at 50% SWENETR / 40% referral mechanisms / 10% Merchant Association.
+- This owner-approved rule supersedes the earlier pending-conflict wording for this specific overlap: when both mechanisms are valid for the same eligible deal, split the referral bucket 20/20 rather than holding solely because both apply. Each mechanism still requires verified attribution, qualifying-event evidence, idempotency, reversal handling, and audit.
+- This is an approved business rule, **not proof of implementation**. Code, schema, arithmetic/conservation tests, concurrency/idempotency tests, and end-to-end verification remain pending. Rewards stay held; no payout, production deployment, or live migration is authorized.
+
+
+## Approved rule: referral-link type does not determine role or commission (2026-10-21)
+Merchants can register via customer links or merchant links; customers can register via merchant links or customer links. Account role is separate from signup-link attribution and must not be altered by link type. Signup link type alone grants no commission and cannot change commission entitlement for online or direct/offline deals. All commissions remain governed by the approved qualifying-deal rules, attribution verification, idempotency/reversal controls and existing platform commission split. This is an approved business rule, not evidence of completed implementation; tests remain pending.

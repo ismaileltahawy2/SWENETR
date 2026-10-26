@@ -37,20 +37,21 @@ function assertMinorAmount(value: number, label: string): void {
 /** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
-  const commissionMinor = Number(
-    (BigInt(grossMinor) * BigInt(COMMISSION_RATE_BASIS_POINTS) +
-      BigInt(BASIS_POINTS_DENOMINATOR / 2)) /
-      BigInt(BASIS_POINTS_DENOMINATOR),
-  );
+  const gross = BigInt(grossMinor);
+  const commissionBig = (gross * BigInt(COMMISSION_RATE_BASIS_POINTS) +
+    BigInt(BASIS_POINTS_DENOMINATOR / 2)) / BigInt(BASIS_POINTS_DENOMINATOR);
+  const commissionMinor = Number(commissionBig);
   assertMinorAmount(commissionMinor, "commissionMinor");
 
+  // Use BigInt for the weighted products too: a valid safe-integer commission multiplied
+  // by 50 can exceed Number.MAX_SAFE_INTEGER before division, corrupting large allocations.
   const allocated = SHARES.map((share, order) => {
-    const numerator = commissionMinor * share.weight;
+    const numerator = commissionBig * BigInt(share.weight);
     return {
       ...share,
       order,
-      amount: Math.floor(numerator / 100),
-      remainder: numerator % 100,
+      amount: Number(numerator / 100n),
+      remainder: Number(numerator % 100n),
     };
   });
 
@@ -79,6 +80,40 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
     commissionMinor,
     ...result,
     ruleVersion: COMMISSION_RULE_VERSION,
+  };
+}
+
+export type ReferralMechanismSplit = {
+  generationTreeMinor: number;
+  merchantRerouteMinor: number;
+  roundingRemainderMinor: number;
+};
+
+/**
+ * Split the already-calculated 40% referral bucket when BOTH approved mechanisms
+ * qualify for the same deal. The amounts are integer minor units. If the bucket
+ * contains an indivisible minor unit, assign that unit deterministically to the
+ * generation-tree side and expose the one-unit difference for audit.
+ *
+ * This is an arithmetic helper only: callers must establish both entitlements,
+ * persist separate attribution evidence/ledger facts, and preserve the overall
+ * referral bucket. It does not verify eligibility or authorize settlement.
+ */
+export function splitReferralShareForDualAttribution(
+  referralShareMinor: number,
+  generationTreeQualifies: boolean,
+  merchantRerouteQualifies: boolean,
+): ReferralMechanismSplit {
+  assertMinorAmount(referralShareMinor, "referralShareMinor");
+  if (!generationTreeQualifies || !merchantRerouteQualifies) {
+    throw new Error("Dual-attribution split requires both mechanisms to qualify");
+  }
+  const merchantRerouteMinor = Math.floor(referralShareMinor / 2);
+  const generationTreeMinor = referralShareMinor - merchantRerouteMinor;
+  return {
+    generationTreeMinor,
+    merchantRerouteMinor,
+    roundingRemainderMinor: generationTreeMinor - merchantRerouteMinor,
   };
 }
 

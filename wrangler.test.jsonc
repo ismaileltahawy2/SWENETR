@@ -1,0 +1,14 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "swenetr-isolated-d1-test",
+  "main": "tests/d1/atomicity-worker.ts",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "swenetr-isolated-d1-test",
+      "database_id": "00000000-0000-0000-0000-000000000001"
+    }
+  ]
+}

@@ -2,11 +2,13 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { calculateCommissionAllocation, distributeAssociationPool } from "../commerce/commission-allocation";
+import { fulfillAcceptedOrder } from "../commerce/fulfillment";
+import { cancelPendingOrder } from "../commerce/cancellation";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
+import { resolveOrderReferral } from "../commerce/order-referral";
 
 type UserRole = "customer" | "merchant" | "supplier";
-type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole; referral_code?: string };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
@@ -53,10 +55,10 @@ async function currentUser(): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
   const db = requireDb();
-  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
+  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role, users.referral_code FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
-const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
+const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(64).optional() });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
@@ -66,18 +68,31 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   const email = data.email.toLowerCase();
   const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
   if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  const normalizedReferralCode = data.referralCode?.trim().toUpperCase() || null;
+  let referralOwner: { id: string; role: UserRole; referral_code: string } | null = null;
+  if (normalizedReferralCode) {
+    referralOwner = await db.prepare("SELECT id,role,referral_code FROM users WHERE referral_code=?")
+      .bind(normalizedReferralCode).first<{ id: string; role: UserRole; referral_code: string }>();
+    if (!referralOwner) return { ok: false as const, message: "كود الإحالة غير صحيح. راجع الكود أو اترك الحقل فارغًا." };
+  }
   const salt = randomSalt();
   const hash = await passwordHash(data.password, salt);
   const id = uuid();
   const token = uuid();
-  // Keep account creation and its initial session atomic: never leave a partially
-  // registered account if session persistence fails.
+  // The share code is independent from account role and from the optional incoming referral.
+  const ownReferralCode = "SWN-" + uuid().replaceAll("-", "").slice(0, 20).toUpperCase();
+  // Keep account, session, share code, and incoming attribution atomic.
   await db.batch([
     db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
-    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id),
+    db.prepare("UPDATE users SET referral_code=? WHERE id=? AND referral_code IS NULL").bind(ownReferralCode,id),
+    ...(referralOwner ? [
+      db.prepare("INSERT INTO signup_referral_attributions (referred_user_id,referral_owner_user_id,referral_code_snapshot,referral_owner_role_snapshot) VALUES (?,?,?,?)")
+        .bind(id,referralOwner.id,referralOwner.referral_code,referralOwner.role),
+    ] : []),
   ]);
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role, referral_code: ownReferralCode } satisfies PublicUser };
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const ip = requestIp();
@@ -151,16 +166,28 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id">>();
+  const referralResolution = await resolveOrderReferral(db, data.referralCode);
+  if (!referralResolution.ok) {
+    return { ok: false as const, message: "كود الإحالة غير صحيح؛ راجع الكود أو أرسل الطلب بدونه." };
+  }
+  const referralOwner = referralResolution.referralUserId
+    ? { id: referralResolution.referralUserId, referral_code: referralResolution.referralCode! }
+    : null;
   // Seed/demo products have no merchant owner; never create an orphan order for them.
   if (!product || product.status !== "active" || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
   if (product.stock < data.quantity) return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
-  const orderId = uuid();
   const total = product.price_minor * data.quantity;
+  // Keep persisted integer-minor-unit amounts within JavaScript's exact integer range.
+  // Otherwise checkout could create an order that the commission ledger must later reject.
+  if (!Number.isSafeInteger(total) || total < 0) {
+    return { ok: false as const, message: "قيمة الطلب تتجاوز الحد الآمن للحساب الدقيق. تواصل مع الدعم قبل إتمام الطلب." };
+  }
+  const orderId = uuid();
   await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id,referral_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,referralOwner?.referral_code ?? null,referralOwner ? "pending" : "not_applicable",product.canonical_product_id ?? null,referralOwner?.id ?? null),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
   ]);
   const created = await db.prepare("SELECT id FROM orders WHERE id=?").bind(orderId).first<{id:string}>();
@@ -185,49 +212,28 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
-    // A single atomic batch enforces valid transitions, restores stock once, and records the event.
-    const results = await db.batch([
-      db.prepare("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')").bind(data.orderId,user.id),
-      db.prepare("UPDATE products SET stock=stock+(SELECT quantity FROM orders WHERE id=? AND status='cancelled') WHERE id=(SELECT product_id FROM orders WHERE id=? AND status='cancelled') AND changes()=1").bind(data.orderId,data.orderId),
-      db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,?,?,? WHERE changes()=1").bind(uuid(),data.orderId,data.status,eventNote,user.id)
-    ]);
-    result = results[0];
+    try {
+      return await cancelPendingOrder(db, user.id, data.orderId);
+    } catch (error) {
+      // Preserve the original failure while exposing the service boundary in local HTTP tests.
+      console.error("[SWENETR cancellation handler exception]", error instanceof Error
+        ? { name: error.name, message: error.message, stack: error.stack }
+        : String(error));
+      throw error;
+    }
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
-      if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
-      const allocationId = uuid();
-      const allocation = calculateCommissionAllocation(order.total_minor);
-      const identity = order.canonical_product_id
-        ? await db.prepare("SELECT verification_status FROM canonical_product_identities WHERE id=?").bind(order.canonical_product_id).first<{verification_status:string}>()
-        : null;
-      const candidates = identity?.verification_status === "verified" && order.canonical_product_id
-        ? await db.prepare("SELECT DISTINCT p.owner_id AS merchant_id, MIN(p.id) AS product_id FROM products p JOIN merchant_association_memberships m ON m.merchant_id=p.owner_id AND m.status='active' WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL AND p.owner_id<>? AND p.status='active' AND p.deleted_at IS NULL GROUP BY p.owner_id ORDER BY p.owner_id")
-            .bind(order.canonical_product_id,user.id).all<{merchant_id:string;product_id:string}>()
-        : { results: [] as Array<{merchant_id:string;product_id:string}> };
-      const candidateRows = candidates.results ?? [];
-      const distribution = distributeAssociationPool(allocation.associationPoolMinor,user.id,candidateRows.map((row) => row.merchant_id));
-      const matchedProductByMerchant = new Map(candidateRows.map((row) => [row.merchant_id,row.product_id]));
-      const statements = [
-        db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted'").bind(data.orderId,user.id),
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE changes()=1 AND EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='fulfilled') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.total_minor,allocation.commissionMinor,allocation.projectShareMinor,allocation.referralShareMinor,allocation.associationPoolMinor,order.id,user.id,order.id),
-      ];
-      if (allocation.referralShareMinor > 0) statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,allocation.referralShareMinor,allocationId));
-      if (distribution.undistributedMinor > 0) {
-        const reason = identity?.verification_status !== "verified" ? "held_for_review" : distribution.eligibleMerchantIds.length === 0 ? "no_eligible_merchants" : "fractional_minor_unit_remainder";
-        statements.push(db.prepare("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,distribution.undistributedMinor,reason,allocationId));
+      try {
+        return await fulfillAcceptedOrder(db, user.id, data.orderId);
+      } catch (error) {
+        // Diagnostic boundary: retain the original failure semantics while making
+        // Worker-side exceptions visible in disposable HTTP integration logs.
+        console.error("[SWENETR fulfillment handler exception]", error instanceof Error
+          ? { name: error.name, message: error.message, stack: error.stack }
+          : String(error));
+        throw error;
       }
-      for (const reward of distribution.rewards) {
-        const matchedProductId = matchedProductByMerchant.get(reward.merchantId);
-        if (reward.amountMinor <= 0 || !matchedProductId) continue;
-        statements.push(db.prepare("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', ? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),allocationId,order.id,reward.merchantId,matchedProductId,reward.amountMinor,order.currency,JSON.stringify({canonicalProductId:order.canonical_product_id,ruleVersion:"association-v1",sellerExcluded:true}),allocationId));
-      }
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(uuid(),order.id,user.id,allocationId));
-      const results = await db.batch(statements);
-      if (!results[0]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      if (!results[1]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
-      return { ok: true as const, message: "تم إتمام الطلب وتسجيل العمولة بنسبة 50% للمشروع و40% للإحالة و10% للجمعية. حصص الإحالة والجمعية محجوزة حتى التحقق والتسوية." };
     }
     const results = await db.batch([
       db.prepare("UPDATE orders SET status='accepted' WHERE id=? AND merchant_id=? AND status='pending'").bind(data.orderId,user.id),

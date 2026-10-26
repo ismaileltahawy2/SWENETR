@@ -1,0 +1,56 @@
+version: 2.1
+
+jobs:
+  verify:
+    docker:
+      - image: cimg/node:22.14
+    working_directory: ~/project
+    steps:
+      - checkout
+      - run:
+          name: Install Bun
+          command: |
+            curl -fsSL https://bun.sh/install | bash
+            echo 'export BUN_INSTALL="$HOME/.bun"' >> "$BASH_ENV"
+            echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
+      - run:
+          name: Install dependencies
+          command: bun install --frozen-lockfile
+      - run:
+          name: Check UI contract
+          command: bun run check:ui
+      - run:
+          name: Check SWENETR adaptation contract
+          command: bun run check:adapted
+      - run:
+          name: Lint
+          command: bun run lint
+      - run:
+          name: Typecheck
+          command: bun run typecheck
+      - run:
+          name: Run automated tests
+          command: bun run test
+      - run:
+          name: Smoke-test migrations on isolated local D1
+          command: bash scripts/test-d1-migrations.sh
+      - run:
+          name: Build Cloudflare Worker bundle
+          command: bun run build:cloudflare
+      - run:
+          name: Inspect generated server-function transport
+          command: node scripts/inspect-server-function-transport.mjs
+      - run:
+          name: Smoke-test built Worker HTTP entry against disposable local D1
+          command: bash scripts/test-http-entry.sh
+      - run:
+          name: Test server-function HTTP/session security
+          command: node scripts/test-http-session-security.mjs
+      - run:
+          name: Build existing production bundle
+          command: bun run build
+
+workflows:
+  build-and-test:
+    jobs:
+      - verify

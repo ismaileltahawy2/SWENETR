@@ -2,12 +2,12 @@ name: Verify SWENETR source
 
 on:
   push:
-    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool]
+    branches: [main, hosting/cloudflare-staging-prep, hosting/cloudflare-adapter-test, fix/minimum-product-price, feat/merchant-association-pool, fix/fulfillment-allocation-atomicity]
     paths-ignore:
       - 'docs/**'
       - 'README.md'
   pull_request:
-    branches: [main, hosting/cloudflare-staging-prep]
+    branches: [main, hosting/cloudflare-staging-prep, feat/merchant-association-pool]
   workflow_dispatch:
 
 permissions:
@@ -33,8 +33,19 @@ jobs:
         run: bun run typecheck
       - name: Run automated tests
         run: bun run test
+      - name: Smoke-test migrations on isolated local D1
+        run: bash scripts/test-d1-migrations.sh
       - name: Build Cloudflare Worker bundle
-        if: github.head_ref == 'hosting/cloudflare-adapter-test' || github.ref_name == 'hosting/cloudflare-adapter-test' || github.ref_name == 'fix/minimum-product-price' || github.ref_name == 'feat/merchant-association-pool'
+        if: ${{ !cancelled() }}
         run: bun run build:cloudflare
+      - name: Inspect generated TanStack server-function transport
+        if: ${{ !cancelled() }}
+        run: node scripts/inspect-server-function-transport.mjs
+      - name: Smoke-test built Worker HTTP entry against disposable local D1
+        if: ${{ !cancelled() }}
+        run: bash scripts/test-http-entry.sh
+      - name: Test unauthenticated server-function mutation over real HTTP
+        if: ${{ !cancelled() }}
+        run: node scripts/test-http-session-security.mjs
       - name: Build existing production bundle
         run: bun run build
