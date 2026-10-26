@@ -123,7 +123,7 @@ test("external platform fees require policy traceability and are included only a
 
     db.query(`INSERT INTO orders (
       id, unit_price_minor, total_minor, quantity,
-      swenetr_commission_unit_minor, swenetr_commission_rate_bps,
+      swenetr_commission_unit_minor, swenetr_commission_total_minor, swenetr_commission_rate_bps,
       external_platform_fee_total_minor, external_platform_id, external_platform_fee_policy_version
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run("platform-order", 50000, 51000, 1, 500, 500, 100, 500, "marketplace-x", "fees-v2");
 
@@ -136,9 +136,9 @@ test("external platform fees require policy traceability and are included only a
 
     expect(() => db.query(`INSERT INTO orders (
       id, unit_price_minor, total_minor, quantity,
-      swenetr_commission_unit_minor, swenetr_commission_rate_bps,
+      swenetr_commission_unit_minor, swenetr_commission_total_minor, swenetr_commission_rate_bps,
       external_platform_fee_total_minor
-    ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("untracked-platform-fee", 50000, 51000, 1, 500, 100, 500)).toThrow();
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)`).run("untracked-platform-fee", 50000, 51000, 1, 500, 500, 100, 500)).toThrow();
     expect(() => db.query("UPDATE orders SET external_platform_fee_policy_version=NULL WHERE id='platform-order'").run()).toThrow();
   } finally {
     db.close();
