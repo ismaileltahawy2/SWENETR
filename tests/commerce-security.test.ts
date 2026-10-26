@@ -19,9 +19,10 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("!Number.isSafeInteger(product.price_minor) || product.price_minor < 1");
   expect(handler).toContain("!Number.isSafeInteger(product.stock) || product.stock < data.quantity");
   expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
-  expect(handler).toContain("pricing = calculateProjectPrice(product.price_minor)");
-  expect(handler).toContain("const total = pricing.customerUnitTotalMinor * data.quantity");
-  expect(handler).toContain("swenetr_commission_unit_minor,swenetr_commission_rate_bps");
+  expect(handler).toContain("unitPricing = calculateProjectPrice(product.price_minor)");
+  expect(handler).toContain("orderPricing = calculateProjectPrice(subtotalMinor)");
+  expect(handler).toContain("const total = orderPricing.customerUnitTotalMinor");
+  expect(handler).toContain("swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps");
 });
 
 test("login and registration use bounded attempt windows", () => {
@@ -66,7 +67,7 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("allocateCommissionAmount(commissionMinor)");
   expect(handler).toContain("grossMinor: order.total_minor");
   expect(handler).toContain("commissionBasisMinor");
-  expect(handler).toContain("swenetr_commission_unit_minor * order.quantity");
+  expect(handler).toContain("const commissionMinor = order.swenetr_commission_total_minor");
   expect(handler).toContain("order.swenetr_commission_rate_bps <= 0");
   expect(handler).toContain("هذا الطلب لا يحتوي على لقطة عمولة معتمدة");
   expect(handler).not.toContain("calculateCommissionAllocation(order.total_minor)");
