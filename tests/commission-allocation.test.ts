@@ -204,8 +204,22 @@ describe("equal merchant association distribution", () => {
     }
   });
 
-  test("rejects invalid pool values and missing seller identity", () => {
+  test("rejects invalid pool values and non-canonical seller identity", () => {
     expect(() => distributeAssociationPool(-1, "seller", ["merchant-a"])).toThrow(RangeError);
     expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
+    expect(() => distributeAssociationPool(100, " seller", ["merchant-a"])).toThrow(TypeError);
+  });
+
+  test("ignores padded merchant identities and never rewards a padded seller identity", () => {
+    const distribution = distributeAssociationPool(100, "seller", [
+      "seller ",
+      " merchant-a",
+      "merchant-a ",
+      "merchant-a",
+      "merchant-a",
+    ]);
+    expect(distribution.eligibleMerchantIds).toEqual(["merchant-a"]);
+    expect(distribution.rewards).toEqual([{ merchantId: "merchant-a", amountMinor: 100 }]);
+    expect(distribution.undistributedMinor).toBe(0);
   });
 });
