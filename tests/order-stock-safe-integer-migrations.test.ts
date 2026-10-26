@@ -95,9 +95,24 @@ test("real commerce migrations reject order arithmetic overflow without corrupti
   const db = createMigratedDatabase();
   try {
     const maxSafeInteger = Number.MAX_SAFE_INTEGER;
+
+    // Exercise the arithmetic guard on a new invalid row. The accepted order is
+    // intentionally immutable and must not be modified to manufacture overflow.
     expect(() => db.query(
-      "UPDATE orders SET unit_price_minor=?, quantity=2, total_minor=?, commission_basis_minor=? WHERE id='stock-bound-order'",
-    ).run(maxSafeInteger, maxSafeInteger, maxSafeInteger)).toThrow(/order total must equal quantity multiplied by unit price/);
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-arithmetic-overflow",
+      "stock-bound-product",
+      "stock-bound-merchant",
+      "Fixture Customer",
+      "0000000000",
+      "Test fixture",
+      2,
+      maxSafeInteger,
+      maxSafeInteger,
+      "pending",
+      maxSafeInteger,
+    )).toThrow(/order total must equal quantity multiplied by unit price/);
 
     expect(db.query(
       "SELECT quantity,unit_price_minor,total_minor,status FROM orders WHERE id='stock-bound-order'",
@@ -107,6 +122,8 @@ test("real commerce migrations reject order arithmetic overflow without corrupti
       total_minor: 100,
       status: "accepted",
     });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-arithmetic-overflow'").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
