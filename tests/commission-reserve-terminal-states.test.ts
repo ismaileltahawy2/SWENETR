@@ -432,6 +432,31 @@ test("Association reward facts are immutable and payout states remain blocked", 
 });
 
 
+test("Association reward writes cannot reward the selling merchant itself", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    expect(() => db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-self-referral",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      1,
+      "EGP",
+      "self-reward-attempt",
+    )).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-self-referral'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("Association rewards cannot be duplicated for the same order and merchant", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
