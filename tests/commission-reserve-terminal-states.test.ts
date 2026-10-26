@@ -1402,12 +1402,14 @@ test("referral ledgers cannot transition into payout states before review contro
       "transaction-referral-test-v1", "review-fixture", "held",
     );
 
-    expect(() => db.query(
-      "UPDATE referral_tree_rewards SET status='payable' WHERE id='tree-reward-payout-gate'",
-    ).run()).toThrow(/referral tree payout is disabled until attribution and reconciliation controls pass/);
-    expect(() => db.query(
-      "UPDATE transaction_referral_rewards SET status='payable' WHERE id='transaction-reward-payout-gate'",
-    ).run()).toThrow(/transaction referral payout is disabled until reroute proof and reconciliation controls pass/);
+    for (const status of ["eligible", "payable", "paid"] as const) {
+      expect(() => db.query(
+        "UPDATE referral_tree_rewards SET status=? WHERE id='tree-reward-payout-gate'",
+      ).run(status)).toThrow(/referral tree payout is disabled until attribution and reconciliation controls pass/);
+      expect(() => db.query(
+        "UPDATE transaction_referral_rewards SET status=? WHERE id='transaction-reward-payout-gate'",
+      ).run(status)).toThrow(/transaction referral payout is disabled until reroute proof and reconciliation controls pass/);
+    }
 
     expect(db.query(
       "SELECT status FROM referral_tree_rewards WHERE id='tree-reward-payout-gate'",
