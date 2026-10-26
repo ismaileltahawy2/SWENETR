@@ -123,6 +123,9 @@ test("migration preserves existing referral codes while backfilling only missing
     insertUser.run("legacy-referral-existing", "Existing Legacy", "existing-legacy@example.invalid", "hash", "salt", "merchant");
     insertUser.run("legacy-referral-missing", "Missing Legacy", "missing-legacy@example.invalid", "hash", "salt", "merchant");
 
+    // Simulate a legacy database state that predates these ledger immutability guards.
+    db.exec("DROP TRIGGER trg_user_referral_code_owner_immutable");
+    db.exec("DROP TRIGGER trg_user_referral_code_no_delete");
     db.query(
       "UPDATE user_referral_codes SET referral_code=? WHERE user_id=?",
     ).run("SWLEGACYCODE0001", "legacy-referral-existing");
