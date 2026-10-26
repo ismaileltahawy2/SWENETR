@@ -69,7 +69,7 @@ for (const file of files) {
 const developerRoutePath = join(root, "src/routes/developer.tsx");
 if (existsSync(developerRoutePath)) {
   const developerRoute = readFileSync(developerRoutePath, "utf8");
-  if (!developerRoute.includes("{result?.ok === true && (")) {
+  if (!developerRoute.includes("{!loading && result?.ok === true && (")) {
     failures.push("src/routes/developer.tsx — project-share policy control must render only after owner-authorized server response");
   }
   const projectShareStart = developerRoute.indexOf(
