@@ -810,12 +810,9 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     for (const blockedTerminalStatus of ["cancelled", "reversed"]) {
       const guardedOrderId = `order-unreviewed-reward-${blockedTerminalStatus}`;
       const guardedAllocationId = `allocation-unreviewed-reward-${blockedTerminalStatus}`;
-      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10000, 10000, "accepted");
-      // Keep the order's canonical identity aligned with the seller product and
-      // eligible Association match; this test is isolating the terminal-status
-      // reconciliation guard, not the independent eligibility guard.
-      db.query("UPDATE orders SET canonical_product_id='canonical-snapshot' WHERE id=?").run(guardedOrderId);
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,canonical_product_id,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+        .run(guardedOrderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 10000, 10000, "canonical-snapshot", "accepted");
+      // The canonical identity is part of the immutable order snapshot at creation.
       db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
         .run(guardedAllocationId, guardedOrderId, `commission:unreviewed-reward-${blockedTerminalStatus}`, "EGP", 10000, 100, 50, 40, 10);
        db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(guardedOrderId);
@@ -1374,12 +1371,8 @@ test("commission reserve financial facts cannot be rewritten or deleted", () => 
 
 
 test("Association reward insertion requires a fulfilled order", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ canonicalProductId: "canonical-fulfillment-gate" });
   try {
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("canonical-fulfillment-gate", "Example", "Model Gate", "new", "example:model-gate");
-    db.query("UPDATE products SET canonical_product_id='canonical-fulfillment-gate' WHERE id='product-1'").run();
-    db.query("UPDATE orders SET canonical_product_id='canonical-fulfillment-gate' WHERE id='order-1'").run();
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-fulfillment-gate", "Gate Merchant", "gate@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
@@ -1405,12 +1398,8 @@ test("Association reward insertion requires a fulfilled order", () => {
 
 
 test("commission reserves and ledger payout states remain blocked without reviewed controls", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ canonicalProductId: "canonical-release-gate" });
   try {
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("canonical-release-gate", "Example", "Model Release", "new", "example:model-release");
-    db.query("UPDATE products SET canonical_product_id='canonical-release-gate' WHERE id='product-1'").run();
-    db.query("UPDATE orders SET canonical_product_id='canonical-release-gate' WHERE id='order-1'").run();
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-release-gate", "Release Gate Merchant", "release-gate@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
