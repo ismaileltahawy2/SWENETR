@@ -1426,6 +1426,21 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     expect(db.query(
       "SELECT status FROM referral_tree_edges WHERE id='referral-edge-reversed-terminal'",
     ).get()).toEqual({ status: "reversed" });
+
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("customer-rejected-edge", "Rejected Edge Customer", "customer-rejected-edge@example.invalid", "test-hash", "test-salt", "customer");
+    db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "referral-edge-rejected-terminal", "merchant-reserve-test", "customer-rejected-edge",
+      "SW-test-rejected", "rejected", "reviewed rejection fixture",
+    );
+    expect(() => db.query(
+      "UPDATE referral_tree_edges SET status='verified' WHERE id='referral-edge-rejected-terminal'",
+    ).run()).toThrow(/rejected referral ancestry is immutable/);
+    expect(db.query(
+      "SELECT status FROM referral_tree_edges WHERE id='referral-edge-rejected-terminal'",
+    ).get()).toEqual({ status: "rejected" });
   } finally {
     db.close();
   }
