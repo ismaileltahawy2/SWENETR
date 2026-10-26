@@ -58,6 +58,10 @@ try {
     ["unknown database key", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], remote: true }] }],
     ["non-placeholder database id", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], database_id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }] }],
     ["wrong database name", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], database_name: "production" }] }],
+    ["unexpected application entry point", { ...sourceConfig, main: "src/production.ts" }],
+    ["unexpected compatibility flag", { ...sourceConfig, compatibility_flags: ["nodejs_compat", "nodejs_als"] }],
+    ["multiple database bindings", { ...sourceConfig, d1_databases: [...sourceConfig.d1_databases, { ...sourceConfig.d1_databases[0], binding: "DB2" }] }],
+    ["unexpected migrations directory", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], migrations_dir: "../migrations" }] }],
   ];
 
   for (const [label, invalidConfig] of cases) {
