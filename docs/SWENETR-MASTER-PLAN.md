@@ -728,6 +728,7 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 
 ### Architecture findings requiring reconciliation
 - The current root `AGENTS.md` describes a scroll-scrub/Higgsfield website template rather than the SWENETR commerce architecture and conflicts with the repository's current application/test commands. This is a repository-governance conflict, not a new product requirement; scope must be resolved before treating it as authoritative.
+- `README.md` says full application source migration is incomplete and the repository must not be treated as deployable, while earlier Master Plan text describes a deployed first release. Reconcile this readiness claim with current source, configuration, bindings, and test evidence before treating either statement as authoritative.
 - Some older register entries still call the commission split 50/40/10. Preserve them as historical owner decisions, but label them superseded for current implementation by the owner-approved 50% project / 20% registration-referral / 20% transaction-referral-or-reroute / 10% Association split dated 2026-10-26.
 - The project-share exception is currently an owner-only, audited policy setting. It does not alter financial calculation, conversion, settlement, or payout until a separate implementation and verification gate is passed.
 - CI status is commit-specific. Do not treat earlier green checks as evidence for the latest head; no failure cause may be guessed when job logs are inaccessible.
