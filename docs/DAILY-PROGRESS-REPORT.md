@@ -70,3 +70,11 @@ For each workstream, compute its percentage as the weighted average of its concr
 ## First baseline note — 2026-10-26
 
 **Overall completion: Baseline pending audit.** The active branch has recent verified changes, including the exact-product eligibility helper and its unit tests, and the latest known CircleCI result for commit `7115cfe9b2bd7952a6f1e535ed5fb650a987e956` was successful. Those facts do not quantify the full project because the weighted deliverable inventory has not yet been reconciled against all current source, migrations, test coverage and outstanding architecture gates. The new stockout policy is not yet a fully enforced end-to-end server/D1 workflow; notifications, durable event limits, immutable route handling and product hiding remain implementation tasks.
+
+
+## Owner decision recorded — 2026-10-26: independent TAHAWY / SWENETR wallets
+
+- **Policy status:** approved requirement, implementation status pending audit.
+- **Required behavior:** per-account wallet; every 100,000,000 TAHAWY units becomes one SWENETR unit; remainder is preserved; the account holder explicitly chooses to keep SWENETR, request local-currency conversion, or request transaction-currency conversion.
+- **Safety gates:** no automatic fiat settlement, no assumed 1:1 FX, no cross-account pooling, no duplicate conversion, and no real-money redemption until legal/accounting/security/reconciliation gates pass.
+- **Overall project completion:** Baseline pending audit. The newly approved scope has been documented but must not be counted as implemented until code, migrations, tests and the weighted deliverable inventory are reconciled.
