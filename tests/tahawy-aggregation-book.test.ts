@@ -154,6 +154,12 @@ describe("isolated TAHAWY aggregation book", () => {
       idempotency_key: "aggregate:project-component",
     }))).toThrow();
     expect(() => insertEntry(claim({
+      id: "unledgered-transaction-referral",
+      source_entitlement_type: "transaction_referral_reward",
+      source_entitlement_id: "transaction-referral-source",
+      idempotency_key: "aggregate:transaction-referral-source",
+    }))).toThrow();
+    expect(() => insertEntry(claim({
       id: "unknown-source",
       source_entitlement_type: "other_approved",
       source_entitlement_id: "unknown-source-id",
