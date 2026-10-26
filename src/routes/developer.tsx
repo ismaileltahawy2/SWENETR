@@ -114,6 +114,23 @@ function DeveloperBudgetSurplusPage() {
         </div>
       </section>
 
+      <section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">
+        <p className="sw-overline">OWNER ONLY · POLICY CONTROL</p>
+        <h2 id="project-share-policy-title">استثناء حصة المشروع</h2>
+        <p>
+          هذا الإعداد مخصص لحصة SWENETR البالغة 50% فقط، ولا يغيّر تقسيم العمولة
+          ولا يمتد إلى أرصدة العملاء أو التجار أو الإحالات أو الجمعية أو فائض الميزانية.
+        </p>
+        <label className="sw-owner-policy-option">
+          <input type="checkbox" disabled aria-describedby="project-share-policy-status" />
+          <span>السماح باستثناء حصة المشروع من قيود طحاوي وSWENETR</span>
+        </label>
+        <p id="project-share-policy-status" role="status">
+          الخيار ظاهر للتوضيح فقط وغير قابل للتفعيل حاليًا؛ لن يعمل قبل ربط إعداد محفوظ
+          ومتحقق منه على الخادم، وتأكيد المالك، وسجل تدقيق واختبارات صلاحيات وتراجع.
+        </p>
+      </section>
+
       <section className="sw-dashboard-state" aria-labelledby="owner-security-title">
         <h2 id="owner-security-title">طبقات الحماية</h2>
         <ul>
