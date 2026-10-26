@@ -86,3 +86,11 @@ These commits show recent fixes or regression coverage in the current branch. Th
   2. If green, run/verify the latest source-level validation evidence and proceed to the isolated Worker/D1 handler gap (TRIAGE-002).
   3. Only after the P0 queue is understood, audit the schema for a dedicated SWENETR-path TAHAWY aggregation book before proposing any new migration.
 - This checkpoint is source inspection only; no code tests were executed by this review and no implementation is marked tested or production-verified.
+
+
+## Aggregation-book schema inventory — 2026-10-26
+
+- The current branch tree contains the TAHAWY component accrual migration `0068_exact_tahawy_component_accrual_ledger.sql`, Association reward ledger migration `0069_association_reward_tahawy_ledger.sql`, referral-tree TAHAWY migration `0071_referral_tree_reward_tahawy.sql`, and the existing Budget Surplus migrations.
+- No migration filename or dedicated schema artifact clearly identifies the required per-account TAHAWY aggregation book for the future SWENETR path. This is a preliminary tree inventory, not a complete SQL/schema proof; inspect table definitions and handlers before designing a migration.
+- Do not repurpose `commission_component_accruals`, the Association reward ledger, `referral_tree_rewards`, `budget_surplus_entries`, or `budget_surplus_tahawy_entries` as the aggregation book without an explicit schema-level fit review; their existing purposes and invariants must remain intact.
+- **Status:** aggregation book remains a P1 design/implementation task. The P0 current CI result is still pending on the latest inspected head, so no new migration is added in this checkpoint.
