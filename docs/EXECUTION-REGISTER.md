@@ -852,3 +852,12 @@ For every future owner addition, record requirement and approval status, assess 
 - Readiness remains **not established**: `README.md` still says full source migration is incomplete and not deployable. The scope correction does not claim source migration or production readiness.
 - Latest baseline before this note: commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d` reported CircleCI `ci/circleci: verify` **failure** (run 1748). The public pipeline page returned `login_required`, so step logs and the exact cause are unavailable. Do not guess or mark it green.
 - Next: capture a fresh branch head/status after this documentation change; obtain authenticated CI logs if available; otherwise reproduce the configured checks in an environment with repository dependencies and report only observed output. Then continue P0 migration/Worker-D1 validation.
+
+
+## 2026-10-27 — Migration sequence inventory (static, not execution proof)
+
+- Enumerated all SQL migrations in the current branch tree: 106 files, numbered through `0107`.
+- Found a single visible numbering gap: `0054` is absent between `0053_payout_status_fail_closed.sql` and `0055_commerce_money_safe_integer_bounds.sql`. No migration with a `0054` prefix exists in the current tree. This is a **history/reproducibility question**, not yet a proven migration failure; do not create a replacement migration or renumber existing files until repository history and Wrangler's applied-migration expectations are understood.
+- The local D1 harness explicitly uses `wrangler.d1-test.jsonc`, the test-only database name, a zero placeholder ID, and `--local`; it applies migrations twice and checks schema/trigger presence. This is a good safety boundary, but no local execution was performed from this read-only repository inspection.
+- Existing `0062_order_snapshot_immutable.sql` contains a narrow legacy initialization exception for `commission_basis_minor` from zero to `total_minor` only when no commission allocation exists; later migration `0098_referral_reward_update_component_caps.sql` should be checked against that invariant before any trigger edits. No migration was changed in this audit.
+- Next evidence step: inspect the Git history around the migration-number gap and run the local D1 harness in an executable repository environment. Keep schema and production data untouched.
