@@ -9,7 +9,7 @@ import { calculateProjectPrice } from "../project-pricing";
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; display_price_minor?: number; swenetr_commission_unit_minor?: number; swenetr_commission_rate_bps?: number };
-type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; base_unit_price_minor?: number; project_uplift_unit_minor?: number; project_uplift_rate_bps?: number; swenetr_commission_unit_minor?: number; swenetr_commission_rate_bps?: number; external_platform_fee_total_minor?: number; external_platform_id?: string | null; external_platform_fee_policy_version?: string | null; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; base_unit_price_minor?: number; project_uplift_unit_minor?: number; project_uplift_rate_bps?: number; swenetr_commission_unit_minor?: number; swenetr_commission_total_minor?: number; swenetr_commission_rate_bps?: number; external_platform_fee_total_minor?: number; external_platform_id?: string | null; external_platform_fee_policy_version?: string | null; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -171,13 +171,17 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(product.stock) || product.stock < data.quantity) {
     return { ok: false as const, message: "الكمية المطلوبة أكبر من المخزون المتاح." };
   }
-  let pricing: ReturnType<typeof calculateProjectPrice>;
+  let unitPricing: ReturnType<typeof calculateProjectPrice>;
+  let orderPricing: ReturnType<typeof calculateProjectPrice>;
   try {
-    pricing = calculateProjectPrice(product.price_minor);
+    unitPricing = calculateProjectPrice(product.price_minor);
+    const subtotalMinor = product.price_minor * data.quantity;
+    if (!Number.isSafeInteger(subtotalMinor)) throw new RangeError("Order subtotal exceeds safe integer range");
+    orderPricing = calculateProjectPrice(subtotalMinor);
   } catch {
-    return { ok: false as const, message: "قيمة المنتج أو العمولة تتجاوز الحد الآمن للحساب." };
+    return { ok: false as const, message: "قيمة الطلب أو العمولة تتجاوز الحد الآمن للحساب." };
   }
-  const total = pricing.customerUnitTotalMinor * data.quantity;
+  const total = orderPricing.customerUnitTotalMinor;
   if (!Number.isSafeInteger(total) || total < 1) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
@@ -185,7 +189,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND stock>=?").bind(data.quantity,product.id,data.quantity),
-    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id,base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,product.price_minor,0,0,pricing.commissionMinor,pricing.rateBps,0,null,null),
+    db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status,canonical_product_id,base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,external_platform_fee_total_minor,external_platform_id,external_platform_fee_policy_version) SELECT ?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,product.price_minor,total,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,product.price_minor,0,0,unitPricing.commissionMinor,orderPricing.commissionMinor,unitPricing.rateBps,0,null,null),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(uuid(),orderId,orderId)
     ]);
   } catch {
@@ -223,14 +227,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,unit_price_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_rate_bps,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;unit_price_minor:number;quantity:number;swenetr_commission_unit_minor:number;swenetr_commission_rate_bps:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
+      const order = await db.prepare("SELECT id,total_minor,unit_price_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,currency,referral_code,status,canonical_product_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;unit_price_minor:number;quantity:number;swenetr_commission_unit_minor:number;swenetr_commission_total_minor:number;swenetr_commission_rate_bps:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null}>();
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       if (!Number.isSafeInteger(order.swenetr_commission_rate_bps) || order.swenetr_commission_rate_bps <= 0) {
         return { ok: false as const, message: "هذا الطلب لا يحتوي على لقطة عمولة معتمدة؛ يلزم مراجعته قبل إتمامه." };
       }
       const commissionBasisMinor = order.unit_price_minor * order.quantity;
-      const commissionMinor = order.swenetr_commission_unit_minor * order.quantity;
-      if (!Number.isSafeInteger(commissionBasisMinor) || !Number.isSafeInteger(commissionMinor)) {
+      const commissionMinor = order.swenetr_commission_total_minor;
+      if (!Number.isSafeInteger(commissionBasisMinor) || !Number.isSafeInteger(commissionMinor)
+        || calculateProjectPrice(commissionBasisMinor).commissionMinor !== commissionMinor) {
         return { ok: false as const, message: "تعذر التحقق من أساس العمولة بأمان؛ يلزم مراجعة الطلب." };
       }
       const allocationId = uuid();
