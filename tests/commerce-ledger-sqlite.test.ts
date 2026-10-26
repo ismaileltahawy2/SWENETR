@@ -1487,6 +1487,16 @@ test("commission reserves and ledger payout states remain blocked without review
     }
 
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    // Probe direct payout-state insertion while the allocation still has its full
+    // association pool; otherwise pool conservation masks the payout-control guard.
+    for (const payoutStatus of ["payable", "paid"] as const) {
+      expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("reward-direct-" + payoutStatus + "-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", payoutStatus, "{}"))
+        .toThrow(/Association rewards must be created held and paid only through reviewed payout controls/);
+      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id=?").get("reward-direct-" + payoutStatus + "-gate"))
+        .toEqual({ count: 0 });
+    }
+
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-release-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", "held", "{}");
     for (const payoutStatus of ["payable", "paid"] as const) {
@@ -1495,14 +1505,6 @@ test("commission reserves and ledger payout states remain blocked without review
     }
     expect(db.query("SELECT status FROM association_pool_rewards WHERE id='reward-release-gate'").get())
       .toEqual({ status: "held" });
-
-    for (const payoutStatus of ["payable", "paid"] as const) {
-      expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run("reward-direct-" + payoutStatus + "-gate", "allocation-release-gate", "order-1", "merchant-release-gate", "product-release-gate", 1, "EGP", payoutStatus, "{}"))
-        .toThrow(/Association rewards must be created held and paid only through reviewed payout controls/);
-      expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id=?").get("reward-direct-" + payoutStatus + "-gate"))
-        .toEqual({ count: 0 });
-    }
   } finally {
     db.close();
   }
