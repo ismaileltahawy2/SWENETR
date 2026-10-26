@@ -869,3 +869,10 @@ For every future owner addition, record requirement and approval status, assess 
 - This is a test-coverage correction only; it does not change schema or financial behavior.
 - Verification boundary: the new commit `338c138854ea8704c970c09a66edf86dea868445` has CircleCI status **pending** at last check. The previous documentation-only commit `77a18ea8e15c633dccdc37d348a297c2e8444d16` was **success**. Do not transfer that result to the newer script commit.
 - Local D1 migration execution has not been run from this read-only connector session. CI must confirm the new smoke check passes before this change is called verified.
+
+
+## 2026-10-27 — Customer identity guard smoke checks
+
+- Extended the local D1 smoke harness to assert that `trg_order_customer_identity_role` and `trg_order_customer_identity_immutable` exist after migration, alongside the newly asserted `orders.customer_user_id` column.
+- The checks are tied to migration `0070_order_customer_account_link.sql`; they cover schema presence only, not full behavior of role enforcement or immutable identity updates. Behavioral tests remain required.
+- Latest commit `4b92065e4b1d739348fa7e930348316146b2b66a` has CircleCI **pending** (run 1758) at last status query. Prior commit `338c138854ea8704c970c09a66edf86dea868445` passed CircleCI; that confirms the column assertion alone passed, not this newest trigger assertion.
