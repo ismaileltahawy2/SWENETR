@@ -2,10 +2,10 @@
  * Exact, non-issuing arithmetic for the future SWENETR accumulation route.
  * This module only reports planned units; it never mints, settles, or values them.
  */
-export const TAHWAWY_PER_PLANNED_SWENETR = 100_000_000n;
+export const TAHAWY_PER_PLANNED_SWENETR = 100_000_000n;
 export const PLANNED_SWENETR_CHOICE_THRESHOLD = 100n;
-export const TAHWAWY_PER_CHOICE_THRESHOLD =
-  TAHWAWY_PER_PLANNED_SWENETR * PLANNED_SWENETR_CHOICE_THRESHOLD;
+export const TAHAWY_PER_CHOICE_THRESHOLD =
+  TAHAWY_PER_PLANNED_SWENETR * PLANNED_SWENETR_CHOICE_THRESHOLD;
 
 export type TahawyAggregationPlan = {
   eligibleTahawy: bigint;
@@ -34,11 +34,11 @@ export function calculateTahawyAggregationPlan(
   eligibleTahawy: bigint | string,
 ): TahawyAggregationPlan {
   const amount = parseExactTahawy(eligibleTahawy);
-  const plannedSwenetrUnits = amount / TAHWAWY_PER_PLANNED_SWENETR;
+  const plannedSwenetrUnits = amount / TAHAWY_PER_PLANNED_SWENETR;
   return {
     eligibleTahawy: amount,
     plannedSwenetrUnits,
-    tahawyRemainder: amount % TAHWAWY_PER_PLANNED_SWENETR,
+    tahawyRemainder: amount % TAHAWY_PER_PLANNED_SWENETR,
     choiceThresholdReached: plannedSwenetrUnits >= PLANNED_SWENETR_CHOICE_THRESHOLD,
   };
 }
