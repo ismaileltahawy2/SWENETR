@@ -684,3 +684,11 @@ This section is the active dependency order. Older checklists remain historical 
 - Added database and arithmetic tests covering exact remainders, threshold boundaries, duplicate source claims, duplicate/mismatched reversals, malformed metadata, and isolation from Budget Surplus.
 - Verification: CircleCI `ci/circleci: verify` reported **success** for commit `9a618021af737dc2192ca90d73dc959f7bc3cd18` (branch `fix/commission-reserve-terminal-states`). This verifies the repository pipeline on that commit; it does not mean the future claim/choice server workflow, issuance, or live-currency settlement is implemented.
 - Remaining P1/P0 gate: implement a server-side claim workflow that derives the account from `currentUser()`, proves the reward row belongs to that account, verifies finalized eligibility and currency-context grouping, enforces the 100-unit choice gate, and batches claim plus audit evidence atomically. Keep issuance and live-currency settlement disabled until the separately required approvals and controls are complete.
+
+### Follow-up hardening — private read-only aggregation status (2026-10-26)
+
+- Added `getMyTahawyAggregationLedgerStatus` in the server API. It derives the account only from the authenticated session, returns exact decimal-string balances, uses `BigInt` for arithmetic, and fails closed if ledger facts are malformed or the net becomes negative.
+- The 100-unit choice threshold is calculated against the combined net TAHAWY aggregation balance, not just one route bucket.
+- The source allowlist now excludes transaction-referral rows until a beneficiary-owned TAHAWY entitlement ledger exists for that mechanism. No fallback to the project-level component accrual ledger is permitted.
+- The aggregation book allows a null minor-unit source amount when the underlying TAHAWY entitlement source does not carry a corresponding minor-unit reward amount; it must not fabricate an amount merely to satisfy a schema constraint.
+- The read-only endpoint is not a claim writer and does not issue SWENETR or settle live currency. Both remain disabled.
