@@ -76,6 +76,14 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
 
+test("concurrent order retry reconciliation binds idempotency to the customer identity", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const getMerchantDashboard", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("o.referral_code,o.customer_user_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?");
+  expect(handler).toContain("concurrent.customer_user_id === customerUserId");
+});
+
 test("cancellation restores stock only when the order transitions once", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
