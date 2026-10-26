@@ -113,6 +113,8 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-b','RPC Test Merchant B','rpc-merchant-b@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-association','SWENETR Test Brand','RPC Model','new','rpc-association-canonical-key','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -125,6 +127,10 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-checkout','rpc-merchant-a','RPC final-unit fixture',1000,'EGP',1,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-insert-failure','rpc-merchant-a','RPC rollback fixture',1000,'EGP',1,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-association-sale','rpc-merchant-a','RPC Association sale fixture',1000,'EGP',4,'active','rpc-canonical-association');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-association-match','rpc-merchant-b','RPC Association matching fixture',1000,'EGP',5,'active','rpc-canonical-association');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -141,6 +147,10 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-order-association-race','rpc-product-association-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association');
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -157,11 +167,17 @@ WHEN NEW.product_id='rpc-product-insert-failure'
 BEGIN
   SELECT RAISE(ABORT, 'forced checkout insert failure');
 END;
+CREATE TRIGGER rpc_suspend_association_during_fulfillment
+AFTER INSERT ON commission_allocations
+WHEN NEW.order_id='rpc-order-association-race'
+BEGIN
+  UPDATE merchant_association_memberships SET status='suspended' WHERE merchant_id='rpc-merchant-b';
+END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=1 THEN 'one-order' ELSE 'wrong-count' END AS state FROM orders;"]);
-  if (!status.includes("one-order")) {
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=5 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
+  if (!status.includes("expected-order-fixtures")) {
     throw new Error("Local Worker fixture did not seed exactly one order: " + status);
   }
 
@@ -312,6 +328,16 @@ END;
     throw new Error("Concurrent cancellation/fulfillment violated the one-terminal-winner invariant: winners=" + winners + "; state=" + raceState + "; results=" + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
   console.log("[http-rpc-security] cancellation/fulfillment race passed with one consistent terminal result: " + raceState.trim());
+
+  const associationRace = await postServerFunction(id, { orderId: "rpc-order-association-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (associationRace.response.status >= 500 || !(associationRace.okValue?.t === 2 && associationRace.okValue?.s === 3)) {
+    throw new Error("Association eligibility race was not failed closed: HTTP " + associationRace.response.status + " " + associationRace.body.slice(0, 1000));
+  }
+  const associationRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT status FROM merchant_association_memberships WHERE merchant_id='rpc-merchant-b') AS state FROM orders o WHERE o.id='rpc-order-association-race';"]);
+  if (!associationRaceState.includes("accepted|0|0|0|active")) {
+    throw new Error("Association eligibility race created an incomplete ledger or failed to roll back: " + associationRaceState);
+  }
+  console.log("[http-rpc-security] Association membership changed during allocation; fulfillment rolled back with no reward/reserve and membership state restored.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
