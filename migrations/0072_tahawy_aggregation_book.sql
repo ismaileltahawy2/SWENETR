@@ -6,11 +6,9 @@ CREATE TABLE IF NOT EXISTS tahawy_aggregation_book_entries (
   entry_kind TEXT NOT NULL CHECK (entry_kind IN ('claim','reversal')),
   route_choice TEXT NOT NULL CHECK (route_choice IN ('swenetr_threshold','direct_live_currency')),
   source_entitlement_type TEXT NOT NULL CHECK (source_entitlement_type IN (
-    'commission_component_accrual',
     'association_reward_tahawy',
     'referral_tree_reward',
-    'transaction_referral_reward',
-    'other_approved'
+    'transaction_referral_reward'
   )),
   source_entitlement_id TEXT NOT NULL CHECK (length(trim(source_entitlement_id)) > 0),
   amount_tahawy TEXT NOT NULL CHECK (
