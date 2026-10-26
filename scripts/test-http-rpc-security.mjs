@@ -278,6 +278,14 @@ END;
   if (!loginState.includes("login-session-ok")) throw new Error("Login cookie does not match the persisted account/session: " + loginState);
   console.log("[http-rpc-security] login verified the password and issued a persisted session cookie.");
 
+  const missingIpLogin = await postServerFunction(loginId, { email: "rpc-register@example.invalid", password: registrationPassword }, { clientIp: "" });
+  if (missingIpLogin.response.status >= 500 || !(missingIpLogin.okValue?.t === 2 && missingIpLogin.okValue?.s === 3)) {
+    throw new Error("Login did not fail closed when cf-connecting-ip was empty: HTTP " + missingIpLogin.response.status + " " + missingIpLogin.body.slice(0, 800));
+  }
+  const missingIpSessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=2 THEN 'two-sessions' ELSE 'wrong-session-count' END AS state FROM sessions s JOIN users u ON u.id=s.user_id WHERE u.email='rpc-register@example.invalid';"]);
+  if (!missingIpSessionState.includes("two-sessions")) throw new Error("Missing-IP login unexpectedly created a session: " + missingIpSessionState);
+  console.log("[http-rpc-security] login failed closed on an empty client-IP header without creating a session.");
+
   const checkoutPayloads = [
     { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000001" },
     { productId: "rpc-product-checkout", customerName: "Concurrent Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000002" },
