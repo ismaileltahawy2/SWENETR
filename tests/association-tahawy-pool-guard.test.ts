@@ -65,7 +65,7 @@ function seedFulfilledOrderAndAllocation() {
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
 }
 
-function insertAssociationReward(amountTahawy: string, id = "association-reward") {
+function insertAssociationReward(amountTahawy: string, id = "association-reward", status = "held") {
   db.query(`
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
@@ -73,9 +73,9 @@ function insertAssociationReward(amountTahawy: string, id = "association-reward"
     ) VALUES (
       ?, 'association-allocation', 'association-order', 'association-merchant',
       'association-product', ?, 'EGP', 'commission-split-v2-50-20-20-10',
-      'verified-product-and-membership', 'held'
+      'verified-product-and-membership', ?
     )
-  `).run(id, amountTahawy);
+  `).run(id, amountTahawy, status);
 }
 
 beforeEach(() => {
@@ -128,7 +128,7 @@ describe("TAHAWY Association pool context guard", () => {
     ).run()).toThrow(/payouts remain disabled pending full reconciliation/);
     expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-reward'").get())
       .toEqual({ status: "held" });
-    expect(() => insertAssociationReward("1000", "direct-paid-attempt")).toThrow(
+    expect(() => insertAssociationReward("1000", "direct-paid-attempt", "paid")).toThrow(
       /payouts remain disabled pending full reconciliation/,
     );
   });
