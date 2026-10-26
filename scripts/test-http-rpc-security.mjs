@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { toJSONAsync } from "seroval";
@@ -11,6 +11,7 @@ const expectedDatabaseId = "00000000-0000-0000-0000-000000000001";
 const databaseName = expectedConfigName;
 const baseUrl = "http://127.0.0.1:8803";
 const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
+const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 
 function runWrangler(args) {
@@ -104,9 +105,33 @@ try {
     runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", migrationPath]);
   }
 
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=0 THEN 'empty' ELSE 'nonempty' END AS state FROM orders;"]);
-  if (!status.includes("empty")) {
-    throw new Error("Fresh local test database unexpectedly contains order fixtures: " + status);
+  writeFileSync(seedSqlPath, `
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-a','RPC Test Merchant A','rpc-merchant-a@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-b','RPC Test Merchant B','rpc-merchant-b@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-own','rpc-product-own','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','pending','pending');
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-b','rpc-merchant-b',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
+`);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
+
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=1 THEN 'one-order' ELSE 'wrong-count' END AS state FROM orders;"]);
+  if (!status.includes("one-order")) {
+    throw new Error("Local Worker fixture did not seed exactly one order: " + status);
   }
 
   const id = findRpcId("updateOrderStatus");
@@ -130,30 +155,45 @@ try {
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
 
-  const sameOrigin = await postServerFunction(id, { orderId: "rpc-no-order", status: "fulfilled" });
-  if (sameOrigin.response.status >= 500) {
-    throw new Error("Same-origin unauthenticated RPC returned HTTP " + sameOrigin.response.status + ": " + sameOrigin.body.slice(0, 800));
+  const unauthenticated = await postServerFunction(id, { orderId: "rpc-order-own", status: "accepted" });
+  if (unauthenticated.response.status >= 500 || !(unauthenticated.okValue?.t === 2 && unauthenticated.okValue?.s === 3)) {
+    throw new Error("Same-origin unauthenticated RPC was not denied: " + unauthenticated.response.status + " " + unauthenticated.body.slice(0, 800));
   }
-  if (!(sameOrigin.okValue?.t === 2 && sameOrigin.okValue?.s === 3)) {
-    throw new Error("Same-origin unauthenticated RPC did not return the expected ok:false result: " + sameOrigin.body.slice(0, 800));
-  }
-  console.log("[http-rpc-security] same-origin unauthenticated updateOrderStatus denied through actual RPC.");
+  console.log("[http-rpc-security] unauthenticated request denied through actual RPC.");
 
-  const crossOrigin = await postServerFunction(id, { orderId: "rpc-no-order", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false });
+  for (const attempt of [
+    { label: "cross-merchant", cookie: "swenetr_session=rpc-session-merchant-b" },
+    { label: "customer-role", cookie: "swenetr_session=rpc-session-customer-a" },
+    { label: "expired-session", cookie: "swenetr_session=rpc-session-expired" },
+  ]) {
+    const result = await postServerFunction(id, { orderId: "rpc-order-own", status: "accepted" }, { cookie: attempt.cookie });
+    if (result.response.status >= 500 || !(result.okValue?.t === 2 && result.okValue?.s === 3)) {
+      throw new Error(attempt.label + " request was not denied: HTTP " + result.response.status + " " + result.body.slice(0, 800));
+    }
+    console.log("[http-rpc-security] " + attempt.label + " denied through actual RPC.");
+  }
+
+  const ownMerchant = await postServerFunction(id, { orderId: "rpc-order-own", status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (ownMerchant.response.status >= 500 || !(ownMerchant.okValue?.t === 2 && ownMerchant.okValue?.s === 2)) {
+    throw new Error("Owning merchant could not accept its pending order through RPC: HTTP " + ownMerchant.response.status + " " + ownMerchant.body.slice(0, 800));
+  }
+  console.log("[http-rpc-security] owning merchant accepted the order through actual RPC.");
+
+  const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
   }
-  console.log("[http-rpc-security] cross-origin server-function request rejected with HTTP " + crossOrigin.response.status + ".");
+  console.log("[http-rpc-security] authenticated cross-origin mutation rejected with HTTP " + crossOrigin.response.status + ".");
 
-  const missingOrigin = await postServerFunction(id, { orderId: "rpc-no-order", status: "fulfilled" }, { includeOrigin: false, includeReferer: false });
+  const missingOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { includeOrigin: false, includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (missingOrigin.response.status < 400 || missingOrigin.response.status >= 500) {
-    throw new Error("Request without Origin/Referer was not rejected with a client error (HTTP " + missingOrigin.response.status + "): " + missingOrigin.body.slice(0, 800));
+    throw new Error("Authenticated request without Origin/Referer was not rejected with a client error (HTTP " + missingOrigin.response.status + "): " + missingOrigin.body.slice(0, 800));
   }
-  console.log("[http-rpc-security] request with no Origin/Referer rejected with HTTP " + missingOrigin.response.status + ".");
+  console.log("[http-rpc-security] authenticated request with no Origin/Referer rejected with HTTP " + missingOrigin.response.status + ".");
 
-  const finalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM order_events)||'|'||(SELECT COUNT(*) FROM commission_allocations) AS state;"]);
-  if (!finalState.includes("0|0|0")) throw new Error("Unauthenticated/CSRF requests changed local commerce state: " + finalState);
-  console.log("[http-rpc-security] passed: real built Worker RPC denied unauthorized/cross-origin requests and left fresh D1 state unchanged.");
+  const finalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-own')||'|'||(SELECT stock FROM products WHERE id='rpc-product-own')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-own') AS state FROM orders WHERE id='rpc-order-own';"]);
+  if (!finalState.includes("accepted|1|5|0")) throw new Error("Unauthorized/CSRF requests changed the order, stock, event, or allocation state: " + finalState);
+  console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   await new Promise((resolve) => setTimeout(resolve, 300));
