@@ -129,6 +129,27 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
   });
 
+  test("requires an existing source entitlement owned by the claiming account with the exact amount", () => {
+    insertEntry(claim());
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-wrong-owner",
+      account_user_id: "other-user",
+      idempotency_key: "aggregate:wrong-owner",
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-wrong-amount",
+      amount_tahawy: "200001",
+      idempotency_key: "aggregate:wrong-amount",
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-missing-source",
+      source_entitlement_id: "missing-entitlement",
+      idempotency_key: "aggregate:missing-entitlement",
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 1 });
+  });
+
   test("prevents the same source entitlement from being claimed through both routes", () => {
     insertEntry(claim());
     expect(() => insertEntry(claim({
