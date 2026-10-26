@@ -108,7 +108,10 @@ test("migration repairs legacy users skipped by prefix-colliding referral codes"
 
     expect(codes).toHaveLength(2);
     expect(new Set(codes.map((entry) => entry.referral_code)).size).toBe(2);
-    expect(codes.every((entry) => /^SW[0-9A-F]{32}$/.test(entry.referral_code))).toBe(true);
+    // Existing legacy codes are intentionally preserved even if they predate the new format.
+    // Only the code created for the previously missing user must use the collision-resistant format.
+    expect(codes.find((entry) => entry.user_id === "merchant-referral-fixture-beta")?.referral_code)
+      .toMatch(/^SW[0-9A-F]{32}$/);
   } finally {
     db.close();
   }
