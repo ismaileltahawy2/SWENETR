@@ -59,3 +59,19 @@ Every entry records wallet/account ID, denomination, integer amount, underlying 
 - An account cannot read or modify another account's wallet.
 - A missing, expired, or unapproved FX quote does not debit or change the balance.
 - No automated behavior converts a user's SWENETR to local/deal currency without explicit confirmation.
+
+
+## Corrected conversion invariant — owner decision 2026-10-26
+
+Allowed from TAHAWY (explicit account-holder choice):
+1. Convert each complete block of 100,000,000 eligible TAHAWY units into one SWENETR unit, preserving any TAHAWY remainder; then retain SWENETR in the independent wallet.
+2. Convert eligible TAHAWY directly into the account holder's configured local/home currency using an approved, visible, confirmed exchange quote and atomic accounting.
+
+Forbidden, permanently:
+- SWENETR -> local/home currency, SWENETR -> transaction currency, SWENETR -> any other currency.
+- SWENETR -> TAHAWY.
+- Automatic conversion of TAHAWY into either destination without the account holder's explicit choice.
+- Treating SWENETR as 1:1 with fiat or inventing a conversion/redemption rate.
+
+The local-currency path converts TAHAWY directly; it must never convert through SWENETR. This correction supersedes any earlier language suggesting that a SWENETR balance can be redeemed or converted.
+
