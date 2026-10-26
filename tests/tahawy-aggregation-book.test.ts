@@ -148,6 +148,17 @@ describe("isolated TAHAWY aggregation book", () => {
       source_entitlement_id: "missing-entitlement",
       idempotency_key: "aggregate:missing-entitlement",
     }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-wrong-currency",
+      source_currency: "USD",
+      idempotency_key: "aggregate:wrong-currency",
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
+    expect(() => insertEntry(claim({
+      id: "aggregation-claim-missing-association-source",
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: "missing-association-entitlement",
+      idempotency_key: "aggregate:missing-association-entitlement",
+    }), false)).toThrow(/must match an existing beneficiary-owned source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 1 });
   });
