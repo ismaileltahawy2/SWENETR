@@ -118,6 +118,8 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-cancel','rpc-merchant-a','RPC cancellation fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-fulfill','rpc-merchant-a','RPC fulfillment fixture',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-race','rpc-merchant-a','RPC terminal-race fixture',1000,'EGP',4,'active');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -130,6 +132,10 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
@@ -218,6 +224,27 @@ VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
   const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
   console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
+
+  const terminalAttempts = await Promise.allSettled([
+    postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(id, { orderId: "rpc-order-race", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const transportErrors = terminalAttempts.filter((attempt) => attempt.status === "rejected").map((attempt) => String(attempt.reason));
+  if (transportErrors.length) {
+    throw new Error("Concurrent cancellation/fulfillment HTTP requests failed at transport: " + JSON.stringify(transportErrors) + "; Worker logs: " + logStream.join("").slice(-10000));
+  }
+  const terminalResults = terminalAttempts.map((attempt) => attempt.value);
+  if (terminalResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))) {
+    throw new Error("Concurrent cancellation/fulfillment returned an unexpected HTTP/RPC result: " + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
+  }
+  const winners = terminalResults.filter((result) => result.okValue?.s === 2).length;
+  const raceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-race')||'|'||(SELECT stock FROM products WHERE id='rpc-product-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-race') AS state FROM orders WHERE id='rpc-order-race';"]);
+  const cancelWon = raceState.includes("cancelled|1|5|0");
+  const fulfillWon = raceState.includes("fulfilled|1|4|1");
+  if (winners !== 1 || (!cancelWon && !fulfillWon)) {
+    throw new Error("Concurrent cancellation/fulfillment violated the one-terminal-winner invariant: winners=" + winners + "; state=" + raceState + "; results=" + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
+  }
+  console.log("[http-rpc-security] cancellation/fulfillment race passed with one consistent terminal result: " + raceState.trim());
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
