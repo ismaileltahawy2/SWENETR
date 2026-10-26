@@ -86,4 +86,16 @@ describe("landing and workspace route contracts", () => {
     expect(layout).toContain("<UserGenerations demo");
     expect(layout).toContain("<PromptBox.Root");
   });
+
+  test("validates login role from route search without synchronous effect state updates", () => {
+    const loginRoute = readFileSync(new URL("../src/routes/login.tsx", import.meta.url), "utf8");
+    const accountEffect = loginRoute.match(/useEffect\(\(\)=>\{([\s\S]*?)\},\[\]\);/)?.[1] ?? "";
+
+    expect(loginRoute).toContain("validateSearch:");
+    expect(loginRoute).toContain("const { role: requestedRole } = Route.useSearch();");
+    expect(loginRoute).toContain('search.role === "merchant"');
+    expect(loginRoute).toContain('search.role === "supplier"');
+    expect(loginRoute).toContain('search.role === "customer"');
+    expect(accountEffect).not.toContain("setRole(");
+  });
 });
