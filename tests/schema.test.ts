@@ -388,7 +388,7 @@ test("database requires commission allocations to match the saved order commissi
     .run("rate-check-product", "rate-check-merchant", "Rate Check Product");
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted')")
     .run("rate-check-order", "rate-check-product", "rate-check-merchant", "Buyer", "01000000000", "Test", 1, 10000, 10000, "EGP");
-  db.query("UPDATE orders SET total_minor=10100,base_unit_price_minor=10000,swenetr_commission_unit_minor=100,swenetr_commission_rate_bps=100 WHERE id='rate-check-order'").run();
+  db.query("UPDATE orders SET total_minor=10100,base_unit_price_minor=10000,swenetr_commission_unit_minor=100,swenetr_commission_total_minor=100,swenetr_commission_rate_bps=100 WHERE id='rate-check-order'").run();
 
   expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
     .run("bad-rate-allocation", "rate-check-order", "bad-rate", "EGP", 10100, 10000, 99, 50, 39, 10)).toThrow();
