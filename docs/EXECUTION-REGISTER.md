@@ -601,3 +601,15 @@ This is the active dependency order and supersedes the order of older unchecked 
 - [ ] Remove any API/UI path that would permit SWENETR redemption or conversion; add database/server guards that reject denomination changes from SWENETR.
 - [ ] Implement direct TAHAWY-to-local-currency conversion as a separate explicit path, with documented quote and settlement policy, atomic ledger and idempotency.
 - [ ] Test both allowed TAHAWY routes, and explicitly test that every SWENETR-to-anything and any-to-SWENETR reverse conversion attempt is rejected.
+
+
+## Future SWENETR mining — approved direction, deferred activation (2026-10-26)
+
+- [x] Record the intended future design: SWENETR is a planned digital currency to be mined/issued against eligible TAHAWY from completed transactions, sales commissions and qualifying referrals.
+- [x] Record the planned unit rule: 100,000,000 eligible TAHAWY = one planned SWENETR mining unit, with exact remainder preservation; this is not an FX rate.
+- [x] Defer mining/issuance until a legally suitable method and structure are found and reviewed.
+- [ ] Keep issuance/mining, trading, redemption and any live-currency conversion inactive until legal/regulatory, accounting/tax, security and explicit owner approval gates pass.
+- [ ] Maintain separate per-account ledgers and evidence for completed transaction, commission and referral accruals; reject canceled/reversed/fraudulent/duplicate/non-qualifying activity.
+- [ ] Add a documented activation checklist and tests before future mining implementation; do not claim SWENETR is live or has fiat value.
+- [ ] Enforce that SWENETR and live currencies are never exchanged/converted in either direction. Any future legally approved payout product must remain separate and cannot redeem SWENETR.
+
