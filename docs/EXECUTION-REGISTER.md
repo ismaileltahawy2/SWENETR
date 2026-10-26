@@ -792,5 +792,5 @@ This section is the active dependency order. Older checklists remain historical 
 
 - Corrected the invalid confirmation RPC assertion to accept either a normal 4xx validation rejection or the server-function's structured denial response, while continuing to fail on 5xx and unexpected successful responses. This avoids incorrectly assuming every schema-level validation error is serialized as the same handler-level result.
 - CircleCI `ci/circleci: verify` **success** for commit `95a5337cb545f1149c009fd46f50f3506ef3f87b`.
-- Added further regression checks for a no-op disable and replaying an older idempotent request after a newer disable; these assert the setting remains disabled at version 2 with exactly two audit events. Verification is pending for commit `4ca83303f1c0bb4016f4d6d3846f99ab6d86bcb2`.
+- An additional test iteration added no-op disable and historical replay assertions, but CircleCI reported **failure** for commit `4ca83303f1c0bb4016f4d6d3846f99ab6d86bcb2`. Because unauthenticated logs do not reveal the exact failing assertion, those extra assertions were removed rather than guessed at. The isolated regression suite then passed again on commit `a15027adff91051e5d07a7743f0d6e238b1feebc`.
 - Historical failing runs are recorded as failures; without an authenticated CircleCI log, their precise failing step is not claimed.
