@@ -9,7 +9,7 @@
 - **SWENETR (سوينتر):** internal subcurrency denomination created at the rate of exactly 100,000,000 TAHAWY units for one SWENETR unit.
 - **Underlying transaction currency:** the actual currency context associated with an earning or transaction. Store its ISO currency code and authoritative minor-unit metadata where relevant. Do not assume every currency has the same minor-unit scale.
 - TAHAWY is not an independent fiat currency and must not have a standalone FX rate. Values with unlike currency contexts cannot be added without an explicit, versioned conversion.
-- SWENETR must not be assumed to equal one unit of any national currency. Its redemption/valuation terms require explicit rules and legal/accounting review.
+- SWENETR is not equal to any live currency, including its smallest unit. It has no live-currency conversion or redemption route in either direction. Future valuation methodology must be documented and legally/accountingly reviewed; do not promise a market price or backing.
 
 ## 2. Account isolation
 
@@ -102,3 +102,12 @@ Before implementation or activation, obtain a legally suitable structure/method 
 3. After legal method review, produce a separate approved technical design for supply, issuance authorization, audit and abuse prevention.
 4. Add unit/integration/security/accounting tests and obtain explicit activation approval before enabling issuance.
 
+
+
+## Owner decision: valuation record in separate Budget Surplus line — 2026-10-26
+
+- SWENETR is intended as a future mined digital currency. Each complete 100,000,000 eligible TAHAWY units may account for one planned SWENETR unit only after the legal activation gate passes; preserve any TAHAWY remainder exactly.
+- The account holder chooses whether eligible TAHAWY follows the future SWENETR mining path or is converted directly to their local live currency under an approved quote. This direct TAHAWY-to-live-currency path never passes through SWENETR.
+- No SWENETR/live-currency conversion in either direction; SWENETR is not equal to any live currency or its smallest unit.
+- Create a separate, owner-only Budget Surplus line to record the live-currency valuation associated with aggregated amounts, represented/accounted for in TAHAWY units under a distinct, versioned, auditable formula. The formula is not yet specified and must be approved before implementation. This is project-side accounting, not a customer wallet and not automatically a backing/reserve for SWENETR.
+- Mining/issuance and real-money movement remain inactive until a lawful method, legal/accounting/tax treatment, security controls, reconciliation and explicit owner approval are in place.
