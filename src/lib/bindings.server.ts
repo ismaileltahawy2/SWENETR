@@ -26,6 +26,8 @@ type AppEnv = {
   APP_SLUG?: string;
   // Configure as a protected Worker secret/variable; never accept admin identity from client input.
   SWENETR_ADMIN_USER_ID?: string;
+  // Dedicated owner-only identity for sensitive Budget Surplus inspection; fail closed when unset.
+  SWENETR_OWNER_USER_ID?: string;
 };
 
 export function bindings(): AppEnv {

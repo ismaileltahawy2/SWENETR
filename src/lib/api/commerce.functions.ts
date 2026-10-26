@@ -480,3 +480,28 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
   const row = await db.prepare("SELECT (SELECT COUNT(*) FROM users) AS registrations, (SELECT COUNT(*) FROM products WHERE status='active' AND deleted_at IS NULL) AS products, (SELECT COUNT(*) FROM orders) AS orders, (SELECT COUNT(*) FROM orders WHERE status='fulfilled') AS completed").first<{registrations:number;products:number;orders:number;completed:number}>();
   return { registrations: row?.registrations ?? 0, products: row?.products ?? 0, orders: row?.orders ?? 0, completed: row?.completed ?? 0 };
 });
+
+
+/**
+ * Owner-only view of Budget Surplus. Authorization is enforced on the server;
+ * an unset owner binding fails closed. Do not expose this result to public stats
+ * or role-based dashboards.
+ */
+export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).handler(async () => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !ownerId || actor.id !== ownerId) {
+    return { ok: false as const, message: "دفتر فائض الميزانية متاح لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const rows = await db.prepare(
+    "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key,created_at FROM budget_surplus_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+  ).all<{
+    id: string; allocation_id: string; bucket_key: string; amount_minor: number;
+    currency: string; reason: string; idempotency_key: string; created_at: string;
+  }>();
+  const totals = await db.prepare(
+    "SELECT currency,bucket_key,SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
+  ).all<{currency:string;bucket_key:string;amount_minor:number;entries:number}>();
+  return { ok: true as const, entries: rows.results ?? [], totals: totals.results ?? [] };
+});
