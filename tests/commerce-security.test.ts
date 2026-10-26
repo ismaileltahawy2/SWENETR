@@ -294,7 +294,7 @@ test("order placement reserves stock atomically and reconciles ambiguous batch o
   expect(handler).toContain("'order_creation_guard',NULL");
   expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e");
   expect(handler).toContain("e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
-  expect(handler).toContain("let created: { id: string } | null = null");
+  expect(handler).toContain("let created: { id: string } | null;");
   expect(handler).toContain("لا تعِد إرسال الطلب قبل مراجعة حالة الطلب");
 });
 
