@@ -231,7 +231,7 @@ if (!orderTotalMigration.includes("DROP TRIGGER IF EXISTS trg_order_total_matche
     !orderTotalMigration.includes("COALESCE(NEW.swenetr_commission_total_minor, 0)") ||
     !orderTotalMigration.includes("COALESCE(NEW.swenetr_commission_unit_minor, 0) * NEW.quantity") ||
     !orderTotalMigration.includes("external_platform_fee_total_minor") ||
-    /\\bUPDATE\\s+orders\\b/i.test(orderTotalMigration) ||
+    /\bUPDATE\s+orders\b/i.test(orderTotalMigration) ||
     !ledgerSqliteTests.includes("order-level commission rounding is accepted when it differs from per-unit rounding") ||
     !ledgerSqliteTests.includes("order-level commission rounding can be lower than the sum of per-unit rounded fees")) {
   failures.push("Order-total database guards must use the saved order-level commission for current orders, preserve legacy arithmetic, and test both rounding directions");
