@@ -3,7 +3,9 @@
   "name": "swenetr-http-rpc-test",
   "main": "dist/server/index.js",
   "compatibility_date": "2026-10-12",
-  "compatibility_flags": ["nodejs_compat"],
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
   "assets": {
     "directory": "./dist/client",
     "binding": "ASSETS",
@@ -16,5 +18,8 @@
       "database_id": "00000000-0000-0000-0000-000000000001",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "vars": {
+    "SWENETR_OWNER_USER_ID": "rpc-owner-policy"
+  }
 }
