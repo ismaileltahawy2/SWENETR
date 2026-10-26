@@ -94,3 +94,11 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - No migration filename or dedicated schema artifact clearly identifies the required per-account TAHAWY aggregation book for the future SWENETR path. This is a preliminary tree inventory, not a complete SQL/schema proof; inspect table definitions and handlers before designing a migration.
 - Do not repurpose `commission_component_accruals`, the Association reward ledger, `referral_tree_rewards`, `budget_surplus_entries`, or `budget_surplus_tahawy_entries` as the aggregation book without an explicit schema-level fit review; their existing purposes and invariants must remain intact.
 - **Status:** aggregation book remains a P1 design/implementation task. The P0 current CI result is still pending on the latest inspected head, so no new migration is added in this checkpoint.
+
+## Current branch checkpoint — 2026-10-26 21:18 UTC
+
+- Latest inspected head: `fd7e07337e1183033970f474b2ba97273c75aebe` — `test: isolate referral update caps from aggregate guard`.
+- CircleCI `ci/circleci: verify` is **success** for this exact commit (job [1613](https://circleci.com/gh/ismaileltahawy2/SWENETR/1613)).
+- The run verifies the current repository pipeline after isolating the transaction-referral UPDATE component-cap assertion from the aggregate referral-share guard. The test also separately isolates the exact-safe-integer assertion while restoring the production triggers in `finally`.
+- No production migration or commission policy changed in this fix. The pass is not proof of real Worker/RPC end-to-end acceptance.
+- Next P0 execution priority remains **TRIAGE-002**: implement the isolated real Worker/D1 request-path integration suite described in `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md`. Do not claim this integration suite exists or has passed until it is actually implemented and run.
