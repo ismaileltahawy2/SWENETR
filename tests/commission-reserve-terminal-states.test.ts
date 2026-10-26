@@ -2084,8 +2084,17 @@ test("legacy commission-basis initialization cannot smuggle a commercial snapsho
       "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
     );
 
-    // Even if an order needs legacy commission-basis initialization, that
-    // exception must not permit referral attribution to change in the same write.
+    // Confirm this fixture really exercises the legacy zero-basis exception.
+    expect(db.query(
+      "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-combined-rewrite'",
+    ).get()).toEqual({
+      commission_basis_minor: 0,
+      total_minor: 1000,
+      referral_code: null,
+    });
+
+    // The legacy initialization exception must not permit referral attribution
+    // to change in the same write.
     expect(() => db.query(
       "UPDATE orders SET commission_basis_minor=total_minor, referral_code='rewritten-referral' WHERE id='order-snapshot-combined-rewrite'",
     ).run()).toThrow(/order commercial snapshot is immutable/);
