@@ -17,6 +17,9 @@ WHEN NOT EXISTS (
     AND a.association_share_tahawy IS NOT NULL
     AND length(a.association_share_tahawy) > 0
     AND a.association_share_tahawy NOT GLOB '*[^0-9]*'
+    AND (a.association_share_tahawy = '0' OR a.association_share_tahawy NOT GLOB '0*')
+    AND NEW.amount_tahawy NOT GLOB '*[^0-9]*'
+    AND (NEW.amount_tahawy = '0' OR NEW.amount_tahawy NOT GLOB '0*')
     AND (
       length(a.association_share_tahawy) > length(NEW.amount_tahawy)
       OR (
