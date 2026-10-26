@@ -12,7 +12,7 @@ import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-p
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
-import { summarizeTahawyAggregationLedger } from "../commerce/tahawy-aggregation";
+import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -585,25 +585,35 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
     return { ok: false as const, message: "سجّل الدخول لعرض سجل تجميع الطحاوي الخاص بك." };
   }
   const rows = await requireDb().prepare(
-    "SELECT entry_kind,route_choice,amount_tahawy FROM tahawy_aggregation_book_entries WHERE account_user_id=? ORDER BY created_at,id"
-  ).bind(actor.id).all<{entry_kind:"claim"|"reversal";route_choice:"swenetr_threshold"|"direct_live_currency";amount_tahawy:string}>();
+    "SELECT entry_kind,route_choice,amount_tahawy,source_currency,source_minor_digits FROM tahawy_aggregation_book_entries WHERE account_user_id=? ORDER BY created_at,id"
+  ).bind(actor.id).all<{
+    entry_kind:"claim"|"reversal";
+    route_choice:"swenetr_threshold"|"direct_live_currency";
+    amount_tahawy:string;
+    source_currency:string;
+    source_minor_digits:number;
+  }>();
 
-  let summary;
+  let currencyContexts;
   try {
-    summary = summarizeTahawyAggregationLedger(rows.results ?? []);
+    // Never add TAHAWY totals from different source currencies into one threshold.
+    currencyContexts = summarizeTahawyAggregationByCurrencyContext(rows.results ?? []);
   } catch {
     // Fail closed if stored ledger facts are malformed or net to an impossible balance.
     return { ok: false as const, message: "تعذر التحقق من سجل الطحاوي. يلزم تدقيق السجل قبل عرض الرصيد." };
   }
-  const { thresholdPathTahawy, liveCurrencyChoiceTahawy, eligibleTahawyTotal, plan } = summary;
   return {
     ok: true as const,
-    eligibleTahawyTotal: eligibleTahawyTotal.toString(),
-    thresholdPathTahawy: thresholdPathTahawy.toString(),
-    plannedSwenetrUnits: plan.plannedSwenetrUnits.toString(),
-    tahawyRemainder: plan.tahawyRemainder.toString(),
-    choiceThresholdReached: plan.choiceThresholdReached,
-    recordedLiveCurrencyChoiceTahawy: liveCurrencyChoiceTahawy.toString(),
+    currencyContexts: currencyContexts.map(({ sourceCurrency, sourceMinorDigits, summary }) => ({
+      sourceCurrency,
+      sourceMinorDigits,
+      eligibleTahawyTotal: summary.eligibleTahawyTotal.toString(),
+      thresholdPathTahawy: summary.thresholdPathTahawy.toString(),
+      plannedSwenetrUnits: summary.plan.plannedSwenetrUnits.toString(),
+      tahawyRemainder: summary.plan.tahawyRemainder.toString(),
+      choiceThresholdReached: summary.plan.choiceThresholdReached,
+      recordedLiveCurrencyChoiceTahawy: summary.liveCurrencyChoiceTahawy.toString(),
+    })),
     issuanceEnabled: false as const,
     liveCurrencySettlementEnabled: false as const,
     marketTradingEnabled: false as const,
