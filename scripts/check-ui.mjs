@@ -97,6 +97,10 @@ if (existsSync(developerRoutePath)) {
     if (!projectShareSection.includes("سجل تدقيق غير قابل للتعديل")) {
       failures.push("src/routes/developer.tsx — project-share policy must disclose its immutable audit trail");
     }
+    if (!projectShareSection.includes("سجل تدقيق استثناء حصة المشروع") ||
+        !projectShareSection.includes("result.projectShareAudit.map")) {
+      failures.push("src/routes/developer.tsx — owner policy control must display the recent server-backed audit history");
+    }
     if (!projectShareSection.includes("حصة SWENETR البالغة 50%")) {
       failures.push("src/routes/developer.tsx — project-share exception scope must be explicit");
     }
