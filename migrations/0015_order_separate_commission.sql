@@ -13,6 +13,7 @@ CREATE TRIGGER IF NOT EXISTS trg_orders_separate_commission_total_insert
 BEFORE INSERT ON orders
 WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.swenetr_commission_unit_minor > 0
+  OR NEW.swenetr_commission_total_minor > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
@@ -43,6 +44,7 @@ BEFORE UPDATE OF unit_price_minor, total_minor, quantity, swenetr_commission_uni
   external_platform_fee_policy_version ON orders
 WHEN NEW.swenetr_commission_rate_bps > 0
   OR NEW.swenetr_commission_unit_minor > 0
+  OR NEW.swenetr_commission_total_minor > 0
   OR NEW.external_platform_fee_total_minor > 0
 BEGIN
   SELECT CASE
@@ -51,14 +53,17 @@ BEGIN
     WHEN NEW.swenetr_commission_rate_bps > 0
       AND NEW.swenetr_commission_unit_minor != CAST((NEW.unit_price_minor * NEW.swenetr_commission_rate_bps + 5000) / 10000 AS INTEGER)
     THEN RAISE(ABORT, 'SWENETR commission must match the saved rate and merchant unit price')
-    WHEN NEW.swenetr_commission_rate_bps = 0 AND NEW.swenetr_commission_unit_minor > 0
+    WHEN NEW.swenetr_commission_rate_bps > 0
+      AND NEW.swenetr_commission_total_minor != CAST((NEW.unit_price_minor * NEW.quantity * NEW.swenetr_commission_rate_bps + 5000) / 10000 AS INTEGER)
+    THEN RAISE(ABORT, 'total SWENETR commission must match the saved rate and merchant subtotal')
+    WHEN NEW.swenetr_commission_rate_bps = 0 AND (NEW.swenetr_commission_unit_minor > 0 OR NEW.swenetr_commission_total_minor > 0)
     THEN RAISE(ABORT, 'a nonzero SWENETR commission requires a saved rate')
     WHEN NEW.external_platform_fee_total_minor > 0
       AND (NEW.external_platform_id IS NULL OR TRIM(NEW.external_platform_id) = ''
         OR NEW.external_platform_fee_policy_version IS NULL OR TRIM(NEW.external_platform_fee_policy_version) = '')
     THEN RAISE(ABORT, 'external platform fees require a platform ID and policy version')
     WHEN NEW.total_minor != (NEW.unit_price_minor * NEW.quantity)
-      + (NEW.swenetr_commission_unit_minor * NEW.quantity)
+      + NEW.swenetr_commission_total_minor
       + NEW.external_platform_fee_total_minor
     THEN RAISE(ABORT, 'order total must equal merchant price plus separate commission and applicable platform fee')
   END;
