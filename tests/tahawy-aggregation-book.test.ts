@@ -44,16 +44,22 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
   const sourceId = row.source_entitlement_id;
   const orderId = `aggregation-order-${sourceId}`;
   const allocationId = `aggregation-allocation-${sourceId}`;
+  const productId = `aggregation-product-${sourceId}`;
   const sourceCurrency = row.source_currency;
+
+  db.query(`
+    INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
+    VALUES (?, 'aggregation-merchant', 'Test Product', 1000000, ?, 10)
+  `).run(productId, sourceCurrency);
   const childUserId = row.account_user_id === "other-user" ? "aggregation-user" : "other-user";
 
   db.query(`
     INSERT INTO orders (
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
-    ) VALUES (?, 'aggregation-product', 'aggregation-merchant', 'Test Customer',
+    ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
       '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
-  `).run(orderId, sourceCurrency);
+  `).run(orderId, productId, sourceCurrency);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -105,10 +111,6 @@ beforeEach(() => {
   insertUser("aggregation-user");
   insertUser("other-user");
   insertUser("aggregation-merchant", "merchant");
-  db.query(`
-    INSERT INTO products (id, owner_id, title, price_minor, currency, stock)
-    VALUES ('aggregation-product', 'aggregation-merchant', 'Test Product', 1000000, 'EGP', 10)
-  `).run();
 });
 
 afterEach(() => db.close());
