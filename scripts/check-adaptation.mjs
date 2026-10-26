@@ -167,10 +167,18 @@ const loginStart = commerceApi.indexOf("export const loginAccount");
 const registerHandler = registerStart >= 0 && loginStart > registerStart
   ? commerceApi.slice(registerStart, loginStart)
   : "";
-if (!registerHandler.includes("await db.batch([") ||
-    !registerHandler.includes('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)') ||
-    !registerHandler.includes('INSERT INTO sessions (id,user_id,expires_at)')) {
-  failures.push("Account creation and initial session must be persisted atomically");
+const registrationStatementListStart = registerHandler.indexOf("const statements = [");
+const registrationBatchCall = registerHandler.indexOf("await db.batch(statements)");
+const registrationStatements = registrationStatementListStart >= 0 && registrationBatchCall > registrationStatementListStart
+  ? registerHandler.slice(registrationStatementListStart, registrationBatchCall)
+  : "";
+if (!registrationStatements.includes('INSERT INTO users (id,full_name,email,password_hash,password_salt,role)') ||
+    !registrationStatements.includes('INSERT INTO sessions (id,user_id,expires_at)') ||
+    !registrationStatements.includes('.bind(id,data.fullName,email,hash,salt,data.role)') ||
+    !registrationStatements.includes('.bind(token,id)') ||
+    !registerHandler.includes("await db.batch(statements)") ||
+    registerHandler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)") < registrationBatchCall) {
+  failures.push("Account creation and initial session must be assembled into one atomic D1 batch, with the session cookie issued only after the batch succeeds");
 }
 
 if (!commerceApi.includes('digestKey("order:" + ip)')) {
