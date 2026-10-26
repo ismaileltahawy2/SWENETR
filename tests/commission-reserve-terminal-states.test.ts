@@ -2113,3 +2113,42 @@ test("legacy commission-basis initialization cannot smuggle a commercial snapsho
     db.close();
   }
 });
+
+
+
+test("legacy commission-basis initialization is allowed without snapshot changes", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-snapshot-legacy-basis-only", "product-reserve-test", "merchant-reserve-test",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
+    );
+
+    expect(db.query(
+      "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-legacy-basis-only'",
+    ).get()).toEqual({
+      commission_basis_minor: 0,
+      total_minor: 1000,
+      referral_code: null,
+    });
+
+    expect(() => db.query(
+      "UPDATE orders SET commission_basis_minor=total_minor WHERE id='order-snapshot-legacy-basis-only'",
+    ).run()).not.toThrow();
+
+    expect(db.query(
+      "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-legacy-basis-only'",
+    ).get()).toEqual({
+      commission_basis_minor: 1000,
+      total_minor: 1000,
+      referral_code: null,
+    });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-snapshot-legacy-basis-only'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
