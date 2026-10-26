@@ -390,7 +390,29 @@ test("Association reward writes reject fractional and unsafe minor-unit amounts"
       "test-fixture",
     )).toThrow();
 
-    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional','association-reward-unsafe')").get())
+    expect(() => insertReward.run(
+      "association-reward-zero",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      0,
+      "EGP",
+      "test-fixture",
+    )).toThrow();
+
+    expect(() => insertReward.run(
+      "association-reward-negative",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "merchant-reserve-test",
+      "product-reserve-test",
+      -1,
+      "EGP",
+      "test-fixture",
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id IN ('association-reward-fractional','association-reward-unsafe','association-reward-zero','association-reward-negative')").get())
       .toEqual({ count: 0 });
   } finally {
     db.close();
