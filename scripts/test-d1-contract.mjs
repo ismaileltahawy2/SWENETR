@@ -80,6 +80,9 @@ try {
   assert.equal(valid.status, 0, "known-good config should proceed: " + valid.stderr + valid.stdout);
   const calls = (await readFile(callLog, "utf8")).trim().split("\n");
   assert.equal(calls.length, 3, "expected exactly three local migration/list commands");
+  assert.match(calls[0], /^wrangler d1 migrations apply swenetr-d1-test-only --local --config wrangler\.d1-test\.jsonc --yes$/, "first command must apply migrations to the local test database only");
+  assert.match(calls[1], /^wrangler d1 migrations apply swenetr-d1-test-only --local --config wrangler\.d1-test\.jsonc --yes$/, "second command must verify migration idempotency locally");
+  assert.match(calls[2], /^wrangler d1 migrations list swenetr-d1-test-only --local --config wrangler\.d1-test\.jsonc$/, "third command must list local migration state only");
   for (const call of calls) {
     assert.match(call, /(^| )--local( |$)/, "every Wrangler D1 command must use --local: " + call);
     assert.doesNotMatch(call, /--remote|--preview/, "remote/preview flags must never be used");
