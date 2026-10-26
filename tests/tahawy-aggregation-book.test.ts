@@ -492,4 +492,40 @@ describe("isolated TAHAWY aggregation book", () => {
     ).get()).toEqual({ count: 1 });
   });
 
+
+  test("allows Association source reversal after an exact compensating ledger entry", () => {
+    const sourceId = "compensated-association-source";
+    const claimId = "compensated-association-claim";
+    seedAssociationEntitlement(sourceId);
+    const original = claim({
+      id: claimId,
+      account_user_id: "association-beneficiary",
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: sourceId,
+      amount_tahawy: "1000",
+      source_currency: "EGP",
+      source_amount_minor: null,
+      idempotency_key: "aggregate:compensated-association-source",
+    });
+    insertEntry(original, false);
+    insertEntry({
+      ...original,
+      id: "compensated-association-reversal",
+      entry_kind: "reversal",
+      idempotency_key: "reverse:compensated-association-source",
+      compensates_entry_id: claimId,
+    }, false);
+
+    expect(() => db.query(
+      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
+    ).run(sourceId)).not.toThrow();
+
+    expect(db.query(
+      "SELECT status FROM association_reward_tahawy WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "reversed" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
+    ).get(claimId)).toEqual({ count: 1 });
+  });
+
 });
