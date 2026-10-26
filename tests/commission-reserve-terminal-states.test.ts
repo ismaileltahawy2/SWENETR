@@ -844,6 +844,12 @@ test("Association reward updates cannot overdraw the shared pool", () => {
     expect(db.query(
       "SELECT amount_minor FROM association_pool_rewards WHERE id='association-reward-update-cap'",
     ).get()).toEqual({ amount_minor: 1 });
+    expect(() => db.query(
+      "UPDATE association_pool_rewards SET amount_minor=0 WHERE id='association-reward-update-cap'",
+    ).run()).toThrow(/Association reward amount must be an exact safe integer minor-unit amount/);
+    expect(db.query(
+      "SELECT amount_minor FROM association_pool_rewards WHERE id='association-reward-update-cap'",
+    ).get()).toEqual({ amount_minor: 1 });
     expect(db.query(
       "SELECT COALESCE((SELECT SUM(amount_minor) FROM association_pool_rewards WHERE allocation_id='allocation-reserve-test'),0) + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id='allocation-reserve-test' AND bucket_key='association'),0) AS amount",
     ).get()).toEqual({ amount: 1 });
