@@ -710,3 +710,27 @@ This section orders implementation by dependency and risk. It does not claim pla
 - **P0.4:** continue isolated Worker/D1 handler integration coverage.
 - **P1.1:** inspect for an existing aggregation book; only then author an additive schema/handler design if needed.
 - **P1.2:** add the threshold-choice UI only after the server contract and all safety/legal activation gates are documented; keep it disabled until approval.
+
+
+## 2026-10-27 — Architecture governance reset (owner-directed)
+
+The canonical change-intake and priority rules are now in [Architecture Governance and Dependency-Ordered Priority](ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md). New owner requests must be documented, impact-assessed, and dependency-ranked before implementation. This changes work ordering, not the approved product vision or financial policy.
+
+### Current dependency order
+1. **P0 — Governance/source-of-truth reconciliation:** reconcile the root `AGENTS.md` website-template instructions with the SWENETR commerce architecture; preserve the file until its intended scope is resolved rather than silently rewriting it. Align stale policy references and outdated work queues while preserving historical records.
+2. **P0 — Baseline and migration integrity:** verify exact branch head/CI status, migration ordering, immutable snapshots and local-only migration chain; do not claim an unknown CI failure cause.
+3. **P0 — Server security and transaction correctness:** authenticated Worker/RPC access, owner/tenant authorization, session/origin/CSRF protections, idempotency, concurrency, atomic rollback and order terminal states.
+4. **P1 — Financial invariants:** merchant-listed-price basis, 1% gross commission and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
+5. **P1 — Local Worker/D1 acceptance:** finish missing race, rollback, reversal-compensation, and wallet/ledger non-mutation assertions before closing the relevant foundation tasks.
+6. **P2 — Core commerce acceptance and operations:** product/order/stock workflows, privacy, reconciliation, backup/restore, support and legal/accounting gates.
+7. **P3 — Approved UI/Store OS modules:** only after stable contracts and tests; no UI may imply an unavailable integration is live.
+8. **P4 — Future integrations, AI orchestration and globalization:** retain in the roadmap, but do not let them displace unresolved foundation work.
+
+### Architecture findings requiring reconciliation
+- The current root `AGENTS.md` describes a scroll-scrub/Higgsfield website template rather than the SWENETR commerce architecture and conflicts with the repository's current application/test commands. This is a repository-governance conflict, not a new product requirement; scope must be resolved before treating it as authoritative.
+- Some older register entries still call the commission split 50/40/10. Preserve them as historical owner decisions, but label them superseded for current implementation by the owner-approved 50% project / 20% registration-referral / 20% transaction-referral-or-reroute / 10% Association split dated 2026-10-26.
+- The project-share exception is currently an owner-only, audited policy setting. It does not alter financial calculation, conversion, settlement, or payout until a separate implementation and verification gate is passed.
+- CI status is commit-specific. Do not treat earlier green checks as evidence for the latest head; no failure cause may be guessed when job logs are inaccessible.
+
+### Change-control gate
+No new feature request is implemented directly from chat. Record the requirement and approval status, identify affected architecture/data/security/financial boundaries, set dependencies and acceptance tests, update the master plan and execution register, then implement the highest-priority unblocked task. Preserve every accepted requirement and the historic milestone **2026-10-01 — ولادة الفكرة واختيار الاسم**.
