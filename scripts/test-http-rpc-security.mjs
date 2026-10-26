@@ -480,7 +480,7 @@ END;
     throw new Error("Eligible Association reward failed seller exclusion/pool conservation: " + associationValidState);
   }
   console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, duplicate-listing deduplication, and exact pool conservation.");
-  const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT id||'|'||amount_tahawy FROM association_reward_tahawy WHERE order_id='rpc-order-association-valid' AND merchant_id='rpc-merchant-b' LIMIT 1;"]);
+  const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT r.id||'|'||r.amount_tahawy||'|'||(SELECT CAST(p.amount_minor AS TEXT) FROM association_pool_rewards p WHERE p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency LIMIT 1) FROM association_reward_tahawy r WHERE r.order_id='rpc-order-association-valid' AND r.merchant_id='rpc-merchant-b' LIMIT 1;"]);
   const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\|([1-9][0-9]*)/i);
   if (!associationSourceMatch) throw new Error("Could not locate the generated Association TAHAWY source entitlement: " + associationSourceOutput);
   const aggregationSourceId = associationSourceMatch[1];
@@ -529,8 +529,8 @@ END;
   if (prematureCashChoice.response.status >= 500 || prematureCashChoice.okValue?.s !== 3) {
     throw new Error("Premature live-currency route was not failed closed: HTTP " + prematureCashChoice.response.status + " " + prematureCashChoice.body.slice(0, 900));
   }
-  const aggregationLedgerState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(MAX(route_choice),'none')||'|'||COALESCE(MAX(amount_tahawy),'none') FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim';"]);
-  if (!aggregationLedgerState.includes("1|swenetr_threshold|" + associationSourceMatch[2])) {
+  const aggregationLedgerState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(MAX(route_choice),'none')||'|'||COALESCE(MAX(amount_tahawy),'none')||'|'||COALESCE(MAX(source_amount_minor),'none') FROM tahawy_aggregation_book_entries WHERE source_entitlement_id='" + aggregationSourceId + "' AND entry_kind='claim';"]);
+  if (!aggregationLedgerState.includes("1|swenetr_threshold|" + associationSourceMatch[2] + "|" + associationSourceMatch[3])) {
     throw new Error("TAHAWY aggregation choice did not persist exactly once or source amount diverged: " + aggregationLedgerState);
   }
   const budgetSurplusAfterAggregationChoice = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries;"]);
