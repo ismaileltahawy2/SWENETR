@@ -11,14 +11,15 @@ export const Route = createFileRoute("/login")({
   }),
   component: LoginPage,
 });
+type AccountRole = "merchant" | "supplier" | "customer";
+function isAccountRole(value: unknown): value is AccountRole {
+  return value === "merchant" || value === "supplier" || value === "customer";
+}
 function LoginPage() {
   const { role: requestedRole } = Route.useSearch();
-  const initialRole: "merchant" | "supplier" | "customer" =
-    requestedRole === "merchant" || requestedRole === "supplier" || requestedRole === "customer"
-      ? requestedRole
-      : "merchant";
+  const initialRole: AccountRole = isAccountRole(requestedRole) ? requestedRole : "merchant";
   const [mode,setMode] = useState<"login"|"register">("register");
-  const [role,setRole] = useState<"merchant"|"supplier"|"customer">(initialRole);
+  const [role,setRole] = useState<AccountRole>(initialRole);
   const [busy,setBusy] = useState(false); const [message,setMessage] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setMessage(""); const f = new FormData(event.currentTarget);
