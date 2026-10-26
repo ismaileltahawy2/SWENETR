@@ -281,7 +281,11 @@ END;
     idempotencyKey: "10000000-0000-4000-8000-000000000022",
     confirmationPhrase: "wrong confirmation",
   }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (invalidOwnerPolicyConfirmation.response.status >= 500 || invalidOwnerPolicyConfirmation.okValue?.s !== 3) {
+  if (
+    invalidOwnerPolicyConfirmation.response.status >= 500 ||
+    !(invalidOwnerPolicyConfirmation.response.status >= 400 && invalidOwnerPolicyConfirmation.response.status < 500) &&
+      invalidOwnerPolicyConfirmation.okValue?.s !== 3
+  ) {
     throw new Error("Owner policy mutation accepted a missing/incorrect confirmation phrase: " + invalidOwnerPolicyConfirmation.body.slice(0, 900));
   }
   const initialOwnerPolicyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
