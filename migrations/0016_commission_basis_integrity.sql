@@ -33,7 +33,7 @@ AND NOT EXISTS (
     AND currency = NEW.currency
     AND unit_price_minor * quantity = NEW.commission_basis_minor
     AND base_unit_price_minor * quantity = NEW.commission_basis_minor
-    AND swenetr_commission_unit_minor * quantity = NEW.commission_minor
+    AND swenetr_commission_total_minor = NEW.commission_minor
 )
 BEGIN
   SELECT RAISE(ABORT, 'commission allocation must match the saved order commission snapshot');
@@ -42,7 +42,7 @@ END;
 -- Once an allocation exists, the order's saved commission and platform-policy snapshot is immutable.
 CREATE TRIGGER IF NOT EXISTS trg_allocated_order_commission_snapshot_immutable
 BEFORE UPDATE OF base_unit_price_minor, project_uplift_unit_minor, project_uplift_rate_bps,
-  swenetr_commission_unit_minor, swenetr_commission_rate_bps,
+  swenetr_commission_unit_minor, swenetr_commission_total_minor, swenetr_commission_rate_bps,
   external_platform_fee_total_minor, external_platform_id, external_platform_fee_policy_version
 ON orders
 WHEN EXISTS (SELECT 1 FROM commission_allocations WHERE order_id = OLD.id)
@@ -51,6 +51,7 @@ AND (
   OR NEW.project_uplift_unit_minor IS NOT OLD.project_uplift_unit_minor
   OR NEW.project_uplift_rate_bps IS NOT OLD.project_uplift_rate_bps
   OR NEW.swenetr_commission_unit_minor IS NOT OLD.swenetr_commission_unit_minor
+  OR NEW.swenetr_commission_total_minor IS NOT OLD.swenetr_commission_total_minor
   OR NEW.swenetr_commission_rate_bps IS NOT OLD.swenetr_commission_rate_bps
   OR NEW.external_platform_fee_total_minor IS NOT OLD.external_platform_fee_total_minor
   OR NEW.external_platform_id IS NOT OLD.external_platform_id
