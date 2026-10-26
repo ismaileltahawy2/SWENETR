@@ -1027,3 +1027,55 @@ test("database split rule conserves every commission minor-unit remainder from o
     db.close();
   }
 });
+
+test("Association rewards cannot be released or paid before reviewed payout controls exist", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    db.query(`INSERT INTO association_pool_rewards
+      (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot)
+      VALUES (?,?,?,?,?,?,?,?,?)`)
+      .run(
+        "association-reward-payout-gate",
+        "allocation-reserve-test",
+        "order-reserve-test",
+        "association-eligible-merchant",
+        "association-eligible-product",
+        1,
+        "EGP",
+        "pending",
+        JSON.stringify({ verified: true, source: "test-fixture" }),
+      );
+
+    for (const status of ["released", "eligible", "payable", "paid"]) {
+      expect(() => db.query(
+        "UPDATE association_pool_rewards SET status=? WHERE id='association-reward-payout-gate'",
+      ).run(status)).toThrow();
+      expect(db.query(
+        "SELECT status FROM association_pool_rewards WHERE id='association-reward-payout-gate'",
+      ).get()).toEqual({ status: "pending" });
+    }
+
+    for (const status of ["released", "eligible", "payable", "paid"]) {
+      expect(() => db.query(`INSERT INTO association_pool_rewards
+        (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot)
+        VALUES (?,?,?,?,?,?,?,?,?)`)
+        .run(
+          `association-reward-direct-${status}`,
+          "allocation-reserve-test",
+          "order-reserve-test",
+          "association-eligible-merchant",
+          "association-eligible-product",
+          1,
+          "EGP",
+          status,
+          JSON.stringify({ verified: true, source: "test-fixture" }),
+        )).toThrow();
+    }
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
