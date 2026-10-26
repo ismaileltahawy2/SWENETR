@@ -402,6 +402,25 @@ test("order creation rejects a merchant that does not own the product", () => {
   }
 });
 
+test("Association remainder stays fractional when eligible merchants receive zero minor units", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("allocation-fractional-pool","order-1","commission:fractional-pool","EGP",1000,10,5,4,1);
+
+    // Two eligible merchants split a one-unit pool, so both per-merchant rewards round to zero.
+    // The full one-unit balance must remain reserved as a fractional remainder, not be mislabeled
+    // as having no eligible merchants.
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',a.association_pool_minor-COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0),CASE WHEN ?=0 THEN ? WHEN (SELECT COUNT(*) FROM association_pool_rewards r WHERE r.allocation_id=a.id) < ? THEN ? ELSE 'fractional_minor_unit_remainder' END FROM commission_allocations a WHERE a.id=? AND a.association_pool_minor>COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE r.allocation_id=a.id),0)")
+      .run("reserve-fractional-pool","allocation-fractional-pool",2,"held_for_review",0,"held_for_review","allocation-fractional-pool");
+
+    expect(db.query("SELECT amount_minor,reason FROM commission_reserves WHERE allocation_id='allocation-fractional-pool' AND bucket_key='association'").get())
+      .toEqual({ amount_minor:1, reason:"fractional_minor_unit_remainder" });
+  } finally {
+    db.close();
+  }
+});
+
 test("Association suspension before reward write preserves the entire pool in reserve", () => {
   const db = createMigratedDatabase();
   try {
