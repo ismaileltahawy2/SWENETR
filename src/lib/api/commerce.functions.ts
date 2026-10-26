@@ -209,7 +209,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // Do not infer success from an order row alone after a batch error. Confirm this
   // request's exact creation event and merchant-owned order before reporting success.
-  let created: { id: string } | null = null;
+  let created: { id: string } | null;
   try {
     created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
   } catch {
@@ -222,7 +222,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; has_created_event: number } | null = null;
+  let concurrent: { id: string; product_id: string; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; has_created_event: number } | null;
   try {
     concurrent = await db.prepare("SELECT o.id,o.product_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;has_created_event:number}>();
   } catch {
