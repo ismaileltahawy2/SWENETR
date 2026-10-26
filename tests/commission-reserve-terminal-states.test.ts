@@ -1295,6 +1295,50 @@ test("commission allocation referral subcomponents are immutable after insertion
 });
 
 
+
+test("TAHAWY component accruals cannot enter payout states before reviewed settlement exists", () => {
+  const db = createMigratedDatabase();
+  try {
+    const snapshotGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_component_accrual_matches_snapshot'",
+    ).get() as { sql: string } | null;
+    if (!snapshotGuard?.sql) throw new Error("Missing TAHAWY component accrual snapshot guard");
+    db.exec("DROP TRIGGER trg_commission_component_accrual_matches_snapshot");
+    try {
+      db.query(
+        "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "component-accrual-held-no-payout", "allocation-reserve-test", "order-reserve-test",
+        "project", "1", "EGP", "commission-split-v2-50-20-20-10", "held",
+        "component-accrual:held-no-payout",
+      );
+
+      expect(() => db.query(
+        "UPDATE commission_component_accruals SET status='payable' WHERE id='component-accrual-held-no-payout'",
+      ).run()).toThrow(/settlement remains disabled pending reviewed reconciliation/);
+
+      expect(() => db.query(
+        "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "component-accrual-paid-no-payout", "allocation-reserve-test", "order-reserve-test",
+        "referral_tree", "1", "EGP", "commission-split-v2-50-20-20-10", "paid",
+        "component-accrual:paid-no-payout",
+      )).toThrow(/settlement remains disabled pending reviewed reconciliation/);
+
+      expect(db.query(
+        "SELECT status FROM commission_component_accruals WHERE id='component-accrual-held-no-payout'",
+      ).get()).toEqual({ status: "held" });
+      expect(db.query(
+        "SELECT COUNT(*) AS count FROM commission_component_accruals WHERE id='component-accrual-paid-no-payout'",
+      ).get()).toEqual({ count: 0 });
+    } finally {
+      db.exec(snapshotGuard.sql);
+    }
+  } finally {
+    db.close();
+  }
+});
+
 test("commission reserve updates reject fractional and unsafe minor-unit amounts", () => {
   const db = createMigratedDatabase();
   try {
