@@ -6,7 +6,7 @@
 ## Owner-approved pricing clarification — 2026-10-25
 
 - [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
-- [x] Compute the 1% commission separately from the eligible sale basis and preserve the 50/40/10 split and isolated-ledger architecture.
+- [x] Compute the 1% commission separately from the eligible sale basis and preserve isolated-ledger architecture. **Historical note:** the earlier 50/40/10 split reference is superseded for current implementation by the owner-approved 50/20/20/10 split dated 2026-10-26.
 - [x] External marketplace commission/display policies remain independent. The included-price helper is legacy compatibility only; current order placement and storefront/dashboard display use the merchant-listed price.
 - [x] Align storefront, merchant dashboard, order placement, commission-basis snapshots, and pricing regression tests with the current merchant-listed-price rule; preserve historical order behavior in migration tests. The stale handler assertion and worker-contract SQL test were updated to the current merchant-listed helper; CircleCI passed on `0c690e799ca5794e185e0f769bbbc04d074a6192` (run [#969](https://circleci.com/gh/ismaileltahawy2/SWENETR/969)). Follow-up hardening of cancellation and order-creation atomicity also passed CircleCI on `3f0682a8c3551cf751e74e18a8481e4c659bae0e` (run [#973](https://circleci.com/gh/ismaileltahawy2/SWENETR/973)).
 - [ ] Complete authenticated Worker/D1 end-to-end acceptance and verify migration against a real populated pre-migration D1 database before closing the pricing item.
@@ -45,7 +45,7 @@ Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup i
 - [ ] Test actual authenticated production flows only when access is available and safe. Do not create destructive or unnecessary live test data.
 
 ### P1 — Financial constitution and isolated commission architecture
-- [x] Owner approved the 1% gross-sale commission split: 50% project, 40% referral participant, 10% Merchant Association pool (2026-10-20).
+- [x] **Historical decision (2026-10-20; superseded for current implementation on 2026-10-26):** 1% gross-sale commission split was recorded as 50% project / 40% referral participant / 10% Merchant Association. Current binding split is 50% project / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association; see docs/COMMISSION-ENTITLEMENT-CORE.md.
 - [x] Add an integer-minor-unit calculator, deterministic allocation and Association distribution helper on the draft branch; CI passed on code commit `d1a1b51e5ae9d50cc278f00531872c5dd3bcbdef`.
 - [x] Add draft schema for scheme allocation, Association rewards, reserves and canonical product identity.
 - [ ] Enforce genuinely separate ledgers for direct sales, referral/affiliate, agency, Association, alternative routes and future schemes; shared orchestration must not mean shared or mutable balances.
@@ -808,3 +808,24 @@ This section is the active dependency order. Older checklists remain historical 
 - Extended the local Worker RPC security harness to call `getOwnerBudgetSurplusLedger` through its GET transport and verify unauthenticated and ordinary merchant sessions are denied, while the configured owner can read the private ledger and owner-policy audit history.
 - CircleCI `ci/circleci: verify` **success** for commit `27f95174195af226eccf134a9aa6ae86712f1933`.
 - This validates read authorization on the same endpoint that supplies the owner UI. It does not activate any financial movement or make the project-share policy flag a live settlement control.
+
+
+## Architecture governance reset — 2026-10-27
+
+Canonical change intake and ordering: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md. This reset reorders work; it does not remove approved roadmap items or change the financial constitution.
+
+### Active ordered queue (replaces older “immediate next work order” lists where they conflict)
+- [ ] **P0.1 — Repository governance conflict:** root AGENTS.md currently describes a scroll-scrub/Higgsfield website template and conflicts with SWENETR commerce architecture and package scripts. Determine intended scope before relying on it as the project's architecture contract; do not silently rewrite it.
+- [ ] **P0.2 — Source-of-truth alignment:** label stale 50/40/10 references as historical/superseded, align current work queues with 50/20/20/10, preserve all older decisions and the 2026-10-01 milestone.
+- [ ] **P0.3 — Fresh baseline:** inspect the exact current branch head and CI checks. Do not assume latest CI is green based on an earlier commit; record only observed results.
+- [ ] **P0.4 — Migration and data integrity:** verify ordered migrations, schema/trigger dependencies, immutable snapshots, clean local D1 migration chain, and local-only test isolation.
+- [ ] **P0.5 — Server security and transaction integrity:** owner/tenant authorization, session/origin/CSRF protections, rate limits, idempotency, concurrency-safe order terminal states, and atomic rollback through the actual local Worker/D1 path.
+- [ ] **P1.1 — Financial conservation:** prove merchant-listed price basis, 1% gross commission, current 50/20/20/10 split, integer/currency precision, isolated component ledgers, and reversal compensation.
+- [ ] **P1.2 — Referral/Association eligibility:** verified ancestry and reroute evidence kept distinct; exact canonical product identity; three confirmed fulfilled sales; seller exclusion, deduplication, eligibility races, reserve conservation.
+- [ ] **P1.3 — TAHAWY aggregation and owner exception boundaries:** concurrent same-source claims, valid reversal compensation, FX/source metadata, rollback, and proof of no wallet/Budget Surplus mutation. Owner exception remains audited policy metadata only, not a financial control.
+- [ ] **P2 — Core commerce acceptance and operational readiness:** authenticated user journeys, inventory/order/privacy isolation, reconciliation, backup/restore and legal/accounting review.
+- [ ] **P3 — Approved UI/Store OS:** only implement against tested server/data contracts; clearly label unavailable modules.
+- [ ] **P4 — Future integrations and scale:** preserve approved vision but do not displace unresolved P0/P1 foundation work.
+
+### Change-control rule
+For every future owner addition, record requirement and approval status, assess dependencies/conflicts/data/security/financial impact, rank it, define acceptance tests, then implement the highest-priority unblocked task. Do not bundle unrelated requests or call a task complete without commit and exact verification evidence.
