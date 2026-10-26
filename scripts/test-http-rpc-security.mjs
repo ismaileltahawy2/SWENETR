@@ -139,6 +139,8 @@ VALUES
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-a-logout','rpc-merchant-a',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-b','rpc-merchant-b',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
@@ -196,6 +198,24 @@ VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
     throw new Error("Owning merchant could not accept its pending order through RPC: HTTP " + ownMerchant.response.status + " " + ownMerchant.body.slice(0, 800));
   }
   console.log("[http-rpc-security] owning merchant accepted the order through actual RPC.");
+
+  const logoutId = findRpcId("logoutAccount");
+  const logout = await postServerFunction(logoutId, {}, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
+  if (logout.response.status >= 500 || !(logout.okValue?.t === 2 && logout.okValue?.s === 2)) {
+    throw new Error("Logout RPC failed: HTTP " + logout.response.status + " " + logout.body.slice(0, 800));
+  }
+  if (!(logout.response.headers.get("set-cookie") ?? "").includes("Max-Age=0")) {
+    throw new Error("Logout RPC did not expire the session cookie: " + (logout.response.headers.get("set-cookie") ?? "missing Set-Cookie"));
+  }
+  const sessionState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=0 THEN 'missing' ELSE 'present' END AS state FROM sessions WHERE id='rpc-session-merchant-a-logout';"]);
+  if (!sessionState.includes("missing")) throw new Error("Logout did not delete the persisted session: " + sessionState);
+  const replayAfterLogout = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a-logout" });
+  if (replayAfterLogout.response.status >= 500 || !(replayAfterLogout.okValue?.t === 2 && replayAfterLogout.okValue?.s === 3)) {
+    throw new Error("A logged-out session cookie was accepted on replay: HTTP " + replayAfterLogout.response.status + " " + replayAfterLogout.body.slice(0, 800));
+  }
+  const replayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-cancel')||'|'||(SELECT stock FROM products WHERE id='rpc-product-cancel')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-cancel') AS state FROM orders WHERE id='rpc-order-cancel';"]);
+  if (!replayState.includes("accepted|0|4|0")) throw new Error("Post-logout replay changed commerce state: " + replayState);
+  console.log("[http-rpc-security] logout deleted the server session, expired the cookie, and rejected stale-cookie replay.");
 
   const cancelled = await postServerFunction(id, { orderId: "rpc-order-cancel", status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (cancelled.response.status >= 500 || !(cancelled.okValue?.t === 2 && cancelled.okValue?.s === 2)) {
