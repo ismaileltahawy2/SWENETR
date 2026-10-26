@@ -48,3 +48,38 @@ test("Budget Surplus rejects currency mismatch, over-allocation, duplicate entri
     expect(() => insert.run("surplus-duplicate", "surplus-allocation", "association", 1, "EGP", "fractional_minor_unit_remainder", "budget-surplus:duplicate")).toThrow();
   } finally { db.close(); }
 });
+
+
+test("Budget Surplus cannot consume amounts already reserved in referral or Association buckets", () => {
+  const db = migratedDatabase();
+  try {
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("surplus-reserved-referral", "surplus-allocation", "referral", 100, "no_verified_referral");
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("surplus-reserved-association", "surplus-allocation", "association", 25, "no_eligible_merchants");
+
+    const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+
+    // The referral share is 400; 100 is already reserved, so only 300 remains.
+    expect(() => insert.run(
+      "surplus-over-reserved-referral", "surplus-allocation", "referral", 301,
+      "EGP", "no_referral_attribution", "budget-surplus:over-reserved-referral",
+    )).toThrow(/exceeds unallocated referral share/);
+
+    // The Association pool is 100; 25 is already reserved, so only 75 remains.
+    expect(() => insert.run(
+      "surplus-over-reserved-association", "surplus-allocation", "association", 76,
+      "EGP", "no_eligible_merchants", "budget-surplus:over-reserved-association",
+    )).toThrow(/exceeds remaining Association pool/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id IN ('surplus-over-reserved-referral','surplus-over-reserved-association')").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT bucket_key,amount_minor FROM commission_reserves WHERE allocation_id='surplus-allocation' ORDER BY bucket_key").all())
+      .toEqual([
+        { bucket_key: "association", amount_minor: 25 },
+        { bucket_key: "referral", amount_minor: 100 },
+      ]);
+  } finally {
+    db.close();
+  }
+});
