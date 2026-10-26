@@ -351,5 +351,6 @@ test("account creation and initial session are persisted in one atomic batch bef
   expect(cookieIssue).toBeGreaterThan(batchCall);
   expect(handler.slice(0, batchCall)).toContain("statements.push(");
   expect(handler.slice(batchCall + "await db.batch(statements)".length, cookieIssue)).not.toContain("INSERT INTO users");
-  expect(handler).not.toContain('INSERT INTO sessions (id,user_id,expires_at)').toContain("await db.prepare");
+  expect(handler).not.toContain('await db.prepare("INSERT INTO users');
+  expect(handler).not.toContain('await db.prepare("INSERT INTO sessions');
 });
