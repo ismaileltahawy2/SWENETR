@@ -88,6 +88,9 @@ try {
     ["unexpected compatibility flag", { ...sourceConfig, compatibility_flags: ["nodejs_compat", "nodejs_als"] }],
     ["multiple database bindings", { ...sourceConfig, d1_databases: [...sourceConfig.d1_databases, { ...sourceConfig.d1_databases[0], binding: "DB2" }] }],
     ["unexpected migrations directory", { ...sourceConfig, d1_databases: [{ ...sourceConfig.d1_databases[0], migrations_dir: "../migrations" }] }],
+    ["unexpected config schema", { ...sourceConfig, "$schema": "https://example.invalid/wrangler-schema.json" }],
+    ["unexpected compatibility date", { ...sourceConfig, compatibility_date: "2027-01-01" }],
+    ["disabled observability contract", { ...sourceConfig, observability: { enabled: false } }],
   ];
 
   for (const [label, invalidConfig] of cases) {
