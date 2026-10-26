@@ -1850,3 +1850,59 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
     db.close();
   }
 });
+
+
+test("versioned 50/20/20/10 split conserves every commission remainder from one through twenty", () => {
+  const db = createMigratedDatabase();
+  const weights = [50, 20, 20, 10] as const;
+  try {
+    const insertOrder = db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    const insertAllocation = db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    );
+
+    for (let commission = 1; commission <= 20; commission += 1) {
+      const parts = weights.map((weight, componentOrder) => ({
+        componentOrder,
+        amount: Math.floor((commission * weight) / 100),
+        remainder: (commission * weight) % 100,
+      }));
+      let remainderUnits = commission - parts.reduce((sum, part) => sum + part.amount, 0);
+      const ranked = [...parts].sort((a, b) =>
+        b.remainder - a.remainder || a.componentOrder - b.componentOrder,
+      );
+      for (const part of ranked) {
+        if (remainderUnits <= 0) break;
+        parts[part.componentOrder].amount += 1;
+        remainderUnits -= 1;
+      }
+
+      const [project, tree, transaction, association] = parts.map((part) => part.amount);
+      const orderId = `order-v2-remainder-${commission}`;
+      insertOrder.run(
+        orderId, "product-reserve-test", "merchant-reserve-test", "Test Customer",
+        "0000000000", "Disposable test fixture", 1, commission * 100, commission * 100, "accepted",
+      );
+      insertAllocation.run(
+        `allocation-v2-remainder-${commission}`, orderId, `commission:v2-remainder:${commission}`,
+        "EGP", commission * 100, commission, project, tree + transaction, association,
+        tree, transaction, "commission-split-v2-50-20-20-10",
+      );
+
+      expect(project + tree + transaction + association).toBe(commission);
+      expect(db.query(
+        "SELECT project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE id=?",
+      ).get(`allocation-v2-remainder-${commission}`)).toEqual({
+        project_share_minor: project,
+        referral_tree_share_minor: tree,
+        transaction_referral_share_minor: transaction,
+        referral_share_minor: tree + transaction,
+        association_pool_minor: association,
+      });
+    }
+  } finally {
+    db.close();
+  }
+});
