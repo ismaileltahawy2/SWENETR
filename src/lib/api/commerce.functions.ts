@@ -520,5 +520,22 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   const totals = await db.prepare(
     "SELECT currency,bucket_key,SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries GROUP BY currency,bucket_key ORDER BY currency,bucket_key"
   ).all<{currency:string;bucket_key:string;amount_minor:number;entries:number}>();
-  return { ok: true as const, entries: rows.results ?? [], totals: totals.results ?? [] };
+  // TAHAWY is stored as decimal text to preserve precision beyond SQLite's integer range.
+  // Never SUM it with SQLite numeric casts; return exact strings for trusted owner-side display.
+  const tahawyEntries = await db.prepare(
+    "SELECT id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key,created_at FROM budget_surplus_tahawy_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+  ).all<{
+    id:string; allocation_id:string; component_key:string; amount_tahawy:string;
+    currency:string; reason:string; idempotency_key:string; created_at:string;
+  }>();
+  const tahawyCounts = await db.prepare(
+    "SELECT currency,component_key,COUNT(*) AS entries FROM budget_surplus_tahawy_entries GROUP BY currency,component_key ORDER BY currency,component_key"
+  ).all<{currency:string;component_key:string;entries:number}>();
+  return {
+    ok: true as const,
+    entries: rows.results ?? [],
+    totals: totals.results ?? [],
+    tahawyEntries: tahawyEntries.results ?? [],
+    tahawyCounts: tahawyCounts.results ?? [],
+  };
 });

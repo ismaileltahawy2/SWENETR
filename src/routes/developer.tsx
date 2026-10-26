@@ -43,7 +43,7 @@ function DeveloperBudgetSurplusPage() {
         <p className="sw-overline">PRIVATE DEVELOPER CONTROL</p>
         <h1>دفتر <em>فائض الميزانية</em></h1>
         <p>بيانات مالية حساسة. الوصول يُتحقق منه على الخادم، ولا تكفي صلاحية الواجهة وحدها.</p>
-        <p>تنبيه محاسبي: السجل الحالي يعرض القيود المخزنة بوحدات العملة الصغرى؛ ربط TAHAWY بكل مسارات الصفقات والتسوية ما زال يتطلب ترحيلًا محاسبيًا واختبارات مطابقة قبل اعتباره دفترًا نهائيًا.</p>
+        <p>تنبيه محاسبي: السجل الحالي يعرض القيود المخزنة بوحدات العملة الصغرى؛ تمت إضافة دفتر استحقاقات TAHAWY الدقيق، ويظل تفعيل الصرف والتسوية محظورًا حتى اكتمال تحقق الإحالات ومطابقة كل القيود.</p>
         {loading ? <p role="status">جارٍ التحقق من صلاحية الوصول وتحميل السجل…</p> : null}
         {!loading && result && !result.ok ? (
           <p role="alert">{result.message}</p>
@@ -61,6 +61,24 @@ function DeveloperBudgetSurplusPage() {
                     <tr key={total.currency + ":" + total.bucket_key}>
                       <td>{total.currency}</td><td>{total.bucket_key}</td><td>{total.entries}</td>
                       <td>{formatMinor(total.amount_minor, total.currency)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <h2>قيود فائض TAHAWY الدقيقة</h2>
+          <p>تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة أو جمعها داخل SQLite، للحفاظ على كل وحدة طحاوي.</p>
+          {result.tahawyEntries.length === 0 ? <p>لا توجد قيود فائض TAHAWY مسجلة حتى الآن.</p> : (
+            <div className="sw-table-wrap">
+              <table>
+                <thead><tr><th>التاريخ</th><th>المكوّن</th><th>المبلغ بالطحاوي</th><th>العملة</th><th>السبب</th><th>معرّف التخصيص</th></tr></thead>
+                <tbody>
+                  {result.tahawyEntries.map((entry) => (
+                    <tr key={entry.id}>
+                      <td>{entry.created_at}</td><td>{entry.component_key}</td>
+                      <td><code>{entry.amount_tahawy}</code></td><td>{entry.currency}</td>
+                      <td>{entry.reason}</td><td><code>{entry.allocation_id}</code></td>
                     </tr>
                   ))}
                 </tbody>
