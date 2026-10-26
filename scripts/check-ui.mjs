@@ -69,9 +69,15 @@ for (const file of files) {
 const developerRoutePath = join(root, "src/routes/developer.tsx");
 if (existsSync(developerRoutePath)) {
   const developerRoute = readFileSync(developerRoutePath, "utf8");
-  const projectShareSection = developerRoute.match(
-    /<section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">[\s\S]*?<\/section>/,
-  )?.[0];
+  const projectShareStart = developerRoute.indexOf(
+    '<section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">',
+  );
+  const projectShareEnd = projectShareStart < 0
+    ? -1
+    : developerRoute.indexOf("</section>", projectShareStart);
+  const projectShareSection = projectShareStart >= 0 && projectShareEnd >= 0
+    ? developerRoute.slice(projectShareStart, projectShareEnd + "</section>".length)
+    : undefined;
   if (!projectShareSection) {
     failures.push("src/routes/developer.tsx — missing owner project-share policy control");
   } else {
