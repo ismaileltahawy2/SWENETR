@@ -127,10 +127,12 @@ test("Budget Surplus rejects fractional and unsafe minor-unit amounts", () => {
       "EGP", "no_referral_attribution", "budget-surplus:fractional",
     )).toThrow(/positive safe integer minor-unit amount/);
 
+    // The shared referral-pool guard may reject this value before the safe-integer
+    // trigger. Either way the unsafe amount must be rejected and must not persist.
     expect(() => insert.run(
       "surplus-unsafe", "surplus-allocation", "referral", Number.MAX_SAFE_INTEGER + 1,
       "EGP", "no_referral_attribution", "budget-surplus:unsafe",
-    )).toThrow(/positive safe integer minor-unit amount/);
+    )).toThrow(/positive safe integer minor-unit amount|exceeds unallocated referral share/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id IN ('surplus-fractional','surplus-unsafe')").get())
       .toEqual({ count: 0 });
