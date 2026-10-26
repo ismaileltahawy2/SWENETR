@@ -166,3 +166,16 @@ SWENETR is planned as a future digital currency to be mined/issued using eligibl
 - Record the live-currency valuation associated with eligible aggregation activity as a **separate, owner-only Budget Surplus line**, represented/accounted for in TAHAWY units under a dedicated, versioned rule and separate ledger. This is project-side accounting only; it must not be pooled with a customer's wallet, counted as a customer asset, or described as SWENETR backing/reserve unless a future approved legal/accounting design explicitly establishes that relationship.
 - The method for calculating that line from total aggregation amounts must be formally specified, versioned and audited before implementation. Do not infer a value, invent an FX price, or use the line to imply a SWENETR market price. Budget Surplus remains distinct from ordinary operating budget and all customer wallets.
 - Keep issuance inactive until legal/regulatory, accounting/tax, security, supply governance, user disclosure and explicit owner approval gates pass.
+
+
+## Owner decision: separate financial book for TAHAWY aggregated toward future SWENETR — 2026-10-26
+
+This decision adds a dedicated financial book and **supersedes any earlier direction to put the aggregation valuation line in Budget Surplus**.
+
+- Maintain a separate, auditable aggregation book for TAHAWY units explicitly selected for the future SWENETR path. Each entry records the exact TAHAWY quantity, originating entitlement/event IDs, account/ledger references as authorized, transaction status, timestamps, idempotency key, and reversal linkage.
+- Record the **original amount and original currency** from which the TAHAWY aggregation arose, including ISO currency code and source transaction/reference. Where a currency conversion formed part of the source transaction, retain the approved FX quote/rate identifier, version, timestamp, source, and applicable minor-unit metadata; do not reconstruct or guess historical values.
+- Keep these fields distinct: (1) TAHAWY quantity aggregated, (2) original-currency amount and currency code, and (3) any future SWENETR unit amount calculated under the planned 100,000,000-TAHAWY denomination rule. The planned rule is not an FX rate or a valuation promise.
+- This aggregation book is fully separate from Budget Surplus, normal operating budget, customer wallet balances, merchant balances, registration-referral ledger, transaction-reroute referral ledger, and Merchant Association ledger. Never post the same amount to multiple ledgers as though each were a separate asset or liability.
+- Do not label the original-currency amount as current market value, cash held, collateral, backing, reserve, or a redemption promise unless a separately approved legal/accounting policy and evidence support that exact claim.
+- SWENETR mining/issuance remains inactive pending lawful structure, qualified legal/accounting/tax review, security/reconciliation controls, disclosures, and explicit owner approval. No SWENETR-to-live-currency, live-currency-to-SWENETR, or post-issuance SWENETR-to-TAHAWY conversion is permitted.
+- Implementation status: documentation requirement only until the ledger schema, server authorization, migration, reconciliation, and tests are inspected and verified. Do not mark this feature implemented based on documentation alone.
