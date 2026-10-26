@@ -151,7 +151,7 @@ const publicMessageHandler = publicMessageStart >= 0
 if (!publicMessageHandler.includes("const ip = requestIp();") ||
     !publicMessageHandler.includes('if (!ip) return { ok: false as const') ||
     !publicMessageHandler.includes('digestKey("public-message:" + ip)') ||
-    !publicMessageHandler.includes("incrementRateLimit(db, rateKey) > 5")) {
+    !publicMessageHandler.includes("incrementRateLimit(requireDb(), rateKey) > 5")) {
   failures.push("Public contact/suggestion submissions must fail closed without a verified client IP and enforce the intended rate limit");
 }
 if (!clientIpValidator.includes("export function isValidClientIp(value: string): boolean") ||
