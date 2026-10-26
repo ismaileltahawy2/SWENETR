@@ -46,6 +46,7 @@ jobs:
               hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 bun run check:server-transport
+                bun run test:http-rpc-security
                 ;;
               *)
                 echo "Skipping Cloudflare Worker build on branch: $CIRCLE_BRANCH"
