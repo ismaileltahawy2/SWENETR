@@ -18,7 +18,7 @@
     "format": "prettier --write .",
     "typecheck": "tsr generate && tsc --noEmit",
     "check:ui": "node scripts/check-ui.mjs",
-    "check:adapted": "bun scripts/check-adaptation.mjs",
+    "check:adapted": "bun scripts/check-adaptation.mjs && node scripts/test-d1-contract.mjs",
     "test": "bun test tests/*.test.ts",
     "test:d1:local": "SWENETR_D1_TEST_MODE=1 bash scripts/test-d1-local.sh",
     "test:adaptation:d1": "node scripts/test-d1-contract.mjs"
