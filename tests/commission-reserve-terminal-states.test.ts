@@ -1294,6 +1294,30 @@ test("commission allocation referral subcomponents are immutable after insertion
   }
 });
 
+
+test("commission reserve updates reject fractional and unsafe minor-unit amounts", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run("reserve-update-exactness", "allocation-reserve-test", "referral", 1, "no_verified_referral");
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=1.5 WHERE id='reserve-update-exactness'",
+    ).run()).toThrow(/positive safe integer minor-unit amount/);
+
+    expect(() => db.query(
+      "UPDATE commission_reserves SET amount_minor=? WHERE id='reserve-update-exactness'",
+    ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/positive safe integer minor-unit amount/);
+
+    expect(db.query(
+      "SELECT amount_minor FROM commission_reserves WHERE id='reserve-update-exactness'",
+    ).get()).toEqual({ amount_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("commission allocations reject fractional and unsafe minor-unit snapshots", () => {
   const db = createMigratedDatabase();
   try {
