@@ -20,7 +20,7 @@
 ## Required verification
 
 - [x] Pure pricing helper tests cover 1% rounding, zero prices, safe-integer bounds, and order-subtotal rounding (including small-unit multi-quantity orders).
-- [x] Migration tests preserve historical totals and reject invalid commission/platform-fee snapshots.
+- [x] Migration tests preserve historical totals, reject invalid commission/platform-fee snapshots, and assert unique numeric prefixes across the branch's migration files.
 - [x] Ledger SQLite tests verify 50/40/10 conservation and reject commission calculated from the customer total.
 - [x] API rejects fulfillment for legacy orders without a saved commission-rate snapshot.
 - [x] CircleCI passed on commit `ec0bcc01c01ccd50a75d084312b46ec44c811bd9` (lint, typecheck, automated tests, local-only D1 migration smoke test, Cloudflare Worker build, and app build). Recheck after subsequent commits.
