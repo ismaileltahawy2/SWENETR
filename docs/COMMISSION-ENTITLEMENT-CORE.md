@@ -125,3 +125,12 @@ Last recorded CircleCI verification before the stock-out eligibility work was su
 ## Owner-approved independent wallet addition — 2026-10-26
 
 The TAHAWY/SWENETR wallet model above is an approved core requirement. It supersedes the prior assumption that 100,000,000 TAHAWY settles directly to one smallest unit of the underlying currency. The implementation remains pending schema/code audit and integration verification; this policy text does not claim wallets or conversions are live.
+
+
+## Corrected owner decision — 2026-10-26: TAHAWY conversion choices
+
+- The account holder chooses between two mutually exclusive paths for eligible TAHAWY units: (A) convert TAHAWY to SWENETR at 100,000,000 TAHAWY per 1 SWENETR, or (B) convert eligible TAHAWY to the account holder's home/local currency using a confirmed, documented FX quote.
+- Once units have become SWENETR, **SWENETR is non-convertible**: never convert SWENETR to any fiat/national/transaction currency, and never convert SWENETR back to TAHAWY. No reverse or cross-denomination conversion exists.
+- The account holder may keep SWENETR in the independent wallet indefinitely. If the account holder selects the local-currency path, the conversion consumes eligible TAHAWY directly; it does not pass through SWENETR.
+- No default auto-conversion; the choice is explicit and authenticated. Local-currency conversion fails closed when a valid, approved rate or lawful settlement rule is missing. This decision supersedes all earlier wording that offered conversion of SWENETR to local or transaction currency.
+
