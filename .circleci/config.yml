@@ -23,6 +23,9 @@ jobs:
           name: Check SWENETR adaptation contract
           command: bun run check:adapted
       - run:
+          name: Lint
+          command: bun run lint
+      - run:
           name: Typecheck
           command: bun run typecheck
       - run:
