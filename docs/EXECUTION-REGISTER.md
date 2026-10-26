@@ -648,3 +648,29 @@ This corrects and supersedes the earlier checklist item that placed aggregation 
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
 - Keep completed live-currency amounts in the ordinary live-currency wallet and fractional/sub-minor-unit TAHAWY accumulation in its dedicated SWENETR-path aggregation book; never merge the books or route aggregation entries through Budget Surplus. A source entitlement must not be consumed twice.
+
+
+## Owner-approved architecture-ordered queue — 2026-10-26
+
+This section is the active dependency order. Older checklists remain historical evidence; any conflicting earlier SWENETR conversion statement is superseded by the latest owner decision below. No item is complete without code/schema evidence and appropriate tests.
+
+### P0 — CI truth and financial/security invariants
+- [ ] **P0.1 — Current CI:** inspect CircleCI for the latest branch head and record the exact check result/failed step. Do not carry forward an old green status to a newer commit.
+- [ ] **P0.2 — Regression triage:** audit conversion-writer validation and the earlier reported failures (`conversion_rule_version` format, currency validation error ordering, and missing `validateCurrencyConversionWrite` reference); reproduce on the current branch before changing code.
+- [ ] **P0.3 — Commission reserve terminal states:** review all reserve status transitions, triggers, eligibility/reconciliation gates, idempotency and compensating-entry behavior. Preserve terminal-state guards; never weaken a production invariant merely to make a test pass.
+- [ ] **P0.4 — Exact commission/TAHAWY conservation:** verify immutable order-price snapshots, 1% commission basis, 50/20/20/10 allocation conservation, currency/TAHAWY precision and overflow handling.
+- [ ] **P0.5 — Isolated Worker/D1 integration:** add/continue handler-level tests for authorization, order lifecycle, stock changes, concurrency, rollback, duplicate submissions and migration compatibility; use only disposable local test data.
+- [ ] **P0.6 — Latest validation:** run relevant focused tests first, then the configured full test/typecheck/UI/adaptation/build set where available. Record exact commit and CI evidence; do not claim production verification.
+
+### P1 — Dedicated TAHAWY aggregation book and future threshold choice
+- [ ] **P1.1 — Schema audit first:** determine whether an equivalent dedicated aggregation book already exists. Do not repurpose Budget Surplus tables or duplicate a working canonical ledger.
+- [ ] **P1.2 — Additive design if absent:** define per-account immutable records for exact TAHAWY units, original source amount/currency, source entitlement/event IDs, FX evidence where relevant, idempotency, eligibility and reversal/reconciliation references.
+- [ ] **P1.3 — Server enforcement:** ensure one source entitlement cannot be aggregated twice or consumed by two mutually exclusive paths; add owner/account authorization, concurrency protections and tests proving aggregation cannot alter Budget Surplus or normal wallets.
+- [ ] **P1.4 — Threshold policy:** document the future 100 planned SWENETR-unit threshold (10,000,000,000 TAHAWY under the planned denomination), with a user choice to retain/continue aggregation or request the separately approved live-currency-wallet route. This is not enabled until all legal/accounting/tax/security/quote/settlement and owner-approval gates pass.
+- [ ] **P1.5 — No market activity:** reject SWENETR purchase, sale and trading paths; do not enable an order book. The conditional threshold route is not buying/selling. Keep mining/issuance and real-money settlement disabled until approved.
+- [ ] **P1.6 — UI truth:** distinguish completed live-currency amounts from TAHAWY accumulation and from planned/unissued SWENETR units. Never label accumulation as issued SWENETR or imply cash value.
+
+### P2 — Consolidation and release acceptance
+- [ ] Reconcile old docs and code comments against current approved financial decisions while preserving dated history.
+- [ ] Inventory branch/PR dependencies and check results before any merge decision; do not merge, deploy, move money or alter production controls without explicit authorization.
+- [ ] Close work only with reproducible test evidence and a status distinguishing CODED, TESTED, BLOCKED and PRODUCTION VERIFIED.
