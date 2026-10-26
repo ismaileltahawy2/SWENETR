@@ -1780,3 +1780,73 @@ test("reversed transaction referrals and TAHAWY component accruals cannot be reo
     db.close();
   }
 });
+
+
+test("versioned referral ledgers cannot exceed their independent 20% allocation caps", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-referral-cap-v2", "product-reserve-test", "merchant-reserve-test",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1100, 1100, "accepted",
+    );
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "allocation-referral-cap-v2", "order-referral-cap-v2", "commission:referral-cap-v2",
+      "EGP", 1100, 11, 6, 4, 1, 2, 2, "commission-split-v2-50-20-20-10",
+    );
+
+    const insertTree = db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    insertTree.run(
+      "tree-cap-v2-valid", "allocation-referral-cap-v2", "order-referral-cap-v2",
+      "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
+      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+    );
+    // The tree component is only 2 minor units; an additional reward must not
+    // consume any of the independent transaction-referral or Association shares.
+    db.query(
+      "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "second-tree-beneficiary", "Second Tree Beneficiary", "second-tree@example.invalid",
+      "test-hash", "test-salt", "customer",
+    );
+    expect(() => insertTree.run(
+      "tree-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
+      "second-tree-beneficiary", "merchant-reserve-test", 2, 1, "EGP",
+      "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
+    )).toThrow(/referral tree rewards exceed the fixed 20% tree component/);
+
+    const insertTransaction = db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+    insertTransaction.run(
+      "transaction-cap-v2-valid", "allocation-referral-cap-v2", "order-referral-cap-v2",
+      "merchant-reserve-test", "customer-reserve-test", 2, "EGP",
+      "commission-split-v2-50-20-20-10", "test reroute evidence",
+    );
+    expect(() => insertTransaction.run(
+      "transaction-cap-v2-overflow", "allocation-referral-cap-v2", "order-referral-cap-v2",
+      "customer-reserve-test", "merchant-reserve-test", 1, "EGP",
+      "commission-split-v2-50-20-20-10", "test reroute evidence",
+    )).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+
+    expect(db.query(
+      "SELECT SUM(amount_minor) AS total FROM referral_tree_rewards WHERE allocation_id='allocation-referral-cap-v2'",
+    ).get()).toEqual({ total: 2 });
+    expect(db.query(
+      "SELECT SUM(amount_minor) AS total FROM transaction_referral_rewards WHERE allocation_id='allocation-referral-cap-v2'",
+    ).get()).toEqual({ total: 2 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='tree-cap-v2-overflow'",
+    ).get()).toEqual({ count: 0 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='transaction-cap-v2-overflow'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
