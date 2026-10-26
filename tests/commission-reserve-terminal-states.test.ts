@@ -504,6 +504,31 @@ test("Association rewards must use the allocation currency", () => {
 });
 
 
+test("Association rewards cannot claim a product owned by another merchant", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    expect(() => db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-foreign-product",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "product-reserve-test",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    )).toThrow();
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM association_pool_rewards WHERE id='association-reward-foreign-product'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("Association rewards cannot be duplicated for the same order and merchant", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
