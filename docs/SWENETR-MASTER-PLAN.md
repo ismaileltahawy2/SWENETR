@@ -615,3 +615,16 @@ Every daily progress report must include (a) a single overall completion percent
 - SWENETR may be retained in the wallet, but **must never be converted to any other currency or back to TAHAWY**. There is no SWENETR-to-fiat, SWENETR-to-transaction-currency, or SWENETR-to-TAHAWY conversion path.
 - No automatic choice or conversion. Currency conversion requires a documented rate source/version/time, quote expiry, explicit confirmation, idempotency and atomic ledger entries. Missing/ambiguous rates or eligibility fail closed.
 - This correction supersedes prior wallet-plan wording that allowed converting SWENETR to local or transaction currency. Implementation remains pending audit; no live wallet/conversion capability is claimed.
+
+
+## Future SWENETR mining — approved direction, deferred activation (2026-10-26)
+
+SWENETR is intended to become a digital currency mined/issued against eligible TAHAWY units accrued from completed sales/transactions, sales commissions and qualifying referrals. The mining/issuance step is deliberately deferred until a lawful structure and method have been identified and reviewed.
+
+- TAHAWY is the precise accounting unit for eligible accruals. Keep transaction, commission and referral sources separately traceable, with reversal-aware eligibility and idempotency.
+- Future mining rule: 100,000,000 eligible TAHAWY units correspond to one planned SWENETR mining unit, with exact remainder preservation. This is a denomination/mining rule, not an FX rate and not a claim of fiat value or backing.
+- Each account's records remain in an isolated wallet and ledger.
+- SWENETR is not a live currency yet. Do not enable minting/mining, trading, redemption, or live-currency conversion before legal, regulatory, accounting, tax, security and owner approval gates pass.
+- SWENETR and live currencies must never be exchanged/converted in either direction. Any future lawful payout or fiat-related feature must be designed separately and cannot treat SWENETR as a fiat redemption instrument.
+- Keep the code architecture extensible but issuance inactive; document tested versus untested components and never promise a market value, exchange rate, liquidity, or return.
+
