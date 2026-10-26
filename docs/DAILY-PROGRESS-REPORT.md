@@ -77,3 +77,13 @@ For each workstream, compute its percentage as the weighted average of its concr
 - The user chooses between converting eligible TAHAWY directly to SWENETR, or converting eligible TAHAWY directly to local/home currency.
 - SWENETR is hold-only once credited: no conversion from SWENETR to any currency and no conversion back to TAHAWY.
 - The previous report wording offering local-currency or transaction-currency conversion of SWENETR is superseded. Implementation remains pending audit; project completion remains **baseline pending audit**.
+
+
+## Owner decision: future SWENETR mining — 2026-10-26
+
+- **Approved direction:** future SWENETR digital currency/mining against eligible TAHAWY from completed transactions, sales commissions and qualifying referrals.
+- **Deferred:** no mining or issuance until a legally suitable method and structure are found and reviewed.
+- **Planned rule:** 100,000,000 eligible TAHAWY units per planned SWENETR mining unit, with remainder preserved. This does not define a fiat exchange rate or guarantee value.
+- **Non-negotiable:** SWENETR and live currencies must never be exchanged/converted in either direction; do not enable mining, trading, redemption or imply SWENETR is live before legal, accounting/tax, security and explicit owner approval gates pass.
+- **Implementation status:** future requirement documented; mining/issuance is not implemented. Overall project completion remains **baseline pending audit**.
+
