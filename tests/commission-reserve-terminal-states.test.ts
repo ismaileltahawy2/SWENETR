@@ -870,6 +870,52 @@ test("Association reward updates cannot overdraw the shared pool", () => {
 });
 
 
+test("Association reward updates cannot consume amounts already assigned to Budget Surplus", () => {
+  const db = createEligibleAssociationRewardDatabase();
+  try {
+    const pool = db.query(
+      "SELECT association_pool_minor AS amount FROM commission_allocations WHERE id='allocation-reserve-test'",
+    ).get() as { amount: number } | null;
+    if (!pool || pool.amount < 2) throw new Error("Expected an Association pool with room for a reward and surplus fixture");
+
+    db.query(
+      "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "association-surplus-before-reward-update",
+      "allocation-reserve-test",
+      "association",
+      1,
+      "EGP",
+      "fractional_minor_unit_remainder",
+      "surplus:association-reward-update",
+    );
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-with-surplus",
+      "allocation-reserve-test",
+      "order-reserve-test",
+      "association-eligible-merchant",
+      "association-eligible-product",
+      1,
+      "EGP",
+      "verified-test-fixture",
+    );
+
+    expect(() => db.query(
+      "UPDATE association_pool_rewards SET amount_minor=? WHERE id='association-reward-with-surplus'",
+    ).run(pool.amount)).toThrow(/association reward exceeds remaining association pool/);
+    expect(db.query(
+      "SELECT amount_minor FROM association_pool_rewards WHERE id='association-reward-with-surplus'",
+    ).get()).toEqual({ amount_minor: 1 });
+    expect(db.query(
+      "SELECT amount_minor FROM budget_surplus_entries WHERE id='association-surplus-before-reward-update'",
+    ).get()).toEqual({ amount_minor: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("Association rewards cannot overdraw a pool already consumed by reserves", () => {
   const db = createEligibleAssociationRewardDatabase();
   try {
