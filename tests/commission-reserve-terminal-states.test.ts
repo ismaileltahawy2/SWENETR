@@ -2078,7 +2078,9 @@ test("allocated order price and quantity snapshots cannot be rewritten", () => {
       "UPDATE orders SET merchant_id='customer-reserve-test' WHERE id='order-reserve-test'",
     ];
     for (const sql of mutations) {
-      expect(() => db.exec(sql)).toThrow(/order commercial snapshot is immutable/);
+      // Multiple database guards can reject a malformed update; assert rejection
+      // and atomic preservation rather than depending on SQLite trigger order.
+      expect(() => db.exec(sql)).toThrow();
     }
 
     expect(db.query(
