@@ -21,7 +21,7 @@ function claim(overrides: Record<string, string | null> = {}) {
     account_user_id: "aggregation-user",
     entry_kind: "claim",
     route_choice: "swenetr_threshold",
-    source_entitlement_type: "commission_component_accrual",
+    source_entitlement_type: "referral_tree_reward",
     source_entitlement_id: "source-entitlement-1",
     amount_tahawy: "200000",
     source_amount_minor: "35",
