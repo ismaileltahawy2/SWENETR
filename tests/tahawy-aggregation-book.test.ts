@@ -163,6 +163,16 @@ describe("isolated TAHAWY aggregation book", () => {
       .toEqual({ count: 1 });
   });
 
+  test("rejects cancelled or reversed source entitlements", () => {
+    seedReferralEntitlement(claim());
+    db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'source-entitlement-1'").run();
+    expect(() => insertEntry(claim(), false)).toThrow(
+      /cannot claim a cancelled or reversed source entitlement/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+  });
+
   test("prevents the same source entitlement from being claimed through both routes", () => {
     insertEntry(claim());
     expect(() => insertEntry(claim({
