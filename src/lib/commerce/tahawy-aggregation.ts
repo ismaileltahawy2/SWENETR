@@ -42,3 +42,41 @@ export function calculateTahawyAggregationPlan(
     choiceThresholdReached: plannedSwenetrUnits >= PLANNED_SWENETR_CHOICE_THRESHOLD,
   };
 }
+
+export type TahawyAggregationLedgerEntry = {
+  entry_kind: "claim" | "reversal";
+  route_choice: "swenetr_threshold" | "direct_live_currency";
+  amount_tahawy: string;
+};
+
+export type TahawyAggregationLedgerSummary = {
+  thresholdPathTahawy: bigint;
+  liveCurrencyChoiceTahawy: bigint;
+  eligibleTahawyTotal: bigint;
+  plan: TahawyAggregationPlan;
+};
+
+/** Summarize trusted, account-scoped ledger rows using exact integer arithmetic. */
+export function summarizeTahawyAggregationLedger(
+  entries: readonly TahawyAggregationLedgerEntry[],
+): TahawyAggregationLedgerSummary {
+  let thresholdPathTahawy = 0n;
+  let liveCurrencyChoiceTahawy = 0n;
+  for (const entry of entries) {
+    const amount = parseExactTahawy(entry.amount_tahawy);
+    if (amount === 0n) throw new RangeError("TAHAWY ledger entry must be positive");
+    const signedAmount = entry.entry_kind === "claim" ? amount : -amount;
+    if (entry.route_choice === "swenetr_threshold") thresholdPathTahawy += signedAmount;
+    else liveCurrencyChoiceTahawy += signedAmount;
+  }
+  if (thresholdPathTahawy < 0n || liveCurrencyChoiceTahawy < 0n) {
+    throw new RangeError("TAHAWY aggregation ledger net cannot be negative");
+  }
+  const eligibleTahawyTotal = thresholdPathTahawy + liveCurrencyChoiceTahawy;
+  return {
+    thresholdPathTahawy,
+    liveCurrencyChoiceTahawy,
+    eligibleTahawyTotal,
+    plan: calculateTahawyAggregationPlan(eligibleTahawyTotal),
+  };
+}
