@@ -1451,7 +1451,12 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
       .toThrow(/product price must be an exact safe integer in minor units/);
     expect(() => db.query("UPDATE products SET price_minor=? WHERE id='product-1'").run(unsafeMinor))
       .toThrow(/product price must be an exact safe integer in minor units/);
+    // The immutable commercial-snapshot trigger can reject this UPDATE before
+    // the monetary-range trigger; test the range guard directly with a new row.
     expect(() => db.query("UPDATE orders SET total_minor=?, commission_basis_minor=? WHERE id='order-1'").run(unsafeMinor, unsafeMinor))
+      .toThrow();
+    expect(() => db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("order-unsafe-minor", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, unsafeMinor, unsafeMinor, unsafeMinor, "EGP", "pending"))
       .toThrow(/order money fields must be exact safe integers in minor units/);
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-unsafe-minor", "order-1", "commission:unsafe-minor", "EGP", unsafeMinor, 0, 0, 0, 0))
