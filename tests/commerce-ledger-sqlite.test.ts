@@ -668,6 +668,29 @@ test("seed cleanup deletes only named unreferenced design products", () => {
 });
 
 
+test("order-level commission rounding can be lower than the sum of per-unit rounded fees", () => {
+  const db = createMigratedDatabase();
+  try {
+    // 150 minor units × 3 = 450; 1% rounds to 5 once per order, while 2 × 3 = 6 per-unit.
+    db.query(`INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,currency,status,
+      base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,
+      swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,
+      external_platform_fee_total_minor
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("order-order-rounded-down","product-1","merchant-1","Test Customer","0000000000",
+        "Disposable test fixture",3,150,455,"EGP","accepted",150,0,0,2,5,100,0);
+
+    expect(db.query("SELECT total_minor,swenetr_commission_unit_minor,swenetr_commission_total_minor FROM orders WHERE id='order-order-rounded-down'").get()).toEqual({
+      total_minor:455,swenetr_commission_unit_minor:2,swenetr_commission_total_minor:5,
+    });
+    expect(() => db.query("UPDATE orders SET total_minor=456 WHERE id='order-order-rounded-down'").run()).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
 test("order-level commission rounding is accepted when it differs from per-unit rounding", () => {
   const db = createMigratedDatabase();
   try {
