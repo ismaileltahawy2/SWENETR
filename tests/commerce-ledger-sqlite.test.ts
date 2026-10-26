@@ -4,7 +4,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
-type OrderFixtureOptions = { priceMinor?: number };
+type OrderFixtureOptions = {
+  priceMinor?: number;
+  referralCode?: string | null;
+  canonicalProductId?: string | null;
+  canonicalVerificationStatus?: "verified" | "unverified";
+};
 function createMigratedDatabase(options: OrderFixtureOptions = {}) {
   const db = new Database(":memory:");
   const priceMinor = options.priceMinor ?? 1000;
@@ -23,10 +28,22 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
     .run("merchant-1", "Test Merchant", "merchant@example.invalid", "test-hash", "test-salt", "merchant");
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("customer-1", "Test Customer", "customer@example.invalid", "test-hash", "test-salt", "customer");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
-    .run("product-1", "merchant-1", "Fixture Product", 1000, 5);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
-    .run("order-1", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+  if (options.canonicalProductId) {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
+      .run(
+        options.canonicalProductId,
+        "Fixture",
+        "Product",
+        "new",
+        "fixture:" + options.canonicalProductId,
+        options.canonicalVerificationStatus ?? "verified",
+        options.canonicalVerificationStatus === "unverified" ? null : new Date().toISOString(),
+      );
+  }
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id) VALUES (?,?,?,?,?,?)")
+    .run("product-1", "merchant-1", "Fixture Product", priceMinor, 5, options.canonicalProductId ?? null);
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,canonical_product_id,referral_code,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("order-1", "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, priceMinor, priceMinor, priceMinor, "EGP", options.canonicalProductId ?? null, options.referralCode ?? null, "accepted");
 
   return db;
 }
@@ -44,11 +61,8 @@ test("SQLite migration guards reject fulfillment without a matching allocation",
 test("merchant-listed-price order fulfills only with commission allocated from the same sale basis", () => {
   const db = createMigratedDatabase();
   try {
-    // The merchant-listed price remains the sale basis. SWENETR commission is
-    // calculated separately and must not be baked into total_minor or re-based
-    // on a customer total that includes the commission.
-    db.query("UPDATE orders SET unit_price_minor=1000,total_minor=1000,commission_basis_minor=1000 WHERE id='order-1'")
-      .run();
+    // The fixture creates the final merchant-listed price snapshot before the order exists.
+    // SWENETR commission remains separate from the displayed sale price.
 
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("merchant-listed-wrong-basis", "order-1", "commission:merchant-listed-wrong-basis", "EGP", 1010, 10, 5, 4, 1)).toThrow();
@@ -466,11 +480,11 @@ test("acceptance audit-event failure rolls back the order transition", () => {
 
 
 test("cancellation restores stock once and records one event", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ referralCode: "ref-test" });
   try {
     // Model stock already reserved when the order was placed, with a referral awaiting fulfillment.
     db.query("UPDATE products SET stock=4 WHERE id='product-1'").run();
-    db.query("UPDATE orders SET referral_code='ref-test', commission_status='pending' WHERE id='order-1'").run();
+    db.query("UPDATE orders SET commission_status='pending' WHERE id='order-1'").run();
     // Mirror D1 batch atomicity so a failure in any cancellation step rolls back all steps.
     const cancel = db.transaction(() => {
       db.query("UPDATE orders SET status='cancelled', commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END WHERE id=? AND merchant_id=? AND status IN ('pending','accepted')")
@@ -524,10 +538,10 @@ test("cancellation stock-restoration no-op rolls back the status transition", ()
 
 
 test("cancellation audit-event failure rolls back order status and stock restoration", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ referralCode: "ref-test" });
   try {
     db.query("UPDATE products SET stock=4 WHERE id='product-1'").run();
-    db.query("UPDATE orders SET referral_code='ref-test', commission_status='pending' WHERE id='order-1'").run();
+    db.query("UPDATE orders SET commission_status='pending' WHERE id='order-1'").run();
     db.query("CREATE TRIGGER trg_test_reject_cancellation_event BEFORE INSERT ON order_events WHEN NEW.event_type='cancelled' BEGIN SELECT RAISE(ABORT, 'simulated cancellation audit failure'); END").run();
 
     const cancel = db.transaction(() => {
@@ -610,13 +624,8 @@ test("order creation rejects a merchant that does not own the product", () => {
 });
 
 test("Association suspension before reward write preserves the entire pool in reserve", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ priceMinor: 10000, canonicalProductId: "canonical-1" });
   try {
-    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000,commission_basis_minor=10000 WHERE id='order-1'").run();
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("canonical-1", "Example", "Model X", "new", "example:model-x");
-    db.query("UPDATE products SET canonical_product_id='canonical-1' WHERE id='product-1'").run();
-    db.query("UPDATE orders SET canonical_product_id='canonical-1' WHERE id='order-1'").run();
 
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-2", "Association Merchant", "association@example.invalid", "test-hash", "test-salt", "merchant");
@@ -650,12 +659,9 @@ test("Association suspension before reward write preserves the entire pool in re
 
 test("Association reward write guard rejects inactive listings and identities placed on hold", () => {
   for (const scenario of ["inactive_listing", "identity_on_hold"] as const) {
-    const db = createMigratedDatabase();
+    const db = createMigratedDatabase({ canonicalProductId: "canonical-" + scenario });
     try {
-      db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-        .run("canonical-" + scenario, "Example", "Model X", "new", "example:model-x:" + scenario);
-      db.query("UPDATE products SET canonical_product_id=? WHERE id='product-1'").run("canonical-" + scenario);
-      db.query("UPDATE orders SET canonical_product_id=? WHERE id='order-1'").run("canonical-" + scenario);
+      // The canonical identity and order snapshot are seeded together by the fixture.
       db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
         .run("merchant-" + scenario, "Association Merchant", scenario + "@example.invalid", "test-hash", "test-salt", "merchant");
       db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
@@ -714,12 +720,8 @@ test("Association rewards must match their allocation order and currency", () =>
 });
 
 test("zero-value Association rewards cannot occupy a merchant's unique reward slot", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ canonicalProductId: "canonical-positive-reward" });
   try {
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("canonical-positive-reward", "Example", "Model Positive Reward", "new", "example:model-positive-reward");
-    db.query("UPDATE products SET canonical_product_id='canonical-positive-reward' WHERE id='product-1'").run();
-    db.query("UPDATE orders SET canonical_product_id='canonical-positive-reward' WHERE id='order-1'").run();
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-positive-reward", "Eligible Association Merchant", "positive-reward@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
@@ -744,12 +746,8 @@ test("zero-value Association rewards cannot occupy a merchant's unique reward sl
 });
 
 test("Association reward snapshot persists eligibility facts from the guarded write", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ canonicalProductId: "canonical-snapshot" });
   try {
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("canonical-snapshot", "Example", "Model Snapshot", "new", "example:model-snapshot");
-    db.query("UPDATE products SET canonical_product_id='canonical-snapshot' WHERE id='product-1'").run();
-    db.query("UPDATE orders SET canonical_product_id='canonical-snapshot' WHERE id='order-1'").run();
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-snapshot", "Snapshot Merchant", "snapshot@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
@@ -860,13 +858,8 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
 
 
 test("duplicate reward writes preserve Association pool conservation", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ priceMinor: 10000, canonicalProductId: "canonical-duplicate-reward" });
   try {
-    db.query("UPDATE orders SET unit_price_minor=10000,total_minor=10000,commission_basis_minor=10000 WHERE id='order-1'").run();
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,'verified',datetime('now'))")
-      .run("canonical-duplicate-reward", "Example", "Model Duplicate", "new", "example:model-duplicate");
-    db.query("UPDATE products SET canonical_product_id='canonical-duplicate-reward' WHERE id='product-1'").run();
-    db.query("UPDATE orders SET canonical_product_id='canonical-duplicate-reward' WHERE id='order-1'").run();
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("merchant-duplicate-reward", "Duplicate Reward Merchant", "duplicate-reward@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
@@ -1002,14 +995,11 @@ test("failed order insertion rolls back the stock reservation", () => {
 
 
 test("fulfillment allocation rejects a stale canonical-product snapshot", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ canonicalProductId: "canonical-changed-after-read", canonicalVerificationStatus: "unverified" });
   try {
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status) VALUES (?,?,?,?,?,'unverified')")
-      .run("canonical-changed-after-read", "Example", "Changed Model", "new", "example:changed-model");
-
-    // Fulfillment read the accepted order while its canonical identity was NULL.
+    // The database contains the newer canonical identity while fulfillment retains
+    // its older snapshot with a NULL canonical product.
     const snapshot = { canonicalProductId: null as string | null, referralCode: null as string | null };
-    db.query("UPDATE orders SET canonical_product_id='canonical-changed-after-read' WHERE id='order-1'").run();
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
     expect(insertAllocation.run("stale-attribution-allocation", "order-1", "commission:stale-attribution", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", 1000, snapshot.canonicalProductId, snapshot.referralCode, "order-1").changes)
@@ -1026,9 +1016,8 @@ test("fulfillment allocation rejects a stale canonical-product snapshot", () => 
 
 
 test("allocated order attribution cannot be rewritten", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ referralCode: "REFERRAL-ORIGINAL" });
   try {
-    db.query("UPDATE orders SET referral_code='REFERRAL-ORIGINAL' WHERE id='order-1'").run();
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-attribution-immutable", "order-1", "commission:attribution-immutable", "EGP", 1000, 10, 5, 4, 1);
 
@@ -1066,11 +1055,10 @@ test("allocated order attribution cannot be rewritten", () => {
 
 
 test("fulfillment allocation rejects a stale referral-code snapshot", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ referralCode: "REFERRAL-CHANGED-AFTER-READ" });
   try {
-    // Fulfillment read the accepted order without referral attribution.
+    // The database has newer referral attribution than the snapshot held by fulfillment.
     const snapshot = { canonicalProductId: null as string | null, referralCode: null as string | null };
-    db.query("UPDATE orders SET referral_code='REFERRAL-CHANGED-AFTER-READ' WHERE id='order-1'").run();
 
     const insertAllocation = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)");
     expect(insertAllocation.run("stale-referral-allocation", "order-1", "commission:stale-referral", "EGP", 1000, 10, 5, 4, 1, "order-1", "merchant-1", 1000, snapshot.canonicalProductId, snapshot.referralCode, "order-1").changes)
@@ -1170,8 +1158,9 @@ test("commerce product, order, and commission currencies require uppercase three
   try {
     expect(() => db.query("UPDATE products SET currency='egp' WHERE id='product-1'").run())
       .toThrow(/currency must be a three-letter uppercase code/);
-    expect(() => db.query("UPDATE orders SET currency='egp' WHERE id='order-1'").run())
-      .toThrow(/currency must be a three-letter uppercase code/);
+    // The immutable snapshot guard may reject this UPDATE before the currency trigger.
+    // The exact currency-shape error is asserted on INSERT below.
+    expect(() => db.query("UPDATE orders SET currency='egp' WHERE id='order-1'").run()).toThrow();
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-lowercase-currency", "order-1", "commission:lowercase-currency", "egp", 1000, 10, 5, 4, 1))
       .toThrow();
@@ -1230,11 +1219,10 @@ test("product ownership cannot change after an order references it", () => {
 });
 
 test("a tiny Association pool with eligible merchants is reserved as a minor-unit remainder", () => {
-  const db = createMigratedDatabase();
+  const db = createMigratedDatabase({ priceMinor: 550 });
   try {
     // A 550-unit merchant-listed price produces a 6-unit commission and a 1-unit Association share.
     // Two eligible merchants cannot each receive a whole minor unit from this pool.
-    db.query("UPDATE orders SET unit_price_minor=550,total_minor=550,commission_basis_minor=550 WHERE id='order-1'").run();
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-tiny-association", "order-1", "commission:tiny-association", "EGP", 550, 6, 3, 2, 1);
 
