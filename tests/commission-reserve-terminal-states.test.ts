@@ -2205,19 +2205,46 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       db.exec(aggregateTransactionInsertGuard.sql);
     }
 
-    // The transaction-referral component has an independent update-time cap too.
-    expect(() => db.query(
-      "UPDATE transaction_referral_rewards SET amount_minor=3 WHERE id='transaction-cap-v2-valid'",
-    ).run()).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+    // Isolate the independent transaction-component UPDATE cap from the shared
+    // referral-pool UPDATE guard, which may reject the same overflow first.
+    const aggregateTransactionUpdateGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_transaction_referral_reward_aggregate_share_cap_update'",
+    ).get() as { sql: string } | undefined;
+    if (!aggregateTransactionUpdateGuard) throw new Error("Missing aggregate transaction-referral UPDATE guard");
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_aggregate_share_cap_update");
+    try {
+      expect(() => db.query(
+        "UPDATE transaction_referral_rewards SET amount_minor=3 WHERE id='transaction-cap-v2-valid'",
+      ).run()).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+    } finally {
+      db.exec(aggregateTransactionUpdateGuard.sql);
+    }
     expect(db.query(
       "SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-cap-v2-valid'",
     ).get()).toEqual({ amount_minor: 2 });
     expect(() => db.query(
       "UPDATE transaction_referral_rewards SET amount_minor=1.5 WHERE id='transaction-cap-v2-valid'",
     ).run()).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
-    expect(() => db.query(
-      "UPDATE transaction_referral_rewards SET amount_minor=? WHERE id='transaction-cap-v2-valid'",
-    ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
+
+    // The exact-safe-integer guard is a separate invariant. Bypass the two pool
+    // caps only for this unsafe-value assertion, then restore both SQL triggers.
+    const unsafeValueGuardNames = [
+      "trg_transaction_referral_reward_aggregate_share_cap_update",
+      "trg_transaction_referral_reward_component_cap_update",
+    ];
+    const unsafeValueGuards = unsafeValueGuardNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | undefined;
+      if (!row?.sql) throw new Error(`Missing transaction-referral UPDATE guard: ${name}`);
+      return row.sql;
+    });
+    for (const name of unsafeValueGuardNames) db.exec(`DROP TRIGGER ${name}`);
+    try {
+      expect(() => db.query(
+        "UPDATE transaction_referral_rewards SET amount_minor=? WHERE id='transaction-cap-v2-valid'",
+      ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/transaction referral reward amount must be an exact safe integer minor-unit amount/);
+    } finally {
+      for (const sql of unsafeValueGuards) db.exec(sql);
+    }
     expect(db.query(
       "SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-cap-v2-valid'",
     ).get()).toEqual({ amount_minor: 2 });
