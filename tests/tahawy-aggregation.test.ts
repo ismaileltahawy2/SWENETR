@@ -5,6 +5,7 @@ import {
   TAHAWY_PER_CHOICE_THRESHOLD,
   TAHAWY_PER_PLANNED_SWENETR,
   summarizeTahawyAggregationLedger,
+  summarizeTahawyAggregationByCurrencyContext,
 } from "../src/lib/commerce/tahawy-aggregation";
 
 describe("non-issuing TAHAWY aggregation planning", () => {
@@ -85,5 +86,32 @@ describe("non-issuing TAHAWY aggregation planning", () => {
       expect(() => calculateTahawyAggregationPlan(value)).toThrow(TypeError);
     }
     expect(() => calculateTahawyAggregationPlan(-1n)).toThrow(RangeError);
+  });
+});
+
+
+describe("currency-scoped TAHAWY aggregation", () => {
+  test("never combines balances from different source currencies", () => {
+    const summaries = summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000", source_currency: "EGP", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "5000000000", source_currency: "USD", source_minor_digits: 2 },
+      { entry_kind: "reversal", route_choice: "swenetr_threshold", amount_tahawy: "1000000000", source_currency: "EGP", source_minor_digits: 2 },
+    ] as const);
+    expect(summaries).toHaveLength(2);
+    expect(summaries[0].sourceCurrency).toBe("EGP");
+    expect(summaries[0].summary.eligibleTahawyTotal).toBe(4_000_000_000n);
+    expect(summaries[0].summary.plan.choiceThresholdReached).toBe(false);
+    expect(summaries[1].sourceCurrency).toBe("USD");
+    expect(summaries[1].summary.eligibleTahawyTotal).toBe(5_000_000_000n);
+    expect(summaries[1].summary.plan.choiceThresholdReached).toBe(false);
+  });
+
+  test("fails closed on malformed currency context", () => {
+    expect(() => summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "egp", source_minor_digits: 2 },
+    ])).toThrow(TypeError);
+    expect(() => summarizeTahawyAggregationByCurrencyContext([
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "1", source_currency: "EGP", source_minor_digits: 5 },
+    ])).toThrow(TypeError);
   });
 });
