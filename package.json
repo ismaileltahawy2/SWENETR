@@ -21,7 +21,8 @@
     "check:adapted": "bun scripts/check-adaptation.mjs",
     "test": "bun test tests/*.test.ts",
     "test:d1:local": "bash scripts/test-d1-local.sh",
-    "check:server-transport": "node scripts/verify-server-function-transport.mjs"
+    "check:server-transport": "node scripts/verify-server-function-transport.mjs",
+    "test:http-rpc-security": "node scripts/test-http-rpc-security.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.5.0",
