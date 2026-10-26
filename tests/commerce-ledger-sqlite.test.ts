@@ -207,7 +207,7 @@ test("commission basis cannot exceed the customer gross total", () => {
 test("commission ledger uses the saved 1% merchant-price snapshot, not 1% of customer total", () => {
   const db = createMigratedDatabase();
   try {
-    db.query("UPDATE orders SET total_minor=1010,base_unit_price_minor=1000,swenetr_commission_unit_minor=10,swenetr_commission_rate_bps=100 WHERE id='order-1'").run();
+    db.query("UPDATE orders SET total_minor=1010,base_unit_price_minor=1000,swenetr_commission_unit_minor=10,swenetr_commission_total_minor=10,swenetr_commission_rate_bps=100 WHERE id='order-1'").run();
     let baseSnapshotUpdateRejected = false;
     try {
       db.query("UPDATE orders SET base_unit_price_minor=999 WHERE id='order-1'").run();
@@ -225,7 +225,7 @@ test("commission ledger uses the saved 1% merchant-price snapshot, not 1% of cus
 
     expect(db.query("SELECT gross_minor,commission_basis_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id='order-1'").get())
       .toEqual({ gross_minor: 1010, commission_basis_minor: 1000, commission_minor: 10, project_share_minor: 5, referral_share_minor: 4, association_pool_minor: 1 });
-    expect(() => db.query("UPDATE orders SET total_minor=1011,swenetr_commission_unit_minor=11 WHERE id='order-1'").run()).toThrow();
+    expect(() => db.query("UPDATE orders SET total_minor=1011,swenetr_commission_unit_minor=11,swenetr_commission_total_minor=11 WHERE id='order-1'").run()).toThrow();
   } finally {
     db.close();
   }
