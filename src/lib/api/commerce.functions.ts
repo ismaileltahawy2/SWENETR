@@ -246,9 +246,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; has_created_event: number } | null;
+  let concurrent: { id: string; product_id: string; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; has_created_event: number } | null;
   try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;has_created_event:number}>();
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
@@ -258,7 +258,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       && concurrent.customer_phone === data.phone
       && concurrent.delivery_address === data.address
       && concurrent.quantity === data.quantity
-      && concurrent.referral_code === (data.referralCode || null);
+      && concurrent.referral_code === (data.referralCode || null)
+      && concurrent.customer_user_id === customerUserId;
     if (sameRequest && concurrent.has_created_event === 1) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
