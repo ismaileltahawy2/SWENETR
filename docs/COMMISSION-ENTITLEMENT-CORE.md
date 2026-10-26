@@ -50,7 +50,7 @@ For a SWENETR balance, the account holder may choose:
 2. Specify and implement typed denominations (TAHAWY, SWENETR, and supported transaction currencies) and authoritative currency minor-unit metadata without assuming every currency has the same decimal scale.
 3. Add additive migrations for isolated per-account wallet accounts/ledger entries only after verifying actual schema and migration numbering. Enforce ownership, append-only facts, nonnegative/reserved balance invariants where applicable, uniqueness/idempotency, and denomination consistency at the database boundary.
 4. Implement atomic block conversion: floor(balance / 100,000,000) SWENETR units; preserve balance modulo 100,000,000 as TAHAWY remainder; never round up.
-5. Implement the explicit three-way account-holder choice and conversion quote/confirm flow. Do not activate real-money redemption until legal, accounting, FX, security and reconciliation gates pass.
+5. Implement the explicit two-path TAHAWY choice: TAHAWY-to-SWENETR or TAHAWY-to-local-currency; SWENETR is hold-only and non-convertible. Do not activate real-money redemption until legal, accounting, FX, security and reconciliation gates pass.
 6. Test isolation across accounts, fractional accruals, exact 100,000,000 boundary, multiple blocks, remainders, duplicate retries, concurrent requests, missing/stale FX quotes, unsupported currencies, failed conversion rollback, reversals, and owner/non-owner access.
 
 
