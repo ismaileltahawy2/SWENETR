@@ -657,7 +657,7 @@ test("commission reserves reject zero and negative amounts without consuming a b
       "referral",
       0,
       "no_verified_referral",
-    )).toThrow(/commission reserves must hold a positive amount/);
+    )).toThrow(/commission reserve amount must be a positive safe integer minor-unit amount/);
 
     expect(() => insertReserve.run(
       "reserve-negative-amount",
@@ -693,9 +693,9 @@ test("commission reserve updates cannot reduce a held amount to zero or below", 
       .run("reserve-update-positive", "allocation-reserve-test", "referral", 4, "no_verified_referral");
 
     expect(() => db.query("UPDATE commission_reserves SET amount_minor=0 WHERE id='reserve-update-positive'").run())
-      .toThrow(/commission reserves must hold a positive amount/);
+      .toThrow(/commission reserve amount must be a positive safe integer minor-unit amount/);
     expect(() => db.query("UPDATE commission_reserves SET amount_minor=-1 WHERE id='reserve-update-positive'").run())
-      .toThrow(/commission reserves must hold a positive amount/);
+      .toThrow(/commission reserve amount must be a positive safe integer minor-unit amount/);
 
     expect(db.query("SELECT amount_minor,status FROM commission_reserves WHERE id='reserve-update-positive'").get())
       .toEqual({ amount_minor: 4, status: "reserved" });
@@ -1496,8 +1496,8 @@ test("TAHAWY-native Association ledger has database-level settlement kill switch
     ).get() as { sql: string } | null;
     expect(insertGuard?.sql).toMatch(/NEW\.status IN \('eligible','payable','paid'\)/);
     expect(updateGuard?.sql).toMatch(/NEW\.status IN \('eligible','payable','paid'\)/);
-    expect(insertGuard?.sql).toMatch(/settlement remains disabled/);
-    expect(updateGuard?.sql).toMatch(/settlement remains disabled/);
+    expect(insertGuard?.sql).toMatch(/payouts remain disabled pending full reconciliation/);
+    expect(updateGuard?.sql).toMatch(/payouts remain disabled pending full reconciliation/);
   } finally {
     db.close();
   }
@@ -2132,10 +2132,10 @@ test("legacy commission-basis initialization cannot smuggle a commercial snapsho
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-snapshot-combined-rewrite", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 0, "pending",
     );
 
     // Confirm this fixture really exercises the legacy zero-basis exception.
@@ -2174,10 +2174,10 @@ test("legacy commission-basis initialization is allowed without snapshot changes
   const db = createMigratedDatabase();
   try {
     db.query(
-      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "order-snapshot-legacy-basis-only", "product-reserve-test", "merchant-reserve-test",
-      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, 0, "pending",
     );
 
     expect(db.query(
