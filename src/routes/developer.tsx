@@ -114,8 +114,7 @@ function DeveloperBudgetSurplusPage() {
         </div>
       </section>
 
-      {result?.ok === true && (
-        <>
+      {!loading && result?.ok === true && (
         <section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">
           <p className="sw-overline">OWNER ONLY · POLICY CONTROL</p>
           <h2 id="project-share-policy-title">استثناء حصة المشروع</h2>
@@ -132,7 +131,6 @@ function DeveloperBudgetSurplusPage() {
             ومتحقق منه على الخادم، وتأكيد المالك، وسجل تدقيق واختبارات صلاحيات وتراجع.
           </p>
         </section>
-        </>
       )}
 
       <section className="sw-dashboard-state" aria-labelledby="owner-security-title">
