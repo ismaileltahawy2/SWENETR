@@ -558,7 +558,7 @@ END;
   if (!protectedAggregationState.includes("held|" + associationSourceMatch[2])) {
     throw new Error("TAHAWY source or aggregation claim changed after rejected mutation: " + protectedAggregationState);
   }
-  console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, exact idempotent retry, source amount snapshot, and premature cash-route denial.");
+  console.log("[http-rpc-security] TAHAWY choice RPC verified authentication, beneficiary ownership, idempotency conflicts, source amount snapshot, Budget Surplus isolation, immutable claim history, compensation-before-reversal, and premature cash-route denial.");
 
 
   const associationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
