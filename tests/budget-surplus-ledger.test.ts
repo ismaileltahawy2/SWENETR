@@ -1,0 +1,50 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function migratedDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir).filter((name) => /^\d+_.*\.sql$/.test(name)).sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+  }
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("surplus-merchant", "Surplus Merchant", "surplus-merchant@example.invalid", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+    .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 1);
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 1_000, 500, 400, 100);
+  db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
+  return db;
+}
+
+test("clearly unearned referral and Association shares can be booked directly to Budget Surplus", () => {
+  const db = migratedDatabase();
+  try {
+    const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+    insert.run("surplus-referral", "surplus-allocation", "referral", 400, "EGP", "no_referral_attribution", "budget-surplus:surplus-allocation:referral");
+    insert.run("surplus-association", "surplus-allocation", "association", 100, "EGP", "no_eligible_merchants", "budget-surplus:surplus-allocation:association");
+    expect(db.query("SELECT bucket_key,amount_minor,currency,reason FROM budget_surplus_entries WHERE allocation_id=? ORDER BY bucket_key").all("surplus-allocation")).toEqual([
+      { bucket_key: "association", amount_minor: 100, currency: "EGP", reason: "no_eligible_merchants" },
+      { bucket_key: "referral", amount_minor: 400, currency: "EGP", reason: "no_referral_attribution" },
+    ]);
+  } finally { db.close(); }
+});
+
+test("Budget Surplus rejects currency mismatch, over-allocation, duplicate entries, edits and deletion", () => {
+  const db = migratedDatabase();
+  try {
+    const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+    expect(() => insert.run("surplus-wrong-currency", "surplus-allocation", "referral", 400, "USD", "no_referral_attribution", "budget-surplus:wrong-currency")).toThrow(/currency must match/);
+    expect(() => insert.run("surplus-overflow", "surplus-allocation", "association", 101, "EGP", "no_eligible_merchants", "budget-surplus:overflow")).toThrow(/exceeds remaining Association pool/);
+    insert.run("surplus-immutable", "surplus-allocation", "association", 100, "EGP", "no_eligible_merchants", "budget-surplus:surplus-allocation:association");
+    expect(() => db.query("UPDATE budget_surplus_entries SET amount_minor=99 WHERE id='surplus-immutable'").run()).toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM budget_surplus_entries WHERE id='surplus-immutable'").run()).toThrow(/cannot be deleted/);
+    expect(() => insert.run("surplus-duplicate", "surplus-allocation", "association", 1, "EGP", "fractional_minor_unit_remainder", "budget-surplus:duplicate")).toThrow();
+  } finally { db.close(); }
+});

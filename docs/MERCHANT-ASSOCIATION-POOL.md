@@ -34,8 +34,8 @@ The commission remains 1% of the eligible gross sale value, consistent with the 
 - Create a unique, immutable commission allocation record per qualifying order, with currency, basis, rule version, component amounts, status, timestamps and references. Prevent duplicate processing using a unique order/idempotency key.
 - Create one association reward record per qualifying merchant per order/product identity. Store the matching evidence and the eligibility snapshot needed for audit.
 - Divide the association pool equally in minor units. Any indivisible remainder must follow a documented deterministic fairness rule and remain fully accounted for; do not silently discard or transfer it. A merchant must never receive duplicate shares for duplicate listings.
-- If no valid referral is attributed, keep the 40% referral bucket unallocated/reserved pending an approved policy; do not silently transfer it to the project or association.
-- If no eligible matching merchants exist, keep the 10% association bucket in a visible, reconciled reserve/undistributed state; do not silently reassign it.
+- If referral attribution is ambiguous (for example, a supplied code has no verified owner yet), protect the 40% referral bucket in a review reserve. If no referral claim exists, transfer the unearned share directly to Budget Surplus.
+- If identity or eligibility is ambiguous, protect the affected Association amount in a review reserve. If the identity is verified and no eligible matching merchant exists, transfer the unearned share directly to Budget Surplus. Indivisible remainders also go directly to Budget Surplus.
 - Commission and reward states must be explicit (e.g. pending, eligible, held_for_review, cancelled/reversed, payable, paid) and separate from order state. Only the verified fulfillment/settlement policy may move them toward payable.
 - Cancellation, refund, return, chargeback or a reversed/invalid fulfillment must reverse or hold the relevant allocations exactly once. Every transition needs an append-only audit event. Never pay solely because a client reports an order as fulfilled.
 
@@ -65,8 +65,8 @@ Before any real payouts or public claim of financial benefit:
 
 1. 1,000 EGP qualifying sale → 10 EGP commission, 5 EGP project, 4 EGP referral, 1 EGP association pool.
 2. Twenty distinct eligible matching merchants → 5 piastres each; shares sum to exactly 1 EGP.
-3. Zero matching merchants → 1 EGP remains visible as undistributed reserve.
-4. No valid referral → referral 4 EGP is reserved and not silently reallocated.
+3. Verified product identity and zero matching merchants → the 1 EGP Association share is recorded directly in Budget Surplus.
+4. No referral claim → the 4 EGP referral share is recorded directly in Budget Surplus; an ambiguous supplied code remains reserved pending verification.
 5. Seller is excluded; a merchant with two matching listings counts once; different color/storage/condition/model/version does not match.
 6. Same canonical product identity with unvalidated/ambiguous attributes is held for review, not auto-rewarded.
 7. Duplicate fulfillment events/retries cannot create duplicate commission or rewards (idempotency).
@@ -91,8 +91,8 @@ Read-only inspection of `src/lib/api/commerce.functions.ts`, `migrations/0002_co
 ### 2026-10-20 — product identity and reward-distribution foundation
 
 - Merchant product entry now accepts brand, model, variant, capacity, memory, color, condition, region/version and optional barcode. When brand and model are present, it creates/reuses a canonical identity key and attaches the product; new identities default to **unverified**.
-- Order creation snapshots the product's canonical identity. On fulfillment, the allocation code checks that the identity is verified, selects active non-deleted matching listings from active Association members, groups by distinct merchant (so duplicate listings count once), excludes the selling merchant, and creates held reward-ledger rows using the equal-share helper. Any undistributed remainder is explicitly reserved.
-- **No automatic verification or payout is enabled.** There is not yet a trusted moderation workflow to promote an identity to verified, a verified referral-code-to-user mapping, or a release/payout workflow. Until those exist, new products remain unverified and the Association bucket remains reserved; no earnings are guaranteed.
+- Order creation snapshots the product's canonical identity. On fulfillment, the allocation code checks that the identity is verified, selects active non-deleted matching listings from active Association members, groups by distinct merchant (so duplicate listings count once), excludes the selling merchant, and creates held reward-ledger rows using the equal-share helper. Unearned amounts and indivisible remainders are recorded directly in Budget Surplus; ambiguous eligibility stays in a review reserve.
+- **No automatic verification or payout is enabled.** There is not yet a trusted moderation workflow to promote an identity to verified, a verified referral-code-to-user mapping, or a release/payout workflow. Until those exist, new products remain unverified and the Association bucket remains in a protected review reserve; confirmed unearned amounts go directly to Budget Surplus. No earnings are guaranteed.
 
 
 ## Controlled identity review (2026-10-20)
@@ -123,3 +123,8 @@ This principle applies to direct sales, referral links/affiliate sales, agency, 
 - Unauthorized configuration changes fail closed; existing transaction snapshots never change when future rates are edited.
 - No participant sees another participant's private financial records without lawful, role-authorized grounds.
 - Each live scheme has independent reconciliation, reversal handling, owner-approved configuration version and release/monitoring checks.
+
+
+## Budget Surplus — owner-approved core rule (2026-10-26)
+
+Any commission component clearly not earned by an eligible participant is transferred directly to the separate **Budget Surplus** account, with an immutable, idempotent, currency-specific ledger entry and an explicit reason. This includes a referral share when no referral claim exists, an Association share when the product identity is verified but no eligible matching merchants exist, and indivisible Association remainder. Do not move funds between the project share, referral system, Association, or other schemes. If eligibility or attribution is ambiguous and may still be valid, protect the amount in a named review reserve until evidence resolves it; ambiguity is not treated as final non-entitlement. Budget Surplus is a separate bank-linked accounting line, not an ordinary operating budget item. Each transaction's component allocations and destination ledger entries must reconcile exactly and be idempotent.
