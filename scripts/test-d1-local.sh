@@ -85,7 +85,7 @@ for TABLE in owner_policy_settings owner_policy_audit_events; do
   }
 done
 
-for TRIGGER in trg_owner_policy_audit_no_update trg_owner_policy_audit_no_delete trg_owner_policy_setting_requires_audit; do
+for TRIGGER in trg_owner_policy_audit_no_update trg_owner_policy_audit_no_delete trg_owner_policy_setting_requires_audit trg_owner_policy_audit_matches_current_state; do
   OWNER_POLICY_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$OWNER_POLICY_TRIGGER_CHECK"
   printf '%s' "$OWNER_POLICY_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
