@@ -163,9 +163,11 @@ describe("equal merchant association distribution", () => {
     }
   });
 
-  test("rejects invalid pool values and missing seller identity", () => {
+  test("rejects invalid pool values and non-canonical seller identities", () => {
     expect(() => distributeAssociationPool(-1, "seller", ["merchant-a"])).toThrow(RangeError);
-    expect(() => distributeAssociationPool(100, " ", ["merchant-a"])).toThrow(TypeError);
+    expect(() => distributeAssociationPool(100, "", ["merchant-a"])).toThrow(TypeError);
+    expect(() => distributeAssociationPool(100, "   ", ["merchant-a"])).toThrow(TypeError);
+    expect(() => distributeAssociationPool(100, " seller ", ["seller"])).toThrow(TypeError);
   });
 
   test("does not allocate an association reward to blank, duplicate, seller, or malformed identities", () => {
