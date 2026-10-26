@@ -120,6 +120,25 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
 
+test("fulfillment fails closed unless every commission component and reserve pool reconciles", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  const fulfillmentGuardSql = extractPreparedSql(handler).find((sql) => sql.includes("'fulfillment_guard'"));
+
+  expect(fulfillmentGuardSql).toBeDefined();
+  expect(handler).toContain("const componentAccrualStatements = [");
+  expect(handler).toContain("statements.splice(1, 0, ...componentAccrualStatements)");
+  expect(handler).toContain("results = await db.batch(statements)");
+  expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
+  expect(fulfillmentGuardSql).toContain("a.association_pool_minor");
+  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
+  expect(fulfillmentGuardSql).toContain("ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy");
+  expect(fulfillmentGuardSql).toContain("ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy");
+  expect(fulfillmentGuardSql).toContain("ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy");
+  expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
+});
+
 test("canonical identity review is fail-closed and server-authorized", () => {
   const start = api.indexOf("export const reviewCanonicalProductIdentity");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
