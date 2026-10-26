@@ -1829,6 +1829,14 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       "merchant-reserve-test", "customer-reserve-test", 1, 2, "EGP",
       "commission-split-v2-50-20-20-10", "test ancestry", "test attribution",
     );
+    // Updating a valid reward must not bypass the component cap enforced on inserts.
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET amount_minor=3 WHERE id='tree-cap-v2-valid'",
+    ).run()).toThrow(/referral tree rewards exceed the fixed 20% tree component/);
+    expect(db.query(
+      "SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-cap-v2-valid'",
+    ).get()).toEqual({ amount_minor: 2 });
+
     // The tree component is only 2 minor units; an additional reward must not
     // consume any of the independent transaction-referral or Association shares.
     db.query(
@@ -1856,6 +1864,14 @@ test("versioned referral ledgers cannot exceed their independent 20% allocation 
       "customer-reserve-test", "merchant-reserve-test", 1, "EGP",
       "commission-split-v2-50-20-20-10", "test reroute evidence",
     )).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+
+    // The transaction-referral component has an independent update-time cap too.
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET amount_minor=3 WHERE id='transaction-cap-v2-valid'",
+    ).run()).toThrow(/transaction referral rewards exceed the fixed 20% transaction component/);
+    expect(db.query(
+      "SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-cap-v2-valid'",
+    ).get()).toEqual({ amount_minor: 2 });
 
     expect(db.query(
       "SELECT SUM(amount_minor) AS total FROM referral_tree_rewards WHERE allocation_id='allocation-referral-cap-v2'",
