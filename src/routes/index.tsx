@@ -665,7 +665,7 @@ function HomePage() {
                           language === "ar" ? "ar-EG" : "en-EG",
                         )}
                       </strong>
-                      <small>{t("عمولة SWENETR (١٪) منفصلة: ", "Separate SWENETR commission (1%): ")}{money(product.swenetr_commission_unit_minor ?? 0, product.currency, language === "ar" ? "ar-EG" : "en-EG")}</small>
+                      <small>{t("عمولة SWENETR التقديرية للوحدة (١٪): ", "Indicative SWENETR commission per unit (1%): ")}{money(product.swenetr_commission_unit_minor ?? 0, product.currency, language === "ar" ? "ar-EG" : "en-EG")}</small>
                     </div>
                     <button
                       disabled={product.stock < 1}
@@ -904,7 +904,7 @@ function HomePage() {
             </div>
             <div className="sw-price-disclosure">
               <p>{t("سعر المنتج الذي حدده التاجر:", "Merchant's listed product price:")} {money(selectedProduct.price_minor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
-              <p>{t("عمولة SWENETR (١٪) — بند منفصل:", "SWENETR commission (1%) — separate line item:")} {money(selectedProduct.swenetr_commission_unit_minor ?? 0, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
+              <p>{t("عمولة SWENETR التقديرية للوحدة (١٪):", "Indicative SWENETR commission per unit (1%):")} {money(selectedProduct.swenetr_commission_unit_minor ?? 0, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</p>
               <small>{t("قد تفرض المنصات الخارجية رسومًا وفق سياستها وشروطها، إذا انطبقت؛ وهي منفصلة عن سعر التاجر وعمولة SWENETR.", "External platforms may apply fees under their own policies and terms where applicable; these are separate from the merchant price and SWENETR commission.")}</small>
             </div>
             <form className="sw-form" onSubmit={handleOrder}>
