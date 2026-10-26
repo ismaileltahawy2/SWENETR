@@ -63,7 +63,7 @@ async function currentUser(): Promise<PublicUser | null> {
   const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
-const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]) });
+const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
   const ip = requestIp();
   if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
@@ -73,16 +73,33 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   const email = data.email.toLowerCase();
   const exists = await db.prepare("SELECT id FROM users WHERE email=?").bind(email).first<{id:string}>();
   if (exists) return { ok: false as const, message: "البريد الإلكتروني مسجل بالفعل. سجّل الدخول بدلًا من إنشاء حساب جديد." };
+  const suppliedReferralCode = data.referralCode.trim();
+  let referrerUserId: string | null = null;
+  if (suppliedReferralCode) {
+    const referrer = await db.prepare("SELECT user_id FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active' LIMIT 1")
+      .bind(suppliedReferralCode).first<{user_id:string}>();
+    if (!referrer) return { ok: false as const, message: "كود الإحالة غير صحيح أو غير مفعّل. راجع الكود أو أنشئ الحساب دون إحالة." };
+    referrerUserId = referrer.user_id;
+  }
   const salt = randomSalt();
   const hash = await passwordHash(data.password, salt);
   const id = uuid();
   const token = uuid();
-  // Keep account creation and its initial session atomic: never leave a partially
-  // registered account if session persistence fails.
-  await db.batch([
+  // Keep account creation, its initial session, and verified registration-code ancestry atomic.
+  const statements = [
     db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
     db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
-  ]);
+  ];
+  if (referrerUserId) {
+    const edgeId = uuid();
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,verified_at) SELECT ?,user_id,?,referral_code,'verified',json_object('method','registration_code','sessionId',?,'verifiedAt',datetime('now')),datetime('now') FROM user_referral_codes WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?")
+      .bind(edgeId,id,token,referrerUserId,suppliedReferralCode,id));
+    // If the code was disabled or the edge could not be recorded during the batch,
+    // force a NOT NULL failure so account, session and ancestry all roll back together.
+    statements.push(db.prepare("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard' WHERE NOT EXISTS (SELECT 1 FROM referral_tree_edges WHERE child_user_id=?)")
+      .bind(uuid(),id,id));
+  }
+  await db.batch(statements);
   setSessionCookie(token, 60 * 60 * 24 * 30);
   return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
 });
