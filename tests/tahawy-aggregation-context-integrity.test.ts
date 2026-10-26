@@ -230,4 +230,31 @@ describe("TAHAWY aggregation source precision integrity", () => {
     ).get()).toEqual({ count: 1 });
   });
 
+
+  test("allows referral source cancellation after an exact compensating reversal is recorded", () => {
+    const sourceId = "compensated-referral-source";
+    const claimId = "compensated-referral-claim";
+    insertClaim(claimId, {
+      source_entitlement_id: sourceId,
+      idempotency_key: "aggregate:compensated-referral-source",
+    });
+    insertClaim("compensated-referral-reversal", {
+      entry_kind: "reversal",
+      source_entitlement_id: sourceId,
+      idempotency_key: "reverse:compensated-referral-source",
+      compensates_entry_id: claimId,
+    });
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status = 'cancelled' WHERE id = ?",
+    ).run(sourceId)).not.toThrow();
+
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id = ?",
+    ).get(sourceId)).toEqual({ status: "cancelled" });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries WHERE entry_kind = 'reversal' AND compensates_entry_id = ?",
+    ).get(claimId)).toEqual({ count: 1 });
+  });
+
 });
