@@ -43,6 +43,7 @@ function DeveloperBudgetSurplusPage() {
         <p className="sw-overline">PRIVATE DEVELOPER CONTROL</p>
         <h1>دفتر <em>فائض الميزانية</em></h1>
         <p>بيانات مالية حساسة. الوصول يُتحقق منه على الخادم، ولا تكفي صلاحية الواجهة وحدها.</p>
+        <p>تنبيه محاسبي: السجل الحالي يعرض القيود المخزنة بوحدات العملة الصغرى؛ ربط TAHAWY بكل مسارات الصفقات والتسوية ما زال يتطلب ترحيلًا محاسبيًا واختبارات مطابقة قبل اعتباره دفترًا نهائيًا.</p>
         {loading ? <p role="status">جارٍ التحقق من صلاحية الوصول وتحميل السجل…</p> : null}
         {!loading && result && !result.ok ? (
           <p role="alert">{result.message}</p>
