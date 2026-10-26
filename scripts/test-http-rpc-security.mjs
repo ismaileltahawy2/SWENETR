@@ -519,7 +519,7 @@ END;
     sourceEntitlementId: aggregationSourceId + "-conflict",
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (conflictingSameKeyChoice.response.status >= 500 || conflictingSameKeyChoice.okValue?.s !== 3) {
-    throw new Error("A reused idempotency key with a conflicting route was not rejected: HTTP " + conflictingSameKeyChoice.response.status + " " + conflictingSameKeyChoice.body.slice(0, 900));
+    throw new Error("A reused idempotency key with a conflicting source entitlement was not rejected: HTTP " + conflictingSameKeyChoice.response.status + " " + conflictingSameKeyChoice.body.slice(0, 900));
   }
   const prematureCashChoice = await postServerFunction(aggregationChoiceId, {
     ...aggregationChoicePayload,
