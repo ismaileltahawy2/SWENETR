@@ -66,8 +66,9 @@ test("referral commission follows the order lifecycle without changing non-refer
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start);
   const handler = api.slice(start, end);
-  expect(handler).toContain("commission_status=CASE WHEN referral_code IS NOT NULL AND commission_status IN ('pending','eligible') THEN 'cancelled' ELSE commission_status END");
-  expect(handler).toContain("commission_status=CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible' ELSE commission_status END");
+  expect(handler).toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'cancelled' ELSE commission_status END");
+  expect(handler).toContain("no_verified_referral");
+  expect(handler).not.toContain("commission_status='eligible'");
   expect(handler).toContain("status IN ('pending','accepted')");
 });
 
@@ -90,8 +91,10 @@ test("commission cannot become eligible before the merchant fulfills the order",
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start);
   const handler = api.slice(start, end);
-  expect(handler).toContain("const expectedStatus = data.status === \"accepted\" ? \"pending\" : \"accepted\"");
-  expect(handler).toContain("CASE WHEN ?='fulfilled' AND referral_code IS NOT NULL AND commission_status='pending' THEN 'eligible'");
+  expect(handler).toContain('if (data.status === "fulfilled")');
+  expect(handler).toContain('order.status !== "accepted"');
+  expect(handler).toContain("no_verified_referral");
+  expect(handler).not.toContain("commission_status='eligible'");
 });
 
 test("referral codes are rejected until they can be validated", () => {
