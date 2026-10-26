@@ -19,6 +19,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 
 ## 2. Architecture boundaries
 
+- **Repository readiness conflict:** README.md says the full application source migration is incomplete and the repository must not be treated as deployable, while the Master Plan describes a deployed first release. These statements require evidence-based reconciliation; do not infer deployability from either statement alone.
 - **Product/source of truth:** one shared merchant/product/order/inventory model; do not create duplicate module-specific sources of truth.
 - **Server trust boundary:** server-derived identity, tenant/owner scope, amounts, eligibility, and trusted configuration; client state or route visibility is never authorization.
 - **Transaction integrity:** atomic writes, idempotency, concurrency-safe state transitions, immutable snapshots, append-only audit evidence, and explicit compensating entries for reversals.
@@ -30,7 +31,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 ## 3. Ordered implementation queue
 
 ### P0 — Re-establish one reliable source of truth and protect the foundation
-1. Reconcile contradictory or stale governance instructions and decision records. The current root `AGENTS.md` describes a scroll-scrub/Higgsfield website template and gives instructions inconsistent with the SWENETR commerce architecture and package scripts. Treat this as a documented repository-governance conflict; do not silently rewrite or follow it to change product scope. Determine its intended scope before using it as project architecture authority.
+1. Reconcile contradictory or stale governance instructions and decision records, including the README-versus-Master-Plan readiness mismatch. The current root `AGENTS.md` describes a scroll-scrub/Higgsfield website template and gives instructions inconsistent with the SWENETR commerce architecture and package scripts. Treat this as a documented repository-governance conflict; do not silently rewrite or follow it to change product scope. Determine its intended scope before using it as project architecture authority.
 2. Keep Master Plan, Execution Register, Error Triage, commission policy, wallet policy, owner-control contract, and test plan consistent. Preserve history; label superseded decisions instead of erasing them.
 3. Verify current branch head and status for the exact commit before planning around CI. Diagnose one reproducible failure at a time; do not add unrelated features while a P0 regression is unresolved.
 4. Review migration order and dependencies, immutable order/commission snapshots, schema constraints, clean local migration chain, and local-only test isolation. No production migration or data mutation.
