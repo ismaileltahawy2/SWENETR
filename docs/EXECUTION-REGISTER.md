@@ -709,3 +709,13 @@ This section is the active dependency order. Older checklists remain historical 
 - CI command `test:http-rpc-security` is run after the Cloudflare Worker build and transport-contract check on the configured ledger/Cloudflare branches.
 - Verification: CircleCI `ci/circleci: verify` reported **success** on commit [`5ce564c`](https://github.com/ismaileltahawy2/SWENETR/commit/5ce564cdeeac68fc5e9c94274e69cb3e8b8cf219), [run details](https://app.circleci.com/workflow/7959fae3-357d-4bb8-971f-80f0a11851c3/job/b02f9b37-79a4-4c5d-9c2e-d763985fd418).
 - Status: **TESTED** for transport ID mapping and unauthenticated/CSRF HTTP smoke only. This does not close the real session, ownership/role, checkout concurrency, terminal race, or atomic rollback acceptance gates. Next priority is to extend the same isolated built-Worker harness to authenticated sessions and order-state transitions without copying handler SQL into tests.
+
+## Verification checkpoint — authenticated order lifecycle over built Worker RPC (2026-10-26)
+
+- Extended `scripts/test-http-rpc-security.mjs` with disposable local merchant/customer/session/product/order fixtures. The harness still derives `updateOrderStatus` and `logoutAccount` RPC IDs from the exact built server bundle rather than hard-coding IDs.
+- Verified over actual HTTP/RPC: unauthenticated mutation denial; customer-role, cross-merchant, and expired-session denial; owner acceptance; logout deleting the server session and expiring the cookie; stale-cookie replay denial; and rejection of authenticated cross-origin / Origin-and-Referer-absent mutation attempts.
+- Verified persisted state after cancellation: order terminal state, stock restored exactly once, one cancellation event, no allocation; retry leaves state unchanged.
+- Verified persisted state after fulfillment: one allocation and one commission event, stock remains reserved, and retry does not duplicate allocation/event.
+- Verified a real concurrent cancellation-versus-fulfillment race through the built Worker. CircleCI passed with exactly one terminal winner and a consistent final order/stock/allocation state.
+- Verification: CircleCI `ci/circleci: verify` reported **success** on commit [`84987cd`](https://github.com/ismaileltahawy2/SWENETR/commit/84987cdf027cc15bc72b144625ebcc6eb3dbd967), [run details](https://app.circleci.com/workflow/314a4e29-a0b6-40cb-82d7-99ba708dcc9c/job/141d7065-a88b-4ec8-8801-ff821b8904eb).
+- Status: **TESTED** for the cases above. Remaining P0 integration gates: actual registration/login cookie issuance, checkout stock race through the RPC boundary, deterministic failure injection proving atomic rollback, and Association eligibility races. No production/preview database, payout, or deployment was touched.
