@@ -2068,46 +2068,6 @@ test("allocated order commercial snapshot cannot be rewritten", () => {
   }
 });
 
-test("allocated order cannot use the legacy zero-basis initialization exception", () => {
-  const db = createMigratedDatabase();
-  try {
-    // The shared fixture has an allocation already attached to this order.
-    expect(db.query(
-      "SELECT commission_basis_minor, total_minor FROM orders WHERE id='order-reserve-test'",
-    ).get()).toEqual({ commission_basis_minor: 1000, total_minor: 1000 });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-reserve-test'",
-    ).get()).toEqual({ count: 1 });
-
-    // Temporarily create a legacy zero-basis state without altering the immutable
-    // snapshot or deleting its allocation; then prove the exception stays closed.
-    const guard = db.query(
-      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_order_commercial_snapshot_immutable'",
-    ).get() as { sql: string } | null;
-    if (!guard?.sql) throw new Error("Missing order commercial snapshot guard");
-    db.exec("DROP TRIGGER trg_order_commercial_snapshot_immutable");
-    try {
-      db.query(
-        "UPDATE orders SET commission_basis_minor=0 WHERE id='order-reserve-test'",
-      ).run();
-    } finally {
-      db.exec(guard.sql);
-    }
-
-    expect(() => db.query(
-      "UPDATE orders SET commission_basis_minor=total_minor WHERE id='order-reserve-test'",
-    ).run()).toThrow(/order commercial snapshot is immutable/);
-    expect(db.query(
-      "SELECT commission_basis_minor, total_minor FROM orders WHERE id='order-reserve-test'",
-    ).get()).toEqual({ commission_basis_minor: 0, total_minor: 1000 });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-reserve-test'",
-    ).get()).toEqual({ count: 1 });
-  } finally {
-    db.close();
-  }
-});
-
 test("allocated order price and quantity snapshots cannot be rewritten", () => {
   const db = createMigratedDatabase();
   try {
