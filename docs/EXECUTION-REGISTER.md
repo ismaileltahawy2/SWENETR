@@ -7,7 +7,7 @@
 
 **Canonical ordering:** `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md` supersedes earlier conflicting "Immediate next work order" lists for task ordering only. It does not delete accepted requirements or authorize deployment/financial activation.
 
-**Observed branch head at checkpoint:** `153acf3c17e4cfaa62a1abad4555afdff353a23e` — documentation reconciliation commit. CircleCI `ci/circleci: verify` reported **success** for this exact commit. The nearby predecessor `06f44f3eea04a7a28d6797c53e6c13edea18585b` reported failure; its precise failure cause is not inferred. Recheck status on every new head.
+**Observed verification checkpoint — 2026-10-27:** commit `c940b2cbf3985db7229519fb914ed50fb31c18be` adds `seroval` as an explicit development dependency and records it in `bun.lock`, after CircleCI run #1791 failed while importing `seroval` from `scripts/test-http-rpc-security.mjs`. CircleCI `ci/circleci: verify` reported **success** for this exact commit (workflow/job status checked after the dependency fix). This closes the missing-direct-dependency failure for that commit only; it does not establish production readiness or close other P0 gates. Recheck status on every new head.
 
 **Current priority status (scope, not a percentage claim):**
 - P0 governance/source reconciliation: **IN PROGRESS** — root `AGENTS.md` conflicts with SWENETR's commerce architecture; README source-migration statement conflicts with older Master Plan readiness wording. The conflict is documented; intended scope and actual source/bindings still need evidence-based resolution.
