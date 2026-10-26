@@ -146,6 +146,21 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
+  test("rejects project-level or undefined sources that are not beneficiary-owned reward rows", () => {
+    expect(() => insertEntry(claim({
+      id: "project-source",
+      source_entitlement_type: "commission_component_accrual",
+      source_entitlement_id: "project-component",
+      idempotency_key: "aggregate:project-component",
+    }))).toThrow();
+    expect(() => insertEntry(claim({
+      id: "unknown-source",
+      source_entitlement_type: "other_approved",
+      source_entitlement_id: "unknown-source-id",
+      idempotency_key: "aggregate:unknown-source",
+    }))).toThrow();
+  });
+
   test("enforces unique idempotency keys", () => {
     insertEntry(claim());
     expect(() => insertEntry(claim({
