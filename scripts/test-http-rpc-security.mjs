@@ -115,6 +115,8 @@ INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-c','RPC Test Merchant C','rpc-merchant-c@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-association','SWENETR Test Brand','RPC Model','new','rpc-association-canonical-key','verified',datetime('now'));
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
@@ -196,6 +198,8 @@ VALUES ('rpc-session-merchant-b','rpc-merchant-b',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-owner-policy','rpc-owner-policy',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-expired','rpc-merchant-a',datetime('now','-1 minute'));
 CREATE TRIGGER rpc_force_order_insert_failure
 BEFORE INSERT ON orders
@@ -234,6 +238,7 @@ END;
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
+  const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
