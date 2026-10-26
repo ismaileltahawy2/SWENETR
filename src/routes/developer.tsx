@@ -5,6 +5,7 @@ import { getOwnerBudgetSurplusLedger } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/developer")({ component: DeveloperBudgetSurplusPage });
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
+type PageLedgerResult = LedgerResult | { ok: false; message: "تعذر تحميل دفتر الفائض بأمان." };
 
 const ownerModules = [
   {
@@ -46,7 +47,7 @@ const ownerModules = [
 ];
 
 function formatMinor(amountMinor: number, currency: string) {
-  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
+  const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   return new Intl.NumberFormat("ar-EG", {
     style: "currency",
     currency,
@@ -56,7 +57,7 @@ function formatMinor(amountMinor: number, currency: string) {
 }
 
 function DeveloperBudgetSurplusPage() {
-  const [result, setResult] = useState<LedgerResult | null>(null);
+  const [result, setResult] = useState<PageLedgerResult | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
