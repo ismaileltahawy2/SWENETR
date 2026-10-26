@@ -1246,3 +1246,24 @@ test("commission reserve identity and positive amount cannot be rewritten", () =
     db.close();
   }
 });
+
+
+test("commission reserves reject fractional and unsafe minor-unit amounts", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insert = db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)");
+
+    expect(() => insert.run(
+      "reserve-fractional-minor", "allocation-reserve-test", "referral", 1.5, "no_verified_referral",
+    )).toThrow(/positive safe integer minor-unit amount/);
+
+    expect(() => insert.run(
+      "reserve-unsafe-minor", "allocation-reserve-test", "referral", Number.MAX_SAFE_INTEGER + 1, "no_verified_referral",
+    )).toThrow(/positive safe integer minor-unit amount/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-fractional-minor','reserve-unsafe-minor')").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
