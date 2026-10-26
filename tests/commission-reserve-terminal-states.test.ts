@@ -1361,3 +1361,59 @@ test("Association pool reward ledger rejects fractional and unsafe minor-unit am
     db.close();
   }
 });
+
+
+test("reversed transaction referrals and TAHAWY component accruals cannot be reopened", () => {
+  const db = createMigratedDatabase();
+  try {
+    const transactionCap = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_transaction_referral_reward_component_cap'",
+    ).get() as { sql: string } | null;
+    if (!transactionCap?.sql) throw new Error("Missing transaction referral component cap");
+    db.exec("DROP TRIGGER trg_transaction_referral_reward_component_cap");
+    try {
+      db.query(
+        "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "transaction-referral-reversed-terminal", "allocation-reserve-test", "order-reserve-test",
+        "merchant-reserve-test", "customer-reserve-test", 1, "EGP",
+        "transaction-referral-test-v1", "historical-test-fixture", "reversed",
+      );
+    } finally {
+      db.exec(transactionCap.sql);
+    }
+
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='held' WHERE id='transaction-referral-reversed-terminal'",
+    ).run()).toThrow(/transaction referral reward terminal status is immutable/);
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE id='transaction-referral-reversed-terminal'",
+    ).get()).toEqual({ status: "reversed" });
+
+    const snapshotGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_commission_component_accrual_matches_snapshot'",
+    ).get() as { sql: string } | null;
+    if (!snapshotGuard?.sql) throw new Error("Missing TAHAWY component accrual snapshot guard");
+    db.exec("DROP TRIGGER trg_commission_component_accrual_matches_snapshot");
+    try {
+      db.query(
+        "INSERT INTO commission_component_accruals (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,status,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "component-accrual-reversed-terminal", "allocation-reserve-test", "order-reserve-test",
+        "project", "1", "EGP", "commission-split-v2-50-20-20-10", "reversed",
+        "component-accrual:reversed-terminal",
+      );
+    } finally {
+      db.exec(snapshotGuard.sql);
+    }
+
+    expect(() => db.query(
+      "UPDATE commission_component_accruals SET status='held' WHERE id='component-accrual-reversed-terminal'",
+    ).run()).toThrow(/TAHAWY component accrual reversed status is immutable/);
+    expect(db.query(
+      "SELECT status FROM commission_component_accruals WHERE id='component-accrual-reversed-terminal'",
+    ).get()).toEqual({ status: "reversed" });
+  } finally {
+    db.close();
+  }
+});
