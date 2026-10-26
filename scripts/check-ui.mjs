@@ -70,7 +70,7 @@ const developerRoutePath = join(root, "src/routes/developer.tsx");
 if (existsSync(developerRoutePath)) {
   const developerRoute = readFileSync(developerRoutePath, "utf8");
   const projectShareSection = developerRoute.match(
-    /<section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">[\\s\\S]*?<\\/section>/,
+    /<section className="sw-dashboard-state" aria-labelledby="project-share-policy-title">[\s\S]*?<\/section>/,
   )?.[0];
   if (!projectShareSection) {
     failures.push("src/routes/developer.tsx — missing owner project-share policy control");
