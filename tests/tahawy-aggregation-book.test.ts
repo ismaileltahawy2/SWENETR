@@ -441,4 +441,27 @@ describe("isolated TAHAWY aggregation book", () => {
       idempotency_key: "aggregate:source-entitlement-1",
     }))).toThrow();
   });
+
+  test("rejects claiming a reversed Association entitlement", () => {
+    seedAssociationEntitlement("reversed-association-source");
+    db.query(
+      "UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = ?",
+    ).run("reversed-association-source");
+
+    expect(() => insertEntry(claim({
+      id: "reversed-association-claim",
+      account_user_id: "association-beneficiary",
+      source_entitlement_type: "association_reward_tahawy",
+      source_entitlement_id: "reversed-association-source",
+      amount_tahawy: "1000",
+      source_currency: "EGP",
+      source_amount_minor: null,
+      idempotency_key: "aggregate:reversed-association-source",
+    }), false)).toThrow(/cannot claim a cancelled or reversed source entitlement/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries",
+    ).get()).toEqual({ count: 0 });
+  });
+
 });
