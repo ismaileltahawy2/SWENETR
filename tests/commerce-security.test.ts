@@ -155,7 +155,7 @@ test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and
   expect(handler).toContain("issuanceEnabled: false as const");
   expect(handler).toContain("liveCurrencySettlementEnabled: false as const");
   expect(handler).toContain("marketTradingEnabled: false as const");
-  expect(handler).not.toMatch(/\\b(?:INSERT\\s+INTO|UPDATE\\s+\\w+|DELETE\\s+FROM)\\b/i);
+  expect(handler).not.toMatch(/\b(?:INSERT\s+INTO|UPDATE\s+\w+|DELETE\s+FROM)\b/i);
 });
 
 
