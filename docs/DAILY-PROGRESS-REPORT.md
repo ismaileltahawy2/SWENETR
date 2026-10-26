@@ -87,3 +87,12 @@ For each workstream, compute its percentage as the weighted average of its concr
 - **Non-negotiable:** SWENETR and live currencies must never be exchanged/converted in either direction; do not enable mining, trading, redemption or imply SWENETR is live before legal, accounting/tax, security and explicit owner approval gates pass.
 - **Implementation status:** future requirement documented; mining/issuance is not implemented. Overall project completion remains **baseline pending audit**.
 
+
+
+## Owner decision: future SWENETR mining + separate Budget Surplus valuation line — 2026-10-26
+
+- SWENETR is a future digital currency mined/issued against eligible TAHAWY from completed transactions, sales commissions and qualifying referrals; mining/issuance is deferred pending a lawful method.
+- Planned ratio: 100,000,000 eligible TAHAWY per planned SWENETR unit. This is not an FX rate or a guarantee of fiat value.
+- No SWENETR/live-currency conversion in either direction; no assumption that SWENETR equals any live currency or its smallest unit.
+- A separate owner-only Budget Surplus line is required to record the live-currency valuation associated with aggregation activity in TAHAWY units, using a formula still to be defined and approved. This is not part of customer wallets and must not be described as SWENETR backing without separate approval.
+- Implementation remains pending design, legal/accounting review and tests; project completion remains **baseline pending audit**.
