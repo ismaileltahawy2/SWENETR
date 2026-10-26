@@ -101,7 +101,13 @@ export function distributeAssociationPool(
   candidateMerchantIds: readonly string[],
 ): AssociationDistribution {
   assertMinorAmount(poolMinor, "poolMinor");
-  if (!sellerMerchantId.trim()) throw new TypeError("sellerMerchantId is required");
+  if (
+    typeof sellerMerchantId !== "string" ||
+    sellerMerchantId.length === 0 ||
+    sellerMerchantId !== sellerMerchantId.trim()
+  ) {
+    throw new TypeError("sellerMerchantId must be a non-empty, trimmed identity");
+  }
 
   const eligibleMerchantIds = [...new Set(candidateMerchantIds)]
     .filter(
