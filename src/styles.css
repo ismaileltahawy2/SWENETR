@@ -715,4 +715,10 @@ a { color: inherit; text-decoration: none; }
 /* Owner-only project commission-share exception control remains informational until its audited server setting exists. */
 .sw-owner-policy-option { display:flex; align-items:flex-start; gap:12px; margin-top:18px; padding:16px; border:1px solid rgba(215,181,109,.24); border-radius:14px; background:rgba(215,181,109,.045); color:var(--sw-gold-light); line-height:1.8; }
 .sw-owner-policy-option input { flex:0 0 auto; width:18px; height:18px; margin-top:5px; accent-color:var(--sw-gold-light); }
+.sw-owner-policy-form { display:grid; gap:9px; margin-top:16px; max-width:720px; }
+.sw-owner-policy-form label { color:var(--sw-text,#f4f0e8); font-size:13px; line-height:1.7; }
+.sw-owner-policy-form input, .sw-owner-policy-form textarea { width:100%; min-width:0; border:1px solid rgba(215,181,109,.28); border-radius:10px; padding:11px 12px; background:rgba(0,0,0,.22); color:var(--sw-text,#f4f0e8); font:inherit; }
+.sw-owner-policy-form textarea { resize:vertical; }
+.sw-owner-policy-form input:focus-visible, .sw-owner-policy-form textarea:focus-visible, .sw-owner-policy-form button:focus-visible { outline:2px solid var(--sw-gold-light); outline-offset:2px; }
+.sw-owner-policy-form button:disabled { cursor:not-allowed; opacity:.45; }
 #project-share-policy-status { color:var(--sw-muted,#aaa); font-size:12px; line-height:1.9; }
