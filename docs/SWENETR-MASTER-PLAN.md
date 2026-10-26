@@ -661,3 +661,48 @@ SWENETR is intended to become a digital currency mined/issued against eligible T
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
 - Keep completed live-currency amounts in the ordinary live-currency wallet and fractional/sub-minor-unit TAHAWY accumulation in its dedicated SWENETR-path aggregation book; never merge the books or route aggregation entries through Budget Surplus. A source entitlement must not be consumed twice.
+
+
+## Architecture-ordered execution plan — owner-approved update (2026-10-26)
+
+This section orders implementation by dependency and risk. It does not claim planned components are implemented, and it does not authorize merging, production changes, real-money movement, or issuance.
+
+### Layer 0 — Source of truth and invariant preservation (P0)
+1. Keep the master plan, execution register, error triage, and dated decision records aligned; retain older records as history while explicitly marking superseded rules.
+2. Preserve immutable historical order/commission snapshots and the 2026-10-01 project milestone. Do not rewrite historical allocations to match newer rules.
+3. Keep CI results tied to exact commit SHAs; a pending check is not a pass and unit tests are not production acceptance.
+
+### Layer 1 — Financial primitives and immutable source entitlements (P0)
+1. Verify exact minor-unit and TAHAWY arithmetic, currency precision metadata, overflow guards, deterministic 50/20/20/10 commission allocation, and conservation invariants.
+2. Verify each commission/referral/Association component is tied to the immutable allocation snapshot, with idempotency, eligibility states, reversals/compensating entries and no double counting.
+3. Keep the ordinary live-currency wallet, TAHAWY entitlement accruals, TAHAWY-to-live-currency reporting/conversion records, and all scheme ledgers distinct.
+
+### Layer 2 — Server authorization and transaction integrity (P0)
+1. Audit authenticated server handlers and direct API paths for owner/tenant scope, role checks, CSRF/session rules, rate limits and fail-closed behavior.
+2. Exercise order creation/fulfillment/cancellation, stock reservation/restoration, commission reserve terminal states, duplicate submissions, concurrency and rollback against an isolated local Worker/D1 harness.
+3. Do not use remote/production data for tests; preserve all migration history and prove migrations on a clean local database before considering populated-database compatibility.
+
+### Layer 3 — TAHAWY aggregation book for future SWENETR path (P1, dependent on Layers 0–2)
+1. First inspect current migrations, handlers and schema for an existing equivalent. Do not reuse `budget_surplus_entries` or `budget_surplus_tahawy_entries`.
+2. If no equivalent exists, design an additive migration for a separate immutable per-account aggregation book with exact TAHAWY quantity, original source amount/currency, source entitlement/event references, actual FX quote metadata when applicable, idempotency, status and reversal links.
+3. Add server-side account authorization, one-time source-entitlement consumption, concurrency/duplicate protection, reconciliation and tests proving aggregation never mutates Budget Surplus or ordinary wallets.
+4. UI may label this as **accumulated TAHAWY for the future SWENETR path**; it must not present those units as already-issued SWENETR.
+
+### Layer 4 — Threshold choice and prohibited market activity (P1, design only until gates pass)
+1. The planning threshold is 100 planned SWENETR units = 10,000,000,000 TAHAWY under the denomination rule of 100,000,000 TAHAWY per planned unit. This denomination is not an FX rate or value promise.
+2. At the threshold, the future design may offer the account holder a choice to continue/retain the accumulation path or request a separately approved live-currency-wallet route. No automatic conversion and no implementation until legal, accounting/tax, security, quote, authorization, atomic-ledger, reversal/reconciliation and owner-approval gates pass.
+3. **Buying and selling SWENETR are prohibited.** No order book, trading, third-party purchase/sale, or purchase of SWENETR using live currency. The conditional threshold route is not a market.
+4. Do not allow post-issuance SWENETR-to-TAHAWY conversion. Mining/issuance and real-money settlement remain disabled until all required gates are met.
+
+### Layer 5 — UI and operational acceptance (P1/P2)
+1. Show cash amounts only in the corresponding live-currency wallet; show fractional/sub-minor-unit TAHAWY in the separate future-path accumulation view. Do not mix them or call them cash.
+2. Clearly mark unavailable legal/payment/mining integrations as inactive, with no implied market value or redemption promise.
+3. Close each task only with commit evidence, relevant tests, current CI status and explicit notes about any acceptance still blocked.
+
+### Immediate work queue
+- **P0.1:** inspect latest CircleCI result and the exact failing assertions, if any; do not assume green from an earlier commit.
+- **P0.2:** audit current code/schema for conversion writer boundaries, commission reserve terminal-state invariants, and the earlier reported conversion validation regressions.
+- **P0.3:** resolve reproducible failures one at a time with focused regression tests, then run the configured validation suite.
+- **P0.4:** continue isolated Worker/D1 handler integration coverage.
+- **P1.1:** inspect for an existing aggregation book; only then author an additive schema/handler design if needed.
+- **P1.2:** add the threshold-choice UI only after the server contract and all safety/legal activation gates are documented; keep it disabled until approval.
