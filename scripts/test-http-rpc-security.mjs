@@ -259,6 +259,63 @@ END;
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
 
+  const ownerPolicyEnablePayload = {
+    enabled: true,
+    idempotencyKey: "10000000-0000-4000-8000-000000000020",
+    reason: "Owner approved controlled project share exception test",
+    confirmationPhrase: "PROJECT_SHARE_EXCEPTION",
+  };
+  const unauthorizedOwnerPolicy = await postServerFunction(ownerPolicyId, ownerPolicyEnablePayload, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (unauthorizedOwnerPolicy.response.status >= 500 || unauthorizedOwnerPolicy.okValue?.s !== 3) {
+    throw new Error("Non-owner was not denied project-share policy mutation: " + unauthorizedOwnerPolicy.body.slice(0, 900));
+  }
+  const initialOwnerPolicyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
+  if (!initialOwnerPolicyState.includes("0|0|0")) {
+    throw new Error("Denied owner policy mutation changed the setting or audit history: " + initialOwnerPolicyState);
+  }
+
+  const ownerPolicyEnabled = await postServerFunction(ownerPolicyId, ownerPolicyEnablePayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerPolicyEnabled.response.status >= 500 || ownerPolicyEnabled.okValue?.s !== 2) {
+    throw new Error("Configured owner could not enable the explicitly confirmed policy: " + ownerPolicyEnabled.body.slice(0, 1000));
+  }
+  const enabledOwnerPolicyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
+  if (!enabledOwnerPolicyState.includes("1|1|1")) {
+    throw new Error("Owner policy enable did not atomically persist state and one audit event: " + enabledOwnerPolicyState);
+  }
+
+  const ownerPolicyRetry = await postServerFunction(ownerPolicyId, ownerPolicyEnablePayload, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerPolicyRetry.response.status >= 500 || ownerPolicyRetry.okValue?.s !== 2) {
+    throw new Error("Owner policy idempotent retry did not succeed: " + ownerPolicyRetry.body.slice(0, 900));
+  }
+  const ownerPolicyRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
+  if (!ownerPolicyRetryState.includes("1|1|1")) {
+    throw new Error("Idempotent owner policy retry created a duplicate event or changed state: " + ownerPolicyRetryState);
+  }
+
+  const ownerPolicyConflict = await postServerFunction(ownerPolicyId, {
+    ...ownerPolicyEnablePayload,
+    enabled: false,
+    reason: "Conflicting reuse of same owner policy key",
+  }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerPolicyConflict.response.status >= 500 || ownerPolicyConflict.okValue?.s !== 3) {
+    throw new Error("Conflicting owner policy idempotency-key reuse was not rejected: " + ownerPolicyConflict.body.slice(0, 900));
+  }
+
+  const ownerPolicyDisable = await postServerFunction(ownerPolicyId, {
+    enabled: false,
+    idempotencyKey: "10000000-0000-4000-8000-000000000021",
+    reason: "Owner explicitly disabled controlled project share exception test",
+    confirmationPhrase: "PROJECT_SHARE_EXCEPTION",
+  }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerPolicyDisable.response.status >= 500 || ownerPolicyDisable.okValue?.s !== 2) {
+    throw new Error("Configured owner could not disable the explicitly confirmed policy: " + ownerPolicyDisable.body.slice(0, 900));
+  }
+  const disabledOwnerPolicyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT enabled||'|'||version||'|'||(SELECT COUNT(*) FROM owner_policy_audit_events) AS state FROM owner_policy_settings WHERE policy_key='project_share_exception';"]);
+  if (!disabledOwnerPolicyState.includes("0|2|2")) {
+    throw new Error("Owner policy disable did not preserve sequential state/audit history: " + disabledOwnerPolicyState);
+  }
+  console.log("[http-rpc-security] owner policy mutation verified configured-owner authorization, non-owner denial, audit atomicity, idempotent replay/conflict handling, and explicit disable.");
+
   const failedRegistration = await postServerFunction(registerId, {
     fullName: "Rollback Registration",
     email: "rpc-register-failure@example.invalid",
