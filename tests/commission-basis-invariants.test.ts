@@ -344,7 +344,7 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
         allocation.projectShareMinor - 1,
         allocation.referralShareMinor + 1,
         allocation.associationPoolMinor,
-      )).toThrow(/approved 50\/40\/10 split/);
+      )).toThrow(/does not match its versioned fixed split/);
     }
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'invalid-split-allocation-%'").get())
       .toEqual({ count: 0 });
