@@ -592,3 +592,17 @@ This is the active dependency order and supersedes the order of older unchecked 
 - [ ] Include overall percentage, phase percentages, daily changes with commit and CI/test evidence, blockers, and next dependency-ready tasks.
 - [ ] Use the maintained weighted deliverable inventory (weights total 100) and evidence-based completion levels: NOT STARTED 0%, IN PROGRESS 25%, CODED 50%, TESTED 75%, PRODUCTION VERIFIED 100%. A blocked task keeps only independently evidenced credit; a green CI is not production verification.
 - [ ] If the deliverable inventory/weights have not been reconciled against current branch state, say **baseline pending audit** and do not guess an overall percentage.
+
+
+## Owner-approved independent account wallet — 2026-10-26 (P1, core)
+
+- [x] Record policy: each account has its own isolated wallet; TAHAWY stays an internal precision unit; every complete 100,000,000 TAHAWY units converts to one SWENETR (سوينتر) unit; preserve the exact remainder.
+- [ ] Audit actual TAHAWY helper, reward/commission columns, all numbered migrations, currency metadata and existing wallet/account schema before coding any migration.
+- [ ] Define typed denominations and explicit currency context; do not aggregate unlike currency values or treat TAHAWY as fiat.
+- [ ] Add an additive per-account wallet ledger with server-side account ownership, append-only monetary facts, idempotency, source transaction references, audit evidence and database-enforced denomination invariants.
+- [ ] Implement concurrency-safe conversion of each complete 100,000,000 TAHAWY units into one SWENETR unit, retaining the remainder without rounding or duplicate credit.
+- [ ] Implement the account holder's explicit choice to retain SWENETR, request local-currency conversion, or request conversion to a transaction currency. No automatic fiat settlement.
+- [ ] Require a confirmed, unexpired rate quote and documented source/version/time for conversions; no assumed 1:1 rate. Failed/ambiguous conversion must leave funds unchanged.
+- [ ] Add unit + D1 integration tests for account isolation, exact threshold, multi-block conversion, remainders, concurrency, replay/idempotency, authorization, quote expiry, unsupported currencies, rollback, reversals and reconciliation.
+- [ ] Keep real-money redemption and payout disabled until legal/accounting/security and reconciliation gates pass.
+
