@@ -86,3 +86,47 @@ export function summarizeTahawyAggregationLedger(
     plan: calculateTahawyAggregationPlan(eligibleTahawyTotal),
   };
 }
+
+
+export type TahawyCurrencyContextEntry = TahawyAggregationLedgerEntry & {
+  source_currency: string;
+  source_minor_digits: number;
+};
+
+/**
+ * Currency-scoped summary. TAHAWY values from different source currency contexts
+ * must not be added together unless a separately approved conversion ledger proves
+ * they share a common valuation context. This function deliberately does no FX.
+ */
+export function summarizeTahawyAggregationByCurrencyContext(
+  entries: readonly TahawyCurrencyContextEntry[],
+): Array<{
+  sourceCurrency: string;
+  sourceMinorDigits: number;
+  summary: TahawyAggregationLedgerSummary;
+}> {
+  const contexts = new Map<string, { currency: string; minorDigits: number; entries: TahawyAggregationLedgerEntry[] }>();
+  for (const entry of entries) {
+    if (typeof entry.source_currency !== "string" || !/^[A-Z]{3}$/.test(entry.source_currency)) {
+      throw new TypeError("TAHAWY source currency context is invalid");
+    }
+    if (!Number.isInteger(entry.source_minor_digits) || entry.source_minor_digits < 0 || entry.source_minor_digits > 4) {
+      throw new TypeError("TAHAWY source currency precision is invalid");
+    }
+    const key = `${entry.source_currency}:${entry.source_minor_digits}`;
+    const context = contexts.get(key) ?? {
+      currency: entry.source_currency,
+      minorDigits: entry.source_minor_digits,
+      entries: [],
+    };
+    context.entries.push(entry);
+    contexts.set(key, context);
+  }
+  return [...contexts.values()]
+    .sort((a, b) => a.currency.localeCompare(b.currency) || a.minorDigits - b.minorDigits)
+    .map((context) => ({
+      sourceCurrency: context.currency,
+      sourceMinorDigits: context.minorDigits,
+      summary: summarizeTahawyAggregationLedger(context.entries),
+    }));
+}
