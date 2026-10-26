@@ -64,8 +64,8 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
 
 /**
  * Allocate an already-calculated SWENETR commission snapshot across the 50/40/10 shares.
- * Callers pass the saved commission amount (per-unit commission × quantity); this helper
- * never derives a fee from the product price or customer total.
+ * Callers pass the saved order-level commission amount, rounded once from the merchant-listed
+ * subtotal; this helper never derives a fee from the product price or customer payable total.
  */
 export function allocateCommissionAmount(commissionAmountMinor: number): CommissionShares {
   assertMinorAmount(commissionAmountMinor, "commissionAmountMinor");
