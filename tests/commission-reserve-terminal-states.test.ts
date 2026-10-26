@@ -1297,6 +1297,32 @@ test("commission allocation referral subcomponents are immutable after insertion
 
 
 
+
+test("TAHAWY-native Association ledger has database-level settlement kill switch", () => {
+  const db = createMigratedDatabase();
+  try {
+    const triggers = db.query(
+      "SELECT name FROM sqlite_master WHERE type='trigger' AND name IN ('trg_association_reward_tahawy_no_payout_insert','trg_association_reward_tahawy_no_payout_update') ORDER BY name",
+    ).all();
+    expect(triggers).toEqual([
+      { name: "trg_association_reward_tahawy_no_payout_insert" },
+      { name: "trg_association_reward_tahawy_no_payout_update" },
+    ]);
+    const insertGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_no_payout_insert'",
+    ).get() as { sql: string } | null;
+    const updateGuard = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_association_reward_tahawy_no_payout_update'",
+    ).get() as { sql: string } | null;
+    expect(insertGuard?.sql).toMatch(/NEW\.status IN \('eligible','payable','paid'\)/);
+    expect(updateGuard?.sql).toMatch(/NEW\.status IN \('eligible','payable','paid'\)/);
+    expect(insertGuard?.sql).toMatch(/settlement remains disabled/);
+    expect(updateGuard?.sql).toMatch(/settlement remains disabled/);
+  } finally {
+    db.close();
+  }
+});
+
 test("TAHAWY ledger idempotency keys reject empty and whitespace-only values", () => {
   const db = createMigratedDatabase();
   try {
