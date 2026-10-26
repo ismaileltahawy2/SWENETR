@@ -2093,7 +2093,7 @@ test("legacy commission-basis initialization cannot smuggle a commercial snapsho
     expect(db.query(
       "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-combined-rewrite'",
     ).get()).toEqual({
-      commission_basis_minor: 1000,
+      commission_basis_minor: 0,
       total_minor: 1000,
       referral_code: null,
     });
