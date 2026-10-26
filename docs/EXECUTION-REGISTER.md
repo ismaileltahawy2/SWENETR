@@ -719,3 +719,12 @@ This section is the active dependency order. Older checklists remain historical 
 - Verified a real concurrent cancellation-versus-fulfillment race through the built Worker. CircleCI passed with exactly one terminal winner and a consistent final order/stock/allocation state.
 - Verification: CircleCI `ci/circleci: verify` reported **success** on commit [`84987cd`](https://github.com/ismaileltahawy2/SWENETR/commit/84987cdf027cc15bc72b144625ebcc6eb3dbd967), [run details](https://app.circleci.com/workflow/314a4e29-a0b6-40cb-82d7-99ba708dcc9c/job/141d7065-a88b-4ec8-8801-ff821b8904eb).
 - Status: **TESTED** for the cases above. Remaining P0 integration gates: actual registration/login cookie issuance, checkout stock race through the RPC boundary, deterministic failure injection proving atomic rollback, and Association eligibility races. No production/preview database, payout, or deployment was touched.
+
+## Verification checkpoint — checkout concurrency and rollback over built Worker RPC (2026-10-26)
+
+- Extended the isolated RPC harness to invoke `placeOrder` through the generated transport, with disposable local products and unique UUID idempotency keys.
+- A two-request race for the final stock unit must yield exactly one successful checkout, stock zero, one order and one creation event. Retrying the successful request with its original idempotency key must not reserve stock or create an event again.
+- Added a test-only SQLite trigger that forces the order INSERT to fail after the stock-claim statement. The real handler must return `ok:false`, and the D1 state assertion requires stock to remain one with zero orders/events for that product.
+- Added `placeOrder` to the generated transport ID contract check so the test derives the RPC ID from the exact build instead of hard-coding it.
+- Verification: CircleCI `ci/circleci: verify` reported **success** on [`20d6a6e`](https://github.com/ismaileltahawy2/SWENETR/commit/20d6a6eb5c8897faaf02bf24fadcf86b17019c96), [run details](https://app.circleci.com/workflow/d8996642-256b-4f5c-b861-187e2aae2316/job/75665a0a-fc9f-4882-9561-91db3d152169).
+- Status: **TESTED** for the listed Worker/RPC cases on the exact code commit. Remaining: registration/login cookie issuance and Association eligibility-race testing. The temporary DB and forced-failure trigger are confined to the local test harness.
