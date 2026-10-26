@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateProjectPrice } from "@/lib/project-pricing";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
@@ -952,8 +953,8 @@ function HomePage() {
               <div className="sw-price-preview" aria-live="polite">
                 {orderQuantityValid ? <>
                   <span>{t("سعر المنتجات حسب الكمية:", "Product subtotal:")} <b>{money(selectedProduct.price_minor * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
-                  <span>{t("عمولة SWENETR المنفصلة:", "Separate SWENETR commission:")} <b>{money((selectedProduct.swenetr_commission_unit_minor ?? 0) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
-                  <span>{t("الإجمالي قبل أي رسوم منصة خارجية:", "Total before any external platform fee:")} <b>{money((selectedProduct.price_minor + (selectedProduct.swenetr_commission_unit_minor ?? 0)) * parsedOrderQuantity, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                  <span>{t("عمولة SWENETR المنفصلة:", "Separate SWENETR commission:")} <b>{money(calculateProjectPrice(selectedProduct.price_minor * parsedOrderQuantity).commissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
+                  <span>{t("الإجمالي قبل أي رسوم منصة خارجية:", "Total before any external platform fee:")} <b>{money(calculateProjectPrice(selectedProduct.price_minor * parsedOrderQuantity).customerUnitTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</b></span>
                 </> : <small>{t("أدخل كمية صحيحة ضمن المخزون المتاح لعرض الإجمالي.", "Enter a valid quantity within available stock to view the total.")}</small>}
               </div>
               <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
