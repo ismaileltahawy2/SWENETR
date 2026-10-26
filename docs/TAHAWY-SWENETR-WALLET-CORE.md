@@ -111,3 +111,26 @@ Before implementation or activation, obtain a legally suitable structure/method 
 - No SWENETR/live-currency conversion in either direction; SWENETR is not equal to any live currency or its smallest unit.
 - Create a separate, owner-only Budget Surplus line to record the live-currency valuation associated with aggregated amounts, represented/accounted for in TAHAWY units under a distinct, versioned, auditable formula. The formula is not yet specified and must be approved before implementation. This is project-side accounting, not a customer wallet and not automatically a backing/reserve for SWENETR.
 - Mining/issuance and real-money movement remain inactive until a lawful method, legal/accounting/tax treatment, security controls, reconciliation and explicit owner approval are in place.
+
+
+## Owner decision: independent TAHAWY aggregation financial book — 2026-10-26
+
+This decision supersedes the previous proposal to place the valuation of TAHAWY aggregated toward SWENETR in Budget Surplus.
+
+### Required record
+For each eligible TAHAWY aggregation explicitly selected by the account holder for the future SWENETR path, the dedicated financial book must retain:
+- exact TAHAWY units selected/aggregated and any remainder left in TAHAWY;
+- immutable source event/entitlement IDs, account ownership reference, timestamps, idempotency key, eligibility/status, and reversal/compensation references;
+- original source amount and original currency code (not a guessed current equivalent);
+- where applicable, the source FX quote ID/version, rate timestamp/source, quote context, and currency minor-unit metadata;
+- planned SWENETR units only as a non-live, deferred calculation/reference until lawful activation is approved.
+
+### Separation rules
+- This book is not Budget Surplus and must never be merged into the owner-only surplus ledger.
+- It is not a customer wallet and does not itself grant extra spendable balance or establish cash custody, market value, collateral, backing, or a right to redeem.
+- Keep the TAHAWY entitlement ledger, aggregation book, any future SWENETR issuance ledger, direct TAHAWY-to-local-currency settlement ledger, and Budget Surplus distinct and reconcilable.
+- The same source entitlement cannot be aggregated twice, paid out twice, or simultaneously consumed by the future SWENETR path and direct TAHAWY-to-live-currency path.
+- Preserve the original currency amount exactly with its currency code. Any derived valuation must identify its rule/version and evidence; never overwrite the original amount with a converted estimate.
+
+### Activation and test gates
+The book can be documented/designed independently, but no SWENETR mining/issuance is activated until lawful structure and legal/accounting/tax/security review plus explicit owner approval. Tests must cover exact amounts, currency codes/minor units, duplicate requests, concurrency, reversals, cross-account authorization, missing FX metadata, reconciliation, and proof that Budget Surplus is not mutated by aggregation-book entries.
