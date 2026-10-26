@@ -2071,3 +2071,36 @@ test("unallocated order commercial snapshot cannot be rewritten", () => {
     db.close();
   }
 });
+
+
+
+test("legacy commission-basis initialization cannot smuggle a commercial snapshot rewrite", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-snapshot-combined-rewrite", "product-reserve-test", "merchant-reserve-test",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
+    );
+
+    // Even if an order needs legacy commission-basis initialization, that
+    // exception must not permit referral attribution to change in the same write.
+    expect(() => db.query(
+      "UPDATE orders SET commission_basis_minor=total_minor, referral_code='rewritten-referral' WHERE id='order-snapshot-combined-rewrite'",
+    ).run()).toThrow(/order commercial snapshot is immutable/);
+
+    expect(db.query(
+      "SELECT commission_basis_minor, total_minor, referral_code FROM orders WHERE id='order-snapshot-combined-rewrite'",
+    ).get()).toEqual({
+      commission_basis_minor: 1000,
+      total_minor: 1000,
+      referral_code: null,
+    });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-snapshot-combined-rewrite'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
