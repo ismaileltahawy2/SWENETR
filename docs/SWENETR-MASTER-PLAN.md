@@ -639,3 +639,16 @@ SWENETR is intended to become a digital currency mined/issued against eligible T
 - Add a distinct owner-only Budget Surplus line for the live-currency valuation associated with aggregation amounts, represented/accounted for in TAHAWY units under a separately versioned and audited calculation rule. This project-side line is not a customer wallet, not customer property, and must not be represented as backing/reserves for SWENETR absent a separately approved legal/accounting design. Its calculation method is not yet specified and must not be guessed.
 - Keep that line separate from normal project budget, merchant balances, referral rewards and customer wallets. Do not enable real money movement or mining until legal/regulatory, accounting/tax, security, reconciliation and explicit owner approval gates pass.
 - Implementation status: documented roadmap requirement only; no live SWENETR mining, issuance, valuation service, or surplus calculation is claimed complete.
+
+
+## Owner decision: dedicated financial book for TAHAWY aggregation — 2026-10-26
+
+**Correction:** the original-currency value associated with TAHAWY units aggregated toward the planned SWENETR path belongs in a dedicated aggregation financial book, **not in Budget Surplus**. This supersedes earlier wording that requested a separate valuation line inside Budget Surplus for these same aggregation amounts.
+
+- Store the exact TAHAWY unit count and the original source amount plus original currency code for every aggregation event.
+- Preserve source transaction/entitlement references, account/ledger references, event time, idempotency key, eligibility status, and reversal links. If the original transaction involved FX, retain its actual quote/rate metadata and currency minor-unit rules.
+- Keep TAHAWY units, original-currency amount, planned SWENETR units, and any actual live-currency settlement as separate typed fields/ledger events. Do not infer a SWENETR market value or fiat exchange rate from the planned 100,000,000 TAHAWY denomination rule.
+- The aggregation book is independent of Budget Surplus, all customer wallets, merchant funds, commission/referral/Association ledgers, and the ordinary project budget. Reconcile through source-event references without double-counting.
+- Budget Surplus remains an owner-only project accounting bucket for its separately governed purposes; it must not receive the aggregation book's original-currency amounts merely because they are associated with future SWENETR mining.
+- SWENETR mining/issuance remains deferred pending lawful method and structure, legal/regulatory and accounting/tax review, security, disclosures, reconciliation, and explicit owner approval. Prohibit SWENETR/live-currency conversion in either direction and prohibit SWENETR-to-TAHAWY conversion after issuance.
+- Status: documentation decision; implementation is not verified until schema, server-side authorization, migrations, tests, and ledger reconciliation are inspected and pass.
