@@ -456,7 +456,7 @@ test("zero-value commission reserves cannot squat on a unique ledger slot", () =
       .run("allocation-positive-reserve", "order-1", "commission:positive-reserve", "EGP", 1000, 10, 5, 4, 1);
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-zero-value", "allocation-positive-reserve", "referral", 0, "no_verified_referral"))
-      .toThrow(/commission reserves must hold a positive amount/);
+      .toThrow(/commission reserve amount must be a positive safe integer minor-unit amount/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-zero-value'").get())
       .toEqual({ count: 0 });
 
