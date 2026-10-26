@@ -19,7 +19,7 @@ test("merchant sales statistics exclude SWENETR uplift from base sales", () => {
 });
 test("public product cards keep merchant price and SWENETR commission as separate visible lines", () => {
   expect(route).toContain("product.price_minor");
-  expect(route).toContain("Separate SWENETR commission (1%): ");
+  expect(route).toContain("Indicative SWENETR commission per unit (1%): ");
   expect(route).toContain("product.swenetr_commission_unit_minor ?? 0");
 });
 test("checkout shows merchant price and SWENETR commission separately and respects external platform policy", () => {
