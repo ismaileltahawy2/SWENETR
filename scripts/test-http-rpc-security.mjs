@@ -129,6 +129,14 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-checkout','rpc-merchant-a','RPC final-unit fixture',1000,'EGP',1,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-insert-failure','rpc-merchant-a','RPC rollback fixture',1000,'EGP',1,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-paused','rpc-merchant-a','RPC paused fixture',1000,'EGP',2,'paused');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,deleted_at)
+VALUES ('rpc-product-deleted','rpc-merchant-a','RPC deleted fixture',1000,'EGP',2,'active',datetime('now'));
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-ownerless',NULL,'RPC ownerless fixture',1000,'EGP',2,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-zero-price','rpc-merchant-a','RPC zero-price fixture',0,'EGP',2,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-association-sale','rpc-merchant-a','RPC Association sale fixture',1000,'EGP',4,'active','rpc-canonical-association');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -320,6 +328,30 @@ END;
   const rollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-insert-failure')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-insert-failure') AS state FROM products WHERE id='rpc-product-insert-failure';"]);
   if (!rollbackState.includes("1|0|0")) throw new Error("Injected order INSERT failure left partial stock/order/event writes: " + rollbackState);
   console.log("[http-rpc-security] injected checkout INSERT failure rolled back stock, order, and event atomically.");
+
+  const invalidProductCases = [
+    { productId: "rpc-product-paused", key: "10000000-0000-4000-8000-000000000004", label: "paused product" },
+    { productId: "rpc-product-deleted", key: "10000000-0000-4000-8000-000000000005", label: "soft-deleted product" },
+    { productId: "rpc-product-ownerless", key: "10000000-0000-4000-8000-000000000006", label: "ownerless product" },
+    { productId: "rpc-product-zero-price", key: "10000000-0000-4000-8000-000000000007", label: "zero-price product" },
+  ];
+  for (const item of invalidProductCases) {
+    const rejected = await postServerFunction(placeOrderId, {
+      productId: item.productId,
+      customerName: "Invalid Product Customer",
+      phone: "01000000000",
+      address: "Local integration test",
+      quantity: 1,
+      referralCode: "",
+      idempotencyKey: item.key,
+    });
+    if (rejected.response.status >= 500 || !(rejected.okValue?.t === 2 && rejected.okValue?.s === 3)) {
+      throw new Error("Checkout accepted " + item.label + ": HTTP " + rejected.response.status + " " + rejected.body.slice(0, 800));
+    }
+    const state = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='" + item.productId + "')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='" + item.productId + "') AS state FROM products WHERE id='" + item.productId + "';"]);
+    if (!state.includes("2|0|0")) throw new Error("Rejected " + item.label + " changed inventory/order/event state: " + state);
+  }
+  console.log("[http-rpc-security] paused, soft-deleted, ownerless, and zero-price products were rejected without inventory/order/event changes.");
 
   const unauthenticated = await postServerFunction(id, { orderId: "rpc-order-own", status: "accepted" });
   if (unauthenticated.response.status >= 500 || !(unauthenticated.okValue?.t === 2 && unauthenticated.okValue?.s === 3)) {
