@@ -2044,22 +2044,29 @@ test("referral reward ledgers reject cross-order allocation attribution", () => 
 });
 
 
-test("allocated order commercial snapshot cannot be rewritten", () => {
+
+test("unallocated order commercial snapshot cannot be rewritten", () => {
   const db = createMigratedDatabase();
   try {
-    // The fixture already has a commission allocation for this order. The
-    // allocation must not disable the immutable commercial snapshot guard.
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "order-snapshot-unallocated", "product-reserve-test", "merchant-reserve-test",
+      "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "pending",
+    );
+
+    // No commission allocation exists for this order. The commercial snapshot
+    // guard must still prevent changing referral attribution before allocation.
     expect(() => db.query(
-      "UPDATE orders SET total_minor=1100 WHERE id='order-reserve-test'",
+      "UPDATE orders SET referral_code='rewritten-referral' WHERE id='order-snapshot-unallocated'",
     ).run()).toThrow(/order commercial snapshot is immutable/);
 
     expect(db.query(
-      "SELECT total_minor,unit_price_minor,commission_basis_minor FROM orders WHERE id='order-reserve-test'",
-    ).get()).toEqual({
-      total_minor: 1000,
-      unit_price_minor: 1000,
-      commission_basis_minor: 1000,
-    });
+      "SELECT referral_code FROM orders WHERE id='order-snapshot-unallocated'",
+    ).get()).toEqual({ referral_code: null });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-snapshot-unallocated'",
+    ).get()).toEqual({ count: 0 });
   } finally {
     db.close();
   }
