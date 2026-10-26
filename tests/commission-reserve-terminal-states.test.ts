@@ -1298,6 +1298,43 @@ test("commission allocation referral subcomponents are immutable after insertion
 
 
 
+
+test("referral ledgers cannot transition into payout states before review controls pass", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "tree-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
+      "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP",
+      "referral-tree-v1-parent-half-child", "review-fixture", "review-fixture", "held",
+    );
+    db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "transaction-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
+      "merchant-reserve-test", "merchant-reserve-test", 2, "EGP",
+      "transaction-referral-test-v1", "review-fixture", "held",
+    );
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET status='payable' WHERE id='tree-reward-payout-gate'",
+    ).run()).toThrow(/referral tree payout is disabled until attribution and reconciliation controls pass/);
+    expect(() => db.query(
+      "UPDATE transaction_referral_rewards SET status='payable' WHERE id='transaction-reward-payout-gate'",
+    ).run()).toThrow(/transaction referral payout is disabled until reroute proof and reconciliation controls pass/);
+
+    expect(db.query(
+      "SELECT status FROM referral_tree_rewards WHERE id='tree-reward-payout-gate'",
+    ).get()).toEqual({ status: "held" });
+    expect(db.query(
+      "SELECT status FROM transaction_referral_rewards WHERE id='transaction-reward-payout-gate'",
+    ).get()).toEqual({ status: "held" });
+  } finally {
+    db.close();
+  }
+});
+
 test("TAHAWY-native Association ledger has database-level settlement kill switch", () => {
   const db = createMigratedDatabase();
   try {
