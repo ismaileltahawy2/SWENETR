@@ -562,7 +562,7 @@ This is the active dependency order and supersedes the order of older unchecked 
 ### P1 — Financial rules and ledger reconciliation
 - [ ] Preserve the owner-approved commission components: 50% SWENETR, 20% registration-referral tree, 20% transaction referral/reroute, 10% Association. The 50% project share cannot change without the owner's personal, direct authorization.
 - [ ] Preserve merchant-listed display price; calculate SWENETR commission separately from the eligible sale basis. External platform fees/display rules remain independent.
-- [ ] Finish separate, versioned ledgers, immutable attribution snapshots, idempotency, compensating reversals, TAHAWY (100,000,000 per smallest currency unit), settlement/remainder handling and cross-ledger reconciliation.
+- [ ] Finish separate, versioned ledgers, immutable attribution snapshots, idempotency, compensating reversals, TAHAWY precision, future SWENETR mining rule (100,000,000 eligible TAHAWY per planned SWENETR unit), remainder handling and cross-ledger reconciliation. Do not equate TAHAWY to one minor unit of any live currency.
 - [ ] Integrate the verified registration-referral ancestry separately from actual transaction-reroute evidence. A referral code or customer link alone is not evidence of a reward.
 - [ ] Keep uncertain entitlement in protected review reserve; send only confirmed unearned amounts to the owner-only Budget Surplus ledger with audit reason/idempotency key. No real payouts before tests, reconciliation and legal review.
 
@@ -613,3 +613,14 @@ This is the active dependency order and supersedes the order of older unchecked 
 - [ ] Add a documented activation checklist and tests before future mining implementation; do not claim SWENETR is live or has fiat value.
 - [ ] Enforce that SWENETR and live currencies are never exchanged/converted in either direction. Any future legally approved payout product must remain separate and cannot redeem SWENETR.
 
+
+
+## Future SWENETR mining and independent Budget Surplus valuation line — 2026-10-26
+
+- [x] Record SWENETR as a future digital currency mined/issued against eligible TAHAWY from completed transactions, sales commissions and qualifying referrals; mining/issuance deferred pending legal method.
+- [x] Record planned ratio 100,000,000 eligible TAHAWY per planned SWENETR unit, remainder preserved; not an FX rate or value guarantee.
+- [x] Prohibit all SWENETR/live-currency conversions in both directions; prohibit SWENETR-to-TAHAWY conversion after issuance.
+- [ ] Define and approve the valuation calculation for the dedicated owner-only Budget Surplus line: live-currency valuation linked to aggregation activity represented in TAHAWY units, with a versioned formula and audit trail. Do not infer values.
+- [ ] Keep this surplus line separate from customer wallets and all ordinary operating/scheme ledgers; do not call it SWENETR backing or customer reserves without a separate approved legal/accounting design.
+- [ ] Implement only after the valuation formula, source evidence, currency metadata, audit controls and legal/accounting treatment are approved.
+- [ ] Keep mining/issuance and real-money movement disabled until legal/regulatory, accounting/tax, security, reconciliation and explicit owner approval gates pass.
