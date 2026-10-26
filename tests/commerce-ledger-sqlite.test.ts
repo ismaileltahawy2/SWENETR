@@ -666,3 +666,39 @@ test("seed cleanup deletes only named unreferenced design products", () => {
     db.close();
   }
 });
+
+
+test("order-level commission rounding is accepted when it differs from per-unit rounding", () => {
+  const db = createMigratedDatabase();
+  try {
+    // 49 minor units × 3 = 147; rounding 1% once on the order gives 1 minor unit,
+    // while rounding 1% per unit gives 0 × 3. The payable total is therefore 148.
+    db.query(`INSERT INTO orders (
+      id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+      quantity,unit_price_minor,total_minor,currency,status,
+      base_unit_price_minor,project_uplift_unit_minor,project_uplift_rate_bps,
+      swenetr_commission_unit_minor,swenetr_commission_total_minor,swenetr_commission_rate_bps,
+      external_platform_fee_total_minor
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run("order-order-rounded-commission","product-1","merchant-1","Test Customer","0000000000",
+        "Disposable test fixture",3,49,148,"EGP","accepted",49,0,0,0,1,100,0);
+
+    expect(db.query("SELECT unit_price_minor,total_minor,quantity,swenetr_commission_unit_minor,swenetr_commission_total_minor FROM orders WHERE id='order-order-rounded-commission'").get()).toEqual({
+      unit_price_minor:49,total_minor:148,quantity:3,swenetr_commission_unit_minor:0,swenetr_commission_total_minor:1,
+    });
+
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_basis_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run("allocation-order-rounded-commission","order-order-rounded-commission",
+        "commission:order-order-rounded-commission","EGP",148,147,1,1,0,0);
+
+    expect(() => db.query("UPDATE orders SET swenetr_commission_total_minor=0 WHERE id='order-order-rounded-commission'").run()).toThrow();
+    expect(db.query("SELECT commission_minor,commission_basis_minor FROM commission_allocations WHERE order_id='order-order-rounded-commission'").get()).toEqual({
+      commission_minor:1,commission_basis_minor:147,
+    });
+  } finally {
+    db.close();
+  }
+});
