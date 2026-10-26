@@ -1408,11 +1408,13 @@ test("referral ledgers cannot transition into payout states before review contro
         "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP",
         "referral-tree-v1-parent-half-child", "review-fixture", "review-fixture", "held",
       );
+      db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run("merchant-reserve-test-referred", "Reserve Test Referred Merchant", "reserve-referred@example.invalid", "test-hash", "test-salt", "merchant");
       db.query(
         "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
       ).run(
         "transaction-reward-payout-gate", "allocation-reserve-test", "order-reserve-test",
-        "merchant-reserve-test", "merchant-reserve-test", 2, "EGP",
+        "merchant-reserve-test", "merchant-reserve-test-referred", 2, "EGP",
         "transaction-referral-test-v1", "review-fixture", "held",
       );
     } finally {
