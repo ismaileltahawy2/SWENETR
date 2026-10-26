@@ -267,7 +267,7 @@ test("allocated order referral attribution cannot be rewritten", () => {
 
     expect(() => db.query(
       "UPDATE orders SET referral_code='replacement-referral' WHERE id='immutable-referral-order'",
-    ).run()).toThrow(/allocated order attribution is immutable/);
+    ).run()).toThrow(/order commercial snapshot is immutable/);
 
     expect(db.query(
       "SELECT referral_code FROM orders WHERE id='immutable-referral-order'",
