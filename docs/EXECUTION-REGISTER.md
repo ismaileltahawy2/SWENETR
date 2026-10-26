@@ -779,3 +779,11 @@ This section is the active dependency order. Older checklists remain historical 
 - Extended the local Worker RPC security harness with a test-only configured owner identity and session. It checks non-owner denial, owner enable/disable, exactly-once audit/version changes, idempotent retry, conflicting key reuse, and no change to Budget Surplus or commission/referral/Association ledger row counts.
 - Verification: CircleCI `ci/circleci: verify` **success** for implementation commit `aa1ea14e1bede4540d5c526d15d74d0bd4f5821f`, UI commit `9a0082c179c045105f1bce42b79632de75087439`, and UI contract test commit `df503dac22bb3ae33aac8c94a0fa63775477436f`. The later styling/docs commits are being checked separately; do not infer their status from earlier green runs.
 - Safety boundary: this enables an owner-only policy flag, not a money movement. The exception remains scoped to the project's 50% share; no ordinary wallet, referral, Association, Budget Surplus, or third-party entitlement is changed.
+
+
+## Owner policy audit visibility and UI contract repair — 2026-10-26
+
+- The owner-authorized ledger response now returns the 20 most recent immutable policy audit events, and the private owner control displays action, version transition, reason, actor identity, and timestamp.
+- The UI contract checker now looks for server mutation and confirmation validation in the route module rather than incorrectly requiring those implementation details to be inside the JSX section. The visible audit list remains checked within the section itself.
+- Current verification for checker correction commit `86b9bb3bff1917d43e96c0cc4e727ba127d852d7`: CircleCI was still pending at documentation time. Do not treat the preceding audit UI commits as green until the corrected contract check completes.
+- No payment, conversion, payout, or transfer is performed by this setting; it only persists the explicitly confirmed project-share policy and its audit history.
