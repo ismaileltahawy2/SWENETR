@@ -843,3 +843,12 @@ Canonical change intake and ordering: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-
 
 ### Change-control rule
 For every future owner addition, record requirement and approval status, assess dependencies/conflicts/data/security/financial impact, rank it, define acceptance tests, then implement the highest-priority unblocked task. Do not bundle unrelated requests or call a task complete without commit and exact verification evidence.
+
+
+## 2026-10-27 — Repository governance scope resolved; CI diagnosis remains blocked
+
+- **Resolved without deleting history:** root `AGENTS.md` now begins with a scope notice identifying its scroll-scrub/Higgsfield instructions as inherited template notes, not authoritative SWENETR requirements. The original text remains preserved beneath the notice.
+- Evidence: root `package.json` defines the SWENETR-relevant Bun scripts for tests, local D1, server transport, HTTP/RPC security, lint, typecheck, and build; current source/docs describe commerce, order, commission, and ledger behavior. The inherited template directions therefore cannot safely govern product scope.
+- Readiness remains **not established**: `README.md` still says full source migration is incomplete and not deployable. The scope correction does not claim source migration or production readiness.
+- Latest baseline before this note: commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d` reported CircleCI `ci/circleci: verify` **failure** (run 1748). The public pipeline page returned `login_required`, so step logs and the exact cause are unavailable. Do not guess or mark it green.
+- Next: capture a fresh branch head/status after this documentation change; obtain authenticated CI logs if available; otherwise reproduce the configured checks in an environment with repository dependencies and report only observed output. Then continue P0 migration/Worker-D1 validation.
