@@ -1582,18 +1582,35 @@ test("commission reserve identity and positive amount cannot be rewritten", () =
 test("commission reserves reject fractional and unsafe minor-unit amounts", () => {
   const db = createMigratedDatabase();
   try {
-    const insert = db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)");
+    // Isolate amount validation from the independent aggregate-pool cap. SQLite
+    // trigger execution order is not a contract, so a pool-cap error must not mask
+    // the amount guard this test is intended to verify.
+    const capNames = [
+      "trg_referral_reserve_aggregate_share_cap_insert",
+      "trg_referral_reserve_aggregate_share_cap_update",
+    ];
+    const saved = capNames.map((name) => {
+      const row = db.query("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").get(name) as { sql: string } | null;
+      if (!row?.sql) throw new Error(`Missing referral aggregate cap: ${name}`);
+      return row.sql;
+    });
+    for (const name of capNames) db.exec(`DROP TRIGGER "${name}"`);
+    try {
+      const insert = db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)");
 
-    expect(() => insert.run(
-      "reserve-fractional-minor", "allocation-reserve-test", "referral", 1.5, "no_verified_referral",
-    )).toThrow(/positive safe integer minor-unit amount/);
+      expect(() => insert.run(
+        "reserve-fractional-minor", "allocation-reserve-test", "referral", 1.5, "no_verified_referral",
+      )).toThrow(/positive safe integer minor-unit amount/);
 
-    expect(() => insert.run(
-      "reserve-unsafe-minor", "allocation-reserve-test", "referral", Number.MAX_SAFE_INTEGER + 1, "no_verified_referral",
-    )).toThrow(/positive safe integer minor-unit amount/);
+      expect(() => insert.run(
+        "reserve-unsafe-minor", "allocation-reserve-test", "referral", Number.MAX_SAFE_INTEGER + 1, "no_verified_referral",
+      )).toThrow(/positive safe integer minor-unit amount/);
 
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-fractional-minor','reserve-unsafe-minor')").get())
-      .toEqual({ count: 0 });
+      expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-fractional-minor','reserve-unsafe-minor')").get())
+        .toEqual({ count: 0 });
+    } finally {
+      for (const sql of saved) db.exec(sql);
+    }
   } finally {
     db.close();
   }
