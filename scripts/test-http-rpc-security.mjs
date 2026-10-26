@@ -506,6 +506,20 @@ END;
   if (repeatedAggregationChoice.response.status >= 500 || repeatedAggregationChoice.okValue?.s !== 2) {
     throw new Error("Exact idempotent TAHAWY aggregation retry failed: HTTP " + repeatedAggregationChoice.response.status + " " + repeatedAggregationChoice.body.slice(0, 900));
   }
+  const conflictingSourceClaim = await postServerFunction(aggregationChoiceId, {
+    ...aggregationChoicePayload,
+    idempotencyKey: "rpc:aggregation:association-source-conflict",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (conflictingSourceClaim.response.status >= 500 || conflictingSourceClaim.okValue?.s !== 3) {
+    throw new Error("A second idempotency key claimed an already-claimed source: HTTP " + conflictingSourceClaim.response.status + " " + conflictingSourceClaim.body.slice(0, 900));
+  }
+  const conflictingSameKeyChoice = await postServerFunction(aggregationChoiceId, {
+    ...aggregationChoicePayload,
+    routeChoice: "direct_live_currency",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (conflictingSameKeyChoice.response.status >= 500 || conflictingSameKeyChoice.okValue?.s !== 3) {
+    throw new Error("A reused idempotency key with a conflicting route was not rejected: HTTP " + conflictingSameKeyChoice.response.status + " " + conflictingSameKeyChoice.body.slice(0, 900));
+  }
   const prematureCashChoice = await postServerFunction(aggregationChoiceId, {
     ...aggregationChoicePayload,
     routeChoice: "direct_live_currency",
