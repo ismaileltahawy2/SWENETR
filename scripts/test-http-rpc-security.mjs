@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
-import { closeSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { toJSONAsync } from "seroval";
@@ -11,9 +11,7 @@ const expectedDatabaseId = "00000000-0000-0000-0000-000000000000";
 const databaseName = expectedConfigName;
 const baseUrl = "http://127.0.0.1:8803";
 const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
-const workerLog = join(persistDir, "worker.log");
 let worker;
-let workerLogFd;
 
 function runWrangler(args) {
   return execFileSync("bunx", ["wrangler", ...args], {
@@ -116,13 +114,12 @@ try {
     runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", migrationPath]);
   }
 
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*) AS count FROM orders;"]);
-  if (!/\bcount\b[\s\S]*\b0\b/.test(status) && !/\b0\b/.test(status)) {
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=0 THEN 'empty' ELSE 'nonempty' END AS state FROM orders;"]);
+  if (!status.includes("empty")) {
     throw new Error("Fresh local test database unexpectedly contains order fixtures: " + status);
   }
 
   const id = findRpcId("updateOrderStatus");
-  workerLogFd = undefined;
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -162,12 +159,11 @@ try {
   assertDenied(missingOrigin, "server-function request with Origin and Referer absent");
   console.log("[http-rpc-security] request with no Origin/Referer was denied.");
 
-  const finalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM orders) AS orders,(SELECT COUNT(*) FROM order_events) AS events,(SELECT COUNT(*) FROM commission_allocations) AS allocations;"]);
-  if (!/\b0\b/.test(finalState)) throw new Error("Unauthenticated/CSRF requests changed local commerce state: " + finalState);
+  const finalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM orders)||'|'||(SELECT COUNT(*) FROM order_events)||'|'||(SELECT COUNT(*) FROM commission_allocations) AS state;"]);
+  if (!finalState.includes("0|0|0")) throw new Error("Unauthenticated/CSRF requests changed local commerce state: " + finalState);
   console.log("[http-rpc-security] passed: real built Worker RPC denied unauthorized/cross-origin requests and left fresh D1 state unchanged.");
 } finally {
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
-  if (workerLogFd !== undefined) closeSync(workerLogFd);
   await new Promise((resolve) => setTimeout(resolve, 300));
   rmSync(persistDir, { recursive: true, force: true });
 }
