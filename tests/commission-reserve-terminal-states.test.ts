@@ -1582,17 +1582,17 @@ test("commission reserve identity and positive amount cannot be rewritten", () =
 test("commission reserves reject fractional and unsafe minor-unit amounts", () => {
   const db = createMigratedDatabase();
   try {
-      const insert = db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)");
+    const insert = db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)");
 
-      expect(() => insert.run(
+    expect(() => insert.run(
         "reserve-fractional-minor", "allocation-reserve-test", "project", 1.5, "no_verified_referral",
       )).toThrow(/positive safe integer minor-unit amount/);
 
-      expect(() => insert.run(
+    expect(() => insert.run(
         "reserve-unsafe-minor", "allocation-reserve-test", "project", Number.MAX_SAFE_INTEGER + 1, "no_verified_referral",
       )).toThrow(/positive safe integer minor-unit amount/);
 
-      expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-fractional-minor','reserve-unsafe-minor')").get())
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id IN ('reserve-fractional-minor','reserve-unsafe-minor')").get())
         .toEqual({ count: 0 });
   } finally {
     db.close();
@@ -1902,17 +1902,17 @@ test("commission reserve updates reject fractional and unsafe minor-unit amounts
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run("reserve-update-exactness", "allocation-reserve-test", "project", 1, "no_verified_referral");
 
-      expect(() => db.query(
+    expect(() => db.query(
         "UPDATE commission_reserves SET amount_minor=1.5 WHERE id='reserve-update-exactness'",
-      ).run()).toThrow(/positive safe integer minor-unit amount/);
+    ).run()).toThrow(/positive safe integer minor-unit amount/);
 
-      expect(() => db.query(
+    expect(() => db.query(
         "UPDATE commission_reserves SET amount_minor=? WHERE id='reserve-update-exactness'",
-      ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/positive safe integer minor-unit amount/);
+    ).run(Number.MAX_SAFE_INTEGER + 1)).toThrow(/positive safe integer minor-unit amount/);
 
-      expect(db.query(
+    expect(db.query(
         "SELECT amount_minor FROM commission_reserves WHERE id='reserve-update-exactness'",
-      ).get()).toEqual({ amount_minor: 1 });
+    ).get()).toEqual({ amount_minor: 1 });
   } finally {
     db.close();
   }
