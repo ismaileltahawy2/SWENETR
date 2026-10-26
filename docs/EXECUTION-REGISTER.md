@@ -692,3 +692,11 @@ This section is the active dependency order. Older checklists remain historical 
 - The source allowlist now excludes transaction-referral rows until a beneficiary-owned TAHAWY entitlement ledger exists for that mechanism. No fallback to the project-level component accrual ledger is permitted.
 - The aggregation book allows a null minor-unit source amount when the underlying TAHAWY entitlement source does not carry a corresponding minor-unit reward amount; it must not fabricate an amount merely to satisfy a schema constraint.
 - The read-only endpoint is not a claim writer and does not issue SWENETR or settle live currency. Both remain disabled.
+
+## Verification checkpoint — referral component-cap regression (2026-10-26)
+
+- Commit [`fd7e073`](https://github.com/ismaileltahawy2/SWENETR/commit/fd7e07337e1183033970f474b2ba97273c75aebe) isolates the transaction-referral update-time 20% component-cap assertion from the aggregate referral-share UPDATE guard. The unsafe minor-unit assertion separately isolates the exact-safe-integer guard.
+- Both production aggregate/component guards are restored from their captured SQL definitions in `finally`; this is test-fixture isolation only and changes no runtime financial policy or migration.
+- Verification: CircleCI `ci/circleci: verify` reported **success** for `fd7e07337e1183033970f474b2ba97273c75aebe` (job [1613](https://circleci.com/gh/ismaileltahawy2/SWENETR/1613)).
+- Status: **TESTED** for this regression on the tested commit. Do not infer production readiness or close Worker/D1 integration, payout/legal, or security acceptance items from this result.
+- Next priority remains P0 TRIAGE-002: implement and run the isolated real Worker/D1 RPC integration tests in `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md`.
