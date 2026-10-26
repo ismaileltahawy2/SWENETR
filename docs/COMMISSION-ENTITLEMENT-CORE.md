@@ -143,3 +143,16 @@ The TAHAWY/SWENETR wallet model above is an approved core requirement. It supers
 - The local-currency path consumes TAHAWY directly and never passes through SWENETR. The SWENETR path retains the aggregate in the account's independent wallet.
 - No default auto-conversion; the choice is explicit and authenticated. Local-currency conversion fails closed when a valid, approved rate or lawful settlement rule is missing. This decision supersedes all earlier wording that offered conversion of SWENETR to local or transaction currency.
 
+
+
+## Owner decision: future SWENETR mining model — 2026-10-26
+
+SWENETR is planned as a future digital currency to be mined/issued using eligible TAHAWY units earned from completed transactions, sales commissions, and qualifying project referrals. This is a future product direction, **not an active currency, mining process, or redemption promise**.
+
+- Keep TAHAWY as the precise accounting unit for tracking eligible entitlements from completed transactions, sales commissions, and referral systems. Eligibility and reversals must be evidenced and idempotent.
+- Planned conversion for future mining: each complete 100,000,000 eligible TAHAWY units may account for one SWENETR mining unit, preserving any remainder. The rule must not be interpreted as a fiat exchange rate.
+- Each account's TAHAWY and future SWENETR balances must be isolated in its own wallet and auditable ledger.
+- SWENETR and live currencies must never be exchanged or converted into one another in either direction. A live-currency payout, if legally permitted in the future, must be a separately designed product and must not redeem SWENETR.
+- **Mining/issuance is deferred** until a legally suitable structure and method are identified and reviewed. Until then, do not enable mining, minting, trading, transfers, fiat conversion, or represent SWENETR as available/live. Preserve the architecture seams and records needed for later implementation without activating issuance.
+- Before activation, require legal/regulatory review in relevant jurisdictions, accounting and tax treatment, security/threat review, governance of supply/issuance, clear user disclosures and consent, and an explicit owner approval/release gate.
+
