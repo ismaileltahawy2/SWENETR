@@ -6,6 +6,45 @@ export const Route = createFileRoute("/developer")({ component: DeveloperBudgetS
 
 type LedgerResult = Awaited<ReturnType<typeof getOwnerBudgetSurplusLedger>>;
 
+const ownerModules = [
+  {
+    id: "identity",
+    title: "الهوية والصلاحيات",
+    description: "مركز مراجعة الحسابات والأدوار والصلاحيات مع تحقق الخادم.",
+    status: "الأساس المعماري — ربط الوظائف قيد التنفيذ",
+  },
+  {
+    id: "commerce",
+    title: "التجارة والطلبات",
+    description: "نظرة موحّدة على الطلبات والمخزون ومسارات إتمام البيع.",
+    status: "سيُعرض بعد ربط مصادر البيانات الفعلية",
+  },
+  {
+    id: "accounting",
+    title: "الدفاتر والحسابات",
+    description: "دفاتر منفصلة للعمولات والاستحقاقات والتسويات والمراجعة.",
+    status: "تطوير تدريجي مع اختبارات المطابقة",
+  },
+  {
+    id: "statistics",
+    title: "الإحصائيات والتقارير",
+    description: "مؤشرات واتجاهات مبنية على بيانات فعلية قابلة للتدقيق.",
+    status: "بانتظار توصيل مصادر القياس",
+  },
+  {
+    id: "agents",
+    title: "الوكلاء والرقابة",
+    description: "متابعة الوكلاء والتفويضات والموافقات وسجل النشاط.",
+    status: "وحدة مستقبلية — لا تعرض بيانات غير متصلة",
+  },
+  {
+    id: "wallets",
+    title: "المحافظ والتكاملات",
+    description: "مساحة تكامل محايدة لمزودي المحافظ والدفع مستقبلًا.",
+    status: "غير مفعّلة — لا توجد تحويلات مالية من هذه الواجهة",
+  },
+];
+
 function formatMinor(amountMinor: number, currency: string) {
   const digits = new Intl.NumberFormat("en", { style: "currency", currency }).resolvedOptions().maximumFractionDigits;
   return new Intl.NumberFormat("ar-EG", {
@@ -39,16 +78,66 @@ function DeveloperBudgetSurplusPage() {
         </a>
         <a className="sw-nav-cta" href="/">العودة للرئيسية ↗</a>
       </header>
-      <section className="sw-dashboard-state" aria-live="polite">
-        <p className="sw-overline">PRIVATE DEVELOPER CONTROL</p>
-        <h1>دفتر <em>فائض الميزانية</em></h1>
+
+      <section className="sw-dashboard-state" aria-labelledby="owner-center-title">
+        <p className="sw-overline">PRIVATE OWNER CONTROL CENTER</p>
+        <h1 id="owner-center-title">مركز قيادة <em>المالك</em></h1>
+        <p>
+          مساحة الإدارة العليا الخاصة بـ SWENETR: صلاحيات المالك، متابعة الأنظمة،
+          الدفاتر، الإحصائيات والتكاملات المستقبلية من أساس معماري واحد.
+        </p>
+        <p>
+          تُفحص صلاحية المالك على الخادم؛ لا تمنح هذه الواجهة وحدها أي صلاحية،
+          ولا تتجاوز ضوابط سلامة البيانات أو سجل التدقيق.
+        </p>
+      </section>
+
+      <section className="sw-dashboard-state" aria-labelledby="owner-modules-title">
+        <h2 id="owner-modules-title">وحدات مركز القيادة</h2>
+        <p>الوحدات غير المتصلة موضّحة بوضوح؛ لن تُعرض بيانات تجريبية على أنها بيانات حقيقية.</p>
+        <div className="sw-owner-module-grid">
+          <a className="sw-owner-module sw-owner-module-active" href="#budget-surplus">
+            <span className="sw-overline">متاحة جزئيًا</span>
+            <h3>فائض الميزانية</h3>
+            <p>دفتر خاص بالمالك مع تحقق صلاحية الوصول على الخادم.</p>
+            <span>فتح الدفتر ←</span>
+          </a>
+          {ownerModules.map((module) => (
+            <article className="sw-owner-module" key={module.id}>
+              <span className="sw-overline">وحدة قابلة للتوسّع</span>
+              <h3>{module.title}</h3>
+              <p>{module.description}</p>
+              <small>{module.status}</small>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section className="sw-dashboard-state" aria-labelledby="owner-security-title">
+        <h2 id="owner-security-title">طبقات الحماية</h2>
+        <ul>
+          <li>التحقق من هوية المالك في الخادم عند كل طلب حساس، مع الرفض الافتراضي عند نقص الإعدادات.</li>
+          <li>فصل صلاحيات الاطلاع عن صلاحيات التعديل والتصدير والصرف.</li>
+          <li>سجل تدقيق للعمليات الحساسة، مع الحفاظ على قواعد المحاسبة وثبات الاستحقاقات.</li>
+          <li>المحافظ الإلكترونية وتدفقات الدفع تظل غير مفعّلة حتى اكتمال الربط والاختبارات والمراجعة القانونية.</li>
+        </ul>
+      </section>
+
+      <section id="budget-surplus" className="sw-dashboard-state" aria-live="polite" aria-labelledby="budget-surplus-title">
+        <p className="sw-overline">OWNER ONLY · PRIVATE LEDGER</p>
+        <h2 id="budget-surplus-title">دفتر <em>فائض الميزانية</em></h2>
         <p>بيانات مالية حساسة. الوصول يُتحقق منه على الخادم، ولا تكفي صلاحية الواجهة وحدها.</p>
-        <p>تنبيه محاسبي: السجل الحالي يعرض القيود المخزنة بوحدات العملة الصغرى؛ تمت إضافة دفتر استحقاقات TAHAWY الدقيق، ويظل تفعيل الصرف والتسوية محظورًا حتى اكتمال تحقق الإحالات ومطابقة كل القيود.</p>
+        <p>
+          تنبيه محاسبي: السجل الحالي يعرض القيود المخزنة بوحدات العملة الصغرى؛
+          دفتر استحقاقات TAHAWY الدقيق منفصل، ولا يُسمح بالصرف أو التسوية قبل اكتمال
+          التحقق من الإحالات ومطابقة القيود.
+        </p>
         {loading ? <p role="status">جارٍ التحقق من صلاحية الوصول وتحميل السجل…</p> : null}
         {!loading && result && !result.ok ? (
           <p role="alert">{result.message}</p>
         ) : null}
       </section>
+
       {!loading && result?.ok ? (
         <section className="sw-dashboard-state" aria-label="Budget Surplus ledger">
           <h2>الإجماليات حسب العملة والمصدر</h2>
@@ -68,7 +157,7 @@ function DeveloperBudgetSurplusPage() {
             </div>
           )}
           <h2>قيود فائض TAHAWY الدقيقة</h2>
-          <p>تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة أو جمعها داخل SQLite، للحفاظ على كل وحدة طحاوي.</p>
+          <p>تُعرض القيم كنصوص دقيقة دون تحويلها إلى أرقام عائمة، للحفاظ على كل وحدة طحاوي.</p>
           {result.tahawyEntries.length === 0 ? <p>لا توجد قيود فائض TAHAWY مسجلة حتى الآن.</p> : (
             <div className="sw-table-wrap">
               <table>
