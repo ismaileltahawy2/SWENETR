@@ -785,5 +785,5 @@ This section is the active dependency order. Older checklists remain historical 
 
 - The owner-authorized ledger response now returns the 20 most recent immutable policy audit events, and the private owner control displays action, version transition, reason, actor identity, and timestamp.
 - The UI contract checker now looks for server mutation and confirmation validation in the route module rather than incorrectly requiring those implementation details to be inside the JSX section. The visible audit list remains checked within the section itself.
-- Current verification for checker correction commit `86b9bb3bff1917d43e96c0cc4e727ba127d852d7`: CircleCI was still pending at documentation time. Do not treat the preceding audit UI commits as green until the corrected contract check completes.
+- Verification: CircleCI `ci/circleci: verify` **success** for checker correction commit `86b9bb3bff1917d43e96c0cc4e727ba127d852d7`, including the corrected contract check and the then-current route, API, audit UI, and Worker RPC tests.
 - No payment, conversion, payout, or transfer is performed by this setting; it only persists the explicitly confirmed project-share policy and its audit history.
