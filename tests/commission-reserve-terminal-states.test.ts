@@ -145,6 +145,19 @@ END;`);
       .toEqual({ status: "released" });
     expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
       .toEqual({ status: "reversed" });
+
+    // Terminal ledger facts must remain immutable even when the proposed values
+    // are otherwise valid (positive amounts and a reason not rejected by bucket guards).
+    for (const id of ["reserve-released-terminal", "reserve-reversed-terminal"]) {
+      expect(() => db.query("UPDATE commission_reserves SET amount_minor=2 WHERE id=?").run(id))
+        .toThrow(/terminal commission reserve financial facts are immutable/);
+      expect(() => db.query("UPDATE commission_reserves SET reason='manual_review' WHERE id=?").run(id))
+        .toThrow(/terminal commission reserve financial facts are immutable/);
+    }
+    expect(db.query("SELECT amount_minor,reason,status FROM commission_reserves WHERE id='reserve-released-terminal'").get())
+      .toEqual({ amount_minor: 4, reason: "no_verified_referral", status: "released" });
+    expect(db.query("SELECT amount_minor,reason,status FROM commission_reserves WHERE id='reserve-reversed-terminal'").get())
+      .toEqual({ amount_minor: 1, reason: "held_for_review", status: "reversed" });
   } finally {
     db.close();
   }
