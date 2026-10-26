@@ -738,3 +738,10 @@ This section is the active dependency order. Older checklists remain historical 
 - Added check:ui assertions to prevent accidental removal of the explicit scope, disabled state, or user-facing disclosure. The matcher was changed to simple bounded string slicing to avoid regex-escaping ambiguity.
 - Verification status: the last confirmed status for commit 0bd4a25 was CircleCI failure ([run #1679](https://circleci.com/gh/ismaileltahawy2/SWENETR/1679)); CircleCI's job details require authentication, so the precise failing step has not been confirmed. Later commits are queued/awaiting status at this checkpoint. Do not label this UI change verified until CircleCI passes.
 - Next: inspect the exact failing CircleCI step when its logs are accessible; run full UI contract, adaptation check, lint, typecheck, full test suite, local D1 smoke, Worker RPC security tests, and both build targets. Then implement a server-backed policy setting only after a migration/schema, owner-only read/write handlers, immutable audit events, concurrency/idempotency design, and direct API authorization tests are defined.
+
+
+## Owner-control visibility hardening — 2026-10-26
+
+- The project-share exception section now renders only after the existing server-authorized owner ledger response returns `ok: true`; it remains disabled even for the owner until the separate persisted setting and audit-backed mutation contract exists.
+- Extended the UI contract check to require this server-response gate as well as the disabled checkbox, explicit 50% project-share scope, and clear unavailable-state disclosure.
+- Latest CI status for commit ffab2b46a3df71fb61b9c29dbf1575fc6a3f2405: **pending**. No claim of passing verification until CircleCI completes.
