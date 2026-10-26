@@ -117,6 +117,12 @@ describe("isolated TAHAWY aggregation book", () => {
       idempotency_key: "reverse:exact-claim",
     }));
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get()).toEqual({ count: 2 });
+    expect(() => insertEntry(claim({
+      id: "aggregation-reversal-duplicate",
+      entry_kind: "reversal",
+      compensates_entry_id: "aggregation-claim-1",
+      idempotency_key: "reverse:duplicate-claim",
+    }))).toThrow();
   });
 
   test("keeps original currency metadata and exact TAHAWY values immutable", () => {
