@@ -24,7 +24,7 @@ test("public product cards keep merchant price and SWENETR commission as separat
 });
 test("checkout shows merchant price and SWENETR commission separately and respects external platform policy", () => {
   expect(route).toContain("سعر المنتج الذي حدده التاجر:");
-  expect(route).toContain("عمولة SWENETR (١٪) — بند منفصل:");
+  expect(route).toContain("عمولة SWENETR التقديرية للوحدة (١٪):");
   expect(route).toContain("وفق سياستها وشروطها");
 });
 test("checkout recalculates subtotal, separate commission, and total when quantity changes", () => {
