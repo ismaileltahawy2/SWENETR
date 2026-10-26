@@ -17,7 +17,7 @@ test("rejects missing, malformed, or client-supplied proxy-chain values", () => 
   for (const ip of [
     "", " ", "unknown", "localhost", "127.1", "256.1.1.1",
     "192.168.1.1:443", "192.168.1.1, 10.0.0.1", "2001:db8:::1",
-    "1:2:3:4:5:6:7:8:9", "fe80::1%eth0",
+    "1:2:3:4:5:6:7:8:9", ":1:2:3:4:5:6:7:8", "1:2:3:4:5:6:7:8:", "fe80::1%eth0",
   ]) {
     expect(isValidClientIp(ip)).toBe(false);
   }
