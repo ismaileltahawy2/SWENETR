@@ -711,3 +711,8 @@ a { color: inherit; text-decoration: none; }
 .sw-dashboard-page ul { padding-inline-start:1.25rem; line-height:1.9; }
 @media(max-width:900px) { .sw-owner-module-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:600px) { .sw-owner-module-grid { grid-template-columns:1fr; gap:10px; } .sw-owner-module { padding:18px; } .sw-owner-module h3 { font-size:16px; } }
+
+/* Owner-only project commission-share exception control remains informational until its audited server setting exists. */
+.sw-owner-policy-option { display:flex; align-items:flex-start; gap:12px; margin-top:18px; padding:16px; border:1px solid rgba(215,181,109,.24); border-radius:14px; background:rgba(215,181,109,.045); color:var(--sw-gold-light); line-height:1.8; }
+.sw-owner-policy-option input { flex:0 0 auto; width:18px; height:18px; margin-top:5px; accent-color:var(--sw-gold-light); }
+#project-share-policy-status { color:var(--sw-muted,#aaa); font-size:12px; line-height:1.9; }
