@@ -745,3 +745,11 @@ This section is the active dependency order. Older checklists remain historical 
 - The project-share exception section now renders only after the existing server-authorized owner ledger response returns `ok: true`; it remains disabled even for the owner until the separate persisted setting and audit-backed mutation contract exists.
 - Extended the UI contract check to require this server-response gate as well as the disabled checkbox, explicit 50% project-share scope, and clear unavailable-state disclosure.
 - Latest CI status for commit ffab2b46a3df71fb61b9c29dbf1575fc6a3f2405: **pending**. No claim of passing verification until CircleCI completes.
+
+
+## Completed owner-control render gate — 2026-10-26
+
+- Tightened the owner-only project-share control to require both a completed request (`!loading`) and a successful server authorization response (`result?.ok === true`) before rendering. The checkbox remains disabled; this is visibility hardening only and does not enable financial actions.
+- Updated `scripts/check-ui.mjs` to enforce the exact completed-request + authorized-response condition, while retaining checks for the disabled control, explicit 50% project-share scope, and unavailable-state disclosure.
+- Verification evidence: CircleCI `ci/circleci: verify` **success** for implementation commit `f85b546cf307bf6d11729218f504f8f6b1703b46` and contract-check commit `3e33cfbd479d0cefa019316f08eebbba4e345bf7`. This confirms the configured CI job passed for those commits; it does not certify the unfinished persisted owner setting or any live payout capability.
+- Remaining owner-exception gates: server-persisted setting with owner-only mutation authorization, append-only audit evidence, idempotent mutation/rollback behavior, and tests proving no impact on third-party balances or Budget Surplus; legal/accounting review remains required before any real-money movement.
