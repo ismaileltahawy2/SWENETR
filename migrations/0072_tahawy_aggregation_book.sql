@@ -57,6 +57,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_tahawy_aggregation_source_claim
   ON tahawy_aggregation_book_entries(source_entitlement_type, source_entitlement_id)
   WHERE entry_kind = 'claim';
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_tahawy_aggregation_single_reversal
+  ON tahawy_aggregation_book_entries(compensates_entry_id)
+  WHERE entry_kind = 'reversal';
+
 CREATE INDEX IF NOT EXISTS idx_tahawy_aggregation_account_created
   ON tahawy_aggregation_book_entries(account_user_id, created_at, id);
 CREATE INDEX IF NOT EXISTS idx_tahawy_aggregation_route_created
