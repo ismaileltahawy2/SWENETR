@@ -105,6 +105,14 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ count: 0 });
   });
 
+  test("rejects zero-value Association rewards", () => {
+    expect(() => insertAssociationReward("0")).toThrow(
+      /must fit the fulfilled order allocation pool/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+  });
+
   test("rejects non-canonical leading-zero TAHAWY amounts", () => {
     expect(() => insertAssociationReward("01000")).toThrow(
       /must fit the fulfilled order allocation pool/,
