@@ -590,7 +590,7 @@ export const updateOwnerProjectShareException = createServerFn({ method: "POST" 
     enabled: z.boolean(),
     idempotencyKey: z.string().uuid(),
     reason: z.string().trim().min(10).max(500),
-    confirmationPhrase: z.literal("PROJECT_SHARE_EXCEPTION"),
+    confirmationPhrase: z.literal("تأكيد استثناء حصة المشروع"),
   }))
   .handler(async ({ data }) => {
     const actor = await currentUser();
