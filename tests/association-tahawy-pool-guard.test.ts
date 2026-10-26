@@ -224,14 +224,17 @@ describe("TAHAWY Association pool context guard", () => {
 
   test("Association reward source facts cannot be deleted or reassigned", () => {
     insertAssociationReward("400", "association-reward-immutable");
+    // Use a real alternate owner so this assertion proves the immutability guard,
+    // rather than passing because of a foreign-key failure.
+    insertUser("merchant-two-association", "merchant");
 
     expect(() => db.query(
       "DELETE FROM association_reward_tahawy WHERE id = 'association-reward-immutable'",
-    ).run()).toThrow();
+    ).run()).toThrow(/facts are immutable/);
 
     expect(() => db.query(
       "UPDATE association_reward_tahawy SET merchant_id = 'merchant-two-association' WHERE id = 'association-reward-immutable'",
-    ).run()).toThrow();
+    ).run()).toThrow(/facts are immutable/);
 
     expect(db.query(
       "SELECT id, allocation_id, order_id, merchant_id, amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward-immutable'",
