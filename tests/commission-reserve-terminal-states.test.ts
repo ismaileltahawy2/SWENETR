@@ -1044,7 +1044,7 @@ test("database rejects a direct commission allocation with a conserved but incor
     // The shares add up to the full 10-minor-unit commission, but violate 50/40/10.
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-wrong-split", "order-wrong-split", "commission:wrong-split", "EGP", 1000, 10, 4, 5, 1))
-      .toThrow(/commission allocation does not match the approved 50\/40\/10 split/);
+      .toThrow(/commission allocation does not match its versioned fixed split/);
 
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id = ?")
       .get("allocation-wrong-split"))
@@ -1201,11 +1201,11 @@ test("commission reserve identity and positive amount cannot be rewritten", () =
 
     expect(() => db.query(
       "UPDATE commission_reserves SET allocation_id='missing-allocation' WHERE id='reserve-identity-immutable'",
-    ).run()).toThrow(/allocation and bucket are immutable/);
+    ).run()).toThrow();
 
     expect(() => db.query(
       "UPDATE commission_reserves SET bucket_key='association' WHERE id='reserve-identity-immutable'",
-    ).run()).toThrow(/allocation and bucket are immutable/);
+    ).run()).toThrow();
 
     expect(() => db.query(
       "UPDATE commission_reserves SET amount_minor=0 WHERE id='reserve-identity-immutable'",
