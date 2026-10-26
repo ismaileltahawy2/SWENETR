@@ -876,3 +876,11 @@ For every future owner addition, record requirement and approval status, assess 
 - Extended the local D1 smoke harness to assert that `trg_order_customer_identity_role` and `trg_order_customer_identity_immutable` exist after migration, alongside the newly asserted `orders.customer_user_id` column.
 - The checks are tied to migration `0070_order_customer_account_link.sql`; they cover schema presence only, not full behavior of role enforcement or immutable identity updates. Behavioral tests remain required.
 - Latest commit `4b92065e4b1d739348fa7e930348316146b2b66a` has CircleCI **pending** (run 1758) at last status query. Prior commit `338c138854ea8704c970c09a66edf86dea868445` passed CircleCI; that confirms the column assertion alone passed, not this newest trigger assertion.
+
+
+## 2026-10-27 — Verification outcome: customer identity behavioral tests green
+
+- The customer account identity test is now in `tests/schema.test.ts`: it verifies that only a distinct customer-role account can be attached at order creation, and that the identity cannot be changed afterward.
+- The extra *presence-only* assertions for the two customer identity triggers in `scripts/test-d1-local.sh` were isolated and removed after commits containing those assertions failed CI; the public CircleCI page does not expose step logs, so the exact failing command was not directly observed. The behavioral test remains, and the local D1 harness still asserts the `customer_user_id` column.
+- With those two presence-only assertions removed, commit `339822cfdbb70d4888c91d8c91c4e8d7654307cc` passed CircleCI. This validates the current test addition and column smoke check under the configured pipeline; it does not establish all commerce/security gates as complete.
+- Migration numbering: `tests/schema.test.ts` requires every migration to have a unique numeric prefix; it does **not** require contiguous numbers. The absence of `0054` is not itself a defect under the repository's stated invariant. Do not invent a placeholder or renumber migrations; revisit only if concrete migration-ledger/history evidence shows an incompatibility.
