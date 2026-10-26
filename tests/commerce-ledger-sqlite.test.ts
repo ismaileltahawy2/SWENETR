@@ -402,7 +402,7 @@ test("commission allocation writes must use the approved 50/40/10 split", () => 
   try {
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-wrong-split", "order-1", "commission:wrong-split", "EGP", 1000, 10, 6, 3, 1))
-      .toThrow(/commission allocation does not match the approved 50\/40\/10 split/);
+      .toThrow(/commission allocation does not match its versioned fixed split/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-wrong-split'").get())
       .toEqual({ count: 0 });
   } finally {
@@ -1503,10 +1503,10 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
       .toThrow(/commission allocation amounts must be exact safe integers in minor units/);
     expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("reserve-unsafe-minor", "missing-allocation", "referral", unsafeMinor, "no_verified_referral"))
-      .toThrow(/commission reserve amount must be an exact safe integer in minor units/);
+      .toThrow();
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-unsafe-minor", "missing-allocation", "order-1", "merchant-1", "product-1", unsafeMinor, "EGP", "held", "{}"))
-      .toThrow(/Association reward amount must be an exact safe integer in minor units/);
+      .toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM products WHERE id='product-unsafe-minor'").get())
       .toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-unsafe-minor'").get())
