@@ -198,3 +198,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Source-only review exposed a settlement blocker: fulfillment holds the entire combined 40% referral pool in one reserve, while aggregate conservation triggers count reward rows and reserves together regardless of reserve status. Adding beneficiary reward rows without an atomic reclassification contract would double-count and fail the cap.
 - Left payout and reserve guards unchanged. Next step is design/test the single-count accounting transition for held reserve → beneficiary reward/surplus with idempotency and reversal controls, then integrate verified ancestry. Stockout route orchestration remains separate.
 - Test files were added but not run here; no passing test or current CI result is claimed.
+
+
+### 2026-10-27 — Referral settlement design gate documented
+
+- Added `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md` to specify the atomic reserve reclassification contract, the separate 20% component caps, shared 40% conservation, idempotency, rollback, and held-only entitlement boundary.
+- The design explicitly blocks payout activation and warns against weakening existing guards. It requires the reserve, reward, surplus, and conservation-trigger changes to be designed and tested together.
+- Current active branch head at this checkpoint: `f73883ba77e353a610ae0812d0be9957246442ed`.
+- Verification: source files and commits were re-read through GitHub. Bun tests, lint, typecheck, migration execution, and CI were not run from this environment; no test success is claimed.
