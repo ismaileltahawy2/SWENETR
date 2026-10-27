@@ -109,3 +109,10 @@ This document is a source-derived implementation contract. The current branch ha
 - Added migration `0118_stockout_notifications_are_append_only.sql`. Route-linked stockout notifications retain immutable identity/content and cannot be deleted; recipients can still update `read_at`.
 - Updated migration tests to cover reassignment/deletion rejection while preserving the normal read-state update.
 - The sentinel rollback fixture now tests a partial notification set without trying to delete an audit record. Runtime tests remain pending.
+
+
+### Scope correction for notification retention — 2026-10-27
+
+- Review found that migration `0118` initially applied its immutability/deletion triggers to all notification rows, not just stockout route audit records. Migration `0119_scope_notification_audit_guards.sql` drops and recreates those triggers scoped to `kind='stockout_referral'` with a non-null `route_id`.
+- Added a regression assertion that an unrelated `system` notification without a route can still be deleted, while stockout route notifications remain append-only and may still update `read_at`.
+- This is an additive correction; the earlier migration is not rewritten. Runtime tests remain pending.
