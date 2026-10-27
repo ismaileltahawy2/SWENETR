@@ -1,0 +1,60 @@
+# P1 Stockout Route Orchestration — Design Gate
+
+**Status:** Database contracts exist; server workflow is not yet established.  
+**Scope:** Out-of-stock rerouting, exact identity, three-attempt limit, in-app notifications, and hiding the original listing after the third notified attempt.  
+**Non-goal:** This design does not grant commission or Association rewards and does not publish the site.
+
+## Existing durable contract
+
+- `stockout_referral_routes` records the origin/receiver products and merchants, canonical identity, manufacturing year, confirmed fulfilled-sale count, stock-at-route snapshot, attempt number, idempotency key, and route status.
+- SQL guards require zero stock at the origin, active matching canonical products, a verified canonical identity, the matching manufacturing year, and at least three persisted fulfilled sales for the origin product.
+- Attempts must be contiguous from 1 through 3 and cannot reuse a receiving merchant for the same origin product.
+- Attempt 2 or 3 cannot be created until the prior attempt is `restock_notified`.
+- The origin listing may become hidden only after notification on attempt 3; the database then pauses/hides the origin product.
+- `user_notifications` is durable and unique per route/recipient/kind.
+- `stockout-referral-eligibility.ts` supplies pure exact-specification and eligibility checks only. It does not persist routes, send notifications, or mutate inventory.
+
+## Required server operation
+
+Implement one authenticated server-only operation per route attempt. The client must not be able to choose authoritative sales counts, verified identity, route attempt number, or current stock as trusted facts.
+
+1. Authenticate the acting original merchant or an explicitly authorized owner/admin. Reject unauthorized origin-product access.
+2. Require a caller idempotency key and derive a stable operation identity. A replay must return the existing route/result rather than create a second attempt or notification.
+3. In one database transaction/batch, read the origin and receiver rows and canonical identity from trusted storage. Require different merchants, distinct products, active receiver with positive stock, origin stock zero, exact complete specification match, and verified canonical identity.
+4. Count fulfilled orders from persisted order records and verify the exact product identity and manufacturing year from the trusted canonical identity; never accept client-supplied counts or flags as evidence.
+5. Derive the next attempt from persisted route history. Enforce maximum 3, contiguous order, no repeated receiving merchant, and previous-attempt notification before allowing the next attempt.
+6. Insert the immutable route record and all required recipient notifications atomically. Notifications must use `UNIQUE(route_id,user_id,kind)`; failure to create the required notifications must roll back the route record so a later attempt cannot skip notice.
+7. For attempt 3, perform the `restock_notified` → `listing_hidden` transition only after notification rows are durably committed. Verify the origin product was paused/hidden by the database trigger. Do not let attempt 1 or 2 hide the listing.
+8. Return a minimal route receipt. Do not create commission rewards from this operation; transaction-referral eligibility and the required three-sale rule need their own immutable evidence and accounting transaction.
+
+## Transaction and idempotency requirements
+
+- Re-read route count and stock under the same atomic transaction as insertion to avoid competing callers creating the same attempt.
+- Require exactly one route insertion and the expected notification count. Any zero-row conditional write, unique conflict not matching the same idempotent replay, or notification failure aborts the operation.
+- A repeated request with the same idempotency key must not duplicate routes or notifications.
+- Two concurrent attempts for the same origin must serialize through the unique `(original_product_id, attempt_no)` constraint and sequence guard.
+- A receiver product that becomes unavailable or paused between selection and insertion must fail closed.
+- Do not modify or delete route facts. Correct errors through a reviewed compensating/audit event, not by rewriting history.
+
+## Regression tests required before wiring
+
+- Unauthorized merchant; wrong origin owner; same merchant; same product; missing or unverified canonical identity.
+- Inactive/deleted receiver, zero receiver stock, nonzero origin stock, mismatched complete specs or manufacturing year.
+- Fewer than three persisted fulfilled sales; caller-supplied inflated sales count ignored.
+- Attempt 1, attempt 2 without previous notification, attempt 4, duplicate receiver, duplicate idempotency key, and concurrent same-attempt requests.
+- Notification failure rolls back route creation; duplicate notification is prevented; notification replay is idempotent.
+- Attempts 1/2 cannot hide; attempt 3 cannot hide before notification; after third notified attempt origin listing is paused/hidden.
+- No reward or Association ledger writes occur in the route handler.
+- Full migration chain and all tests run against disposable SQLite/D1-compatible storage; lint/typecheck/build and CI evidence recorded.
+
+## Implementation sequence
+
+1. Locate the canonical API/router registration and established auth/idempotency/database-batch patterns.
+2. Add a server-only route operation and typed request/response contract.
+3. Add transactional tests with notification-failure and concurrency cases before exposing any UI action.
+4. Wire merchant UI only after the API and tests are reviewed.
+5. Integrate transaction-referral eligibility later as a separate financial workflow; route existence alone must not imply a commission entitlement.
+
+## Evidence boundary
+
+This document is a source-derived implementation contract. The current branch has the route tables/triggers and pure eligibility helper, but no end-to-end server handler has been verified. No runtime tests or CI pass are claimed.
