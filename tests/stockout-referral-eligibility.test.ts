@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import {
   canOriginMerchantMutateStockoutReferral,
-  hasExactProductAndPriceMatch,
+  hasExactProductMatch,
   isEligibleForAssociation,
   isEligibleForStockoutReferral,
   shouldHideProductAfterReferralLimit,
@@ -10,8 +10,6 @@ import {
 const exactProduct = {
   canonicalProductKey: '["brand","model","variant","spec","color","new"]',
   manufacturingYear: "2025",
-  priceMinor: 125000,
-  currency: "EGP",
 };
 
 test("stock-out referral requires zero stock, verified identity, three confirmed sales and remaining referral attempts", () => {
@@ -42,17 +40,17 @@ test("Association eligibility requires three confirmed sales, verified exact ide
   const valid = {
     confirmedFulfilledSalesForExactProduct: 3,
     productIdentityVerified: true,
-    exactProductAndPriceMatch: true,
+    exactProductMatch: true,
     merchantIsOriginalSeller: false,
   };
   expect(isEligibleForAssociation(valid)).toBe(true);
   expect(isEligibleForAssociation({ ...valid, confirmedFulfilledSalesForExactProduct: 2 })).toBe(false);
-  expect(isEligibleForAssociation({ ...valid, exactProductAndPriceMatch: false })).toBe(false);
+  expect(isEligibleForAssociation({ ...valid, exactProductMatch: false })).toBe(false);
   expect(isEligibleForAssociation({ ...valid, merchantIsOriginalSeller: true })).toBe(false);
 });
 
-test("exact match rejects differences in manufacturing year, listed price, currency or product identity", () => {
-  expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct })).toBe(true);
+test("exact product match rejects manufacturing-year or canonical-identity differences, not price differences", () => {
+  expect(hasExactProductMatch(exactProduct, { ...exactProduct })).toBe(true);
   expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, manufacturingYear: "2024" })).toBe(false);
   expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, priceMinor: 125001 })).toBe(false);
   expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, currency: "USD" })).toBe(false);
