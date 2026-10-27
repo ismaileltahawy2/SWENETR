@@ -66,6 +66,27 @@ test("stockout route ledger accepts only an eligible, identity-matched, out-of-s
   }
 });
 
+test("a caller flag cannot substitute for a verified canonical identity", () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
+      .run("canonical-unverified", "Fixture", "Unverified", "new", "fixture:unverified", "unverified", null);
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
+      .run("origin-unverified", "merchant-a", "Origin Unverified", 100, 0, "active", "canonical-unverified");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
+      .run("receiver-unverified", "merchant-b", "Receiver Unverified", 100, 4, "active", "canonical-unverified");
+    expect(() => insertRoute(db, {
+      id: "route-unverified",
+      originalProductId: "origin-unverified",
+      receivingProductId: "receiver-unverified",
+      canonicalProductId: "canonical-unverified",
+      idempotencyKey: "route-unverified-key",
+    })).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
 test("stockout route ledger rejects skipped attempt numbers", () => {
   const db = createDatabase();
   try {
