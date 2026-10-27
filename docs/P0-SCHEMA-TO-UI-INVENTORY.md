@@ -45,7 +45,18 @@
 - **Important boundary:** no change should simply remove these guards. The next design task is to specify a distinct owner-only project-share disposition path and a threshold-level user choice ledger, with source reservation, idempotency, audit, reversals, currency/FX context, and UI contract. Keep SWENETR issuance and live-currency settlement disabled until separately authorized and verified.
 - **UI trace result:** `src/routes/developer.tsx` renders the project-share exception control and private Budget Surplus view, backed by owner-authorized server functions. The UI controls policy metadata only; it does not enable a financial disposition. `src/routes/dashboard.tsx` also contained stale `50/40/10` commission copy; this was corrected to the approved 50/20/20/10 components and a regression test was added. The test has not yet been executed.
 
-## 5. Evidence discipline
+
+## 6. Follow-up — distinguish existing registration ancestry from missing sale attribution
+
+This corrects/clarifies the scope of the earlier referral gap note after tracing the full current `src/lib/api/commerce.functions.ts` file.
+
+- **Registration-code ancestry does exist:** `registerAccount` resolves an active code, then atomically inserts the account, initial session, and a verified `referral_tree_edges` row. A guard insert forces rollback if the edge cannot be recorded. This foundation should be preserved; do not recreate it.
+- **What remains absent from fulfillment:** the order completion path does not write `referral_tree_rewards` or `transaction_referral_rewards`. It calculates the 20% + 20% split, stores exact TAHAWY accrual components, and holds the combined minor-unit referral amount in `commission_reserves` pending verification. The pure `referral-distribution.ts` functions require verified ancestry/eligible merchants as input; they do not resolve those inputs.
+- **Stockout-route gap:** migrations `0108`–`0115` define durable route records and strict SQL guards, while `stockout-referral-eligibility.ts` is explicitly a pure guard module. The current API module has no stockout route creation/notification handler. Thus the DB contract and eligibility helpers exist, but the user-facing/server orchestration is not established by this source review.
+- **Safe implementation order:** (1) build a server-only verified ancestry resolver with cycle/maximum-depth and disabled/reversed-edge handling; (2) prove sale-referral attribution from immutable order and route evidence rather than free-text `orders.referral_code`; (3) implement route creation and notification as an idempotent, authorization-checked atomic workflow; (4) create held reward rows with snapshots; (5) reconcile each of the two 20% pools and their held reserves/surplus under the existing aggregate 40% conservation triggers; (6) keep all payout status changes blocked until dedicated review, reversals, and audit tests exist.
+- **No runtime change in this pass:** financial write behavior was not changed because ancestry/reroute provenance and transaction boundaries must be designed and tested together.
+
+## 7. Evidence discipline
 
 - This document records source files and tests observed on the stated branch. It does **not** assert that those tests passed during this review.
 - No local test runner was available through the GitHub source-reading operations used for this pass; CI results must be checked separately.
