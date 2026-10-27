@@ -1,0 +1,54 @@
+import { expect, test } from "bun:test";
+import { matchesOrderPlacementRequest, type OrderPlacementRequestIdentity, type StoredOrderPlacementIdentity } from "../src/lib/commerce/order-placement-idempotency";
+
+const stored: StoredOrderPlacementIdentity = {
+  product_id: "product-1",
+  customer_name: "Test Customer",
+  customer_phone: "01000000000",
+  delivery_address: "Test address, Cairo",
+  quantity: 2,
+  referral_code: "REF-1",
+  customer_user_id: "customer-1",
+  stockout_route_id: "route-1",
+};
+
+const request: OrderPlacementRequestIdentity = {
+  productId: "product-1",
+  customerName: "Test Customer",
+  phone: "01000000000",
+  address: "Test address, Cairo",
+  quantity: 2,
+  referralCode: "REF-1",
+  customerUserId: "customer-1",
+  stockoutRouteId: "route-1",
+};
+
+test("same idempotency key may replay only the exact original order request identity", () => {
+  expect(matchesOrderPlacementRequest(stored, request)).toBe(true);
+});
+
+test("order placement idempotency rejects every changed request identity field", () => {
+  const mutations: Array<[string, Partial<OrderPlacementRequestIdentity>]> = [
+    ["product", { productId: "product-2" }],
+    ["customer name", { customerName: "Different Customer" }],
+    ["phone", { phone: "01099999999" }],
+    ["address", { address: "Different address" }],
+    ["quantity", { quantity: 1 }],
+    ["referral code", { referralCode: null }],
+    ["customer account", { customerUserId: "customer-2" }],
+    ["stockout route", { stockoutRouteId: "route-2" }],
+  ];
+
+  for (const [field, mutation] of mutations) {
+    expect(matchesOrderPlacementRequest(stored, { ...request, ...mutation })).toBe(false);
+    // The error label is included in the assertion message by Bun if this ever regresses.
+    expect(matchesOrderPlacementRequest(stored, { ...request, ...mutation }), field).toBe(false);
+  }
+});
+
+test("empty referral code is normalized to null before comparing persisted identity", () => {
+  expect(matchesOrderPlacementRequest(
+    { ...stored, referral_code: null, stockout_route_id: null },
+    { ...request, referralCode: null, stockoutRouteId: null },
+  )).toBe(true);
+});
