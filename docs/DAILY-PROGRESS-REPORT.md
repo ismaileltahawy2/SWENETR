@@ -336,3 +336,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Persisted-edge corruption regression (2026-10-27): added a test proving an unexpected status value from a malformed database row is rejected as `invalid_ancestry`, not accepted as a verified registration edge. Commit: [`466efb0`](https://github.com/ismaileltahawy2/SWENETR/commit/466efb005778264680b94c4d3cdee53067484afc). CI status to be checked on this exact commit. No settlement writer or payout was enabled.
+
+
+- Expanded non-verified ancestry status coverage (2026-10-27): added explicit regression tests for both `rejected` and `reversed` persisted edges, verifying the loader stops at the first non-verified edge and fails closed. Commit: [`1d5de94`](https://github.com/ismaileltahawy2/SWENETR/commit/1d5de948de755470f420e95353c99c1b57b32a9c). CI must be checked for this exact test commit.
