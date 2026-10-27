@@ -99,6 +99,27 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
   }
 }
 
+function seedCompletedSalesForMerchant(merchantId: string, productId: string, prefix: string) {
+  for (let index = 1; index <= 3; index += 1) {
+    const orderId = `${prefix}-sale-${index}`;
+    db.query(`
+      INSERT INTO orders (
+        id, product_id, merchant_id, customer_name, customer_phone,
+        delivery_address, quantity, unit_price_minor, total_minor, currency,
+        status, canonical_product_id
+      ) VALUES (?, ?, ?, ?, '0000000000', 'Test Address', 1, 10000, 10000,
+        'EGP', 'accepted', 'canonical-product')
+    `).run(orderId, productId, merchantId, `Customer ${index}`);
+    db.query(`
+      INSERT INTO commission_allocations (
+        id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+        project_share_minor, referral_share_minor, association_pool_minor
+      ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+    `).run(`allocation-${orderId}`, orderId, `commission:${orderId}`);
+    db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(orderId);
+  }
+}
+
 function insertAssociationReward(
   amountTahawy: string,
   id = "association-reward",
@@ -187,6 +208,7 @@ describe("TAHAWY Association pool context guard", () => {
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-product-2', 'merchant-two-association', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    seedCompletedSalesForMerchant("merchant-two-association", "association-product-2", "merchant-two-product-2");
 
     expect(() => insertAssociationReward(
       "401",
@@ -208,6 +230,7 @@ describe("TAHAWY Association pool context guard", () => {
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-product-2', 'merchant-two-association', 'Another matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    seedCompletedSalesForMerchant("merchant-two-association", "association-product-2", "merchant-two-product-2");
 
     insertAssociationReward(
       "400",
@@ -238,6 +261,7 @@ describe("TAHAWY Association pool context guard", () => {
       INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
       VALUES ('association-product-large-2', 'merchant-two-association', 'Large-pool matching product', 10000, 'EGP', 10, 'canonical-product')
     `).run();
+    seedCompletedSalesForMerchant("merchant-two-association", "association-product-large-2", "merchant-two-product-large-2");
 
     expect(() => insertAssociationReward(
       "4000000000000000001",
