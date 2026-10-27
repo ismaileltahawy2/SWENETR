@@ -101,7 +101,7 @@ export async function loadVerifiedReferralAncestry(
       || typeof row.parent_user_id !== "string"
       || !row.parent_user_id.trim()
       || row.parent_user_id !== row.parent_user_id.trim()
-      || typeof row.status !== "string"
+      || (row.status !== "held" && row.status !== "verified" && row.status !== "rejected" && row.status !== "reversed")
       || typeof row.rule_version !== "string"
       || !row.rule_version.trim()
     ) {
