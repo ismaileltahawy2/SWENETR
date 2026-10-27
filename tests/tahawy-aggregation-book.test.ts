@@ -182,6 +182,8 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = ?")
       .get("source-entitlement-1")).toEqual({ status: "held" });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
+    expect(() => db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
+      .run("source-entitlement-1")).toThrow(/reserved in TAHAWY aggregation book/);
   });
 
   test("rejects route claims while the source order is not fulfilled", () => {
@@ -189,6 +191,15 @@ describe("isolated TAHAWY aggregation book", () => {
     db.query("UPDATE orders SET status = 'accepted' WHERE id = ?")
       .run("aggregation-order-source-entitlement-1");
     expect(() => insertEntry(claim(), false)).toThrow(/requires a fulfilled source order/);
+    expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects a source that has already left the held state", () => {
+    seedReferralEntitlement(claim());
+    db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
+      .run("source-entitlement-1");
+    expect(() => insertEntry(claim(), false)).toThrow(/requires a held source entitlement/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
   });
