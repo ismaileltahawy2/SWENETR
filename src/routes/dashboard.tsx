@@ -276,6 +276,12 @@ function DashboardPage() {
           <a href="#orders">
             ⇄ <span>الطلبات</span>
           </a>
+          <a href="#stockout-referrals">
+            ↗ <span>إحالات نفاد المخزون</span>
+          </a>
+          <a href="#notifications">
+            ◉ <span>إشعارات الشبكة</span>
+          </a>
           <a href="#channels">
             ⌘ <span>قنوات البيع</span>
             <small>قريبًا</small>
