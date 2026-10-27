@@ -66,8 +66,8 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'fulfilled')
-  `).run(orderId, productId, sourceCurrency);
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, ?)
+  `).run(orderId, productId, sourceCurrency, orderStatus);
 
   db.query(`
     INSERT INTO commission_allocations (
@@ -196,9 +196,7 @@ describe("isolated TAHAWY aggregation book", () => {
   });
 
   test("rejects route claims while the source order is not fulfilled", () => {
-    seedReferralEntitlement(claim());
-    db.query("UPDATE orders SET status = 'accepted' WHERE id = ?")
-      .run("aggregation-order-source-entitlement-1");
+    seedReferralEntitlement(claim(), "accepted");
     expect(() => insertEntry(claim(), false)).toThrow(/requires a fulfilled source order/);
     expect(db.query("SELECT COUNT(*) AS count FROM tahawy_aggregation_book_entries").get())
       .toEqual({ count: 0 });
