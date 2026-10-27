@@ -9,6 +9,14 @@ const migrationNames = readdirSync(migrationDirectory)
   .sort();
 let db: Database;
 
+describe("migration inventory", () => {
+  test("uses unique numeric prefixes for every SQL migration", () => {
+    const versions = migrationNames.map((name) => name.match(/^(\d+)_/)?.[1]);
+    expect(versions.every((version) => version !== undefined)).toBe(true);
+    expect(new Set(versions).size).toBe(versions.length);
+  });
+});
+
 function insertUser(id: string, role: "customer" | "merchant" | "supplier" = "customer") {
   db.query(
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
