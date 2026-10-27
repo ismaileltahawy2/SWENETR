@@ -1227,3 +1227,12 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - No direct production call was found in the inspected commerce modules for `convertCurrencyViaGoldReference`, `convertTahawy`, or `convertTahawyExact`; their inspected references are focused tests. Until broader repository-wide references confirm otherwise, classify these as standalone tested arithmetic utilities, not enabled operational routes.
 - This is not an exhaustive repository-wide proof; routes, scripts, fixtures, generated code and every migration still need a structured pass. No runtime or schema behavior was changed.
 - CircleCI `ci/circleci: verify` was pending for `3e5daa107355986f9e40eb78fafa285f4fe603ff` at the check. Do not mark this commit green until its own check completes.
+
+
+### Selected financial-schema provenance pass — 2026-10-27
+
+- Commit `9bc04c15abad27f2c80ffe6457be2e5a1e6aee60` extends the currency precision inventory with direct evidence from core commerce, conversion, Budget Surplus, referral, commission TAHAWY, Association TAHAWY and aggregation-book migrations.
+- Existing controls confirmed: immutable conversion snapshots and conversions, source/rate-pair matching, currency equality to allocation, immutable commission/TAHAWY facts, safe integer limits, append-only aggregation claims with exact reversal matching, and Association TAHAWY pool conservation.
+- Gap remains narrow and specific: persisted minor-unit precision is not tied to an immutable authoritative currency dataset/version. Existing ledger and settlement gates must remain unchanged; legacy precision provenance must not be guessed.
+- CircleCI `ci/circleci: verify` is pending for `9bc04c15abad27f2c80ffe6457be2e5a1e6aee60`; this commit is not yet verified green.
+- Next: finish inventory coverage across remaining migrations and all non-commerce source/test/script paths, then document registry source/version and legacy policy before proposing any schema/runtime change.
