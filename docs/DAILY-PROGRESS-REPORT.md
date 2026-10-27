@@ -348,3 +348,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Malformed ancestry row hardening (2026-10-27): the reader now rejects null/non-object rows, missing identity fields, blank edge IDs/rule versions, and status values outside the persisted enum before building resolver facts. Added regression coverage for null, missing-parent, and blank-ID rows. Commits: source `57566ca3fc36fc78dba22cc3fa02a531c3ebb507`, tests `6a2a7747d52cb47fe2985fc9eec492dd195cfb39`. This is committed but not locally executed; CircleCI is the required verification gate. Existing settlement/payout holds remain unchanged.
+
+
+- Follow-up CI correction (2026-10-27): latest status refresh reports CircleCI failures for source commit `57566ca3fc36fc78dba22cc3fa02a531c3ebb507` (#2155), regression-test commit `6a2a7747d52cb47fe2985fc9eec492dd195cfb39` (#2156), and report commit `3f3745344c364cd8d6ed9ade48bbacc684ef0737` (#2157). This supersedes earlier success responses. The exact job logs remain inaccessible through the available page fetch (`login_required`), so the root cause is unknown. Do not mark malformed-row hardening verified; keep referral settlement and payouts held.
