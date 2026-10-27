@@ -268,3 +268,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Static review checkpoint (2026-10-27): rechecked `0103_referral_rewards_share_pool_conservation.sql`; its leading `+` characters are valid SQL arithmetic operators, not patch artifacts, so no migration edit was made. Confirmed Budget Surplus entries have immutable update/delete guards in `0063`, while `0104` enforces the shared referral cap on inserts. No settlement implementation or payout was enabled. The next gated step remains trusted server-side ancestry and transaction-route evidence resolvers, followed by a jointly designed atomic reserve reclassification contract. Runtime tests remain unexecuted.
+
+- 2026-10-27: Specified a proposed append-only stockout-route-to-fulfilled-order evidence contract in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`. It remains design-only; no migration or runtime resolver was added. Bun/SQLite tests and CI remain unexecuted in this environment.
