@@ -378,3 +378,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Referral-reserve migration contract test fix (2026-10-27): identified a concrete assertion mismatch: the test queried `trg_commission_referral_settlement_commit_guard` but omitted that same trigger from its expected-name set. Added it to the expected set. CircleCI is **success** for `e75b737a8633cbec960b4fa74efea7f22609f7d1`: https://app.circleci.com/workflow/fd588482-8d55-44be-b112-9f8417e618ca/job/9c1d2512-d74b-4fc8-be3d-a5247b5265bc. This is a verified test-contract correction; it does not by itself establish end-to-end settlement behavior.
+
+
+- Behavioral settlement-gate regression (2026-10-27): added a migrated-SQLite integration test that creates a valid fulfilled v2 order, allocation and held referral reserve, then verifies an incomplete settlement cannot transition from `preparing` to `committed`. The test asserts the transaction remains preparing after rejection and checks the reserve-balance view. CircleCI reports **success** for `595c109ee7e8bd052e64db97d8354991f6975b8d`: https://app.circleci.com/workflow/d3815daf-6aba-42a4-b9ba-014d613b766a/job/0ce218cb-824e-4b52-9603-adfcda3cf661. This tests the commit gate's incomplete-settlement rejection; it does not enable any payout.
