@@ -1295,3 +1295,12 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - Added `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` in commit `4668d505cf517f289755564caa6f794fa6910102`. It is explicitly a proposal, not an accepted CORE rule and not implemented.
 - The plan specifies invariants to preserve, source/licensing options, proposed immutable registry-release model, legacy-unknown handling, test gates and rollout sequence. It does not add migrations or change runtime behavior.
 - Remaining blocker before implementation: approve the currency coverage/source/licensing policy. A broader inventory and populated-upgrade tests are still required before schema work.
+
+
+### Financial schema precision provenance audit — 2026-10-27
+
+- Commit `b323916ff5c3bf4b4a9d4b750c7a974cd488fc65` documents targeted migration evidence for products/orders, FX and gold snapshots, commission/referral/Association ledgers, TAHAWY ledgers/aggregation and Budget Surplus.
+- Main finding: several schemas persist currency and integer minor-unit amounts, while FX/aggregation rows also persist digit counts; the authoritative registry version is not persisted. Existing currency-shape checks explicitly do not establish that a code is supported or that its digits are correct.
+- Legacy records with unknown precision provenance must remain explicitly unknown; do not backfill a guessed registry version. Preserve parent-currency consistency, commission caps/conservation, immutable financial facts, source reservations, idempotency and all fail-closed settlement/issuance gates.
+- `ci/circleci: verify` succeeded for commit `b323916ff5c3bf4b4a9d4b750c7a974cd488fc65`: https://app.circleci.com/workflow/f48d0e5f-4b4b-444b-b7e1-304ae439fa2d/job/0ce007b0-0f98-433f-ab4e-179597669db7
+- No migration or runtime behavior was changed. Continue with remaining migration and downstream reader/writer enumeration, and review `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` before any schema work; source/licensing policy is still unapproved.
