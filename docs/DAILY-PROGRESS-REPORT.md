@@ -220,3 +220,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Documented server authorization, trusted persisted eligibility evidence, contiguous attempts, idempotency, atomic route + notification creation, rollback on notification failure, and third-attempt hide behavior.
 - Added two referral-pool conservation regression cases to `tests/commission-reserve-terminal-states.test.ts` covering both reserve/reward insertion orders and a surplus attempt.
 - These tests remain unexecuted. GitHub Actions has no workflow run for the recent commits; CircleCI status remains unverified. No test pass is claimed.
+
+
+### 2026-10-27 — Stockout idempotent replay authorization hardening
+
+- Source review found that `createStockoutReferral` checked the idempotency key and product IDs but did not confirm that the replaying merchant owned the original route. Updated both normal replay and exception/retry lookup to require `original_merchant_id === actor.id` before returning route details.
+- Updated `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` to accurately record that a server-side route handler already exists and to list remaining API-level verification gaps.
+- Source was re-read after the change. Bun tests, lint, typecheck, and CI have not been run; no pass is claimed.
