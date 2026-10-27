@@ -69,3 +69,13 @@ The latest checked branch head before this documentation follow-up was `e7c99d97
 - Reviewed tests include `tests/tahawy-fx-conversion.test.ts`, which covers exact remainder conservation, precision differences, large BigInt values, and rounding behavior. These are arithmetic tests, not proof of registry provenance or safe activation.
 
 These findings are additional evidence only; they do not complete the repository-wide caller/writer inventory and do not authorize a registry migration or financial activation.
+
+
+## Caller trace — confirmed server call sites (2026-10-27)
+
+- `src/lib/api/commerce.functions.ts` imports `getCurrencyMinorDigits`, `calculateTargetMinorUnits`, and `persistCurrencyConversion`. Its reporting-conversion handler derives the source amount/currency from an authenticated merchant's fulfilled order, validates the selected FX snapshot source currency, resolves both precisions at runtime, computes the target integer amount, and writes a `reporting` conversion with rule version `fx-minor-units-v1`. This path is reporting-only; the precision/version provenance is not stored.
+- The same file's `recordMyTahawyAggregationChoice` handler reads the source entitlement's amount/currency/status server-side, requires a fulfilled order and held reward, resolves precision with runtime `Intl`, then persists `source_amount_minor`, `source_currency`, and `source_minor_digits` into `tahawy_aggregation_book_entries`. It rejects `direct_live_currency` choices and returns explicit `issuanceEnabled: false` and `liveCurrencySettlementEnabled: false`. The stored precision still has no registry version.
+- Migration `0072_tahawy_aggregation_book.sql` constrains source currency to uppercase three-letter codes and digits to 0–4, and preserves integer minor-unit text. These checks validate shape/range, not whether a currency's digits are correct for a historical source date.
+- The aggregation-context integrity tests build a migrated SQLite database and test source claims and context integrity. They do not establish an authoritative registry or versioned precision provenance.
+
+**Scope warning:** this is a confirmed caller trace for these two server handlers, not a complete repository-wide call graph. Continue enumerating all imports and writers before designing schema changes.
