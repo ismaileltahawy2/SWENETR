@@ -247,7 +247,10 @@ test("merchant product and order reads are scoped to the authenticated merchant"
   const dashboardEnd = api.indexOf("export const ", dashboardStart + 1);
   const dashboard = api.slice(dashboardStart, dashboardEnd);
   expect(dashboard).toContain('if (!user || user.role !== "merchant")');
-  expect(dashboard).toContain("WHERE owner_id=?");
+  // The product-list and aggregate queries qualify owner_id with their table names.
+  // Assert both real SQL scopes instead of requiring an unqualified column string.
+  expect(dashboard).toContain("FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL");
+  expect(dashboard).toContain("WHERE products.owner_id=?");
   expect(dashboard).toContain(".bind(user.id)");
   expect(dashboard).toContain("WHERE orders.merchant_id=?");
   expect(dashboard).toContain("products.owner_id=orders.merchant_id");
