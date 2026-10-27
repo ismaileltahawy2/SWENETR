@@ -227,3 +227,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Source review found that `createStockoutReferral` checked the idempotency key and product IDs but did not confirm that the replaying merchant owned the original route. Updated both normal replay and exception/retry lookup to require `original_merchant_id === actor.id` before returning route details.
 - Updated `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` to accurately record that a server-side route handler already exists and to list remaining API-level verification gaps.
 - Source was re-read after the change. Bun tests, lint, typecheck, and CI have not been run; no pass is claimed.
+
+
+### 2026-10-27 — Enforce merchant-only stockout receivers
+
+- Added migration `0116_stockout_receiver_must_be_merchant.sql` with a database trigger requiring the receiving product to belong to a user whose role is `merchant`.
+- Updated the stockout candidate query and create handler to apply the same role requirement.
+- Added a regression test for a supplier-owned matching product; it asserts the route insert is rejected.
+- These source changes have not been executed with Bun/SQLite in this environment. No passing test, lint, typecheck, build, or CI status is claimed.
