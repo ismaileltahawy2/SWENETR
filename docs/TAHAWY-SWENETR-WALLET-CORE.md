@@ -6,7 +6,7 @@
 ## 1. Denominations
 
 - **TAHAWY (طحاوي):** internal precision units, represented as exact non-negative integer counts.
-- **SWENETR (سوينتر):** internal subcurrency denomination created at the rate of exactly 100,000,000 TAHAWY units for one SWENETR unit.
+- **SWENETR (سوينتر):** future digital currency concept. The earlier statement below that fixed its denomination at 100,000,000 TAHAWY per unit is **superseded** by the 2026-10-27 owner clarification; the canonical denomination remains unresolved.
 - **Underlying transaction currency:** the actual currency context associated with an earning or transaction. Store its ISO currency code and authoritative minor-unit metadata where relevant. Do not assume every currency has the same minor-unit scale.
 - TAHAWY is not an independent fiat currency and must not have a standalone FX rate. Values with unlike currency contexts cannot be added without an explicit, versioned conversion.
 - SWENETR is not equal to any live currency, including its smallest unit. It has no live-currency conversion or redemption route in either direction. Future valuation methodology must be documented and legally/accountingly reviewed; do not promise a market price or backing.
@@ -64,7 +64,7 @@ Every entry records wallet/account ID, denomination, integer amount, underlying 
 ## Corrected conversion invariant — owner decision 2026-10-26
 
 Allowed from TAHAWY (explicit account-holder choice):
-1. Convert each complete block of 100,000,000 eligible TAHAWY units into one SWENETR unit, preserving any TAHAWY remainder; then retain SWENETR in the independent wallet.
+1. **Historical planning proposal only (superseded):** the prior draft mapped each complete block of 100,000,000 TAHAWY to one SWENETR unit. Do not treat this ratio as a canonical denomination, entitlement, balance, or executable conversion.
 2. Convert eligible TAHAWY directly into the account holder's configured local/home currency using an approved, visible, confirmed exchange quote and atomic accounting.
 
 Forbidden, permanently:
@@ -73,7 +73,7 @@ Forbidden, permanently:
 - Automatic conversion of TAHAWY into either destination without the account holder's explicit choice.
 - Treating SWENETR as 1:1 with fiat or inventing a conversion/redemption rate.
 
-The local-currency path converts TAHAWY directly; it must never convert through SWENETR. This correction supersedes any earlier language suggesting that a SWENETR balance can be redeemed or converted.
+The direct TAHAWY-to-live-currency path is distinct from SWENETR. The earlier absolute prohibition on any future SWENETR-to-live-currency route is **superseded** by the 2026-10-27 owner clarification: a future threshold-level request may be considered only through a separately approved legal/accounting workflow. No conversion or settlement is enabled now.
 
 
 
@@ -138,7 +138,7 @@ The book can be documented/designed independently, but no SWENETR mining/issuanc
 
 ## Owner decision: SWENETR accumulation threshold and no-buy/no-sell rule — 2026-10-26
 
-- The owner explicitly permits a future option, once all legal, accounting, security, settlement and owner-approval gates pass, to route an account holder's accumulated balance at the threshold of **100 planned SWENETR units** (the current planning denomination is 100,000,000 TAHAWY per unit, so the threshold corresponds to 10,000,000,000 TAHAWY) to their live-currency wallet through a separately approved settlement workflow. This is a future conditional option, not an enabled feature or a promise of value, exchange rate, liquidity, or payout.
+- The owner explicitly permits considering a future choice at the threshold of **100 SWENETR units**, once its denomination is reconciled and all legal, accounting, security, settlement and owner-approval gates pass. The earlier numeric mapping to 10,000,000,000 TAHAWY is superseded and must not be used as the threshold calculation. Any future live-currency wallet route remains a disabled conditional option, not a promise of value, exchange rate, liquidity, or payout.
 - The account holder must be offered a choice at the threshold: retain/continue the future SWENETR-path accumulation, or request the approved live-currency-wallet route. Do not automatically select or execute either route.
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
