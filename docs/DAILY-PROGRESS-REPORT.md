@@ -254,3 +254,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added a migration-level regression case simulating a route batch with only one recipient notification; it asserts the NOT NULL commit sentinel rolls back both the route and notification rows. The test is committed but has not been run.
 
 - Tightened the atomicity regression fixture so the route is already in `restock_notified` state before the sentinel runs; the expected rollback now isolates the missing second-recipient notification rather than also failing the status condition. Runtime execution remains pending.
+
+- Hardened both stockout idempotency replay paths: a prior route is now reported as successful only when it has the expected completed status, exactly two recipient notifications, and—on attempt three—the origin listing is verifiably hidden. Incomplete existing rows now fail closed and require review. Source changes committed; runtime tests remain pending.
