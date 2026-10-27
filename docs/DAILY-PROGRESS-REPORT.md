@@ -252,3 +252,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Source was re-read after commit; Bun tests, lint, typecheck, build, and CI have not been run.
 
 - Added a migration-level regression case simulating a route batch with only one recipient notification; it asserts the NOT NULL commit sentinel rolls back both the route and notification rows. The test is committed but has not been run.
+
+- Tightened the atomicity regression fixture so the route is already in `restock_notified` state before the sentinel runs; the expected rollback now isolates the missing second-recipient notification rather than also failing the status condition. Runtime execution remains pending.
