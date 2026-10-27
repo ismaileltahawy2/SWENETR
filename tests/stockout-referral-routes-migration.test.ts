@@ -346,6 +346,14 @@ test(
 
       expect(() =>
         insertRoute(db, {
+          id: "route-inflated-sales",
+          idempotencyKey: "route-inflated-sales-key",
+          confirmedFulfilledSales: 4,
+        }),
+      ).toThrow(/stockout route requires three real fulfilled sales of the exact canonical product/);
+
+      expect(() =>
+        insertRoute(db, {
           id: "route-invalid-attempt",
           idempotencyKey: "route-invalid-attempt-key",
           attemptNo: 4,
