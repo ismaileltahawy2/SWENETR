@@ -333,3 +333,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Added a direct regression for the loader's 64-edge maximum (65-edge chain must fail closed after exactly 64 reads), complementing cycle detection. Commit: [`f73b4d5`](https://github.com/ismaileltahawy2/SWENETR/commit/f73b4d580ee11e07d673dc92dc1fd46c6a46ad55). CI status is pending verification for this new test commit.
+
+
+- Persisted-edge corruption regression (2026-10-27): added a test proving an unexpected status value from a malformed database row is rejected as `invalid_ancestry`, not accepted as a verified registration edge. Commit: [`466efb0`](https://github.com/ismaileltahawy2/SWENETR/commit/466efb005778264680b94c4d3cdee53067484afc). CI status to be checked on this exact commit. No settlement writer or payout was enabled.
