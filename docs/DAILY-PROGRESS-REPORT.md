@@ -366,3 +366,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Referral ancestry regression expansion (2026-10-27): added cases for blank/padded parent IDs, blank rule versions, and padded edge IDs to the malformed persisted-row suite. CircleCI reports **success** for `fd39f135158141403a94fb8a39b699c27abc8784`: https://app.circleci.com/workflow/5237b5f6-2e74-4182-85c9-7a75e8f7a71e/job/6535e143-bf70-4c61-bc32-d616c25a10f6. The architecture checkpoint now records this evidence and preserves the unresolved historical CI discrepancy.
+
+
+- CI recheck correction (2026-10-27): CircleCI's combined status for the ancestry-test commit `fd39f135158141403a94fb8a39b699c27abc8784` and reserve-test commit `6820acaf7b6614b3d5f4a976146ed66368f43829` changed from previously observed success to **failure** on a later refresh (#2170 and #2168). The newer report/architecture commits remain pending at the time of this note. This status instability plus inaccessible CircleCI logs prevents confirming the test outcome; do not describe either older commit as currently green until a fresh successful status is confirmed.
