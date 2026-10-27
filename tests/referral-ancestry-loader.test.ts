@@ -72,3 +72,22 @@ test("detects duplicate rows and caps cycles/depth safely", async () => {
   ]), "customer");
   expect(cycle).toMatchObject({ ok: false, reason: "invalid_ancestry" });
 });
+
+
+test("fails closed when the persisted ancestry read throws", async () => {
+  const db: ReferralEdgeReader = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async all<T>(): Promise<{ results?: T[] }> {
+              throw new Error("temporary database failure");
+            },
+          };
+        },
+      };
+    },
+  };
+  const result = await loadVerifiedReferralAncestry(db, "customer");
+  expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
+});
