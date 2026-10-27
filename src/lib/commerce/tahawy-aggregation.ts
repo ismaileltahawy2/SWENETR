@@ -2,6 +2,11 @@
  * Exact, non-issuing arithmetic for the future SWENETR accumulation route.
  * This module only reports planned units; it never mints, settles, or values them.
  */
+/**
+ * Provisional planning ratio only. This is NOT the canonical SWENETR denomination,
+ * account balance, entitlement, issuance, or settlement rule. Owner policy requires
+ * explicit denomination reconciliation before any live behavior can be enabled.
+ */
 export const TAHAWY_PER_PLANNED_SWENETR = 100_000_000n;
 export const PLANNED_SWENETR_CHOICE_THRESHOLD = 100n;
 export const TAHAWY_PER_CHOICE_THRESHOLD =
