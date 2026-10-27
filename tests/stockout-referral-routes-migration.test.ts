@@ -25,6 +25,7 @@ function createDatabase() {
     ["merchant-a", "merchant"],
     ["merchant-b", "merchant"],
     ["merchant-c", "merchant"],
+    ["merchant-d", "merchant"],
   ] as const) {
     db.query(
       `INSERT INTO users
@@ -94,6 +95,21 @@ function createDatabase() {
     "receiver-product-c",
     "merchant-c",
     "Receiver C",
+    100,
+    4,
+    "active",
+    "canonical-1",
+  );
+
+  db.query(
+    `INSERT INTO products
+      (id, owner_id, title, price_minor, stock, status,
+       canonical_product_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    "receiver-product-d",
+    "merchant-d",
+    "Receiver D",
     100,
     4,
     "active",
@@ -490,6 +506,66 @@ test("stockout referral notifications are durable and unique per recipient", () 
     expect(
       db.query("SELECT read_at IS NOT NULL AS is_read FROM user_notifications WHERE id='notification-origin'").get(),
     ).toEqual({ is_read: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+
+test("the third notified referral may hide the listing and no fourth attempt is allowed", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'",
+    ).run();
+
+    insertRoute(db, {
+      id: "route-2",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
+      idempotencyKey: "route-idempotency-2",
+    });
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-2'",
+    ).run();
+
+    insertRoute(db, {
+      id: "route-3",
+      receivingProductId: "receiver-product-d",
+      receivingMerchantId: "merchant-d",
+      attemptNo: 3,
+      idempotencyKey: "route-idempotency-3",
+    });
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
+      ).run(),
+    ).toThrow();
+
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-3'",
+    ).run();
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
+    ).run();
+
+    expect(
+      db.query("SELECT route_status FROM stockout_referral_routes WHERE id='route-3'").get(),
+    ).toEqual({ route_status: "listing_hidden" });
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-4",
+        receivingProductId: "receiver-product-b",
+        receivingMerchantId: "merchant-b",
+        attemptNo: 4,
+        idempotencyKey: "route-idempotency-4",
+      }),
+    ).toThrow();
   } finally {
     db.close();
   }
