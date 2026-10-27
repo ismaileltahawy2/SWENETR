@@ -169,3 +169,11 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - The guard matches the production stock-claim predicate in `src/lib/api/commerce.functions.ts`, which conditions the decrement on active/non-deleted product state, available stock, owner, listed price, currency, and canonical identity.
 - CircleCI `ci/circleci: verify` for commit `98373306ad97423005f23b31824f9298746b0d0f` reports **success**: https://app.circleci.com/workflow/50a75a0d-48d9-44de-8f8c-b90b16fdb61b/job/070a176f-5fd5-4aee-92d7-300fe65de2d0. This validates the configured CI path for this commit; no local test run was performed in this chat.
 - **Next Phase 3 review:** inspect request idempotency and fulfillment/cancellation races at the server-function boundary. Existing SQLite tests do not establish real D1 concurrency; preserve that as a separate gate.
+
+
+## Order idempotency identity consolidation — 2026-10-27
+
+- Extracted the order-placement replay comparison into `src/lib/commerce/order-placement-idempotency.ts` and used the same pure helper in both the already-committed-order path and the concurrent-retry reconciliation path. This prevents the two branches from drifting in which request fields are compared.
+- Added `tests/order-placement-idempotency.test.ts` covering exact identity replay, mismatches for product/customer name/phone/address/quantity/referral code/customer account/stockout route, and null normalization for an omitted referral code.
+- CircleCI `ci/circleci: verify` for commit `29568bc08d03f065eec004f2a916b6fe848fae27` reports **success**: https://app.circleci.com/workflow/19cc05aa-5c0e-41fa-bb12-386867d5a496/job/bbb6b558-3931-41c4-ad64-8eaa78f2d8d7. No local test run was performed in this chat.
+- The next ordered Phase 3 gate remains a D1-specific review of transaction/concurrency semantics; SQLite unit tests and a green configured CI run do not substitute for a permitted live D1 concurrency verification. No production DB or payout action was performed.
