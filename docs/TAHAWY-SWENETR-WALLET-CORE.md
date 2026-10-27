@@ -143,3 +143,16 @@ The book can be documented/designed independently, but no SWENETR mining/issuanc
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
 - Keep completed live-currency amounts in the ordinary live-currency wallet and fractional/sub-minor-unit TAHAWY accumulation in its dedicated SWENETR-path aggregation book; never merge the books or route aggregation entries through Budget Surplus. A source entitlement must not be consumed twice.
+
+## Owner clarification — 2026-10-27: superseding denomination and redemption wording
+
+This section is the active policy when earlier sections of this document conflict with it. Keep older wording as history, not as authorization to implement.
+
+- TAHAWY's scale is 100,000,000 TAHAWY per smallest conventional unit of its associated live currency. Preserve source currency and precision; this is not a universal cross-currency value.
+- Do **not** infer that the same 100,000,000 TAHAWY represents one SWENETR unit. The future SWENETR denomination/mapping remains unresolved until explicitly reconciled and versioned. Any calculation that assumes this ratio is planning-only and must not be treated as an account balance, issuance, or entitlement.
+- The holder's future 100-SWENETR choice threshold may offer continue accumulating/holding SWENETR or request a transfer to the live-currency wallet through a separately approved legal and accounting workflow. This is not permission to buy, sell, trade, or purchase SWENETR.
+- No SWENETR-to-live-currency, live-currency-to-SWENETR, SWENETR-to-TAHAWY, redemption, or cash settlement path is authorized by this document. Do not enable any such path before an explicit reconciled policy and all required legal, accounting, authorization, idempotency, reversal, and reconciliation gates.
+- Keep issuance/mining and live-currency settlement disabled. Preserve existing ledger facts; do not reinterpret historical amounts or silently rewrite balances.
+- Required implementation gate: reconcile the typed denomination contract across `tahawy-units.ts`, `tahawy-aggregation.ts`, wallet/aggregation migrations, server handlers, tests, and all canonical docs. Add boundary, currency-context, idempotency, concurrency, reversal, and Worker/D1 integration evidence before considering activation.
+
+**Status: policy clarification recorded; code/schema audit and CI acceptance remain open.**
