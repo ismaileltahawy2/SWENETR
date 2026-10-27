@@ -225,3 +225,11 @@ Further source research identified a possible freely redistributable dataset, bu
 3. **Full ISO currency coverage:** obtain written clarification/permission or a clearly applicable reuse license for distributing the SIX/ISO-derived dataset, then use versioned List One plus separate treatment for historical codes, funds and precious metals.
 
 No option has been selected as a CORE rule. Until the owner/business policy is settled, do not ship a guessed or silently hybridized registry, and do not widen the current supported-currency surface.
+
+
+## Migration test strategy evidence — 2026-10-27
+
+- `tests/included-price-commission-basis-migration.test.ts` contains an existing precedent for a populated pre-migration upgrade test: it builds a database only through migrations preceding `0028`, inserts legacy orders, applies the migration, and asserts historical order totals are preserved. This is a useful pattern for future precision metadata migration tests.
+- Several money/ledger tests instead construct an empty in-memory SQLite database and apply all migrations in order, then seed test records. They validate clean-schema constraints and application behavior but are not a substitute for a representative populated upgrade test.
+- No currency precision registry migration exists yet, so there is no current test covering a registry version, mismatched currency/digit pairs, missing registry provenance on new writes, or explicit legacy-unknown provenance.
+- Proposed test order when the source policy is approved: (1) pure registry lookup/version tests; (2) reject unsupported codes and mismatched code/digits; (3) clean migration suite; (4) populated pre-registry upgrade with preserved financial facts and explicit unknown legacy provenance; (5) immutability/idempotent replay/concurrency tests; (6) full CI.
