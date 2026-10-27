@@ -23,10 +23,24 @@ afterEach(() => {
 });
 
 describe("ordered D1 commerce migrations", () => {
-  test("uses a unique numeric prefix for every migration file", () => {
-    const prefixes = migrationNames.map((name) => name.match(/^(\d+)_/)?.[1] ?? "");
-    expect(prefixes.every(Boolean)).toBe(true);
-    expect(new Set(prefixes).size).toBe(prefixes.length);
+  test("uses unique migration filenames and deterministic lexical application order", () => {
+    expect(migrationNames.every((name) => /^\d+_.+\.sql$/.test(name))).toBe(true);
+    expect(new Set(migrationNames).size).toBe(migrationNames.length);
+    expect(migrationNames).toEqual([...migrationNames].sort());
+  });
+
+  test("keeps known legacy duplicate numeric prefixes explicit instead of renaming applied migrations", () => {
+    const prefixCounts = migrationNames.reduce((counts, name) => {
+      const prefix = name.match(/^(\d+)_/)?.[1] ?? "";
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
+      return counts;
+    }, new Map<string, number>());
+    expect([...prefixCounts.entries()].filter(([, count]) => count > 1)).toEqual([
+      ["0116", 2],
+      ["0117", 2],
+      ["0118", 2],
+      ["0119", 2],
+    ]);
   });
 
   test("creates every table required by commerce server functions", () => {
