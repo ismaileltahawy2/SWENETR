@@ -1677,6 +1677,13 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
     expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE settlement_id='settlement-surplus'").run()).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-surplus'").get())
       .toEqual({ count: 2 });
+    expect(() => db.query(`INSERT INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+      VALUES (?,?,?,?,?,?,?)`)
+      .run("settlement-surplus-retry", "allocation-surplus-settlement", "order-1", "reserve-surplus-settlement", "settlement:surplus", "EGP", "{\"source\":\"no_referral_attribution\"}"))
+      .toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE allocation_id='allocation-surplus-settlement'").get())
+      .toEqual({ count: 1 });
   } finally {
     db.close();
   }
