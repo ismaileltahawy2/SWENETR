@@ -234,3 +234,8 @@ These commits show recent fixes or regression coverage in the current branch. Th
 ## Migration sequence audit — 2026-10-27
 
 - The branch inventory now contains 116 SQL migrations numbered through `0117`, with no duplicate numeric prefixes. The TAHAWY additions use `0116` and `0117`; older duplicate-numbered draft files were removed. Keep numeric migration prefixes unique and re-check this inventory after adding migrations.
+
+## Follow-up on TAHAWY CI failure — test fixture correction (2026-10-27)
+
+- Static review found the new unfulfilled-order regression test was changing a seeded `fulfilled` order back to `accepted`, which conflicts with the order state machine's terminal-state invariant. The fixture now accepts an explicit initial order state and seeds `accepted` directly for this test; no production state-machine rule was weakened.
+- Corrective test commit: `4ea0219b8a69893b2ce9ed8e9a9915f31a76a829`. CircleCI run #1898 was pending at last check. This is a plausible test-fixture defect found by static review, not a confirmed root cause from CircleCI logs; the private job log remains inaccessible through the available inspection path.
