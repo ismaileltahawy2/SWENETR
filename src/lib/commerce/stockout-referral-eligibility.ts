@@ -27,14 +27,14 @@ export const REQUIRED_CONFIRMED_SALES_FOR_ASSOCIATION = 3;
   | undefined;
 
 export type ExactProductMatch = {
-/** Trusted canonical identity key, not a caller-provided verified flag. /
+/** Trusted canonical identity key, not a caller-provided verified flag. */
 canonicalProductKey: string;
-/* Only specification fields actually recorded for this product. */
-specifications?: Readonly<
-Record<string, ProductSpecificationValue>
 
-«| null;
-};»
+/** Only specification fields actually recorded for this product. */
+specifications?:
+| Readonly<Record<string, ProductSpecificationValue>>
+| null;
+};
 
 function normalize(value: string): string {
 return value
@@ -60,7 +60,6 @@ if (typeof value === "number" && !Number.isFinite(value)) {
 return null;
 }
 
-// Explicit boolean and numeric values are valid specification values.
 return String(value);
 }
 
@@ -81,7 +80,6 @@ return null;
 
 const entries = Object.entries(specifications);
 
-// An empty specification set cannot prove an exact match.
 if (entries.length === 0) {
 return null;
 }
@@ -92,7 +90,6 @@ for (const [rawKey, rawValue] of entries) {
 const key = normalize(rawKey);
 const value = normalizeSpecificationValue(rawValue);
 
-// Missing/blank keys or values and duplicate normalized keys fail closed.
 if (!key || value === null || normalized.has(key)) {
   return null;
 }
@@ -106,19 +103,17 @@ return normalized;
 
 /**
 
-* Product identity matches only when:
-* - both records have the same non-empty canonical identity key;
-* - both contain the same non-empty set of specification fields; and
-* - every corresponding normalized value is equal.
+* Exact matching requires the same non-empty canonical identity key and
+* the same complete set of non-empty normalized specification values.
 * 
-* Manufacturing year, color, model, and other specifications must be
-* included in "specifications" when recorded for the product.
+* Manufacturing year, color, model, and other recorded identity fields
+* must be included in specifications.
 * 
 * Merchant-listed price and sale currency are excluded because they are
 * transaction facts, not product identity.
 * 
-* This function does not verify identity provenance. Callers must separately
-* enforce trusted server-side identity verification before granting eligibility.
+* This function does not establish identity provenance. Callers must
+* separately enforce trusted server-side identity verification.
   */
   export function hasExactProductMatch(
   candidate: ExactProductMatch,
@@ -126,7 +121,9 @@ return normalized;
   ): boolean {
   if (
   candidate === null ||
+  candidate === undefined ||
   source === null ||
+  source === undefined ||
   typeof candidate !== "object" ||
   typeof source !== "object"
   ) {
@@ -214,7 +211,10 @@ REQUIRED_CONFIRMED_SALES_FOR_ASSOCIATION
 );
 }
 
-/** Origin merchant must not cancel or reroute a system-created referral. */
-export function canOriginMerchantMutateStockoutReferral(): false {
-return false;
-}
+/**
+
+* The origin merchant must not cancel or reroute a system-created referral.
+  */
+  export function canOriginMerchantMutateStockoutReferral(): false {
+  return false;
+  }
