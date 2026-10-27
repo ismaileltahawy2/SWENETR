@@ -202,3 +202,7 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - Updated both route-creation and candidate-listing queries to count fulfilled sales for the same merchant and canonical product identity. Added a regression where a caller claims three sales but the canonical product has none; the route must be rejected and no route row created.
 - CircleCI reports **success** for commit `f2a1d890d446e152cd95996575eb2f7b932f67d2`: https://app.circleci.com/workflow/0633722d-3157-4764-bda4-f1b6b6c2b3f8/job/ace18660-b832-41f4-af34-8c9da7c87130. No local tests were run.
 - The next audit item is reconciling the duplicated historical migration prefixes (0116–0119) without renaming already-applied files blindly, then continuing D1-specific transaction and concurrency review. Production D1 concurrency and settlement remain unverified/disabled.
+
+## D1 smoke-check coverage extension — 2026-10-27
+
+The local-only D1 harness now checks for the stockout route insert eligibility trigger, merchant-owner trigger, and durable-notification status trigger, plus the Association reward insert eligibility trigger. This closes a coverage gap where SQLite schema tests could exercise the guards but the dedicated Wrangler/D1 smoke test did not assert that all of them were installed. The change is coded in `scripts/test-d1-local.sh`; it is not considered verified until CircleCI completes the local D1 migration smoke test successfully. Keep the test database local-only; do not add remote/preview flags or a real database identifier.
