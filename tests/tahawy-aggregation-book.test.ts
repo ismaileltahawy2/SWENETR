@@ -32,7 +32,7 @@ function claim(overrides: Record<string, string | null> = {}) {
     source_entitlement_type: "referral_tree_reward",
     source_entitlement_id: "source-entitlement-1",
     amount_tahawy: "200000",
-    source_amount_minor: null,
+    source_amount_minor: "1000",
     source_currency: "EGP",
     source_minor_digits: "2",
     source_fx_snapshot_id: null,
@@ -127,6 +127,13 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       'tahawy-v1', 'commission-split-v2-50-20-20-10')
   `).run();
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
+  db.query(`
+    INSERT INTO association_pool_rewards (
+      id, allocation_id, order_id, merchant_id, matched_product_id,
+      amount_minor, currency, status, eligibility_snapshot
+    ) VALUES (?, 'association-source-allocation', 'association-source-order',
+      ?, 'association-match-product', 1000, 'EGP', 'held', 'verified-product-and-membership')
+  `).run("association-legacy-reward-" + sourceId, beneficiaryUserId);
   db.query(`
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
@@ -355,6 +362,22 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(() => db.query(
       "DELETE FROM tahawy_aggregation_book_entries WHERE id = 'aggregation-claim-1'",
     ).run()).toThrow();
+  });
+
+  test("requires source minor amount to match the exact entitlement record", () => {
+    expect(() => insertEntry(claim({
+      id: "missing-source-minor-amount",
+      source_entitlement_id: "source-missing-minor-amount",
+      source_amount_minor: null,
+      idempotency_key: "aggregate:source-missing-minor-amount",
+    }))).toThrow(/must preserve its exact source minor amount and currency/);
+
+    expect(() => insertEntry(claim({
+      id: "mismatched-source-minor-amount",
+      source_entitlement_id: "source-mismatched-minor-amount",
+      source_amount_minor: "999",
+      idempotency_key: "aggregate:source-mismatched-minor-amount",
+    }))).toThrow(/must preserve its exact source minor amount and currency/);
   });
 
   test("rejects malformed amount, currency, and incomplete FX evidence", () => {
