@@ -104,3 +104,16 @@ test("fails closed when ancestry exceeds the 64-edge safety bound", async () => 
   expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
   expect(calls).toHaveLength(64);
 });
+
+
+test("fails closed on malformed persisted edge facts", async () => {
+  const malformed = {
+    id: "edge-bad",
+    parent_user_id: "root",
+    child_user_id: "customer",
+    status: "unexpected-status",
+    rule_version: "referral-tree-v1-parent-half-child",
+  } as unknown as Row;
+  const result = await loadVerifiedReferralAncestry(reader([malformed]), "customer");
+  expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
+});
