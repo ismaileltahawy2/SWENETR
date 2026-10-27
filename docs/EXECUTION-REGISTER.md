@@ -1192,3 +1192,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [x] Documented the additional TAHAWY FX arithmetic boundary, exact fractional-remainder contract, currency-context aggregation, duplicate pure-arithmetic implementation, and missing registry-version component in immutable conversion retries.
 - [ ] Re-check CI after this documentation follow-up; the success above does not transfer to later commits.
 - [ ] Continue tracing callers and persisted writers before proposing schema changes. No currency registry has been selected or implemented, and financial activation remains blocked.
+
+
+### Server call-site trace — 2026-10-27
+
+- [x] Traced the reporting FX conversion call site in `src/lib/api/commerce.functions.ts`: order total/currency are server-derived from a fulfilled merchant-owned order; source/target digits are runtime-resolved; persisted result is explicitly `reporting`.
+- [x] Traced `recordMyTahawyAggregationChoice`: source entitlement fields are server-derived, source order must be fulfilled and reward held, precision is runtime-resolved, and direct-live-currency selection/issuance/settlement remain disabled.
+- [x] Recorded that both server persistence paths store precision digits without an immutable registry version. Database shape/range checks alone cannot prove historical currency precision.
+- [ ] Continue call-site and migration enumeration; do not design a partial registry seed from these two paths alone.
