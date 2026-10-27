@@ -7,6 +7,7 @@ import {
   deleteMerchantProduct,
   getMerchantDashboard,
   listMyNotifications,
+  listMyStockoutReferrals,
   listStockoutReferralCandidates,
   logoutAccount,
   markMyNotificationRead,
@@ -32,6 +33,7 @@ function DashboardPage() {
   const [loadError, setLoadError] = useState(false);
   const [candidateProducts, setCandidateProducts] = useState<Awaited<ReturnType<typeof listStockoutReferralCandidates>>["candidates"]>([]);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
+  const [routeHistory, setRouteHistory] = useState<Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"]>([]);
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
   const [scenarioPrice, setScenarioPrice] = useState("500");
@@ -53,6 +55,12 @@ function DashboardPage() {
         setNotifications(inbox.notifications);
       } catch {
         setNotifications([]);
+      }
+      try {
+        const history = await listMyStockoutReferrals();
+        setRouteHistory(history.routes);
+      } catch {
+        setRouteHistory([]);
       }
       if (!d.user) window.location.replace("/login");
       else if (d.user.role !== "merchant") window.location.replace("/");
@@ -279,6 +287,9 @@ function DashboardPage() {
           <a href="#stockout-referrals">
             ↗ <span>إحالات نفاد المخزون</span>
           </a>
+          <a href="#stockout-history">
+            ▤ <span>سجل الإحالات</span>
+          </a>
           <a href="#notifications">
             ◉ <span>إشعارات الشبكة</span>
           </a>
@@ -386,6 +397,22 @@ function DashboardPage() {
                 {routeOriginId && candidateProducts.length === 0 ? (
                   <p className="sw-form-hint">لم نعثر على تاجر آخر لديه المنتج نفسه متوفرًا. لم تُنشأ إحالة.</p>
                 ) : null}
+              </section>
+              <section className="sw-dashboard-panel" id="stockout-history">
+                <p className="sw-overline">ROUTE AUDIT TRAIL</p>
+                <h2>سجل إحالات نفاد المخزون</h2>
+                {routeHistory.length === 0 ? <p className="sw-form-hint">لا توجد إحالات مسجلة في حسابك حتى الآن.</p> : (
+                  <ul className="sw-notification-list">
+                    {routeHistory.map((route) => (
+                      <li key={route.id}>
+                        <strong>المحاولة {route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : "إحالة واردة"}</strong>
+                        <p>{route.original_product_title} ← {route.receiving_product_title}</p>
+                        <p>{route.original_merchant_name} ← {route.receiving_merchant_name}</p>
+                        <small>الحالة: {route.route_status === "listing_hidden" ? "تم إخفاء العرض بعد المحاولة الثالثة" : route.route_status === "restock_notified" ? "تم إرسال الإشعار" : "تم تسجيل الإحالة"} · {new Date(route.created_at).toLocaleString("ar-EG")}</small>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </section>
               <section className="sw-dashboard-panel" id="notifications">
                 <p className="sw-overline">MERCHANT INBOX</p>
