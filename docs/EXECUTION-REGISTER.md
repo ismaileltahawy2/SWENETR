@@ -1024,3 +1024,10 @@ For every future owner addition, record requirement and approval status, assess 
 - [x] Scope planned SWENETR threshold calculation to its own route bucket rather than combining direct-live-currency choices; unit-test commit `fd7f8f52306a576d3d647af075f14bfc26ccbbfa` and implementation commit `52269d9f7221fff5bc98aab28dabdf5c3a7a58af` both passed CircleCI.
 - [ ] P0 denomination reconciliation remains open: the active TAHAWY scale per live-currency minor unit must not be assumed to define the future SWENETR denomination. Keep planned conversion arithmetic non-issuing and all conversion/settlement paths disabled until explicit versioned reconciliation.
 - [ ] Populated pre-migration D1 compatibility, Worker/D1 end-to-end, concurrency/idempotency/reversal proofs, and independent commission-component conservation remain open. These successful commits close only their described scope; they do not close the broader P0/P1 gates.
+
+## Verified checkpoint — prevent double use of TAHAWY rewards (2026-10-27)
+
+- [x] Server accepts an aggregation route claim only while its beneficiary-owned source reward is `held`.
+- [x] Database rejects claims against non-held sources and blocks a claimed source from moving to legacy `eligible`, `payable`, or `paid` states. Existing compensation-before-reversal and terminal-state guards remain in place.
+- [x] Regression tests and CircleCI `ci/circleci: verify` passed for commits `c60829c90383adb298eb7650d5801949cd3c5183`, `9d01913a24af1e63e86fe8646b21fb2023fb793d`, and `427a2db96994738d30fae368aba80e98c48c8d10`.
+- [ ] Broader P0 gates remain open: resolve provisional SWENETR denomination, populated D1 migration compatibility, Worker/D1 integration, concurrency/reconciliation evidence, and full commission conservation.
