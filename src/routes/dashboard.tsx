@@ -7,7 +7,7 @@ import {
   deleteMerchantProduct,
   getMerchantDashboard,
   listMyNotifications,
-  listProducts,
+  listStockoutReferralCandidates,
   logoutAccount,
   markMyNotificationRead,
   updateOrderStatus,
@@ -30,7 +30,7 @@ function DashboardPage() {
   const [message, setMessage] = useState("");
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
-  const [networkProducts, setNetworkProducts] = useState<Awaited<ReturnType<typeof listProducts>>["products"]>([]);
+  const [candidateProducts, setCandidateProducts] = useState<Awaited<ReturnType<typeof listStockoutReferralCandidates>>["candidates"]>([]);
   const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
   const [routeOriginId, setRouteOriginId] = useState("");
   const [routeReceiverId, setRouteReceiverId] = useState("");
@@ -48,12 +48,6 @@ function DashboardPage() {
       hasLoadedData.current = true;
       setData(d);
       setLoadError(false);
-      try {
-        const network = await listProducts();
-        setNetworkProducts(network.products);
-      } catch {
-        setNetworkProducts([]);
-      }
       try {
         const inbox = await listMyNotifications();
         setNotifications(inbox.notifications);
@@ -143,6 +137,17 @@ function DashboardPage() {
       setMessage(err instanceof Error ? err.message : "تعذر تحديث الطلب.");
     } finally {
       setBusy(false);
+    }
+  }
+  async function loadReferralCandidates(originalProductId: string) {
+    setCandidateProducts([]);
+    if (!originalProductId) return;
+    try {
+      const result = await listStockoutReferralCandidates({ data: { originalProductId } });
+      setCandidateProducts(result.candidates);
+    } catch {
+      setCandidateProducts([]);
+      setMessage("تعذر تحميل التجار المطابقين. لم يتم إنشاء أي إحالة.");
     }
   }
   async function createReferral(e: FormEvent<HTMLFormElement>) {
@@ -349,7 +354,7 @@ function DashboardPage() {
                 <form className="sw-form" onSubmit={createReferral}>
                   <label>
                     المنتج النافد من متجرك
-                    <select value={routeOriginId} onChange={(event) => { setRouteOriginId(event.target.value); setRouteReceiverId(""); }} required>
+                    <select value={routeOriginId} onChange={(event) => { const id = event.target.value; setRouteOriginId(id); setRouteReceiverId(""); void loadReferralCandidates(id); }} required>
                       <option value="">اختر المنتج</option>
                       {(data.products ?? []).filter((product) => product.stock === 0 && Boolean(product.canonical_product_id) && product.status === "active").map((product) => (
                         <option key={product.id} value={product.id}>{product.title}</option>
@@ -360,15 +365,7 @@ function DashboardPage() {
                     التاجر المستقبِل — منتج مطابق متوفر
                     <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId}>
                       <option value="">اختر المنتج المطابق</option>
-                      {networkProducts.filter((product) => {
-                        const origin = data.products.find((item) => item.id === routeOriginId);
-                        return Boolean(origin?.canonical_product_id)
-                          && product.canonical_product_id === origin?.canonical_product_id
-                          && Boolean(product.owner_id)
-                          && product.owner_id !== user?.id
-                          && product.stock > 0
-                          && product.status === "active";
-                      }).map((product) => (
+                      {candidateProducts.map((product) => (
                         <option key={product.id} value={product.id}>{product.title} — {money(product.price_minor, product.currency)}</option>
                       ))}
                     </select>
