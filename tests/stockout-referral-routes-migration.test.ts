@@ -3,7 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
-function createDatabase() {
+function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
 
@@ -11,7 +11,7 @@ function createDatabase() {
 
   for (
     const file of readdirSync(migrationDir)
-      .filter((name) => /^\d+_.*\.sql$/.test(name))
+      .filter((name) => /^\d+_.*\.sql$/.test(name) && Number(name.slice(0, 4)) <= maxMigration)
       .sort()
   ) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
@@ -934,6 +934,96 @@ test("public route options keep earlier alternatives after the third route hides
       "route-2",
       "route-3",
     ]);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("Budget Surplus migration preserves rows and supports referral remainder reasons", () => {
+  const db = createDatabase(120);
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+
+  try {
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('legacy-referral-surplus','allocation-1','referral',1,'EGP',
+         'no_referral_attribution','legacy-referral-surplus-key')`,
+    ).run();
+
+    db.exec(readFileSync(
+      join(migrationDir, "0121_budget_surplus_referral_remainder_reason.sql"),
+      "utf8",
+    ));
+
+    expect(
+      db.query(
+        "SELECT id,amount_minor,reason FROM budget_surplus_entries WHERE id='legacy-referral-surplus'",
+      ).get(),
+    ).toEqual({
+      id: "legacy-referral-surplus",
+      amount_minor: 1,
+      reason: "no_referral_attribution",
+    });
+
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('referral-remainder-surplus','allocation-1','referral',1,'EGP',
+         'referral_minor_unit_remainder','referral-remainder-surplus-key')`,
+    ).run();
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count, SUM(amount_minor) AS amount FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral'",
+      ).get(),
+    ).toEqual({ count: 2, amount: 2 });
+
+    expect(() =>
+      db.query(
+        `INSERT INTO budget_surplus_entries
+          (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+         VALUES ('duplicate-remainder-surplus','allocation-1','referral',1,'EGP',
+           'referral_minor_unit_remainder','duplicate-remainder-surplus-key')`,
+      ).run(),
+    ).toThrow();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO budget_surplus_entries
+          (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+         VALUES ('wrong-bucket-remainder','allocation-2','association',1,'EGP',
+           'referral_minor_unit_remainder','wrong-bucket-remainder-key')`,
+      ).run(),
+    ).toThrow(/reason does not match its source bucket/);
+
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('second-allocation-referral-surplus','allocation-2','referral',1,'EGP',
+         'no_referral_attribution','second-allocation-referral-surplus-key')`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO budget_surplus_entries
+          (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+         VALUES ('over-cap-referral-remainder','allocation-2','referral',40,'EGP',
+           'referral_minor_unit_remainder','over-cap-referral-remainder-key')`,
+      ).run(),
+    ).toThrow(/Budget Surplus referral amount exceeds unallocated referral share/);
+
+    expect(() =>
+      db.query(
+        "UPDATE budget_surplus_entries SET amount_minor=2 WHERE id='legacy-referral-surplus'",
+      ).run(),
+    ).toThrow(/Budget Surplus entries are immutable/);
+    expect(() =>
+      db.query(
+        "DELETE FROM budget_surplus_entries WHERE id='legacy-referral-surplus'",
+      ).run(),
+    ).toThrow(/Budget Surplus entries cannot be deleted/);
   } finally {
     db.close();
   }
