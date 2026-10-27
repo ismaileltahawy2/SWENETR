@@ -130,3 +130,40 @@ for (const status of ["rejected", "reversed"] as const) {
     expect(calls).toEqual(["customer", "middle"]);
   });
 }
+
+
+test("fails closed when the database adapter omits the results array", async () => {
+  const db: ReferralEdgeReader = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async all<T>() {
+              return {} as { results?: T[] };
+            },
+          };
+        },
+      };
+    },
+  };
+  const result = await loadVerifiedReferralAncestry(db, "customer");
+  expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
+});
+
+test("fails closed when a query returns an edge for a different child", async () => {
+  const db: ReferralEdgeReader = {
+    prepare() {
+      return {
+        bind() {
+          return {
+            async all<T>() {
+              return { results: [row("wrong-child-edge", "root", "someone-else")] as T[] };
+            },
+          };
+        },
+      };
+    },
+  };
+  const result = await loadVerifiedReferralAncestry(db, "customer");
+  expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
+});
