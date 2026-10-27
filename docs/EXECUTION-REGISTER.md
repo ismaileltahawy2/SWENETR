@@ -1218,3 +1218,12 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - `tests/tahawy-fx-conversion.test.ts` verifies exact fractional TAHAWY remainder arithmetic and conservation. This does not prove that any operational caller persists/carries the remainder; that caller/persistence trace remains open.
 - CircleCI `ci/circleci: verify` was pending on commit `6d9aeb90533c3e3a0fdbf5b9260eba1fc9d4fb7e` at the time of this checkpoint. Earlier success on commit `7537ebd2b7e4bca3e3fe1ad85c46276f65e894f8` does not verify these newer documentation commits.
 - No schema migration or runtime behavior was changed. Next priority remains complete caller/writer enumeration, authoritative registry-source/version policy, and explicit legacy-provenance handling before any migration.
+
+
+### Direct conversion-caller audit — 2026-10-27
+
+- Commit `3e5daa107355986f9e40eb78fafa285f4fe603ff` adds a branch-tree-driven caller audit to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Confirmed live server call sites: `majorToMinorUnits` is used by product creation with EGP and precision 2; commission-to-TAHAWY calculation is used on the server order/commission path; reporting FX calls runtime currency precision, integer target arithmetic and the reporting-only persistence writer.
+- No direct production call was found in the inspected commerce modules for `convertCurrencyViaGoldReference`, `convertTahawy`, or `convertTahawyExact`; their inspected references are focused tests. Until broader repository-wide references confirm otherwise, classify these as standalone tested arithmetic utilities, not enabled operational routes.
+- This is not an exhaustive repository-wide proof; routes, scripts, fixtures, generated code and every migration still need a structured pass. No runtime or schema behavior was changed.
+- CircleCI `ci/circleci: verify` was pending for `3e5daa107355986f9e40eb78fafa285f4fe603ff` at the check. Do not mark this commit green until its own check completes.
