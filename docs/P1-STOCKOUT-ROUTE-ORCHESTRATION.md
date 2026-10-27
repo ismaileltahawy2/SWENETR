@@ -1,10 +1,10 @@
 # P1 Stockout Route Orchestration — Design Gate
 
-**Status:** Database contracts exist; server workflow is not yet established.  
+**Status:** Database contracts and a server-side create/list/notification workflow exist; integration and runtime verification remain incomplete.  
 **Scope:** Out-of-stock rerouting, exact identity, three-attempt limit, in-app notifications, and hiding the original listing after the third notified attempt.  
 **Non-goal:** This design does not grant commission or Association rewards and does not publish the site.
 
-## Existing durable contract
+## Existing durable and server contract
 
 - `stockout_referral_routes` records the origin/receiver products and merchants, canonical identity, manufacturing year, confirmed fulfilled-sale count, stock-at-route snapshot, attempt number, idempotency key, and route status.
 - SQL guards require zero stock at the origin, active matching canonical products, a verified canonical identity, the matching manufacturing year, and at least three persisted fulfilled sales for the origin product.
@@ -13,6 +13,7 @@
 - The origin listing may become hidden only after notification on attempt 3; the database then pauses/hides the origin product.
 - `user_notifications` is durable and unique per route/recipient/kind.
 - `stockout-referral-eligibility.ts` supplies pure exact-specification and eligibility checks only. It does not persist routes, send notifications, or mutate inventory.
+- `createStockoutReferral` already authenticates merchant actors, derives the attempt from persisted route history, validates trusted product/identity/sales data, batches route + two notifications + status transitions, and uses an idempotency key. Candidate listing, route history, and personal notifications also exist.
 
 ## Required server operation
 
@@ -58,3 +59,11 @@ Implement one authenticated server-only operation per route attempt. The client 
 ## Evidence boundary
 
 This document is a source-derived implementation contract. The current branch has the route tables/triggers and pure eligibility helper, but no end-to-end server handler has been verified. No runtime tests or CI pass are claimed.
+
+
+## Source review update — 2026-10-27
+
+- Fixed an idempotent-replay authorization gap in `createStockoutReferral`: replay lookups now include the immutable `original_merchant_id` and return route details only to the original merchant. The catch/retry path applies the same ownership check.
+- The handler still needs automated API-level tests for cross-merchant replay denial, same-owner replay, notification failure atomicity, and competing attempts. Migration tests alone do not prove the server handler behavior.
+- The current handler selects candidates by canonical identity ID; this relies on the canonical identity record being the authoritative exact specification key. Keep this invariant explicit in API tests so no alternative matching path can weaken exact-spec rules.
+- No runtime test execution is claimed for this source change.
