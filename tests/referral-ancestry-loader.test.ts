@@ -150,6 +150,31 @@ test("fails closed when the database adapter omits the results array", async () 
   expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
 });
 
+test("fails closed on null or structurally incomplete persisted rows", async () => {
+  for (const malformed of [
+    null,
+    { id: "edge-missing-parent", child_user_id: "customer", status: "verified", rule_version: "referral-tree-v1-parent-half-child" },
+    { id: "", parent_user_id: "root", child_user_id: "customer", status: "verified", rule_version: "referral-tree-v1-parent-half-child" },
+  ]) {
+    const db: ReferralEdgeReader = {
+      prepare() {
+        return {
+          bind() {
+            return {
+              async all<T>() {
+                return { results: [malformed] as T[] };
+              },
+            };
+          },
+        };
+      },
+    };
+    await expect(loadVerifiedReferralAncestry(db, "customer")).resolves.toMatchObject({
+      ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [],
+    });
+  }
+});
+
 test("fails closed when a query returns an edge for a different child", async () => {
   const db: ReferralEdgeReader = {
     prepare() {
