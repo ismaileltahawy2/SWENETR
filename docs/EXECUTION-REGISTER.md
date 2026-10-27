@@ -1164,3 +1164,14 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [ ] Implementation remains blocked on selecting and reviewing an authoritative initial registry source and inventorying every writer before migration. Do not seed an incomplete list as if it were comprehensive; do not fabricate provenance for existing rows.
 - [ ] Required implementation: versioned immutable registry, source-time snapshots, source/claim precision match constraints, legacy unknown-provenance handling, and clean-install plus populated-upgrade tests.
 - [ ] CI status for the current branch head must be checked against the exact SHA before acceptance. The browser-based CircleCI log inspection could not start because the separate browser automation wallet is below zero; this does not itself indicate a repository or CI failure.
+
+
+## Currency precision writer inventory — 2026-10-27
+
+- [ ] **P0-A2 / IN PROGRESS:** Added [`docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`](CURRENCY-PRECISION-WRITER-INVENTORY.md) to record confirmed schema/helper/handler touchpoints and the missing provenance link. This is explicitly a partial inventory, not a claim that all writers are found.
+- [x] Confirmed `getCurrencyMinorDigits` in `src/lib/commerce/currency-minor-units.ts` uses runtime `Intl`/ICU metadata and does not persist a registry version with the resolved digits.
+- [x] Confirmed migration `0072` constrains `source_minor_digits` to 0–4 but does not bind it to a versioned currency precision registry. Migrations `0116` and `0119` protect source reservation and exact amount/currency matching; preserve these protections.
+- [ ] Trace every writer and consumer of currency, `amount_minor`, `source_amount_minor`, and precision digits across source, workers, routes, scripts, tests, triggers, and migrations. Code-search output is incomplete, so no exhaustive claim is made.
+- [ ] Select and document an authoritative currency dataset and update/versioning policy before seeding a registry. Do not create a partial registry or fabricate provenance for historical rows.
+- [ ] Design immutable registry versions, source-time snapshots, matching constraints, legacy unknown-provenance handling, and clean-install/populated-upgrade tests before implementation.
+- [ ] **CI is currently failing on the last checked head** `707b77db96c0c3a069b567377af09d1af278ee34`, CircleCI run [1945](https://circleci.com/gh/ismaileltahawy2/SWENETR/1945). The failure log still needs exact-step diagnosis; documentation changes do not claim to fix it.
