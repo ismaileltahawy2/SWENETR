@@ -45,10 +45,23 @@ export async function loadVerifiedReferralAncestry(
   let cursor = saleCustomerUserId;
 
   for (let depth = 0; depth < MAX_ANCESTRY_DEPTH; depth += 1) {
-    const response = await db.prepare(
-      "SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges WHERE child_user_id=? LIMIT 2",
-    ).bind(cursor).all<ReferralEdgeRow>();
-    const rows = response.results ?? [];
+    let rows: ReferralEdgeRow[];
+    try {
+      const response = await db.prepare(
+        "SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges WHERE child_user_id=? LIMIT 2",
+      ).bind(cursor).all<ReferralEdgeRow>();
+      rows = response.results ?? [];
+    } catch {
+      // A read failure is not evidence that the user has no referrer. Fail closed
+      // so callers cannot turn a transient database failure into a surplus payout.
+      return {
+        ok: false,
+        reason: "invalid_ancestry",
+        rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+      };
+    }
 
     if (rows.length === 0) {
       return resolveVerifiedReferralAncestry(saleCustomerUserId, facts);
