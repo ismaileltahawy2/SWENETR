@@ -177,6 +177,10 @@ describe("isolated TAHAWY aggregation book", () => {
         source_currency: "EGP",
       });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get()).toEqual({ count: 0 });
+    // Aggregation choice is an immutable record-only claim, not a payout-state transition.
+    // Held sources remain held; the claim must not mark them eligible or settle them.
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = ?")
+      .get("source-entitlement-1")).toEqual({ status: "held" });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
   });
 
