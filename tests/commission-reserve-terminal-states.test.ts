@@ -2788,3 +2788,31 @@ test("referral rewards cannot be followed by a reserve that double-counts the po
     db.close();
   }
 });
+
+
+test("held referral reserve reclassification requires a fulfilled v2 allocation and exact component caps", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-referral-settlement-guard", "product-reserve-test", "merchant-reserve-test", "Settlement Customer", "0000000000", "Settlement fixture address", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-settlement-guard", "order-referral-settlement-guard", "commission:referral-settlement-guard", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-settlement-guard'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-settlement-guard", "allocation-referral-settlement-guard", "referral", 4, "held_for_review");
+
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)")
+      .run("settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "order-referral-settlement-guard", "reserve-referral-settlement-guard", "settlement-key-guard", "EGP", "{}");
+
+    expect(() => db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-referral-tree-over-cap", "settlement-referral-settlement-guard", "allocation-referral-settlement-guard", "reserve-referral-settlement-guard", "referral_tree", "budget_surplus", "surplus-tree-over-cap", 3, "EGP", "reclass-key-tree-over-cap"))
+      .toThrow(/source, component cap, or destination identity is invalid/);
+
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-referral-settlement-guard'").run())
+      .toThrow(/complete conserved held destinations/);
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-referral-settlement-guard'").get())
+      .toEqual({ status: "preparing" });
+  } finally {
+    db.close();
+  }
+});
