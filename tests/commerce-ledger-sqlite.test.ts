@@ -1809,6 +1809,14 @@ test("v2 referral settlement rolls back every destination when a later destinati
       .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
 
     // A fresh, valid retry can reuse the rolled-back destination identifiers and consume the reserve once.
+    // The ledger must reject mismatched component/destination pairs and currency drift.
+    expect(() => db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-invalid-component", "settlement-rollback-atomic", "allocation-rollback-atomic", "reserve-rollback-atomic", "referral_tree", "transaction_referral_reward", "invalid-component-destination", 2, "EGP", "reclass:invalid-component")).toThrow();
+    expect(() => db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-invalid-currency", "settlement-rollback-atomic", "allocation-rollback-atomic", "reserve-rollback-atomic", "referral_tree", "referral_tree_reward", "invalid-currency-destination", 2, "USD", "reclass:invalid-currency")).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-rollback-atomic'").get())
+      .toEqual({ count: 0 });
+
     const retryAfterRollback = db.transaction(() => {
       db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
         .run("reclass-rollback-tree", "settlement-rollback-atomic", "allocation-rollback-atomic", "reserve-rollback-atomic", "referral_tree", "referral_tree_reward", "reward-rollback-tree", 2, "EGP", "reclass:rollback-tree");
