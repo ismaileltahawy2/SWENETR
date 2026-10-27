@@ -419,3 +419,60 @@ test("stockout route ledger preserves route identity and forbids deletion", () =
     db.close();
   }
 });
+
+test("stockout referral notifications are durable and unique per recipient", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES (?,?,'stockout_referral',?,?,?)`,
+    ).run(
+      "notification-origin",
+      "merchant-a",
+      "route-1",
+      "Stockout referral",
+      "A matching merchant has been selected.",
+    );
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES (?,?,'stockout_referral',?,?,?)`,
+    ).run(
+      "notification-receiver",
+      "merchant-b",
+      "route-1",
+      "Stockout referral",
+      "You have received a matching product referral.",
+    );
+
+    expect(
+      db.query("SELECT COUNT(*) AS count FROM user_notifications WHERE route_id='route-1'").get(),
+    ).toEqual({ count: 2 });
+
+    expect(() =>
+      db.query(
+        `INSERT INTO user_notifications
+          (id,user_id,kind,route_id,title,message)
+         VALUES (?,?,'stockout_referral',?,?,?)`,
+      ).run(
+        "notification-duplicate",
+        "merchant-a",
+        "route-1",
+        "Duplicate",
+        "This must not be duplicated.",
+      ),
+    ).toThrow();
+
+    db.query(
+      "UPDATE user_notifications SET read_at=datetime('now') WHERE id='notification-origin' AND user_id='merchant-a'",
+    ).run();
+    expect(
+      db.query("SELECT read_at IS NOT NULL AS is_read FROM user_notifications WHERE id='notification-origin'").get(),
+    ).toEqual({ is_read: 1 });
+  } finally {
+    db.close();
+  }
+});
