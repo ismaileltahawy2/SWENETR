@@ -1106,3 +1106,20 @@ The owner-approved multi-currency TAHAWY decision is now captured in the Master 
 - [x] Corrected `tests/tahawy-aggregation-context-integrity.test.ts` so the seeded source order is `fulfilled` rather than `accepted`. This aligns test setup with the database invariant that only finalized fulfilled orders can back a TAHAWY aggregation claim; production behavior was not weakened.
 - [ ] CircleCI for commit `930a46268146438040e36157da71faa74e01e4e7` was pending at the last exact status check. Do not mark the regression green until the same commit reports success.
 - [ ] Continue P0-A1 source-to-screen inventory after CI outcome; no runtime wallet or financial route was enabled or changed.
+
+
+## P0-A1 inventory checkpoint — 2026-10-27
+
+- Commission TAHAWY source: `commission_component_accruals` in migration 0068 stores exact TAHAWY, allocation/order/component and currency, but not a minor-digit snapshot.
+- Association source: `association_reward_tahawy` in migration 0069 stores merchant/product/order/allocation, exact TAHAWY, currency and eligibility snapshot; no minor-digit snapshot.
+- Registration-referral source: `referral_tree_rewards` plus migration 0071 stores beneficiary/order/allocation, currency and exact TAHAWY; no minor-digit snapshot.
+- Transaction-referral source: legacy recipient rows store minor amount/currency, while fulfillment retains the combined 40% referral share in a held review reserve if attribution is not proven. Recipient-level TAHAWY workflow is incomplete; aggregation book does not accept this source type.
+- Aggregation book: migration 0072 and guards through 0080/0116/0117 store account, route, source type/id, exact TAHAWY, source currency/precision, optional source amount/FX metadata and compensating reversal. Claims are source-unique, but source amount is nullable and precision must be verified as server-derived. It currently accepts only Association and registration-referral sources.
+- Budget Surplus TAHAWY is a separate owner-only ledger and must not be reused as the future SWENETR backing ledger.
+- Currency precision helper `src/lib/commerce/currency-minor-units.ts` derives ISO-style digits from runtime `Intl`; aggregation entries do not identify a metadata version/snapshot.
+- `getMyTahawyAggregationLedgerStatus` in `src/lib/api/commerce.functions.ts` groups by currency/precision and marks the provisional ratio planning-only; it explicitly returns issuance, settlement, trading and threshold activation as disabled. The inspected dashboard and developer routes do not consume this API; developer UI currently displays Budget Surplus only.
+- No dedicated SWENETR wallet or restricted multi-currency backing ledger was found in migrations through 0118. This is a schema/UI gap, not authorization to implement financial movement.
+
+**Conclusion / next single task:** inspect the full `recordMyTahawyAggregationChoice` handler and confirm source ownership, amount derivation, currency precision, transaction atomicity and error handling before proposing a minimal schema correction. Do not add wallet tables or alter balances until that contract is verified.
+
+**CI note:** fixture correction commit `930a46268146438040e36157da71faa74e01e4e7` was pending at last exact check; verify latest branch-head status before acceptance.
