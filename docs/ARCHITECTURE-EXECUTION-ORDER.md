@@ -161,3 +161,11 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - The four duplicate migration prefixes (0116–0119) remain a naming/order audit item, **not a confirmed runtime defect**: test bootstrap sorts full names; the D1 harness uses Wrangler's migration ledger and applies migrations twice to confirm no-op behavior. Avoid renaming applied migration files without a forward-only compatibility plan.
 - **Next queue item:** Phase 3 order/inventory state-machine audit, with particular focus on the gap between SQLite test coverage and actual D1 concurrency semantics. Existing tests cover conditional stock claims, competing attempts for the final unit, same-key retry, order/stock/event rollback, cancellation overflow, fulfillment idempotency, and audit-event failure. Next inspect the deployed server-function transaction boundaries and add/strengthen only a proven missing D1-compatible regression. Do not treat SQLite concurrency tests as proof of production D1 concurrency.
 - Project-wide and workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled. No hours are inferred. Runtime settlement writer, payouts, merge to main, and public release remain disabled.
+
+
+## Order-placement stale-snapshot regression — 2026-10-27
+
+- Added `tests/order-placement-stock-claim.test.ts` coverage proving that after the product pre-read, a changed owner, currency, or canonical product identity makes the conditional stock claim affect zero rows; the order and creation event must remain absent and stock unchanged.
+- The guard matches the production stock-claim predicate in `src/lib/api/commerce.functions.ts`, which conditions the decrement on active/non-deleted product state, available stock, owner, listed price, currency, and canonical identity.
+- CircleCI `ci/circleci: verify` for commit `98373306ad97423005f23b31824f9298746b0d0f` reports **success**: https://app.circleci.com/workflow/50a75a0d-48d9-44de-8f8c-b90b16fdb61b/job/070a176f-5fd5-4aee-92d7-300fe65de2d0. This validates the configured CI path for this commit; no local test run was performed in this chat.
+- **Next Phase 3 review:** inspect request idempotency and fulfillment/cancellation races at the server-function boundary. Existing SQLite tests do not establish real D1 concurrency; preserve that as a separate gate.
