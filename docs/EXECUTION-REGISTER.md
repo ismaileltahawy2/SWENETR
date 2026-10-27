@@ -1020,8 +1020,8 @@ For every future owner addition, record requirement and approval status, assess 
 
 ## Verified checkpoint — TAHAWY route-choice safety (2026-10-27)
 
-- [x] Require fulfilled order state before TAHAWY aggregation route claims at both server and database boundaries. Active migration: `0117_tahawy_claim_requires_fulfilled_order.sql`. Superseded draft migration numbering was corrected; final CI status must be read from the latest branch commits.
-- [x] Scope planned SWENETR threshold calculation to its own route bucket rather than combining direct-live-currency choices; unit-test commit `fd7f8f52306a576d3d647af075f14bfc26ccbbfa` and implementation commit `52269d9f7221fff5bc98aab28dabdf5c3a7a58af` both passed CircleCI.
+- [x] Require fulfilled order state before TAHAWY aggregation route claims at both server and database boundaries. Active migration: `0117_tahawy_claim_requires_fulfilled_order.sql`. Superseded draft migration numbering was corrected; integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` passed CircleCI.
+- [x] Scope planned SWENETR threshold calculation to its own route bucket rather than combining direct-live-currency choices; the original implementation/test commits later reported individual CircleCI failures; the integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` passed after the migration inventory and regression tests were corrected.
 - [ ] P0 denomination reconciliation remains open: the active TAHAWY scale per live-currency minor unit must not be assumed to define the future SWENETR denomination. Keep planned conversion arithmetic non-issuing and all conversion/settlement paths disabled until explicit versioned reconciliation.
 - [ ] Populated pre-migration D1 compatibility, Worker/D1 end-to-end, concurrency/idempotency/reversal proofs, and independent commission-component conservation remain open. These successful commits close only their described scope; they do not close the broader P0/P1 gates.
 
