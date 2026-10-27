@@ -1,0 +1,92 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort()) {
+    const migration = readFileSync(join(migrationDir, file), "utf8");
+    if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
+  }
+  for (const [id, role] of [["merchant-a", "merchant"], ["merchant-b", "merchant"]] as const) {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run(id, id, id + "@example.invalid", "test-hash", "test-salt", role);
+  }
+  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
+    .run("canonical-1", "Fixture", "Model", "new", "fixture:model:new", "verified", new Date().toISOString());
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
+    .run("origin-product", "merchant-a", "Origin", 100, 0, "active", "canonical-1");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
+    .run("receiver-product", "merchant-b", "Receiver", 100, 4, "active", "canonical-1");
+  return db;
+}
+
+function insertRoute(db: Database, overrides: Record<string, string | number> = {}) {
+  const route = {
+    id: "route-1",
+    originalProductId: "origin-product",
+    originalMerchantId: "merchant-a",
+    receivingProductId: "receiver-product",
+    receivingMerchantId: "merchant-b",
+    canonicalProductId: "canonical-1",
+    manufacturingYear: "2025",
+    confirmedFulfilledSales: 3,
+    identityVerified: 1,
+    originalStockAtRoute: 0,
+    attemptNo: 1,
+    idempotencyKey: "route-idempotency-1",
+    ...overrides,
+  };
+  db.query(`INSERT INTO stockout_referral_routes
+    (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
+     canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,
+     original_stock_at_route,attempt_no,idempotency_key)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      route.id, route.originalProductId, route.originalMerchantId, route.receivingProductId,
+      route.receivingMerchantId, route.canonicalProductId, route.manufacturingYear,
+      route.confirmedFulfilledSales, route.identityVerified, route.originalStockAtRoute,
+      route.attemptNo, route.idempotencyKey,
+    );
+}
+
+test("stockout route ledger accepts only an eligible, identity-matched, out-of-stock origin", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    expect(db.query("SELECT route_status,attempt_no FROM stockout_referral_routes WHERE id='route-1'").get())
+      .toEqual({ route_status: "created", attempt_no: 1 });
+    expect(() => insertRoute(db, { id: "route-2", idempotencyKey: "route-2-key", originalStockAtRoute: 1 })).toThrow();
+    expect(() => insertRoute(db, { id: "route-3", idempotencyKey: "route-3-key", confirmedFulfilledSales: 2 })).toThrow();
+    expect(() => insertRoute(db, { id: "route-4", idempotencyKey: "route-4-key", attemptNo: 4 })).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("stockout route ledger prevents duplicate attempts and idempotency reuse", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    expect(() => insertRoute(db, { id: "route-duplicate-attempt", idempotencyKey: "different-key" })).toThrow();
+    expect(() => insertRoute(db, { id: "route-duplicate-key", attemptNo: 2 })).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("stockout route ledger preserves route identity and forbids deletion", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    expect(() => db.query("UPDATE stockout_referral_routes SET receiving_merchant_id='merchant-a' WHERE id='route-1'").run()).toThrow();
+    expect(() => db.query("DELETE FROM stockout_referral_routes WHERE id='route-1'").run()).toThrow();
+    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'").run();
+    db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-1'").run();
+    expect(() => db.query("UPDATE stockout_referral_routes SET route_status='created' WHERE id='route-1'").run()).toThrow();
+  } finally {
+    db.close();
+  }
+});
