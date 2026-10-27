@@ -74,3 +74,10 @@ This document is a source-derived implementation contract. The current branch ha
 - Added migration `0116_stockout_receiver_must_be_merchant.sql` so a product owned by a supplier/customer cannot be used as a stockout route receiver merely because it matches the canonical identity.
 - The candidate-list and route-creation API queries now join the owning user and require `role='merchant'`.
 - Added a migration regression case that creates a supplier-owned matching product and asserts route insertion is rejected. This test has not been executed in this environment.
+
+
+### Candidate-list eligibility hardening — 2026-10-27
+
+- Candidate listing now returns no options once three routes have been recorded for the origin product.
+- It excludes receiving merchants already used for that origin, matching the database's no-repeat-recipient rule. Server-side insertion guards remain authoritative.
+- These are source changes only; API behavior has not been runtime-tested.
