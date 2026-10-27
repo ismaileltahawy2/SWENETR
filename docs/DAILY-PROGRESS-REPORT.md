@@ -360,3 +360,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - CI status reconciliation (2026-10-27): although commit `259bbc3d55a288f20e4d5ddc89da53dce06da009` was previously reported successful, a later refresh reports failure #2162 for that isolated commit. Its descendant HEAD `4038460e1987d13c3ebb9779da4f088c319d7f8e` reports CircleCI success. The exact isolated failure remains unknown because CircleCI details return `login_required`; retain the discrepancy rather than asserting a root cause.
+
+
+- Referral reserve migration test correction (2026-10-27): aligned expected trigger names with migrations 0122/0123, including the actual settlement source guard, commit guard, and transaction-referral guard. CircleCI reports **success** for test commit `6820acaf7b6614b3d5f4a976146ed66368f43829`: https://app.circleci.com/workflow/454bee3d-2e00-4ef1-abbc-deb2a40892d1/job/3d6f0e26-7849-4157-8015-d1c5540517c7. This verifies migration object/trigger presence, not end-to-end settlement execution; payouts remain held.
