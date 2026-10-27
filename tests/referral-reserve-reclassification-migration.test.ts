@@ -38,6 +38,7 @@ test("referral reserve reclassification migration installs conservation view and
       "commission_reserve_reclassifications",
       "commission_referral_reserve_balances",
       "trg_commission_referral_settlement_source_guard",
+      "trg_commission_referral_settlement_commit_guard",
       "trg_transaction_referral_reward_requires_reclassification",
       "trg_referral_tree_reward_requires_reclassification",
       "trg_budget_surplus_referral_requires_reclassification",
