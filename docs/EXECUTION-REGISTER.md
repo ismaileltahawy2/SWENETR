@@ -948,9 +948,10 @@ For every future owner addition, record requirement and approval status, assess 
 
 ## 2026-10-27 — TAHAWY remainder ledger schema located
 
-- Migration `0068_exact_tahawy_component_accrual_ledger.sql` already defines the separate immutable `budget_surplus_tahawy_entries` ledger. It supports component-level entries and the reason `fractional_settlement_remainder`, and keeps TAHAWY surplus separate from the legacy minor-unit surplus ledger. Therefore a dedicated TAHAWY-denominated remainder destination exists at schema level; no new surplus table is needed for this gap.
-- The source guard in `0075_tahawy_aggregation_source_owner_guard.sql` checks `referral_tree_rewards.amount_tahawy`, while the initial table definition in `0064_fixed_commission_components_and_referral_ledgers.sql` does not show that column. Before editing schema or claiming this is a defect, trace all intervening migrations for an `ALTER TABLE`/table rebuild adding the column and verify clean migration order. This is now the next concrete schema-integrity check.
-- No migration or application code changed in this review. The previous note's question about whether a TAHAWY surplus ledger exists is resolved; recipient-level transaction-referral TAHAWY rows and end-to-end source guards remain open.
+- Migration `0068_exact_tahawy_component_accrual_ledger.sql` defines the separate immutable `budget_surplus_tahawy_entries` ledger, including component-level entries and `fractional_settlement_remainder`; no new surplus table is needed for that destination.
+- **Migration trace resolved:** `0071_referral_tree_reward_tahawy.sql` adds `referral_tree_rewards.amount_tahawy` before `0075_tahawy_aggregation_source_owner_guard.sql` references it, so the suspected missing-column issue is not confirmed for clean ordered migrations.
+- **Remaining data-compatibility gate:** migration `0071` adds `amount_tahawy` with default `'0'` and does not backfill older referral-tree reward rows. Static inspection alone cannot establish whether pre-existing rows exist or whether their TAHAWY entitlement was separately recorded. Before allowing aggregation claims against legacy rows, add a populated pre-migration compatibility test and define an evidence-backed reconciliation/backfill path; do not derive TAHAWY from `amount_minor` or invent a conversion.
+- Recipient-level transaction-referral TAHAWY entitlements and end-to-end source/reversal guards remain open. This is a static migration review; no local D1 execution is claimed.
 
 
 ## 2026-10-27 — Stock-out routing execution checkpoint
