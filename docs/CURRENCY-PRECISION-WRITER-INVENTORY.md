@@ -273,3 +273,24 @@ Targeted review of `src/routes/index.tsx`, `src/routes/dashboard.tsx`, and `src/
 1. Registry integration should separate a pure authoritative accounting lookup from display localization. Locale formatting can continue to use Intl after the stored amount and currency have been validated.
 2. UI formatters should eventually handle unsupported currency codes gracefully (e.g. explicit unavailable/invalid state) rather than crashing the page, but that change should be scoped and tested separately from financial schema work.
 3. Preserve TAHAWY as a separate denomination in owner UI; never format TAHAWY integer text as live-currency minor units.
+
+
+## Focused test coverage and remaining gaps — 2026-10-27
+
+Inspected the existing currency precision and arithmetic test files directly:
+
+- `tests/currency-minor-units.test.ts` covers runtime Intl precision for USD (2), JPY (0), and KWD (3), plus malformed and unsupported code rejection. It does not pin an immutable registry release or a historical/effective-date result.
+- `tests/currency-conversion.test.ts` exercises different source/target precision, rounding modes, same-currency identity, safe-integer ceilings and invalid precision inputs. These are pure arithmetic tests with caller-supplied digits.
+- `tests/currency-conversion-arithmetic.test.ts` similarly exercises integer/BigInt conversion arithmetic and bounds; it does not establish which registry release selected the digits.
+- `tests/gold-reference-conversion.test.ts` exercises documented quote evidence, effective-time matching, deterministic rounding and invalid precision, but remains a helper-level test suite until a live runtime caller is established.
+- `tests/tahawy-fx-conversion.test.ts` explicitly tests exact fractional carry remainder and conservation across whole units plus remainder. This is strong arithmetic evidence; the missing piece is production caller/persistence reachability, not the math test itself.
+- `tests/tahawy-aggregation-context-integrity.test.ts` checks that a reversal cannot change source currency precision and that FX snapshot evidence must match the stored context. This must remain intact in any future registry migration.
+- `tests/currency-conversion-writer.test.ts` has broad SQLite tests for exact idempotent retry, concurrent retries/conflicting payloads, immutable results, uncertain insert acknowledgements and fail-closed reconciliation. New registry metadata must be incorporated into equality/replay contracts rather than weakening them.
+
+### Test gaps before registry implementation
+
+1. No test yet asserts a registry release ID/source version on new financial root records, or rejects a currency/digit pair that disagrees with the selected release.
+2. No four-digit currency test is present in the runtime Intl helper test; whether four digits are supported must be decided by the approved registry, not assumed from the helper's 0–4 range.
+3. There is no populated upgrade test specifically for precision provenance. The existing included-price migration test is a useful pattern but does not cover a registry.
+4. UI formatters use Intl and have no identified registry-version dependency; their graceful behavior for a malformed or unsupported stored currency remains a separate presentation concern.
+5. Do not add a guessed four-digit test fixture or registry row before the supported-currency/source policy is approved.
