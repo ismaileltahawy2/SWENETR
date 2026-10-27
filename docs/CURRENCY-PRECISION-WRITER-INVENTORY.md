@@ -294,3 +294,16 @@ Inspected the existing currency precision and arithmetic test files directly:
 3. There is no populated upgrade test specifically for precision provenance. The existing included-price migration test is a useful pattern but does not cover a registry.
 4. UI formatters use Intl and have no identified registry-version dependency; their graceful behavior for a malformed or unsupported stored currency remains a separate presentation concern.
 5. Do not add a guessed four-digit test fixture or registry row before the supported-currency/source policy is approved.
+
+
+## Order-to-ledger lineage check — 2026-10-27
+
+A focused read of migrations `0005`, `0008`, `0028`, `0032`, `0034`, `0051`, and `0052` confirmed these existing financial invariants relevant to any future precision change:
+
+- `commission_allocations` stores the sale currency and gross minor-unit basis; its parent-order consistency guard requires matching order currency and gross basis. The later commission-basis migration makes the immutable commission basis distinct from the customer payable total and requires the allocation to match that basis.
+- Once a commission allocation exists, the order's payable total, commission basis and currency cannot be changed by the guarded path. Allocation financial facts are immutable and cannot be deleted; corrections require compensating ledger entries.
+- Association rewards and reserves are constrained by the remaining Association pool; component and reserve conservation checks must not be weakened to attach precision metadata.
+- Reserve/payout release is fail-closed until reviewed payout controls exist, and migration `0052` blocks settlement-purpose currency conversions at the database layer.
+- These checks prove currency identity and amount-basis lineage, but do not prove that a currency's minor-digit exponent was sourced from a versioned registry. Future precision provenance should attach to the root financial snapshot or its immutable parent and be validated through this lineage, not by rewriting or duplicating old ledger facts.
+
+No change to these constraints or any financial runtime behavior was made.
