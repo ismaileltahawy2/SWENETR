@@ -220,7 +220,7 @@ These commits show recent fixes or regression coverage in the current branch. Th
 ## P0 — TAHAWY route choice could be recorded before sale fulfillment (2026-10-27)
 
 - **Observed:** `recordMyTahawyAggregationChoice` previously loaded reward rows and rejected only cancelled/reversed statuses. The source query did not join the associated order, so a held entitlement attached to a pending/accepted order could be claimed into the aggregation book before the sale was finalized.
-- **Fix:** server handler now requires `orders.status = 'fulfilled'` for both referral-tree and Association sources. Additive migration `0105_tahawy_claim_requires_fulfilled_order.sql` enforces the same invariant at the database boundary for new claim rows. Historical rows are not rewritten.
+- **Fix:** server handler now requires `orders.status = 'fulfilled'` for both referral-tree and Association sources. Additive migration `0107_tahawy_claim_requires_fulfilled_order.sql` enforces the same invariant at the database boundary for new claim rows. Historical rows are not rewritten.
 - **Regression test:** `tests/tahawy-aggregation-book.test.ts` now verifies a source order reset to `accepted` cannot create a claim. CircleCI `ci/circleci: verify` passed for handler commit `af21017519287e548c5acbe0cbdcb605ee454d34`, migration commit `bb39adf2e7d28c5359031df610b230bd162ea708`, and test commit `11a7e2f6f09870c9eafd6417b1a88557351bc6f2`.
 - **Remaining boundary:** this records only a route choice after order fulfillment. It does not make a held reward payable, issue SWENETR, settle live currency, or close the broader D1 populated-migration/concurrency/reversal acceptance gates.
 
