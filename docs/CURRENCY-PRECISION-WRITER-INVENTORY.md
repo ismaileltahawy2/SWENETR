@@ -256,3 +256,20 @@ The following migration-level schema facts were checked directly. This is a targ
 - A migration that simply adds a non-null registry version to every old record would be unsafe unless it preserves an explicit unknown/legacy state. Do not fabricate historic registry provenance or silently relabel old rows as verified.
 - Since current product creation is EGP-only and hard-codes 2 minor digits, the lowest-risk initial scope remains a small reviewed registry for explicitly supported commerce currencies, with fail-closed behavior for unapproved codes. This is a proposed technical scope only; it does not expand currency support or select a CORE policy.
 - No database migration, currency-support expansion, or runtime conversion behavior was changed in this pass.
+
+
+## Route and UI consumer trace — display is not financial authority — 2026-10-27
+
+Targeted review of `src/routes/index.tsx`, `src/routes/dashboard.tsx`, and `src/routes/developer.tsx` found these presentation consumers:
+
+- Storefront `money(...)` in `src/routes/index.tsx` formats product price minor units using `Intl.NumberFormat` with the row's currency code; product prices are rendered through the existing listed-price presentation helper.
+- Dashboard `money(...)` in `src/routes/dashboard.tsx` formats product and order minor amounts using the currency code stored on each row.
+- Owner/developer `formatMinor(...)` in `src/routes/developer.tsx` obtains fraction digits from runtime `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits` and then formats the amount for display. The owner view also renders TAHAWY ledger text separately from currency minor-unit amounts.
+- These are display/read paths, not the authoritative writer or accounting basis. Their reliance on runtime Intl means displayed formatting can vary with runtime ICU data and will throw or misbehave if an unsupported/invalid currency reaches them. Do not replace accounting precision with UI formatting output; validate currency support at the financial write boundary and keep stored source precision provenance explicit.
+- This route pass found no additional FX settlement/wallet writer in the inspected UI modules. It is targeted only; it does not establish the absence of other readers in every route or client component.
+
+### Consumer implications
+
+1. Registry integration should separate a pure authoritative accounting lookup from display localization. Locale formatting can continue to use Intl after the stored amount and currency have been validated.
+2. UI formatters should eventually handle unsupported currency codes gracefully (e.g. explicit unavailable/invalid state) rather than crashing the page, but that change should be scoped and tested separately from financial schema work.
+3. Preserve TAHAWY as a separate denomination in owner UI; never format TAHAWY integer text as live-currency minor units.
