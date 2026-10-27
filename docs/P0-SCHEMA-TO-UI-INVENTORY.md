@@ -62,3 +62,12 @@ This corrects/clarifies the scope of the earlier referral gap note after tracing
 - No local test runner was available through the GitHub source-reading operations used for this pass; CI results must be checked separately.
 - No code runtime, migration, deployment, merge, or financial operation was executed by this documentation pass.
 - Advance each gap only after attaching the exact commit and observed test/CI evidence.
+
+## 8. Referral ancestry helper added; settlement remains intentionally unwired
+
+- Added `src/lib/commerce/referral-ancestry.ts` and `tests/referral-ancestry.test.ts`.
+- The pure resolver accepts trusted ancestry rows, follows only `verified` edges, returns the chain root-to-leaf, excludes the sale customer, rejects duplicate child edges, fails closed on held/rejected/reversed edges, detects cycles, and caps traversal at 32 ancestors.
+- This helper is **not wired into order fulfillment** and does not establish transaction-referral eligibility, attribution provenance, or payout authorization. It is a tested-in-source building block only; the test file has not been executed in this review.
+- **Confirmed settlement integration blocker:** current fulfillment inserts a single held `commission_reserves` row for the combined 40% referral amount. The aggregate conservation triggers in `0103_referral_rewards_share_pool_conservation.sql` and `0104_budget_surplus_referral_share_conservation.sql` sum referral reward rows, reserves, and surplus together without filtering reserve status. Therefore simply adding reward rows while the full 40% reserve remains would double-count the pool and be rejected. Existing release/reversal controls intentionally block reserve disposition until reviewed controls exist.
+- Do not weaken the conservation triggers or bypass the reserve guards. The next financial design must introduce a reviewed, atomic reclassification/consumption contract so every minor unit is represented exactly once across active reserve, held beneficiary rewards, and Budget Surplus, with compensating/reversal evidence. Test both component-level 20% caps and aggregate 40% conservation under insertion order, duplicate requests, and rollback before connecting this resolver to fulfillment.
+- Stockout route creation/notification remains a separate server-orchestration gap. The helper does not claim to solve it.
