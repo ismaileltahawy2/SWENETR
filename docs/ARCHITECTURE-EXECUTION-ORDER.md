@@ -122,3 +122,11 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - This is a broad test-suite failure pattern, not evidence that the two new negative assertions alone are the cause. The overview does not expose the individual assertion messages, so the root cause remains **unconfirmed**.
 - Next diagnostic step: open the first failed test row (preferably `tests/commerce-ledger-sqlite.test.ts` or `tests/commission-reserve-terminal-states.test.ts`) in the Tests tab and capture the first assertion/error text and stack trace. If available, inspect the uploaded JUnit/test-results artifact for the same run. Do not make speculative migration or financial-policy changes.
 - UI contract, adaptation contract, lint, and typecheck completed before the automated-test step failed. No claim of a passing test suite is made. Runtime settlement writer, payout, merge to main, and public deployment remain disabled.
+
+
+## CI status refresh — 2026-10-27
+
+- A fresh combined-status query for documentation commit `a4341ef39dfa9587bee821cc79c9df7c8e3b711d` reports `ci/circleci: verify` as **failure** (CircleCI job target #2217), so the earlier wording that this commit was pending is superseded.
+- The user-provided Pipeline #2225 overview remains the strongest current test-detail evidence for commit `d17b63b55207545666cb41d5d9a600a5aa91a924`: 607 selected tests, 307 passed, 300 failed. It lists test names and suite counts but not assertion messages or stack traces.
+- The repository's CircleCI test-suite definition discovers all top-level `tests/*.test.ts` files and runs each discovered test atom with Bun's JUnit reporter. The uploaded test-results step completed in the supplied run, so the next evidence source is the failed test's expanded detail or its JUnit artifact, not another edit to the financial triggers.
+- Current verified outcome: CI is red; root cause is still unconfirmed. No code-level repair or local test execution is claimed. Preserve the no-payout/no-runtime-settlement guard until the exact failing error is available.
