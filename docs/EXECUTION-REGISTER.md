@@ -1236,3 +1236,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - Gap remains narrow and specific: persisted minor-unit precision is not tied to an immutable authoritative currency dataset/version. Existing ledger and settlement gates must remain unchanged; legacy precision provenance must not be guessed.
 - CircleCI `ci/circleci: verify` is pending for `9bc04c15abad27f2c80ffe6457be2e5a1e6aee60`; this commit is not yet verified green.
 - Next: finish inventory coverage across remaining migrations and all non-commerce source/test/script paths, then document registry source/version and legacy policy before proposing any schema/runtime change.
+
+
+### FX and settlement migration contract pass — 2026-10-27
+
+- Commit `1a0c59faab01917024d1522c0867e153d14c42c1` records a targeted review of migrations `0019`–`0028` and `0029`–`0061` in the currency precision inventory.
+- The review confirms that the schema already has rate/gold snapshot matching, immutable conversion facts, arithmetic-rule versioning, financial attribution and conservation guards, safe integer bounds, and explicit fail-closed payout/settlement gates.
+- Migration `0050` explicitly describes currency code shape validation as separate from supported currency/precision validation and assigns that responsibility to a runtime currency registry. The observed implementation derives digits from runtime `Intl` metadata without persisting an immutable dataset/version identifier. This remains the principal precision-provenance gap.
+- CircleCI `ci/circleci: verify` is pending for `1a0c59faab01917024d1522c0867e153d14c42c1`; no green status is claimed for this commit.
