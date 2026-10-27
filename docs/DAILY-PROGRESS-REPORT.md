@@ -1,0 +1,244 @@
+# SWENETR — Daily Progress Report
+
+**Purpose:** Give the owner a reproducible view of real progress without overstating implementation, test coverage or production readiness. Update this report daily and retain dated reports in this file or append a dated snapshot below.
+
+## Reporting rules
+
+- Report the date/time, active branch, latest commit, and observed CI result.
+- Show **overall completion %** and **completion % by workstream**. Calculate from the weights below and evidence-backed task status, not intuition.
+- Completion credit per deliverable: `NOT STARTED = 0%`, `IN PROGRESS = 25%`, `CODED = 50%`, `TESTED = 75%`, `PRODUCTION VERIFIED = 100%`.
+- A task marked `BLOCKED` receives only the credit of independently completed/evidenced stages; the blocker itself is not progress. A green CI run is not production verification.
+- Keep each deliverable atomic and link evidence (commit, tests, CI run, review, or authenticated end-to-end proof). Recalculate when scope/weights change and record the change.
+- If the task inventory has not yet been reconciled against the active branch, use **Baseline pending audit** instead of inventing a project percentage.
+- Never imply that a helper test proves a complete server/database workflow; distinguish unit tests, schema tests, D1 integration, authenticated end-to-end and production verification.
+- Mention only verified changes as completed. List remaining blockers and the next tasks whose dependencies are satisfied.
+- Keep zero-cash/free-tier-first constraints; do not imply deployment, production migration, merging, money movement or payout authorization.
+
+## Weighted workstream inventory
+
+The weights are the initial reporting baseline and must be broken into concrete deliverables in the active task inventory. They sum to 100%.
+
+| Workstream | Weight |
+|---|---:|
+| Security, identity, access control, CI and migration integrity | 20% |
+| Commerce schema, product identity, orders, inventory and state invariants | 20% |
+| Commission components, TAHAWY, isolated ledgers, reserves and reconciliation | 20% |
+| Stockout referral, exact-match Association, notifications and reward eligibility | 15% |
+| Private owner/developer control center and owner-only Budget Surplus | 10% |
+| Merchant/customer UX, Arabic/RTL, accessibility and operational reporting | 5% |
+| Legal/accounting readiness, provider integrations and approved expansion gates | 10% |
+| **Total** | **100%** |
+
+For each workstream, compute its percentage as the weighted average of its concrete deliverables' evidence-backed status credits. Overall completion is the sum of each workstream's percentage multiplied by its weight. If a workstream has not yet been decomposed into deliverables, report the overall baseline as pending audit rather than treating the category name itself as a completed task.
+
+## Daily report template
+
+### [YYYY-MM-DD] — SWENETR daily checkpoint
+
+- **Active branch:** `fix/commission-reserve-terminal-states` (update if changed)
+- **Commit:** `<full SHA>`
+- **CI:** `<success / failed / running / not checked>` — link to the exact run
+- **Overall completion:** `<NN% or Baseline pending audit>`
+- **Confidence:** `<high / medium / low>`, with one-line reason
+
+| Workstream | Weight | Completion | Evidence / current blocker |
+|---|---:|---:|---|
+| Security, access, CI, migrations | 20% | Pending audit | |
+| Commerce data/order/inventory | 20% | Pending audit | |
+| Commission/TAHAWY/reconciliation | 20% | Pending audit | |
+| Stockout referral/Association | 15% | Pending audit | |
+| Owner control center | 10% | Pending audit | |
+| UX/RTL/accessibility/reports | 5% | Pending audit | |
+| Legal/integrations/expansion gates | 10% | Pending audit | |
+
+**Verified work completed today**
+- [ ] Change + commit/evidence:
+- [ ] Tests actually run + result:
+- [ ] CI result + run link:
+
+**Failures and blockers**
+- [ ] Exact failure and source:
+- [ ] Safety/architecture constraint that must remain intact:
+
+**Next dependency-ready tasks**
+1. 
+2. 
+3. 
+
+**Human intervention required?** `No` / `Yes — specify the exact decision or permission needed.`
+
+## First baseline note — 2026-10-26
+
+**Overall completion: Baseline pending audit.** The active branch has recent verified changes, including the exact-product eligibility helper and its unit tests, and the latest known CircleCI result for commit `7115cfe9b2bd7952a6f1e535ed5fb650a987e956` was successful. Those facts do not quantify the full project because the weighted deliverable inventory has not yet been reconciled against all current source, migrations, test coverage and outstanding architecture gates. The new stockout policy is not yet a fully enforced end-to-end server/D1 workflow; notifications, durable event limits, immutable route handling and product hiding remain implementation tasks.
+
+
+## Corrected owner decision — 2026-10-26
+
+- The user chooses between converting eligible TAHAWY directly to SWENETR, or converting eligible TAHAWY directly to local/home currency.
+- SWENETR is hold-only once credited: no conversion from SWENETR to any currency and no conversion back to TAHAWY.
+- The previous report wording offering local-currency or transaction-currency conversion of SWENETR is superseded. Implementation remains pending audit; project completion remains **baseline pending audit**.
+
+
+## Owner decision: future SWENETR mining — 2026-10-26
+
+- **Approved direction:** future SWENETR digital currency/mining against eligible TAHAWY from completed transactions, sales commissions and qualifying referrals.
+- **Deferred:** no mining or issuance until a legally suitable method and structure are found and reviewed.
+- **Planned rule:** 100,000,000 eligible TAHAWY units per planned SWENETR mining unit, with remainder preserved. This does not define a fiat exchange rate or guarantee value.
+- **Historical rule superseded by the 2026-10-26 owner decision:** buying and selling SWENETR remain prohibited. A conditional future route at the 100-unit accumulation threshold to the live-currency wallet may be considered only after legal/accounting/tax/security and explicit owner-approval gates; no mining/issuance or real-money settlement is enabled before those gates pass.
+- **Implementation status:** future requirement documented; mining/issuance is not implemented. Overall project completion remains **baseline pending audit**.
+
+
+
+## Owner decision: future SWENETR mining + separate Budget Surplus valuation line — 2026-10-26
+
+- SWENETR is a future digital currency mined/issued against eligible TAHAWY from completed transactions, sales commissions and qualifying referrals; mining/issuance is deferred pending a lawful method.
+- Planned ratio: 100,000,000 eligible TAHAWY per planned SWENETR unit. This is not an FX rate or a guarantee of fiat value.
+- Buying/selling SWENETR is prohibited. The later owner decision allows only a conditional future 100-unit threshold route to a live-currency wallet after approval gates; SWENETR is not equal to any live currency or its smallest unit.
+- A separate owner-only Budget Surplus line is required to record the live-currency valuation associated with aggregation activity in TAHAWY units, using a formula still to be defined and approved. This is not part of customer wallets and must not be described as SWENETR backing without separate approval.
+- Implementation remains pending design, legal/accounting review and tests; project completion remains **baseline pending audit**.
+
+
+## Owner correction — independent aggregation financial book — 2026-10-26
+
+The original-currency amount associated with TAHAWY units selected for the future SWENETR path must be recorded in a **dedicated financial book**, not in Budget Surplus. This supersedes the earlier report wording that placed this aggregation valuation in a separate Budget Surplus line.
+
+Required record: exact TAHAWY quantity; original source amount and currency code; source event/entitlement reference; and, where relevant, the actual FX quote/rate metadata and currency minor-unit rules. Any planned SWENETR units remain a separate deferred field/reference and are not a fiat valuation.
+
+Keep this book separate from Budget Surplus, customer wallets, merchant balances, commission/referral/Association ledgers and ordinary operating budget. Do not claim backing, reserves, cash custody or market value based on the original-currency amount. Mining/issuance remains deferred pending lawful method, legal/accounting/tax/security review and explicit owner approval.
+
+**Implementation status:** documentation decision recorded; schema and runtime enforcement still require audit and tests. Do not report the book as implemented until verified.
+
+
+## Work checkpoint — architecture-ordered plan and owner decision (2026-10-26)
+
+- **Completed:** recorded the owner-approved rule that buying/selling SWENETR is prohibited, while a future conditional threshold option at 100 planned units may offer a separately approved live-currency-wallet route. Mining/issuance and real-money settlement remain disabled until all legal/accounting/tax/security and explicit owner-approval gates pass.
+- **Completed:** added an architecture-ordered execution sequence to `docs/SWENETR-MASTER-PLAN.md` and a prioritized P0/P1/P2 task queue to `docs/EXECUTION-REGISTER.md`.
+- **Completed:** updated the TAHAWY/SWENETR wallet, commission entitlement and currency-conversion boundary docs to distinguish the future threshold route from prohibited buying/selling and to preserve the dedicated aggregation book outside Budget Surplus.
+- **Verified:** GitHub file updates returned commit SHAs; latest CircleCI status must still be checked against the final resulting branch head. Documentation changes are not implementation evidence.
+- **Not yet verified:** a dedicated aggregation-book migration/runtime handler; actual threshold-choice UI; any live-currency settlement; any SWENETR issuance; complete Worker/D1 end-to-end acceptance.
+- **Next priority:** inspect current CI and reproduce the current branch's highest-priority code/test failure, especially conversion validation and commission-reserve terminal-state regressions. Fix one reproducible issue at a time and preserve the invariant under test.
+- **Status:** documentation roadmap updated; code execution remains subject to current CI and source-level verification. Overall project completion remains **baseline pending audit**.
+
+
+## 2026-10-27 — Merchant dashboard security assertion fixed
+
+- **Verified code/test commit:** [`01f6437767db7d324b6e2c18e671afde48a500c7`](https://github.com/ismaileltahawy2/SWENETR/commit/01f6437767db7d324b6e2c18e671afde48a500c7)
+- **CI:** CircleCI [#1859](https://circleci.com/gh/ismaileltahawy2/SWENETR/1859), `ci/circleci: verify` = **success** for that exact commit.
+- **Completed:** corrected the dashboard test to check the actual qualified merchant-owner SQL predicates while preserving the authenticated user binding and order ownership assertions. The implementation SQL was not weakened.
+- **Still open:** project-wide completion remains **Baseline pending audit**; this single green CI result is not production acceptance and does not close the wider P0 Worker/D1, migration, authorization and concurrency audit.
+- **Next dependency-ready priority:** continue the documented P0 review of local Worker/D1 integration, migration-chain repeatability, and authorization/idempotency/concurrency failure cases. Do not activate payouts, settlement or SWENETR issuance.
+- **Hours:** no reliable elapsed-hours measurement is available from the tool activity; do not add an invented increment to the historical 312-hour baseline. Track only when measured.
+
+
+## 2026-10-27 — P0-A initial schema-to-UI inventory
+
+- **Branch:** `fix/commission-reserve-terminal-states`
+- **Branch head after inventory commit:** `d9d3b369241a8789b9b9358db168c5de3fa966ce`
+- **Documentation commit:** [`d9d3b369241a8789b9b9358db168c5de3fa966ce`](https://github.com/ismaileltahawy2/SWENETR/commit/d9d3b369241a8789b9b9358db168c5de3fa966ce)
+- **Completed:** added [`docs/P0-SCHEMA-TO-UI-INVENTORY.md`](https://github.com/ismaileltahawy2/SWENETR/blob/fix/commission-reserve-terminal-states/docs/P0-SCHEMA-TO-UI-INVENTORY.md), mapping observed commerce/order, commission, Budget Surplus, TAHAWY, product identity/stockout, and security schema/helper/test files with explicit evidence limits.
+- **Important finding:** legacy 50/40/10 calculation remains alongside the new 50/20/20/10 component path. The helper comments say compatibility is retained until all consumers and persisted schema are migrated atomically. This is a call-site audit item, not a reason to change the split helper in isolation.
+- **Tests executed in this documentation pass:** none. The GitHub source-reading tools do not execute Bun tests or local Worker/D1. Do not mark this change tested.
+- **CI:** current CircleCI status for this branch head has not been verified in this pass; GitHub Actions status is not a substitute for the branch's CircleCI result.
+- **Overall completion:** Baseline pending audit; the task inventory is not yet fully decomposed and end-to-end evidence is incomplete.
+- **Next task:** verify the exact CircleCI run for the current branch head, then execute/inspect the P0 migration-chain and local Worker/D1 evidence; continue one reproducible failure at a time.
+- **Hours:** no measured elapsed-hours figure is available; do not invent an increment over the historical 312-hour baseline.
+
+
+## 2026-10-27 — P0-A follow-up policy/API trace
+
+- **Completed:** inspected the owner project-share exception handler, TAHAWY aggregation status/choice endpoints, related schema migrations, and targeted tests; extended the inventory with evidence-based open gaps.
+- **Finding 1 — project-share exception:** the endpoint is owner-authorized and audited, but it only updates policy metadata. No complete owner-only disposition workflow or corresponding rendered UI control was established in this pass. Do not count this requirement as complete.
+- **Finding 2 — TAHAWY choices:** the current API deliberately rejects `direct_live_currency`; the status endpoint marks the SWENETR denomination unresolved and disables the threshold choice. This is fail-closed, but the requested threshold-level choice flow remains unfinished.
+- **Safety decision:** no guard was removed and no financial behavior was activated. Next design the separate owner disposition and threshold-level choice ledgers, including source reservation, audit, idempotency, reversals, currency context, and UI contracts.
+- **Tests executed:** none. This is static code/schema/test inspection, not a passing test run.
+- **CI:** latest CircleCI run remains unverified. GitHub Actions query returned zero workflow runs for this branch, which does not establish CircleCI status.
+- **Next task:** complete the UI/API/schema/test trace for these two financial policy gaps, then establish an executable local or CI test result before changing runtime behavior.
+- **Hours:** no measured duration available; cumulative tracked total remains unadjusted from the historical 312-hour baseline.
+
+
+## 2026-10-27 — UI policy mismatch corrected
+
+- **Code change:** updated `src/routes/dashboard.tsx` so the merchant product-price hint describes the approved 1% commission split as 50% project / 20% registration-referral tree / 20% sale referral / 10% Association, replacing stale 50/40/10 wording.
+- **Regression guard added:** `tests/commission-policy-ui-copy.test.ts` checks all four component labels and rejects the old `50/40/10` copy.
+- **Commits:** [UI correction](https://github.com/ismaileltahawy2/SWENETR/commit/4a0261dfc3b072774533d16e65a4097ceeabac3e) · [regression test](https://github.com/ismaileltahawy2/SWENETR/commit/3a7cc0291558a9673166ee531eff88cf0f2956bd).
+- **Verification status:** source was re-read before editing and the expected old copy was required to exist before replacement. Bun tests, lint, typecheck, and build have **not** been run in this environment.
+- **Architecture clarification:** `src/routes/developer.tsx` does contain the owner policy control and private Budget Surplus UI. The project-share flag remains metadata-only; a financial disposition path is still missing. The direct-live-currency TAHAWY choice remains intentionally fail-closed pending its separate threshold-level ledger/design.
+- **Next task:** inspect CircleCI evidence for the latest commit; if unavailable, continue static migration/contract audit without representing unexecuted tests as passing.
+- **Hours:** no reliable duration measurement; do not invent an increment to the historical 312-hour baseline.
+
+
+### CI access check — 2026-10-27
+
+- The CircleCI branch page fetch returned `login_required`; no authenticated run details were available in this review.
+- The GitHub Actions API returned zero workflow runs for `fix/commission-reserve-terminal-states`; this does not indicate CircleCI pass/fail.
+- Therefore the UI-copy regression test and full verification pipeline remain **not run / unverified**, not passed.
+
+
+### 2026-10-27 — Referral settlement path audit
+
+- Reviewed the order fulfillment path in `src/lib/api/commerce.functions.ts` and the versioned 50/20/20/10 allocation helper/schema.
+- Confirmed: fulfillment computes the fixed split, writes four exact TAHAWY component accruals, and holds the combined referral-tree + transaction-referral 40% in a reserve pending attribution verification.
+- Static search of that API file found no write to `referral_tree_rewards` or `transaction_referral_rewards` in the fulfillment path; only a read of referral-tree reward records was found. This is not proof that no other module writes them, so a repository-wide call-site trace remains required.
+- **Implementation status:** safe hold exists; beneficiary-level referral allocation/settlement is not proven complete. Do not enable payouts or count these rewards as settled.
+- **Verification:** static source review only. No Bun tests or local D1 execution occurred.
+
+
+### 2026-10-27 — Referral ancestry and stockout orchestration trace
+
+- Corrected the scope of the referral gap: registration-code ancestry is already implemented in `registerAccount` as an atomic account/session/verified-edge flow, with a rollback guard. Preserve it.
+- Confirmed remaining gap: order fulfillment does not write `referral_tree_rewards` or `transaction_referral_rewards`; it keeps the combined 40% referral amount reserved while pure distribution helpers await verified inputs.
+- Confirmed stockout route migrations and pure eligibility helpers exist, but no stockout-route creation/notification handler was found in the current API module.
+- Updated the architecture inventory with the safe implementation sequence. No runtime financial code was changed because attribution evidence, route orchestration, atomicity, conservation, and reversal tests must be implemented as one reviewed workflow.
+- Tests remain unexecuted; no new pass is claimed.
+
+
+### 2026-10-27 — Added fail-closed registration ancestry resolver; found reserve reclassification dependency
+
+- Added pure helper `src/lib/commerce/referral-ancestry.ts` and regression cases in `tests/referral-ancestry.test.ts`: verified-only traversal, root-to-leaf ordering, no-referral handling, nonverified-edge rejection, duplicate child edge rejection, cycle detection, and maximum-depth enforcement.
+- Source-only review exposed a settlement blocker: fulfillment holds the entire combined 40% referral pool in one reserve, while aggregate conservation triggers count reward rows and reserves together regardless of reserve status. Adding beneficiary reward rows without an atomic reclassification contract would double-count and fail the cap.
+- Left payout and reserve guards unchanged. Next step is design/test the single-count accounting transition for held reserve → beneficiary reward/surplus with idempotency and reversal controls, then integrate verified ancestry. Stockout route orchestration remains separate.
+- Test files were added but not run here; no passing test or current CI result is claimed.
+
+
+### 2026-10-27 — Referral settlement design gate documented
+
+- Added `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md` to specify the atomic reserve reclassification contract, the separate 20% component caps, shared 40% conservation, idempotency, rollback, and held-only entitlement boundary.
+- The design explicitly blocks payout activation and warns against weakening existing guards. It requires the reserve, reward, surplus, and conservation-trigger changes to be designed and tested together.
+- Current active branch head at this checkpoint: `f73883ba77e353a610ae0812d0be9957246442ed`.
+- Verification: source files and commits were re-read through GitHub. Bun tests, lint, typecheck, migration execution, and CI were not run from this environment; no test success is claimed.
+
+
+### 2026-10-27 — New regression cases
+
+- Added two regression cases to `tests/commission-reserve-terminal-states.test.ts` covering both insertion orders for a referral reserve and reward rows, plus a surplus entry attempt.
+- These tests are committed but have not been executed. GitHub Actions returned no workflow runs for the latest commit; CircleCI status is not verified.
+
+
+### 2026-10-27 — Stockout route orchestration contract documented
+
+- Added `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` based on migrations `0108`–`0115` and the pure stockout eligibility helper.
+- Documented server authorization, trusted persisted eligibility evidence, contiguous attempts, idempotency, atomic route + notification creation, rollback on notification failure, and third-attempt hide behavior.
+- Added two referral-pool conservation regression cases to `tests/commission-reserve-terminal-states.test.ts` covering both reserve/reward insertion orders and a surplus attempt.
+- These tests remain unexecuted. GitHub Actions has no workflow run for the recent commits; CircleCI status remains unverified. No test pass is claimed.
+
+
+### 2026-10-27 — Stockout idempotent replay authorization hardening
+
+- Source review found that `createStockoutReferral` checked the idempotency key and product IDs but did not confirm that the replaying merchant owned the original route. Updated both normal replay and exception/retry lookup to require `original_merchant_id === actor.id` before returning route details.
+- Updated `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` to accurately record that a server-side route handler already exists and to list remaining API-level verification gaps.
+- Source was re-read after the change. Bun tests, lint, typecheck, and CI have not been run; no pass is claimed.
+
+
+### 2026-10-27 — Enforce merchant-only stockout receivers
+
+- Added migration `0116_stockout_receiver_must_be_merchant.sql` with a database trigger requiring the receiving product to belong to a user whose role is `merchant`.
+- Updated the stockout candidate query and create handler to apply the same role requirement.
+- Added a regression test for a supplier-owned matching product; it asserts the route insert is rejected.
+- These source changes have not been executed with Bun/SQLite in this environment. No passing test, lint, typecheck, build, or CI status is claimed.
+
+
+### 2026-10-27 — Keep stockout candidate options aligned with route limits
+
+- Candidate lookup now returns an empty list after the third recorded route and excludes merchants already used for the same origin product.
+- This aligns the UI options with existing SQL guards and reduces avoidable rejected attempts; the route creation handler and database remain authoritative.
+- Runtime tests and CI are still unverified.
