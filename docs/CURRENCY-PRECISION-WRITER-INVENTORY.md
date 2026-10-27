@@ -194,3 +194,16 @@ Targeted direct reads have now covered the migration ranges `0018`–`0119` in b
 - `tests/schema.test.ts` and `tests/commerce-ledger-sqlite.test.ts` exercise schema-level money facts, attribution, and currency matching, but the inspected fixtures largely use EGP and do not establish a registry version for historical records.
 - The inspected scripts `check-adaptation.mjs`, `verify-install.mjs`, and `verify-server-function-transport.mjs` do not appear to implement additional currency conversion or minor-unit writers; they validate adaptation, installation, and server transport/security contracts.
 - This pass did not find a second route-level money writer. `src/lib/api/commerce.functions.ts` remains the primary confirmed server writer for product prices, order/commission flows, reporting FX and TAHAWY aggregation choices in the inspected files.
+
+
+## Candidate authoritative currency precision source — research checkpoint — 2026-10-27
+
+**Candidate for review, not yet approved for implementation:** ISO 4217 List One maintained by SIX Financial Information AG.
+
+- ISO describes ISO 4217 as defining alphabetic/numeric currency codes and, where applicable, the decimal relationship for minor units: https://www.iso.org/iso-4217-currency-codes.html
+- SIX identifies itself as the official ISO 4217 Maintenance Agency and publishes current and historical lists, including XML/XLS formats, free of charge: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- SIX's current page lists the EUR transition for Bulgaria effective 2026-01-01, illustrating why the dataset must be versioned and updated rather than frozen forever.
+- ISO's statement that code use is free of charge does not, by itself, settle all redistribution/licensing conditions for bundling the downloaded dataset inside a commercial application. A source/license review is still required before committing a copied data file.
+- ISO 4217 lists also contain funds and precious-metal codes whose minor-unit field may be unavailable/not applicable. The runtime registry must distinguish ordinary supported currencies from funds/commodities and unsupported/non-monetary codes; it must not infer a digit count merely from a valid three-letter shape.
+- Proposed design direction for review: vendor a reviewed, versioned snapshot from the official SIX List One; store dataset identity/version and source effective/retrieval metadata; define update cadence and diff review; separately define historical/effective-date policy. Keep historic codes separate from currently supported transaction currencies unless an explicit business rule approves them.
+- This is only a candidate-source assessment. No source file has been imported, no licensing conclusion has been assumed, and no migration/runtime behavior has changed.
