@@ -172,3 +172,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The CircleCI branch page fetch returned `login_required`; no authenticated run details were available in this review.
 - The GitHub Actions API returned zero workflow runs for `fix/commission-reserve-terminal-states`; this does not indicate CircleCI pass/fail.
 - Therefore the UI-copy regression test and full verification pipeline remain **not run / unverified**, not passed.
+
+
+### 2026-10-27 — Referral settlement path audit
+
+- Reviewed the order fulfillment path in `src/lib/api/commerce.functions.ts` and the versioned 50/20/20/10 allocation helper/schema.
+- Confirmed: fulfillment computes the fixed split, writes four exact TAHAWY component accruals, and holds the combined referral-tree + transaction-referral 40% in a reserve pending attribution verification.
+- Static search of that API file found no write to `referral_tree_rewards` or `transaction_referral_rewards` in the fulfillment path; only a read of referral-tree reward records was found. This is not proof that no other module writes them, so a repository-wide call-site trace remains required.
+- **Implementation status:** safe hold exists; beneficiary-level referral allocation/settlement is not proven complete. Do not enable payouts or count these rewards as settled.
+- **Verification:** static source review only. No Bun tests or local D1 execution occurred.
