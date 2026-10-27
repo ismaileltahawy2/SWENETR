@@ -1174,7 +1174,7 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [ ] Trace every writer and consumer of currency, `amount_minor`, `source_amount_minor`, and precision digits across source, workers, routes, scripts, tests, triggers, and migrations. Code-search output is incomplete, so no exhaustive claim is made.
 - [ ] Select and document an authoritative currency dataset and update/versioning policy before seeding a registry. Do not create a partial registry or fabricate provenance for historical rows.
 - [ ] Design immutable registry versions, source-time snapshots, matching constraints, legacy unknown-provenance handling, and clean-install/populated-upgrade tests before implementation.
-- [ ] **CI is currently failing on the last checked head** `707b77db96c0c3a069b567377af09d1af278ee34`, CircleCI run [1945](https://circleci.com/gh/ismaileltahawy2/SWENETR/1945). The failure log still needs exact-step diagnosis; documentation changes do not claim to fix it.
+- [ ] **CI is currently failing on the latest checked head** `db399552e1a392c037528be056a2c227b6832abd`, CircleCI run [1949](https://circleci.com/gh/ismaileltahawy2/SWENETR/1949). The run page is not accessible through the current inspection path, so the exact failing step remains unverified; documentation changes do not claim to fix it.
 
 
 ### Precision writer follow-up — 2026-10-27
