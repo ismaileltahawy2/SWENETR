@@ -259,3 +259,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Added additive migration `0117_stockout_route_notification_status_guard.sql` so the database rejects a `created` → `restock_notified` transition unless both distinct merchant recipients already have durable notifications. Updated migration fixtures to create notifications for valid transitions and added a regression test for the missing-notifications case. Runtime tests remain pending.
+
+
+- Added migration `0118_stockout_notifications_are_append_only.sql`: stockout notification identity/content cannot be reassigned or edited and audit records cannot be deleted; `read_at` remains mutable. Added regression assertions and adjusted the incomplete-batch fixture to use a partial notification set without deleting audit data. Bun tests and CI are still unverified.
