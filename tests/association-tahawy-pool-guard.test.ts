@@ -15,7 +15,7 @@ function insertUser(id: string, role: "customer" | "merchant" | "supplier") {
   ).run(id, id, `${id}@example.test`, "hash", "salt", role);
 }
 
-function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000") {
+function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTahawy = "1000", associationSales = 3) {
   const associationShare = BigInt(associationShareTahawy);
   const commissionTahawy = (associationShare * 10n).toString();
   const projectShareTahawy = (associationShare * 5n).toString();
@@ -74,6 +74,29 @@ function seedFulfilledOrderAndAllocation(fulfillOrder = true, associationShareTa
   );
 
   if (fulfillOrder) db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-order'").run();
+
+  // The Association recipient must independently have three completed sales of
+  // this exact canonical product. Seed real fulfilled order rows for that guard.
+  if (fulfillOrder) {
+    for (let index = 1; index <= associationSales; index += 1) {
+      const saleOrderId = `association-merchant-sale-${index}`;
+      db.query(`
+        INSERT INTO orders (
+          id, product_id, merchant_id, customer_name, customer_phone,
+          delivery_address, quantity, unit_price_minor, total_minor, currency,
+          status, canonical_product_id
+        ) VALUES (?, 'association-product', 'association-merchant', ?, '0000000000',
+          'Test Address', 1, 10000, 10000, 'EGP', 'accepted', 'canonical-product')
+      `).run(saleOrderId, `Customer ${index}`);
+      db.query(`
+        INSERT INTO commission_allocations (
+          id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+          project_share_minor, referral_share_minor, association_pool_minor
+        ) VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)
+      `).run(`allocation-${saleOrderId}`, saleOrderId, `commission:${saleOrderId}`);
+      db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
+    }
+  }
 }
 
 function insertAssociationReward(
@@ -95,14 +118,14 @@ function insertAssociationReward(
   `).run(id, merchantId, productId, amountTahawy, status);
 }
 
-function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true) {
+function resetDatabase(associationShareTahawy = "1000", fulfillOrder = true, associationSales = 3) {
   db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   for (const name of migrationNames) {
     const sql = readFileSync(join(migrationDirectory, name), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
   }
-  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy);
+  seedFulfilledOrderAndAllocation(fulfillOrder, associationShareTahawy, associationSales);
 }
 
 beforeEach(() => {
@@ -112,6 +135,29 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 describe("TAHAWY Association pool context guard", () => {
+  test("rejects both Association ledgers before the recipient has three exact-product fulfilled sales", () => {
+    db.close();
+    resetDatabase("1000", true, 2);
+
+    expect(() => insertAssociationReward("100", "below-threshold-tahawy-reward")).toThrow(
+      /three fulfilled sales of the exact canonical product/,
+    );
+    expect(() => db.query(`
+      INSERT INTO association_pool_rewards (
+        id, allocation_id, order_id, merchant_id, matched_product_id,
+        amount_minor, currency, status, eligibility_snapshot
+      ) VALUES (
+        'below-threshold-minor-reward', 'association-allocation', 'association-order',
+        'association-merchant', 'association-product', 1, 'EGP', 'held', 'test-snapshot'
+      )
+    `).run()).toThrow(/three fulfilled sales of the exact canonical product/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM association_pool_rewards").get())
+      .toEqual({ count: 0 });
+  });
+
   test("accepts a reward no greater than the immutable pool", () => {
     insertAssociationReward("1000");
     expect(db.query("SELECT amount_tahawy FROM association_reward_tahawy WHERE id = 'association-reward'").get())
