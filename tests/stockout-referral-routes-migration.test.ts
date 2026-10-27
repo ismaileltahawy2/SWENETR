@@ -652,6 +652,18 @@ test("stockout referral notifications are durable and unique per recipient", () 
       ),
     ).toThrow();
 
+    expect(() =>
+      db.query(
+        "UPDATE user_notifications SET user_id='merchant-b' WHERE id='notification-origin'",
+      ).run(),
+    ).toThrow(/audit identity is immutable/);
+
+    expect(() =>
+      db.query(
+        "DELETE FROM user_notifications WHERE id='notification-origin'",
+      ).run(),
+    ).toThrow(/audit records cannot be deleted/);
+
     db.query(
       "UPDATE user_notifications SET read_at=datetime('now') WHERE id='notification-origin' AND user_id='merchant-a'",
     ).run();
