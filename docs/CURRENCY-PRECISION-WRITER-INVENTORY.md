@@ -185,3 +185,12 @@ The additional migration batches confirm these invariants across the later ledge
 ### Current inventory coverage statement
 
 Targeted direct reads have now covered the migration ranges `0018`–`0119` in batches with emphasis on money, FX, commission, TAHAWY and settlement controls, plus selected core schema `0002`. This is a broad targeted review, not a machine-verified exhaustive scan of every SQL statement or populated-database migration execution. Before adding registry metadata, still run the complete migration suite against both a clean database and a representative populated database, then add explicit tests for legacy records with unknown precision provenance.
+
+
+## Route, dashboard and script scan — 2026-10-27
+
+- `src/routes/dashboard.tsx` and `src/routes/index.tsx` format stored minor-unit prices with `Intl.NumberFormat` using the persisted currency code; these are display paths, not amount writers.
+- `src/routes/developer.tsx` formats owner-ledger minor amounts using runtime `Intl` currency digits, and displays TAHAWY text amounts separately. Display formatting is not a substitute for persisted precision provenance; any future historical display requirement may need to use the record's approved precision context rather than today's runtime metadata.
+- `tests/schema.test.ts` and `tests/commerce-ledger-sqlite.test.ts` exercise schema-level money facts, attribution, and currency matching, but the inspected fixtures largely use EGP and do not establish a registry version for historical records.
+- The inspected scripts `check-adaptation.mjs`, `verify-install.mjs`, and `verify-server-function-transport.mjs` do not appear to implement additional currency conversion or minor-unit writers; they validate adaptation, installation, and server transport/security contracts.
+- This pass did not find a second route-level money writer. `src/lib/api/commerce.functions.ts` remains the primary confirmed server writer for product prices, order/commission flows, reporting FX and TAHAWY aggregation choices in the inspected files.
