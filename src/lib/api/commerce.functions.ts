@@ -975,7 +975,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
               c.verification_status,
               json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o
-               WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales
+               WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
+                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? LIMIT 1`,
@@ -1143,7 +1144,8 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
               c.verification_status,
               json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o
-               WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales,
+               WHERE o.merchant_id=p.owner_id AND o.status='fulfilled'
+                 AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales,
               (SELECT COUNT(*) FROM stockout_referral_routes r
                WHERE r.original_product_id=p.id) AS route_count
        FROM products p
