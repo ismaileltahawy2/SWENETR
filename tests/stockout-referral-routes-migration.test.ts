@@ -1028,3 +1028,94 @@ test("Budget Surplus migration preserves rows and supports referral remainder re
     db.close();
   }
 });
+
+
+test("referral reserve reclassification schema stays held until destinations reconcile", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-reserve-reclass','receiver-product-b','merchant-b','Test Customer','0123456789',
+         'Test delivery address',1,10000,10000,10000,'EGP','accepted',NULL,'not_applicable',
+         'canonical-1','order-reserve-reclass-key',NULL)`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+         referral_tree_share_minor,transaction_referral_share_minor)
+       VALUES ('allocation-reserve-reclass','order-reserve-reclass','allocation-reserve-reclass-key',
+         'EGP',10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)`,
+    ).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-reserve-reclass'").run();
+    db.query(
+      `INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
+       VALUES ('reserve-reclass','allocation-reserve-reclass','referral',40,'held_for_review')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+       VALUES ('settlement-reclass','allocation-reserve-reclass','order-reserve-reclass',
+         'reserve-reclass','settlement-reclass-key','EGP','{"source":"verified-test-fixture"}')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+       VALUES ('reclass-tree','settlement-reclass','allocation-reserve-reclass','reserve-reclass',
+         'referral_tree','referral_tree_reward','missing-tree-reward',20,'EGP','reclass-tree-key')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+       VALUES ('reclass-transaction','settlement-reclass','allocation-reserve-reclass','reserve-reclass',
+         'transaction_referral','transaction_referral_reward','missing-transaction-reward',20,'EGP','reclass-transaction-key')`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        "UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-reclass'",
+      ).run(),
+    ).toThrow(/referral settlement requires complete conserved held destinations/);
+    expect(
+      db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-reclass'").get(),
+    ).toEqual({ status: "preparing" });
+
+    expect(() =>
+      db.query(
+        `INSERT INTO commission_reserve_reclassifications
+          (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+           destination_id,amount_minor,currency,idempotency_key)
+         VALUES ('reclass-tree-over-cap','settlement-reclass','allocation-reserve-reclass','reserve-reclass',
+           'referral_tree','referral_tree_reward','another-missing-tree-reward',1,'EGP','reclass-tree-over-cap-key')`,
+      ).run(),
+    ).toThrow(/referral reserve reclassification source, component cap, or destination identity is invalid/);
+
+    expect(() =>
+      db.query(
+        "UPDATE commission_reserve_reclassifications SET amount_minor=19 WHERE id='reclass-tree'",
+      ).run(),
+    ).toThrow(/referral reserve reclassification facts are immutable/);
+    expect(() =>
+      db.query("DELETE FROM commission_reserve_reclassifications WHERE id='reclass-tree'").run(),
+    ).toThrow(/referral reserve reclassifications are append-only/);
+    expect(() =>
+      db.query(
+        "UPDATE commission_referral_settlements SET attribution_snapshot='{}' WHERE id='settlement-reclass'",
+      ).run(),
+    ).toThrow(/referral settlement header facts are immutable/);
+    expect(() =>
+      db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-reclass'").run(),
+    ).toThrow(/referral settlement records are append-only/);
+  } finally {
+    db.close();
+  }
+});
