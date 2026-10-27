@@ -869,13 +869,16 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
     const db = requireDb();
     const existing = await db.prepare(
-      "SELECT id,original_product_id,receiving_product_id,attempt_no,route_status FROM stockout_referral_routes WHERE idempotency_key=? LIMIT 1",
+      "SELECT id,original_product_id,original_merchant_id,receiving_product_id,attempt_no,route_status FROM stockout_referral_routes WHERE idempotency_key=? LIMIT 1",
     ).bind(data.idempotencyKey).first<{
-      id: string; original_product_id: string; receiving_product_id: string;
-      attempt_no: number; route_status: string;
+      id: string; original_product_id: string; original_merchant_id: string;
+      receiving_product_id: string; attempt_no: number; route_status: string;
     }>();
 
     if (existing) {
+      if (existing.original_merchant_id !== actor.id) {
+        return { ok: false as const, message: "لا تملك صلاحية الاطلاع على نتيجة هذه الإحالة." };
+      }
       if (existing.original_product_id !== data.originalProductId
         || existing.receiving_product_id !== data.receivingProductId) {
         return { ok: false as const, message: "مفتاح العملية مستخدم لإحالة مختلفة؛ استخدم مفتاحًا جديدًا." };
@@ -980,12 +983,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       }
     } catch {
       const retry = await db.prepare(
-        "SELECT id,original_product_id,receiving_product_id,attempt_no,route_status FROM stockout_referral_routes WHERE idempotency_key=? LIMIT 1",
+        "SELECT id,original_product_id,original_merchant_id,receiving_product_id,attempt_no,route_status FROM stockout_referral_routes WHERE idempotency_key=? LIMIT 1",
       ).bind(data.idempotencyKey).first<{
-        id:string; original_product_id:string; receiving_product_id:string;
-        attempt_no:number; route_status:string;
+        id:string; original_product_id:string; original_merchant_id:string;
+        receiving_product_id:string; attempt_no:number; route_status:string;
       }>();
-      if (retry && retry.original_product_id === data.originalProductId
+      if (retry && retry.original_merchant_id === actor.id
+        && retry.original_product_id === data.originalProductId
         && retry.receiving_product_id === data.receivingProductId) {
         return { ok: true as const, repeated: true as const, routeId: retry.id,
           attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden",
