@@ -1143,3 +1143,14 @@ The owner-approved multi-currency TAHAWY decision is now captured in the Master 
 - [ ] Before activation, define and test gross/net/fee conservation, mixed-currency calculation, rounding/remainder treatment, retries, failure/cancellation, reversals, ledger isolation, owner-only reporting, FX freshness and user disclosure; obtain legal/accounting/security/reconciliation review and explicit owner activation approval.
 
 This requirement is recorded as owner-approved policy, not as evidence that the fee is implemented or that a SWENETR conversion is enabled.
+
+
+## P0-A2 aggregation-choice handler contract audit — 2026-10-27
+
+- [x] Inspected `recordMyTahawyAggregationChoice` in `src/lib/api/commerce.functions.ts`: account identity is derived from the authenticated session; source reward and beneficiary/currency/TAHAWY/source-minor amount are fetched server-side; the order must be `fulfilled`; the source reward must still be `held`; client-supplied financial amounts are not accepted.
+- [x] The claim write is a single atomic insert protected by unique idempotency key and unique source-claim index. A concurrent duplicate is only treated as a replay when account, route, source type and source ID match. The handler currently rejects the direct-live-currency route and records a held SWENETR-route claim only; it does not consume/move the legacy reward, credit a wallet, or issue SWENETR.
+- [x] Migration 0119 validates each new claim's exact source minor amount and currency against the legacy reward. The claim's `source_minor_digits` is derived server-side with `getCurrencyMinorDigits`; no client precision is trusted.
+- [ ] **Precision snapshot gap remains open:** `getCurrencyMinorDigits` reads runtime `Intl` metadata, but the claim stores only the resulting integer. It does not preserve the exact currency metadata dataset/runtime version or a canonical precision-policy snapshot. The FX snapshot tables are rate snapshots and do not solve this precision provenance gap. Do not label the current value as a versioned precision snapshot.
+- [ ] **Next P0-A2 slice:** design a reproducible currency-precision contract with explicit registry/policy version and effective metadata; decide how to preserve existing rows without inventing their historical metadata; add database constraints and tests for mismatch/unknown versions, then verify clean migration-chain and upgrade behavior. Avoid adding a fake ICU/runtime version or silently reclassifying historical rows.
+- [ ] Latest checked branch head before this audit note was `72ef8431af26f9eb83c829bb12d308315017bee4`, with CircleCI `ci/circleci: verify` reported success. Recheck the new head after this documentation commit; that prior green result does not cover the new commit.
+
