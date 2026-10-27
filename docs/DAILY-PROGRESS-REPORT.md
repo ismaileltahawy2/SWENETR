@@ -396,3 +396,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Dual-reward destination settlement regression (2026-10-27): added a SQLite migration test that reclassifies the full 4-minor-unit reserve into a held tree reward (2) and a held transaction-referral reward (2), commits, and verifies gross=4, consumed=4, pending=0. Both reward rows remain `held`; payout statuses are not enabled. CircleCI reports **success** for `176fdfc3d2407b1747c01cc23abdabeaa6574687`: https://app.circleci.com/workflow/5dab0ec1-e336-46fc-bb61-e8b064072a1e/job/668c4cd7-10b2-46e4-88ab-f403b1071d44.
+
+## 2026-10-27 — Equal transaction-referral allocation decision recorded
+
+- **Branch:** `fix/commission-reserve-terminal-states`
+- **Architecture decision commit:** [`7cb8b8c51c840ecd09375ebd5c9ecea43b9ebe7e`](https://github.com/ismaileltahawy2/SWENETR/commit/7cb8b8c51c840ecd09375ebd5c9ecea43b9ebe7e)
+- **Owner decision:** the 20% transaction/sale-referral pool is split equally among all eligible merchants regardless of count. Per-merchant share is the eligible pool divided by eligible merchant count. Eligibility remains governed by approved exact-product and confirmed-sale rules; original/rerouted status alone gives no preference. If there are no eligible recipients, the amount follows the existing no-attribution Budget Surplus rule.
+- **Policy status:** recorded in `docs/ARCHITECTURE-EXECUTION-ORDER.md`; no further owner decision is needed for equal splitting.
+- **CI status at report time:** the documentation commit is **pending** in CircleCI [#2202](https://circleci.com/gh/ismaileltahawy2/SWENETR/2202). The mixed reward/surplus test commit `7527111dda7954e42d85e4b89ab66bdaac25e281` currently reports **failure** in CircleCI [#2196](https://circleci.com/gh/ismaileltahawy2/SWENETR/2196), so it must not be represented as currently green despite its earlier successful observation.
+- **Next dependency-ready work:** investigate the exact current CircleCI failure, then add rollback/atomicity and retry-after-rollback coverage for reserve reclassification. Keep all reward rows held; no runtime settlement writer or payouts.
+- **Project completion:** **Baseline pending audit**. This documentation decision does not establish implementation completion.
+- **Hours:** no measured elapsed-hours figure is available; do not add an invented increment to the historical 312-hour baseline.
