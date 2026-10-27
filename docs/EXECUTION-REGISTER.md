@@ -1175,3 +1175,12 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [ ] Select and document an authoritative currency dataset and update/versioning policy before seeding a registry. Do not create a partial registry or fabricate provenance for historical rows.
 - [ ] Design immutable registry versions, source-time snapshots, matching constraints, legacy unknown-provenance handling, and clean-install/populated-upgrade tests before implementation.
 - [ ] **CI is currently failing on the last checked head** `707b77db96c0c3a069b567377af09d1af278ee34`, CircleCI run [1945](https://circleci.com/gh/ismaileltahawy2/SWENETR/1945). The failure log still needs exact-step diagnosis; documentation changes do not claim to fix it.
+
+
+### Precision writer follow-up — 2026-10-27
+
+- [x] Expanded the writer inventory to cover `currency-conversion.ts`, `major-to-minor-units.ts`, `currency-conversion-writer.ts`, and `currency-conversion-idempotency.ts`.
+- [x] Confirmed the pure arithmetic and major-to-minor helpers accept digits as arguments and only validate their numeric range; callers must provide trusted currency-to-precision context.
+- [x] Confirmed the persisted conversion writer resolves source/target digits using runtime `Intl` and rejects settlement, but the stored immutable conversion/retry payload currently lacks a currency-registry version.
+- [ ] Trace all callers of the pure helpers and persisted writer; enforce registry-resolved currency/digits/version context at financial persistence boundaries, not by trusting a caller-provided digit count.
+- [ ] Extend conversion schema, immutable payload equality, and migration tests only after the authoritative registry source/version policy is approved and legacy unknown provenance is defined.
