@@ -154,3 +154,14 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **CI:** latest CircleCI run remains unverified. GitHub Actions query returned zero workflow runs for this branch, which does not establish CircleCI status.
 - **Next task:** complete the UI/API/schema/test trace for these two financial policy gaps, then establish an executable local or CI test result before changing runtime behavior.
 - **Hours:** no measured duration available; cumulative tracked total remains unadjusted from the historical 312-hour baseline.
+
+
+## 2026-10-27 — UI policy mismatch corrected
+
+- **Code change:** updated `src/routes/dashboard.tsx` so the merchant product-price hint describes the approved 1% commission split as 50% project / 20% registration-referral tree / 20% sale referral / 10% Association, replacing stale 50/40/10 wording.
+- **Regression guard added:** `tests/commission-policy-ui-copy.test.ts` checks all four component labels and rejects the old `50/40/10` copy.
+- **Commits:** [UI correction](https://github.com/ismaileltahawy2/SWENETR/commit/4a0261dfc3b072774533d16e65a4097ceeabac3e) · [regression test](https://github.com/ismaileltahawy2/SWENETR/commit/3a7cc0291558a9673166ee531eff88cf0f2956bd).
+- **Verification status:** source was re-read before editing and the expected old copy was required to exist before replacement. Bun tests, lint, typecheck, and build have **not** been run in this environment.
+- **Architecture clarification:** `src/routes/developer.tsx` does contain the owner policy control and private Budget Surplus UI. The project-share flag remains metadata-only; a financial disposition path is still missing. The direct-live-currency TAHAWY choice remains intentionally fail-closed pending its separate threshold-level ledger/design.
+- **Next task:** inspect CircleCI evidence for the latest commit; if unavailable, continue static migration/contract audit without representing unexecuted tests as passing.
+- **Hours:** no reliable duration measurement; do not invent an increment to the historical 312-hour baseline.
