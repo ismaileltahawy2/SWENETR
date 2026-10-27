@@ -357,3 +357,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Follow-up correction (2026-10-27): the referral reserve migration test was placed on the feature branch in commit `259bbc3d55a288f20e4d5ddc89da53dce06da009`; its migration filename filter uses the correct regex and CircleCI reports **success** for that exact commit. A prior accidental copy on `main` was removed in `9983a7348677b7357afc5b16bbb5b20519e421b3`; that cleanup commit also reports **success**. The test checks migration objects and append-only guards only; it does not execute financial settlement or payouts.
+
+
+- CI status reconciliation (2026-10-27): although commit `259bbc3d55a288f20e4d5ddc89da53dce06da009` was previously reported successful, a later refresh reports failure #2162 for that isolated commit. Its descendant HEAD `4038460e1987d13c3ebb9779da4f088c319d7f8e` reports CircleCI success. The exact isolated failure remains unknown because CircleCI details return `login_required`; retain the discrepancy rather than asserting a root cause.
