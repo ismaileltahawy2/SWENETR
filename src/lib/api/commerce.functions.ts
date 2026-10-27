@@ -784,8 +784,8 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       || !/^[A-Z]{3}$/.test(source.currency)) {
       return { ok: false as const, message: "الاستحقاق غير موجود أو لا يتبع حسابك أو بياناته غير صالحة." };
     }
-    if (source.status === "cancelled" || source.status === "reversed") {
-      return { ok: false as const, message: "لا يمكن اختيار مسار لاستحقاق ملغى أو معكوس." };
+    if (source.status !== "eligible") {
+      return { ok: false as const, message: "لا يمكن تسجيل اختيار التجميع قبل اعتماد أهلية الاستحقاق نهائيًا." };
     }
 
     let sourceMinorDigits: number;
