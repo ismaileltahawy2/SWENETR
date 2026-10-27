@@ -98,9 +98,9 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest confirmed branch head at this checkpoint: `ef15aabec55e63614c058d2cf839bea7c3cd3917` — `docs: record ancestry adapter hardening`.
-- GitHub reports `ci/circleci: verify` as **success** for that exact commit.
-- A later status refresh now reports the loader test commit `db3edefda409111c1e76a296bf1636be3186e3f3` as **failure** (the earlier read showed success); CircleCI's job page returns `login_required`, so the cause is not yet verified. Treat the regression suite as unverified until the failure is inspected and fixed. This does not prove live D1 integration, settlement wiring, every branch, or full project completion.
+- Latest known branch head at the last repository read: `3f3745344c364cd8d6ed9ade48bbacc684ef0737` — malformed ancestry row hardening report.
+- A fresh combined-status refresh now reports **failure** for the recent loader source commit `57566ca3fc36fc78dba22cc3fa02a531c3ebb507`, loader test commit `6a2a7747d52cb47fe2985fc9eec492dd195cfb39`, and documentation checkpoint `3f3745344c364cd8d6ed9ade48bbacc684ef0737` (CircleCI #2155, #2156, #2157 respectively). Earlier status reads disagreed, so the most recent failure states take precedence.
+- CircleCI job detail access has returned `login_required` through the available fetch path; failure logs and root cause have not been verified. Do not treat the recent hardening round as green until the exact failure is inspected and corrected.
 - Current bounded subtask: fail-closed persisted referral ancestry loading and its malformed-response regressions. Settlement writers and payouts remain disabled pending verified integration and owner-approved attribution policy.
 - Preserve sequential architecture execution: close this bounded task with evidence, then return to the next active Phase 0/stockout/commission-reserve item rather than opening parallel tracks.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
