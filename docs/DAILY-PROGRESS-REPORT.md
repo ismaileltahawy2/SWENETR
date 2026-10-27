@@ -181,3 +181,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Static search of that API file found no write to `referral_tree_rewards` or `transaction_referral_rewards` in the fulfillment path; only a read of referral-tree reward records was found. This is not proof that no other module writes them, so a repository-wide call-site trace remains required.
 - **Implementation status:** safe hold exists; beneficiary-level referral allocation/settlement is not proven complete. Do not enable payouts or count these rewards as settled.
 - **Verification:** static source review only. No Bun tests or local D1 execution occurred.
+
+
+### 2026-10-27 — Referral ancestry and stockout orchestration trace
+
+- Corrected the scope of the referral gap: registration-code ancestry is already implemented in `registerAccount` as an atomic account/session/verified-edge flow, with a rollback guard. Preserve it.
+- Confirmed remaining gap: order fulfillment does not write `referral_tree_rewards` or `transaction_referral_rewards`; it keeps the combined 40% referral amount reserved while pure distribution helpers await verified inputs.
+- Confirmed stockout route migrations and pure eligibility helpers exist, but no stockout-route creation/notification handler was found in the current API module.
+- Updated the architecture inventory with the safe implementation sequence. No runtime financial code was changed because attribution evidence, route orchestration, atomicity, conservation, and reversal tests must be implemented as one reviewed workflow.
+- Tests remain unexecuted; no new pass is claimed.
