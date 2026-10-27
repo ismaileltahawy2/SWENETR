@@ -1252,3 +1252,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - The targeted reads now cover migration ranges `0018`–`0119` plus core schema `0002`, focused on financial/currency invariants. This is not a claim that every SQL statement has been exhaustively audited or that a populated-database upgrade has been executed.
 - No migration or runtime behavior was changed. Before a registry schema is proposed, remaining work includes a source/test/script import sweep, authoritative registry data/version/licensing policy, legacy unknown-provenance policy, and clean plus populated upgrade tests.
 - CircleCI `ci/circleci: verify` is pending for `f2b906a62e5d5c6d9d54cc79b5bf17a4f53a6be5`.
+
+
+### Route/display and scripts pass — 2026-10-27
+
+- Commit `e224b90e825e819039e30e66022ec21a96e72978` records a targeted inspection of dashboard/landing/owner pages and selected validation scripts.
+- No additional route-level money writer was identified in the inspected files. Dashboard and owner interfaces format minor-unit amounts using runtime `Intl`; this affects display, not ledger writes, and does not solve historical precision provenance.
+- Existing schema tests exercise money invariants and currency matching, but the inspected fixtures largely use EGP and do not validate registry-version provenance.
+- CircleCI status must be checked for the latest head; prior pending/green statuses apply only to their own commits.
