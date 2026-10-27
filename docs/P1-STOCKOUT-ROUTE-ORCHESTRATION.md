@@ -7,7 +7,7 @@
 ## Existing durable and server contract
 
 - `stockout_referral_routes` records the origin/receiver products and merchants, canonical identity, manufacturing year, confirmed fulfilled-sale count, stock-at-route snapshot, attempt number, idempotency key, and route status.
-- SQL guards require zero stock at the origin, active matching canonical products, a verified canonical identity, the matching manufacturing year, and at least three persisted fulfilled sales for the origin product.
+- SQL guards require zero stock at the origin, active matching canonical products, a verified canonical identity, the matching manufacturing year, at least three persisted fulfilled sales for the origin product, and a receiving account whose role is `merchant`.
 - Attempts must be contiguous from 1 through 3 and cannot reuse a receiving merchant for the same origin product.
 - Attempt 2 or 3 cannot be created until the prior attempt is `restock_notified`.
 - The origin listing may become hidden only after notification on attempt 3; the database then pauses/hides the origin product.
@@ -67,3 +67,10 @@ This document is a source-derived implementation contract. The current branch ha
 - The handler still needs automated API-level tests for cross-merchant replay denial, same-owner replay, notification failure atomicity, and competing attempts. Migration tests alone do not prove the server handler behavior.
 - The current handler selects candidates by canonical identity ID; this relies on the canonical identity record being the authoritative exact specification key. Keep this invariant explicit in API tests so no alternative matching path can weaken exact-spec rules.
 - No runtime test execution is claimed for this source change.
+
+
+### Receiver-role boundary — 2026-10-27
+
+- Added migration `0116_stockout_receiver_must_be_merchant.sql` so a product owned by a supplier/customer cannot be used as a stockout route receiver merely because it matches the canonical identity.
+- The candidate-list and route-creation API queries now join the owning user and require `role='merchant'`.
+- Added a migration regression case that creates a supplier-owned matching product and asserts route insertion is rejected. This test has not been executed in this environment.
