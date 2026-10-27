@@ -188,3 +188,15 @@ This decision adds a dedicated financial book and **supersedes any earlier direc
 - **Buying and selling SWENETR are prohibited.** No order book, market trading, third-party purchase/sale, or purchase of SWENETR with live currency is permitted. The permitted future threshold route is not a general buy/sell market.
 - Until legal/regulatory, accounting/tax, security, trusted-rate, authorization, atomic-ledger, idempotency, reversal and reconciliation gates plus explicit owner approval pass, keep SWENETR issuance/mining and all real-money settlement disabled. Do not imply that SWENETR is currently issued or has a market value.
 - Keep completed live-currency amounts in the ordinary live-currency wallet and fractional/sub-minor-unit TAHAWY accumulation in its dedicated SWENETR-path aggregation book; never merge the books or route aggregation entries through Budget Surplus. A source entitlement must not be consumed twice.
+
+## Owner decision clarification — 2026-10-27: denomination, threshold choice, and no trading
+
+This dated clarification governs over any earlier sentence in this document that conflicts with it. Preserve earlier text as history; do not interpret superseded wording as an active rule.
+
+- TAHAWY is an integer precision/accounting unit and must retain the source transaction's live-currency denomination context. The owner-described TAHAWY scale is **100,000,000 TAHAWY per smallest unit of the relevant live currency**. This is a representation scale, not an FX rate; unlike currencies must never be added together.
+- Eligible TAHAWY may be directed only by explicit account-holder choice into one of two separate paths: (A) a direct live-currency route under a verified, approved FX quote and lawful settlement workflow, or (B) the future SWENETR accumulation/mining path. Neither path is active until all legal, accounting, security, authorization, idempotency, reversal, and reconciliation gates pass.
+- SWENETR issuance/mining remains deferred. Its eventual unit denomination and the mapping between TAHAWY precision units and SWENETR units must not be inferred from the live-currency minor-unit scale; the denomination rule must be explicitly reconciled and versioned before implementation.
+- If the account holder reaches **100 accumulated SWENETR units**, a future gated choice may be offered to continue holding/accumulating SWENETR or request transfer to the live-currency wallet through a separately approved settlement workflow. This narrow threshold route is not open-market exchange and does not authorize buying, selling, trading, or purchasing SWENETR with live currency.
+- **No buy/sell or market trading of SWENETR.** Do not enable any conversion, redemption, issuance, mining, or settlement merely because this policy is documented. Fail closed until the denomination conflict is reconciled and all required approvals are recorded.
+- Implementation remains **NOT ACTIVE / NOT VERIFIED**. Before code changes, audit existing helper functions, schema, migrations, API handlers, and tests against this clarification. Any conflicting conversion logic must be isolated and reviewed rather than silently repurposed.
+
