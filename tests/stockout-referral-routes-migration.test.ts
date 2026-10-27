@@ -357,6 +357,44 @@ test(
   },
 );
 
+test("a caller-supplied sales count cannot replace three real fulfilled canonical-product sales", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(`
+      INSERT INTO canonical_product_identities
+        (id, brand, model, condition, canonical_key, verification_status, verified_at)
+      VALUES ('canonical-no-sales', 'Fixture', 'No Sales', 'new',
+        'fixture-no-sales', 'verified', '2026-10-27T00:00:00Z')
+    `).run();
+    db.query(`
+      INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+      VALUES ('origin-no-sales', 'merchant-a', 'No Sales Origin', 100, 0, 'active', 'canonical-no-sales')
+    `).run();
+    db.query(`
+      INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+      VALUES ('receiver-no-sales', 'merchant-b', 'No Sales Receiver', 100, 4, 'active', 'canonical-no-sales')
+    `).run();
+
+    expect(() => insertRoute(db, {
+      id: "route-fabricated-sales",
+      originalProductId: "origin-no-sales",
+      receivingProductId: "receiver-no-sales",
+      canonicalProductId: "canonical-no-sales",
+      confirmedFulfilledSales: 3,
+      idempotencyKey: "route-fabricated-sales-key",
+    })).toThrow(/three real fulfilled sales of the exact canonical product/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-fabricated-sales'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("stockout route recipients must be merchant-owned, not supplier-owned", () => {
   const db = createDatabase();
 
