@@ -49,6 +49,10 @@ A conversion is not complete merely because the whole-unit result was written. T
 
 This standard defines an internal unit and does not itself authorize FX conversion or payment.
 
+## SWENETR denomination boundary — owner clarification (2026-10-27)
+
+The rule `100,000,000 TAHAWY = 1 conventional minor unit of the relevant parent live currency` is independent of any SWENETR denomination. It must **not** be reused as a TAHAWY-to-SWENETR conversion ratio. The canonical SWENETR unit definition remains unresolved and must be explicitly reconciled and versioned before any SWENETR issuance, mining, conversion, threshold decision, redemption, or settlement. Until then, any aggregation arithmetic using a provisional ratio is planning-only and cannot unlock a user choice. Buying, selling, and market trading SWENETR remain prohibited.
+
 ## Intellectual-property action item
 
 When SWENETR begins formal legal registration and engages legal/IP counsel, explicitly review TAHAWY for possible patent or other appropriate intellectual-property protection before any further public technical disclosure. Prepare a dated invention record and prior-art search, then ask a qualified Egyptian patent/IP professional to assess eligibility and filing strategy. Do not assume the concept is automatically patentable: Egyptian law excludes certain subject matter, including mathematical methods and programs/schemes, and requires novelty, inventive step, and industrial applicability. Preserve the original concept date and subsequent technical implementation history.
