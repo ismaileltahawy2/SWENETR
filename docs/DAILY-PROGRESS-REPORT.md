@@ -342,3 +342,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Loader adapter-hardening (2026-10-27): query responses without a `results` array and rows whose `child_user_id` does not match the requested cursor now fail closed as `invalid_ancestry`. Added regression tests for both malformed adapter/database response cases. Source commit: [`ff1b4cf`](https://github.com/ismaileltahawy2/SWENETR/commit/ff1b4cf1b7f6fd734d48d7a5acd858090631f762); test commit: [`db3edef`](https://github.com/ismaileltahawy2/SWENETR/commit/db3edefda409111c1e76a296bf1636be3186e3f3). Check CircleCI for the exact test commit before treating this round as verified.
+
+
+- CI status correction (2026-10-27): a later combined-status refresh reports test commit `db3edefda409111c1e76a296bf1636be3186e3f3` as **failure**, despite an earlier success response. CircleCI job page fetch returns `login_required`; failure details are unavailable through the current connection, so no root cause is claimed. Architecture checkpoint corrected to avoid treating this test commit as green. The documentation checkpoint commit `b5b168bd3e2040735bacf4530e05da12ec69a045` has CircleCI #2151 pending at the time of this note.
