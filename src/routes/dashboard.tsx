@@ -3,9 +3,13 @@ import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   createProduct,
+  createStockoutReferral,
   deleteMerchantProduct,
   getMerchantDashboard,
+  listMyNotifications,
+  listProducts,
   logoutAccount,
+  markMyNotificationRead,
   updateOrderStatus,
 } from "@/lib/api/commerce.functions";
 export const Route = createFileRoute("/dashboard")({ component: DashboardPage });
@@ -26,6 +30,10 @@ function DashboardPage() {
   const [message, setMessage] = useState("");
   const [initialLoading, setInitialLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [networkProducts, setNetworkProducts] = useState<Awaited<ReturnType<typeof listProducts>>["products"]>([]);
+  const [notifications, setNotifications] = useState<Awaited<ReturnType<typeof listMyNotifications>>["notifications"]>([]);
+  const [routeOriginId, setRouteOriginId] = useState("");
+  const [routeReceiverId, setRouteReceiverId] = useState("");
   const [scenarioPrice, setScenarioPrice] = useState("500");
   const [scenarioCost, setScenarioCost] = useState("320");
   const [scenarioStock, setScenarioStock] = useState("12");
@@ -40,6 +48,18 @@ function DashboardPage() {
       hasLoadedData.current = true;
       setData(d);
       setLoadError(false);
+      try {
+        const network = await listProducts();
+        setNetworkProducts(network.products);
+      } catch {
+        setNetworkProducts([]);
+      }
+      try {
+        const inbox = await listMyNotifications();
+        setNotifications(inbox.notifications);
+      } catch {
+        setNotifications([]);
+      }
       if (!d.user) window.location.replace("/login");
       else if (d.user.role !== "merchant") window.location.replace("/");
     } catch {
@@ -123,6 +143,46 @@ function DashboardPage() {
       setMessage(err instanceof Error ? err.message : "تعذر تحديث الطلب.");
     } finally {
       setBusy(false);
+    }
+  }
+  async function createReferral(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!routeOriginId || !routeReceiverId) {
+      setMessage("اختر المنتج النافد والمنتج المطابق المتوفر أولًا.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const result = await createStockoutReferral({
+        data: {
+          originalProductId: routeOriginId,
+          receivingProductId: routeReceiverId,
+          idempotencyKey: crypto.randomUUID(),
+        },
+      });
+      setMessage(result.ok ? result.message ?? "تم تسجيل الإحالة." : result.message);
+      if (result.ok) {
+        setRouteOriginId("");
+        setRouteReceiverId("");
+        await refresh();
+      }
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر إنشاء إحالة نفاد المخزون.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function markNotificationRead(notificationId: string) {
+    try {
+      const result = await markMyNotificationRead({ data: { notificationId } });
+      if (result.ok) {
+        setNotifications((items) => items.map((item) =>
+          item.id === notificationId ? { ...item, read_at: item.read_at ?? new Date().toISOString() } : item
+        ));
+      } else setMessage(result.message);
+    } catch (err) {
+      setMessage(err instanceof Error ? err.message : "تعذر تحديث الإشعار.");
     }
   }
   async function logout() {
@@ -282,6 +342,65 @@ function DashboardPage() {
                   <small>لم يتم ربط قنوات خارجية بعد</small>
                 </article>
               </div>
+              <section className="sw-dashboard-panel" id="stockout-referrals">
+                <p className="sw-overline">TRUSTED TRADE ROUTING</p>
+                <h2>توجيه المنتج عند نفاد المخزون</h2>
+                <p className="sw-scenario-note">يمكن إنشاء إحالة لمنتج موثق الهوية بعد 3 مبيعات مكتملة على الأقل، إلى تاجر آخر لديه المنتج نفسه متوفرًا. الإحالات محدودة بثلاث محاولات، وبعد الثالثة يُخفى العرض تلقائيًا.</p>
+                <form className="sw-form" onSubmit={createReferral}>
+                  <label>
+                    المنتج النافد من متجرك
+                    <select value={routeOriginId} onChange={(event) => { setRouteOriginId(event.target.value); setRouteReceiverId(""); }} required>
+                      <option value="">اختر المنتج</option>
+                      {(data.products ?? []).filter((product) => product.stock === 0 && Boolean(product.canonical_product_id) && product.status === "active").map((product) => (
+                        <option key={product.id} value={product.id}>{product.title}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    التاجر المستقبِل — منتج مطابق متوفر
+                    <select value={routeReceiverId} onChange={(event) => setRouteReceiverId(event.target.value)} required disabled={!routeOriginId}>
+                      <option value="">اختر المنتج المطابق</option>
+                      {networkProducts.filter((product) => {
+                        const origin = data.products.find((item) => item.id === routeOriginId);
+                        return Boolean(origin?.canonical_product_id)
+                          && product.canonical_product_id === origin?.canonical_product_id
+                          && Boolean(product.owner_id)
+                          && product.owner_id !== user?.id
+                          && product.stock > 0
+                          && product.status === "active";
+                      }).map((product) => (
+                        <option key={product.id} value={product.id}>{product.title} — {money(product.price_minor, product.currency)}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="sw-button sw-button-gold" type="submit" disabled={busy || !routeOriginId || !routeReceiverId}>
+                    {busy ? "جارٍ التحقق..." : "إنشاء الإحالة"}
+                  </button>
+                </form>
+                {(data.products ?? []).filter((product) => product.stock === 0 && product.status === "active").length === 0 ? (
+                  <p className="sw-form-hint">لا توجد منتجات نشطة نافدة المخزون في متجرك حاليًا.</p>
+                ) : null}
+              </section>
+              <section className="sw-dashboard-panel" id="notifications">
+                <p className="sw-overline">MERCHANT INBOX</p>
+                <h2>إشعارات الشبكة</h2>
+                {notifications.length === 0 ? <p className="sw-form-hint">لا توجد إشعارات حتى الآن.</p> : (
+                  <ul className="sw-notification-list">
+                    {notifications.map((notification) => (
+                      <li key={notification.id} className={notification.read_at ? "is-read" : "is-unread"}>
+                        <strong>{notification.title}</strong>
+                        <p>{notification.message}</p>
+                        <small>{new Date(notification.created_at).toLocaleString("ar-EG")}</small>
+                        {!notification.read_at ? (
+                          <button className="sw-button sw-button-quiet" type="button" onClick={() => void markNotificationRead(notification.id)}>
+                            تحديد كمقروء
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
               <section className="sw-dashboard-panel sw-merchant-scenario" id="analytics">
                 <div className="sw-scenario-heading"><div><p className="sw-overline">PRIVATE WORKSPACE / DECISION TOOLS</p><h2>حاسبة القرار التجاري</h2></div><span className="sw-role-pill">تجربة داخلية</span></div>
                 <p className="sw-scenario-note">غيّر الأرقام لمراجعة هامش الوحدة وفجوة المخزون. هذه حسبة إرشادية وليست بيانات مؤكدة من الموردين.</p>
