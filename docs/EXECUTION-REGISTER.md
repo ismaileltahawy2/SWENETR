@@ -1282,3 +1282,9 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - CLDR's Unicode-3.0 data license permits redistribution with notices, but CLDR documents that formatting digits can deviate from ISO minor units for customary practice. It is therefore a candidate for versioned display metadata, not automatically the accounting authority.
 - SIX remains the direct ISO 4217 maintenance source, but its published terms create a commercial redistribution question that should be clarified before bundling its dataset.
 - Safe low-cost option documented: begin with an explicitly supported reviewed registry for actually enabled commerce currencies (product creation is currently EGP-only), fail closed for unsupported codes, and expand only after source and accounting semantics are approved. This remains a proposal, not an accepted CORE policy; no implementation was made.
+
+
+### Migration test strategy — 2026-10-27
+
+- Commit `61c51397928f672343df6155d883a05d34b44f19` documents an existing populated-upgrade test pattern from `tests/included-price-commission-basis-migration.test.ts`, alongside the more common clean in-memory migration tests.
+- The future precision-registry migration must test both clean install and populated upgrade, preserve historical financial facts, mark legacy precision provenance explicitly unknown rather than guessed, and reject missing/mismatched registry metadata on new writes.
