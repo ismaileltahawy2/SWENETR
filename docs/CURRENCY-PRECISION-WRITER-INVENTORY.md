@@ -108,3 +108,15 @@ The following call sites were confirmed in `src/lib/api/commerce.functions.ts` a
 3. Select and document an authoritative currency-digit dataset, version identifier, license, update procedure, and historical effective-date policy before defining a schema.
 4. Define a non-fabricated legacy state for records whose precision source/version is unknown. New operational records must fail closed when registry identity or currency/digit consistency is missing.
 5. Add migration and tests only after the complete writer inventory and registry contract are reviewed. Preserve all existing reservation, idempotency, immutability, currency partitioning, and reporting-only guards.
+
+
+## Adjacent money and FX contracts checked — 2026-10-27
+
+- `src/lib/commerce/gold-reference-conversion.ts` implements a second-priority gold-reference arithmetic path. It accepts source/target minor digits as caller inputs, checks them only for integer range 0–4, validates positive scaled gold prices, documented rate sources and matching effective timestamps, and uses integer/BigInt ratio arithmetic with a selectable rounding rule. The module states that it does not authorize physical-gold settlement. Its runtime callers and persistence of precision provenance still need a complete trace.
+- `src/lib/commerce/fx-source-registry.ts` is an allowlist membership check for FX quote source identifiers. Its own comments explicitly say this does not authenticate a provider or prove quote origin. It is not a currency-code/minor-digit registry and must not be used as evidence that precision is authoritative.
+- `src/lib/commerce/commission-tahawy.ts` uses BigInt arithmetic to convert integer minor units to TAHAWY, calculate 1% gross commission and split the exact total across the fixed 50/20/20/10 weights with largest-remainder conservation. This module's amount argument is already a minor-unit integer; it does not identify the currency or validate how the caller selected its precision. The source order currency and amount basis therefore remain essential upstream evidence.
+- `src/lib/commerce/merchant-listed-price.ts` accepts integer minor units and quantity, then keeps payable total equal to the merchant-listed gross basis; this aligns with the accepted rule that commission is calculated separately. Currency/precision validation is outside this pure helper.
+- `src/lib/commerce/included-price.ts` is explicitly marked legacy/superseded and retained for compatibility tests; current order placement must not be routed back through this included-share experiment.
+- The branch's current product creation path stores EGP and supplies 2 digits to `majorToMinorUnits`; this is a local EGP contract, not a general multi-currency precision source.
+
+These observations add evidence about arithmetic boundaries, but they do not establish that the helper modules are all called in production paths or that all money writers/readers have been enumerated. Continue caller tracing through order creation, commission allocation, gold fallback, migrations and tests before designing a registry migration.
