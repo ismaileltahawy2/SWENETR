@@ -95,3 +95,10 @@ This document is a source-derived implementation contract. The current branch ha
 - Both the initial idempotency lookup and the conflict/retry reconciliation now verify that the stored route is in its expected completed state, exactly two notifications exist for the origin and receiving merchants, and (on attempt 3) the origin listing is actually paused/hidden with zero stock.
 - A pre-existing but incomplete route record now fails closed with a review-required message instead of being reported as a successful replay. This protects against legacy/corrupt rows and makes the API response reflect persisted completion state.
 - Runtime/API tests remain unexecuted in this environment.
+
+
+### Database-enforced notification prerequisite — 2026-10-27
+
+- Added migration `0117_stockout_route_notification_status_guard.sql`: a route cannot transition from `created` to `restock_notified` unless both the original and receiving merchants already have durable, route-linked stockout notifications.
+- This closes a database-boundary gap where a future writer could mark a route as notified without creating the notifications, which otherwise could unlock the next reroute.
+- Updated migration tests to create both notifications before valid status transitions and added a negative test for status advancement without them. Tests have not been executed in this environment.
