@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { listProducts, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
+import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
+type PublicStockoutRoute = { route_id: string; receiving_product_id: string; original_product_title: string; original_merchant_name: string; attempt_no: number };
 function listedPriceMinor(priceMinor: number): number {
   // Display the merchant's recorded price without adding SWENETR commission.
   return priceMinor;
@@ -110,10 +111,11 @@ const COPY: Record<string, Record<string, string>> = {
 
 export const Route = createFileRoute("/")({
   loader: async () => {
-    const [catalogResult, statsResult, merchantsResult] = await Promise.allSettled([
+    const [catalogResult, statsResult, merchantsResult, stockoutRoutesResult] = await Promise.allSettled([
       listProducts(),
       getPublicStats(),
       listPublicMerchants(),
+      listPublicStockoutRouteOptions(),
     ]);
     return {
       products:
@@ -121,6 +123,7 @@ export const Route = createFileRoute("/")({
       productsAvailable: catalogResult.status === "fulfilled",
       publicStats: statsResult.status === "fulfilled" ? statsResult.value : null,
       merchants: merchantsResult.status === "fulfilled" ? merchantsResult.value.merchants : ([] as PublicMerchant[]),
+      stockoutRoutes: stockoutRoutesResult.status === "fulfilled" ? stockoutRoutesResult.value.routes : ([] as PublicStockoutRoute[]),
     };
   },
   component: HomePage,
@@ -215,9 +218,11 @@ function HomePage() {
     productsAvailable: initialProductsAvailable,
     publicStats,
     merchants: initialMerchants,
+    stockoutRoutes: initialStockoutRoutes,
   } = Route.useLoaderData();
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [merchants] = useState<PublicMerchant[]>(initialMerchants);
+  const [stockoutRoutes, setStockoutRoutes] = useState<PublicStockoutRoute[]>(initialStockoutRoutes);
   const [storeSearch, setStoreSearch] = useState("");
   const [searchScope, setSearchScope] = useState<"all" | "products" | "merchants">("all");
   const [selectedMainCategory, setSelectedMainCategory] = useState("");
@@ -357,16 +362,20 @@ function HomePage() {
   const visibleMerchants = merchants.filter((merchant) => !storeSearch.trim() || merchant.full_name.toLocaleLowerCase().includes(storeSearch.trim().toLocaleLowerCase())).slice(0, storeSearch.trim() ? 50 : 8);
 
   async function refreshProducts() {
-    try {
-      const r = await listProducts();
-      setProducts(r.products);
+    const [productsResult, routesResult] = await Promise.allSettled([
+      listProducts(),
+      listPublicStockoutRouteOptions(),
+    ]);
+    if (routesResult.status === "fulfilled") setStockoutRoutes(routesResult.value.routes);
+    if (productsResult.status === "fulfilled") {
+      setProducts(productsResult.value.products);
       setProductsAvailable(true);
-    } catch {
-      setProductsAvailable(false);
-      setMessage(
-        "تعذر تحميل المتجر من قاعدة البيانات. لم نعرض أرقامًا أو منتجات بديلة على أنها بيانات حقيقية.",
-      );
+      return;
     }
+    setProductsAvailable(false);
+    setMessage(
+      "تعذر تحميل المتجر من قاعدة البيانات. لم نعرض أرقامًا أو منتجات بديلة على أنها بيانات حقيقية.",
+    );
   }
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -380,6 +389,7 @@ function HomePage() {
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
+          stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined,
           idempotencyKey,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
@@ -925,6 +935,26 @@ function HomePage() {
                   placeholder={t("المدينة، المنطقة، العنوان", "City, area, street address")}
                 />
               </label>
+              {stockoutRoutes.some((route) => route.receiving_product_id === selectedProduct.id) && (
+                <label>
+                  {t("المسار البديل (اختياري)", "Alternative route (optional)")}
+                  <select
+                    name="stockoutRouteId"
+                    defaultValue=""
+                    disabled={busy || orderIdempotencyKey.current !== null}
+                  >
+                    <option value="">{t("طلب عادي دون مسار بديل", "Regular order without an alternative route")}</option>
+                    {stockoutRoutes
+                      .filter((route) => route.receiving_product_id === selectedProduct.id)
+                      .map((route) => (
+                        <option key={route.route_id} value={route.route_id}>
+                          {route.original_product_title} — {route.original_merchant_name} · {t("محاولة", "attempt")} {route.attempt_no}/3
+                        </option>
+                      ))}
+                  </select>
+                  <small>{t("اختيار مسار يربط الطلب بهذا التوجيه المسجل؛ لا يغيّر سعر المنتج.", "Choosing a route links this order to the recorded reroute; it does not change the listed price.")}</small>
+                </label>
+              )}
               <div className="sw-form-two">
                 <label>
                   {t("الكمية", "Quantity")}
