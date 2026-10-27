@@ -104,7 +104,8 @@
 - The negative gate test `595c109ee7e8bd052e64db97d8354991f6975b8d` covers incomplete-settlement rejection. Tests also cover no-attribution-only settlement, append-only facts, and duplicate settlement rejection.
 - CI history can change after initial reads: the no-attribution-only commit `c345a215ebac6c0992a67b90d69e5d52ea9e0640` later refreshed to failure (#2193), while newer mixed and dual-reward test commits are green. Always rely on the current commit status, not an earlier observation.
 - Remaining gaps: test a failed mid-settlement transaction/rollback boundary and retry after rollback; verify all destinations are atomic together under an explicit transaction; broaden invalid destination/currency/component cases. No runtime settlement writer or payout has been enabled.
-- Owner-approved transaction-referral attribution policy remains a human decision gate before implementing a runtime settlement writer.
+- Owner decision recorded 2026-10-27: the 20% transaction/sale-referral allocation is divided equally among all eligible merchants, regardless of how many qualify. Per-merchant share = eligible transaction-referral pool ÷ eligible merchant count. Eligibility remains governed by the already approved exact-product/confirmed-sale rules; original/rerouted status alone does not grant preference. If no eligible recipient exists, the unallocated amount remains routed to Budget Surplus under the existing no-attribution rule.
+- This decision closes the equal-split policy gate; it does not authorize a runtime settlement writer or payout. Continue with rollback/atomicity/retry tests before considering runtime settlement.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
 ## Change intake rule
