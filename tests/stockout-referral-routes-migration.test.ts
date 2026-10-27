@@ -797,3 +797,74 @@ test("route order intent rejects an order for the origin product", () => {
     db.close();
   }
 });
+
+
+test("fulfilled route evidence binds the exact route intent, fulfilled order, and allocation", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
+         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
+         'canonical-1','order-route-evidence-key',NULL)`,
+    ).run();
+
+    db.query(
+      `INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+       VALUES ('intent-evidence','route-1','order-route-evidence','order-route-evidence-key',
+         'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor)
+       VALUES ('allocation-route-evidence','order-route-evidence','allocation-route-evidence-key',
+         'EGP',10000,100,50,40,10)`,
+    ).run();
+    db.query(
+      "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
+    ).run();
+
+    db.query(
+      `INSERT INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+       VALUES ('evidence-route-1','route-1','order-route-evidence',
+         'allocation-route-evidence','intent-evidence','canonical-1',
+         'receiver-product-b','merchant-b')`,
+    ).run();
+
+    expect(
+      db.query(
+        "SELECT route_id,order_id,allocation_id,route_intent_id FROM stockout_route_fulfilled_evidence WHERE id='evidence-route-1'",
+      ).get(),
+    ).toEqual({
+      route_id: "route-1",
+      order_id: "order-route-evidence",
+      allocation_id: "allocation-route-evidence",
+      route_intent_id: "intent-evidence",
+    });
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_route_fulfilled_evidence SET receiving_merchant_id='merchant-a' WHERE id='evidence-route-1'",
+      ).run(),
+    ).toThrow(/fulfilled route evidence is immutable/);
+    expect(() =>
+      db.query(
+        "DELETE FROM stockout_route_fulfilled_evidence WHERE id='evidence-route-1'",
+      ).run(),
+    ).toThrow(/fulfilled route evidence is append-only/);
+  } finally {
+    db.close();
+  }
+});
