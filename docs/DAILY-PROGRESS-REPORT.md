@@ -466,3 +466,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Documentation:** architecture-plan commit `9cd7ba10917e0bbf76d1cfe7d3424270208053f2` records the decision and keeps the D1 verification gate open.
 - **Verification limitation:** this is a remote repository edit; no local Bun/SQLite or Wrangler command was executed in this turn. CI must prove the schema suite and full validation. The local-only harness `bun run test:d1:local` must also be checked in an actual CI run before claiming D1 migration-ledger behavior verified.
 - **Status:** CODED; test/CI pending. No project completion percentage is inferred from this single change. No deployment, merge, settlement, or payout is authorized.
+
+## D1 guard smoke coverage — 2026-10-27
+
+- **Change:** commit `56602c31b6a2292aeb572e6a751117f87e20a16e` extends `scripts/test-d1-local.sh` to require the stockout route eligibility, merchant-owner, and two-party notification triggers, as well as the Association reward insert eligibility trigger.
+- **Rationale:** a migration can exist in the repository while the dedicated D1 smoke harness fails to detect a missing trigger in the migrated schema. This makes the test-only harness assert the protections that were recently strengthened.
+- **Evidence status:** coded; CircleCI `verify` for the script commit was pending at the last check. Documentation commit `218c6ac2b8d8d00ca8aa75b937ecf476f56eac5f` records the architecture rationale. Do not mark D1 verification complete until the pipeline's `test:d1:local` step passes.
+- **Safety:** local-only D1 harness remains unchanged; no remote DB, deployment, merge, settlement, or payout action was taken.
