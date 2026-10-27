@@ -197,6 +197,38 @@ function insertRoute(
   );
 }
 
+function markRouteNotified(db: Database, routeId: string) {
+  const route = db.query(
+    `SELECT original_merchant_id, receiving_merchant_id
+     FROM stockout_referral_routes WHERE id=?`,
+  ).get(routeId) as {
+    original_merchant_id: string;
+    receiving_merchant_id: string;
+  } | null;
+  if (!route) throw new Error(`route not found: ${routeId}`);
+
+  for (const [index, userId] of [
+    route.original_merchant_id,
+    route.receiving_merchant_id,
+  ].entries()) {
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES (?,?,'stockout_referral',?,?,?)`,
+    ).run(
+      `test-notification-${routeId}-${index}`,
+      userId,
+      routeId,
+      "Stockout referral",
+      "Test notification",
+    );
+  }
+
+  db.query(
+    "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=?",
+  ).run(routeId);
+}
+
 test("incomplete route notification state rolls back the route batch sentinel", () => {
   const db = createDatabase();
 
@@ -207,21 +239,10 @@ test("incomplete route notification state rolls back the route batch sentinel", 
         id: routeId,
         idempotencyKey: "route-atomicity-sentinel-key",
       });
+      markRouteNotified(db, routeId);
       db.query(
-        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=?",
+        "DELETE FROM user_notifications WHERE route_id=? AND user_id='merchant-b'",
       ).run(routeId);
-
-      db.query(
-        `INSERT INTO user_notifications
-          (id,user_id,kind,route_id,title,message)
-         VALUES (?,?,'stockout_referral',?,?,?)`,
-      ).run(
-        "origin-only-notification",
-        "merchant-a",
-        routeId,
-        "Route created",
-        "Only the origin was notified",
-      );
 
       db.query(
         `INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)
@@ -437,11 +458,7 @@ test("each reroute waits for notification of the preceding attempt", () => {
       }),
     ).toThrow();
 
-    db.query(
-      `UPDATE stockout_referral_routes
-       SET route_status = 'restock_notified'
-       WHERE id = 'route-1'`,
-    ).run();
+    markRouteNotified(db, "route-1");
 
     expect(() =>
       insertRoute(db, {
@@ -628,9 +645,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
 
   try {
     insertRoute(db);
-    db.query(
-      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'",
-    ).run();
+    markRouteNotified(db, "route-1");
 
     insertRoute(db, {
       id: "route-2",
@@ -639,9 +654,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
       attemptNo: 2,
       idempotencyKey: "route-idempotency-2",
     });
-    db.query(
-      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-2'",
-    ).run();
+    markRouteNotified(db, "route-2");
 
     insertRoute(db, {
       id: "route-3",
@@ -657,9 +670,7 @@ test("the third notified referral may hide the listing and no fourth attempt is 
       ).run(),
     ).toThrow();
 
-    db.query(
-      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-3'",
-    ).run();
+    markRouteNotified(db, "route-3");
     db.query(
       "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
     ).run();
