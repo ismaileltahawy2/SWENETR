@@ -163,7 +163,7 @@ test("referral fractional minor-unit remainder has an explicit reason and conser
     )).toThrow(/reason does not match its source bucket/);
 
     expect(db.query("SELECT bucket_key,amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-referral-remainder'").get())
-      .toEqual({ bucket_key: "referral", amount_minor: 1, reason: "fractional_minor_unit_remainder" });
+      .toEqual({ bucket_key: "referral", amount_minor: 1, reason: "referral_minor_unit_remainder" });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='surplus-referral-overflow'").get())
       .toEqual({ count: 0 });
   } finally {
