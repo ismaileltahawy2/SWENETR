@@ -250,3 +250,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - For attempt 3, the commit guard also checks that the origin product is actually paused, hidden (`deleted_at IS NOT NULL`), and still has zero stock.
 - This addresses the D1 behavior where conditional statements may affect zero rows without automatically aborting the batch.
 - Source was re-read after commit; Bun tests, lint, typecheck, build, and CI have not been run.
+
+- Added a migration-level regression case simulating a route batch with only one recipient notification; it asserts the NOT NULL commit sentinel rolls back both the route and notification rows. The test is committed but has not been run.
