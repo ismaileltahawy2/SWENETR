@@ -93,3 +93,17 @@ This sequence is a design gate. No route ID has been added to the API and no rou
 ### Existing order-terminal guard interaction (2026-10-27)
 
 The current schema rejects cancellation of an order once a commission allocation exists (`0012_allocated_order_cannot_be_cancelled.sql`). The proposed route evidence must preserve this invariant; it must not introduce a path that rewrites a fulfilled order to cancelled or deletes its evidence. If return/refund support is added later, it requires an explicit compensating financial event and its own state machine rather than reusing ordinary order cancellation. Route-intent rows must also be append-only and protected from deletion, while fulfilled-evidence inserts must be bound to the existing allocation and exact fulfilled order in the same atomic batch.
+
+
+### Order-creation implementation gate: idempotency and stock reservation
+
+Inspection of `placeOrder` confirms the idempotency replay comparison currently covers product, customer/contact/address, quantity, referral code, and authenticated customer ID, but there is no route identifier in the request. When route-aware orders are implemented, `stockoutRouteId` must be included in the idempotency equivalence check in both the initial replay and concurrent-race reconciliation; otherwise the same key could be replayed with a different route intent and incorrectly return success. A non-route request and a route-aware request using the same key must not be treated as equivalent.
+
+The route must be resolved server-side before inventory mutation. For a route-aware order, require:
+- the route exists and is in `restock_notified` or `listing_hidden` (not `created`);
+- the selected product is exactly `receiving_product_id`, and its owner is exactly `receiving_merchant_id`;
+- the route's canonical identity equals the order product's canonical identity, and that identity remains verified;
+- the route identity snapshot is read from the database, not supplied by the client;
+- the order, created event, and route-intent row commit atomically with the stock decrement sentinel.
+
+The ordinary no-route order path must remain behaviorally unchanged. Add tests for route ID omitted/present across retries, a changed route under a reused idempotency key, route/product mismatch, original product supplied instead of receiver product, a route still in `created`, and a concurrent duplicate request. Do not implement referral reward writes in this stage.
