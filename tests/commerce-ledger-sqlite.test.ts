@@ -1727,3 +1727,45 @@ test("v2 referral settlement conserves mixed reward and Budget Surplus destinati
     db.close();
   }
 });
+
+
+test("v2 referral settlement conserves both held reward destination types", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("tree-beneficiary-both", "Tree Beneficiary", "tree-beneficiary-both@example.invalid", "test-hash", "test-salt", "customer");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("reroute-merchant", "Reroute Merchant", "reroute-merchant@example.invalid", "test-hash", "test-salt", "merchant");
+
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-two-rewards", "order-1", "commission:two-rewards", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-two-rewards", "allocation-two-rewards", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)")
+      .run("settlement-two-rewards", "allocation-two-rewards", "order-1", "reserve-two-rewards", "settlement:two-rewards", "EGP", "{\"source\":\"verified_reward_destinations\"}");
+
+    db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-tree-both", "settlement-two-rewards", "allocation-two-rewards", "reserve-two-rewards", "referral_tree", "referral_tree_reward", "tree-reward-both", 2, "EGP", "reclass:tree-both");
+    db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-transaction-both", "settlement-two-rewards", "allocation-two-rewards", "reserve-two-rewards", "transaction_referral", "transaction_referral_reward", "transaction-reward-both", 2, "EGP", "reclass:transaction-both");
+
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'held')")
+      .run("tree-reward-both", "allocation-two-rewards", "order-1", "tree-beneficiary-both", "customer-1", 0, 2, "EGP", "referral-tree-v1-parent-half-child", "{}", "{\"verified\":true}");
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,'held')")
+      .run("transaction-reward-both", "allocation-two-rewards", "order-1", "merchant-1", "reroute-merchant", 2, "EGP", "transaction-referral-v1", "{\"verified\":true}");
+
+    db.query("UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-two-rewards'").run();
+
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-two-rewards'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-two-rewards'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
+    expect(db.query("SELECT amount_minor,status FROM referral_tree_rewards WHERE id='tree-reward-both'").get())
+      .toEqual({ amount_minor: 2, status: "held" });
+    expect(db.query("SELECT amount_minor,status FROM transaction_referral_rewards WHERE id='transaction-reward-both'").get())
+      .toEqual({ amount_minor: 2, status: "held" });
+  } finally {
+    db.close();
+  }
+});
