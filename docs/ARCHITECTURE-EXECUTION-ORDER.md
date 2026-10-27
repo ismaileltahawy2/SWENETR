@@ -98,12 +98,12 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest confirmed reserve migration test correction: `e75b737a8633cbec960b4fa74efea7f22609f7d1`; CircleCI reports **success**: https://app.circleci.com/workflow/fd588482-8d55-44be-b112-9f8417e618ca/job/9c1d2512-d74b-4fc8-be3d-a5247b5265bc.
-- The migration contract test queried the settlement commit-guard trigger but omitted it from the expected-name set. The expected set now includes the trigger, resolving that concrete assertion mismatch.
-- Latest confirmed ancestry regression commit: `bfa587d1768f8d3d689450032321361666338600`; CircleCI reports **success**: https://app.circleci.com/workflow/3930ebe9-1226-440f-9f56-f17a88188104/job/2cac511c-14de-4722-b899-1b9d1d3bc1d3. The loader rejects padded edge IDs and padded rule-version strings alongside malformed ancestry facts.
-- The prior migration-contract failure on commit `6820acaf7b6614b3d5f4a976146ed66368f43829` is consistent with the now-corrected expected-trigger assertion; the fix commit is green, while the older isolated commit remains failed in history.
-- Reserve migration tests still primarily establish schema/trigger presence and append-only trigger presence; end-to-end settlement conservation needs behavioral integration tests.
-- Settlement writers and payouts remain disabled pending verified integration and owner-approved transaction-referral attribution policy.
+- Latest confirmed behavioral settlement-gate test: `595c109ee7e8bd052e64db97d8354991f6975b8d`; CircleCI reports **success**: https://app.circleci.com/workflow/d3815daf-6aba-42a4-b9ba-014d613b766a/job/0ce218cb-824e-4b52-9603-adfcda3cf661.
+- The new SQLite integration test creates a fulfilled v2 order, allocation, and held referral reserve, then proves an incomplete settlement cannot commit and remains `preparing`; it also checks the reserve-balance view. This is a negative commit-gate test, not proof of complete successful settlement or payout readiness.
+- Confirmed reserve migration contract correction: `e75b737a8633cbec960b4fa74efea7f22609f7d1`; CircleCI success. The commit-guard trigger is now included in the expected schema-object set.
+- Confirmed ancestry regression: `bfa587d1768f8d3d689450032321361666338600`; CircleCI success. The loader rejects padded edge IDs and padded rule-version strings alongside malformed ancestry facts.
+- Remaining critical test gap: a complete valid reclassification path and conservation across reward and Budget Surplus destinations has not yet been proven end-to-end. No settlement writer or payout has been enabled.
+- Owner-approved transaction-referral attribution policy remains a human decision gate before implementing a runtime settlement writer.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
 ## Change intake rule
