@@ -279,6 +279,27 @@ test("incomplete route notification state rolls back the route batch sentinel", 
   }
 });
 
+test("route cannot enter notified state without both recipient notifications", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    expect(() =>
+      db.query(
+        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'",
+      ).run(),
+    ).toThrow(/both merchants have durable notifications/);
+
+    expect(
+      db.query(
+        "SELECT route_status FROM stockout_referral_routes WHERE id='route-1'",
+      ).get(),
+    ).toEqual({ route_status: "created" });
+  } finally {
+    db.close();
+  }
+});
+
 test(
   "stockout route ledger accepts an eligible, identity-matched, out-of-stock origin",
   () => {
