@@ -81,3 +81,10 @@ This document is a source-derived implementation contract. The current branch ha
 - Candidate listing now returns no options once three routes have been recorded for the origin product.
 - It excludes receiving merchants already used for that origin, matching the database's no-repeat-recipient rule. Server-side insertion guards remain authoritative.
 - These are source changes only; API behavior has not been runtime-tested.
+
+
+### Atomic batch completion guard — 2026-10-27
+
+- `createStockoutReferral` now appends a NOT NULL sentinel insert to the same batch. It intentionally violates the `user_id NOT NULL` constraint if the expected route status or both recipient notifications are missing; for attempt 3 it also requires the origin listing to be paused/hidden with zero stock.
+- The sentinel is a transaction-level rollback guard for conditional statements that may report zero changed rows without aborting D1 batch execution.
+- Runtime verification remains pending; this is not a claim that the workflow has passed tests.
