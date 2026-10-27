@@ -1671,6 +1671,12 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
       .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
     expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-referral-settlement'").get())
       .toEqual({ amount_minor: 4, reason: "no_referral_attribution" });
+
+    expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='changed' WHERE id='settlement-surplus'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-surplus'").run()).toThrow();
+    expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE settlement_id='settlement-surplus'").run()).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-surplus'").get())
+      .toEqual({ count: 2 });
   } finally {
     db.close();
   }
