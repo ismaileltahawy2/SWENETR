@@ -100,7 +100,7 @@
 
 - Latest confirmed branch head at this checkpoint: `ef15aabec55e63614c058d2cf839bea7c3cd3917` — `docs: record ancestry adapter hardening`.
 - GitHub reports `ci/circleci: verify` as **success** for that exact commit.
-- The loader test commit `db3edefda409111c1e76a296bf1636be3186e3f3` also has a **success** status. This verifies CI for those commits only; it does not prove live D1 integration, settlement wiring, every branch, or full project completion.
+- A later status refresh now reports the loader test commit `db3edefda409111c1e76a296bf1636be3186e3f3` as **failure** (the earlier read showed success); CircleCI's job page returns `login_required`, so the cause is not yet verified. Treat the regression suite as unverified until the failure is inspected and fixed. This does not prove live D1 integration, settlement wiring, every branch, or full project completion.
 - Current bounded subtask: fail-closed persisted referral ancestry loading and its malformed-response regressions. Settlement writers and payouts remain disabled pending verified integration and owner-approved attribution policy.
 - Preserve sequential architecture execution: close this bounded task with evidence, then return to the next active Phase 0/stockout/commission-reserve item rather than opening parallel tracks.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
