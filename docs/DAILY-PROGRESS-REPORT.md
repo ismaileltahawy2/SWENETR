@@ -165,3 +165,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Architecture clarification:** `src/routes/developer.tsx` does contain the owner policy control and private Budget Surplus UI. The project-share flag remains metadata-only; a financial disposition path is still missing. The direct-live-currency TAHAWY choice remains intentionally fail-closed pending its separate threshold-level ledger/design.
 - **Next task:** inspect CircleCI evidence for the latest commit; if unavailable, continue static migration/contract audit without representing unexecuted tests as passing.
 - **Hours:** no reliable duration measurement; do not invent an increment to the historical 312-hour baseline.
+
+
+### CI access check — 2026-10-27
+
+- The CircleCI branch page fetch returned `login_required`; no authenticated run details were available in this review.
+- The GitHub Actions API returned zero workflow runs for `fix/commission-reserve-terminal-states`; this does not indicate CircleCI pass/fail.
+- Therefore the UI-copy regression test and full verification pipeline remain **not run / unverified**, not passed.
