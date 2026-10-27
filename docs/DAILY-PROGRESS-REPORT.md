@@ -351,3 +351,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Follow-up CI correction (2026-10-27): latest status refresh reports CircleCI failures for source commit `57566ca3fc36fc78dba22cc3fa02a531c3ebb507` (#2155), regression-test commit `6a2a7747d52cb47fe2985fc9eec492dd195cfb39` (#2156), and report commit `3f3745344c364cd8d6ed9ade48bbacc684ef0737` (#2157). This supersedes earlier success responses. The exact job logs remain inaccessible through the available page fetch (`login_required`), so the root cause is unknown. Do not mark malformed-row hardening verified; keep referral settlement and payouts held.
+
+
+- Added SQLite migration-contract tests for referral reserve reclassification (2026-10-27): verifies migrations create the settlement/reclassification tables, reserve-balance view, required settlement/reward/surplus guards, and append-only/delete protections. Test commit: `25e6a9f8b11696666275aaf8f8b739899f6dbcef`. It is committed but not locally executed; CI must validate it. This does not enable a settlement writer or payouts.
