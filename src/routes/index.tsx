@@ -378,6 +378,17 @@ function HomePage() {
       "تعذر تحميل المتجر من قاعدة البيانات. لم نعرض أرقامًا أو منتجات بديلة على أنها بيانات حقيقية.",
     );
   }
+  function closeOrderModal() {
+    // Once submission starts, keep the form and its idempotency key available
+    // until the outcome is confirmed. Closing and clearing the key here could
+    // turn a retry after a lost response into a second order.
+    if (orderIdempotencyKey.current !== null) {
+      setMessage("لم يتم تأكيد نتيجة الطلب بعد. أعد المحاولة من نفس النموذج قبل بدء طلب جديد.");
+      return;
+    }
+    setSelectedProduct(null);
+  }
+
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedProduct) return;
@@ -882,7 +893,7 @@ function HomePage() {
           className="sw-modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) { orderIdempotencyKey.current = null; setHasOrderIdempotencyKey(false); setSelectedProduct(null); }
+            if (event.target === event.currentTarget) closeOrderModal()
           }}
         >
           <section
@@ -893,7 +904,7 @@ function HomePage() {
           >
             <button
               className="sw-modal-close"
-              onClick={() => { orderIdempotencyKey.current = null; setHasOrderIdempotencyKey(false); setSelectedProduct(null); }}
+              onClick={closeOrderModal}
               aria-label="إغلاق"
             >
               ×
