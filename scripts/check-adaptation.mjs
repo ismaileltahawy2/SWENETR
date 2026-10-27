@@ -114,6 +114,7 @@ if (!orderHandler.includes("INSERT INTO orders") ||
   failures.push("Order placement must gate order insertion on a successful stock claim, gate its creation event on the persisted order, and fail closed unless the exact creation event is confirmed");
 }
 
+const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
     !orderHandler.includes("let created: { id: string } | null;") ||
@@ -121,19 +122,27 @@ if (!orderHandler.includes("try {") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
     !orderHandler.includes("o.referral_code,o.customer_user_id") ||
-    !orderHandler.includes("concurrent.customer_user_id === customerUserId")) {
+    !orderHandler.includes("matchesOrderPlacementRequest(concurrent") ||
+    !orderHandler.includes("matchesOrderPlacementRequest(prior")) {
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
 }
 
 const idempotencyMigration = read("migrations/0060_order_request_idempotency.sql");
+const identityComparisons = [
+  "stored.product_id === request.productId",
+  "stored.customer_name === request.customerName",
+  "stored.customer_phone === request.phone",
+  "stored.delivery_address === request.address",
+  "stored.quantity === request.quantity",
+  "stored.referral_code === request.referralCode",
+  "stored.customer_user_id === request.customerUserId",
+  "stored.stockout_route_id === request.stockoutRouteId",
+];
 if (!orderHandler.includes("idempotencyKey: z.string().uuid()") ||
     !idempotencyMigration.includes("ALTER TABLE orders ADD COLUMN idempotency_key TEXT") ||
     !idempotencyMigration.includes("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key") ||
-    !orderHandler.includes("prior.customer_name === data.customerName") ||
-    !orderHandler.includes("prior.customer_phone === data.phone") ||
-    !orderHandler.includes("prior.delivery_address === data.address") ||
-    !orderHandler.includes("prior.quantity === data.quantity")) {
-  failures.push("Order retry keys must be unique, persisted, and accepted only when the retry matches the original customer and order payload");
+    !identityComparisons.every((comparison) => orderIdentityHelper.includes(comparison))) {
+  failures.push("Order retry keys must be unique, persisted, and accepted only when the retry matches the original customer and complete order payload");
 }
 if (!home.includes("const orderIdempotencyKey = useRef<string | null>(null)") ||
     !home.includes("const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID()") ||
