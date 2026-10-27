@@ -1244,3 +1244,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - The review confirms that the schema already has rate/gold snapshot matching, immutable conversion facts, arithmetic-rule versioning, financial attribution and conservation guards, safe integer bounds, and explicit fail-closed payout/settlement gates.
 - Migration `0050` explicitly describes currency code shape validation as separate from supported currency/precision validation and assigns that responsibility to a runtime currency registry. The observed implementation derives digits from runtime `Intl` metadata without persisting an immutable dataset/version identifier. This remains the principal precision-provenance gap.
 - CircleCI `ci/circleci: verify` is pending for `1a0c59faab01917024d1522c0867e153d14c42c1`; no green status is claimed for this commit.
+
+
+### Targeted migration inventory checkpoint — 2026-10-27
+
+- Commit `f2b906a62e5d5c6d9d54cc79b5bf17a4f53a6be5` records the later migration guard review in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, including conversion snapshot provenance, immutable financial facts, referral/Association pool conservation, TAHAWY source claims/reversals, settlement fail-closed gates and stockout-related nonfinancial migrations.
+- The targeted reads now cover migration ranges `0018`–`0119` plus core schema `0002`, focused on financial/currency invariants. This is not a claim that every SQL statement has been exhaustively audited or that a populated-database upgrade has been executed.
+- No migration or runtime behavior was changed. Before a registry schema is proposed, remaining work includes a source/test/script import sweep, authoritative registry data/version/licensing policy, legacy unknown-provenance policy, and clean plus populated upgrade tests.
+- CircleCI `ci/circleci: verify` is pending for `f2b906a62e5d5c6d9d54cc79b5bf17a4f53a6be5`.
