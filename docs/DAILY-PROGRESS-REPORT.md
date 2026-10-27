@@ -206,3 +206,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The design explicitly blocks payout activation and warns against weakening existing guards. It requires the reserve, reward, surplus, and conservation-trigger changes to be designed and tested together.
 - Current active branch head at this checkpoint: `f73883ba77e353a610ae0812d0be9957246442ed`.
 - Verification: source files and commits were re-read through GitHub. Bun tests, lint, typecheck, migration execution, and CI were not run from this environment; no test success is claimed.
+
+
+### 2026-10-27 — New regression cases
+
+- Added two regression cases to `tests/commission-reserve-terminal-states.test.ts` covering both insertion orders for a referral reserve and reward rows, plus a surplus entry attempt.
+- These tests are committed but have not been executed. GitHub Actions returned no workflow runs for the latest commit; CircleCI status is not verified.
