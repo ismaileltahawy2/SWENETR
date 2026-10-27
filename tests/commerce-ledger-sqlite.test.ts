@@ -1608,3 +1608,70 @@ test("v2 referral settlement cannot commit while its reserve is unreclassified",
     db.close();
   }
 });
+
+
+test("v2 referral settlement conserves a no-attribution reserve into Budget Surplus", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+       referral_tree_share_minor,transaction_referral_share_minor)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(
+        "allocation-surplus-settlement",
+        "order-1",
+        "commission:surplus-settlement",
+        "EGP",
+        1000,
+        10,
+        5,
+        4,
+        1,
+        "commission-split-v2-50-20-20-10",
+        2,
+        2,
+      );
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-surplus-settlement", "allocation-surplus-settlement", "referral", 4, "held_for_review");
+    db.query(`INSERT INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+      VALUES (?,?,?,?,?,?,?)`)
+      .run(
+        "settlement-surplus",
+        "allocation-surplus-settlement",
+        "order-1",
+        "reserve-surplus-settlement",
+        "settlement:surplus",
+        "EGP",
+        "{\"source\":\"no_referral_attribution\"}",
+      );
+
+    db.query(`INSERT INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run("reclass-tree-surplus", "settlement-surplus", "allocation-surplus-settlement", "reserve-surplus-settlement", "referral_tree", "budget_surplus", "surplus-referral-settlement", 2, "EGP", "reclass:tree-surplus");
+    db.query(`INSERT INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`)
+      .run("reclass-transaction-surplus", "settlement-surplus", "allocation-surplus-settlement", "reserve-surplus-settlement", "transaction_referral", "budget_surplus", "surplus-referral-settlement", 2, "EGP", "reclass:transaction-surplus");
+
+    db.query(`INSERT INTO budget_surplus_entries
+      (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES (?,?, 'referral', ?, ?, 'no_referral_attribution', ?)`)
+      .run("surplus-referral-settlement", "allocation-surplus-settlement", 4, "EGP", "surplus:referral-settlement");
+
+    db.query(`UPDATE commission_referral_settlements
+      SET status='committed',committed_at=datetime('now') WHERE id='settlement-surplus'`).run();
+
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-surplus'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-surplus-settlement'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
+    expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-referral-settlement'").get())
+      .toEqual({ amount_minor: 4, reason: "no_referral_attribution" });
+  } finally {
+    db.close();
+  }
+});
