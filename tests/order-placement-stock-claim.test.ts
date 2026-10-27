@@ -247,3 +247,42 @@ test("stale product price snapshot cannot claim stock or create an order", () =>
     db.close();
   }
 });
+
+
+test("stale owner, currency, or canonical identity cannot claim stock after the product pre-read", () => {
+  const cases = [
+    { suffix: "owner", updateSql: "UPDATE products SET owner_id='merchant-b' WHERE id=?", originalOwner: "merchant-a", originalCurrency: "EGP", originalCanonicalId: "canonical-a" },
+    { suffix: "currency", updateSql: "UPDATE products SET currency='USD' WHERE id=?", originalOwner: "merchant-a", originalCurrency: "EGP", originalCanonicalId: "canonical-a" },
+    { suffix: "identity", updateSql: "UPDATE products SET canonical_product_id='canonical-b' WHERE id=?", originalOwner: "merchant-a", originalCurrency: "EGP", originalCanonicalId: "canonical-a" },
+  ] as const;
+
+  for (const scenario of cases) {
+    const db = setup();
+    const productId = "p-stale-" + scenario.suffix;
+    const orderId = "order-stale-" + scenario.suffix;
+    try {
+      db.query("INSERT INTO products (id,owner_id,stock,status,price_minor,currency,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
+        .run(productId, scenario.originalOwner, 3, "active", 1000, scenario.originalCurrency, scenario.originalCanonicalId);
+
+      // Capture the same fields the production handler reads before its D1 batch.
+      const snapshot = db.query("SELECT id,owner_id,price_minor,currency,canonical_product_id FROM products WHERE id=?")
+        .get(productId) as { id: string; owner_id: string; price_minor: number; currency: string; canonical_product_id: string | null };
+      db.query(scenario.updateSql).run(productId);
+
+      db.transaction(() => {
+        db.query("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?")
+          .run(1, snapshot.id, 1, snapshot.owner_id, snapshot.price_minor, snapshot.currency, snapshot.canonical_product_id);
+        db.query("INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key) SELECT ?,id,owner_id,'pending',? FROM products WHERE id=? AND changes()=1")
+          .run(orderId, "key-" + orderId, snapshot.id);
+        db.query("INSERT INTO order_events (id,order_id,event_type) SELECT ?,?,'created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+          .run("event-" + orderId, orderId, orderId);
+      })();
+
+      expect(db.query("SELECT stock FROM products WHERE id=?").get(productId)).toEqual({ stock: 3 });
+      expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id=?").get(orderId)).toEqual({ count: 0 });
+      expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id=?").get(orderId)).toEqual({ count: 0 });
+    } finally {
+      db.close();
+    }
+  }
+});
