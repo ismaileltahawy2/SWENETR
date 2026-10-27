@@ -98,14 +98,14 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest confirmed positive settlement-conservation regression: `4db66d5062715e93cee1197a2d8b17cbf9c127b2`; CircleCI reports **success**: https://app.circleci.com/workflow/a45eeda5-36d5-4ced-b661-7361ff020e92/job/7d4397ef-11c4-405c-a956-bba4c876fa05.
-- The new SQLite integration test settles a valid fulfilled v2 allocation by reclassifying the two referral components (2 + 2 minor units) into one valid `no_referral_attribution` Budget Surplus destination. It verifies the settlement commits and the reserve view reports gross=4, consumed=4, pending=0.
-- The negative settlement-gate test `595c109ee7e8bd052e64db97d8354991f6975b8d` is also green; an incomplete settlement cannot commit and remains `preparing`.
-- This now covers both rejection of incomplete settlement and one complete no-attribution surplus path. It does not prove referred-beneficiary reward destinations or owner-approved transaction-referral attribution, and it does not enable payout.
+- Latest confirmed referral settlement regression commit: `83843204d637ffa2d11cdcddeb4171477dcd63c0`; CircleCI reports **success**: https://app.circleci.com/workflow/72753956-7b46-4e66-9647-ecd06cd4f2fe/job/6ec869b3-3312-426f-b7fa-bafb3433c5fd.
+- The test exercises the no-attribution settlement path and checks that committed settlement headers and reclassification rows cannot be updated or deleted. It also checks the reserve view's gross/consumed/pending totals.
+- CI status reconciliation: commit `4db66d5062715e93cee1197a2d8b17cbf9c127b2` initially reported success but later refreshed to failure (#2187). Details are not available in the status response; root cause remains unknown. The newer commit above is green, but CI status history is not assumed stable.
+- A separate negative gate test `595c109ee7e8bd052e64db97d8354991f6975b8d` is green; an incomplete settlement cannot commit and remains `preparing`.
+- The test set now covers incomplete-settlement rejection and a no-attribution surplus route with append-only checks. It does not yet cover valid referral-reward destinations, mixed destinations, or retry/idempotency end-to-end. No settlement writer or payout has been enabled.
+- Owner-approved transaction-referral attribution policy remains a human decision gate before implementing a runtime settlement writer.
 - Confirmed reserve migration contract correction: `e75b737a8633cbec960b4fa74efea7f22609f7d1`; CircleCI success. The commit-guard trigger is included in the expected schema-object set.
 - Confirmed ancestry regression: `bfa587d1768f8d3d689450032321361666338600`; CircleCI success. The loader rejects padded edge IDs and padded rule-version strings alongside malformed ancestry facts.
-- Remaining critical test gap: successful conservation across actual referral reward destinations and Budget Surplus mixed destinations, followed by idempotency and retry coverage. No settlement writer or payout has been enabled.
-- Owner-approved transaction-referral attribution policy remains a human decision gate before implementing a runtime settlement writer.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
 ## Change intake rule
