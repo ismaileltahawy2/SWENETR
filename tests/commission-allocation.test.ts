@@ -93,6 +93,68 @@ describe("SWENETR 1% commission allocation", () => {
   });
 });
 
+describe("owner-approved four-component 50/20/20/10 commission split", () => {
+  test("splits a 1,000-minor-unit commission into 500/200/200/100", () => {
+    expect(calculateFixedCommissionComponents(1_000)).toEqual({
+      commissionMinor: 1_000,
+      projectShareMinor: 500,
+      referralTreeShareMinor: 200,
+      transactionReferralShareMinor: 200,
+      associationPoolMinor: 100,
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+  });
+
+  test("conserves every commission minor unit across zero, odd, and varied amounts", () => {
+    for (let commissionMinor = 0; commissionMinor <= 10_000; commissionMinor += 1) {
+      const allocation = calculateFixedCommissionComponents(commissionMinor);
+      expect(
+        allocation.projectShareMinor +
+          allocation.referralTreeShareMinor +
+          allocation.transactionReferralShareMinor +
+          allocation.associationPoolMinor,
+      ).toBe(commissionMinor);
+      expect(allocation.ruleVersion).toBe("commission-split-v2-50-20-20-10");
+      for (const amount of [
+        allocation.projectShareMinor,
+        allocation.referralTreeShareMinor,
+        allocation.transactionReferralShareMinor,
+        allocation.associationPoolMinor,
+      ]) {
+        expect(Number.isSafeInteger(amount)).toBe(true);
+        expect(amount).toBeGreaterThanOrEqual(0);
+      }
+    }
+  });
+
+  test("assigns odd minor-unit remainders deterministically and rejects invalid inputs", () => {
+    expect(calculateFixedCommissionComponents(1)).toEqual({
+      commissionMinor: 1,
+      projectShareMinor: 1,
+      referralTreeShareMinor: 0,
+      transactionReferralShareMinor: 0,
+      associationPoolMinor: 0,
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    expect(() => calculateFixedCommissionComponents(-1)).toThrow(RangeError);
+    expect(() => calculateFixedCommissionComponents(1.5)).toThrow(RangeError);
+    expect(() =>
+      calculateFixedCommissionComponents(Number.MAX_SAFE_INTEGER + 1),
+    ).toThrow(RangeError);
+  });
+
+  test("conserves the maximum safe integer without floating-point allocation drift", () => {
+    const amount = Number.MAX_SAFE_INTEGER;
+    const allocation = calculateFixedCommissionComponents(amount);
+    expect(
+      allocation.projectShareMinor +
+        allocation.referralTreeShareMinor +
+        allocation.transactionReferralShareMinor +
+        allocation.associationPoolMinor,
+    ).toBe(amount);
+  });
+});
+
 describe("equal merchant association distribution", () => {
   test("splits one EGP equally among 20 distinct merchants (5 piastres each)", () => {
     const candidates = Array.from({ length: 20 }, (_, i) => `merchant-${String(i + 1).padStart(2, "0")}`);
