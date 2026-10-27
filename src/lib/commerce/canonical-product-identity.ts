@@ -5,6 +5,7 @@
 export type CanonicalProductSpec = {
   brand: string;
   model: string;
+  manufacturingYear?: string;
   variant?: string;
   capacitySpec?: string;
   memorySpec?: string;
@@ -27,6 +28,7 @@ export function createCanonicalProductKey(spec: CanonicalProductSpec): string {
   return JSON.stringify([
     normalizeSpec(spec.brand),
     normalizeSpec(spec.model),
+    normalizeSpec(spec.manufacturingYear),
     normalizeSpec(spec.variant),
     normalizeSpec(spec.capacitySpec),
     normalizeSpec(spec.memorySpec),
