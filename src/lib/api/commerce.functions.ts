@@ -827,3 +827,181 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       sourceCurrency: source.currency, sourceMinorDigits,
       issuanceEnabled: false as const, liveCurrencySettlementEnabled: false as const };
   });
+
+
+/** Authenticated merchant creates a stock-out referral with durable notifications. */
+export const createStockoutReferral = createServerFn({ method: "POST" })
+  .validator(z.object({
+    originalProductId: z.string().trim().min(1).max(120),
+    receivingProductId: z.string().trim().min(1).max(120),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "سجّل الدخول بحساب تاجر لإنشاء إحالة نفاد المخزون." };
+    }
+
+    const db = requireDb();
+    const existing = await db.prepare(
+      "SELECT id,original_product_id,receiving_product_id,attempt_no,route_status FROM stockout_referral_routes WHERE idempotency_key=? LIMIT 1",
+    ).bind(data.idempotencyKey).first<{
+      id: string; original_product_id: string; receiving_product_id: string;
+      attempt_no: number; route_status: string;
+    }>();
+
+    if (existing) {
+      if (existing.original_product_id !== data.originalProductId
+        || existing.receiving_product_id !== data.receivingProductId) {
+        return { ok: false as const, message: "مفتاح العملية مستخدم لإحالة مختلفة؛ استخدم مفتاحًا جديدًا." };
+      }
+      return { ok: true as const, repeated: true as const, routeId: existing.id,
+        attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden" };
+    }
+
+    const origin = await db.prepare(
+      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id,
+              c.verification_status,
+              json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
+              (SELECT COUNT(*) FROM orders o
+               WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales
+       FROM products p
+       JOIN canonical_product_identities c ON c.id=p.canonical_product_id
+       WHERE p.id=? LIMIT 1`,
+    ).bind(data.originalProductId).first<{
+      id:string; owner_id:string|null; stock:number; status:string; deleted_at:string|null;
+      canonical_product_id:string; verification_status:string;
+      manufacturing_year:string|null; fulfilled_sales:number;
+    }>();
+
+    if (!origin || origin.owner_id !== actor.id || origin.stock !== 0
+      || origin.status !== "active" || origin.deleted_at !== null
+      || origin.verification_status !== "verified"
+      || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
+      return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون تابعًا لك، نافد المخزون، موثق الهوية، وله 3 مبيعات مكتملة على الأقل." };
+    }
+
+    const receiver = await db.prepare(
+      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id
+       FROM products p
+       WHERE p.id=? LIMIT 1`,
+    ).bind(data.receivingProductId).first<{
+      id:string; owner_id:string|null; stock:number; status:string;
+      deleted_at:string|null; canonical_product_id:string|null;
+    }>();
+
+    if (!receiver || !receiver.owner_id || receiver.owner_id === actor.id
+      || receiver.stock < 1 || receiver.status !== "active"
+      || receiver.deleted_at !== null
+      || receiver.canonical_product_id !== origin.canonical_product_id) {
+      return { ok: false as const, message: "المنتج المستقبِل غير مؤهل؛ يجب أن يكون لتاجر آخر، متوفرًا، ونفس هوية المنتج الموثقة." };
+    }
+
+    const previous = await db.prepare(
+      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE original_product_id=?",
+    ).bind(origin.id).first<{count:number}>();
+    const attemptNo = (previous?.count ?? 0) + 1;
+    if (attemptNo < 1 || attemptNo > 3) {
+      return { ok: false as const, message: "تم بلوغ الحد الأقصى وهو 3 إحالات لهذا المنتج." };
+    }
+
+    const routeId = uuid();
+    const originNotificationId = uuid();
+    const receiverNotificationId = uuid();
+    const finalAttempt = attemptNo === 3;
+    const title = finalAttempt ? "إحالة نفاد المخزون — الإحالة الأخيرة" : "إحالة منتج نافد المخزون";
+    const originMessage = finalAttempt
+      ? "تم إنشاء الإحالة الثالثة لهذا المنتج. تم إخفاء عرضه من لوحة التاجر وفق حد الإحالات."
+      : "تم توجيه طلبات هذا المنتج إلى تاجر آخر موثوق بسبب نفاد المخزون. يمكنك متابعة سجل الإحالة.";
+    const receiverMessage = "تم توجيه العملاء إليك لمنتج مطابق لهوية المنتج الموثقة. راجع المخزون والطلبات من لوحة التاجر.";
+
+    try {
+      const statements = [
+        db.prepare(
+          `INSERT INTO stockout_referral_routes
+            (id,original_product_id,original_merchant_id,receiving_product_id,
+             receiving_merchant_id,canonical_product_id,manufacturing_year,
+             confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+             attempt_no,idempotency_key)
+           VALUES (?,?,?,?,?,?,?,?,1,0,?,?)`,
+        ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
+          origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
+          attemptNo,data.idempotencyKey),
+        db.prepare(
+          "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
+        ).bind(originNotificationId,actor.id,routeId,title,originMessage),
+        db.prepare(
+          "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
+        ).bind(receiverNotificationId,receiver.owner_id,"stockout_referral",routeId,title,receiverMessage),
+        db.prepare(
+          "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=? AND route_status='created'",
+        ).bind(routeId),
+      ];
+
+      if (finalAttempt) {
+        statements.push(
+          db.prepare(
+            "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
+          ).bind(routeId),
+          db.prepare(
+            "UPDATE products SET status='paused' WHERE id=? AND owner_id=? AND stock=0 AND status='active' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM stockout_referral_routes WHERE id=? AND route_status='listing_hidden')",
+          ).bind(origin.id,actor.id,routeId),
+        );
+      }
+
+      const results = await db.batch(statements);
+      if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
+        || !results[2]?.meta?.changes || !results[3]?.meta?.changes
+        || (finalAttempt && (!results[4]?.meta?.changes || !results[5]?.meta?.changes))) {
+        return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
+      }
+    } catch {
+      const retry = await db.prepare(
+        "SELECT id,original_product_id,receiving_product_id,attempt_no,route_status FROM stockout_referral_routes WHERE idempotency_key=? LIMIT 1",
+      ).bind(data.idempotencyKey).first<{
+        id:string; original_product_id:string; receiving_product_id:string;
+        attempt_no:number; route_status:string;
+      }>();
+      if (retry && retry.original_product_id === data.originalProductId
+        && retry.receiving_product_id === data.receivingProductId) {
+        return { ok: true as const, repeated: true as const, routeId: retry.id,
+          attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden" };
+      }
+      return { ok: false as const, message: "رفضت قاعدة البيانات إنشاء الإحالة؛ تحقق من أهلية المنتج وتسلسل الإحالات قبل إعادة المحاولة." };
+    }
+
+    return { ok: true as const, repeated: false as const, routeId, attemptNo,
+      listingHidden: finalAttempt,
+      message: finalAttempt
+        ? "تم إنشاء الإحالة الثالثة، وإخطار الطرفين، وإخفاء عرض المنتج من لوحة التاجر."
+        : "تم إنشاء الإحالة وإخطار التاجرين بنجاح." };
+  });
+
+/** Read only the signed-in merchant's own durable notifications. */
+export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
+  const actor = await currentUser();
+  if (!actor) return { notifications: [] as Array<{
+    id:string; kind:string; route_id:string; title:string; message:string;
+    created_at:string; read_at:string|null;
+  }> };
+  const rows = await requireDb().prepare(
+    "SELECT id,kind,route_id,title,message,created_at,read_at FROM user_notifications WHERE user_id=? ORDER BY created_at DESC LIMIT 100",
+  ).bind(actor.id).all<{
+    id:string; kind:string; route_id:string; title:string; message:string;
+    created_at:string; read_at:string|null;
+  }>();
+  return { notifications: rows.results ?? [] };
+});
+
+/** Mark a notification read only when it belongs to the signed-in user. */
+export const markMyNotificationRead = createServerFn({ method: "POST" })
+  .validator(z.object({ notificationId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor) return { ok: false as const, message: "سجّل الدخول أولًا." };
+    const result = await requireDb().prepare(
+      "UPDATE user_notifications SET read_at=COALESCE(read_at,datetime('now')) WHERE id=? AND user_id=?",
+    ).bind(data.notificationId,actor.id).run();
+    if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
+    return { ok: true as const };
+  });
