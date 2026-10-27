@@ -788,8 +788,8 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
     if (source.order_status !== "fulfilled") {
       return { ok: false as const, message: "لا يمكن اختيار مسار قبل اكتمال البيع وتأكيد الطلب؛ لم يُسجل أي اختيار." };
     }
-    if (source.status === "cancelled" || source.status === "reversed") {
-      return { ok: false as const, message: "لا يمكن اختيار مسار لاستحقاق ملغى أو معكوس." };
+    if (source.status !== "held") {
+      return { ok: false as const, message: "لا يمكن تجميع الاستحقاق إلا وهو محجوز وغير مصروف؛ لم يُسجل أي اختيار." };
     }
 
     let sourceMinorDigits: number;
