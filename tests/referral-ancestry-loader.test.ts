@@ -1,0 +1,74 @@
+import { expect, test } from "bun:test";
+import { loadVerifiedReferralAncestry, type ReferralEdgeReader } from "../src/lib/commerce/referral-ancestry-loader";
+
+type Row = {
+  id: string;
+  parent_user_id: string | null;
+  child_user_id: string;
+  status: "held" | "verified" | "rejected" | "reversed";
+  rule_version: string;
+};
+
+function reader(rows: Row[], calls: string[] = []): ReferralEdgeReader {
+  return {
+    prepare(sql: string) {
+      expect(sql).toContain("FROM referral_tree_edges WHERE child_user_id=?");
+      return {
+        bind(child: unknown) {
+          calls.push(String(child));
+          return {
+            async all<T>() {
+              return { results: rows.filter((row) => row.child_user_id === child).slice(0, 2) as T[] };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+const row = (id: string, parent_user_id: string | null, child_user_id: string, status: Row["status"] = "verified"): Row => ({
+  id, parent_user_id, child_user_id, status, rule_version: "referral-tree-v1-parent-half-child",
+});
+
+test("loads only the sale customer's ancestry path from persisted edge rows", async () => {
+  const calls: string[] = [];
+  const result = await loadVerifiedReferralAncestry(reader([
+    row("e2", "middle", "customer"),
+    row("e1", "root", "middle"),
+    row("unrelated", "other", "unrelated-child"),
+  ], calls), "customer");
+  expect(result).toMatchObject({ ok: true, rootToLeafUserIds: ["root", "middle"], edgeIdsRootToLeaf: ["e1", "e2"] });
+  expect(calls).toEqual(["customer", "middle", "root"]);
+});
+
+test("fails closed on a NULL-parent sentinel rather than inventing attribution", async () => {
+  const result = await loadVerifiedReferralAncestry(reader([
+    row("sentinel", null, "customer"),
+  ]), "customer");
+  expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
+});
+
+test("does not skip a held edge or continue into older ancestors", async () => {
+  const calls: string[] = [];
+  const result = await loadVerifiedReferralAncestry(reader([
+    row("e2", "middle", "customer"),
+    row("e1", "root", "middle", "held"),
+  ], calls), "customer");
+  expect(result).toMatchObject({ ok: false, reason: "unverified_ancestry" });
+  expect(calls).toEqual(["customer", "middle"]);
+});
+
+test("detects duplicate rows and caps cycles/depth safely", async () => {
+  const duplicate = await loadVerifiedReferralAncestry(reader([
+    row("e1", "root-a", "customer"),
+    row("e2", "root-b", "customer"),
+  ]), "customer");
+  expect(duplicate).toMatchObject({ ok: false, reason: "invalid_ancestry" });
+
+  const cycle = await loadVerifiedReferralAncestry(reader([
+    row("e1", "parent", "customer"),
+    row("e2", "customer", "parent"),
+  ]), "customer");
+  expect(cycle).toMatchObject({ ok: false, reason: "invalid_ancestry" });
+});
