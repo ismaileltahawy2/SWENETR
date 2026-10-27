@@ -108,3 +108,12 @@ Continue core commerce, user-facing owner/merchant/customer modules, integration
 
 ### Next action, single workstream at a time
 **Start at P0-A, task 1:** produce the schema-to-UI inventory and identify exact gaps; then finish P0-A before altering wallet writes. After each slice: add targeted regression tests, run CI, record the exact commit and status, update this queue and the Execution Register, then advance to the next numbered task. If a test fails, stop feature progression and fix that failure first. No merge/deploy or financial activation.
+
+
+## Owner-approved change — 2.5% SWENETR conversion fee (2026-10-27)
+
+- Future approved TAHAWY-to-SWENETR conversion must apply a **2.5% fee to gross SWENETR conversion value**, borne by the user and deducted from the user's net conversion result. Record the fee as additional project income.
+- Treat the fee as its own ledger/accounting component; it is not part of the sales commission split and cannot change the fixed 50/20/20/10 policy. Do not post it to Budget Surplus, the project's 50% commission entitlement, Association/referral ledgers, or the restricted backing ledger.
+- Preserve source-currency partitions and valuation evidence. Never sum raw nominal values across currencies. A common-currency fee basis requires approved timestamped FX, and the fee requires explicit precision/rounding and reconciliation rules.
+- Required acceptance tests: 2.5% calculation boundaries; source-currency partitioning; fee plus net-result conservation; retry idempotency; failed/cancelled conversion; reversal/compensation; no double counting; ledger isolation; and owner-only reconciliation.
+- **Activation gate:** denomination and valuation remain unresolved. Document the policy now, but do not implement/activate monetary debits, fee income credits, or conversion execution until legal, accounting, FX, security, disclosure, reconciliation and explicit owner-approval gates are satisfied.
