@@ -1,0 +1,114 @@
+import {
+  resolveVerifiedReferralAncestry,
+  type ReferralTreeEdgeFact,
+  type VerifiedReferralAncestry,
+} from "./referral-ancestry-resolver";
+
+type ReferralEdgeRow = {
+  id: string;
+  parent_user_id: string | null;
+  child_user_id: string;
+  status: "held" | "verified" | "rejected" | "reversed";
+  rule_version: string;
+};
+
+type D1Rows<T> = { results?: T[] };
+type D1Statement = {
+  bind(...values: unknown[]): D1Statement;
+  all<T>(): Promise<D1Rows<T>>;
+};
+export type ReferralEdgeReader = {
+  prepare(sql: string): D1Statement;
+};
+
+const MAX_ANCESTRY_DEPTH = 64;
+
+/**
+ * Loads only the requested customer's persisted ancestry chain, including all
+ * statuses. A missing or invalid sentinel edge fails closed; this function never
+ * writes rewards or enables payout.
+ */
+export async function loadVerifiedReferralAncestry(
+  db: ReferralEdgeReader,
+  saleCustomerUserId: string,
+): Promise<VerifiedReferralAncestry> {
+  if (
+    typeof saleCustomerUserId !== "string"
+    || !saleCustomerUserId.trim()
+    || saleCustomerUserId !== saleCustomerUserId.trim()
+  ) {
+    return resolveVerifiedReferralAncestry(saleCustomerUserId, []);
+  }
+
+  const facts: ReferralTreeEdgeFact[] = [];
+  const visited = new Set<string>([saleCustomerUserId]);
+  let cursor = saleCustomerUserId;
+
+  for (let depth = 0; depth < MAX_ANCESTRY_DEPTH; depth += 1) {
+    const response = await db.prepare(
+      "SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges WHERE child_user_id=? LIMIT 2",
+    ).bind(cursor).all<ReferralEdgeRow>();
+    const rows = response.results ?? [];
+
+    if (rows.length === 0) {
+      return resolveVerifiedReferralAncestry(saleCustomerUserId, facts);
+    }
+    if (rows.length !== 1) {
+      return {
+        ok: false,
+        reason: "invalid_ancestry",
+        rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+      };
+    }
+
+    const row = rows[0];
+    if (
+      typeof row.parent_user_id !== "string"
+      || !row.parent_user_id.trim()
+      || row.parent_user_id !== row.parent_user_id.trim()
+    ) {
+      // Migration sentinel rows with NULL parent are invalid attribution, never
+      // a reason to fabricate a registration-referral beneficiary.
+      return {
+        ok: false,
+        reason: "invalid_ancestry",
+        rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+      };
+    }
+
+    facts.push({
+      id: row.id,
+      parent_user_id: row.parent_user_id,
+      child_user_id: row.child_user_id,
+      status: row.status,
+      rule_version: row.rule_version,
+    });
+
+    if (row.status !== "verified") {
+      return resolveVerifiedReferralAncestry(saleCustomerUserId, facts);
+    }
+    if (visited.has(row.parent_user_id)) {
+      return {
+        ok: false,
+        reason: "invalid_ancestry",
+        rootToLeafUserIds: [],
+        edgeIdsRootToLeaf: [],
+        ruleVersions: [],
+      };
+    }
+    visited.add(row.parent_user_id);
+    cursor = row.parent_user_id;
+  }
+
+  return {
+    ok: false,
+    reason: "invalid_ancestry",
+    rootToLeafUserIds: [],
+    edgeIdsRootToLeaf: [],
+    ruleVersions: [],
+  };
+}
