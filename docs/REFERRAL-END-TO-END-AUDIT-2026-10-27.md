@@ -69,8 +69,8 @@ Acceptance evidence required:
 
 ## Follow-up implementation — stock-out routing and notifications
 
-**Verified branch snapshot:** `d2445a0e86f230b7bb54e6b70a32407d57257749`  
-**CI:** `ci/circleci: verify` — success for this exact commit. This confirms the repository's configured checks passed; it does not imply production deployment or end-to-end testing against a live D1 database.
+**Verified implementation snapshot:** `fe2d67bbf477c927c7e36ac6a2af6dd15a03da91`  
+**CI:** `ci/circleci: verify` — success for this exact implementation commit. This confirms the repository's configured checks passed; it does not imply production deployment or end-to-end testing against a live D1 database.
 
 Implemented on this branch:
 - Added manufacturing year to canonical product identity and merchant product entry. The year is part of the normalized identity key.
@@ -80,7 +80,7 @@ Implemented on this branch:
 - Added durable per-recipient in-app notifications, an authenticated inbox, and read-state updates.
 - The third route can transition to `listing_hidden` only after the notification state; a database trigger then pauses and soft-deletes the original listing so it is removed from the merchant board and public listing.
 - Added migration tests for persisted fulfilled-sale fixtures, receiver uniqueness/sequencing, notification deduplication, final-attempt hiding, and rejection of a fourth attempt.
-- Added merchant dashboard controls for choosing an eligible receiver and viewing/reading notifications. Candidate discovery returns only matching eligible products and does not expose other merchants' internal IDs through the public product listing.
+- Added merchant dashboard controls for choosing an eligible receiver, viewing/reading notifications, and reviewing route history limited to routes where the signed-in merchant is the origin or recipient. Candidate discovery returns only matching eligible products and does not expose other merchants' internal IDs through the public product listing.
 
 Remaining gaps — do not mark the overall referral feature complete:
 - The route ledger and notifications are now connected, but recipient-level 20% transaction-referral reward creation, exact TAHAWY amounts, remainder treatment, reversals, and full conservation checks remain separate acceptance work.
