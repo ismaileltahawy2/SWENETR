@@ -245,7 +245,7 @@ END;
 
   const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
-    throw new Error("Local Worker fixture did not seed exactly one order: " + status);
+    throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
   }
 
   const id = findRpcId("updateOrderStatus");
