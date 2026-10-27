@@ -85,12 +85,25 @@ export async function loadVerifiedReferralAncestry(
       };
     }
 
-    const row = rows[0];
+    const row: unknown = rows[0];
     if (
-      row.child_user_id !== cursor
+      typeof row !== "object"
+      || row === null
+      || !("id" in row)
+      || !("parent_user_id" in row)
+      || !("child_user_id" in row)
+      || !("status" in row)
+      || !("rule_version" in row)
+      || typeof row.id !== "string"
+      || !row.id.trim()
+      || typeof row.child_user_id !== "string"
+      || row.child_user_id !== cursor
       || typeof row.parent_user_id !== "string"
       || !row.parent_user_id.trim()
       || row.parent_user_id !== row.parent_user_id.trim()
+      || typeof row.status !== "string"
+      || typeof row.rule_version !== "string"
+      || !row.rule_version.trim()
     ) {
       // Migration sentinel rows with NULL parent are invalid attribution, never
       // a reason to fabricate a registration-referral beneficiary.
