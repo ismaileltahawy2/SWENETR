@@ -98,11 +98,11 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest confirmed branch head: `4038460e1987d13c3ebb9779da4f088c319d7f8e` — records the referral reserve migration test and branch correction.
-- CircleCI reports **success** for that exact HEAD: https://app.circleci.com/workflow/f8db6799-d782-4171-9c54-8dd223898b0c/job/69f73d15-780b-4de0-8185-263573c7e01f.
-- The isolated test commit `259bbc3d55a288f20e4d5ddc89da53dce06da009` has conflicting status history: it was previously reported success, but a later refresh reports failure (#2162). The latest descendant HEAD is green, but CircleCI job details remain inaccessible (`login_required`), so the isolated failure cause is unverified. Do not claim the standalone commit is clean.
-- The migration contract test is present on this feature branch and checks the tables, view, named guards, and append-only protections. It does not prove runtime settlement integration or payout safety.
-- Current bounded subtask: fail-closed referral ancestry plus reserve-migration contract evidence. Settlement writers and payouts remain disabled pending verified integration and owner-approved attribution policy.
+- Latest feature-branch test commit: `fd39f135158141403a94fb8a39b699c27abc8784`; CircleCI reports **success**: https://app.circleci.com/workflow/5237b5f6-2e74-4182-85c9-7a75e8f7a71e/job/6535e143-bf70-4c61-bc32-d616c25a10f6.
+- Referral ancestry regression coverage now includes missing result arrays, query exceptions, child mismatch, null/incomplete rows, blank/padded identifiers, invalid status/rule facts, cycles, duplicate rows, and the depth cap.
+- Referral reserve migration test commit `6820acaf7b6614b3d5f4a976146ed66368f43829` reports **success** and checks expected tables, reserve view, settlement/reward/surplus guard presence, and append-only trigger presence.
+- Historical isolated migration-test commit `259bbc3d55a288f20e4d5ddc89da53dce06da009` has conflicting status history (latest refresh showed failure #2162). CircleCI details are inaccessible (`login_required`), so its isolated failure cause remains unknown; do not treat that commit as clean.
+- These tests verify loader behavior and migration objects, not end-to-end settlement or payouts. Settlement writers and payouts remain disabled pending verified integration and owner-approved transaction-referral attribution policy.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
 ## Change intake rule
