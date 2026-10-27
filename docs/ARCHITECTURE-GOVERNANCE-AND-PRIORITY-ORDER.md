@@ -74,3 +74,37 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 ## 5. Current next task
 
 The next task is a **documentation and evidence reconciliation pass**, not another new feature: resolve the governance conflict above, align stale 50/40/10 references with the current 50/20/20/10 policy without deleting historical records, reconcile old immediate-work queues with the current P0/P1 order, and verify the exact current CI state. Then continue P0 Worker/D1, migration, authorization, concurrency, and rollback gaps. Do not start P2/P3 feature work while a reproducible P0 failure remains.
+
+
+
+## Owner decision sequence — currency-scoped TAHAWY, isolated wallets, SWENETR backing — 2026-10-27
+
+This ordered sequence is authoritative for implementation order. It records approved requirements; it does not authorize monetary movement or activation.
+
+### P0-A — Reconcile data contracts before changing runtime behavior
+1. Inventory every TAHAWY source, recipient reward, aggregation-book entry, wallet balance, reserve/surplus entry, claim/reversal, FX snapshot, SWENETR unit balance, and UI/report consumer. Trace schema → server write → ledger → read model → UI.
+2. Verify currency code and minor-unit precision are mandatory and immutable at each source entry; partition TAHAWY by source_currency + source_minor_digits. Mixed-origin TAHAWY (e.g. 500 units from USD/EUR/SAR transactions) must remain separate currency-context balances. Do not sum unlike currencies into a convertible balance.
+3. Mark every assumed TAHAWY-to-SWENETR ratio/threshold as planning-only unless independently approved in a reconciled denomination contract. Existing 100,000,000 TAHAWY-per-live-currency-minor-unit rule does not define a universal SWENETR ratio.
+4. Acceptance: migration-chain tests; mixed-currency/precision tests; ownership/source linkage; immutable audit history; no change to existing balances; exact current-head CI status.
+
+### P0-B — Model and prove mutually exclusive user choices
+1. Keep the ordinary live-currency wallet separate from the user's SWENETR wallet. For a direct-currency choice, credit only the original transaction currency under its currency-specific minor-unit rules. For a future SWENETR choice, consume the exact source entitlement once and credit only the separate SWENETR ledger after all gates are approved.
+2. Implement source-entitlement claims as idempotent, atomic, auditable entries with explicit compensation/reversal linkage. Prevent a retry, race, or reversal from consuming/crediting both routes or counting the same entitlement twice.
+3. Acceptance: 0/1/many sources, mixed currencies, concurrent choices, duplicate retries, reversal/compensation, insufficient/held/reversed entitlements, and isolated disposable Worker/D1 tests.
+
+### P0-C — Restricted multi-currency SWENETR backing subledger; valuation remains blocked
+1. Design a dedicated future-conversion/backing ledger partitioned by original currency. It is not ordinary Budget Surplus, not the project's 50% commission share, and not an Association/referral remainder. Only an approved future SWENETR-route claim can move an entitlement into this restricted ledger; use double-entry reconciliation and never double count.
+2. Developer/owner reporting must retain each source currency and valuation evidence. User-facing aggregate USD value is allowed only after every input is converted through an approved, timestamped FX basis; never add nominal USD/EUR/SAR amounts directly.
+3. Before any operational SWENETR valuation, specify and test the FX source and fallback, timestamp/staleness, valuation frequency, eligible backing assets, liabilities/fees/held/reversed treatment, total outstanding-unit denominator, rounding/precision, custody, reconciliation, and disclosure. Until then, no live SWENETR price, issuance, mining, redemption, cash-out, settlement, or trading.
+4. Permanent current restriction: no buying/selling SWENETR with live currencies. Any future trading requires a separate legal/accounting/security review and direct owner authorization.
+
+### P1 — Complete commission component separation and allocation proofs
+1. Finish independent 20% transaction-referral and 20% registration-referral paths; never release the combined compatibility reserve into an unverified recipient path.
+2. Finish Association and referral floor-remainder conservation, reversals, race handling, and arbitrary-precision pool caps.
+3. Prove exact 50/20/20/10 commission conservation and all ledger boundaries before considering financial activation.
+
+### P2 and later — Only after P0/P1 gates
+Continue core commerce, user-facing owner/merchant/customer modules, integrations and scale in the already defined P2–P4 order. Do not skip ahead because a UI or isolated unit test exists.
+
+### Next action, single workstream at a time
+**Start at P0-A, task 1:** produce the schema-to-UI inventory and identify exact gaps; then finish P0-A before altering wallet writes. After each slice: add targeted regression tests, run CI, record the exact commit and status, update this queue and the Execution Register, then advance to the next numbered task. If a test fails, stop feature progression and fix that failure first. No merge/deploy or financial activation.
