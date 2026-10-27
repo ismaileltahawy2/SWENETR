@@ -98,10 +98,11 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest confirmed ancestry regression commit: `bfa587d1768f8d3d689450032321361666338600`; CircleCI reports **success**: https://app.circleci.com/workflow/3930ebe9-1226-440f-9f56-f17a88188104/job/2cac511c-14de-4722-b899-1b9d1d3bc1d3.
-- The loader rejects padded edge IDs, padded rule-version strings, blank/malformed ancestry fields, unknown statuses, child mismatches, cycles, excessive depth, duplicate edges, missing result arrays, and read exceptions.
-- Earlier isolated commits `fd39f135158141403a94fb8a39b699c27abc8784` (ancestry tests) and `6820acaf7b6614b3d5f4a976146ed66368f43829` (reserve migration contract) later showed failure on status refreshes (#2170 and #2168). Their precise causes remain unverified because CircleCI details returned `login_required`; do not claim those isolated commits are green.
-- Reserve migration tests currently establish schema/trigger presence and append-only trigger presence, but end-to-end settlement conservation still needs behavioral integration tests.
+- Latest confirmed reserve migration test correction: `e75b737a8633cbec960b4fa74efea7f22609f7d1`; CircleCI reports **success**: https://app.circleci.com/workflow/fd588482-8d55-44be-b112-9f8417e618ca/job/9c1d2512-d74b-4fc8-be3d-a5247b5265bc.
+- The migration contract test queried the settlement commit-guard trigger but omitted it from the expected-name set. The expected set now includes the trigger, resolving that concrete assertion mismatch.
+- Latest confirmed ancestry regression commit: `bfa587d1768f8d3d689450032321361666338600`; CircleCI reports **success**: https://app.circleci.com/workflow/3930ebe9-1226-440f-9f56-f17a88188104/job/2cac511c-14de-4722-b899-1b9d1d3bc1d3. The loader rejects padded edge IDs and padded rule-version strings alongside malformed ancestry facts.
+- The prior migration-contract failure on commit `6820acaf7b6614b3d5f4a976146ed66368f43829` is consistent with the now-corrected expected-trigger assertion; the fix commit is green, while the older isolated commit remains failed in history.
+- Reserve migration tests still primarily establish schema/trigger presence and append-only trigger presence; end-to-end settlement conservation needs behavioral integration tests.
 - Settlement writers and payouts remain disabled pending verified integration and owner-approved transaction-referral attribution policy.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
