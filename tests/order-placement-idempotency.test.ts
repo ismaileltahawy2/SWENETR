@@ -39,10 +39,8 @@ test("order placement idempotency rejects every changed request identity field",
     ["stockout route", { stockoutRouteId: "route-2" }],
   ];
 
-  for (const [field, mutation] of mutations) {
+  for (const [, mutation] of mutations) {
     expect(matchesOrderPlacementRequest(stored, { ...request, ...mutation })).toBe(false);
-    // The error label is included in the assertion message by Bun if this ever regresses.
-    expect(matchesOrderPlacementRequest(stored, { ...request, ...mutation }), field).toBe(false);
   }
 });
 
