@@ -244,3 +244,12 @@ These commits show recent fixes or regression coverage in the current branch. Th
 
 - `getMyTahawyAggregationLedgerStatus` now explicitly marks the displayed unit estimate as `planningOnly: true`, returns `swenetrDenominationReconciled: false`, and forces the operational `choiceThresholdReached` flag to `false` until the SWENETR denomination is reconciled. The pure arithmetic helper remains provisional only; it does not authorize a choice or financial action.
 - Integrated code commit `366752fa2ced066f357faf1c42f8ed0a7680d9e4` later reported CircleCI failure (run #1901), so its earlier success is not treated as final evidence. The later branch head `201a1ea55b093c0a2f22dc530674af52b5e05438` passed `ci/circleci: verify` (https://app.circleci.com/workflow/1fb38eb8-ea21-4993-8650-34d0f6790586/job/21c90f19-c6eb-4373-a0b8-a116268f3a88) after the wallet policy wording was reconciled. No local test execution or live D1 test is claimed.
+
+
+## Migration-prefix collision audit — 2026-10-27
+
+- **Observed on current branch tree:** migration filenames have duplicate numeric prefixes `0116`, `0117`, `0118`, and `0119`. The current `0121_budget_surplus_referral_fractional_remainder.sql` is additive and does not rename historical migration files.
+- **Impact:** fresh SQLite test helpers that sort filenames lexicographically will execute both files with each repeated prefix, but prefix collisions make migration history ambiguous and can diverge from any migration runner that tracks numeric IDs or expects uniqueness.
+- **Safe handling:** do not silently rename or delete already-committed migration files until the repository's actual migration application/recording strategy and any applied environments are verified. First inventory every migration consumer and applied-history mechanism; then choose a compatible remediation (e.g. stable unique identifiers or an explicit sequence manifest) with regression coverage.
+- **Verification boundary:** CircleCI reported success for commit `4bad6f849385d75136ef6507ddeda896ec40f84a`. This proves the configured CI commands passed for that commit, not that migration prefixes are unique or that an external D1 migration history is reconciled.
+- **Next action:** migration-consumer/history audit is a Phase 0/Phase 2 blocker before claiming schema integrity complete. No production database migration or deployment was performed.
