@@ -856,7 +856,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         return { ok: false as const, message: "مفتاح العملية مستخدم لإحالة مختلفة؛ استخدم مفتاحًا جديدًا." };
       }
       return { ok: true as const, repeated: true as const, routeId: existing.id,
-        attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden" };
+        attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden",
+        message: "الإحالة مسجلة بالفعل؛ لم يتم تكرارها." };
     }
 
     const origin = await db.prepare(
@@ -965,7 +966,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       if (retry && retry.original_product_id === data.originalProductId
         && retry.receiving_product_id === data.receivingProductId) {
         return { ok: true as const, repeated: true as const, routeId: retry.id,
-          attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden" };
+          attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden",
+          message: "الإحالة مسجلة بالفعل؛ لم يتم تكرارها." };
       }
       return { ok: false as const, message: "رفضت قاعدة البيانات إنشاء الإحالة؛ تحقق من أهلية المنتج وتسلسل الإحالات قبل إعادة المحاولة." };
     }
