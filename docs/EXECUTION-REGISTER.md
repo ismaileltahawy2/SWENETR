@@ -1123,3 +1123,12 @@ The owner-approved multi-currency TAHAWY decision is now captured in the Master 
 **Conclusion / next single task:** inspect the full `recordMyTahawyAggregationChoice` handler and confirm source ownership, amount derivation, currency precision, transaction atomicity and error handling before proposing a minimal schema correction. Do not add wallet tables or alter balances until that contract is verified.
 
 **CI note:** fixture correction commit `930a46268146438040e36157da71faa74e01e4e7` was pending at last exact check; verify latest branch-head status before acceptance.
+
+
+## P0-A2 source amount contract checkpoint — 2026-10-27
+
+- [x] Added migration `0119_tahawy_aggregation_source_amount_required.sql`. New aggregation claims must include the exact legacy minor-unit source amount and currency matching the underlying registration-referral or Association entitlement; Association claims must match the corresponding legacy Association reward row. This does not enable wallet settlement, issuance, or trading.
+- [x] Updated aggregation-book integration fixtures to preserve the exact source amount and seed the corresponding legacy Association reward where needed. Updated source-integrity fixtures to follow the real order lifecycle (accepted -> fulfilled after allocation/source setup).
+- [x] CircleCI `ci/circleci: verify` passed on commit `c1f3ba83d129e0720c228a1ddb9d503d37a85fc8` (https://app.circleci.com/workflow/fc7dffce-f399-4ffe-bd1f-1c693f2a9e3d/job/aa9a22e6-43a1-4979-9760-cee9c7ff48ad).
+- [ ] Remaining P0-A2 evidence gap: the API derives `source_minor_digits` from the runtime currency registry and stores the value immutably, but SQLite only bounds it to 0-4 and cannot independently prove it matches the currency's canonical precision. Assess a versioned precision snapshot/data contract before changing wallet schema or wiring the UI.
+- [ ] The live-currency choice remains rejected by the handler; the SWENETR choice only records a held source claim and does not create a backing asset, issue units, or settle anything. No operational financial route is enabled.
