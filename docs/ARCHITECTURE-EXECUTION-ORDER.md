@@ -114,3 +114,11 @@
 ## Change intake rule
 
 Every new owner request must be recorded with its date, decision, affected subsystem, dependency phase, acceptance criteria, and tests/evidence required. Add it to the correct phase; if it changes an approved invariant, record what it supersedes. Continue the active phase unless the request is a security blocker or the owner explicitly reprioritizes the queue.
+
+
+## CI failure triage update — 2026-10-27 (CircleCI Tests overview)
+
+- The user supplied the **Tests** tab overview for Pipeline #2225 / commit `d17b63b55207545666cb41d5d9a600a5aa91a924`: 607 test atoms total, 307 passed and 300 failed. Reported failures span many suites, including `commission-reserve-terminal-states.test.ts` (64), `commerce-ledger-sqlite.test.ts` (62), `currency-conversion-writer.test.ts` (20), `tahawy-aggregation-book.test.ts` (20), `schema.test.ts` (18), and `stockout-referral-routes-migration.test.ts` (18), among others.
+- This is a broad test-suite failure pattern, not evidence that the two new negative assertions alone are the cause. The overview does not expose the individual assertion messages, so the root cause remains **unconfirmed**.
+- Next diagnostic step: open the first failed test row (preferably `tests/commerce-ledger-sqlite.test.ts` or `tests/commission-reserve-terminal-states.test.ts`) in the Tests tab and capture the first assertion/error text and stack trace. If available, inspect the uploaded JUnit/test-results artifact for the same run. Do not make speculative migration or financial-policy changes.
+- UI contract, adaptation contract, lint, and typecheck completed before the automated-test step failed. No claim of a passing test suite is made. Runtime settlement writer, payout, merge to main, and public deployment remain disabled.
