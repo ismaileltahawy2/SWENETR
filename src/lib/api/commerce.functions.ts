@@ -141,7 +141,7 @@ export const logoutAccount = createServerFn({ method: "POST" }).handler(async ()
 export const getAccount = createServerFn({ method: "GET" }).handler(async () => ({ user: await currentUser() }));
 export const listProducts = createServerFn({ method: "GET" }).handler(async () => {
   const db = requireDb();
-  const products = await db.prepare("SELECT id,owner_id,title,description,category,price_minor,currency,stock,status,created_at,canonical_product_id FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 100").all<Product>();
+  const products = await db.prepare("SELECT id,title,description,category,price_minor,currency,stock,status,created_at FROM products WHERE status='active' AND deleted_at IS NULL ORDER BY CASE WHEN owner_id IS NULL THEN 0 ELSE 1 END, created_at DESC LIMIT 60").all<Product>();
   return { products: products.results ?? [] };
 });
 export const createProduct = createServerFn({ method: "POST" }).validator(z.object({ title: z.string().trim().min(2).max(100), description: z.string().trim().max(600).default(""), category: z.string().trim().min(2).max(120), price: z.number().positive().max(100000000).refine((price) => { try { return majorToMinorUnits(price, 2) >= 1; } catch { return false; } }, "السعر يجب أن يكون قرشًا واحدًا على الأقل"), stock: z.number().int().min(0).max(1000000), brand: z.string().trim().max(80).optional().default(""), model: z.string().trim().max(120).optional().default(""), manufacturingYear: z.string().trim().max(10).optional().default(""), variant: z.string().trim().max(120).optional().default(""), capacitySpec: z.string().trim().max(80).optional().default(""), memorySpec: z.string().trim().max(80).optional().default(""), color: z.string().trim().max(60).optional().default(""), condition: z.enum(["new","used","refurbished","other"]).default("other"), regionVersion: z.string().trim().max(80).optional().default(""), barcode: z.string().trim().max(80).optional().default("") })).handler(async ({ data }) => {
@@ -977,6 +977,50 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       message: finalAttempt
         ? "تم إنشاء الإحالة الثالثة، وإخطار الطرفين، وإخفاء عرض المنتج من لوحة التاجر."
         : "تم إنشاء الإحالة وإخطار التاجرين بنجاح." };
+  });
+
+
+
+/** Return only eligible matching receiver products for an authenticated merchant. */
+export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
+  .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor || actor.role !== "merchant") {
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+    }
+    const db = requireDb();
+    const origin = await db.prepare(
+      `SELECT p.id,p.canonical_product_id,p.stock,p.status,p.deleted_at,
+              c.verification_status,
+              json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
+              (SELECT COUNT(*) FROM orders o
+               WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales
+       FROM products p
+       JOIN canonical_product_identities c ON c.id=p.canonical_product_id
+       WHERE p.id=? AND p.owner_id=? LIMIT 1`,
+    ).bind(data.originalProductId,actor.id).first<{
+      id:string; canonical_product_id:string|null; stock:number; status:string;
+      deleted_at:string|null; verification_status:string; manufacturing_year:string|null;
+      fulfilled_sales:number;
+    }>();
+    if (!origin || !origin.canonical_product_id || origin.stock !== 0
+      || origin.status !== "active" || origin.deleted_at !== null
+      || origin.verification_status !== "verified" || !origin.manufacturing_year
+      || origin.fulfilled_sales < 3) {
+      return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+    }
+    const rows = await db.prepare(
+      `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
+       FROM products p
+       WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL
+         AND p.owner_id<>? AND p.stock>0 AND p.status='active'
+         AND p.deleted_at IS NULL
+       ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
+    ).bind(origin.canonical_product_id,actor.id).all<{
+      id:string;title:string;price_minor:number;currency:string;stock:number;
+    }>();
+    return { candidates: rows.results ?? [] };
   });
 
 /** Read only the signed-in merchant's own durable notifications. */
