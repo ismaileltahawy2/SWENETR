@@ -207,6 +207,9 @@ test("incomplete route notification state rolls back the route batch sentinel", 
         id: routeId,
         idempotencyKey: "route-atomicity-sentinel-key",
       });
+      db.query(
+        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=?",
+      ).run(routeId);
 
       db.query(
         `INSERT INTO user_notifications
