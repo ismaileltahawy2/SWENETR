@@ -10,6 +10,7 @@ DROP TRIGGER IF EXISTS trg_budget_surplus_facts_immutable;
 DROP TRIGGER IF EXISTS trg_budget_surplus_no_delete;
 DROP TRIGGER IF EXISTS trg_budget_surplus_amount_exact_safe_integer;
 DROP TRIGGER IF EXISTS trg_association_reward_pool_cap;
+DROP TRIGGER IF EXISTS trg_association_reward_pool_cap_update;
 DROP TRIGGER IF EXISTS trg_association_reserve_pool_cap;
 DROP TRIGGER IF EXISTS trg_association_reserve_pool_cap_update;
 DROP TRIGGER IF EXISTS trg_commission_reserve_bucket_cap_insert;
@@ -155,6 +156,36 @@ WHEN COALESCE((SELECT SUM(r.amount_minor) FROM association_pool_rewards r WHERE 
  + COALESCE((SELECT SUM(bs.amount_minor) FROM budget_surplus_entries bs WHERE bs.allocation_id=NEW.allocation_id AND bs.bucket_key='association'),0)
  + NEW.amount_minor > COALESCE((SELECT a.association_pool_minor FROM commission_allocations a WHERE a.id=NEW.allocation_id),-1)
 BEGIN SELECT RAISE(ABORT, 'association reward exceeds remaining association pool'); END;
+
+CREATE TRIGGER trg_association_reward_pool_cap_update
+BEFORE UPDATE OF allocation_id, amount_minor ON association_pool_rewards
+WHEN COALESCE((
+  SELECT SUM(r.amount_minor)
+  FROM association_pool_rewards r
+  WHERE r.allocation_id = NEW.allocation_id
+    AND r.id <> OLD.id
+), 0)
++ COALESCE((
+  SELECT SUM(cr.amount_minor)
+  FROM commission_reserves cr
+  WHERE cr.allocation_id = NEW.allocation_id
+    AND cr.bucket_key = 'association'
+), 0)
++ COALESCE((
+  SELECT SUM(bs.amount_minor)
+  FROM budget_surplus_entries bs
+  WHERE bs.allocation_id = NEW.allocation_id
+    AND bs.bucket_key = 'association'
+), 0)
++ NEW.amount_minor
+> COALESCE((
+  SELECT a.association_pool_minor
+  FROM commission_allocations a
+  WHERE a.id = NEW.allocation_id
+), -1)
+BEGIN
+  SELECT RAISE(ABORT, 'association reward exceeds remaining association pool');
+END;
 
 CREATE TRIGGER trg_association_reserve_pool_cap
 BEFORE INSERT ON commission_reserves
