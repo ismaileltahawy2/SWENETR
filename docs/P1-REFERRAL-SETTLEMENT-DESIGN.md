@@ -1,0 +1,48 @@
+# P1 Referral Settlement — Design Gate
+
+**Status:** Design required; payout remains disabled.  
+**Scope:** Registration-tree 20%, transaction-referral 20%, combined 40% reserve, Budget Surplus, and stockout route evidence.  
+**Non-goal:** This document does not authorize payouts, money movement, SWENETR issuance, or production deployment.
+
+## Confirmed current behavior
+
+1. Fulfillment creates one `commission_reserves` row with `bucket_key='referral'` for the combined 40% pool.
+2. `referral_tree_rewards` and `transaction_referral_rewards` have separate 20% component caps and a shared aggregate cap.
+3. Migrations `0103` and `0104` count both reward tables, referral reserves, and referral Budget Surplus toward the same aggregate pool. The current triggers do not exclude a reserve based on its status.
+4. Reserve status transitions to `released` and `reversed` are fail-closed pending reviewed controls; reserve financial facts are immutable.
+5. Consequently, a future implementation cannot insert reward rows alongside the existing full-size reserve. That would double-count the same pool. The guard must not be removed as a shortcut.
+
+## Required settlement transaction contract
+
+A reviewed settlement operation must atomically resolve the entire allocation's referral pool (or explicitly model component-level partial settlement with a separately conserved residual). It must have a unique idempotency key and immutable audit evidence. It must:
+
+1. Verify the allocation is the expected v2 `commission-split-v2-50-20-20-10` version, the order is fulfilled, and the source reserve is the exact referral reserve for that allocation/order/currency.
+2. Resolve registration ancestry from trusted `referral_tree_edges` rows using only verified edges; reject cycles, duplicate child edges, reversed/rejected/held links, and excessive depth. Do not infer registration ancestry from `orders.referral_code`.
+3. Independently prove transaction-referral attribution from persisted, verified stockout/reroute evidence and eligible merchants. A text referral code or caller-supplied merchant ID is not proof.
+4. Calculate the tree pool from `referral_tree_share_minor` only and the transaction pool from `transaction_referral_share_minor` only. Enforce each 20% cap plus the shared aggregate 40% cap. All arithmetic must remain safe-integer exact.
+5. Create held reward rows with immutable ancestry/route snapshots and attribution evidence. If no beneficiary qualifies for a component, direct that component to the allowed referral Budget Surplus reason only after proving it is unearned. Allocate indivisible minor-unit remainders deterministically and account for every unit.
+6. Reclassify/consume the reserve under a new reviewed database contract in the same atomic batch, so a unit is counted exactly once across active reserve, held rewards, and surplus. The operation must fail and roll back if any conditional insert/update affects zero rows or any expected row count/amount is not reconciled.
+7. Keep all payout status changes blocked. This work only establishes held entitlements; payout requires a distinct later approval/reconciliation workflow with beneficiary authorization, reversals/compensation, audit, and idempotency.
+8. Ensure duplicate requests return the prior result, competing requests cannot over-allocate, and failed/partial batches leave the original reserve and all ledger facts unchanged.
+
+## Required database invariants and regression cases
+
+- Component totals never exceed the immutable tree or transaction 20% share.
+- Rewards + active reserve + referral surplus equal the immutable aggregate 40% share exactly once.
+- A released reserve is never counted both as an active reserve and as the replacement reward/surplus entries; historical reserve facts remain immutable.
+- Every reward order/allocation/currency agrees, and beneficiaries differ from the child/referred-to party as required by the rule.
+- No unverified or reversed ancestry/route can produce a reward.
+- Test both write orders (reserve first and reward first), zero/one/multiple beneficiaries, odd minor units, duplicate idempotency keys, concurrency, conditional zero-row writes, failed audit writes, and rollback.
+- Migration tests must run the full ordered chain on disposable SQLite/D1-compatible storage before any live integration is considered.
+
+## Implementation sequence
+
+1. Keep `src/lib/commerce/referral-ancestry.ts` as a pure, tested-in-source building block; do not treat it as wired into the server.
+2. Add repository-level data resolvers for ancestry and route attribution with explicit trusted database row types.
+3. Design the reserve reclassification schema and transition guards together with conservation-trigger changes and regression tests. Do not patch one trigger in isolation.
+4. Implement one idempotent server settlement transaction for held entitlements and reconcile every amount.
+5. Only after all evidence exists, separately design payout authorization and review.
+
+## Evidence boundary
+
+The ancestry resolver and its tests were committed to the active branch, but this environment did not execute Bun, SQLite migration tests, lint, typecheck, or CI. Treat all test cases as unexecuted until a real run result is attached.
