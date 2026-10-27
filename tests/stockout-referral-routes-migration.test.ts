@@ -670,6 +670,21 @@ test("stockout referral notifications are durable and unique per recipient", () 
     expect(
       db.query("SELECT read_at IS NOT NULL AS is_read FROM user_notifications WHERE id='notification-origin'").get(),
     ).toEqual({ is_read: 1 });
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES (?,?,'system',NULL,?,?)`,
+    ).run(
+      "unrelated-system-notification",
+      "merchant-a",
+      "System notice",
+      "Unrelated notification lifecycle remains unchanged.",
+    );
+    expect(() =>
+      db.query(
+        "DELETE FROM user_notifications WHERE id='unrelated-system-notification'",
+      ).run(),
+    ).not.toThrow();
   } finally {
     db.close();
   }
