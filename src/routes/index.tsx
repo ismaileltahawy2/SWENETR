@@ -231,7 +231,8 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
-  const [orderIdempotencyKey, setOrderIdempotencyKey] = useState<string | null>(null);
+  const orderIdempotencyKey = useRef<string | null>(null);
+  const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
   const [language, setLanguage] = useState("ar");
   const [localeReady, setLocaleReady] = useState(false);
   const [languageQuery, setLanguageQuery] = useState("العربية");
@@ -383,8 +384,9 @@ function HomePage() {
     setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
-    const idempotencyKey = orderIdempotencyKey ?? crypto.randomUUID();
-    setOrderIdempotencyKey(idempotencyKey);
+    const idempotencyKey = orderIdempotencyKey.current ?? crypto.randomUUID();
+    orderIdempotencyKey.current = idempotencyKey;
+    setHasOrderIdempotencyKey(true);
     try {
       const result = await placeOrder({
         data: {
@@ -400,7 +402,8 @@ function HomePage() {
       });
       if (result.ok) {
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
-        setOrderIdempotencyKey(null);
+        orderIdempotencyKey.current = null;
+        setHasOrderIdempotencyKey(false);
         setSelectedProduct(null);
         await refreshProducts();
       } else setMessage(result.message);
@@ -879,7 +882,7 @@ function HomePage() {
           className="sw-modal-backdrop"
           role="presentation"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) { setOrderIdempotencyKey(null); setSelectedProduct(null); }
+            if (event.target === event.currentTarget) { orderIdempotencyKey.current = null; setHasOrderIdempotencyKey(false); setSelectedProduct(null); }
           }}
         >
           <section
@@ -890,7 +893,7 @@ function HomePage() {
           >
             <button
               className="sw-modal-close"
-              onClick={() => { setOrderIdempotencyKey(null); setSelectedProduct(null); }}
+              onClick={() => { orderIdempotencyKey.current = null; setHasOrderIdempotencyKey(false); setSelectedProduct(null); }}
               aria-label="إغلاق"
             >
               ×
@@ -941,7 +944,7 @@ function HomePage() {
                   <select
                     name="stockoutRouteId"
                     defaultValue=""
-                    disabled={busy || orderIdempotencyKey !== null}
+                    disabled={busy || hasOrderIdempotencyKey}
                   >
                     <option value="">{t("طلب عادي دون مسار بديل", "Regular order without an alternative route")}</option>
                     {stockoutRoutes
