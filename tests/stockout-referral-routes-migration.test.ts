@@ -824,6 +824,10 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     ).run();
 
     db.query(
+      "UPDATE orders SET status='accepted' WHERE id='order-route-evidence'",
+    ).run();
+
+    db.query(
       `INSERT INTO commission_allocations
         (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
          project_share_minor,referral_share_minor,association_pool_minor)
