@@ -239,10 +239,17 @@ test("incomplete route notification state rolls back the route batch sentinel", 
         id: routeId,
         idempotencyKey: "route-atomicity-sentinel-key",
       });
-      markRouteNotified(db, routeId);
       db.query(
-        "DELETE FROM user_notifications WHERE route_id=? AND user_id='merchant-b'",
-      ).run(routeId);
+        `INSERT INTO user_notifications
+          (id,user_id,kind,route_id,title,message)
+         VALUES (?,?,'stockout_referral',?,?,?)`,
+      ).run(
+        "origin-only-notification",
+        "merchant-a",
+        routeId,
+        "Route created",
+        "Only the origin was notified",
+      );
 
       db.query(
         `INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)
