@@ -1268,3 +1268,9 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - ISO 4217 / SIX is the leading candidate because ISO documents the minor-unit relationship and SIX is the designated maintenance agency with current and historical lists. Licensing/reuse terms for bundling the data in a commercial product remain unconfirmed; therefore no dataset was imported and no schema/runtime implementation was started.
 - The registry must distinguish current supported currencies from funds/precious metals and historical codes, and must not infer precision from three-letter code shape alone.
 - At the time of checking, no combined-status entry was returned for `a0662aa550abd8f6b405db6df09d8929ddc66029`; do not claim this commit passed CI until a status is reported.
+
+
+### CI verification update — 2026-10-27
+
+- Rechecked `ci/circleci: verify` for commit `d836ec1e1376c7944e098a04eb07236da3d7cf8f`: **success**. This verifies the configured CircleCI check for this exact documentation commit.
+- It does not imply that the currency precision registry is implemented or that a populated-database migration upgrade has been validated. The current work remains documentation and evidence collection; no runtime/schema behavior has changed.
