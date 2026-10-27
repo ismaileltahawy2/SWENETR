@@ -42,7 +42,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'fulfilled')
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
   `).run(orderId, productId, sourceCurrency);
 
   db.query(`
@@ -62,6 +62,10 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
     ) VALUES (?, ?, ?, ?, ?, 1, 1000, ?, 'referral-tree-v1-parent-half-child',
       'test-ancestry', 'test-attribution', 'held', ?)
   `).run(sourceId, allocationId, orderId, row.account_user_id, childUserId, sourceCurrency, row.amount_tahawy);
+
+  // Match the production lifecycle: create as accepted, seed the allocation and
+  // source reward, then transition to fulfilled before any aggregation claim.
+  db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ? AND status = 'accepted'").run(orderId);
 }
 
 function claim(overrides: Record<string, string | null> = {}) {
