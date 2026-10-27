@@ -949,7 +949,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
             "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
           ).bind(routeId),
           db.prepare(
-            "UPDATE products SET status='paused' WHERE id=? AND owner_id=? AND stock=0 AND status='active' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM stockout_referral_routes WHERE id=? AND route_status='listing_hidden')",
+            "UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND stock=0 AND status='active' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM stockout_referral_routes WHERE id=? AND route_status='listing_hidden')",
           ).bind(origin.id,actor.id,routeId),
         );
       }
