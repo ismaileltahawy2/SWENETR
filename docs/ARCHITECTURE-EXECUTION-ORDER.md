@@ -177,3 +177,10 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - Added `tests/order-placement-idempotency.test.ts` covering exact identity replay, mismatches for product/customer name/phone/address/quantity/referral code/customer account/stockout route, and null normalization for an omitted referral code.
 - CircleCI `ci/circleci: verify` for commit `29568bc08d03f065eec004f2a916b6fe848fae27` reports **success**: https://app.circleci.com/workflow/19cc05aa-5c0e-41fa-bb12-386867d5a496/job/bbb6b558-3931-41c4-ad64-8eaa78f2d8d7. No local test run was performed in this chat.
 - The next ordered Phase 3 gate remains a D1-specific review of transaction/concurrency semantics; SQLite unit tests and a green configured CI run do not substitute for a permitted live D1 concurrency verification. No production DB or payout action was performed.
+
+
+## CI status correction — 2026-10-27
+
+- Source/test commit `29568bc08d03f065eec004f2a916b6fe848fae27` is **green** in CircleCI: https://app.circleci.com/workflow/19cc05aa-5c0e-41fa-bb12-386867d5a496/job/bbb6b558-3931-41c4-ad64-8eaa78f2d8d7.
+- Architecture documentation commit `fd96592f6130cc07c60e6b2f4f79d0192373f283` is also **green**: https://app.circleci.com/workflow/cad426b2-3eba-4322-b317-3070b93a3d5e/job/2dadb4e7-d62d-4b8f-87b9-0c991d2737f9.
+- The later daily-report-only commit `e2f03c291008297ec8a0efbb3be0bb03b9c9c2d2` reports **failure** at CircleCI #2240: https://circleci.com/gh/ismaileltahawy2/SWENETR/2240. No source code changed in that report-only commit. Treat the branch-head check as red until a subsequent run returns green; the exact failure detail is not available through the current read path. Do not claim the branch head is fully green based only on the earlier source/test commit.
