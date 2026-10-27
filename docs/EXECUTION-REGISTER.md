@@ -1312,3 +1312,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - Commit `2b7bbb4f74f42d68c0150b640a98d9290e715932` records current test coverage and explicit gaps: runtime Intl tests cover USD/JPY/KWD, arithmetic tests cover precision and rounding, exact TAHAWY remainder conservation is tested, aggregation reversal precision is guarded, and the conversion writer has broad idempotency/concurrency/reconciliation coverage. Registry-release provenance and a populated precision-registry upgrade test do not exist yet.
 - `ci/circleci: verify` succeeded for `2b7bbb4f74f42d68c0150b640a98d9290e715932`: https://app.circleci.com/workflow/ac458682-da3b-4394-b8f8-893d23b66e34/job/33e191e7-b6cd-4ffa-877b-bd9380e184ab
 - No runtime or schema behavior changed. Keep source/licensing and supported-currency scope as unresolved policy gates; continue targeted downstream/schema enumeration and do not implement a registry seed before approval.
+
+
+### Order-to-ledger lineage — 2026-10-27
+
+- Commit `09aa2a7123a0a5686a0866fccd8f8cad0882dc10` documents migration evidence that commission allocation currency/gross basis must match the accepted order, the separate immutable commission basis must match the allocation, and allocation financial facts cannot be rewritten/deleted.
+- Association pool conservation, payout-release fail-closed controls, and the database-level settlement-conversion block remain essential invariants. Currency identity lineage is present, but authoritative digit-registry provenance is not.
+- `ci/circleci: verify` succeeded on `09aa2a7123a0a5686a0866fccd8f8cad0882dc10`: https://app.circleci.com/workflow/e22dcac2-ab21-43d1-ad79-1fa23fe5da17/job/0497afd0-259c-4651-9634-b126273f1f88
+- No schema/runtime behavior changed. The next technical step remains finishing the complete source/writer/reader inventory and resolving the registry source/scope decision before proposing a migration.
