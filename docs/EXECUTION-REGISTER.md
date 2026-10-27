@@ -1021,7 +1021,7 @@ For every future owner addition, record requirement and approval status, assess 
 ## Verified checkpoint — TAHAWY route-choice safety (2026-10-27)
 
 - [x] Require fulfilled order state before TAHAWY aggregation route claims at both server and database boundaries. Active migration: `0117_tahawy_claim_requires_fulfilled_order.sql`. Superseded draft migration numbering was corrected; integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` passed CircleCI.
-- [x] Scope planned SWENETR threshold calculation to its own route bucket rather than combining direct-live-currency choices; the original implementation/test commits later reported individual CircleCI failures; the integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` passed after the migration inventory and regression tests were corrected.
+- [x] Scope planned SWENETR threshold calculation to its own route bucket rather than combining direct-live-currency choices; the original implementation/test commits later reported individual CircleCI failures; the integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` initially showed success but later reported failure on CircleCI run #1891; inspect the authenticated job log before treating the route-bucket change as CI-verified.
 - [ ] P0 denomination reconciliation remains open: the active TAHAWY scale per live-currency minor unit must not be assumed to define the future SWENETR denomination. Keep planned conversion arithmetic non-issuing and all conversion/settlement paths disabled until explicit versioned reconciliation.
 - [ ] Populated pre-migration D1 compatibility, Worker/D1 end-to-end, concurrency/idempotency/reversal proofs, and independent commission-component conservation remain open. These successful commits close only their described scope; they do not close the broader P0/P1 gates.
 
@@ -1029,7 +1029,7 @@ For every future owner addition, record requirement and approval status, assess 
 
 - [x] Server accepts an aggregation route claim only while its beneficiary-owned source reward is `held`.
 - [x] Database rejects claims against non-held sources and blocks a claimed source from moving to legacy `eligible`, `payable`, or `paid` states. Active migration: `0116_tahawy_aggregation_source_reservation.sql`. Existing compensation-before-reversal and terminal-state guards remain in place.
-- [x] Regression tests added for non-held source rejection, preventing a claimed reward from entering the legacy release path, and unique numeric migration prefixes. CircleCI passed for integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` (https://app.circleci.com/workflow/1ceed3b8-5789-4066-bb7f-d62108fe8962/job/cfc1bb95-a358-44b2-bec9-c53886771a6b).
+- [x] Regression tests added for non-held source rejection, preventing a claimed reward from entering the legacy release path, and unique numeric migration prefixes. CircleCI later reported failure for integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` (run #1891). The signed-in job log is required to identify the failing step; do not treat this checkpoint as green until that log is inspected and the current head passes.
 - [ ] Broader P0 gates remain open: resolve provisional SWENETR denomination, populated D1 migration compatibility, Worker/D1 integration, concurrency/reconciliation evidence, and full commission conservation.
 
 ## Current migration inventory (2026-10-27)
