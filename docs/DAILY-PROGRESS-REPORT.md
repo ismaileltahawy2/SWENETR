@@ -256,3 +256,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Tightened the atomicity regression fixture so the route is already in `restock_notified` state before the sentinel runs; the expected rollback now isolates the missing second-recipient notification rather than also failing the status condition. Runtime execution remains pending.
 
 - Hardened both stockout idempotency replay paths: a prior route is now reported as successful only when it has the expected completed status, exactly two recipient notifications, and—on attempt three—the origin listing is verifiably hidden. Incomplete existing rows now fail closed and require review. Source changes committed; runtime tests remain pending.
+
+
+- Added additive migration `0117_stockout_route_notification_status_guard.sql` so the database rejects a `created` → `restock_notified` transition unless both distinct merchant recipients already have durable notifications. Updated migration fixtures to create notifications for valid transitions and added a regression test for the missing-notifications case. Runtime tests remain pending.
