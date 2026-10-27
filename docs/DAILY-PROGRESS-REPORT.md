@@ -339,3 +339,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Expanded non-verified ancestry status coverage (2026-10-27): added explicit regression tests for both `rejected` and `reversed` persisted edges, verifying the loader stops at the first non-verified edge and fails closed. Commit: [`1d5de94`](https://github.com/ismaileltahawy2/SWENETR/commit/1d5de948de755470f420e95353c99c1b57b32a9c). CI must be checked for this exact test commit.
+
+
+- Loader adapter-hardening (2026-10-27): query responses without a `results` array and rows whose `child_user_id` does not match the requested cursor now fail closed as `invalid_ancestry`. Added regression tests for both malformed adapter/database response cases. Source commit: [`ff1b4cf`](https://github.com/ismaileltahawy2/SWENETR/commit/ff1b4cf1b7f6fd734d48d7a5acd858090631f762); test commit: [`db3edef`](https://github.com/ismaileltahawy2/SWENETR/commit/db3edefda409111c1e76a296bf1636be3186e3f3). Check CircleCI for the exact test commit before treating this round as verified.
