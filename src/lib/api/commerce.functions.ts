@@ -976,6 +976,31 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         );
       }
 
+      // D1 batch statements that affect zero rows do not necessarily abort the batch.
+      // This NOT NULL sentinel makes the whole batch roll back unless the route reached
+      // its required terminal state, both distinct recipients have notifications, and
+      // the third-attempt listing trigger actually hid the origin product.
+      statements.push(
+        db.prepare(
+          `INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)
+           SELECT ?,NULL,'stockout_referral',?,'route_commit_guard','route commit guard'
+           WHERE NOT EXISTS (
+             SELECT 1 FROM stockout_referral_routes r
+             WHERE r.id=?
+               AND r.route_status=?
+               AND (SELECT COUNT(*) FROM user_notifications n
+                    WHERE n.route_id=r.id AND n.kind='stockout_referral'
+                      AND n.user_id IN (?,?))=2
+               AND (?=0 OR EXISTS (
+                 SELECT 1 FROM products p
+                 WHERE p.id=r.original_product_id AND p.status='paused'
+                   AND p.deleted_at IS NOT NULL AND p.stock=0
+               ))
+           )`,
+        ).bind(uuid(),routeId,routeId,finalAttempt ? "listing_hidden" : "restock_notified",
+          actor.id,receiver.owner_id,finalAttempt ? 1 : 0),
+      );
+
       const results = await db.batch(statements);
       if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
         || !results[2]?.meta?.changes || !results[3]?.meta?.changes
