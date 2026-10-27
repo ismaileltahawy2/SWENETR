@@ -1017,3 +1017,10 @@ For every future owner addition, record requirement and approval status, assess 
 - [ ] Root cause is **not yet established**. CircleCI run pages `#1855` and `#1856` require sign-in in the available inspection path, so no failing assertion or stack trace has been observed. Do not attribute the failure to a specific test or change without logs.
 - [ ] Next verification: inspect the failing CircleCI job logs in the signed-in CircleCI UI, identify the first failing command/assertion, then patch only that evidenced cause. Do not weaken financial triggers, payout gates, or immutable ledger constraints to obtain a green run.
 - The successful status on `8ec1488` remains a valid result for that exact commit only; no pass is claimed for `e807ce8` or later commits. No local test execution is claimed.
+
+## Verified checkpoint — TAHAWY route-choice safety (2026-10-27)
+
+- [x] Require fulfilled order state before TAHAWY aggregation route claims at both server and database boundaries. Commits: `af21017519287e548c5acbe0cbdcb605ee454d34` (handler), `bb39adf2e7d28c5359031df610b230bd162ea708` (migration), `11a7e2f6f09870c9eafd6417b1a88557351bc6f2` (regression test); CircleCI `ci/circleci: verify` passed for each exact commit.
+- [x] Scope planned SWENETR threshold calculation to its own route bucket rather than combining direct-live-currency choices; unit-test commit `fd7f8f52306a576d3d647af075f14bfc26ccbbfa` and implementation commit `52269d9f7221fff5bc98aab28dabdf5c3a7a58af` both passed CircleCI.
+- [ ] P0 denomination reconciliation remains open: the active TAHAWY scale per live-currency minor unit must not be assumed to define the future SWENETR denomination. Keep planned conversion arithmetic non-issuing and all conversion/settlement paths disabled until explicit versioned reconciliation.
+- [ ] Populated pre-migration D1 compatibility, Worker/D1 end-to-end, concurrency/idempotency/reversal proofs, and independent commission-component conservation remain open. These successful commits close only their described scope; they do not close the broader P0/P1 gates.
