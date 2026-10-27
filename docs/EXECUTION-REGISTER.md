@@ -1154,3 +1154,13 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [ ] **Next P0-A2 slice:** design a reproducible currency-precision contract with explicit registry/policy version and effective metadata; decide how to preserve existing rows without inventing their historical metadata; add database constraints and tests for mismatch/unknown versions, then verify clean migration-chain and upgrade behavior. Avoid adding a fake ICU/runtime version or silently reclassifying historical rows.
 - [ ] Latest checked branch head before this audit note was `72ef8431af26f9eb83c829bb12d308315017bee4`, with CircleCI `ci/circleci: verify` reported success. Recheck the new head after this documentation commit; that prior green result does not cover the new commit.
 
+
+
+## P0-A2 versioned currency precision contract — 2026-10-27
+
+- [x] Added `docs/CURRENCY-PRECISION-CONTRACT.md` with the proposed versioned-registry contract, fail-closed behavior, immutable source snapshots, migration safeguards, and acceptance test sequence.
+- [x] Confirmed the current helper `src/lib/commerce/currency-minor-units.ts` derives digits from runtime `Intl`; this is not a reproducible policy version and must not be represented as one.
+- [x] Reviewed core ledger schemas: migrations 0068/0069/0071 preserve TAHAWY component/Association/referral entitlements, while 0072 stores aggregation `source_minor_digits` with only a 0–4 bound. These schemas do not yet bind the digits to a versioned currency registry.
+- [ ] Implementation remains blocked on selecting and reviewing an authoritative initial registry source and inventorying every writer before migration. Do not seed an incomplete list as if it were comprehensive; do not fabricate provenance for existing rows.
+- [ ] Required implementation: versioned immutable registry, source-time snapshots, source/claim precision match constraints, legacy unknown-provenance handling, and clean-install plus populated-upgrade tests.
+- [ ] CI status for the current branch head must be checked against the exact SHA before acceptance. The browser-based CircleCI log inspection could not start because the separate browser automation wallet is below zero; this does not itself indicate a repository or CI failure.
