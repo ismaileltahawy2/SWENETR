@@ -107,3 +107,10 @@ The route must be resolved server-side before inventory mutation. For a route-aw
 - the order, created event, and route-intent row commit atomically with the stock decrement sentinel.
 
 The ordinary no-route order path must remain behaviorally unchanged. Add tests for route ID omitted/present across retries, a changed route under a reused idempotency key, route/product mismatch, original product supplied instead of receiver product, a route still in `created`, and a concurrent duplicate request. Do not implement referral reward writes in this stage.
+
+
+### Implementation checkpoint — route intent and fulfilled-sale evidence (2026-10-27)
+
+The first implementation slice now adds `migrations/0120_stockout_route_order_evidence.sql`, optional `stockoutRouteId` validation in `placeOrder`, route/product/merchant/canonical-identity checks before stock reservation, an append-only route-intent row in the same atomic order-creation batch, and fulfilled-sale evidence in the same fulfillment batch as the allocation and fulfilled status. The creation sentinel requires the intent when a route ID is supplied; the fulfillment sentinel requires evidence for any order with an intent. Initial and concurrent idempotency reconciliation compare the requested route ID with the persisted intent.
+
+This checkpoint links route intent to completed-sale evidence only. It does **not** yet resolve the route-specific 20% transaction-referral beneficiaries or reclassify the held 40% referral reserve. The existing reserve remains held for review, payout remains disabled, and no referral reward is inferred from the evidence row alone. The new SQLite migration tests have been added but not executed in this environment; review migration application, all fixture assumptions, TypeScript checks, and the full Bun suite before calling this slice verified.
