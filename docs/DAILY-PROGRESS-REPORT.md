@@ -393,3 +393,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Mixed-destination referral settlement regression (2026-10-27): added a migrated-SQLite integration case splitting the 4-minor-unit referral reserve between a held tree reward (2) and an unearned-attribution Budget Surplus entry (2). The test commits the settlement and asserts reserve totals gross=4, consumed=4, pending=0 while the reward remains held (not payable). CircleCI reports **success** for `7527111dda7954e42d85e4b89ab66bdaac25e281`: https://app.circleci.com/workflow/14e66e2a-c4d1-4778-aa1c-5faffd70d0db/job/e5d0d3b4-80cf-4aeb-8e7b-de626a7ccc08. This covers one mixed tree-reward/surplus path; transaction-referral beneficiary attribution and payout remain disabled.
+
+
+- Dual-reward destination settlement regression (2026-10-27): added a SQLite migration test that reclassifies the full 4-minor-unit reserve into a held tree reward (2) and a held transaction-referral reward (2), commits, and verifies gross=4, consumed=4, pending=0. Both reward rows remain `held`; payout statuses are not enabled. CircleCI reports **success** for `176fdfc3d2407b1747c01cc23abdabeaa6574687`: https://app.circleci.com/workflow/5dab0ec1-e336-46fc-bb61-e8b064072a1e/job/668c4cd7-10b2-46e4-88ab-f403b1071d44.
