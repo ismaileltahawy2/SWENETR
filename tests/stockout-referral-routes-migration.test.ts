@@ -731,3 +731,69 @@ test("the third notified referral may hide the listing and no fourth attempt is 
     db.close();
   }
 });
+
+
+test("route order intent requires the exact receiving product and is append-only", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-route-1','receiver-product-b','merchant-b','Test Customer','0123456789',
+         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
+         'canonical-1','order-route-key-1',NULL)`,
+    ).run();
+
+    db.query(
+      `INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+       VALUES ('intent-1','route-1','order-route-1','order-route-key-1','origin-product',
+         'merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+    ).run();
+
+    expect(() =>
+      db.query("UPDATE stockout_route_order_intents SET route_id='route-2' WHERE id='intent-1'").run(),
+    ).toThrow(/stockout route order intent is immutable/);
+    expect(() =>
+      db.query("DELETE FROM stockout_route_order_intents WHERE id='intent-1'").run(),
+    ).toThrow(/stockout route order intents are append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+test("route order intent rejects an order for the origin product", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-route-origin','origin-product','merchant-a','Test Customer','0123456789',
+         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
+         'canonical-1','order-route-key-origin',NULL)`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO stockout_route_order_intents
+          (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+           receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+         VALUES ('intent-origin','route-1','order-route-origin','order-route-key-origin',
+           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+      ).run(),
+    ).toThrow(/stockout route intent requires a matching pending order and verified route/);
+  } finally {
+    db.close();
+  }
+});
