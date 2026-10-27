@@ -154,3 +154,18 @@ Inspected the following migrations directly to separate amount precision from cu
 ### Schema conclusion
 
 Existing constraints already protect currency matching, immutable financial facts, idempotency, safe integer bounds, TAHAWY separation and several pool-conservation invariants. The missing evidence is specifically the authoritative origin/version of minor-unit precision for applicable historical and future records—not a reason to weaken existing checks or change ledger arithmetic. A future registry design must be additive, preserve old records without fabricating their provenance, and prove upgrade behavior on a populated database before adoption.
+
+
+## Migration sequence review: FX, legacy money and settlement gates — 2026-10-27
+
+Reviewed migrations `0019`–`0028` and `0029`–`0061` in targeted batches.
+
+- `0019_gold_reference_fx_fallback.sql` stores gold price snapshots with `currency`, `minor_digits`, scaled price, effective time and source, plus gold-reference conversion records. `0020`, `0025` and `0026` enforce snapshot pairing, effective-time matching and same-currency identity; `0024` pins the conversion-rule version; `0027` constrains timestamp precision. These protect snapshot consistency, but `minor_digits` remains supplied/stored context rather than a foreign key to an authoritative currency precision dataset.
+- `0021`–`0023` enforce timestamp/identity and supported conversion rule versions. They version the arithmetic rule, not the source of currency minor-unit digits.
+- `0028_included_price_commission_basis.sql` and `0061_commission_basis_matches_merchant_sale_total.sql` constrain the commission basis to the merchant-listed sale total; preserve this current price contract. `included-price.ts` remains legacy only.
+- `0030`–`0049` add financial-fact immutability, order/allocation/currency attribution, allocation and pool conservation, eligibility, positive-amount and status guards. These are core financial protections; do not weaken them to accommodate precision metadata.
+- `0050_commerce_currency_code_shape.sql` explicitly states that uppercase three-letter code checks validate shape only and that currency support/precision belong to a runtime registry. The current observed helper uses runtime `Intl` metadata, not a persisted versioned registry. This is the clearest documented contract gap found so far.
+- `0051`–`0053` fail closed on payout/release and settlement conversion. Preserve these gates. `0055`–`0056` and later `0081`–`0085` enforce safe integer bounds for money/inventory; they do not validate that a code's minor digits were historically correct.
+- `0060_order_request_idempotency.sql` adds order idempotency; it does not add precision provenance.
+
+This pass focused on migration behavior and invariants, not a populated-database execution. Migration inventory and upgrade/replay tests remain necessary before any schema proposal.
