@@ -88,3 +88,10 @@ This document is a source-derived implementation contract. The current branch ha
 - `createStockoutReferral` now appends a NOT NULL sentinel insert to the same batch. It intentionally violates the `user_id NOT NULL` constraint if the expected route status or both recipient notifications are missing; for attempt 3 it also requires the origin listing to be paused/hidden with zero stock.
 - The sentinel is a transaction-level rollback guard for conditional statements that may report zero changed rows without aborting D1 batch execution.
 - Runtime verification remains pending; this is not a claim that the workflow has passed tests.
+
+
+### Idempotency replay integrity — 2026-10-27
+
+- Both the initial idempotency lookup and the conflict/retry reconciliation now verify that the stored route is in its expected completed state, exactly two notifications exist for the origin and receiving merchants, and (on attempt 3) the origin listing is actually paused/hidden with zero stock.
+- A pre-existing but incomplete route record now fails closed with a review-required message instead of being reported as a successful replay. This protects against legacy/corrupt rows and makes the API response reflect persisted completion state.
+- Runtime/API tests remain unexecuted in this environment.
