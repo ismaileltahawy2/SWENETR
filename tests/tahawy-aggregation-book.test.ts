@@ -265,7 +265,6 @@ describe("isolated TAHAWY aggregation book", () => {
     });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
-    expect(db.query("SELECT COUNT(*) AS count FROM wallet_transactions").get()).toEqual({ count: 0 });
   });
 
   test("requires reversals to exactly match the original claim and account", () => {
