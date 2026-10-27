@@ -207,3 +207,21 @@ Targeted direct reads have now covered the migration ranges `0018`–`0119` in b
 - ISO 4217 lists also contain funds and precious-metal codes whose minor-unit field may be unavailable/not applicable. The runtime registry must distinguish ordinary supported currencies from funds/commodities and unsupported/non-monetary codes; it must not infer a digit count merely from a valid three-letter shape.
 - Proposed design direction for review: vendor a reviewed, versioned snapshot from the official SIX List One; store dataset identity/version and source effective/retrieval metadata; define update cadence and diff review; separately define historical/effective-date policy. Keep historic codes separate from currently supported transaction currencies unless an explicit business rule approves them.
 - This is only a candidate-source assessment. No source file has been imported, no licensing conclusion has been assumed, and no migration/runtime behavior has changed.
+
+
+## Licensing and semantic comparison of registry candidates — 2026-10-27
+
+Further source research identified a possible freely redistributable dataset, but it is not an automatic substitute for the ISO minor-unit rule:
+
+- Unicode CLDR publishes `currencyData/fractions/info` with currency fraction digits, rounding, and sometimes separate cash digits. The official CLDR specification says its `digits` values are based on ISO 4217 minor units **but may deviate** where customary formatting practice provides compelling evidence: https://www.unicode.org/reports/tr35/tr35-numbers.html
+- The CLDR data repository states that its data files are available under the Unicode License v3.0, which permits use, modification and redistribution with the required copyright/permission notice: https://github.com/unicode-org/cldr/blob/main/LICENSE
+- Therefore CLDR is a promising versioned, license-compatible source for formatting metadata, but the documented deviations mean it must not be silently treated as the accounting/legal minor-unit authority for every currency.
+- SIX is the official ISO 4217 maintenance agency and its lists include the ISO minor-unit field, but SIX website terms broadly restrict reproducing or reusing its website content commercially without permission: https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html. ISO separately says use of ISO currency codes is free of charge; that statement alone does not conclusively settle redistribution of a copied SIX data file.
+
+### Decision options to resolve before implementation
+
+1. **Preferred low-cost safe default for initial scope:** create a small, explicitly supported, reviewed currency registry for currencies SWENETR actually enables for commerce (currently product creation is EGP-only), with source and review evidence per row. Fail closed for unsupported codes. Expand only after the source and accounting semantics for each currency are approved.
+2. **Broader formatting metadata:** vendor a pinned CLDR release under Unicode-3.0 for display/formatting metadata, but keep the financial minor-unit policy separate and explicitly document/override any code where CLDR formatting digits are not the accepted accounting denomination.
+3. **Full ISO currency coverage:** obtain written clarification/permission or a clearly applicable reuse license for distributing the SIX/ISO-derived dataset, then use versioned List One plus separate treatment for historical codes, funds and precious metals.
+
+No option has been selected as a CORE rule. Until the owner/business policy is settled, do not ship a guessed or silently hybridized registry, and do not widen the current supported-currency surface.
