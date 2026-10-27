@@ -363,3 +363,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Referral reserve migration test correction (2026-10-27): aligned expected trigger names with migrations 0122/0123, including the actual settlement source guard, commit guard, and transaction-referral guard. CircleCI reports **success** for test commit `6820acaf7b6614b3d5f4a976146ed66368f43829`: https://app.circleci.com/workflow/454bee3d-2e00-4ef1-abbc-deb2a40892d1/job/3d6f0e26-7849-4157-8015-d1c5540517c7. This verifies migration object/trigger presence, not end-to-end settlement execution; payouts remain held.
+
+
+- Referral ancestry regression expansion (2026-10-27): added cases for blank/padded parent IDs, blank rule versions, and padded edge IDs to the malformed persisted-row suite. CircleCI reports **success** for `fd39f135158141403a94fb8a39b699c27abc8784`: https://app.circleci.com/workflow/5237b5f6-2e74-4182-85c9-7a75e8f7a71e/job/6535e143-bf70-4c61-bc32-d616c25a10f6. The architecture checkpoint now records this evidence and preserves the unresolved historical CI discrepancy.
