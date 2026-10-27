@@ -2,7 +2,7 @@
 
 **Date:** 2026-10-27  
 **Branch reviewed:** `fix/commission-reserve-terminal-states`  
-**Branch head observed before this document:** `c361f51eab1366db43cfc78c514ecff3226fb2d9`  
+**Initial source baseline:** `c361f51eab1366db43cfc78c514ecff3226fb2d9`\n**Latest documentation checkpoint reviewed:** `7ae56cc8bcc8adf70b287ef861d0f3ab9ea3805a`  
 **Status:** Initial repository-source inventory; not an end-to-end acceptance report.  
 **Scope:** Record the visible schema → server/service → ledger/helper → test/UI evidence, identify confirmed gaps, and preserve the dependency order. No production data or deployment changes.
 
@@ -33,9 +33,19 @@
 2. **P0: Migration and runtime proof.** Run the full ordered migration chain on a disposable local database, then local Worker/D1 tests. Record exact command, commit, and result.
 3. **P0: Security and transaction proof.** Verify authorization, ownership scoping, idempotency, concurrency, rollback, and terminal-state invariants through the actual server/database path.
 4. **P1: Commission call-site reconciliation.** Enumerate every use of legacy and v2 allocation helpers, persisted allocation schema, referral component writers, and reads before any compatibility migration.
-5. **P0-A remaining: UI trace.** Map each wallet, ledger, owner-only Budget Surplus, merchant product/order, and stockout control to its server function, authorization check, schema source, and tests.
+5. **P0-A remaining: UI trace.** Map each wallet, ledger, owner-only Budget Surplus, merchant product/order, and stockout control to its server function, authorization check, schema source, and tests.\n6. **P1 financial policy gaps:** specify (a) owner-only project-share disposition beyond metadata-only policy toggling and (b) a separate threshold-level TAHAWY choice ledger. Preserve the currently fail-closed behavior until those designs and tests exist.
 
-## 4. Evidence discipline
+## 4. Follow-up source audit — project-share exception and aggregation choices
+
+**Reviewed source:** `src/lib/api/commerce.functions.ts`, `src/lib/commerce/commission-tahawy.ts`, `src/lib/commerce/tahawy-aggregation.ts`, migrations `0064`, `0068`, `0116`, and their targeted tests. This was static source inspection only.
+
+- **Project-share exception endpoint exists:** `updateOwnerProjectShareException` is owner-authorized, requires an explicit confirmation phrase, idempotency key, reason, and audit record. Its own code comment explicitly says it updates policy metadata only and does not move funds or bypass ledger guards.
+- **Policy-to-implementation gap:** the approved owner exception says the project share must be free of TAHAWY-unit/SWENETR-currency restrictions and remain an owner/developer UI option. The endpoint inspected only stores an enabled flag/version/audit trail; this review did not establish a corresponding UI control or a safe owner-only disposition path. Therefore, do **not** count the exception as fully implemented.
+- **Aggregation choice gap:** `recordMyTahawyAggregationChoice` currently rejects `direct_live_currency` and says a separate threshold-level decision ledger is required. The status endpoint marks the SWENETR denomination as unreconciled and disables the threshold choice. This is correctly fail-closed today, but it means the user's requested future choice flow is **not complete**.
+- **Important boundary:** no change should simply remove these guards. The next design task is to specify a distinct owner-only project-share disposition path and a threshold-level user choice ledger, with source reservation, idempotency, audit, reversals, currency/FX context, and UI contract. Keep SWENETR issuance and live-currency settlement disabled until separately authorized and verified.
+- **UI trace result:** the inspected server functions prove the API/policy behavior above, not the presence or correctness of the corresponding rendered controls. UI mapping remains open.
+
+## 5. Evidence discipline
 
 - This document records source files and tests observed on the stated branch. It does **not** assert that those tests passed during this review.
 - No local test runner was available through the GitHub source-reading operations used for this pass; CI results must be checked separately.
