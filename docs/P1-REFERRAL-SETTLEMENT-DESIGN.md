@@ -40,7 +40,7 @@ This is a confirmed schema-level blocker, not a test failure: no runtime test wa
 
 ### Proposed route-to-order evidence contract (design only; not migrated)
 
-A future implementation should use a dedicated append-only evidence relation rather than adding mutable attribution fields to historical route rows. Candidate minimum facts:
+A future implementation should use two dedicated append-only relations rather than adding mutable attribution fields to historical route rows: one for the route selected when an order is created, and one for evidence that the same order later reached fulfilled state. A single row cannot truthfully represent both a pending intent and a completed sale without a mutable status field. Candidate minimum facts:
 
 - Stable evidence ID, `route_id`, `order_id`, `allocation_id`, evidence timestamp, and a canonical JSON snapshot of the verified checks.
 - A unique constraint on `order_id` so one order cannot be attributed to multiple stockout routes. Do not make `route_id` unique without an explicit business decision: one reroute may plausibly result in more than one independent customer order.
