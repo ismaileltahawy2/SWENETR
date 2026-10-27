@@ -38,6 +38,9 @@
 **Exit gate:** repeatable green CI for the selected integration commit, with the actual commands and limitations documented.
 
 ### Phase 2 — Schema and migration integrity
+
+**Fresh audit finding — migration-number collisions (2026-10-27):** the active branch currently contains duplicate numeric prefixes: `0116_stockout_receiver_must_be_merchant.sql` / `0116_tahawy_aggregation_source_reservation.sql`; `0117_stockout_route_notification_status_guard.sql` / `0117_tahawy_claim_requires_fulfilled_order.sql`; `0118_association_tahawy_floor_remainder_surplus.sql` / `0118_stockout_notifications_are_append_only.sql`; and `0119_scope_notification_audit_guards.sql` / `0119_tahawy_aggregation_source_amount_required.sql`. The current test bootstrap lexically sorts filenames, so these pairs have deterministic order there, but a migration runner keyed only by numeric prefix could treat them as collisions or apply only one. **Do not rename them blindly:** first inspect every consumer/runner and cross-migration dependency, choose unique numbers that preserve dependency order, then test both fresh bootstrap and upgrade from a database already at migration 0115. This is now the next Phase 2 task after the trigger rebuild fix.
+
 1. Reconcile the full migration chain, duplicate migration numbers, foreign keys, constraints, triggers, and indexes.
 2. Preserve product ownership/history and immutable order snapshots without preventing legitimate validation paths.
 3. Verify commission basis, merchant-listed sale total, order totals, and policy snapshots with explicit integer-safe arithmetic.
