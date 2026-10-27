@@ -5,29 +5,21 @@
 CREATE TRIGGER IF NOT EXISTS trg_tahawy_aggregation_claim_requires_held_source
 BEFORE INSERT ON tahawy_aggregation_book_entries
 WHEN NEW.entry_kind = 'claim'
- AND NOT EXISTS (
-   SELECT 1 FROM referral_tree_rewards r
-   WHERE NEW.source_entitlement_type = 'referral_tree_reward'
-     AND r.id = NEW.source_entitlement_id
-     AND r.beneficiary_user_id = NEW.account_user_id
-     AND r.status = 'held'
-   UNION ALL
-   SELECT 1 FROM association_reward_tahawy r
-   WHERE NEW.source_entitlement_type = 'association_reward_tahawy'
-     AND r.id = NEW.source_entitlement_id
-     AND r.merchant_id = NEW.account_user_id
-     AND r.status = 'held'
- )
- AND NOT EXISTS (
-   SELECT 1 FROM referral_tree_rewards r
-   WHERE NEW.source_entitlement_type = 'referral_tree_reward'
-     AND r.id = NEW.source_entitlement_id
-     AND r.status IN ('cancelled','reversed')
-   UNION ALL
-   SELECT 1 FROM association_reward_tahawy r
-   WHERE NEW.source_entitlement_type = 'association_reward_tahawy'
-     AND r.id = NEW.source_entitlement_id
-     AND r.status = 'reversed'
+ AND (
+   EXISTS (
+     SELECT 1 FROM referral_tree_rewards r
+     WHERE NEW.source_entitlement_type = 'referral_tree_reward'
+       AND r.id = NEW.source_entitlement_id
+       AND r.beneficiary_user_id = NEW.account_user_id
+       AND r.status NOT IN ('held','cancelled','reversed')
+   )
+   OR EXISTS (
+     SELECT 1 FROM association_reward_tahawy r
+     WHERE NEW.source_entitlement_type = 'association_reward_tahawy'
+       AND r.id = NEW.source_entitlement_id
+       AND r.merchant_id = NEW.account_user_id
+       AND r.status NOT IN ('held','reversed')
+   )
  )
 BEGIN
   SELECT RAISE(ABORT, 'TAHAWY aggregation claim requires a held source entitlement');
