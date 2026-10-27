@@ -42,7 +42,7 @@ function seedReferralEntitlement(row: ReturnType<typeof claim>) {
       id, product_id, merchant_id, customer_name, customer_phone,
       delivery_address, quantity, unit_price_minor, total_minor, currency, status
     ) VALUES (?, ?, 'aggregation-merchant', 'Test Customer',
-      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'accepted')
+      '0000000000', 'Test Address', 1, 1000000, 1000000, ?, 'fulfilled')
   `).run(orderId, productId, sourceCurrency);
 
   db.query(`
