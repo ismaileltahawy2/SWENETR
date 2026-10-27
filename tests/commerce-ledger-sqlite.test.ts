@@ -1688,3 +1688,42 @@ test("v2 referral settlement conserves a no-attribution reserve into Budget Surp
     db.close();
   }
 });
+
+
+test("v2 referral settlement conserves mixed reward and Budget Surplus destinations", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("tree-beneficiary", "Tree Beneficiary", "tree-beneficiary@example.invalid", "test-hash", "test-salt", "customer");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-mixed-settlement", "order-1", "commission:mixed-settlement", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-mixed-settlement", "allocation-mixed-settlement", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)")
+      .run("settlement-mixed", "allocation-mixed-settlement", "order-1", "reserve-mixed-settlement", "settlement:mixed", "EGP", "{\"source\":\"partial_attribution\"}");
+
+    db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-tree-reward", "settlement-mixed", "allocation-mixed-settlement", "reserve-mixed-settlement", "referral_tree", "referral_tree_reward", "tree-reward-mixed", 2, "EGP", "reclass:tree-reward-mixed");
+    db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("reclass-transaction-surplus-mixed", "settlement-mixed", "allocation-mixed-settlement", "reserve-mixed-settlement", "transaction_referral", "budget_surplus", "surplus-mixed-settlement", 2, "EGP", "reclass:transaction-surplus-mixed");
+
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'held')")
+      .run("tree-reward-mixed", "allocation-mixed-settlement", "order-1", "tree-beneficiary", "customer-1", 0, 2, "EGP", "referral-tree-v1-parent-half-child", "{}", "{\"verified\":true}");
+    db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?, 'referral', ?, ?, 'no_referral_attribution', ?)")
+      .run("surplus-mixed-settlement", "allocation-mixed-settlement", 2, "EGP", "surplus:mixed-settlement");
+
+    db.query("UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-mixed'").run();
+
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-mixed'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-mixed-settlement'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
+    expect(db.query("SELECT amount_minor,status FROM referral_tree_rewards WHERE id='tree-reward-mixed'").get())
+      .toEqual({ amount_minor: 2, status: "held" });
+    expect(db.query("SELECT amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-mixed-settlement'").get())
+      .toEqual({ amount_minor: 2, reason: "no_referral_attribution" });
+  } finally {
+    db.close();
+  }
+});
