@@ -114,5 +114,5 @@ This document is a source-derived implementation contract. The current branch ha
 ### Scope correction for notification retention — 2026-10-27
 
 - Review found that migration `0118` initially applied its immutability/deletion triggers to all notification rows, not just stockout route audit records. Migration `0119_scope_notification_audit_guards.sql` drops and recreates those triggers scoped to `kind='stockout_referral'` with a non-null `route_id`.
-- Added a regression assertion that an unrelated `system` notification without a route can still be deleted, while stockout route notifications remain append-only and may still update `read_at`.
+- The current `user_notifications` schema permits only `stockout_referral` rows and requires a route ID, so a separate `system`-notification fixture would violate the existing schema. The migration is scoped defensively for future notification kinds; tests cover immutable stockout records and mutable `read_at` instead.
 - This is an additive correction; the earlier migration is not rewritten. Runtime tests remain pending.
