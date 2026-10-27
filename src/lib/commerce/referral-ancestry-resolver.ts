@@ -56,22 +56,12 @@ export function resolveVerifiedReferralAncestry(
 
   const byChild = new Map<string, ReferralTreeEdgeFact[]>();
   for (const edge of edgeFacts) {
-    if (
-      !edge.id.trim()
-      || edge.id !== edge.id.trim()
-      || !edge.parent_user_id.trim()
-      || edge.parent_user_id !== edge.parent_user_id.trim()
-      || !edge.child_user_id.trim()
-      || edge.child_user_id !== edge.child_user_id.trim()
-      || edge.parent_user_id === edge.child_user_id
-      || !edge.rule_version.trim()
-      || edge.rule_version !== edge.rule_version.trim()
-    ) {
-      return failed("invalid_ancestry");
-    }
-    const rows = byChild.get(edge.child_user_id) ?? [];
+    // Index facts first; validate only the sale customer's ancestry path below so
+    // an unrelated legacy row cannot block every other customer's settlement.
+    const child = typeof edge?.child_user_id === "string" ? edge.child_user_id : "";
+    const rows = byChild.get(child) ?? [];
     rows.push(edge);
-    byChild.set(edge.child_user_id, rows);
+    byChild.set(child, rows);
   }
 
   const visited = new Set<string>([saleCustomerUserId]);
@@ -84,6 +74,23 @@ export function resolveVerifiedReferralAncestry(
     if (candidates.length !== 1) return failed("invalid_ancestry");
 
     const edge = candidates[0];
+    if (
+      !edge
+      || typeof edge.id !== "string"
+      || !edge.id.trim()
+      || edge.id !== edge.id.trim()
+      || typeof edge.parent_user_id !== "string"
+      || !edge.parent_user_id.trim()
+      || edge.parent_user_id !== edge.parent_user_id.trim()
+      || typeof edge.child_user_id !== "string"
+      || !edge.child_user_id.trim()
+      || edge.child_user_id !== edge.child_user_id.trim()
+      || edge.parent_user_id === edge.child_user_id
+      || typeof edge.rule_version !== "string"
+      || !edge.rule_version.trim()
+      || edge.rule_version !== edge.rule_version.trim()
+      || !["held", "verified", "rejected", "reversed"].includes(edge.status)
+    ) return failed("invalid_ancestry");
     if (edge.status !== "verified") return failed("unverified_ancestry");
     if (visited.has(edge.parent_user_id)) return failed("invalid_ancestry");
 
