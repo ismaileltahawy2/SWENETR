@@ -24,6 +24,7 @@ function createDatabase() {
   for (const [id, role] of [
     ["merchant-a", "merchant"],
     ["merchant-b", "merchant"],
+    ["merchant-c", "merchant"],
   ] as const) {
     db.query(
       `INSERT INTO users
@@ -78,6 +79,21 @@ function createDatabase() {
     "receiver-product",
     "merchant-b",
     "Receiver",
+    100,
+    4,
+    "active",
+    "canonical-1",
+  );
+
+  db.query(
+    `INSERT INTO products
+      (id, owner_id, title, price_minor, stock, status,
+       canonical_product_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    "receiver-product-c",
+    "merchant-c",
+    "Receiver C",
     100,
     4,
     "active",
@@ -255,6 +271,42 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
         idempotencyKey: "route-unverified-key",
       }),
     ).toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test("each reroute waits for notification of the preceding attempt", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-attempt-2",
+        receivingProductId: "receiver-product-c",
+        receivingMerchantId: "merchant-c",
+        attemptNo: 2,
+        idempotencyKey: "route-attempt-2-key",
+      }),
+    ).toThrow();
+
+    db.query(
+      `UPDATE stockout_referral_routes
+       SET route_status = 'restock_notified'
+       WHERE id = 'route-1'`,
+    ).run();
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-attempt-2",
+        receivingProductId: "receiver-product-c",
+        receivingMerchantId: "merchant-c",
+        attemptNo: 2,
+        idempotencyKey: "route-attempt-2-key",
+      }),
+    ).not.toThrow();
   } finally {
     db.close();
   }
