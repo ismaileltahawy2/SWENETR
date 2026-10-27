@@ -65,3 +65,24 @@ Acceptance evidence required:
 3. Wire each 20% component to its own recipient-level entitlement records, exact TAHAWY values, explicit remainder accounting, and idempotent reversals.
 4. Add populated D1/Worker integration tests for concurrency, rollback, duplicate submissions, cross-account access, cancellation/reversal, and full conservation.
 5. Re-run lint, type-check, full tests, adaptation/security checks, and migration acceptance; record results for the exact commit only.
+
+
+## Follow-up implementation — stock-out routing and notifications
+
+**Verified branch snapshot:** `d2445a0e86f230b7bb54e6b70a32407d57257749`  
+**CI:** `ci/circleci: verify` — success for this exact commit. This confirms the repository's configured checks passed; it does not imply production deployment or end-to-end testing against a live D1 database.
+
+Implemented on this branch:
+- Added manufacturing year to canonical product identity and merchant product entry. The year is part of the normalized identity key.
+- Added database guards requiring a verified canonical identity, matching manufacturing year, and at least three persisted fulfilled orders for the origin product before a stock-out route can be inserted.
+- Added sequential route-attempt and recipient uniqueness guards, notification-before-next-attempt requirements, and a hard maximum of three attempts.
+- Added authenticated `createStockoutReferral` server flow. It checks merchant ownership, zero origin stock, verified identity, three completed sales, and a distinct active receiver product with stock and the same canonical identity.
+- Added durable per-recipient in-app notifications, an authenticated inbox, and read-state updates.
+- The third route can transition to `listing_hidden` only after the notification state; a database trigger then pauses and soft-deletes the original listing so it is removed from the merchant board and public listing.
+- Added migration tests for persisted fulfilled-sale fixtures, receiver uniqueness/sequencing, notification deduplication, final-attempt hiding, and rejection of a fourth attempt.
+- Added merchant dashboard controls for choosing an eligible receiver and viewing/reading notifications. Candidate discovery returns only matching eligible products and does not expose other merchants' internal IDs through the public product listing.
+
+Remaining gaps — do not mark the overall referral feature complete:
+- The route ledger and notifications are now connected, but recipient-level 20% transaction-referral reward creation, exact TAHAWY amounts, remainder treatment, reversals, and full conservation checks remain separate acceptance work.
+- `route_status='restock_notified'` currently acts as the durable notification-completed transition for reroute sequencing; its name should be reviewed before expanding any distinct physical-restock notification workflow.
+- The migration/test suite is covered by CircleCI on the recorded commit; a populated real Cloudflare D1/Worker integration run is still needed before claiming runtime acceptance.
