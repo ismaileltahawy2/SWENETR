@@ -98,11 +98,11 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest confirmed referral settlement regression commit: `83843204d637ffa2d11cdcddeb4171477dcd63c0`; CircleCI reports **success**: https://app.circleci.com/workflow/72753956-7b46-4e66-9647-ecd06cd4f2fe/job/6ec869b3-3312-426f-b7fa-bafb3433c5fd.
-- The test exercises the no-attribution settlement path and checks that committed settlement headers and reclassification rows cannot be updated or deleted. It also checks the reserve view's gross/consumed/pending totals.
-- CI status reconciliation: commit `4db66d5062715e93cee1197a2d8b17cbf9c127b2` initially reported success but later refreshed to failure (#2187). Details are not available in the status response; root cause remains unknown. The newer commit above is green, but CI status history is not assumed stable.
-- A separate negative gate test `595c109ee7e8bd052e64db97d8354991f6975b8d` is green; an incomplete settlement cannot commit and remains `preparing`.
-- The test set now covers incomplete-settlement rejection and a no-attribution surplus route with append-only checks. It does not yet cover valid referral-reward destinations, mixed destinations, or retry/idempotency end-to-end. No settlement writer or payout has been enabled.
+- Latest confirmed settlement integration commit: `c345a215ebac6c0992a67b90d69e5d52ea9e0640`; CircleCI reports **success**: https://app.circleci.com/workflow/2737043b-6d42-4afa-834f-ff5a28162c61/job/67a00972-4403-4e04-9e6a-898d07577a6c.
+- The no-attribution path test reclassifies the two v2 referral components (2 + 2 minor units) into one valid Budget Surplus entry, commits, verifies reserve totals (gross=4, consumed=4, pending=0), rejects updates/deletes of committed settlement facts, and rejects a duplicate settlement retry while retaining exactly one settlement row.
+- The negative gate test `595c109ee7e8bd052e64db97d8354991f6975b8d` is green; an incomplete settlement cannot commit and remains `preparing`.
+- CI status reconciliation: commit `4db66d5062715e93cee1197a2d8b17cbf9c127b2` initially reported success but later refreshed to failure (#2187). Details were unavailable; root cause remains unknown. The newer `c345a...` commit is green, but CI status history is not assumed stable.
+- These tests cover incomplete-settlement rejection, one no-attribution surplus route, append-only facts, and duplicate settlement rejection. They do not yet cover valid referral-reward destinations or mixed reward/surplus destinations. No settlement writer or payout has been enabled.
 - Owner-approved transaction-referral attribution policy remains a human decision gate before implementing a runtime settlement writer.
 - Confirmed reserve migration contract correction: `e75b737a8633cbec960b4fa74efea7f22609f7d1`; CircleCI success. The commit-guard trigger is included in the expected schema-object set.
 - Confirmed ancestry regression: `bfa587d1768f8d3d689450032321361666338600`; CircleCI success. The loader rejects padded edge IDs and padded rule-version strings alongside malformed ancestry facts.
