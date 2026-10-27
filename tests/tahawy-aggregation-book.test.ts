@@ -182,6 +182,7 @@ describe("isolated TAHAWY aggregation book", () => {
     expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = ?")
       .get("source-entitlement-1")).toEqual({ status: "held" });
     expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
+    db.query("DROP TRIGGER trg_referral_tree_reward_no_payout_update").run();
     expect(() => db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
       .run("source-entitlement-1")).toThrow(/reserved in TAHAWY aggregation book/);
   });
@@ -197,6 +198,7 @@ describe("isolated TAHAWY aggregation book", () => {
 
   test("rejects a source that has already left the held state", () => {
     seedReferralEntitlement(claim());
+    db.query("DROP TRIGGER trg_referral_tree_reward_no_payout_update").run();
     db.query("UPDATE referral_tree_rewards SET status = 'eligible' WHERE id = ?")
       .run("source-entitlement-1");
     expect(() => insertEntry(claim(), false)).toThrow(/requires a held source entitlement/);
