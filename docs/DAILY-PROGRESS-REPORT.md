@@ -190,3 +190,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Confirmed stockout route migrations and pure eligibility helpers exist, but no stockout-route creation/notification handler was found in the current API module.
 - Updated the architecture inventory with the safe implementation sequence. No runtime financial code was changed because attribution evidence, route orchestration, atomicity, conservation, and reversal tests must be implemented as one reviewed workflow.
 - Tests remain unexecuted; no new pass is claimed.
+
+
+### 2026-10-27 — Added fail-closed registration ancestry resolver; found reserve reclassification dependency
+
+- Added pure helper `src/lib/commerce/referral-ancestry.ts` and regression cases in `tests/referral-ancestry.test.ts`: verified-only traversal, root-to-leaf ordering, no-referral handling, nonverified-edge rejection, duplicate child edge rejection, cycle detection, and maximum-depth enforcement.
+- Source-only review exposed a settlement blocker: fulfillment holds the entire combined 40% referral pool in one reserve, while aggregate conservation triggers count reward rows and reserves together regardless of reserve status. Adding beneficiary reward rows without an atomic reclassification contract would double-count and fail the cap.
+- Left payout and reserve guards unchanged. Next step is design/test the single-count accounting transition for held reserve → beneficiary reward/surplus with idempotency and reversal controls, then integrate verified ancestry. Stockout route orchestration remains separate.
+- Test files were added but not run here; no passing test or current CI result is claimed.
