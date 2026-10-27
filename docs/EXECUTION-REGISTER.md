@@ -1029,7 +1029,7 @@ For every future owner addition, record requirement and approval status, assess 
 
 - [x] Server accepts an aggregation route claim only while its beneficiary-owned source reward is `held`.
 - [x] Database rejects claims against non-held sources and blocks a claimed source from moving to legacy `eligible`, `payable`, or `paid` states. Active migration: `0116_tahawy_aggregation_source_reservation.sql`. Existing compensation-before-reversal and terminal-state guards remain in place.
-- [x] Regression tests added for non-held source rejection and preventing a claimed reward from entering the legacy release path. [ ] Final CircleCI verification for the corrected, uniquely numbered migrations is still pending.
+- [x] Regression tests added for non-held source rejection, preventing a claimed reward from entering the legacy release path, and unique numeric migration prefixes. CircleCI passed for integrated test commit `6dd8985c18c65fba383a1de0f02ef18c95ffa8e8` (https://app.circleci.com/workflow/1ceed3b8-5789-4066-bb7f-d62108fe8962/job/cfc1bb95-a358-44b2-bec9-c53886771a6b).
 - [ ] Broader P0 gates remain open: resolve provisional SWENETR denomination, populated D1 migration compatibility, Worker/D1 integration, concurrency/reconciliation evidence, and full commission conservation.
 
 ## Current migration inventory (2026-10-27)
