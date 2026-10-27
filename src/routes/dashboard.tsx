@@ -76,6 +76,7 @@ function DashboardPage() {
           category: customCategory ? ("أخرى / صنف جديد / " + String(f.get("customCategory") || "").trim()).slice(0, 120) : String(f.get("category") || ""),
           brand: String(f.get("brand") || "").trim(),
           model: String(f.get("model") || "").trim(),
+          manufacturingYear: String(f.get("manufacturingYear") || "").trim(),
           variant: String(f.get("variant") || "").trim(),
           capacitySpec: String(f.get("capacitySpec") || "").trim(),
           memorySpec: String(f.get("memorySpec") || "").trim(),
@@ -344,6 +345,7 @@ function DashboardPage() {
                     <div className="sw-form-two">
                       <label>العلامة التجارية<input name="brand" maxLength={80} placeholder="مثال: Samsung" /></label>
                       <label>الموديل<input name="model" maxLength={120} placeholder="مثال: Galaxy S26" /></label>
+                      <label>سنة الصنع<input name="manufacturingYear" maxLength={10} inputMode="numeric" placeholder="مثال: 2025" /></label>
                       <label>اللون<input name="color" maxLength={60} placeholder="مثال: أسود" /></label>
                       <label>الحالة
                         <select name="condition" defaultValue="new">
