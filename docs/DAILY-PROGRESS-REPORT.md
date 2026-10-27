@@ -265,3 +265,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Review identified that migration 0118's notification immutability/deletion triggers were broader than intended and could affect unrelated notification types. Added migration `0119_scope_notification_audit_guards.sql` to recreate them only for route-linked `stockout_referral` rows, with the guard scoped to route-linked stockout notifications. The current notification table only permits stockout-referral rows, so an unrelated-system-row fixture is not schema-valid and was removed. Earlier migration history remains intact; runtime tests are still unexecuted.
+
+
+- Static review checkpoint (2026-10-27): rechecked `0103_referral_rewards_share_pool_conservation.sql`; its leading `+` characters are valid SQL arithmetic operators, not patch artifacts, so no migration edit was made. Confirmed Budget Surplus entries have immutable update/delete guards in `0063`, while `0104` enforces the shared referral cap on inserts. No settlement implementation or payout was enabled. The next gated step remains trusted server-side ancestry and transaction-route evidence resolvers, followed by a jointly designed atomic reserve reclassification contract. Runtime tests remain unexecuted.
