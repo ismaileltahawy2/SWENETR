@@ -569,11 +569,7 @@ test("stockout route ledger preserves route identity and forbids deletion", () =
         .run(),
     ).toThrow();
 
-    db.query(
-      `UPDATE stockout_referral_routes
-       SET route_status = 'restock_notified'
-       WHERE id = 'route-1'`,
-    ).run();
+    markRouteNotified(db, "route-1");
 
     expect(() =>
       db.query(
