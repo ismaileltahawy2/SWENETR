@@ -235,3 +235,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Updated the stockout candidate query and create handler to apply the same role requirement.
 - Added a regression test for a supplier-owned matching product; it asserts the route insert is rejected.
 - These source changes have not been executed with Bun/SQLite in this environment. No passing test, lint, typecheck, build, or CI status is claimed.
+
+
+### 2026-10-27 — Keep stockout candidate options aligned with route limits
+
+- Candidate lookup now returns an empty list after the third recorded route and excludes merchants already used for the same origin product.
+- This aligns UI options with existing SQL guards and reduces avoidable rejected attempts; route creation and database guards remain authoritative.
+- Runtime tests and CI remain unverified.
