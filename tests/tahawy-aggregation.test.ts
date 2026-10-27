@@ -49,7 +49,7 @@ describe("non-issuing TAHAWY aggregation planning", () => {
     expect(plan.tahawyRemainder).toBe(1n);
   });
 
-  test("calculates the choice threshold across both route buckets exactly", () => {
+  test("does not combine direct-live-currency claims into the SWENETR threshold", () => {
     const summary = summarizeTahawyAggregationLedger([
       { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "5000000000" },
       { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "5000000000" },
@@ -57,7 +57,8 @@ describe("non-issuing TAHAWY aggregation planning", () => {
     expect(summary.thresholdPathTahawy).toBe(5_000_000_000n);
     expect(summary.liveCurrencyChoiceTahawy).toBe(5_000_000_000n);
     expect(summary.eligibleTahawyTotal).toBe(TAHAWY_PER_CHOICE_THRESHOLD);
-    expect(summary.plan.choiceThresholdReached).toBe(true);
+    expect(summary.plan.plannedSwenetrUnits).toBe(50n);
+    expect(summary.plan.choiceThresholdReached).toBe(false);
   });
 
   test("subtracts compensating reversals without deleting original claims", () => {
