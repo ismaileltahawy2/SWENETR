@@ -239,3 +239,8 @@ These commits show recent fixes or regression coverage in the current branch. Th
 
 - Static review found the new unfulfilled-order regression test was changing a seeded `fulfilled` order back to `accepted`, which conflicts with the order state machine's terminal-state invariant. The fixture now accepts an explicit initial order state and seeds `accepted` directly for this test; no production state-machine rule was weakened.
 - Corrective test commit: `4ea0219b8a69893b2ce9ed8e9a9915f31a76a829`. CircleCI run #1898 was pending at last check. This is a plausible test-fixture defect found by static review, not a confirmed root cause from CircleCI logs; the private job log remains inaccessible through the available inspection path.
+
+## Current integrated verification — provisional SWENETR threshold fail-closed (2026-10-27)
+
+- `getMyTahawyAggregationLedgerStatus` now explicitly marks the displayed unit estimate as `planningOnly: true`, returns `swenetrDenominationReconciled: false`, and forces the operational `choiceThresholdReached` flag to `false` until the SWENETR denomination is reconciled. The pure arithmetic helper remains provisional only; it does not authorize a choice or financial action.
+- Integrated code commit `366752fa2ced066f357faf1c42f8ed0a7680d9e4` passed CircleCI `ci/circleci: verify` (https://app.circleci.com/workflow/423d7d57-3ae6-432f-8671-4f7365535870/job/5850002f-04ca-4b20-8296-a577ed148961). This run includes the corrected accepted-order test fixture and unique migration sequence. No local test execution or live D1 test is claimed.
