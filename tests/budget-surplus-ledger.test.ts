@@ -149,7 +149,7 @@ test("referral fractional minor-unit remainder has an explicit reason and conser
     const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
     insert.run(
       "surplus-referral-remainder", "surplus-allocation", "referral", 1,
-      "EGP", "fractional_minor_unit_remainder", "budget-surplus:referral-remainder",
+      "EGP", "referral_minor_unit_remainder", "budget-surplus:referral-remainder",
     );
 
     expect(() => insert.run(
