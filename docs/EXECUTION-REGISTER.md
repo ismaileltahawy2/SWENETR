@@ -1098,3 +1098,11 @@ The owner-approved multi-currency TAHAWY decision is now captured in the Master 
 **Stop/advance rule:** work on one numbered item at a time. For each item, record acceptance criteria, implement the smallest coherent change, add focused regression tests, run CircleCI, inspect the exact current commit status, update this register and then advance. If a test fails or the schema/attribution evidence is ambiguous, keep the affected path fail-closed and resolve that blocker before moving to the next item. Do not merge to main, deploy, or enable any financial operation.
 
 **Current test note:** the first mixed-currency regression fixture in commit `756087e87d330ac3666f8d71a81ee65767f75a78` failed CI (`#1924`). Inspection found its SAR row used the direct-live-currency route while asserting the SWENETR-eligible total, so the fixture was corrected to keep all three source currencies on the same route in commit `a4841ac95ed0e62e21e91e2706bacd478200cf3a`. CI for the corrected test commit was pending at last check; do not treat it as verified until the exact status becomes green.
+
+
+## P0-A1 CI fixture correction — 2026-10-27
+
+- [x] Traced the TAHAWY aggregation source-integrity test fixture against migration `0117_tahawy_claim_requires_fulfilled_order.sql`.
+- [x] Corrected `tests/tahawy-aggregation-context-integrity.test.ts` so the seeded source order is `fulfilled` rather than `accepted`. This aligns test setup with the database invariant that only finalized fulfilled orders can back a TAHAWY aggregation claim; production behavior was not weakened.
+- [ ] CircleCI for commit `930a46268146438040e36157da71faa74e01e4e7` was pending at the last exact status check. Do not mark the regression green until the same commit reports success.
+- [ ] Continue P0-A1 source-to-screen inventory after CI outcome; no runtime wallet or financial route was enabled or changed.
