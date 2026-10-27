@@ -375,3 +375,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Follow-up regression (2026-10-27): added an explicit padded `rule_version` case to the ancestry loader malformed-row tests. CircleCI reports **success** for `bfa587d1768f8d3d689450032321361666338600`: https://app.circleci.com/workflow/3930ebe9-1226-440f-9f56-f17a88188104/job/2cac511c-14de-4722-b899-1b9d1d3bc1d3. The loader correction and its focused regression coverage are green; reserve settlement end-to-end behavior remains a separate unfinished gate.
+
+
+- Referral-reserve migration contract test fix (2026-10-27): identified a concrete assertion mismatch: the test queried `trg_commission_referral_settlement_commit_guard` but omitted that same trigger from its expected-name set. Added it to the expected set. CircleCI is **success** for `e75b737a8633cbec960b4fa74efea7f22609f7d1`: https://app.circleci.com/workflow/fd588482-8d55-44be-b112-9f8417e618ca/job/9c1d2512-d74b-4fc8-be3d-a5247b5265bc. This is a verified test-contract correction; it does not by itself establish end-to-end settlement behavior.
