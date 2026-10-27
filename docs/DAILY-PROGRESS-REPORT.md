@@ -390,3 +390,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Settlement retry/idempotency regression (2026-10-27): extended the successful no-attribution integration test to attempt a duplicate settlement using the same allocation/reserve/idempotency key and assert the duplicate is rejected with exactly one settlement row remaining. CircleCI reports **success** for `c345a215ebac6c0992a67b90d69e5d52ea9e0640`: https://app.circleci.com/workflow/2737043b-6d42-4afa-834f-ff5a28162c61/job/67a00972-4403-4e04-9e6a-898d07577a6c. The same test asserts committed settlement and reclassification facts cannot be updated/deleted.
+
+
+- Mixed-destination referral settlement regression (2026-10-27): added a migrated-SQLite integration case splitting the 4-minor-unit referral reserve between a held tree reward (2) and an unearned-attribution Budget Surplus entry (2). The test commits the settlement and asserts reserve totals gross=4, consumed=4, pending=0 while the reward remains held (not payable). CircleCI reports **success** for `7527111dda7954e42d85e4b89ab66bdaac25e281`: https://app.circleci.com/workflow/14e66e2a-c4d1-4778-aa1c-5faffd70d0db/job/e5d0d3b4-80cf-4aeb-8e7b-de626a7ccc08. This covers one mixed tree-reward/surplus path; transaction-referral beneficiary attribution and payout remain disabled.
