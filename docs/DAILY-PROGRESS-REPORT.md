@@ -262,3 +262,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Added migration `0118_stockout_notifications_are_append_only.sql`: stockout notification identity/content cannot be reassigned or edited and audit records cannot be deleted; `read_at` remains mutable. Added regression assertions and adjusted the incomplete-batch fixture to use a partial notification set without deleting audit data. Bun tests and CI are still unverified.
+
+
+- Review identified that migration 0118's notification immutability/deletion triggers were broader than intended and could affect unrelated notification types. Added migration `0119_scope_notification_audit_guards.sql` to recreate them only for route-linked `stockout_referral` rows, plus a regression assertion that an unrelated route-less `system` notification remains deletable. Earlier migration history remains intact; runtime tests are still unexecuted.
