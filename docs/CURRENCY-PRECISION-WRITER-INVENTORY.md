@@ -136,3 +136,21 @@ A branch-tree-driven inspection of the commerce modules and focused tests found 
 ### Scope limitation
 
 This pass enumerated the current `src/lib/commerce/*.ts` modules plus selected API and focused tests from the branch tree. It has not yet proven completeness across all routes, scripts, test fixtures, migrations, generated code, or future/dead code. No authoritative currency precision registry has been selected, and no schema/runtime change is justified yet. Keep the registry work at evidence-gathering/design stage.
+
+
+## Financial schema pass — selected canonical migrations — 2026-10-27
+
+Inspected the following migrations directly to separate amount precision from currency provenance:
+
+- `0002_commerce_core.sql`: product `price_minor` and order `unit_price_minor` are integer minor-unit amounts; product/order currency has an EGP default. The product-creation handler currently explicitly stores EGP.
+- `0018_currency_conversion_snapshots.sql`: immutable exchange-rate snapshots and immutable conversion records store currency codes, integer source/target minor amounts, source/target digit counts, rounding rule and conversion-rule version. Constraints bind conversion currency pair/rate to the rate snapshot and require same-currency identity. There is no separate immutable currency-precision registry identifier or dataset version.
+- `0063_budget_surplus_unearned_commission.sql`: Budget Surplus minor-unit entries retain currency and enforce currency equality with their commission allocation; pool-cap triggers conserve bucket amounts. Do not aggregate nominal amounts across currency codes.
+- `0064_fixed_commission_components_and_referral_ledgers.sql`: referral-tree and transaction-referral minor-unit rewards retain currency and are constrained to match the source commission allocation currency. The same migration adds exact TAHAWY component snapshots to allocations.
+- `0068_exact_tahawy_component_accrual_ledger.sql`: component-accrual and TAHAWY surplus rows retain currency and immutable TAHAWY text amounts; database guards compare them with immutable allocation snapshots. TAHAWY values are not minor-unit amounts, so they must not be reinterpreted as such.
+- `0069_association_reward_tahawy_ledger.sql` and `0071_referral_tree_reward_tahawy.sql`: association/referral TAHAWY entitlement amounts are recorded separately from minor-unit projections and preserve currency context, but do not identify a precision registry version.
+- `0072_tahawy_aggregation_book.sql`: source amount, source currency and source minor digits are recorded for claims/reversals, and reversal facts must match the original claim. No currency precision registry version is recorded. This is an append-only claim/compensation book, not a live wallet or settlement ledger.
+- `0081`–`0085` enforce exact safe-integer bounds on several minor-unit financial tables; `0118` preserves Association TAHAWY pool conservation using decimal text to avoid signed 64-bit overflow. These bounds/conservation guards are valuable but do not prove historical currency precision provenance.
+
+### Schema conclusion
+
+Existing constraints already protect currency matching, immutable financial facts, idempotency, safe integer bounds, TAHAWY separation and several pool-conservation invariants. The missing evidence is specifically the authoritative origin/version of minor-unit precision for applicable historical and future records—not a reason to weaken existing checks or change ledger arithmetic. A future registry design must be additive, preserve old records without fabricating their provenance, and prove upgrade behavior on a populated database before adoption.
