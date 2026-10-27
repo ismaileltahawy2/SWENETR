@@ -212,3 +212,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 - Added two regression cases to `tests/commission-reserve-terminal-states.test.ts` covering both insertion orders for a referral reserve and reward rows, plus a surplus entry attempt.
 - These tests are committed but have not been executed. GitHub Actions returned no workflow runs for the latest commit; CircleCI status is not verified.
+
+
+### 2026-10-27 — Stockout route orchestration contract documented
+
+- Added `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` based on migrations `0108`–`0115` and the pure stockout eligibility helper.
+- Documented server authorization, trusted persisted eligibility evidence, contiguous attempts, idempotency, atomic route + notification creation, rollback on notification failure, and third-attempt hide behavior.
+- Added two referral-pool conservation regression cases to `tests/commission-reserve-terminal-states.test.ts` covering both reserve/reward insertion orders and a surplus attempt.
+- These tests remain unexecuted. GitHub Actions has no workflow run for the recent commits; CircleCI status remains unverified. No test pass is claimed.
