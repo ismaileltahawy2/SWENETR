@@ -128,3 +128,17 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Still open:** project-wide completion remains **Baseline pending audit**; this single green CI result is not production acceptance and does not close the wider P0 Worker/D1, migration, authorization and concurrency audit.
 - **Next dependency-ready priority:** continue the documented P0 review of local Worker/D1 integration, migration-chain repeatability, and authorization/idempotency/concurrency failure cases. Do not activate payouts, settlement or SWENETR issuance.
 - **Hours:** no reliable elapsed-hours measurement is available from the tool activity; do not add an invented increment to the historical 312-hour baseline. Track only when measured.
+
+
+## 2026-10-27 — P0-A initial schema-to-UI inventory
+
+- **Branch:** `fix/commission-reserve-terminal-states`
+- **Branch head after inventory commit:** `d9d3b369241a8789b9b9358db168c5de3fa966ce`
+- **Documentation commit:** [`d9d3b369241a8789b9b9358db168c5de3fa966ce`](https://github.com/ismaileltahawy2/SWENETR/commit/d9d3b369241a8789b9b9358db168c5de3fa966ce)
+- **Completed:** added [`docs/P0-SCHEMA-TO-UI-INVENTORY.md`](https://github.com/ismaileltahawy2/SWENETR/blob/fix/commission-reserve-terminal-states/docs/P0-SCHEMA-TO-UI-INVENTORY.md), mapping observed commerce/order, commission, Budget Surplus, TAHAWY, product identity/stockout, and security schema/helper/test files with explicit evidence limits.
+- **Important finding:** legacy 50/40/10 calculation remains alongside the new 50/20/20/10 component path. The helper comments say compatibility is retained until all consumers and persisted schema are migrated atomically. This is a call-site audit item, not a reason to change the split helper in isolation.
+- **Tests executed in this documentation pass:** none. The GitHub source-reading tools do not execute Bun tests or local Worker/D1. Do not mark this change tested.
+- **CI:** current CircleCI status for this branch head has not been verified in this pass; GitHub Actions status is not a substitute for the branch's CircleCI result.
+- **Overall completion:** Baseline pending audit; the task inventory is not yet fully decomposed and end-to-end evidence is incomplete.
+- **Next task:** verify the exact CircleCI run for the current branch head, then execute/inspect the P0 migration-chain and local Worker/D1 evidence; continue one reproducible failure at a time.
+- **Hours:** no measured elapsed-hours figure is available; do not invent an increment over the historical 312-hour baseline.
