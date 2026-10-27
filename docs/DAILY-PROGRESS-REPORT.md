@@ -372,3 +372,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Referral ancestry loader fix (2026-10-27): the malformed-row regression cases included padded edge IDs and padded rule versions, but the loader previously checked only that these values were nonblank. Added strict trim-equality checks for both fields so malformed persisted facts fail closed. CircleCI reports **success** for fix commit `11aa30488bf5bdb44dd4b4b3975b9482d39ad897`: https://app.circleci.com/workflow/3c4f941c-90b9-41b3-a99d-d5e26380101e/job/8a52e673-054d-4c47-9ba0-72621345dbb6. This is the first concrete loader correction in this round with a currently confirmed green check.
+
+
+- Follow-up regression (2026-10-27): added an explicit padded `rule_version` case to the ancestry loader malformed-row tests. CircleCI reports **success** for `bfa587d1768f8d3d689450032321361666338600`: https://app.circleci.com/workflow/3930ebe9-1226-440f-9f56-f17a88188104/job/2cac511c-14de-4722-b899-1b9d1d3bc1d3. The loader correction and its focused regression coverage are green; reserve settlement end-to-end behavior remains a separate unfinished gate.
