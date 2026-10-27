@@ -111,7 +111,7 @@ describe("currency-scoped TAHAWY aggregation", () => {
     const summaries = summarizeTahawyAggregationByCurrencyContext([
       { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "125", source_currency: "USD", source_minor_digits: 2 },
       { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "200", source_currency: "EUR", source_minor_digits: 2 },
-      { entry_kind: "claim", route_choice: "direct_live_currency", amount_tahawy: "175", source_currency: "SAR", source_minor_digits: 2 },
+      { entry_kind: "claim", route_choice: "swenetr_threshold", amount_tahawy: "175", source_currency: "SAR", source_minor_digits: 2 },
     ] as const);
 
     expect(summaries).toHaveLength(3);
