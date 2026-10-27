@@ -1061,3 +1061,11 @@ For every future owner addition, record requirement and approval status, assess 
 - [x] Added SQLite migration/invariant coverage proving 333 + 333 + 333 + 1 remainder exactly conserves a 1,000-TAHAWY Association pool and rejects an extra unit.
 - [x] CircleCI `ci/circleci: verify` passed on integrated commit `c7f3e161a5f262a07ed8e64e3a0ea64770a2552b` (https://app.circleci.com/workflow/5d471810-7485-4468-b4b6-af20561d5e8d/job/329916b4-3807-49c8-9fb1-a078af003b34).
 - [ ] Remaining: add end-to-end fulfillment tests that exercise the server batch (not only migration-level pool guards), plus reversal/compensation and retry/concurrency proofs. No payout, TAHAWY settlement, or SWENETR issuance is enabled by this checkpoint.
+
+
+## Referral component separation audit — 2026-10-27
+
+- [x] Schema review confirmed `transaction_referral_rewards` stores recipient-level `amount_minor`, currency, eligibility snapshot and held status, but does not yet store recipient-level `amount_tahawy`. The TAHAWY recipient column currently exists for `referral_tree_rewards` only.
+- [x] Fulfillment currently creates a generic `commission_reserves` row for the aggregate legacy referral share while attribution evidence for both 20% components is not fully wired. This is intentionally fail-closed and is not evidence that the two 20% components have been distributed.
+- [ ] **P1 remains open:** implement the verified merchant reroute/transaction-referral recipient workflow, add exact TAHAWY per-recipient entries with source currency context, floor-divide equal beneficiary shares, and route only confirmed TAHAWY remainder to `budget_surplus_tahawy_entries` under component `transaction_referral`. Keep the registration ancestry 20% ledger separate and preserve its recursive parent-half-child rule.
+- [ ] Required before acceptance: prove the two 20% components reconcile independently; no order referral code is treated as reroute evidence; no combined reserve is released into either component without reviewed disposition; test missing/ambiguous routes, duplicate merchant IDs, zero/one/many beneficiaries, floor remainders, retries, eligibility races, reversals/compensation, arbitrary-precision TAHAWY caps, and owner-only surplus access. No payout or settlement may be enabled to close this item.
