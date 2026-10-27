@@ -169,3 +169,19 @@ Reviewed migrations `0019`–`0028` and `0029`–`0061` in targeted batches.
 - `0060_order_request_idempotency.sql` adds order idempotency; it does not add precision provenance.
 
 This pass focused on migration behavior and invariants, not a populated-database execution. Migration inventory and upgrade/replay tests remain necessary before any schema proposal.
+
+
+## Remaining financial-ledger guard review — 2026-10-27
+
+The additional migration batches confirm these invariants across the later ledger evolution:
+
+- `0062` and `0098` preserve order commercial snapshots, with a narrowly scoped compatibility exception for an old zero commission basis being normalized to the order total. Do not broaden that exception.
+- `0065` versions commission split rules; `0066`–`0067` and `0086`–`0104` add referral-tree identity, eligibility, cycle, attribution, terminal-state, positive-amount, safe-integer, component-cap and aggregate share/pool conservation guards. Currency matching is checked against the allocation/order, but precision-registry provenance is not added.
+- `0073`–`0080` enforce canonical conversion identity, bind optional aggregation FX evidence to the exact currency/rate snapshot metadata, verify ownership and amount/currency of claimed source entitlements, reject terminal source entitlements, cap Association TAHAWY allocations with arbitrary-precision decimal-text arithmetic, and require immutable compensating reversals before source cancellation/reversal.
+- `0091` and `0093` explicitly keep commission-component and Association TAHAWY settlement/payout disabled; `0092` and `0094` enforce nonblank idempotency keys. These restrictions remain in force.
+- `0106`–`0107` audit owner policy settings; `0108`–`0115` implement stockout reroute sequencing, verified identity, three fulfilled-sale eligibility, notification-before-next-attempt, and hide-after-final-notification rules. These are not currency precision writers, but were included in the migration pass to distinguish nonfinancial schema changes from the money-bearing paths.
+- `0116`–`0119` strengthen aggregation source reservation, fulfilled-order requirements, Association floor-remainder surplus conservation, and required source amount. They protect exact entitlement linkage without recording the currency registry version.
+
+### Current inventory coverage statement
+
+Targeted direct reads have now covered the migration ranges `0018`–`0119` in batches with emphasis on money, FX, commission, TAHAWY and settlement controls, plus selected core schema `0002`. This is a broad targeted review, not a machine-verified exhaustive scan of every SQL statement or populated-database migration execution. Before adding registry metadata, still run the complete migration suite against both a clean database and a representative populated database, then add explicit tests for legacy records with unknown precision provenance.
