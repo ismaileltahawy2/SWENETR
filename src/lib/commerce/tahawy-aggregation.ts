@@ -83,7 +83,9 @@ export function summarizeTahawyAggregationLedger(
     thresholdPathTahawy,
     liveCurrencyChoiceTahawy,
     eligibleTahawyTotal,
-    plan: calculateTahawyAggregationPlan(eligibleTahawyTotal),
+    // Only TAHAWY routed to the future SWENETR path counts toward its threshold.
+    // Direct-live-currency claims must not unlock the SWENETR choice.
+    plan: calculateTahawyAggregationPlan(thresholdPathTahawy),
   };
 }
 
