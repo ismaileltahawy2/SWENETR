@@ -38,6 +38,19 @@ Consequences and guardrails:
 
 This is a confirmed schema-level blocker, not a test failure: no runtime test was run as part of this review.
 
+### Proposed route-to-order evidence contract (design only; not migrated)
+
+A future implementation should use a dedicated append-only evidence relation rather than adding mutable attribution fields to historical route rows. Candidate minimum facts:
+
+- Stable evidence ID, `route_id`, `order_id`, `allocation_id`, evidence timestamp, and a canonical JSON snapshot of the verified checks.
+- A unique constraint on `order_id` so one order cannot be attributed to multiple stockout routes. Do not make `route_id` unique without an explicit business decision: one reroute may plausibly result in more than one independent customer order.
+- Insert only after the order is `fulfilled`, the commission allocation exists for that same order, the order product equals the route's receiving product, the order merchant equals the route's receiving merchant, and the product canonical identity equals the route identity.
+- Verify route state is `restock_notified` or `listing_hidden`; a bare `created` route is not sufficient evidence.
+- Preserve a snapshot of the route/order/allocation identifiers and the exact eligibility rule version. The caller must not supply trusted merchant, product, allocation, fulfillment, or canonical identity facts without the database resolver independently matching them.
+- Keep reversal/return handling in a separate append-only compensating evidence/ledger path; do not delete or rewrite a fulfilled-order evidence row. The eventual reward writer and reserve reclassification must share one transaction and idempotency contract.
+
+Before implementing this candidate, review the cardinality and lifecycle against the approved transaction-referral policy and existing order/commission state machine. This section is a proposed design contract, not evidence that the table or runtime resolver exists.
+
 ## Required database invariants and regression cases
 
 - Component totals never exceed the immutable tree or transaction 20% share.
