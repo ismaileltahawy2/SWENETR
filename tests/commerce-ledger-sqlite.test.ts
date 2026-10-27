@@ -1807,6 +1807,28 @@ test("v2 referral settlement rolls back every destination when a later destinati
       .toEqual({ count: 0 });
     expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-rollback-atomic'").get())
       .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
+
+    // A fresh, valid retry can reuse the rolled-back destination identifiers and consume the reserve once.
+    const retryAfterRollback = db.transaction(() => {
+      db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("reclass-rollback-tree", "settlement-rollback-atomic", "allocation-rollback-atomic", "reserve-rollback-atomic", "referral_tree", "referral_tree_reward", "reward-rollback-tree", 2, "EGP", "reclass:rollback-tree");
+      db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("reclass-rollback-transaction", "settlement-rollback-atomic", "allocation-rollback-atomic", "reserve-rollback-atomic", "transaction_referral", "transaction_referral_reward", "reward-rollback-transaction", 2, "EGP", "reclass:rollback-transaction");
+      db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'held')")
+        .run("reward-rollback-tree", "allocation-rollback-atomic", "order-1", "tree-beneficiary-rollback", "customer-1", 0, 2, "EGP", "referral-tree-v1-parent-half-child", "{}", "{\"verified\":true}");
+      db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,'held')")
+        .run("reward-rollback-transaction", "allocation-rollback-atomic", "order-1", "merchant-1", "reroute-merchant-rollback", 2, "EGP", "transaction-referral-v1", "{\"verified\":true}");
+      db.query("UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-rollback-atomic'").run();
+    });
+    expect(() => retryAfterRollback()).not.toThrow();
+    expect(db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-rollback-atomic'").get())
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-rollback-atomic'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 4, pending_minor: 0 });
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id='reward-rollback-tree'").get())
+      .toEqual({ status: "held" });
+    expect(db.query("SELECT status FROM transaction_referral_rewards WHERE id='reward-rollback-transaction'").get())
+      .toEqual({ status: "held" });
   } finally {
     db.close();
   }
