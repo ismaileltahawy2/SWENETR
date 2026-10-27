@@ -98,8 +98,8 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest verified implementation correction: `11aa30488bf5bdb44dd4b4b3975b9482d39ad897`; CircleCI reports **success**: https://app.circleci.com/workflow/3c4f941c-90b9-41b3-a99d-d5e26380101e/job/8a52e673-054d-4c47-9ba0-72621345dbb6.
-- The loader now rejects padded edge IDs and padded rule-version strings, matching the malformed-row regression contract.
+- Latest confirmed ancestry regression commit: `bfa587d1768f8d3d689450032321361666338600`; CircleCI reports **success**: https://app.circleci.com/workflow/3930ebe9-1226-440f-9f56-f17a88188104/job/2cac511c-14de-4722-b899-1b9d1d3bc1d3.
+- The loader rejects padded edge IDs, padded rule-version strings, blank/malformed ancestry fields, unknown statuses, child mismatches, cycles, excessive depth, duplicate edges, missing result arrays, and read exceptions.
 - Earlier isolated commits `fd39f135158141403a94fb8a39b699c27abc8784` (ancestry tests) and `6820acaf7b6614b3d5f4a976146ed66368f43829` (reserve migration contract) later showed failure on status refreshes (#2170 and #2168). Their precise causes remain unverified because CircleCI details returned `login_required`; do not claim those isolated commits are green.
 - Reserve migration tests currently establish schema/trigger presence and append-only trigger presence, but end-to-end settlement conservation still needs behavioral integration tests.
 - Settlement writers and payouts remain disabled pending verified integration and owner-approved transaction-referral attribution policy.
