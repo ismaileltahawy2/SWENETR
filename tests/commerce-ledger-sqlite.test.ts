@@ -1769,3 +1769,45 @@ test("v2 referral settlement conserves both held reward destination types", () =
     db.close();
   }
 });
+
+test("v2 referral settlement rolls back every destination when a later destination insert fails", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("tree-beneficiary-rollback", "Tree Beneficiary", "tree-beneficiary-rollback@example.invalid", "test-hash", "test-salt", "customer");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("reroute-merchant-rollback", "Reroute Merchant", "reroute-merchant-rollback@example.invalid", "test-hash", "test-salt", "merchant");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-rollback-atomic", "order-1", "commission:rollback-atomic", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-rollback-atomic", "allocation-rollback-atomic", "referral", 4, "held_for_review");
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)")
+      .run("settlement-rollback-atomic", "allocation-rollback-atomic", "order-1", "reserve-rollback-atomic", "settlement:rollback-atomic", "EGP", "{\"source\":\"atomic_rollback_test\"}");
+
+    const settleAttempt = db.transaction(() => {
+      db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("reclass-rollback-tree", "settlement-rollback-atomic", "allocation-rollback-atomic", "reserve-rollback-atomic", "referral_tree", "referral_tree_reward", "reward-rollback-tree", 2, "EGP", "reclass:rollback-tree");
+      db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'held')")
+        .run("reward-rollback-tree", "allocation-rollback-atomic", "order-1", "tree-beneficiary-rollback", "customer-1", 0, 2, "EGP", "referral-tree-v1-parent-half-child", "{}", "{\"verified\":true}");
+      // Deliberately violate the beneficiary FK after the first destination has been written.
+      db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,'held')")
+        .run("reward-rollback-transaction", "allocation-rollback-atomic", "order-1", "missing-beneficiary", "reroute-merchant-rollback", 2, "EGP", "transaction-referral-v1", "{\"verified\":true}");
+      db.query("UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id='settlement-rollback-atomic'").run();
+    });
+
+    expect(() => settleAttempt()).toThrow();
+    expect(db.query("SELECT status,committed_at FROM commission_referral_settlements WHERE id='settlement-rollback-atomic'").get())
+      .toEqual({ status: "preparing", committed_at: null });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-rollback-atomic'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='reward-rollback-tree'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='reward-rollback-transaction'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-rollback-atomic'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 4 });
+  } finally {
+    db.close();
+  }
+});
