@@ -197,6 +197,64 @@ function insertRoute(
   );
 }
 
+test("incomplete route notification state rolls back the route batch sentinel", () => {
+  const db = createDatabase();
+
+  try {
+    const routeId = "route-atomicity-sentinel";
+    const insertWithCommitGuard = db.transaction(() => {
+      insertRoute(db, {
+        id: routeId,
+        idempotencyKey: "route-atomicity-sentinel-key",
+      });
+
+      db.query(
+        `INSERT INTO user_notifications
+          (id,user_id,kind,route_id,title,message)
+         VALUES (?,?,'stockout_referral',?,?,?)`,
+      ).run(
+        "origin-only-notification",
+        "merchant-a",
+        routeId,
+        "Route created",
+        "Only the origin was notified",
+      );
+
+      db.query(
+        `INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)
+         SELECT ?,NULL,'stockout_referral',?,'route_commit_guard','route commit guard'
+         WHERE NOT EXISTS (
+           SELECT 1 FROM stockout_referral_routes r
+           WHERE r.id=? AND r.route_status='restock_notified'
+             AND (SELECT COUNT(*) FROM user_notifications n
+                  WHERE n.route_id=r.id AND n.kind='stockout_referral'
+                    AND n.user_id IN (?,?))=2
+         )`,
+      ).run(
+        "route-atomicity-sentinel",
+        routeId,
+        routeId,
+        "merchant-a",
+        "merchant-b",
+      );
+    });
+
+    expect(() => insertWithCommitGuard()).toThrow(/NOT NULL constraint failed/);
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id=?",
+      ).get(routeId),
+    ).toEqual({ count: 0 });
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM user_notifications WHERE route_id=?",
+      ).get(routeId),
+    ).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test(
   "stockout route ledger accepts an eligible, identity-matched, out-of-stock origin",
   () => {
