@@ -130,3 +130,14 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - The user-provided Pipeline #2225 overview remains the strongest current test-detail evidence for commit `d17b63b55207545666cb41d5d9a600a5aa91a924`: 607 selected tests, 307 passed, 300 failed. It lists test names and suite counts but not assertion messages or stack traces.
 - The repository's CircleCI test-suite definition discovers all top-level `tests/*.test.ts` files and runs each discovered test atom with Bun's JUnit reporter. The uploaded test-results step completed in the supplied run, so the next evidence source is the failed test's expanded detail or its JUnit artifact, not another edit to the financial triggers.
 - Current verified outcome: CI is red; root cause is still unconfirmed. No code-level repair or local test execution is claimed. Preserve the no-payout/no-runtime-settlement guard until the exact failing error is available.
+
+
+## Root cause identified from CircleCI test detail — 2026-10-27
+
+- The user supplied the first concrete failure from Pipeline #2225:
+  `SQLiteError: error in trigger trg_association_reward_pool_cap_update: no such table: main.budget_surplus_entries`
+  at `createMigratedDatabase (tests/commission-reserve-terminal-states.test.ts:16:64)`.
+- This is a migration/bootstrap dependency failure, not an individual assertion failure in the newly added referral-reserve negative tests. The shared test helper applies every numbered SQL migration in sorted filename order, and many suites use the same migration bootstrap; one invalid trigger/table dependency can therefore explain the broad cross-suite failure pattern.
+- Proven failing dependency: trigger `trg_association_reward_pool_cap_update` references `budget_surplus_entries` at a point where SQLite reports that table absent. Exact migration file/order still needs to be located before making the smallest safe code change.
+- Next action: locate the migration that creates this trigger and the migration that creates `budget_surplus_entries`; reconcile dependency ordering or defer trigger creation until its referenced table exists. Add a regression that applies all migrations from a fresh in-memory database, then run the focused suite and full suite in CI.
+- Do not weaken the financial cap or delete the trigger to silence the error. No source fix or test pass is claimed yet; the CI result remains red until a subsequent run proves otherwise.
