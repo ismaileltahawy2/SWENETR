@@ -1010,3 +1010,10 @@ For every future owner addition, record requirement and approval status, assess 
 - [x] The preceding test commit `8ec1488811445b8ebe159b109676e83dd2efd474` has a successful `ci/circleci: verify` status. The current test-title clarification is a new commit and must receive its own CI result before it is considered verified.
 - [ ] Handler behavior remains fail-closed for `direct_live_currency`: `recordMyTahawyAggregationChoice` returns before writing any claim. Do not enable live-currency conversion or payout as part of this test-only change.
 - [ ] Remaining acceptance gates are unchanged: populated D1 compatibility/reconciliation, exact Association pool conservation including held remainder, recipient-level transaction-referral TAHAWY allocation, and component-level reserve/reversal conservation. No local test run or live D1 run is claimed.
+
+## 2026-10-27 — CircleCI failure triage: aggregation-route regression
+
+- [x] Compared CI status across the exact commits: `bf7aa68` and `8ec1488` report `ci/circleci: verify` success; `e807ce8` and `227e9fa` report failure. The code behavior between `8ec1488` and `e807ce8` changed only the regression-test title; `227e9fa` adds this register note.
+- [ ] Root cause is **not yet established**. CircleCI run pages `#1855` and `#1856` require sign-in in the available inspection path, so no failing assertion or stack trace has been observed. Do not attribute the failure to a specific test or change without logs.
+- [ ] Next verification: inspect the failing CircleCI job logs in the signed-in CircleCI UI, identify the first failing command/assertion, then patch only that evidenced cause. Do not weaken financial triggers, payout gates, or immutable ledger constraints to obtain a green run.
+- The successful status on `8ec1488` remains a valid result for that exact commit only; no pass is claimed for `e807ce8` or later commits. No local test execution is claimed.
