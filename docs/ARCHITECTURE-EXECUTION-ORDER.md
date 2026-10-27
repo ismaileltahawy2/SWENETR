@@ -141,3 +141,11 @@ Every new owner request must be recorded with its date, decision, affected subsy
 - Proven failing dependency: trigger `trg_association_reward_pool_cap_update` references `budget_surplus_entries` at a point where SQLite reports that table absent. Exact migration file/order still needs to be located before making the smallest safe code change.
 - Next action: locate the migration that creates this trigger and the migration that creates `budget_surplus_entries`; reconcile dependency ordering or defer trigger creation until its referenced table exists. Add a regression that applies all migrations from a fresh in-memory database, then run the focused suite and full suite in CI.
 - Do not weaken the financial cap or delete the trigger to silence the error. No source fix or test pass is claimed yet; the CI result remains red until a subsequent run proves otherwise.
+
+
+## Migration bootstrap repair — 2026-10-27
+
+- **Root cause located:** `migrations/0121_budget_surplus_referral_remainder_reason.sql` rebuilds `budget_surplus_entries` by dropping and renaming the table, but its pre-rebuild trigger cleanup omitted `trg_association_reward_pool_cap_update`. That trigger references the rebuilt table, so it remained attached to the schema while its target table was swapped and caused SQLite migration/bootstrap failure.
+- **Source change committed:** `ff35ff56e57a7ba8003c24369a9221b77cca7f46` drops `trg_association_reward_pool_cap_update` before the table rebuild and recreates it after the replacement table is renamed, preserving the existing cap across association rewards, association reserves, and Budget Surplus.
+- The existing migration-bootstrap helpers in the test suite apply all numbered migrations to a fresh in-memory SQLite database, so the previously failing setup is directly exercised by the focused tests. No test result is claimed yet.
+- **Verification pending:** CircleCI `ci/circleci: verify` for the fix commit is pending at https://circleci.com/gh/ismaileltahawy2/SWENETR/2220. Do not mark the source fix tested until CI reports the result. Runtime settlement/payout remains disabled; no merge or public release is authorized.
