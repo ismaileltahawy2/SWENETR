@@ -98,11 +98,11 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest ancestry regression commit: `fd39f135158141403a94fb8a39b699c27abc8784`; its status changed from previously observed success to **failure** on later refresh (#2170). Do not treat it as currently green.
-- Referral ancestry regression coverage now includes missing result arrays, query exceptions, child mismatch, null/incomplete rows, blank/padded identifiers, invalid status/rule facts, cycles, duplicate rows, and the depth cap.
-- Referral reserve migration test commit `6820acaf7b6614b3d5f4a976146ed66368f43829` also changed from previously observed success to **failure** on later refresh (#2168). It checks expected tables, reserve view, settlement/reward/surplus guard presence, and append-only trigger presence, but must be treated as unverified until a fresh successful status is confirmed.
-- Historical isolated migration-test commit `259bbc3d55a288f20e4d5ddc89da53dce06da009` has conflicting status history (latest refresh showed failure #2162). CircleCI details are inaccessible (`login_required`), so its isolated failure cause remains unknown; do not treat that commit as clean.
-- CircleCI job details are currently inaccessible (`login_required`), so the cause of these status changes is unknown. These tests are not confirmed green at the latest refresh. They target loader behavior and migration objects, not end-to-end settlement or payouts. Settlement writers and payouts remain disabled pending verified integration and owner-approved transaction-referral attribution policy.
+- Latest verified implementation correction: `11aa30488bf5bdb44dd4b4b3975b9482d39ad897`; CircleCI reports **success**: https://app.circleci.com/workflow/3c4f941c-90b9-41b3-a99d-d5e26380101e/job/8a52e673-054d-4c47-9ba0-72621345dbb6.
+- The loader now rejects padded edge IDs and padded rule-version strings, matching the malformed-row regression contract.
+- Earlier isolated commits `fd39f135158141403a94fb8a39b699c27abc8784` (ancestry tests) and `6820acaf7b6614b3d5f4a976146ed66368f43829` (reserve migration contract) later showed failure on status refreshes (#2170 and #2168). Their precise causes remain unverified because CircleCI details returned `login_required`; do not claim those isolated commits are green.
+- Reserve migration tests currently establish schema/trigger presence and append-only trigger presence, but end-to-end settlement conservation still needs behavioral integration tests.
+- Settlement writers and payouts remain disabled pending verified integration and owner-approved transaction-referral attribution policy.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
 ## Change intake rule
