@@ -100,12 +100,14 @@ function createDatabase() {
     "canonical-1",
   );
 
-  for (const id of ["fulfilled-order-1", "fulfilled-order-2", "fulfilled-order-3"]) {
+  for (const [index, id] of ["fulfilled-order-1", "fulfilled-order-2", "fulfilled-order-3"].entries()) {
     db.query(
       `INSERT INTO orders
         (id, product_id, merchant_id, customer_name, customer_phone,
-         delivery_address, quantity, unit_price_minor, total_minor, status)
-       VALUES (?, ?, ?, ?, ?, ?, 1, 100, 100, 'fulfilled')`,
+         delivery_address, quantity, unit_price_minor, total_minor,
+         commission_basis_minor, currency, canonical_product_id,
+         idempotency_key, status)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 10000, 10000, 10000, 'EGP', ?, ?, 'accepted')`,
     ).run(
       id,
       "origin-product",
@@ -113,7 +115,23 @@ function createDatabase() {
       "Test Customer",
       "01000000000",
       "Test Address",
+      "canonical-1",
+      `test-fulfilled-idempotency-${index + 1}`,
     );
+
+    db.query(
+      `INSERT INTO commission_allocations
+        (id, order_id, idempotency_key, currency, gross_minor,
+         commission_minor, project_share_minor, referral_share_minor,
+         association_pool_minor)
+       VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
+    ).run(
+      `allocation-${index + 1}`,
+      id,
+      `test-commission-idempotency-${index + 1}`,
+    );
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
   }
 
   return db;
