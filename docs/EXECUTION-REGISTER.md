@@ -1035,3 +1035,9 @@ For every future owner addition, record requirement and approval status, assess 
 ## Current migration inventory (2026-10-27)
 
 - Current branch inventory: 116 SQL migrations, latest prefix `0117`, no duplicate numeric prefixes. This supersedes earlier inventory counts recorded above.
+
+## Latest integrated TAHAWY checkpoint (2026-10-27)
+
+- [x] Route-claim database guards are on unique migration versions `0116` and `0117`; the regression suite checks unique numeric prefixes and uses a valid initial `accepted` order state for the unfulfilled-order case.
+- [x] The aggregation-status endpoint now fails closed on the unresolved SWENETR denomination: `planningOnly=true`, `swenetrDenominationReconciled=false`, and `choiceThresholdReached=false` until explicit reconciliation.
+- [x] CircleCI `ci/circleci: verify` passed for integrated code commit `366752fa2ced066f357faf1c42f8ed0a7680d9e4` (https://app.circleci.com/workflow/423d7d57-3ae6-432f-8671-4f7365535870/job/5850002f-04ca-4b20-8296-a577ed148961). This does not close populated D1 compatibility, transaction-referral TAHAWY allocation, or the wider commission conservation acceptance gates.
