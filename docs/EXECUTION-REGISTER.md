@@ -1174,7 +1174,7 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [ ] Trace every writer and consumer of currency, `amount_minor`, `source_amount_minor`, and precision digits across source, workers, routes, scripts, tests, triggers, and migrations. Code-search output is incomplete, so no exhaustive claim is made.
 - [ ] Select and document an authoritative currency dataset and update/versioning policy before seeding a registry. Do not create a partial registry or fabricate provenance for historical rows.
 - [ ] Design immutable registry versions, source-time snapshots, matching constraints, legacy unknown-provenance handling, and clean-install/populated-upgrade tests before implementation.
-- [ ] **CI is currently failing on the latest checked head** `db399552e1a392c037528be056a2c227b6832abd`, CircleCI run [1949](https://circleci.com/gh/ismaileltahawy2/SWENETR/1949). The run page is not accessible through the current inspection path, so the exact failing step remains unverified; documentation changes do not claim to fix it.
+- [x] Commit `e7c99d9785db5180c88e0eaf8395a214819aecce` had `ci/circleci: verify` **success** at the last check. This result applies to that commit only; later changes require a fresh status check.
 
 
 ### Precision writer follow-up — 2026-10-27
@@ -1184,3 +1184,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [x] Confirmed the persisted conversion writer resolves source/target digits using runtime `Intl` and rejects settlement, but the stored immutable conversion/retry payload currently lacks a currency-registry version.
 - [ ] Trace all callers of the pure helpers and persisted writer; enforce registry-resolved currency/digits/version context at financial persistence boundaries, not by trusting a caller-provided digit count.
 - [ ] Extend conversion schema, immutable payload equality, and migration tests only after the authoritative registry source/version policy is approved and legacy unknown provenance is defined.
+
+
+### Precision arithmetic follow-up — 2026-10-27
+
+- [x] Rechecked the combined status on commit `e7c99d9785db5180c88e0eaf8395a214819aecce`: `ci/circleci: verify` was **success** for that exact commit.
+- [x] Documented the additional TAHAWY FX arithmetic boundary, exact fractional-remainder contract, currency-context aggregation, duplicate pure-arithmetic implementation, and missing registry-version component in immutable conversion retries.
+- [ ] Re-check CI after this documentation follow-up; the success above does not transfer to later commits.
+- [ ] Continue tracing callers and persisted writers before proposing schema changes. No currency registry has been selected or implemented, and financial activation remains blocked.
