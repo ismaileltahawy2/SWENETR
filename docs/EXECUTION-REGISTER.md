@@ -1208,3 +1208,13 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - Reconfirmed boundaries: `convertTahawyExact` exposes a fractional remainder that must be preserved by any future persistence/caller; arithmetic helpers validate digit ranges but do not independently establish authoritative currency precision. No call site found yet that justifies enabling a new operational FX or wallet path.
 - GitHub indexed code search returned no matches for several exact helper symbols, so it is not reliable proof of completeness. Continue with branch-tree-driven file enumeration and targeted source/test/migration inspection before any registry migration.
 - CI status for commit `28a4ec2f1b184e1b7fc6d672609dfe99b29b15df` had no status entries at the time of this note. Do not carry forward the earlier success on `7537ebd2b7e4bca3e3fe1ad85c46276f65e894f8` as verification for this newer commit.
+
+
+### FX arithmetic and migration contract trace — 2026-10-27
+
+- Commit `6d9aeb90533c3e3a0fdbf5b9260eba1fc9d4fb7e` extends `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with the gold-reference fallback, FX source allowlist, merchant-listed pricing and commission-to-TAHAWY arithmetic boundaries.
+- Inspected `migrations/0018_currency_conversion_snapshots.sql`: `currency_conversions` persists source/target currencies, source/target minor digits, rounding rule and conversion-rule version, but no currency-registry/version provenance. Existing shape and same-currency identity constraints must be preserved.
+- Inspected `migrations/0072_tahawy_aggregation_book.sql`: aggregation entries persist source currency and bounded minor digits, with source amount/context equality checks, but no immutable precision registry identity.
+- `tests/tahawy-fx-conversion.test.ts` verifies exact fractional TAHAWY remainder arithmetic and conservation. This does not prove that any operational caller persists/carries the remainder; that caller/persistence trace remains open.
+- CircleCI `ci/circleci: verify` was pending on commit `6d9aeb90533c3e3a0fdbf5b9260eba1fc9d4fb7e` at the time of this checkpoint. Earlier success on commit `7537ebd2b7e4bca3e3fe1ad85c46276f65e894f8` does not verify these newer documentation commits.
+- No schema migration or runtime behavior was changed. Next priority remains complete caller/writer enumeration, authoritative registry-source/version policy, and explicit legacy-provenance handling before any migration.
