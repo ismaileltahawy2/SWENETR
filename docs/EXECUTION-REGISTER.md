@@ -1132,3 +1132,14 @@ The owner-approved multi-currency TAHAWY decision is now captured in the Master 
 - [x] CircleCI `ci/circleci: verify` passed on commit `c1f3ba83d129e0720c228a1ddb9d503d37a85fc8` (https://app.circleci.com/workflow/fc7dffce-f399-4ffe-bd1f-1c693f2a9e3d/job/aa9a22e6-43a1-4979-9760-cee9c7ff48ad).
 - [ ] Remaining P0-A2 evidence gap: the API derives `source_minor_digits` from the runtime currency registry and stores the value immutably, but SQLite only bounds it to 0-4 and cannot independently prove it matches the currency's canonical precision. Assess a versioned precision snapshot/data contract before changing wallet schema or wiring the UI.
 - [ ] The live-currency choice remains rejected by the handler; the SWENETR choice only records a held source claim and does not create a backing asset, issue units, or settle anything. No operational financial route is enabled.
+
+
+## Owner-approved requirement — SWENETR conversion fee (2026-10-27)
+
+- [x] Record the owner rule: a future approved TAHAWY-to-SWENETR conversion charges 2.5% of gross SWENETR conversion value; the user bears it, and the fee is additional project income.
+- [x] Preserve architecture separation: fee income is not part of the 50/20/20/10 sales-commission split and must use a dedicated auditable ledger/account, separate from the project's 50% commission share, Budget Surplus, Association/referral ledgers and restricted SWENETR backing ledger.
+- [x] Require currency-partitioned basis, approved timestamped FX for any common-currency valuation, explicit precision/rounding, idempotency and compensating reversals; never add nominal amounts across different currencies.
+- [ ] **Implementation blocked by policy gates:** canonical SWENETR denomination and valuation are unresolved. No real fee calculation/posting, user debit, project-income credit, or conversion activation is permitted yet.
+- [ ] Before activation, define and test gross/net/fee conservation, mixed-currency calculation, rounding/remainder treatment, retries, failure/cancellation, reversals, ledger isolation, owner-only reporting, FX freshness and user disclosure; obtain legal/accounting/security/reconciliation review and explicit owner activation approval.
+
+This requirement is recorded as owner-approved policy, not as evidence that the fee is implemented or that a SWENETR conversion is enabled.
