@@ -25,6 +25,19 @@ A reviewed settlement operation must atomically resolve the entire allocation's 
 7. Keep all payout status changes blocked. This work only establishes held entitlements; payout requires a distinct later approval/reconciliation workflow with beneficiary authorization, reversals/compensation, audit, and idempotency.
 8. Ensure duplicate requests return the prior result, competing requests cannot over-allocate, and failed/partial batches leave the original reserve and all ledger facts unchanged.
 
+## Additional evidence gap found during route-schema review (2026-10-27)
+
+The current `stockout_referral_routes` schema (migration `0108`) records the original/receiving products and merchants, canonical identity, attempt number, and notification/routing status. It has **no order ID, fulfilled-sale ID, or immutable link to a downstream order**. A route in `restock_notified` therefore proves that a matching product route was recorded and both merchants were notified; it does not prove that a buyer purchased the receiving product or that the sale fulfilled.
+
+Consequences and guardrails:
+
+- Do not create a transaction-referral reward from route existence, route count, a product match, or a caller-supplied order/merchant ID alone.
+- Before any transaction-referral settlement, design a durable route-to-order evidence contract that links a specific receiving-product order to a specific route, verifies the order's merchant/product/canonical identity and fulfilled terminal state, and handles cancellations, returns, duplicate orders, and repeated route attempts.
+- Preserve append-only route facts and immutable order snapshots. If the relationship needs a new table, prefer a dedicated evidence/link table with unique constraints and explicit reversal/compensation semantics rather than mutating historical route identity.
+- Update the route-to-order contract, shared 40% reserve reclassification, payout gates, migration tests, and rollback tests as one reviewed design change. Do not add a reward writer or weaken conservation triggers before that contract is approved.
+
+This is a confirmed schema-level blocker, not a test failure: no runtime test was run as part of this review.
+
 ## Required database invariants and regression cases
 
 - Component totals never exceed the immutable tree or transaction 20% share.
