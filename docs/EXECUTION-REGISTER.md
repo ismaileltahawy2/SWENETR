@@ -1003,3 +1003,10 @@ For every future owner addition, record requirement and approval status, assess 
 
 
 - Added a focused regression assertion in `tests/tahawy-aggregation-book.test.ts`: a valid route-choice claim against a held referral source must leave the source status as `held`. This protects the distinction between recording a user's aggregation choice and changing payout eligibility. The test has been committed but has **not** been executed locally; wait for the branch CI result before treating it as verified.
+
+## 2026-10-27 — Aggregation-route regression checkpoint
+
+- [x] Added a schema-level regression case showing that a `direct_live_currency` route value can exist as aggregation-book metadata without inserting entries into either surplus ledger. The test title is intentionally scoped to those observable effects; it does not claim that an actual payout endpoint was exercised.
+- [x] The preceding test commit `8ec1488811445b8ebe159b109676e83dd2efd474` has a successful `ci/circleci: verify` status. The current test-title clarification is a new commit and must receive its own CI result before it is considered verified.
+- [ ] Handler behavior remains fail-closed for `direct_live_currency`: `recordMyTahawyAggregationChoice` returns before writing any claim. Do not enable live-currency conversion or payout as part of this test-only change.
+- [ ] Remaining acceptance gates are unchanged: populated D1 compatibility/reconciliation, exact Association pool conservation including held remainder, recipient-level transaction-referral TAHAWY allocation, and component-level reserve/reversal conservation. No local test run or live D1 run is claimed.
