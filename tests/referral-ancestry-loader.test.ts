@@ -158,6 +158,7 @@ test("fails closed on null or structurally incomplete persisted rows", async () 
     { id: "edge-blank-parent", parent_user_id: "   ", child_user_id: "customer", status: "verified", rule_version: "referral-tree-v1-parent-half-child" },
     { id: "edge-padded-parent", parent_user_id: " root ", child_user_id: "customer", status: "verified", rule_version: "referral-tree-v1-parent-half-child" },
     { id: "edge-blank-rule", parent_user_id: "root", child_user_id: "customer", status: "verified", rule_version: "   " },
+    { id: "edge-padded-rule", parent_user_id: "root", child_user_id: "customer", status: "verified", rule_version: " referral-tree-v1-parent-half-child " },
     { id: "edge-padded-id ", parent_user_id: "root", child_user_id: "customer", status: "verified", rule_version: "referral-tree-v1-parent-half-child" },
   ]) {
     const db: ReferralEdgeReader = {
