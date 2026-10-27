@@ -63,3 +63,21 @@ test("rejects malformed identifiers and self-parent edges", () => {
     edge("e1", "same", "same"),
   ])).toMatchObject({ ok: false, reason: "invalid_ancestry" });
 });
+
+test("unrelated malformed legacy edge does not poison a separate valid ancestry path", () => {
+  const result = resolveVerifiedReferralAncestry("customer", [
+    edge("e1", "root", "customer"),
+    {
+      id: "bad-unrelated",
+      parent_user_id: " ",
+      child_user_id: "unrelated-child",
+      status: "held",
+      rule_version: "referral-tree-v1-parent-half-child",
+    },
+  ]);
+  expect(result).toMatchObject({
+    ok: true,
+    rootToLeafUserIds: ["root"],
+    edgeIdsRootToLeaf: ["e1"],
+  });
+});
