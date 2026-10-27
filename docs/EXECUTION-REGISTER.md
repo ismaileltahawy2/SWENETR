@@ -1200,3 +1200,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - [x] Traced `recordMyTahawyAggregationChoice`: source entitlement fields are server-derived, source order must be fulfilled and reward held, precision is runtime-resolved, and direct-live-currency selection/issuance/settlement remain disabled.
 - [x] Recorded that both server persistence paths store precision digits without an immutable registry version. Database shape/range checks alone cannot prove historical currency precision.
 - [ ] Continue call-site and migration enumeration; do not design a partial registry seed from these two paths alone.
+
+
+### Currency precision caller trace — 2026-10-27
+
+- Added commit `28a4ec2f1b184e1b7fc6d672609dfe99b29b15df` updating `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` with direct caller evidence from `src/lib/api/commerce.functions.ts`: EGP product pricing currently passes precision 2 to `majorToMinorUnits`; reporting FX uses runtime Intl precision and persists only reporting-purpose conversions; TAHAWY choice records persist source currency/precision without registry-version provenance; Budget Surplus reporting groups totals by currency; aggregation summaries separate currency/digit contexts.
+- Reconfirmed boundaries: `convertTahawyExact` exposes a fractional remainder that must be preserved by any future persistence/caller; arithmetic helpers validate digit ranges but do not independently establish authoritative currency precision. No call site found yet that justifies enabling a new operational FX or wallet path.
+- GitHub indexed code search returned no matches for several exact helper symbols, so it is not reliable proof of completeness. Continue with branch-tree-driven file enumeration and targeted source/test/migration inspection before any registry migration.
+- CI status for commit `28a4ec2f1b184e1b7fc6d672609dfe99b29b15df` had no status entries at the time of this note. Do not carry forward the earlier success on `7537ebd2b7e4bca3e3fe1ad85c46276f65e894f8` as verification for this newer commit.
