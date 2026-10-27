@@ -985,3 +985,10 @@ For every future owner addition, record requirement and approval status, assess 
 - This is not a payout or SWENETR issuance path: the handler still records a choice/claim only, and issuance, market trading, and live-currency settlement are explicitly disabled. However, a premature claim can affect later source-reversal workflows because migration `0079` requires compensation before reversing a claimed source.
 - **Status: OPEN / fail-closed eligibility gap.** Before accepting a claim, require a clearly defined positive eligibility state at both handler and database boundaries, and add regression coverage for held, eligible, cancelled, and reversed sources. Association rewards currently have payout/eligibility transitions disabled by migrations `0069`/`0093`; do not silently enable those transitions merely to make the claim test pass. Keep claims blocked until the source eligibility lifecycle is reconciled.
 - Static source/schema inspection only; no tests were executed for this finding and the latest documentation commit's CI status is not yet reported.
+
+
+## 2026-10-27 — Aggregation choice handler now requires approved eligibility
+
+- [x] Updated `recordMyTahawyAggregationChoice` to accept a source only when `source.status === 'eligible'`. Previously it rejected only terminal `cancelled`/`reversed` states, so a `held` entitlement could create an aggregation-book claim before eligibility review.
+- [ ] **Database-boundary follow-up remains open:** migration `0077_tahawy_aggregation_active_source_guard.sql` still rejects only terminal states, so direct database inserts are not yet aligned with the stricter handler. Add a migration that requires positive eligible status at the database boundary and update the ledger integration fixtures for the newly fail-closed behavior. Association settlement remains disabled, so held Association rewards must not be claimable.
+- Verification: CircleCI run [#1847](https://circleci.com/gh/ismaileltahawy2/SWENETR/1847) was **pending** when checked for commit `1e2c36e9aeec99bc2088ad227590a2b756297cac`; no pass is claimed. This was a source edit and static review, not a locally executed test run.
