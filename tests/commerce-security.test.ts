@@ -401,3 +401,35 @@ test("account creation and initial session are persisted in one atomic batch bef
   expect(handler).not.toContain('await db.prepare("INSERT INTO users');
   expect(handler).not.toContain('await db.prepare("INSERT INTO sessions');
 });
+
+
+test("registration-code ancestry is revalidated and inserted atomically with account and session", () => {
+  const start = api.indexOf("export const registerAccount");
+  const end = api.indexOf("export const loginAccount", start + 1);
+  const handler = api.slice(start, end);
+  const statementsStart = handler.indexOf("const statements = [");
+  const batch = handler.indexOf("await db.batch(statements)");
+  const cookie = handler.indexOf("setSessionCookie(token, 60 * 60 * 24 * 30)");
+  const atomicStatements = handler.slice(statementsStart, batch);
+
+  expect(handler).toContain("FROM user_referral_codes WHERE upper(referral_code)=upper(?) AND status='active'");
+  expect(atomicStatements).toContain("INSERT INTO referral_tree_edges");
+  expect(atomicStatements).toContain("'registration_code'");
+  expect(atomicStatements).toContain("WHERE user_id=? AND upper(referral_code)=upper(?) AND status='active' AND user_id<>?");
+  expect(atomicStatements).toContain("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) SELECT ?,NULL,?,'invalid','verified','registration_edge_guard'");
+  expect(batch).toBeGreaterThan(statementsStart);
+  expect(cookie).toBeGreaterThan(batch);
+});
+
+test("fulfillment does not create individual referral entitlements without verified recipient attribution", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain("referral_tree_share_minor");
+  expect(handler).toContain("transaction_referral_share_minor");
+  expect(handler).toContain("held_for_review");
+  expect(handler).not.toMatch(/INSERT INTO referral_tree_rewards/i);
+  expect(handler).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
+  expect(handler).toContain("const componentAccrualStatements = [");
+});
