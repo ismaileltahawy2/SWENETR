@@ -35,7 +35,16 @@ test("different or missing exact specifications do not collide", () => {
   expect(createCanonicalProductKey({ ...base, barcode: "" })).not.toBe(key);
 });
 
-test("manufacturing year is part of canonical product identity", () => {\n  expect(createCanonicalProductKey(base)).not.toBe(\n    createCanonicalProductKey({ ...base, manufacturingYear: "2024" }),\n  );\n  expect(createCanonicalProductKey(base)).not.toBe(\n    createCanonicalProductKey({ ...base, manufacturingYear: "" }),\n  );\n});\n\ntest("barcode leading zeros remain significant", () => {
+test("manufacturing year is part of canonical product identity", () => {
+  expect(createCanonicalProductKey(base)).not.toBe(
+    createCanonicalProductKey({ ...base, manufacturingYear: "2024" }),
+  );
+  expect(createCanonicalProductKey(base)).not.toBe(
+    createCanonicalProductKey({ ...base, manufacturingYear: "" }),
+  );
+});
+
+test("barcode leading zeros remain significant", () => {
   expect(createCanonicalProductKey(base)).not.toBe(
     createCanonicalProductKey({ ...base, barcode: "12345678905" }),
   );
