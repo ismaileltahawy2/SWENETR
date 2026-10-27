@@ -98,11 +98,11 @@
 
 ## Current checkpoint — 2026-10-27
 
-- Latest known branch head at the last repository read: `3f3745344c364cd8d6ed9ade48bbacc684ef0737` — malformed ancestry row hardening report.
-- A fresh combined-status refresh now reports **failure** for the recent loader source commit `57566ca3fc36fc78dba22cc3fa02a531c3ebb507`, loader test commit `6a2a7747d52cb47fe2985fc9eec492dd195cfb39`, and documentation checkpoint `3f3745344c364cd8d6ed9ade48bbacc684ef0737` (CircleCI #2155, #2156, #2157 respectively). Earlier status reads disagreed, so the most recent failure states take precedence.
-- CircleCI job detail access has returned `login_required` through the available fetch path; failure logs and root cause have not been verified. Do not treat the recent hardening round as green until the exact failure is inspected and corrected.
-- Current bounded subtask: fail-closed persisted referral ancestry loading and its malformed-response regressions. Settlement writers and payouts remain disabled pending verified integration and owner-approved attribution policy.
-- Preserve sequential architecture execution: close this bounded task with evidence, then return to the next active Phase 0/stockout/commission-reserve item rather than opening parallel tracks.
+- Latest confirmed branch head: `4038460e1987d13c3ebb9779da4f088c319d7f8e` — records the referral reserve migration test and branch correction.
+- CircleCI reports **success** for that exact HEAD: https://app.circleci.com/workflow/f8db6799-d782-4171-9c54-8dd223898b0c/job/69f73d15-780b-4de0-8185-263573c7e01f.
+- The isolated test commit `259bbc3d55a288f20e4d5ddc89da53dce06da009` has conflicting status history: it was previously reported success, but a later refresh reports failure (#2162). The latest descendant HEAD is green, but CircleCI job details remain inaccessible (`login_required`), so the isolated failure cause is unverified. Do not claim the standalone commit is clean.
+- The migration contract test is present on this feature branch and checks the tables, view, named guards, and append-only protections. It does not prove runtime settlement integration or payout safety.
+- Current bounded subtask: fail-closed referral ancestry plus reserve-migration contract evidence. Settlement writers and payouts remain disabled pending verified integration and owner-approved attribution policy.
 - Whole-project and per-workstream completion percentages remain **Baseline pending audit** until Phase 0's deliverable register is reconciled.
 
 ## Change intake rule
