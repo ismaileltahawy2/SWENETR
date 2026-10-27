@@ -1274,3 +1274,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 
 - Rechecked `ci/circleci: verify` for commit `d836ec1e1376c7944e098a04eb07236da3d7cf8f`: **success**. This verifies the configured CircleCI check for this exact documentation commit.
 - It does not imply that the currency precision registry is implemented or that a populated-database migration upgrade has been validated. The current work remains documentation and evidence collection; no runtime/schema behavior has changed.
+
+
+### Currency registry source/licensing comparison — 2026-10-27
+
+- Commit `bac4dab45e4d08a7cf5672d0014ce76c6e601828` adds a comparison of official ISO 4217/SIX data and Unicode CLDR to the currency precision inventory.
+- CLDR's Unicode-3.0 data license permits redistribution with notices, but CLDR documents that formatting digits can deviate from ISO minor units for customary practice. It is therefore a candidate for versioned display metadata, not automatically the accounting authority.
+- SIX remains the direct ISO 4217 maintenance source, but its published terms create a commercial redistribution question that should be clarified before bundling its dataset.
+- Safe low-cost option documented: begin with an explicitly supported reviewed registry for actually enabled commerce currencies (product creation is currently EGP-only), fail closed for unsupported codes, and expand only after source and accounting semantics are approved. This remains a proposal, not an accepted CORE policy; no implementation was made.
