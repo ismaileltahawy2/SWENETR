@@ -363,14 +363,27 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // Split the Association's exact TAHAWY pool equally across every verified distinct
       // same-product merchant. Any eligibility race remains held in the parent component pool.
       const associationCount = BigInt(distribution.eligibleMerchantIds.length);
+      // Owner policy: equal integer-unit shares always round down. Never give
+      // remainder units to merchants based on array order or merchant ID.
       const associationBaseTahawy = associationCount > 0n ? tahawyAllocation.associationTahawy / associationCount : 0n;
       const associationRemainderTahawy = associationCount > 0n ? tahawyAllocation.associationTahawy % associationCount : 0n;
-      for (const [index, merchantId] of distribution.eligibleMerchantIds.entries()) {
+      for (const merchantId of distribution.eligibleMerchantIds) {
         const matchedProductId = matchedProductByMerchant.get(merchantId);
         if (!matchedProductId || !order.canonical_product_id) continue;
-        const amountTahawy = associationBaseTahawy + (BigInt(index) < associationRemainderTahawy ? 1n : 0n);
+        const amountTahawy = associationBaseTahawy;
+        // Zero-value rewards are forbidden by the schema. If the base is zero,
+        // leave the pool held until a reviewed path can prove the full eligible set.
         if (amountTahawy <= 0n) continue;
-        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v1','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
+        statements.push(db.prepare("INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) SELECT ?,?,?,?,?,?,?,?,json_object('canonicalProductId',?,'matchedProductId',?,'ruleVersion','association-tahawy-v2-floor-remainder','eligibilityCheckedAtWrite',datetime('now')) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)").bind(uuid(),allocationId,order.id,merchantId,matchedProductId,amountTahawy.toString(),order.currency,allocation.ruleVersion,order.canonical_product_id,matchedProductId,allocationId,merchantId,matchedProductId,order.canonical_product_id,user.id));
+      }
+      // Send only a mathematically confirmed floor-division remainder to the
+      // separate TAHAWY surplus ledger. If eligibility changes during the batch,
+      // the reward-count guard fails and the remainder stays held for review.
+      const expectedTahawyRewardCount = associationBaseTahawy > 0n
+        ? distribution.eligibleMerchantIds.filter((merchantId) => matchedProductByMerchant.has(merchantId)).length
+        : 0;
+      if (associationRemainderTahawy > 0n && expectedTahawyRewardCount > 0) {
+        statements.push(db.prepare("INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) SELECT ?,?,'association',?,?, 'fractional_settlement_remainder',? FROM commission_allocations a WHERE a.id=? AND a.association_share_tahawy IS NOT NULL AND (SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.allocation_id=a.id)=? AND NOT EXISTS (SELECT 1 FROM budget_surplus_tahawy_entries s WHERE s.allocation_id=a.id AND s.component_key='association' AND s.reason='fractional_settlement_remainder')").bind(uuid(),allocationId,associationRemainderTahawy.toString(),order.currency,"budget-surplus-tahawy:"+allocationId+":association-floor-remainder",allocationId,expectedTahawyRewardCount));
       }
       // Only rewards that actually survived the database eligibility guards count as awarded.
       // Ambiguous identity or a race stays in review reserve; clearly unearned shares and indivisible
