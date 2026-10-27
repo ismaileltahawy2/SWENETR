@@ -52,8 +52,20 @@ This is deliberately a **partial** inventory. Repository-wide code search surfac
 
 ## Current CI observation
 
-The last checked branch head was `707b77db96c0c3a069b567377af09d1af278ee34`. GitHub's combined status reports `ci/circleci: verify` as **failure** for CircleCI run [1945](https://circleci.com/gh/ismaileltahawy2/SWENETR/1945). This inventory-only checkpoint does not claim to fix that failure; obtain the exact failing step/log before attempting a code repair.
+The latest checked branch head before this documentation follow-up was `e7c99d9785db5180c88e0eaf8395a214819aecce`. GitHub's combined status reported `ci/circleci: verify` as **success** for that exact commit. This is not evidence that this later documentation commit or every project feature has passed; re-check status on the resulting head.
 
 ## Decision gate
 
 **Do not implement a production registry seed or migration until items 1–4 above have evidence.** A conservative, complete inventory is safer than a superficially comprehensive list or an unreviewed precision source.
+
+
+## Additional arithmetic and aggregation findings — 2026-10-27
+
+- `src/lib/commerce/tahawy-fx-conversion.ts` exposes both rounded `convertTahawy` and exact `convertTahawyExact`. Both accept caller-supplied source/target currency codes and precision digits, validating code shape and the numeric 0–4 range only. Neither function independently resolves or pins those digits to a versioned registry.
+- `convertTahawyExact` returns whole TAHAWY units plus a fractional remainder numerator/denominator; its documentation requires the remainder to be persisted and carried rather than silently discarded. Tests exercise conservation of that exact numerator. Callers and persistence paths for the remainder still need tracing.
+- `src/lib/commerce/tahawy-aggregation.ts` groups summaries by `source_currency:source_minor_digits` and explicitly avoids FX aggregation across contexts. The key preserves the digits pair but does not include registry/version provenance; a future registry must avoid silently merging same-code contexts whose historical precision provenance differs.
+- `src/lib/commerce/currency-conversion-arithmetic.ts` is a separate pure arithmetic implementation using caller-supplied precision, with half-up rounding. This duplicates some conversion arithmetic responsibilities and needs call-site tracing before any consolidation; do not change rounding semantics without compatibility tests.
+- `src/lib/commerce/currency-conversion-idempotency.ts` compares currency, amounts, digits, rounding rule, and conversion rule version on retries, but the immutable payload currently has no currency-registry version field. Adding that field requires coordinated schema, row mapping, migration, and replay tests.
+- Reviewed tests include `tests/tahawy-fx-conversion.test.ts`, which covers exact remainder conservation, precision differences, large BigInt values, and rounding behavior. These are arithmetic tests, not proof of registry provenance or safe activation.
+
+These findings are additional evidence only; they do not complete the repository-wide caller/writer inventory and do not authorize a registry migration or financial activation.
