@@ -120,3 +120,19 @@ The following call sites were confirmed in `src/lib/api/commerce.functions.ts` a
 - The branch's current product creation path stores EGP and supplies 2 digits to `majorToMinorUnits`; this is a local EGP contract, not a general multi-currency precision source.
 
 These observations add evidence about arithmetic boundaries, but they do not establish that the helper modules are all called in production paths or that all money writers/readers have been enumerated. Continue caller tracing through order creation, commission allocation, gold fallback, migrations and tests before designing a registry migration.
+
+
+## Direct call-site audit — next pass — 2026-10-27
+
+A branch-tree-driven inspection of the commerce modules and focused tests found the following concrete distinction between live server use and standalone arithmetic helpers:
+
+- `majorToMinorUnits` has a live caller in `src/lib/api/commerce.functions.ts:createProduct`: request validation and insert both pass precision `2`, and the insert explicitly writes currency `EGP`. The helper is also directly covered by `tests/major-to-minor-units.test.ts`.
+- `calculateCommissionTahawy` and `splitCommissionTahawy` are directly used in the order/commission server flow (the audited call computes from `order.commission_basis_minor`). The calculation consumes integer minor units; currency identity and precision correctness must be established by the order's persisted financial facts and upstream constraints.
+- `getCurrencyMinorDigits` and `calculateTargetMinorUnits` are called in the reporting FX handler. `persistCurrencyConversion` is also called there; its writer independently resolves the currency digits at write time. This double resolution is a consistency check, not persisted registry provenance.
+- The inspected commerce TypeScript modules contain no direct production call to `convertCurrencyViaGoldReference`, `convertTahawy`, or `convertTahawyExact`. The audited repository references for these helpers are their focused tests (including `tests/gold-reference-conversion.test.ts` and `tests/tahawy-fx-conversion.test.ts`). Treat them as tested standalone arithmetic contracts until a runtime caller is positively located; do not assume that fallback or TAHAWY FX conversion is operational.
+- `calculateTargetMinorUnits` also has a focused unit test suite in `tests/currency-conversion-arithmetic.test.ts`; tests establish arithmetic behavior, not registry identity or production reachability.
+- `currency-conversion.ts` has its own standalone arithmetic tests. The presence of multiple conversion implementations is a maintenance concern, but consolidation should wait until every import/caller and their differing rate-scale/rounding contracts have been traced.
+
+### Scope limitation
+
+This pass enumerated the current `src/lib/commerce/*.ts` modules plus selected API and focused tests from the branch tree. It has not yet proven completeness across all routes, scripts, test fixtures, migrations, generated code, or future/dead code. No authoritative currency precision registry has been selected, and no schema/runtime change is justified yet. Keep the registry work at evidence-gathering/design stage.
