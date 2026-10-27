@@ -102,3 +102,10 @@ This document is a source-derived implementation contract. The current branch ha
 - Added migration `0117_stockout_route_notification_status_guard.sql`: a route cannot transition from `created` to `restock_notified` unless both the original and receiving merchants already have durable, route-linked stockout notifications.
 - This closes a database-boundary gap where a future writer could mark a route as notified without creating the notifications, which otherwise could unlock the next reroute.
 - Updated migration tests to create both notifications before valid status transitions and added a negative test for status advancement without them. Tests have not been executed in this environment.
+
+
+### Notification audit retention — 2026-10-27
+
+- Added migration `0118_stockout_notifications_are_append_only.sql`. Route-linked stockout notifications retain immutable identity/content and cannot be deleted; recipients can still update `read_at`.
+- Updated migration tests to cover reassignment/deletion rejection while preserving the normal read-state update.
+- The sentinel rollback fixture now tests a partial notification set without trying to delete an audit record. Runtime tests remain pending.
