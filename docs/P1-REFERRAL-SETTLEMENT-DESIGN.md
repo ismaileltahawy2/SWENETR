@@ -121,3 +121,15 @@ This checkpoint links route intent to completed-sale evidence only. It does **no
 The order-creation gate above records the pre-implementation state and is retained as design history. It is superseded for the specific route-ID integration items by the implementation checkpoint below: `placeOrder` now accepts `stockoutRouteId`, checks the persisted route and verified canonical identity before inventory mutation, and compares the route ID in both idempotency replay paths. This does not close the remaining runtime-verification or financial-settlement gates.
 
 A migration regression test now also constructs a notified route, exact receiving-product order intent, matching commission allocation, and fulfilled order, then inserts the immutable fulfilled-evidence row. It asserts the evidence points to the exact route/order/allocation/intent and rejects update/delete attempts. This covers the schema-level evidence chain; it does not replace API integration tests or beneficiary-attribution and reserve-reclassification tests.
+
+
+### Reserve reclassification database constraints confirmed by migration audit
+
+The existing reserve is an immutable financial fact, not a mutable balance:
+
+- `0015` requires reserve rows to start in `reserved` status.
+- `0033` prevents changing a reserve's allocation or bucket; `0036` protects its ID; `0090` enforces exact safe-integer amount updates; and `0040` makes terminal `released`/`reversed` statuses immutable.
+- `0029` explicitly blocks transition to `reversed` until a reviewed reversal workflow exists. The current guards do not provide an approved consume/release path.
+- `0103` and `0104` currently sum the **gross amount of every referral reserve row**, regardless of status, alongside rewards and Budget Surplus. The fulfillment sentinel in `commerce.functions.ts` separately expects referral reserve + referral surplus to equal the allocation's aggregate referral share.
+
+Therefore the settlement implementation must not reduce the original reserve amount, relabel it, or mark it terminal as a shortcut. A new append-only, idempotent reclassification/consumption ledger and a coordinated additive migration are required. That migration must update the shared-pool triggers **and** the fulfillment reconciliation predicate to calculate the unconsumed reserve exactly once, while preserving the original reserve snapshot. It must bind each consumed minor-unit amount to a specific held reward or permitted referral-surplus entry, require exact currency/allocation/order matches, enforce the 20% component ceilings and aggregate 40% ceiling, and use an atomic final reconciliation guard so no partial/orphan consumption can commit. Existing immutable reward/surplus rows and payout-blocking triggers remain in force. Design and migration tests must cover both write orders, duplicate idempotency keys, competing settlements, missing destinations, rollback, safe-integer overflow, and reversal/compensation before any runtime settlement writer is enabled.
