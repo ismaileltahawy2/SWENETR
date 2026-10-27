@@ -387,3 +387,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - CI status reconciliation (2026-10-27): a later refresh changed the previously successful status for `4db66d5062715e93cee1197a2d8b17cbf9c127b2` to **failure** (#2187). Its failure details are not available in the current linked status result, so no root cause is claimed. A follow-up commit `83843204d637ffa2d11cdcddeb4171477dcd63c0` adds assertions that committed settlement headers and reclassification rows cannot be updated/deleted; its current CircleCI status is **success**: https://app.circleci.com/workflow/72753956-7b46-4e66-9647-ecd06cd4f2fe/job/6ec869b3-3312-426f-b7fa-bafb3433c5fd. Continue treating the green result as evidence for the latest commit only, not as proof that every historical workflow is stable.
+
+
+- Settlement retry/idempotency regression (2026-10-27): extended the successful no-attribution integration test to attempt a duplicate settlement using the same allocation/reserve/idempotency key and assert the duplicate is rejected with exactly one settlement row remaining. CircleCI reports **success** for `c345a215ebac6c0992a67b90d69e5d52ea9e0640`: https://app.circleci.com/workflow/2737043b-6d42-4afa-834f-ff5a28162c61/job/67a00972-4403-4e04-9e6a-898d07577a6c. The same test asserts committed settlement and reclassification facts cannot be updated/deleted.
