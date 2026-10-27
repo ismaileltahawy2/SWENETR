@@ -1304,3 +1304,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - Legacy records with unknown precision provenance must remain explicitly unknown; do not backfill a guessed registry version. Preserve parent-currency consistency, commission caps/conservation, immutable financial facts, source reservations, idempotency and all fail-closed settlement/issuance gates.
 - `ci/circleci: verify` succeeded for commit `b323916ff5c3bf4b4a9d4b750c7a974cd488fc65`: https://app.circleci.com/workflow/f48d0e5f-4b4b-444b-b7e1-304ae439fa2d/job/0ce007b0-0f98-433f-ab4e-179597669db7
 - No migration or runtime behavior was changed. Continue with remaining migration and downstream reader/writer enumeration, and review `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` before any schema work; source/licensing policy is still unapproved.
+
+
+### UI consumer and test-coverage audit — 2026-10-27
+
+- Commit `ee7baa09e9f59699f0387c6bad5c599e117af390` records the storefront, dashboard and owner/developer currency display consumers. These use Intl formatting and are presentation paths, not accounting authority; TAHAWY remains separately displayed.
+- Commit `2b7bbb4f74f42d68c0150b640a98d9290e715932` records current test coverage and explicit gaps: runtime Intl tests cover USD/JPY/KWD, arithmetic tests cover precision and rounding, exact TAHAWY remainder conservation is tested, aggregation reversal precision is guarded, and the conversion writer has broad idempotency/concurrency/reconciliation coverage. Registry-release provenance and a populated precision-registry upgrade test do not exist yet.
+- `ci/circleci: verify` succeeded for `2b7bbb4f74f42d68c0150b640a98d9290e715932`: https://app.circleci.com/workflow/ac458682-da3b-4394-b8f8-893d23b66e34/job/33e191e7-b6cd-4ffa-877b-bd9380e184ab
+- No runtime or schema behavior changed. Keep source/licensing and supported-currency scope as unresolved policy gates; continue targeted downstream/schema enumeration and do not implement a registry seed before approval.
