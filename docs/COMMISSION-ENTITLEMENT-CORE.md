@@ -51,9 +51,9 @@ For a SWENETR balance, the account holder may choose:
 1. Audit the existing TAHAWY helper, all TAHAWY columns, migrations, commission allocation/reward ledgers, currency metadata and any existing wallet schema before changing the schema.
 2. Specify and implement typed denominations (TAHAWY, SWENETR, and supported transaction currencies) and authoritative currency minor-unit metadata without assuming every currency has the same decimal scale.
 3. Add additive migrations for isolated per-account wallet accounts/ledger entries only after verifying actual schema and migration numbering. Enforce ownership, append-only facts, nonnegative/reserved balance invariants where applicable, uniqueness/idempotency, and denomination consistency at the database boundary.
-4. Implement atomic block conversion: floor(balance / 100,000,000) SWENETR units; preserve balance modulo 100,000,000 as TAHAWY remainder; never round up.
-5. Implement the explicit two-path TAHAWY choice: TAHAWY-to-SWENETR or TAHAWY-to-local-currency; SWENETR is hold-only and non-convertible. Do not activate real-money redemption until legal, accounting, FX, security and reconciliation gates pass.
-6. Test isolation across accounts, fractional accruals, exact 100,000,000 boundary, multiple blocks, remainders, duplicate retries, concurrent requests, missing/stale FX quotes, unsupported currencies, failed conversion rollback, reversals, and owner/non-owner access.
+4. Keep all TAHAWY-to-SWENETR conversion disabled until the canonical SWENETR denomination is explicitly reconciled, versioned, and approved; do not compute operational blocks or thresholds from the historical 100,000,000 ratio.
+5. Keep the API fail-closed. Any future TAHAWY routing choice or live-currency settlement requires a separate approved design; the owner’s possible choice at 100 SWENETR units is not currently operationally calculable.
+6. After approval, test the approved denomination and threshold, account isolation, remainders, duplicate retries, concurrent requests, failed rollback, reversals, and owner/non-owner access.
 
 
 ## Budget Surplus privacy and access control
