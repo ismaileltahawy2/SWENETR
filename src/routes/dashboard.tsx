@@ -25,6 +25,11 @@ function money(minor: number, currency = "EGP") {
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
+function stockoutRouteStatusLabel(status: string) {
+  if (status === "listing_hidden") return "تم إخفاء العرض بعد المحاولة الثالثة";
+  if (status === "restock_notified") return "تم إرسال الإشعار";
+  return "تم تسجيل الإحالة";
+}
 function DashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getMerchantDashboard>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -408,7 +413,7 @@ function DashboardPage() {
                         <strong>المحاولة {route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : "إحالة واردة"}</strong>
                         <p>{route.original_product_title} ← {route.receiving_product_title}</p>
                         <p>{route.original_merchant_name} ← {route.receiving_merchant_name}</p>
-                        <small>الحالة: {route.route_status === "listing_hidden" ? "تم إخفاء العرض بعد المحاولة الثالثة" : route.route_status === "restock_notified" ? "تم إرسال الإشعار" : "تم تسجيل الإحالة"} · {new Date(route.created_at).toLocaleString("ar-EG")}</small>
+                        <small>الحالة: {stockoutRouteStatusLabel(route.route_status)} · {new Date(route.created_at).toLocaleString("ar-EG")}</small>
                       </li>
                     ))}
                   </ul>
