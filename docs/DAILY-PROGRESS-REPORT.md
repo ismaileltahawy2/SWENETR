@@ -345,3 +345,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - CI status correction (2026-10-27): a later combined-status refresh reports test commit `db3edefda409111c1e76a296bf1636be3186e3f3` as **failure**, despite an earlier success response. CircleCI job page fetch returns `login_required`; failure details are unavailable through the current connection, so no root cause is claimed. Architecture checkpoint corrected to avoid treating this test commit as green. The documentation checkpoint commit `b5b168bd3e2040735bacf4530e05da12ec69a045` has CircleCI #2151 pending at the time of this note.
+
+
+- Malformed ancestry row hardening (2026-10-27): the reader now rejects null/non-object rows, missing identity fields, blank edge IDs/rule versions, and status values outside the persisted enum before building resolver facts. Added regression coverage for null, missing-parent, and blank-ID rows. Commits: source `57566ca3fc36fc78dba22cc3fa02a531c3ebb507`, tests `6a2a7747d52cb47fe2985fc9eec492dd195cfb39`. This is committed but not locally executed; CircleCI is the required verification gate. Existing settlement/payout holds remain unchanged.
