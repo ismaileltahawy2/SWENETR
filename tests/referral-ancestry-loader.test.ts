@@ -117,3 +117,16 @@ test("fails closed on malformed persisted edge facts", async () => {
   const result = await loadVerifiedReferralAncestry(reader([malformed]), "customer");
   expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
 });
+
+
+for (const status of ["rejected", "reversed"] as const) {
+  test(`fails closed on a ${status} ancestry edge`, async () => {
+    const calls: string[] = [];
+    const result = await loadVerifiedReferralAncestry(reader([
+      row("edge-current", "middle", "customer"),
+      row("edge-parent", "root", "middle", status),
+    ], calls), "customer");
+    expect(result).toMatchObject({ ok: false, reason: "unverified_ancestry", rootToLeafUserIds: [] });
+    expect(calls).toEqual(["customer", "middle"]);
+  });
+}
