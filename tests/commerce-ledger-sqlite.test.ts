@@ -1555,3 +1555,56 @@ test("commerce ledger rejects monetary integers beyond JavaScript's exact range"
     db.close();
   }
 });
+
+
+test("v2 referral settlement cannot commit while its reserve is unreclassified", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query(`INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+       referral_tree_share_minor,transaction_referral_share_minor)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`)
+      .run(
+        "allocation-settlement-gate",
+        "order-1",
+        "commission:settlement-gate",
+        "EGP",
+        1000,
+        10,
+        5,
+        4,
+        1,
+        "commission-split-v2-50-20-20-10",
+        2,
+        2,
+      );
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-settlement-gate", "allocation-settlement-gate", "referral", 4, "held_for_review");
+
+    db.query(`INSERT INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+      VALUES (?,?,?,?,?,?,?)`)
+      .run(
+        "settlement-incomplete",
+        "allocation-settlement-gate",
+        "order-1",
+        "reserve-settlement-gate",
+        "settlement:incomplete",
+        "EGP",
+        "{\"verified\":false}",
+      );
+
+    expect(() => db.query(`UPDATE commission_referral_settlements
+      SET status='committed',committed_at=datetime('now') WHERE id='settlement-incomplete'`).run())
+      .toThrow(/referral settlement requires complete conserved held destinations/);
+    expect(db.query("SELECT status,committed_at FROM commission_referral_settlements WHERE id='settlement-incomplete'").get())
+      .toEqual({ status: "preparing", committed_at: null });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='reserve-settlement-gate'").get())
+      .toEqual({ gross_minor: 4, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
