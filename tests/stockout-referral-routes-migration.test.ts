@@ -49,7 +49,7 @@ function createDatabase() {
     "Fixture",
     "Model",
     "new",
-    "fixture:model:new",
+    JSON.stringify(["fixture", "model", "2025", "", "", "", "", "new", "", ""]),
     "verified",
     new Date().toISOString(),
   );
@@ -83,6 +83,22 @@ function createDatabase() {
     "active",
     "canonical-1",
   );
+
+  for (const id of ["fulfilled-order-1", "fulfilled-order-2", "fulfilled-order-3"]) {
+    db.query(
+      `INSERT INTO orders
+        (id, product_id, merchant_id, customer_name, customer_phone,
+         delivery_address, quantity, unit_price_minor, total_minor, status)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 100, 100, 'fulfilled')`,
+    ).run(
+      id,
+      "origin-product",
+      "merchant-a",
+      "Test Customer",
+      "01000000000",
+      "Test Address",
+    );
+  }
 
   return db;
 }
@@ -324,11 +340,19 @@ test("stockout route ledger preserves route identity and forbids deletion", () =
        WHERE id = 'route-1'`,
     ).run();
 
-    db.query(
-      `UPDATE stockout_referral_routes
-       SET route_status = 'listing_hidden'
-       WHERE id = 'route-1'`,
-    ).run();
+    expect(() =>
+      db.query(
+        `UPDATE stockout_referral_routes
+         SET route_status = 'listing_hidden'
+         WHERE id = 'route-1'`,
+      ).run(),
+    ).toThrow();
+
+    expect(
+      db.query(
+        `SELECT route_status FROM stockout_referral_routes WHERE id = 'route-1'`,
+      ).get(),
+    ).toEqual({ route_status: "restock_notified" });
 
     expect(() =>
       db
