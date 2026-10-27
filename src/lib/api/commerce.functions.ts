@@ -948,16 +948,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
           db.prepare(
             "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
           ).bind(routeId),
-          db.prepare(
-            "UPDATE products SET status='paused', deleted_at=datetime('now') WHERE id=? AND owner_id=? AND stock=0 AND status='active' AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM stockout_referral_routes WHERE id=? AND route_status='listing_hidden')",
-          ).bind(origin.id,actor.id,routeId),
         );
       }
 
       const results = await db.batch(statements);
       if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
         || !results[2]?.meta?.changes || !results[3]?.meta?.changes
-        || (finalAttempt && (!results[4]?.meta?.changes || !results[5]?.meta?.changes))) {
+        || (finalAttempt && !results[4]?.meta?.changes)) {
         return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
       }
     } catch {
