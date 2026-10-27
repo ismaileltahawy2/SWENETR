@@ -253,3 +253,10 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - **Safe handling:** do not silently rename historical `0116`–`0119` files. Verify Wrangler's local migration ledger and any deployed migration history before considering a compatibility-preserving normalization.
 - **Verification boundary:** CircleCI passed for implementation/test commit `2891f5133241d7ad0259fc1978d01078241780e9`. The latest correction removes the duplicate `0121` and aligns the Budget Surplus regression test to `referral_minor_unit_remainder`; its CircleCI run is pending. No local Bun execution or production database migration was performed in this session.
 - **Next action:** wait for CI on the correction commit, fix any reported failure, and keep settlement/payout disabled until the full atomic reserve-reclassification contract is implemented and tested.
+
+
+## Order idempotency typecheck — stock-out route identity (2026-10-27)
+
+- **Observed CI failure:** CircleCI verify run #2112 failed in `bun run typecheck` because the concurrent-order result type omitted `stockout_route_id`, while the query selected the route identity and the idempotency comparison read it.
+- **Correction:** commit `00e48398b99c4a937f10ba6e48052c7d7d148b39` adds `stockout_route_id: string | null` to the explicit concurrent-order type. The SQL scalar subquery already returns this field and the matching prior-order query already typed it the same way; this aligns the declaration rather than weakening the comparison.
+- **Verification boundary:** CircleCI verify run #2119 was pending at the latest status check. Treat the type correction as applied, not yet CI-verified; do not claim typecheck or tests passed until the run completes.
