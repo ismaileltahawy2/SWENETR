@@ -118,3 +118,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Not yet verified:** a dedicated aggregation-book migration/runtime handler; actual threshold-choice UI; any live-currency settlement; any SWENETR issuance; complete Worker/D1 end-to-end acceptance.
 - **Next priority:** inspect current CI and reproduce the current branch's highest-priority code/test failure, especially conversion validation and commission-reserve terminal-state regressions. Fix one reproducible issue at a time and preserve the invariant under test.
 - **Status:** documentation roadmap updated; code execution remains subject to current CI and source-level verification. Overall project completion remains **baseline pending audit**.
+
+
+## 2026-10-27 — Merchant dashboard security assertion fixed
+
+- **Verified code/test commit:** [`01f6437767db7d324b6e2c18e671afde48a500c7`](https://github.com/ismaileltahawy2/SWENETR/commit/01f6437767db7d324b6e2c18e671afde48a500c7)
+- **CI:** CircleCI [#1859](https://circleci.com/gh/ismaileltahawy2/SWENETR/1859), `ci/circleci: verify` = **success** for that exact commit.
+- **Completed:** corrected the dashboard test to check the actual qualified merchant-owner SQL predicates while preserving the authenticated user binding and order ownership assertions. The implementation SQL was not weakened.
+- **Still open:** project-wide completion remains **Baseline pending audit**; this single green CI result is not production acceptance and does not close the wider P0 Worker/D1, migration, authorization and concurrency audit.
+- **Next dependency-ready priority:** continue the documented P0 review of local Worker/D1 integration, migration-chain repeatability, and authorization/idempotency/concurrency failure cases. Do not activate payouts, settlement or SWENETR issuance.
+- **Hours:** no reliable elapsed-hours measurement is available from the tool activity; do not add an invented increment to the historical 312-hour baseline. Track only when measured.
