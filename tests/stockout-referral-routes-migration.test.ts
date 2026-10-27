@@ -811,7 +811,7 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
          referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
        VALUES ('order-route-evidence','receiver-product-b','merchant-b','Test Customer','0123456789',
-         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
+         'Test delivery address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
          'canonical-1','order-route-evidence-key',NULL)`,
     ).run();
 
