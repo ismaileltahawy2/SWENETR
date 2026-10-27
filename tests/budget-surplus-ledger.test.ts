@@ -138,3 +138,35 @@ test("Budget Surplus rejects fractional and unsafe minor-unit amounts", () => {
       .toEqual({ count: 0 });
   } finally { db.close(); }
 });
+
+
+test("referral fractional minor-unit remainder has an explicit reason and conserves the shared referral pool", () => {
+  const db = migratedDatabase();
+  try {
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("surplus-remainder-reserve", "surplus-allocation", "referral", 399, "no_verified_referral");
+
+    const insert = db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)");
+    insert.run(
+      "surplus-referral-remainder", "surplus-allocation", "referral", 1,
+      "EGP", "fractional_minor_unit_remainder", "budget-surplus:referral-remainder",
+    );
+
+    expect(() => insert.run(
+      "surplus-referral-overflow", "surplus-allocation", "referral", 1,
+      "EGP", "no_referral_attribution", "budget-surplus:referral-overflow",
+    )).toThrow(/exceeds unallocated referral share/);
+
+    expect(() => insert.run(
+      "surplus-invalid-reason-bucket", "surplus-allocation", "other", 1,
+      "EGP", "fractional_minor_unit_remainder", "budget-surplus:invalid-reason-bucket",
+    )).toThrow(/reason does not match its source bucket/);
+
+    expect(db.query("SELECT bucket_key,amount_minor,reason FROM budget_surplus_entries WHERE id='surplus-referral-remainder'").get())
+      .toEqual({ bucket_key: "referral", amount_minor: 1, reason: "fractional_minor_unit_remainder" });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='surplus-referral-overflow'").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
