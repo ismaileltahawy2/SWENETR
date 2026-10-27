@@ -6,25 +6,91 @@ import { join } from "node:path";
 function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
+
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
-  for (const file of readdirSync(migrationDir).filter((name) => /^\\d+_.*\\.sql$/.test(name)).sort()) {
+
+  for (
+    const file of readdirSync(migrationDir)
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
+      .sort()
+  ) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim()) db.exec(migration);
+
+    if (migration.replace(/--.*$/gm, "").trim()) {
+      db.exec(migration);
+    }
   }
-  for (const [id, role] of [["merchant-a", "merchant"], ["merchant-b", "merchant"]] as const) {
-    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
-      .run(id, id, id + "@example.invalid", "test-hash", "test-salt", role);
+
+  for (const [id, role] of [
+    ["merchant-a", "merchant"],
+    ["merchant-b", "merchant"],
+  ] as const) {
+    db.query(
+      `INSERT INTO users
+        (id, full_name, email, password_hash, password_salt, role)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      id,
+      id,
+      `${id}@example.invalid`,
+      "test-hash",
+      "test-salt",
+      role,
+    );
   }
-  db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
-    .run("canonical-1", "Fixture", "Model", "new", "fixture:model:new", "verified", new Date().toISOString());
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
-    .run("origin-product", "merchant-a", "Origin", 100, 0, "active", "canonical-1");
-  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
-    .run("receiver-product", "merchant-b", "Receiver", 100, 4, "active", "canonical-1");
+
+  db.query(
+    `INSERT INTO canonical_product_identities
+      (id, brand, model, condition, canonical_key,
+       verification_status, verified_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    "canonical-1",
+    "Fixture",
+    "Model",
+    "new",
+    "fixture:model:new",
+    "verified",
+    new Date().toISOString(),
+  );
+
+  db.query(
+    `INSERT INTO products
+      (id, owner_id, title, price_minor, stock, status,
+       canonical_product_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    "origin-product",
+    "merchant-a",
+    "Origin",
+    100,
+    0,
+    "active",
+    "canonical-1",
+  );
+
+  db.query(
+    `INSERT INTO products
+      (id, owner_id, title, price_minor, stock, status,
+       canonical_product_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    "receiver-product",
+    "merchant-b",
+    "Receiver",
+    100,
+    4,
+    "active",
+    "canonical-1",
+  );
+
   return db;
 }
 
-function insertRoute(db: Database, overrides: Record<string, string | number> = {}) {
+function insertRoute(
+  db: Database,
+  overrides: Record<string, string | number> = {},
+) {
   const route = {
     id: "route-1",
     originalProductId: "origin-product",
@@ -40,48 +106,139 @@ function insertRoute(db: Database, overrides: Record<string, string | number> = 
     idempotencyKey: "route-idempotency-1",
     ...overrides,
   };
-  db.query(`INSERT INTO stockout_referral_routes
-    (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
-     canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,
-     original_stock_at_route,attempt_no,idempotency_key)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(
-      route.id, route.originalProductId, route.originalMerchantId, route.receivingProductId,
-      route.receivingMerchantId, route.canonicalProductId, route.manufacturingYear,
-      route.confirmedFulfilledSales, route.identityVerified, route.originalStockAtRoute,
-      route.attemptNo, route.idempotencyKey,
-    );
+
+  db.query(
+    `INSERT INTO stockout_referral_routes
+      (id, original_product_id, original_merchant_id,
+       receiving_product_id, receiving_merchant_id,
+       canonical_product_id, manufacturing_year,
+       confirmed_fulfilled_sales, identity_verified,
+       original_stock_at_route, attempt_no, idempotency_key)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    route.id,
+    route.originalProductId,
+    route.originalMerchantId,
+    route.receivingProductId,
+    route.receivingMerchantId,
+    route.canonicalProductId,
+    route.manufacturingYear,
+    route.confirmedFulfilledSales,
+    route.identityVerified,
+    route.originalStockAtRoute,
+    route.attemptNo,
+    route.idempotencyKey,
+  );
 }
 
-test("stockout route ledger accepts only an eligible, identity-matched, out-of-stock origin", () => {
-  const db = createDatabase();
-  try {
-    insertRoute(db);
-    expect(db.query("SELECT route_status,attempt_no FROM stockout_referral_routes WHERE id='route-1'").get())
-      .toEqual({ route_status: "created", attempt_no: 1 });
-    expect(() => insertRoute(db, { id: "route-2", idempotencyKey: "route-2-key", originalStockAtRoute: 1 })).toThrow();
-    expect(() => insertRoute(db, { id: "route-3", idempotencyKey: "route-3-key", confirmedFulfilledSales: 2 })).toThrow();
-    expect(() => insertRoute(db, { id: "route-4", idempotencyKey: "route-4-key", attemptNo: 4 })).toThrow();
-  } finally {
-    db.close();
-  }
-});
+test(
+  "stockout route ledger accepts an eligible, identity-matched, out-of-stock origin",
+  () => {
+    const db = createDatabase();
+
+    try {
+      insertRoute(db);
+
+      expect(
+        db
+          .query(
+            `SELECT route_status, attempt_no
+             FROM stockout_referral_routes
+             WHERE id = 'route-1'`,
+          )
+          .get(),
+      ).toEqual({
+        route_status: "created",
+        attempt_no: 1,
+      });
+
+      expect(() =>
+        insertRoute(db, {
+          id: "route-stocked",
+          idempotencyKey: "route-stocked-key",
+          originalStockAtRoute: 1,
+        }),
+      ).toThrow();
+
+      expect(() =>
+        insertRoute(db, {
+          id: "route-insufficient-sales",
+          idempotencyKey: "route-insufficient-sales-key",
+          confirmedFulfilledSales: 2,
+        }),
+      ).toThrow();
+
+      expect(() =>
+        insertRoute(db, {
+          id: "route-invalid-attempt",
+          idempotencyKey: "route-invalid-attempt-key",
+          attemptNo: 4,
+        }),
+      ).toThrow();
+    } finally {
+      db.close();
+    }
+  },
+);
 
 test("a caller flag cannot substitute for a verified canonical identity", () => {
   const db = createDatabase();
+
   try {
-    db.query("INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?)")
-      .run("canonical-unverified", "Fixture", "Unverified", "new", "fixture:unverified", "unverified", null);
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
-      .run("origin-unverified", "merchant-a", "Origin Unverified", 100, 0, "active", "canonical-unverified");
-    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?)")
-      .run("receiver-unverified", "merchant-b", "Receiver Unverified", 100, 4, "active", "canonical-unverified");
-    expect(() => insertRoute(db, {
-      id: "route-unverified",
-      originalProductId: "origin-unverified",
-      receivingProductId: "receiver-unverified",
-      canonicalProductId: "canonical-unverified",
-      idempotencyKey: "route-unverified-key",
-    })).toThrow();
+    db.query(
+      `INSERT INTO canonical_product_identities
+        (id, brand, model, condition, canonical_key,
+         verification_status, verified_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "canonical-unverified",
+      "Fixture",
+      "Unverified",
+      "new",
+      "fixture:unverified",
+      "unverified",
+      null,
+    );
+
+    db.query(
+      `INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status,
+         canonical_product_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "origin-unverified",
+      "merchant-a",
+      "Origin Unverified",
+      100,
+      0,
+      "active",
+      "canonical-unverified",
+    );
+
+    db.query(
+      `INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status,
+         canonical_product_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "receiver-unverified",
+      "merchant-b",
+      "Receiver Unverified",
+      100,
+      4,
+      "active",
+      "canonical-unverified",
+    );
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-unverified",
+        originalProductId: "origin-unverified",
+        receivingProductId: "receiver-unverified",
+        canonicalProductId: "canonical-unverified",
+        idempotencyKey: "route-unverified-key",
+      }),
+    ).toThrow();
   } finally {
     db.close();
   }
@@ -89,10 +246,25 @@ test("a caller flag cannot substitute for a verified canonical identity", () => 
 
 test("stockout route ledger rejects skipped attempt numbers", () => {
   const db = createDatabase();
+
   try {
-    expect(() => insertRoute(db, { id: "route-skip", idempotencyKey: "route-skip-key", attemptNo: 2 })).toThrow();
+    expect(() =>
+      insertRoute(db, {
+        id: "route-skip",
+        idempotencyKey: "route-skip-key",
+        attemptNo: 2,
+      }),
+    ).toThrow();
+
     insertRoute(db);
-    expect(db.query("SELECT COUNT(*) AS count FROM stockout_referral_routes").get()).toEqual({ count: 1 });
+
+    expect(
+      db
+        .query(
+          "SELECT COUNT(*) AS count FROM stockout_referral_routes",
+        )
+        .get(),
+    ).toEqual({ count: 1 });
   } finally {
     db.close();
   }
@@ -100,10 +272,23 @@ test("stockout route ledger rejects skipped attempt numbers", () => {
 
 test("stockout route ledger prevents duplicate attempts and idempotency reuse", () => {
   const db = createDatabase();
+
   try {
     insertRoute(db);
-    expect(() => insertRoute(db, { id: "route-duplicate-attempt", idempotencyKey: "different-key" })).toThrow();
-    expect(() => insertRoute(db, { id: "route-duplicate-key", attemptNo: 2 })).toThrow();
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-duplicate-attempt",
+        idempotencyKey: "different-key",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-duplicate-key",
+        attemptNo: 2,
+      }),
+    ).toThrow();
   } finally {
     db.close();
   }
@@ -111,13 +296,49 @@ test("stockout route ledger prevents duplicate attempts and idempotency reuse", 
 
 test("stockout route ledger preserves route identity and forbids deletion", () => {
   const db = createDatabase();
+
   try {
     insertRoute(db);
-    expect(() => db.query("UPDATE stockout_referral_routes SET receiving_merchant_id='merchant-a' WHERE id='route-1'").run()).toThrow();
-    expect(() => db.query("DELETE FROM stockout_referral_routes WHERE id='route-1'").run()).toThrow();
-    db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'").run();
-    db.query("UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-1'").run();
-    expect(() => db.query("UPDATE stockout_referral_routes SET route_status='created' WHERE id='route-1'").run()).toThrow();
+
+    expect(() =>
+      db
+        .query(
+          `UPDATE stockout_referral_routes
+           SET receiving_merchant_id = 'merchant-a'
+           WHERE id = 'route-1'`,
+        )
+        .run(),
+    ).toThrow();
+
+    expect(() =>
+      db
+        .query(
+          "DELETE FROM stockout_referral_routes WHERE id = 'route-1'",
+        )
+        .run(),
+    ).toThrow();
+
+    db.query(
+      `UPDATE stockout_referral_routes
+       SET route_status = 'restock_notified'
+       WHERE id = 'route-1'`,
+    ).run();
+
+    db.query(
+      `UPDATE stockout_referral_routes
+       SET route_status = 'listing_hidden'
+       WHERE id = 'route-1'`,
+    ).run();
+
+    expect(() =>
+      db
+        .query(
+          `UPDATE stockout_referral_routes
+           SET route_status = 'created'
+           WHERE id = 'route-1'`,
+        )
+        .run(),
+    ).toThrow();
   } finally {
     db.close();
   }
