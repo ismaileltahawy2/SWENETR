@@ -200,3 +200,11 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Investigation found an existing source-contract assertion expected the concurrent retry comparison to end at the referral-code clause. Adding the customer identity comparison changed that exact text, so the regression assertion was updated and consolidated with the existing idempotency test.
 - `scripts/check-adaptation.mjs` now also requires the concurrent retry query to select `customer_user_id` and compare it with `customerUserId`.
 - Latest code/test-contract commit `c5fefc2223ed4851ed431012bf61528e8389c475` has CircleCI **success** at the latest status query. Recheck on subsequent commits; this validates the current commit, not the entire P0 audit.
+
+
+## 2026-10-27 — Merchant dashboard security test contract corrected (CI green)
+
+- The failure reported by CircleCI run #1858 was a brittle source-string assertion in `tests/commerce-security.test.ts`: it expected the unqualified literal `WHERE owner_id=?`, while the implementation correctly qualifies ownership predicates as `p.owner_id=?` and `products.owner_id=?`.
+- Updated the test to assert the concrete product-list predicate `FROM products p WHERE p.owner_id=? AND p.deleted_at IS NULL` and the aggregate predicate `WHERE products.owner_id=?`. Existing checks for authenticated merchant role, bound `user.id`, order ownership and product/order join ownership remain intact.
+- Code implementation was not changed; no tenant-scope relaxation was made.
+- Verification: commit [`01f6437`](https://github.com/ismaileltahawy2/SWENETR/commit/01f6437767db7d324b6e2c18e671afde48a500c7) has `ci/circleci: verify` **success** (CircleCI [#1859](https://circleci.com/gh/ismaileltahawy2/SWENETR/1859)). This closes the exact assertion failure only; broader P0 authorization and Worker/D1 integration gates remain open.
