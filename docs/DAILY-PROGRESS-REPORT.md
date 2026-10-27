@@ -142,3 +142,15 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Overall completion:** Baseline pending audit; the task inventory is not yet fully decomposed and end-to-end evidence is incomplete.
 - **Next task:** verify the exact CircleCI run for the current branch head, then execute/inspect the P0 migration-chain and local Worker/D1 evidence; continue one reproducible failure at a time.
 - **Hours:** no measured elapsed-hours figure is available; do not invent an increment over the historical 312-hour baseline.
+
+
+## 2026-10-27 — P0-A follow-up policy/API trace
+
+- **Completed:** inspected the owner project-share exception handler, TAHAWY aggregation status/choice endpoints, related schema migrations, and targeted tests; extended the inventory with evidence-based open gaps.
+- **Finding 1 — project-share exception:** the endpoint is owner-authorized and audited, but it only updates policy metadata. No complete owner-only disposition workflow or corresponding rendered UI control was established in this pass. Do not count this requirement as complete.
+- **Finding 2 — TAHAWY choices:** the current API deliberately rejects `direct_live_currency`; the status endpoint marks the SWENETR denomination unresolved and disables the threshold choice. This is fail-closed, but the requested threshold-level choice flow remains unfinished.
+- **Safety decision:** no guard was removed and no financial behavior was activated. Next design the separate owner disposition and threshold-level choice ledgers, including source reservation, audit, idempotency, reversals, currency context, and UI contracts.
+- **Tests executed:** none. This is static code/schema/test inspection, not a passing test run.
+- **CI:** latest CircleCI run remains unverified. GitHub Actions query returned zero workflow runs for this branch, which does not establish CircleCI status.
+- **Next task:** complete the UI/API/schema/test trace for these two financial policy gaps, then establish an executable local or CI test result before changing runtime behavior.
+- **Hours:** no measured duration available; cumulative tracked total remains unadjusted from the historical 312-hour baseline.
