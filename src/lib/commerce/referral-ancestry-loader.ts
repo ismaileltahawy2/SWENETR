@@ -96,6 +96,7 @@ export async function loadVerifiedReferralAncestry(
       || !("rule_version" in row)
       || typeof row.id !== "string"
       || !row.id.trim()
+      || row.id !== row.id.trim()
       || typeof row.child_user_id !== "string"
       || row.child_user_id !== cursor
       || typeof row.parent_user_id !== "string"
@@ -104,6 +105,7 @@ export async function loadVerifiedReferralAncestry(
       || (row.status !== "held" && row.status !== "verified" && row.status !== "rejected" && row.status !== "reversed")
       || typeof row.rule_version !== "string"
       || !row.rule_version.trim()
+      || row.rule_version !== row.rule_version.trim()
     ) {
       // Migration sentinel rows with NULL parent are invalid attribution, never
       // a reason to fabricate a registration-referral beneficiary.
