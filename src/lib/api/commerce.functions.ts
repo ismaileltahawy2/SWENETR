@@ -705,9 +705,13 @@ export const getMyTahawyAggregationLedgerStatus = createServerFn({ method: "GET"
       sourceMinorDigits,
       eligibleTahawyTotal: summary.eligibleTahawyTotal.toString(),
       thresholdPathTahawy: summary.thresholdPathTahawy.toString(),
+      // Provisional arithmetic only; never present it as an enabled threshold while denomination is unresolved.
       plannedSwenetrUnits: summary.plan.plannedSwenetrUnits.toString(),
+      planningOnly: true as const,
+      swenetrDenominationReconciled: false as const,
       tahawyRemainder: summary.plan.tahawyRemainder.toString(),
-      choiceThresholdReached: summary.plan.choiceThresholdReached,
+      // Fail closed operationally: the provisional ratio cannot unlock a user choice.
+      choiceThresholdReached: false as const,
       recordedLiveCurrencyChoiceTahawy: summary.liveCurrencyChoiceTahawy.toString(),
     })),
     issuanceEnabled: false as const,
