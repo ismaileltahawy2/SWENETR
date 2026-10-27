@@ -1,7 +1,8 @@
 -- Preserve existing Budget Surplus facts while allowing a truthful reason for
 -- referral-pool minor-unit remainders and more than one reason per allocation/bucket.
--- The table has no inbound foreign keys; triggers on other ledgers keep referencing
--- the stable budget_surplus_entries name and are left in place.
+-- The table has no inbound foreign keys. Triggers on other ledgers that reference
+-- budget_surplus_entries must be dropped before the table swap and recreated afterward,
+-- because SQLite validates their target table while executing the rebuild.
 DROP TRIGGER IF EXISTS trg_budget_surplus_currency_matches_allocation;
 DROP TRIGGER IF EXISTS trg_budget_surplus_reason_bucket_consistency;
 DROP TRIGGER IF EXISTS trg_budget_surplus_referral_cap;
