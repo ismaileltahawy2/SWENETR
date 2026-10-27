@@ -913,6 +913,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const receiver = await db.prepare(
       `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id
        FROM products p
+       JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
        WHERE p.id=? LIMIT 1`,
     ).bind(data.receivingProductId).first<{
       id:string; owner_id:string|null; stock:number; status:string;
@@ -1039,8 +1040,9 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
     const rows = await db.prepare(
       `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
        FROM products p
-       WHERE p.canonical_product_id=? AND p.owner_id IS NOT NULL
-         AND p.owner_id<>? AND p.stock>0 AND p.status='active'
+       JOIN users receiver_owner ON receiver_owner.id=p.owner_id AND receiver_owner.role='merchant'
+       WHERE p.canonical_product_id=? AND p.owner_id<>?
+         AND p.stock>0 AND p.status='active'
          AND p.deleted_at IS NULL
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
     ).bind(origin.canonical_product_id,actor.id).all<{
