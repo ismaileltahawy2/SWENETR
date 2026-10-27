@@ -955,7 +955,7 @@ For every future owner addition, record requirement and approval status, assess 
 
 ## 2026-10-27 — Stock-out routing execution checkpoint
 
-- Branch snapshot with configured CI green: `d2445a0e86f230b7bb54e6b70a32407d57257749` (`ci/circleci: verify` success).
-- Added manufacturing-year identity, persisted-sales/verified-identity route guards, sequential three-attempt routing, durable merchant notifications, notification inbox/read state, and dashboard controls.
+- Implementation snapshot with configured CI green: `fe2d67bbf477c927c7e36ac6a2af6dd15a03da91` (`ci/circleci: verify` success).
+- Added manufacturing-year identity, persisted-sales/verified-identity route guards, sequential three-attempt routing, durable merchant notifications, notification inbox/read state, dashboard controls, and merchant-scoped route history.
 - Final-attempt database transition now pauses and soft-deletes the original product after notification; tests cover this invariant and reject a fourth route.
 - Remaining acceptance: live/populated D1 integration; clarify `restock_notified` naming; wire the transaction-referral 20% share into recipient-level held reward/TAHAWY ledgers with idempotency, reversal and conservation tests. No settlement or SWENETR issuance was enabled.
