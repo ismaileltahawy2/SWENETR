@@ -250,6 +250,24 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
+  test("keeps the live-currency route as ledger metadata only and never creates a payout", () => {
+    insertEntry(claim({
+      id: "direct-route-metadata-only",
+      route_choice: "direct_live_currency",
+      source_entitlement_id: "direct-route-source",
+      idempotency_key: "aggregate:direct-route-metadata-only",
+    }));
+    expect(db.query(
+      "SELECT route_choice, entry_kind FROM tahawy_aggregation_book_entries WHERE id = ?",
+    ).get("direct-route-metadata-only")).toEqual({
+      route_choice: "direct_live_currency",
+      entry_kind: "claim",
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_tahawy_entries").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM wallet_transactions").get()).toEqual({ count: 0 });
+  });
+
   test("requires reversals to exactly match the original claim and account", () => {
     insertEntry(claim());
     expect(() => insertEntry(claim({
