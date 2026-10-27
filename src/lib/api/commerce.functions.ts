@@ -1022,19 +1022,21 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
               c.verification_status,
               json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
               (SELECT COUNT(*) FROM orders o
-               WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales
+               WHERE o.product_id=p.id AND o.status='fulfilled') AS fulfilled_sales,
+              (SELECT COUNT(*) FROM stockout_referral_routes r
+               WHERE r.original_product_id=p.id) AS route_count
        FROM products p
        JOIN canonical_product_identities c ON c.id=p.canonical_product_id
        WHERE p.id=? AND p.owner_id=? LIMIT 1`,
     ).bind(data.originalProductId,actor.id).first<{
       id:string; canonical_product_id:string|null; stock:number; status:string;
       deleted_at:string|null; verification_status:string; manufacturing_year:string|null;
-      fulfilled_sales:number;
+      fulfilled_sales:number; route_count:number;
     }>();
     if (!origin || !origin.canonical_product_id || origin.stock !== 0
       || origin.status !== "active" || origin.deleted_at !== null
       || origin.verification_status !== "verified" || !origin.manufacturing_year
-      || origin.fulfilled_sales < 3) {
+      || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
     }
     const rows = await db.prepare(
@@ -1044,8 +1046,12 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
        WHERE p.canonical_product_id=? AND p.owner_id<>?
          AND p.stock>0 AND p.status='active'
          AND p.deleted_at IS NULL
+         AND NOT EXISTS (
+           SELECT 1 FROM stockout_referral_routes r
+           WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
+         )
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
-    ).bind(origin.canonical_product_id,actor.id).all<{
+    ).bind(origin.canonical_product_id,actor.id,origin.id).all<{
       id:string;title:string;price_minor:number;currency:string;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
