@@ -744,3 +744,18 @@ The root `AGENTS.md` retains its inherited scroll-scrub/Higgsfield text, but a n
 The readiness conflict is **not** resolved by this notice: `README.md` still says full source migration is incomplete and the repository is not deployable. Treat readiness as unverified until source, configuration, bindings, and tests support a clear conclusion.
 
 Latest observed CI evidence at the time of this note: commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d`, CircleCI `ci/circleci: verify` failure, run 1748. The pipeline page requires login, so no step-level failure cause was observed. Newer documentation commits require their own commit-specific status checks.
+
+
+
+## 2026-10-27 — Approved multi-currency TAHAWY / SWENETR wallet decision and execution order
+
+Owner-approved requirements, in implementation priority order:
+
+- **P0-A — Data-contract audit first:** inventory TAHAWY source rewards, aggregation claims/reversals, currency/precision metadata, wallet ledgers, backing/surplus ledgers, FX snapshots, SWENETR balances, API handlers and UI/report consumers. Preserve USD/EUR/SAR and all other original currency contexts separately. Mixed-source TAHAWY is never one pooled currency balance.
+- **P0-B — Mutually exclusive wallet choices:** ordinary-wallet selection credits only the original transaction currency; future SWENETR selection consumes the same source entitlement once and credits only the isolated SWENETR wallet, using atomic/idempotent records and explicit reversal compensation. No duplicate consumption across paths.
+- **P0-C — Restricted backing subledger:** the SWENETR route, only after future approval, transfers the source value into a dedicated restricted backing/future-conversion ledger partitioned by original currency. It is not ordinary Budget Surplus, the project's 50% share, or any Association/referral remainder.
+- **P0-D — Valuation gate:** owner/developer reporting retains per-currency backing details; user aggregate value is shown in USD only after approved, timestamped FX conversion of every currency. Specify FX source/fallback, staleness, cadence, eligible assets, liabilities/fees/held/reversed treatment, total outstanding-unit denominator, precision/rounding, custody and reconciliation before any operational SWENETR valuation. Never sum nominal currency amounts directly.
+- **Hard restriction:** no SWENETR purchase/sale with ordinary currencies, no trading, and no issuance/mining/redemption/cash-out/settlement activation under this decision. Future activation requires a separate legal, accounting, security, reconciliation and direct-owner-approval gate.
+- **Required tests:** mixed currencies and precision; ordinary-wallet vs SWENETR-wallet routing; idempotent claims; concurrency and reversal compensation; backing ledger no-double-counting; valid/stale FX; developer-only per-currency report; accurate USD aggregate; operational routes disabled until gates pass.
+
+This sequence is subordinate only to an active P0 security/migration/Worker-D1 regression, which must be fixed first. After the foundation is green, execute P0-A, P0-B, P0-C, P0-D in order, then resume the existing P1 commission/referral/Association invariants. Do not begin unrelated P2/P3 UI or integration work until these dependencies are accepted. The TAHAWY-per-live-currency-minor-unit scale does not establish a TAHAWY-to-SWENETR ratio. Preserve historical decisions and the 2026-10-01 project origin milestone.
