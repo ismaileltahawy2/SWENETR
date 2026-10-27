@@ -1,4 +1,4 @@
-/**
+/** 
  * Eligibility and guard rules for stock-out transaction referrals and Association rewards.
  *
  * These pure guards are the testable policy foundation. They do not themselves
@@ -11,8 +11,6 @@ export const REQUIRED_CONFIRMED_SALES_FOR_ASSOCIATION = 3;
 export type ExactProductMatch = {
   canonicalProductKey: string;
   manufacturingYear: string;
-  priceMinor: number;
-  currency: string;
 };
 
 function normalize(value: string): string {
@@ -20,17 +18,16 @@ function normalize(value: string): string {
 }
 
 /**
- * Exact eligibility includes verified product identity/specification, production
- * year, and the listed price/currency. Missing values intentionally fail closed.
+ * Exact product identity is based on the canonical product/specification key and
+ * manufacturing year. Merchant-listed price and sale currency are deliberately
+ * excluded: they are transaction facts, not product identity.
  */
-export function hasExactProductAndPriceMatch(
+export function hasExactProductMatch(
   candidate: ExactProductMatch,
   source: ExactProductMatch,
 ): boolean {
   const candidateYear = normalize(candidate.manufacturingYear);
   const sourceYear = normalize(source.manufacturingYear);
-  const candidateCurrency = candidate.currency.trim().toUpperCase();
-  const sourceCurrency = source.currency.trim().toUpperCase();
 
   return Boolean(
     candidate.canonicalProductKey.trim() &&
@@ -38,17 +35,7 @@ export function hasExactProductAndPriceMatch(
     normalize(candidate.canonicalProductKey) === normalize(source.canonicalProductKey) &&
     candidateYear &&
     sourceYear &&
-    candidateYear === sourceYear &&
-    Number.isSafeInteger(candidate.priceMinor) &&
-    Number.isSafeInteger(source.priceMinor) &&
-    candidate.priceMinor >= 0 &&
-    source.priceMinor >= 0 &&
-    candidate.priceMinor === source.priceMinor &&
-    candidateCurrency &&
-    sourceCurrency &&
-    candidateCurrency === sourceCurrency &&
-    /^[A-Z]{3}$/.test(candidateCurrency) &&
-    /^[A-Z]{3}$/.test(sourceCurrency)
+    candidateYear === sourceYear
   );
 }
 
@@ -75,11 +62,11 @@ export function shouldHideProductAfterReferralLimit(referralCountForProduct: num
 export function isEligibleForAssociation(input: {
   confirmedFulfilledSalesForExactProduct: number;
   productIdentityVerified: boolean;
-  exactProductAndPriceMatch: boolean;
+  exactProductMatch: boolean;
   merchantIsOriginalSeller: boolean;
 }): boolean {
   return input.productIdentityVerified &&
-    input.exactProductAndPriceMatch &&
+    input.exactProductMatch &&
     !input.merchantIsOriginalSeller &&
     Number.isSafeInteger(input.confirmedFulfilledSalesForExactProduct) &&
     input.confirmedFulfilledSalesForExactProduct >= REQUIRED_CONFIRMED_SALES_FOR_ASSOCIATION;
