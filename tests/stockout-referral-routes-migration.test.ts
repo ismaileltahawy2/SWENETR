@@ -66,6 +66,17 @@ test("stockout route ledger accepts only an eligible, identity-matched, out-of-s
   }
 });
 
+test("stockout route ledger rejects skipped attempt numbers", () => {
+  const db = createDatabase();
+  try {
+    expect(() => insertRoute(db, { id: "route-skip", idempotencyKey: "route-skip-key", attemptNo: 2 })).toThrow();
+    insertRoute(db);
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_referral_routes").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("stockout route ledger prevents duplicate attempts and idempotency reuse", () => {
   const db = createDatabase();
   try {
