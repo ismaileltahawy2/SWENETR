@@ -2733,3 +2733,58 @@ test("referral reward ledger entries cannot be deleted to erase financial histor
     db.close();
   }
 });
+
+
+test("referral reserve and beneficiary rewards cannot consume the same pool (reserve first)", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-referral-conservation-a", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-conservation-a", "order-referral-conservation-a", "commission:referral-conservation-a", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-conservation-a", "allocation-referral-conservation-a", "referral", 4, "no_verified_referral");
+
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("tree-reward-double-count-a", "allocation-referral-conservation-a", "order-referral-conservation-a", "merchant-reserve-test", "customer-reserve-test", 0, 1, "EGP", "commission-split-v2-50-20-20-10", "{}", "{}"))
+      .toThrow();
+
+    expect(() => db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+      .run("referral-surplus-double-count-a", "allocation-referral-conservation-a", "referral", 1, "EGP", "no_referral_attribution", "surplus:referral-conservation-a"))
+      .toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='allocation-referral-conservation-a'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE allocation_id='allocation-referral-conservation-a'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserves WHERE allocation_id='allocation-referral-conservation-a' AND bucket_key='referral'").get())
+      .toEqual({ amount: 4 });
+  } finally {
+    db.close();
+  }
+});
+
+test("referral rewards cannot be followed by a reserve that double-counts the pool (reward first)", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-referral-conservation-b", "product-reserve-test", "merchant-reserve-test", "Test Customer", "0000000000", "Disposable test fixture", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-conservation-b", "order-referral-conservation-b", "commission:referral-conservation-b", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("tree-reward-conservation-b", "allocation-referral-conservation-b", "order-referral-conservation-b", "merchant-reserve-test", "customer-reserve-test", 0, 2, "EGP", "commission-split-v2-50-20-20-10", "{}", "{}");
+
+    expect(() => db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-double-count-b", "allocation-referral-conservation-b", "referral", 3, "no_verified_referral"))
+      .toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-referral-double-count-b'").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT SUM(amount_minor) AS amount FROM referral_tree_rewards WHERE allocation_id='allocation-referral-conservation-b'").get())
+      .toEqual({ amount: 2 });
+  } finally {
+    db.close();
+  }
+});
