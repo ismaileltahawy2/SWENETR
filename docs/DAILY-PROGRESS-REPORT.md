@@ -242,3 +242,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Candidate lookup now returns an empty list after the third recorded route and excludes merchants already used for the same origin product.
 - This aligns UI options with existing SQL guards and reduces avoidable rejected attempts; route creation and database guards remain authoritative.
 - Runtime tests and CI remain unverified.
+
+
+### 2026-10-27 — Atomic rollback guard for stockout route batches
+
+- Hardened `createStockoutReferral` with a NOT NULL sentinel statement inside the same database batch. If the route status, both distinct recipient notifications, or the third-attempt origin-listing hide is incomplete, the sentinel fails and forces the batch to roll back rather than returning a failure while leaving partial records behind.
+- For attempt 3, the commit guard also checks that the origin product is actually paused, hidden (`deleted_at IS NOT NULL`), and still has zero stock.
+- This addresses the D1 behavior where conditional statements may affect zero rows without automatically aborting the batch.
+- Source was re-read after commit; Bun tests, lint, typecheck, build, and CI have not been run.
