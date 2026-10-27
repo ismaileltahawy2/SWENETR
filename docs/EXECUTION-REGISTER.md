@@ -951,3 +951,11 @@ For every future owner addition, record requirement and approval status, assess 
 - Migration `0068_exact_tahawy_component_accrual_ledger.sql` already defines the separate immutable `budget_surplus_tahawy_entries` ledger. It supports component-level entries and the reason `fractional_settlement_remainder`, and keeps TAHAWY surplus separate from the legacy minor-unit surplus ledger. Therefore a dedicated TAHAWY-denominated remainder destination exists at schema level; no new surplus table is needed for this gap.
 - The source guard in `0075_tahawy_aggregation_source_owner_guard.sql` checks `referral_tree_rewards.amount_tahawy`, while the initial table definition in `0064_fixed_commission_components_and_referral_ledgers.sql` does not show that column. Before editing schema or claiming this is a defect, trace all intervening migrations for an `ALTER TABLE`/table rebuild adding the column and verify clean migration order. This is now the next concrete schema-integrity check.
 - No migration or application code changed in this review. The previous note's question about whether a TAHAWY surplus ledger exists is resolved; recipient-level transaction-referral TAHAWY rows and end-to-end source guards remain open.
+
+
+## 2026-10-27 — Stock-out routing execution checkpoint
+
+- Branch snapshot with configured CI green: `d2445a0e86f230b7bb54e6b70a32407d57257749` (`ci/circleci: verify` success).
+- Added manufacturing-year identity, persisted-sales/verified-identity route guards, sequential three-attempt routing, durable merchant notifications, notification inbox/read state, and dashboard controls.
+- Final-attempt database transition now pauses and soft-deletes the original product after notification; tests cover this invariant and reject a fourth route.
+- Remaining acceptance: live/populated D1 integration; clarify `restock_notified` naming; wire the transaction-referral 20% share into recipient-level held reward/TAHAWY ledgers with idempotency, reversal and conservation tests. No settlement or SWENETR issuance was enabled.
