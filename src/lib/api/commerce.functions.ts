@@ -171,6 +171,11 @@ export const listPublicStockoutRouteOptions = createServerFn({ method: "GET" }).
        AND (
          r.route_status='listing_hidden'
          OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
+         OR EXISTS (
+           SELECT 1 FROM stockout_referral_routes terminal
+           WHERE terminal.original_product_id=r.original_product_id
+             AND terminal.route_status='listing_hidden'
+         )
        )
      ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC
      LIMIT 300`,
