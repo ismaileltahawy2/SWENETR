@@ -10,6 +10,8 @@ test("storefront exposes only verified, available stockout route choices", () =>
   expect(api).toContain("receiving.stock>0");
   expect(api).toContain("c.verification_status='verified'");
   expect(api).toContain("origin.stock=0");
+  expect(api).toContain("terminal.original_product_id=r.original_product_id");
+  expect(api).toContain("terminal.route_status='listing_hidden'");
   expect(api).toContain("r.route_status IN ('restock_notified','listing_hidden')");
   expect(storefront).toContain("listPublicStockoutRouteOptions()");
   expect(storefront).toContain('name="stockoutRouteId"');
