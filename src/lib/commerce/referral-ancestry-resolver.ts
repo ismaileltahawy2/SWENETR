@@ -1,0 +1,104 @@
+/**
+ * Resolve registration-referral ancestry from persisted edge facts only.
+ * This is a pure resolver: callers must load edges from the server-side database,
+ * including non-verified statuses so a held/reversed edge cannot be skipped.
+ * It never resolves transaction-referral merchants and never writes a ledger.
+ */
+export type ReferralTreeEdgeFact = {
+  parent_user_id: string;
+  child_user_id: string;
+  status: "held" | "verified" | "rejected" | "reversed";
+  id: string;
+  rule_version: string;
+};
+
+export type VerifiedReferralAncestry =
+  | {
+      ok: true;
+      rootToLeafUserIds: string[];
+      edgeIdsRootToLeaf: string[];
+      ruleVersions: string[];
+    }
+  | {
+      ok: false;
+      reason: "no_referral_attribution" | "unverified_ancestry" | "invalid_ancestry";
+      rootToLeafUserIds: [];
+      edgeIdsRootToLeaf: [];
+      ruleVersions: [];
+    };
+
+const failed = (
+  reason: "no_referral_attribution" | "unverified_ancestry" | "invalid_ancestry",
+): VerifiedReferralAncestry => ({
+  ok: false,
+  reason,
+  rootToLeafUserIds: [],
+  edgeIdsRootToLeaf: [],
+  ruleVersions: [],
+});
+
+/**
+ * Walk from the fulfilled customer's user ID toward older ancestors, then return
+ * beneficiaries in the deterministic root-to-leaf order expected by the splitter.
+ * The customer themself is not a beneficiary of their own registration referral.
+ */
+export function resolveVerifiedReferralAncestry(
+  saleCustomerUserId: string,
+  edgeFacts: readonly ReferralTreeEdgeFact[],
+): VerifiedReferralAncestry {
+  if (
+    typeof saleCustomerUserId !== "string"
+    || !saleCustomerUserId.trim()
+    || saleCustomerUserId !== saleCustomerUserId.trim()
+  ) {
+    return failed("invalid_ancestry");
+  }
+
+  const byChild = new Map<string, ReferralTreeEdgeFact[]>();
+  for (const edge of edgeFacts) {
+    if (
+      !edge.id.trim()
+      || edge.id !== edge.id.trim()
+      || !edge.parent_user_id.trim()
+      || edge.parent_user_id !== edge.parent_user_id.trim()
+      || !edge.child_user_id.trim()
+      || edge.child_user_id !== edge.child_user_id.trim()
+      || edge.parent_user_id === edge.child_user_id
+      || !edge.rule_version.trim()
+      || edge.rule_version !== edge.rule_version.trim()
+    ) {
+      return failed("invalid_ancestry");
+    }
+    const rows = byChild.get(edge.child_user_id) ?? [];
+    rows.push(edge);
+    byChild.set(edge.child_user_id, rows);
+  }
+
+  const visited = new Set<string>([saleCustomerUserId]);
+  const leafToRoot: ReferralTreeEdgeFact[] = [];
+  let cursor = saleCustomerUserId;
+
+  while (true) {
+    const candidates = byChild.get(cursor) ?? [];
+    if (candidates.length === 0) break;
+    if (candidates.length !== 1) return failed("invalid_ancestry");
+
+    const edge = candidates[0];
+    if (edge.status !== "verified") return failed("unverified_ancestry");
+    if (visited.has(edge.parent_user_id)) return failed("invalid_ancestry");
+
+    visited.add(edge.parent_user_id);
+    leafToRoot.push(edge);
+    cursor = edge.parent_user_id;
+  }
+
+  if (leafToRoot.length === 0) return failed("no_referral_attribution");
+
+  const rootToLeaf = [...leafToRoot].reverse();
+  return {
+    ok: true,
+    rootToLeafUserIds: rootToLeaf.map((edge) => edge.parent_user_id),
+    edgeIdsRootToLeaf: rootToLeaf.map((edge) => edge.id),
+    ruleVersions: [...new Set(rootToLeaf.map((edge) => edge.rule_version))],
+  };
+}
