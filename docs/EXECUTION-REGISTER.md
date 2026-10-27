@@ -959,3 +959,11 @@ For every future owner addition, record requirement and approval status, assess 
 - Added manufacturing-year identity, persisted-sales/verified-identity route guards, sequential three-attempt routing, durable merchant notifications, notification inbox/read state, dashboard controls, and merchant-scoped route history.
 - Final-attempt database transition now pauses and soft-deletes the original product after notification; tests cover this invariant and reject a fourth route.
 - Remaining acceptance: live/populated D1 integration; clarify `restock_notified` naming; wire the transaction-referral 20% share into recipient-level held reward/TAHAWY ledgers with idempotency, reversal and conservation tests. No settlement or SWENETR issuance was enabled.
+
+## 2026-10-27 — four-component commission regression coverage
+
+- [x] Added deterministic unit tests for `calculateFixedCommissionComponents` in `tests/commission-allocation.test.ts`: expected 50/20/20/10 split, conservation over 10,001 inputs, invalid input rejection, deterministic smallest-unit remainder allocation, and maximum-safe-integer conservation. Commit: `f28dcd660fcc3e69637cb9329382e895753ce218`.
+- [ ] **Verification pending:** GitHub Actions returned no workflow runs for this commit, and a fresh combined-status lookup did not return a status record. This is not evidence of a pass. Verify the CircleCI pipeline for the new branch head before marking tests as passing.
+- [ ] **P0 integration gate remains open:** `calculateCommissionAllocation` retains the legacy 50/40/10 policy for compatibility while new fulfillment uses `calculateFixedCommissionComponents` for 50/20/20/10. Do not remove legacy schema/tests or switch persisted consumers until migrations, allocation readers, reserve/reversal paths, and historical records are reconciled together.
+- [ ] **P1 reserve invariant remains open:** the two distinct 20% referral components are temporarily held together in the legacy `commission_reserves.bucket_key='referral'` aggregate. Before acceptance, add independent reserve/surplus/reversal conservation checks for each component, verify combined 40% conservation, and prove no cross-component double consumption.
+
