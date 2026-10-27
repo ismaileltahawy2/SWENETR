@@ -271,3 +271,47 @@ describe("TAHAWY Association pool context guard", () => {
       .toEqual({ status: "accepted" });
   });
 });
+
+
+describe("TAHAWY Association floor remainder to Budget Surplus", () => {
+  test("allows equal floor shares plus exactly the confirmed remainder, and rejects over-allocation", () => {
+    resetDatabase("1000", true);
+    insertAssociationReward("333", "association-floor-first");
+    insertUser("association-merchant-two", "merchant");
+    insertUser("association-merchant-three", "merchant");
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-floor-product-2', 'association-merchant-two', 'Second matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
+    db.query(`
+      INSERT INTO products (id, owner_id, title, price_minor, currency, stock, canonical_product_id)
+      VALUES ('association-floor-product-3', 'association-merchant-three', 'Third matching product', 10000, 'EGP', 10, 'canonical-product')
+    `).run();
+    insertAssociationReward("333", "association-floor-second", "held", "association-merchant-two", "association-floor-product-2");
+    insertAssociationReward("333", "association-floor-third", "held", "association-merchant-three", "association-floor-product-3");
+
+    db.query(`
+      INSERT INTO budget_surplus_tahawy_entries (
+        id, allocation_id, component_key, amount_tahawy, currency, reason, idempotency_key
+      ) VALUES (
+        'association-floor-remainder', 'association-allocation', 'association', '1',
+        'EGP', 'fractional_settlement_remainder', 'budget-surplus-tahawy:association-allocation:floor-remainder'
+      )
+    `).run();
+
+    expect(db.query(`
+      SELECT
+        (SELECT amount_tahawy FROM association_reward_tahawy WHERE id='association-floor-first') AS first_share,
+        (SELECT amount_tahawy FROM association_reward_tahawy WHERE id='association-floor-second') AS second_share,
+        (SELECT amount_tahawy FROM association_reward_tahawy WHERE id='association-floor-third') AS third_share,
+        (SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder') AS remainder
+    `).get()).toEqual({ first_share: "333", second_share: "333", third_share: "333", remainder: "1" });
+
+    expect(() => insertAssociationReward(
+      "1", "association-floor-overallocation", "held", "association-merchant-two", "association-floor-product-2",
+    )).toThrow(/rewards and surplus exceed the allocation pool/);
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get()).toEqual({ count: 3 });
+    expect(db.query("SELECT amount_tahawy FROM budget_surplus_tahawy_entries WHERE id='association-floor-remainder'").get())
+      .toEqual({ amount_tahawy: "1" });
+  });
+});
