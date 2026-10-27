@@ -1288,3 +1288,10 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 
 - Commit `61c51397928f672343df6155d883a05d34b44f19` documents an existing populated-upgrade test pattern from `tests/included-price-commission-basis-migration.test.ts`, alongside the more common clean in-memory migration tests.
 - The future precision-registry migration must test both clean install and populated upgrade, preserve historical financial facts, mark legacy precision provenance explicitly unknown rather than guessed, and reject missing/mismatched registry metadata on new writes.
+
+
+### Draft registry plan — 2026-10-27
+
+- Added `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` in commit `4668d505cf517f289755564caa6f794fa6910102`. It is explicitly a proposal, not an accepted CORE rule and not implemented.
+- The plan specifies invariants to preserve, source/licensing options, proposed immutable registry-release model, legacy-unknown handling, test gates and rollout sequence. It does not add migrations or change runtime behavior.
+- Remaining blocker before implementation: approve the currency coverage/source/licensing policy. A broader inventory and populated-upgrade tests are still required before schema work.
