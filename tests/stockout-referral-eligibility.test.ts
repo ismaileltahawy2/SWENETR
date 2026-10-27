@@ -36,7 +36,7 @@ test("third referral exhausts the limit and the product should be hidden from th
   expect(shouldHideProductAfterReferralLimit(4)).toBe(true);
 });
 
-test("Association eligibility requires three confirmed sales, verified exact identity, exact price and another merchant", () => {
+test("Association eligibility requires three confirmed sales, verified exact product identity and another merchant", () => {
   const valid = {
     confirmedFulfilledSalesForExactProduct: 3,
     productIdentityVerified: true,
@@ -51,18 +51,16 @@ test("Association eligibility requires three confirmed sales, verified exact ide
 
 test("exact product match rejects manufacturing-year or canonical-identity differences, not price differences", () => {
   expect(hasExactProductMatch(exactProduct, { ...exactProduct })).toBe(true);
-  expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, manufacturingYear: "2024" })).toBe(false);
-  expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, priceMinor: 125001 })).toBe(false);
-  expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, currency: "USD" })).toBe(false);
-  expect(hasExactProductAndPriceMatch(exactProduct, { ...exactProduct, canonicalProductKey: "different-product" })).toBe(false);
+  expect(hasExactProductMatch(exactProduct, { ...exactProduct, manufacturingYear: "2024" })).toBe(false);
+  expect(hasExactProductMatch(exactProduct, { ...exactProduct, canonicalProductKey: "different-product" })).toBe(false);
 });
 
 test("missing exact fields do not grant eligibility", () => {
-  expect(hasExactProductAndPriceMatch(
+  expect(hasExactProductMatch(
     { ...exactProduct, manufacturingYear: "" },
     { ...exactProduct, manufacturingYear: "" },
   )).toBe(false);
-  expect(hasExactProductAndPriceMatch(
+  expect(hasExactProductMatch(
     { ...exactProduct, canonicalProductKey: "" },
     exactProduct,
   )).toBe(false);
