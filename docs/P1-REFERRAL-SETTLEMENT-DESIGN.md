@@ -72,3 +72,19 @@ Before implementing this candidate, review the cardinality and lifecycle against
 ## Evidence boundary
 
 The ancestry resolver and its tests were committed to the active branch, but this environment did not execute Bun, SQLite migration tests, lint, typecheck, or CI. Treat all test cases as unexecuted until a real run result is attached.
+
+
+### Integration sequence before any schema migration
+
+The current `placeOrder` request accepts `productId` and a free-text `referralCode`, but no stockout route identifier. The fulfillment path allocates commission and reserves the full aggregate referral share before any route-specific evidence is resolved. Therefore the evidence table alone would be inert and would not fix attribution.
+
+Implementation must be staged in this order:
+
+1. Add an optional `stockoutRouteId` to the order request contract only if a user enters the receiving product through a route-aware flow. Keep ordinary orders unchanged; never infer a route from `referralCode`.
+2. In the server transaction, resolve the route from the database and verify its status, receiving product, receiving merchant, canonical identity, and exact order product. Ignore any client-supplied merchant or fulfillment claim.
+3. Insert the order and its immutable route intent/evidence link atomically, with a unique order attribution and stable idempotency behavior. Because order creation starts at `pending`, distinguish a route-intent record from fulfilled-sale evidence; do not label a pending order as completed evidence.
+4. During the existing accepted-to-fulfilled batch, create fulfilled evidence only after the matching commission allocation and fulfilled status are present. A guard must reject evidence if any link or terminal state is absent. Keep cancellation and return/reversal as compensating records, never as destructive edits.
+5. Only after route evidence and reserve consumption are part of the same atomic, retry-safe settlement design may the 20% transaction-referral pool be reclassified into held beneficiary rewards or Budget Surplus. Do not count the full referral reserve and new rewards simultaneously under the 40% conservation triggers.
+6. Add migration-level tests for forged route IDs, mismatched receiver/product/merchant/canonical identity, pending or cancelled orders, duplicate order attribution, idempotent retries, missing audit rows, cancellation/return compensation, and rollback when any financial/audit write fails.
+
+This sequence is a design gate. No route ID has been added to the API and no route evidence migration or reward writer has been implemented by this documentation change.
