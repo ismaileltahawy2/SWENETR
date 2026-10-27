@@ -369,3 +369,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - CI recheck correction (2026-10-27): CircleCI's combined status for the ancestry-test commit `fd39f135158141403a94fb8a39b699c27abc8784` and reserve-test commit `6820acaf7b6614b3d5f4a976146ed66368f43829` changed from previously observed success to **failure** on a later refresh (#2170 and #2168). The newer report/architecture commits remain pending at the time of this note. This status instability plus inaccessible CircleCI logs prevents confirming the test outcome; do not describe either older commit as currently green until a fresh successful status is confirmed.
+
+
+- Referral ancestry loader fix (2026-10-27): the malformed-row regression cases included padded edge IDs and padded rule versions, but the loader previously checked only that these values were nonblank. Added strict trim-equality checks for both fields so malformed persisted facts fail closed. CircleCI reports **success** for fix commit `11aa30488bf5bdb44dd4b4b3975b9482d39ad897`: https://app.circleci.com/workflow/3c4f941c-90b9-41b3-a99d-d5e26380101e/job/8a52e673-054d-4c47-9ba0-72621345dbb6. This is the first concrete loader correction in this round with a currently confirmed green check.
