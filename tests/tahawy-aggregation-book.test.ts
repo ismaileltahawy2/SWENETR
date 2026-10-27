@@ -250,7 +250,7 @@ describe("isolated TAHAWY aggregation book", () => {
     }))).toThrow();
   });
 
-  test("keeps the live-currency route as ledger metadata only and never creates a payout", () => {
+  test("records live-currency route metadata without writing either surplus ledger", () => {
     insertEntry(claim({
       id: "direct-route-metadata-only",
       route_choice: "direct_live_currency",
