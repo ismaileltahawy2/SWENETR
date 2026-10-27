@@ -79,3 +79,32 @@ These findings are additional evidence only; they do not complete the repository
 - The aggregation-context integrity tests build a migrated SQLite database and test source claims and context integrity. They do not establish an authoritative registry or versioned precision provenance.
 
 **Scope warning:** this is a confirmed caller trace for these two server handlers, not a complete repository-wide call graph. Continue enumerating all imports and writers before designing schema changes.
+
+
+## Caller-level evidence added — 2026-10-27
+
+The following call sites were confirmed in `src/lib/api/commerce.functions.ts` at this checkpoint. This is a concrete caller trace, not yet a proof that every repository writer has been enumerated.
+
+| Caller / path | Observed behavior | Precision risk / guardrail |
+|---|---|---|
+| `createProduct` validator and insert (around lines 147–159) | Product price is accepted as a major-unit JavaScript number; validation and persistence both call `majorToMinorUnits(price, 2)`, and the insert fixes product currency to `EGP`. | The current product writer is explicitly EGP-only and hard-codes two digits at both validation and persistence. Do not generalize this path to arbitrary currencies without deriving currency and precision together from an approved registry. Add/retain tests that validation and persisted conversion use identical precision. |
+| Reporting FX conversion handler (around lines 430–480) | Imports `getCurrencyMinorDigits`, `calculateTargetMinorUnits`, and `persistCurrencyConversion`. It validates the rate snapshot, calculates integer target minor units, then writes a conversion with `purpose: "reporting"`. | Source/target precision comes from runtime Intl rather than a persisted registry version. The writer rejects settlement and only supports reporting/comparison. Keep this gate closed; do not interpret a reporting conversion as a payment or wallet movement. |
+| TAHAWY aggregation choice handler (around lines 690–845) | Reads account-scoped aggregation entries and source entitlement rows from referral-tree or Association reward tables. It checks beneficiary ownership, source amount/currency shape, held/eligible source status and fulfilled order, then persists source amount/currency/digits with an idempotency key. Response explicitly returns `issuanceEnabled: false` and `liveCurrencySettlementEnabled: false`. | Source precision is resolved at choice time from runtime Intl; no immutable registry/version reference is written. Historical provenance cannot be inferred safely from the stored digits alone. Preserve server-derived entitlement data, source uniqueness, replay handling and disabled issuance/settlement. |
+| Owner Budget Surplus reporting (around lines 568–575) | SQL groups `budget_surplus_entries` by `currency,bucket_key` before summing `amount_minor`. | Currency grouping is an important invariant; do not collapse amounts across currency codes or treat a numeric sum across currencies as a common value. |
+| TAHAWY aggregation summary (around lines 697–705) | Reads `source_currency` and `source_minor_digits` with ledger entries and calls the currency-context summary helper. | The helper groups by currency and digit count, not registry provenance. Keep distinct contexts separate and do not add cross-currency FX aggregation without a separately approved, persisted conversion context. |
+
+### Arithmetic contracts and unresolved linkage
+
+- `majorToMinorUnits(amount, minorDigits)` converts the decimal representation of a JavaScript number to integer minor units using BigInt arithmetic and half-up midpoint rounding, then rejects results above `Number.MAX_SAFE_INTEGER`. Its API accepts digits but no currency code or registry version; callers can therefore supply a numerically valid but semantically wrong precision.
+- `calculateTargetMinorUnits` uses BigInt arithmetic and a fixed rate scale of 100,000,000, validates source/target digit bounds (0–4), applies half-up rounding, and checks SQLite integer bounds. It receives digits, not currency registry identity.
+- `convertTahawyExact` returns whole target TAHAWY plus an exact fractional remainder numerator/denominator. Any future caller/persistence must preserve and carry that remainder; storing only the whole-unit result would lose value. The module itself documents this obligation, but repository-wide caller/persistence coverage remains unverified.
+- `convertTahawy` provides a rounded whole-unit result. Any operational use must be checked for rounding policy, remainder treatment, trusted FX evidence and activation gates before it can be considered safe.
+- `summarizeTahawyAggregationByCurrencyContext` groups on `source_currency:source_minor_digits`; this prevents mixing some different contexts but cannot prove that equal code/digit pairs came from the same authoritative registry version or historical date.
+
+### Next work before any schema migration
+
+1. Enumerate every TypeScript, worker, route, test, script, and migration writer/reader touching currency and minor-unit fields; GitHub's indexed code search returned no results for several exact symbols, so that search cannot be treated as complete evidence.
+2. Trace every import/call of `convertTahawy`, `convertTahawyExact`, `majorToMinorUnits`, `calculateTargetMinorUnits`, and `persistCurrencyConversion`, including dead/legacy paths and tests.
+3. Select and document an authoritative currency-digit dataset, version identifier, license, update procedure, and historical effective-date policy before defining a schema.
+4. Define a non-fabricated legacy state for records whose precision source/version is unknown. New operational records must fail closed when registry identity or currency/digit consistency is missing.
+5. Add migration and tests only after the complete writer inventory and registry contract are reviewed. Preserve all existing reservation, idempotency, immutability, currency partitioning, and reporting-only guards.
