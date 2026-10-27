@@ -88,3 +88,8 @@ Implementation must be staged in this order:
 6. Add migration-level tests for forged route IDs, mismatched receiver/product/merchant/canonical identity, pending or cancelled orders, duplicate order attribution, idempotent retries, missing audit rows, cancellation/return compensation, and rollback when any financial/audit write fails.
 
 This sequence is a design gate. No route ID has been added to the API and no route evidence migration or reward writer has been implemented by this documentation change.
+
+
+### Existing order-terminal guard interaction (2026-10-27)
+
+The current schema rejects cancellation of an order once a commission allocation exists (`0012_allocated_order_cannot_be_cancelled.sql`). The proposed route evidence must preserve this invariant; it must not introduce a path that rewrites a fulfilled order to cancelled or deletes its evidence. If return/refund support is added later, it requires an explicit compensating financial event and its own state machine rather than reusing ordinary order cancellation. Route-intent rows must also be append-only and protected from deletion, while fulfilled-evidence inserts must be bound to the existing allocation and exact fulfilled order in the same atomic batch.
