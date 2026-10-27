@@ -9,6 +9,7 @@ import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
+import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
@@ -225,14 +226,16 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // reserve stock twice.
   const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
   if (prior) {
-    const sameRequest = prior.product_id === data.productId
-      && prior.customer_name === data.customerName
-      && prior.customer_phone === data.phone
-      && prior.delivery_address === data.address
-      && prior.quantity === data.quantity
-      && prior.referral_code === (data.referralCode || null)
-      && prior.customer_user_id === customerUserId
-      && prior.stockout_route_id === (data.stockoutRouteId ?? null);
+    const sameRequest = matchesOrderPlacementRequest(prior, {
+      productId: data.productId,
+      customerName: data.customerName,
+      phone: data.phone,
+      address: data.address,
+      quantity: data.quantity,
+      referralCode: data.referralCode || null,
+      customerUserId,
+      stockoutRouteId: data.stockoutRouteId ?? null,
+    });
     if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لبيانات مختلفة. ابدأ طلبًا جديدًا بمفتاح جديد." };
     if (prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
@@ -314,14 +317,16 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (concurrent) {
-    const sameRequest = concurrent.product_id === data.productId
-      && concurrent.customer_name === data.customerName
-      && concurrent.customer_phone === data.phone
-      && concurrent.delivery_address === data.address
-      && concurrent.quantity === data.quantity
-      && concurrent.referral_code === (data.referralCode || null)
-      && concurrent.customer_user_id === customerUserId
-      && concurrent.stockout_route_id === (data.stockoutRouteId ?? null);
+    const sameRequest = matchesOrderPlacementRequest(concurrent, {
+      productId: data.productId,
+      customerName: data.customerName,
+      phone: data.phone,
+      address: data.address,
+      quantity: data.quantity,
+      referralCode: data.referralCode || null,
+      customerUserId,
+      stockoutRouteId: data.stockoutRouteId ?? null,
+    });
     if (sameRequest && concurrent.has_created_event === 1) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
