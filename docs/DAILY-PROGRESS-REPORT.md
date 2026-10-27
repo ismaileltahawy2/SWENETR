@@ -330,3 +330,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Fail-closed read resilience follow-up (2026-10-27): the persisted ancestry loader now converts database read exceptions into an explicit `invalid_ancestry` result instead of allowing a transient read error to bubble up as if attribution were available. Added a mocked database-error regression test. This remains a resolver/reader slice only; it is not connected to commission settlement, creates no rewards, and does not enable payout. Commits: [`e03779e`](https://github.com/ismaileltahawy2/SWENETR/commit/e03779e8315f559fb0e0e72d0250f35d06734df2), [`267be1d`](https://github.com/ismaileltahawy2/SWENETR/commit/267be1d05679e3306620689d9f4bd5d60074d8f9). CircleCI still needs to validate these changes.
+
+
+- Added a direct regression for the loader's 64-edge maximum (65-edge chain must fail closed after exactly 64 reads), complementing cycle detection. Commit: [`f73b4d5`](https://github.com/ismaileltahawy2/SWENETR/commit/f73b4d580ee11e07d673dc92dc1fd46c6a46ad55). CI status is pending verification for this new test commit.
