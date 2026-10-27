@@ -872,3 +872,69 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     db.close();
   }
 });
+
+
+test("public route options keep earlier alternatives after the third route hides the origin", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    insertRoute(db, {
+      id: "route-2",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
+      idempotencyKey: "route-idempotency-2",
+    });
+    markRouteNotified(db, "route-2");
+    insertRoute(db, {
+      id: "route-3",
+      receivingProductId: "receiver-product-d",
+      receivingMerchantId: "merchant-d",
+      attemptNo: 3,
+      idempotencyKey: "route-idempotency-3",
+    });
+    markRouteNotified(db, "route-3");
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id='route-3'",
+    ).run();
+
+    const options = db.query(
+      `SELECT r.id AS route_id
+       FROM stockout_referral_routes r
+       JOIN products receiving
+         ON receiving.id=r.receiving_product_id
+        AND receiving.owner_id=r.receiving_merchant_id
+        AND receiving.status='active'
+        AND receiving.deleted_at IS NULL
+        AND receiving.stock>0
+       JOIN products origin ON origin.id=r.original_product_id
+       JOIN users original_owner
+         ON original_owner.id=r.original_merchant_id
+        AND original_owner.role='merchant'
+       JOIN canonical_product_identities c
+         ON c.id=r.canonical_product_id
+        AND c.verification_status='verified'
+       WHERE r.route_status IN ('restock_notified','listing_hidden')
+         AND (
+           r.route_status='listing_hidden'
+           OR (origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
+           OR EXISTS (
+             SELECT 1 FROM stockout_referral_routes terminal
+             WHERE terminal.original_product_id=r.original_product_id
+               AND terminal.route_status='listing_hidden'
+           )
+         )
+       ORDER BY r.receiving_product_id, r.created_at DESC, r.attempt_no ASC`,
+    ).all<{ route_id: string }>();
+
+    expect(options.map((row) => row.route_id).sort()).toEqual([
+      "route-1",
+      "route-2",
+      "route-3",
+    ]);
+  } finally {
+    db.close();
+  }
+});
