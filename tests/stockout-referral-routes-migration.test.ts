@@ -247,6 +247,56 @@ test(
   },
 );
 
+test("stockout route recipients must be merchant-owned, not supplier-owned", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(
+      `INSERT INTO users
+        (id, full_name, email, password_hash, password_salt, role)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "supplier-route-recipient",
+      "Supplier Recipient",
+      "supplier-route-recipient@example.invalid",
+      "test-hash",
+      "test-salt",
+      "supplier",
+    );
+
+    db.query(
+      `INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    ).run(
+      "supplier-owned-matching-product",
+      "supplier-route-recipient",
+      "Supplier Stock",
+      100,
+      4,
+      "active",
+      "canonical-1",
+    );
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-to-supplier",
+        receivingProductId: "supplier-owned-matching-product",
+        receivingMerchantId: "supplier-route-recipient",
+        idempotencyKey: "route-to-supplier-key",
+      }),
+    ).toThrow(/stockout route receiver must be owned by a merchant account/);
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-to-supplier'",
+      ).get(),
+    ).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("a caller flag cannot substitute for a verified canonical identity", () => {
   const db = createDatabase();
 
