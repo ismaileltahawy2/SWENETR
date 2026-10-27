@@ -272,3 +272,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - 2026-10-27: Specified a proposed append-only stockout-route-to-fulfilled-order evidence contract in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`. It remains design-only; no migration or runtime resolver was added. Bun/SQLite tests and CI remain unexecuted in this environment.
 
 - 2026-10-27 follow-up review: documented that `placeOrder` currently has no stockout route ID and that fulfillment reserves the aggregate referral share before route-specific attribution. Added a six-step integration gate and regression-test matrix to `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`. No API/schema/reward writer changed; runtime tests and CI remain unexecuted.
+
+- Design refinement: split route linkage into an immutable order-time route-intent record and a separate fulfilled-sale evidence record. This avoids treating a pending order as completed evidence or requiring a mutable audit row; implementation remains gated on the full atomic integration and tests.
