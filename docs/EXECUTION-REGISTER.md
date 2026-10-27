@@ -1260,3 +1260,11 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - No additional route-level money writer was identified in the inspected files. Dashboard and owner interfaces format minor-unit amounts using runtime `Intl`; this affects display, not ledger writes, and does not solve historical precision provenance.
 - Existing schema tests exercise money invariants and currency matching, but the inspected fixtures largely use EGP and do not validate registry-version provenance.
 - CircleCI status must be checked for the latest head; prior pending/green statuses apply only to their own commits.
+
+
+### Currency source research checkpoint — 2026-10-27
+
+- Commit `a0662aa550abd8f6b405db6df09d8929ddc66029` records an official-source candidate assessment in the currency precision inventory.
+- ISO 4217 / SIX is the leading candidate because ISO documents the minor-unit relationship and SIX is the designated maintenance agency with current and historical lists. Licensing/reuse terms for bundling the data in a commercial product remain unconfirmed; therefore no dataset was imported and no schema/runtime implementation was started.
+- The registry must distinguish current supported currencies from funds/precious metals and historical codes, and must not infer precision from three-letter code shape alone.
+- At the time of checking, no combined-status entry was returned for `a0662aa550abd8f6b405db6df09d8929ddc66029`; do not claim this commit passed CI until a status is reported.
