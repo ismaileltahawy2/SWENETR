@@ -152,3 +152,17 @@ This section is the active policy when earlier sections of this document conflic
 - Required implementation gate: reconcile the typed denomination contract across `tahawy-units.ts`, `tahawy-aggregation.ts`, wallet/aggregation migrations, server handlers, tests, and all canonical docs. Add boundary, currency-context, idempotency, concurrency, reversal, and Worker/D1 integration evidence before considering activation.
 
 **Status: policy clarification recorded; code/schema audit and CI acceptance remain open.**
+
+
+
+## Owner-approved currency partitioning, wallet separation and valuation gates — 2026-10-27
+
+Implementation order is governed by docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md.
+
+1. Every TAHAWY balance is scoped to the source transaction currency and that currency's minor-unit precision. USD-origin TAHAWY, EUR-origin TAHAWY, SAR-origin TAHAWY, etc. remain separate partitions. A combined count such as 500 TAHAWY from multiple currencies must never be presented as one denomination or used as one conversion base.
+2. The user's two destinations are separate: (a) the ordinary live-currency wallet receives the value in the original transaction currency when the user chooses that route; (b) the separate SWENETR wallet receives SWENETR ledger units only through a future approved route. Each claim must consume its source entitlement once, atomically and idempotently, with immutable audit and compensation records.
+3. A SWENETR-route conversion must be reconciled against a dedicated restricted backing/future-conversion subledger, partitioned by source currency. It must not be mixed with ordinary Budget Surplus, the project's 50% commission share, or Association/referral remainders.
+4. Developer/owner view must show the backing amount by original currency and preserve the FX source, rate, effective timestamp and valuation context. The user-facing aggregate may be shown in USD only after approved FX valuation of every source-currency amount. Never sum raw nominal amounts across currencies.
+5. Operational SWENETR valuation is blocked until the FX source/fallback, timestamps and staleness policy, valuation cadence, eligible backing assets, fees/liabilities/held/reversed amounts, outstanding-unit denominator, precision/rounding, custody, reconciliation and user disclosure are specified and tested.
+6. This decision does not approve a TAHAWY-to-SWENETR ratio, issuance, mining, redemption, cash-out, settlement, or live-currency conversion. Buying/selling SWENETR with ordinary currencies and trading remain prohibited until a separate legal/accounting/security gate and direct owner authorization.
+7. Required evidence includes mixed-currency partitions; original-currency wallet route; isolated SWENETR wallet route; no double consumption; retry/concurrency/reversal compensation; backing reconciliation; valid/stale FX handling; owner-only currency breakdown; USD aggregate accuracy; and disabled operational endpoints before approval.
