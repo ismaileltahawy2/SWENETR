@@ -354,3 +354,6 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 
 - Added SQLite migration-contract tests for referral reserve reclassification (2026-10-27): verifies migrations create the settlement/reclassification tables, reserve-balance view, required settlement/reward/surplus guards, and append-only/delete protections. Test commit: `25e6a9f8b11696666275aaf8f8b739899f6dbcef`. It is committed but not locally executed; CI must validate it. This does not enable a settlement writer or payouts.
+
+
+- Follow-up correction (2026-10-27): the referral reserve migration test was placed on the feature branch in commit `259bbc3d55a288f20e4d5ddc89da53dce06da009`; its migration filename filter uses the correct regex and CircleCI reports **success** for that exact commit. A prior accidental copy on `main` was removed in `9983a7348677b7357afc5b16bbb5b20519e421b3`; that cleanup commit also reports **success**. The test checks migration objects and append-only guards only; it does not execute financial settlement or payouts.
