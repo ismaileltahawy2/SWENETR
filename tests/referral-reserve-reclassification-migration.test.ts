@@ -582,12 +582,16 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/v2 referral tree reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM referral_tree_rewards WHERE id='legacy-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
       .toEqual({ allocation_id: "legacy-settlement-allocation", order_id: "settlement-other-order" });
+    expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation' WHERE id='legacy-reward-crossing-boundary'").run())
+      .toThrow(/v2 referral tree reward attribution is immutable/);
     db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("legacy-transaction-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
     expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-transaction-reward-crossing-boundary'").run())
       .toThrow(/v2 transaction referral reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM transaction_referral_rewards WHERE id='legacy-transaction-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
       .toEqual({ allocation_id: "legacy-settlement-allocation", order_id: "settlement-other-order" });
+    expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation' WHERE id='legacy-transaction-reward-crossing-boundary'").run())
+      .toThrow(/v2 transaction referral reward attribution is immutable/);
     expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
       .toThrow(/facts are immutable/);
     expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").run())
