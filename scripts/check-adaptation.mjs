@@ -146,6 +146,9 @@ if (!orderHandler.includes("try {") ||
     !orderHandler.includes("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
+    !orderHandler.includes("prior.has_created_event !== 1") ||
+    !orderHandler.includes("prior.total_minor") ||
+    !orderHandler.includes("prior.currency") ||
     !orderHandler.includes("o.referral_code,o.customer_user_id") ||
     !orderHandler.includes("matchesOrderPlacementRequest(concurrent") ||
     !orderHandler.includes("matchesOrderPlacementRequest(prior")) {
