@@ -1552,3 +1552,11 @@ This closes the previously documented *test-design gap* for a lost client respon
 - [x] Added migration `0127_scope_stockout_notification_audit_immutability.sql` to replace the trigger with the intended scope: only stockout-referral rows with a non-null route ID are protected; read-state changes remain allowed.
 - [x] Added regression coverage proving unrelated notification title/message updates remain possible.
 - [ ] Await CI on the exact updated test and documentation heads. Local Bun tests and populated Worker/D1 acceptance remain unrun; this is not production verification.
+
+
+## Prevent notification reclassification into stockout audit evidence — 2026-10-28
+
+- [x] Further static review found that a generic notification could be updated into a route-linked `stockout_referral` row because the scoped immutable-field trigger tested only the old row identity.
+- [x] Migration `0128_prevent_notification_reclassification_into_stockout_audit.sql` now protects an update whenever either the old or new row is a route-linked stockout notification. Ordinary notifications remain editable when they remain ordinary notifications.
+- [x] Regression test covers both ordinary title/message edits and rejection of conversion into stockout audit evidence.
+- [ ] CI is pending for the latest migration/test commits; local Bun tests and Worker/D1 acceptance remain unrun.
