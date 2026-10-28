@@ -138,6 +138,10 @@ const identityComparisons = [
   "stored.customer_user_id === request.customerUserId",
   "stored.stockout_route_id === request.stockoutRouteId",
 ];
+if ((orderHandler.match(/مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد/g) ?? []).length !== 2) {
+  failures.push("Both prior-order and concurrent-retry payload conflicts must tell users not to start a new attempt until the prior order is reviewed");
+}
+
 if (!orderHandler.includes("idempotencyKey: z.string().uuid()") ||
     !idempotencyMigration.includes("ALTER TABLE orders ADD COLUMN idempotency_key TEXT") ||
     !idempotencyMigration.includes("CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_idempotency_key") ||
