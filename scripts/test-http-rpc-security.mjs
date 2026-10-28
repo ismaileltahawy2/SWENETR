@@ -733,7 +733,36 @@ VALUES
   if (!mismatchedReceiverReplayState.includes("1|2")) {
     throw new Error("Mismatched receiving-product replay changed the durable route or notification ledger: " + mismatchedReceiverReplayState);
   }
-  console.log("[http-rpc-security] eligible stockout route was created in local Worker/D1, replayed idempotently, and rejected mismatched origin/receiver payloads without ledger mutation.");
+  // Exercise the positive route-to-checkout path through the real Worker RPC.
+  const persistedRouteIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027';"]);
+  const persistedRouteId = persistedRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!persistedRouteId) throw new Error("Could not recover the persisted route ID for routed checkout: " + persistedRouteIdOutput);
+  const routedCheckoutPayload = {
+    productId: "rpc-product-stockout-receiver",
+    stockoutRouteId: persistedRouteId,
+    customerName: "Routed Checkout Customer",
+    phone: "01000000027",
+    address: "Local routed checkout test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000028",
+  };
+  const routedCheckout = await postServerFunction(placeOrderId, routedCheckoutPayload);
+  if (routedCheckout.response.status >= 500 || !(routedCheckout.okValue?.t === 2 && routedCheckout.okValue?.s === 2)) {
+    throw new Error("Valid stockout route was rejected by checkout: HTTP " + routedCheckout.response.status + " " + routedCheckout.body.slice(0, 800));
+  }
+  const routedCheckoutEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_order_intents i JOIN orders o ON o.id=i.order_id WHERE i.route_id='" + persistedRouteId + "' AND i.idempotency_key='10000000-0000-4000-8000-000000000028' AND i.original_product_id='rpc-product-stockout-origin' AND i.receiving_product_id='rpc-product-stockout-receiver' AND o.product_id='rpc-product-stockout-receiver' AND o.status='pending' AND EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created'))||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
+  if (!routedCheckoutEvidence.includes("1|4")) throw new Error("Routed checkout did not persist one matching route intent, order creation event, and exactly one stock reservation: " + routedCheckoutEvidence);
+  const routedCheckoutRetry = await postServerFunction(placeOrderId, routedCheckoutPayload);
+  if (routedCheckoutRetry.response.status >= 500 || !(routedCheckoutRetry.okValue?.t === 2 && routedCheckoutRetry.okValue?.s === 2)) {
+    throw new Error("Same-payload routed checkout retry did not reconcile idempotently: HTTP " + routedCheckoutRetry.response.status + " " + routedCheckoutRetry.body.slice(0, 800));
+  }
+  const routedCheckoutRetryEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
+  if (!routedCheckoutRetryEvidence.includes("1|1|4")) throw new Error("Routed checkout retry duplicated its order/route intent or reserved stock twice: " + routedCheckoutRetryEvidence);
+  console.log("[http-rpc-security] valid stockout route reached checkout with durable route intent and idempotent inventory reservation; mismatched replay payloads were rejected without ledger mutation.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
