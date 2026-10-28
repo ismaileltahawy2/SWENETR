@@ -499,3 +499,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Recursive migration inventory confirmed **128 SQL migration files** and six duplicate numeric prefixes: 0116, 0117, 0118, 0119, 0122, and 0123. The two latest pairs were missing from the prior inventory note; this has now been corrected in the architecture plan and schema test. Full filenames remain unique and tests apply migrations in deterministic lexical order; do not rename files that may already exist in a D1 migration ledger.
 - Schema inventory test commit: [f1bd8231ec4749241b3d3ad22e30630559b17b82](https://github.com/ismaileltahawy2/SWENETR/commit/f1bd8231ec4749241b3d3ad22e30630559b17b82). CircleCI verify: **SUCCESS** ([exact job](https://app.circleci.com/workflow/ee78efc7-9d98-4cf0-8d16-3724a02d296d/job/a8833dcb-7ea4-48d4-b951-d581fbbd900a)). This verifies the updated inventory assertion and configured CI checks for that commit; migration renaming/history cleanup remains deferred pending ledger-aware review.
 - Overall completion remains **Baseline pending audit**. The next task is a dependency-aware review of the two 0122 and two 0123 migrations plus the existing local D1 smoke harness, without touching remote/production databases.
+
+
+## 2026-10-28 — open PR dependency inventory
+
+- GitHub API snapshot: **26 open PRs, all draft**. The initial base/head relationship inventory is recorded in docs/EXECUTION-REGISTER.md; full diff overlap, mergeability, check status and branch freshness still require review.
+- The highest-risk overlapping cluster is #15/#18/#21/#24/#25/#26/#30/#35. Do not merge parallel order/ledger work without reconciling migrations and current business policy. PR #13's historical 50/40/10 wording and PRs #29/#30's automatic price-uplift model are not compatible with the current approved 50/20/20/10 split and merchant-listed-price rule as written.
+- No PR was merged, closed, rebased, or deleted. Phase 0 inventory is partially complete; overall project completion remains **Baseline pending audit**.
