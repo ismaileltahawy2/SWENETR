@@ -56,11 +56,18 @@ const normalized = normalize(value);
 return normalized.length > 0 ? normalized : null;
 }
 
-if (typeof value === "number" && !Number.isFinite(value)) {
-return null;
+if (typeof value === "number") {
+return Number.isFinite(value) ? String(value) : null;
 }
 
+if (typeof value === "boolean") {
 return String(value);
+}
+
+// Runtime callers may bypass the TypeScript type with JSON or type casts.
+// Reject objects, arrays, and other non-scalars instead of coercing them
+// to misleading identity values such as "[object Object]".
+return null;
 }
 
 function getNormalizedSpecifications(
