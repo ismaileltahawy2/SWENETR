@@ -472,6 +472,12 @@ test("referral settlement cannot commit before both referral components are full
       .toEqual({ gross_minor: 400, consumed_minor: 100, pending_minor: 0 });
     expect((db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='planned-referral-surplus'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
+    expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
+      COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
+      + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
+      + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
+      FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
+      .toBe(400);
     expect(() => insertReclassification.run(
       "duplicate-idempotency-reclassification",
       "settlement-record",
