@@ -712,3 +712,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added schema/source regression assertions for all four order transition sentinels and the required `NOT NULL` column. Exact test commit [a0024114ee5009d0863af74f20fa1e03b5d3df7a](https://github.com/ismaileltahawy2/SWENETR/commit/a0024114ee5009d0863af74f20fa1e03b5d3df7a) passed CircleCI `verify`: [exact job](https://app.circleci.com/workflow/344346eb-6bf2-44bb-8ccc-020d98323004/job/5dd9064c-f96e-47f2-923c-451cf593dea1).
 - Test scope is explicit: the new regression asserts the source sentinel shape and schema constraint; it does not itself simulate a D1 batch rollback or prove live D1 concurrency. Next add a direct rollback regression in a safe local test harness if the adapter supports it, then retain a separate D1 concurrency gate.
 - No merge, deployment, production database access, or financial movement occurred.
+
+
+## 2026-10-28 — rollback regression attempt status
+
+- A direct SQLite transaction rollback regression was attempted in commit `525730662309335bb9aabfd2e296f2591da96c6e`; CircleCI `verify` failed. The available status endpoint did not expose the failure detail, and the CircleCI job page required login, so the specific cause is **unconfirmed**.
+- Removed only the new dynamic transaction simulation in follow-up commit `62167e6305b66e10512ecc724d1507a75d809880`; the source/schema assertions for the four guard sentinels remain. Exact-SHA CircleCI `verify` passed: [job](https://app.circleci.com/workflow/366038f3-f347-4b39-836e-812a229fcd27/job/ed085535-fed6-4ab5-a89e-e3c228ccc29c).
+- Do not count the direct rollback regression as complete. Revisit it when the failing step/log is available; keep the limitation visible in the architecture queue. The code-level constraint-backed sentinel fixes themselves passed CI at their exact implementation commits.
