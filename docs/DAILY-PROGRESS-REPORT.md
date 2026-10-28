@@ -648,3 +648,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Test commit: [7374b4410a86c06208136e5d9346b7111193457f](https://github.com/ismaileltahawy2/SWENETR/commit/7374b4410a86c06208136e5d9346b7111193457f).
 - CI status at documentation time: pending ([CircleCI](https://app.circleci.com/workflow/7a5a7dba-144b-4cfd-92ba-2c195bb01146/job/8424cacb-eb63-4d73-96f3-6d08265caf14)). No local runtime execution is claimed.
 - Confirmed separately that the Association surplus terminal-replay test commit `6e63b67d` and its documentation commit `6668fa3c` both have successful CircleCI status. Their historical report entries are retained as originally written; the current status check is recorded here.
+
+
+## 2026-10-28 — cover Association pool with no eligible merchants
+
+- Added a dedicated Worker/D1 RPC fixture for a verified canonical product with no other qualifying Association merchants. The test requires fulfillment to create exactly one commission allocation, zero Association cash rewards, one Budget Surplus entry for the full 1-minor-unit Association pool with reason `no_eligible_merchants`, and zero Association TAHAWY reward rows.
+- Test commit: [52daccc1e12eae1943449f2e92a3b0a0841dc4dd](https://github.com/ismaileltahawy2/SWENETR/commit/52daccc1e12eae1943449f2e92a3b0a0841dc4dd).
+- CircleCI status was not yet reported when checked; no local runtime execution is claimed. This is test-only and does not alter the 50/20/20/10 policy.
