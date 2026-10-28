@@ -7,7 +7,7 @@
 ## Existing durable and server contract
 
 - `stockout_referral_routes` records the origin/receiver products and merchants, canonical identity, manufacturing year, confirmed fulfilled-sale count, stock-at-route snapshot, attempt number, idempotency key, and route status.
-- SQL guards require zero stock at the origin, active matching canonical products, a verified canonical identity, the matching manufacturing year, at least three persisted fulfilled sales for the origin product, and a receiving account whose role is `merchant`.
+- SQL guards require zero stock at the origin, active matching canonical products, a verified canonical identity, the matching manufacturing year, at least three persisted fulfilled sales for the original merchant across orders sharing the same canonical product identity; each qualifying order need not reference the origin listing itself, and a receiving account whose role is `merchant`.
 - Attempts must be contiguous from 1 through 3 and cannot reuse a receiving merchant for the same origin product.
 - Attempt 2 or 3 cannot be created until the prior attempt is `restock_notified`.
 - The origin listing may become hidden only after notification on attempt 3; the database then pauses/hides the origin product.
@@ -116,3 +116,9 @@ This document is a source-derived implementation contract. The current branch ha
 - Review found that migration `0118` initially applied its immutability/deletion triggers to all notification rows, not just stockout route audit records. Migration `0119_scope_notification_audit_guards.sql` drops and recreates those triggers scoped to `kind='stockout_referral'` with a non-null `route_id`.
 - The current `user_notifications` schema permits only `stockout_referral` rows and requires a route ID, so a separate `system`-notification fixture would violate the existing schema. The migration is scoped defensively for future notification kinds; tests cover immutable stockout records and mutable `read_at` instead.
 - This is an additive correction; the earlier migration is not rewritten. Runtime tests remain pending.
+
+
+### Canonical identity acceptance clarification — 2026-10-28
+
+- Migration `0123_stockout_route_requires_real_sales.sql` counts persisted `fulfilled` orders by original merchant and canonical product identity; it does not restrict qualifying sales to the original listing ID. The handler and migration tests should preserve this rule.
+- The local D1 smoke harness now also asserts that `trg_stockout_route_verified_year_guard` exists after migration application, alongside the sales and notification guards. This is a source change only; the local D1 harness has not been executed in this session.
