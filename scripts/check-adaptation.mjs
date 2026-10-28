@@ -123,7 +123,8 @@ if (!routeMigrationTests.includes("route order intent rejects an idempotency key
     !routeMigrationTests.includes("route order intent cannot be recorded before the route notification state is valid") ||
     !routeMigrationTests.includes("fulfilled route evidence requires matching fulfilled order and allocation") ||
     !routeMigrationTests.includes("allocation-route-evidence-other") ||
-    !routeMigrationTests.includes("evidence-wrong-recipient")) {
+    !routeMigrationTests.includes("evidence-wrong-recipient") ||
+    !routeMigrationTests.includes("evidence-wrong-product")) {
   failures.push("Stockout route evidence must reject mismatched order keys, unverified order states, foreign allocations, and wrong receiving merchants");
 }
 
