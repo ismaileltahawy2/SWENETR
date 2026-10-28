@@ -571,6 +571,25 @@ END;
   if (!missingEventState.includes("1|0|0")) throw new Error("Suppressed creation event did not force atomic checkout rollback: " + missingEventState);
   console.log("[http-rpc-security] suppressed creation event forced checkout rollback; no order or stock decrement was committed.");
 
+  const invalidStockoutRoutePayload = {
+    productId: "rpc-product-checkout",
+    stockoutRouteId: "rpc-missing-stockout-route",
+    customerName: "Invalid Stockout Route Customer",
+    phone: "01000000000",
+    address: "Local integration test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000023",
+  };
+  const invalidStockoutRoute = await postServerFunction(placeOrderId, invalidStockoutRoutePayload);
+  if (invalidStockoutRoute.response.status >= 500 || !(invalidStockoutRoute.okValue?.t === 2 && invalidStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Checkout accepted a nonexistent stockout route: HTTP " + invalidStockoutRoute.response.status + " " + invalidStockoutRoute.body.slice(0, 800));
+  }
+  const invalidStockoutRouteState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-checkout')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-checkout') AS state FROM products WHERE id='rpc-product-checkout';"]);
+  if (!invalidStockoutRouteState.includes("0|1|1")) throw new Error("Rejected stockout route changed existing checkout state or inventory unexpectedly: " + invalidStockoutRouteState);
+  console.log("[http-rpc-security] nonexistent stockout route was rejected before any additional order or stock mutation.");
+
   const invalidProductCases = [
     { productId: "rpc-product-paused", key: "10000000-0000-4000-8000-000000000004", label: "paused product" },
     { productId: "rpc-product-deleted", key: "10000000-0000-4000-8000-000000000005", label: "soft-deleted product" },
