@@ -477,3 +477,18 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
   expect(handler).toContain("(finalAttempt && !results[4]?.meta?.changes)");
 });
+
+
+test("routed-order fulfillment persists matching stockout evidence and requires it in the commit guard", () => {
+  const fulfillmentStart = api.indexOf("export const updateOrderStatus");
+  const stockoutStart = api.indexOf("export const createStockoutReferral", fulfillmentStart + 1);
+  const handler = api.slice(fulfillmentStart, stockoutStart > fulfillmentStart ? stockoutStart : undefined);
+
+  expect(handler).toContain("INSERT INTO stockout_route_fulfilled_evidence");
+  expect(handler).toContain("i.route_id");
+  expect(handler).toContain("i.id");
+  expect(handler).toContain("a.id=? AND a.order_id=o.id");
+  expect(handler).toContain("NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)");
+  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id");
+  expect(handler).toContain("i.route_id");
+});
