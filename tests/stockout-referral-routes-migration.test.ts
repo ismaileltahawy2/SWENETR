@@ -307,6 +307,39 @@ test("route cannot enter notified state without both recipient notifications", (
   }
 });
 
+test("route notification guard rejects a partial notification pair", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES (?,?,'stockout_referral',?,?,?)`,
+    ).run(
+      "notification-origin-only",
+      "merchant-a",
+      "route-1",
+      "Stockout referral",
+      "Only the origin merchant was notified.",
+    );
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'",
+      ).run(),
+    ).toThrow(/both merchants have durable notifications/);
+
+    expect(
+      db.query(
+        "SELECT route_status FROM stockout_referral_routes WHERE id='route-1'",
+      ).get(),
+    ).toEqual({ route_status: "created" });
+  } finally {
+    db.close();
+  }
+});
+
 test("a later reroute cannot reuse the preceding route's notifications", () => {
   const db = createDatabase();
 
