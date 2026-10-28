@@ -213,6 +213,12 @@ if (!home.includes("pendingOrderProductId.current !== null && pendingOrderProduc
   failures.push("A pending idempotency key must remain bound to its original product and must not be reused for a different product");
 }
 
+const productBindingWrite = home.indexOf('window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id)');
+const retryKeyWrite = home.indexOf('window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey)');
+if (productBindingWrite < 0 || retryKeyWrite < 0 || productBindingWrite > retryKeyWrite) {
+  failures.push("Persist the original product binding before persisting the pending order retry key");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
