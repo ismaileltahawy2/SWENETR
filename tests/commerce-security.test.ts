@@ -436,3 +436,19 @@ test("fulfillment does not create individual referral entitlements without verif
   expect(handler).not.toMatch(/INSERT INTO transaction_referral_rewards/i);
   expect(handler).toContain("const componentAccrualStatements = [");
 });
+
+test("stockout referral replay requires notifications for both distinct merchants", () => {
+  const start = api.indexOf("export const createStockoutReferral");
+  const end = api.indexOf("export const listStockoutReferralCandidates", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler.match(/COUNT\\(DISTINCT n\\.user_id\\)/g)).toHaveLength(2);
+  expect(handler).toContain("existing.original_merchant_id !== actor.id");
+  expect(handler).toContain("retry.original_merchant_id === actor.id");
+  expect(handler).toContain("existing.original_product_id !== data.originalProductId");
+  expect(handler).toContain("retry.receiving_product_id === data.receivingProductId");
+  expect(handler).toContain("existing.notification_count !== 2");
+  expect(handler).toContain("retry.notification_count !== 2");
+});
