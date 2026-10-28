@@ -700,7 +700,24 @@ VALUES
   const stockoutReplayCount = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) AS state;"]);
   if (!stockoutReplayCount.includes("1|2")) throw new Error("Stockout route replay duplicated route or recipient notifications: " + stockoutReplayCount);
-  console.log("[http-rpc-security] eligible stockout route was created in local Worker/D1, persisted three real fulfilled sales and paired notifications, and replayed idempotently.");
+
+  // Reusing a completed idempotency key with a different origin must fail closed.
+  const mismatchedStockoutReplay = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-checkout",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: stockoutSuccessKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (mismatchedStockoutReplay.response.status >= 500 ||
+      !(mismatchedStockoutReplay.okValue?.t === 2 && mismatchedStockoutReplay.okValue?.s === 3)) {
+    throw new Error("Stockout idempotency key was accepted for a different origin payload: HTTP " +
+      mismatchedStockoutReplay.response.status + " " + mismatchedStockoutReplay.body.slice(0, 800));
+  }
+  const mismatchedStockoutReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) AS state;"]);
+  if (!mismatchedStockoutReplayState.includes("1|2")) {
+    throw new Error("Mismatched stockout replay changed the durable route or notification ledger: " + mismatchedStockoutReplayState);
+  }
+  console.log("[http-rpc-security] eligible stockout route was created in local Worker/D1, replayed idempotently, and rejected a mismatched payload without ledger mutation.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
