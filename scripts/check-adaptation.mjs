@@ -263,6 +263,10 @@ const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations
 if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
+if (!statusHandler.includes("const fulfillmentTransitionResultIndex = 1 + componentAccrualStatements.length;") ||
+    !statusHandler.includes("results[fulfillmentTransitionResultIndex]?.meta?.changes")) {
+  failures.push("Fulfillment batch reconciliation must verify the actual order-status transition result after inserted component-accrual statements");
+}
 
 const routeEvidenceMigration = read("migrations/0120_stockout_route_order_evidence.sql");
 const fulfilledEvidenceTrigger = routeEvidenceMigration.slice(
