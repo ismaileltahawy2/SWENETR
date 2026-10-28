@@ -573,3 +573,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Test commit: [0b49f3fdbb5d71dc2d3a315e1c3ab197893eaa42](https://github.com/ismaileltahawy2/SWENETR/commit/0b49f3fdbb5d71dc2d3a315e1c3ab197893eaa42).
 - CI/runtime validation is pending until the commit's configured checks finish. No local run is claimed.
 - This adds routed checkout + retry coverage only. Merchant fulfillment of the routed order, immutable fulfilled-route evidence, commission allocation, and allocation replay/rollback remain open.
+
+## 2026-10-28 — routed order fulfillment and commission evidence
+
+- Extended the local Worker/D1 RPC harness to move the routed receiving-merchant order through `accepted` and `fulfilled` using the real authenticated merchant workflow.
+- The test requires one fulfilled order, one unique commission allocation, and one `stockout_route_fulfilled_evidence` row joined to the original route intent and exact receiving product/merchant/canonical identity.
+- A repeated fulfillment attempt must be safely rejected and leave exactly one allocation, one fulfilled-route evidence row, and four commission component accruals.
+- Test commit: [1538afaccd713937756c6a213e5cdfc47886735a](https://github.com/ismaileltahawy2/SWENETR/commit/1538afaccd713937756c6a213e5cdfc47886735a).
+- CI/runtime validation is pending until this commit's configured checks finish. No local runtime execution is claimed.
+- Scope remains test-only. Verify any CI failure before changing production logic; allocation rollback and detailed commission-component policy assertions remain separate follow-up work.
