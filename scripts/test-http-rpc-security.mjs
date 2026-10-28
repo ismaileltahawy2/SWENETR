@@ -777,6 +777,11 @@ VALUES
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
   if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+  const routedCommissionBreakdown = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT commission_basis_minor||'|'||commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND currency='EGP';"]);
+  if (!routedCommissionBreakdown.includes("1000|10|5|2|2|1")) {
+    throw new Error("Routed order commission allocation does not match the 1% gross-sale policy and 50/20/20/10 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
+  }
   const routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedFulfillmentReplay.response.status >= 500 || !(routedFulfillmentReplay.okValue?.t === 2 && routedFulfillmentReplay.okValue?.s === 3)) {
     throw new Error("Repeated fulfillment was not rejected safely after the terminal state: HTTP " + routedFulfillmentReplay.response.status + " " + routedFulfillmentReplay.body.slice(0, 800));
