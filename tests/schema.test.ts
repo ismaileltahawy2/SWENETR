@@ -64,9 +64,9 @@ describe("ordered D1 commerce migrations", () => {
   test("order transition guard sentinels use the NOT NULL rollback constraint", () => {
     const source = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
 
-    expect(source).toContain("SELECT ?,NULL,'order_creation_guard',NULL WHERE NOT EXISTS");
+    expect(source).toContain("SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS");
     for (const guard of ["acceptance_guard", "cancellation_guard", "fulfillment_guard"]) {
-      expect(source).toContain(`SELECT ?,NULL,'${guard}',NULL,? WHERE NOT EXISTS`);
+      expect(source).toContain(`SELECT ?,NULL,'${guard}','',? WHERE NOT EXISTS`);
     }
 
     const columns = db.query<{ name: string; notnull: number }, []>(
