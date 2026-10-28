@@ -147,6 +147,8 @@ if (!orderHandler.includes("try {") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
     !orderHandler.includes("prior.has_created_event !== 1") ||
+    !orderHandler.includes("!prior.merchant_id || prior.has_created_event !== 1") ||
+    !orderHandler.includes("sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1") ||
     !orderHandler.includes("prior.total_minor") ||
     !orderHandler.includes("prior.currency") ||
     !orderHandler.includes("o.referral_code,o.customer_user_id") ||
