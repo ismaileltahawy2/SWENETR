@@ -1544,3 +1544,11 @@ This closes the previously documented *test-design gap* for a lost client respon
 - **Commits:** migration [11a676019b27675bede35c617503d024883ee294](https://github.com/ismaileltahawy2/SWENETR/commit/11a676019b27675bede35c617503d024883ee294); test [dfb3fd6ac8beb998084078a5794ed017f640ac15](https://github.com/ismaileltahawy2/SWENETR/commit/dfb3fd6ac8beb998084078a5794ed017f640ac15).
 - **Verification:** code and regression test are committed; local tests have not been run because the current Windows 7 environment does not yet have a working compatible local development setup. CI status for the exact test commit must be checked before marking this item tested. No production database, public deployment, merge, or financial operation was performed.
 - **Next ordered task:** check CI for the test commit, then continue static review of route sequence and order-evidence invariants; preserve local Worker/D1 acceptance as a separate open gate.
+
+
+## Stockout notification audit guard scope correction — 2026-10-28
+
+- [x] Static review found migration `0126_stockout_notification_audit_fields_immutable.sql` protected immutable fields on every `user_notifications` row, despite migration `0119_scope_notification_audit_guards.sql` explicitly limiting audit immutability to route-linked `stockout_referral` records. This would unintentionally freeze titles/messages for unrelated notification types.
+- [x] Added migration `0127_scope_stockout_notification_audit_immutability.sql` to replace the trigger with the intended scope: only stockout-referral rows with a non-null route ID are protected; read-state changes remain allowed.
+- [x] Added regression coverage proving unrelated notification title/message updates remain possible.
+- [ ] Await CI on the exact updated test and documentation heads. Local Bun tests and populated Worker/D1 acceptance remain unrun; this is not production verification.
