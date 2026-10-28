@@ -607,3 +607,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added a dedicated Worker RPC fixture and simultaneous duplicate-fulfillment requests. The assertion requires exactly one successful terminal transition, one order event, one stock decrement, one commission allocation, and four commission component accruals.
 - Test commit: [af2627aabd00a67c908e92efa6934a0fc89e0198](https://github.com/ismaileltahawy2/SWENETR/commit/af2627aabd00a67c908e92efa6934a0fc89e0198).
 - Test-only coverage; CI is pending and no local runtime execution is claimed.
+
+## 2026-10-28 — assert commission split during concurrent fulfillment
+
+- Tightened the simultaneous duplicate-fulfillment test to inspect persisted allocation values as well as row counts. For the 1,000-minor-unit EGP fixture it now requires commission 10 and the unchanged 5/2/2/1 project/referral-tree/transaction-referral/Association split, in addition to one terminal event, one stock decrement, one allocation, and four component accruals.
+- Test commit: [d4b086797e5d213e1b7fdf4c2ba260204ac89a7f](https://github.com/ismaileltahawy2/SWENETR/commit/d4b086797e5d213e1b7fdf4c2ba260204ac89a7f).
+- Test-only change; CI status pending and no local runtime execution claimed.
