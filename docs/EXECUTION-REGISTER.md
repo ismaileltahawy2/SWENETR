@@ -1373,3 +1373,11 @@ Direct patches from PR #35 (head 0bd1c64944bf6ea1befa92e9b33389f095856c4c) show 
 The same PR introduces migrations named 0014_order_price_uplift_snapshot.sql and 0015_order_separate_commission.sql, while the active branch already has 0014_commission_reserve_terminal_states.sql and 0015_commission_reserve_initial_status_guard.sql. These are distinct filenames, not same-path conflicts, but would add duplicate numeric prefixes 0014 and 0015 to the migration chain and alter lexical order. Do not rename or transplant these migrations blindly; any accepted pricing snapshot schema must be redesigned against the current merchant-listed-price model and migration ledger first.
 
 The identical 0002_commerce_core.sql and 0006_fulfillment_ledger_invariant.sql blobs in PR #35 and the active branch do not offset the stale handler behavior or resolve the 0014/0015 migration conflict. This finding is source-diff evidence only; no PR has been changed or merged.
+
+
+## Additional patch-level policy conflict — PR #21 and dependent ledger chain
+
+- PR #21's patch still adds a regression test explicitly named “SQLite rejects a commission split that sums correctly but violates 50/40/10” and expects a 5/4/1 allocation for a 10-minor-unit commission. That conflicts with the owner-approved 50/20/20/10 split and is direct patch evidence, not a title-only concern.
+- PR #15 and PR #17 are based on the legacy Association branch PR #13; PR #18 is based on PR #17. Their shared order/ledger changes therefore require component-level review against the current approved split, order idempotency contract, and exact Association eligibility before any integration.
+- PR #21 and PR #35 overlap heavily on commerce.functions.ts, schema tests, migration files, and D1 harness. PR #21's additional sentinel guards are not automatically safe to cherry-pick: each guard must be compared against the active exact-event reconciliation and rollback semantics, and against migration order.
+- **Current decision:** keep all candidate PRs draft/unmerged. The active branch's tested code and current policy documents remain the integration baseline. The next audit compares the 50/20/20/10 allocation contract and exact-order/event idempotency behavior across each patch before selecting any portable change.
