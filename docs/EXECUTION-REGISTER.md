@@ -17,6 +17,13 @@
 
 **Progress-reporting rule:** report per-workstream status using evidence-backed denominators (requirements/tasks accepted, coded, test-passing, reviewed, blocked). Do not invent a whole-project completion percentage until the requirements inventory and task denominator are reconciled. CI success means only that commit's configured checks passed.
 
+## Referral reserve reclassification verification checkpoint — 2026-10-28
+
+- [x] Added regression coverage for a fully conserved referral settlement: the held v2 allocation's 400-minor-unit referral reserve is reclassified into held reward/surplus destinations, then the settlement commits only after both 200-unit components are fully accounted for. The test also verifies post-commit reclassification, settlement-header mutation, and deletion are rejected.
+- [x] Added conservation assertions in both transitional states: a planned reclassification whose destination has not yet been inserted remains represented as pending reserve value; after destination creation and after settlement commit, reserve remainder plus recorded destinations still equals the original 400-unit pool.
+- [x] CircleCI `ci/circleci: verify` passed for commits `520a2c84fd86df1f36b9a6da5a8164ac4d5b9e29`, `1e9196a03af7704a8e86326d196b6f740a98dc65`, `35c95516b83e4e5a92bad4180fc42659959d9c9b`, `067731837769c54d1cbebff15c5d90c5be3a09db`, and latest test checkpoint `8ebf76405d60e76d1d78c6aec87814d2fede0fe3`. Latest observed CircleCI status: success ([workflow/job](https://app.circleci.com/workflow/24902749-b4d1-4fd4-8a7a-1ac1f4d103d5/job/b41930d5-729e-4602-9c10-e16de40e1390)).
+- [ ] **Acceptance remains open:** these are SQLite migration/regression tests, not proof of authenticated Worker/D1 execution, populated-database migration compatibility, stockout route-to-fulfilled-order evidence, reversal/compensation, or production financial readiness. No runtime reward writer, payout, or public deployment is enabled.
+
 ## Owner-approved pricing clarification — 2026-10-25
 
 - [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
