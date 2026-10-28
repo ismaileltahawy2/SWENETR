@@ -565,3 +565,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Validation status must be read from this commit's CI; no local runtime result is claimed.
 - Scope remains test-only. No production database, deployment, merge, or finance policy was changed.
 - Overall completion remains **Baseline pending audit**; no unmeasured hours added.
+
+## 2026-10-28 — routed stockout checkout intent and retry
+
+- Extended the disposable local Worker/D1 HTTP RPC security harness beyond invalid-route rejection: after creating a valid route, the test recovers its persisted route ID and submits checkout for the exact receiving product.
+- The test asserts a pending order with a creation event and a matching `stockout_route_order_intents` record tied to the original and receiving products. It also asserts inventory decreases once (5 to 4) and remains at 4 after retry with the same idempotency key, with exactly one order and one route intent.
+- Test commit: [0b49f3fdbb5d71dc2d3a315e1c3ab197893eaa42](https://github.com/ismaileltahawy2/SWENETR/commit/0b49f3fdbb5d71dc2d3a315e1c3ab197893eaa42).
+- CI/runtime validation is pending until the commit's configured checks finish. No local run is claimed.
+- This adds routed checkout + retry coverage only. Merchant fulfillment of the routed order, immutable fulfilled-route evidence, commission allocation, and allocation replay/rollback remain open.
