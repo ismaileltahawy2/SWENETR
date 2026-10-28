@@ -545,3 +545,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Notification regression coverage now includes wrong recipient pair, partial recipient pair, cross-reroute notification reuse, and immutable route linkage. Authenticated Worker/D1 end-to-end replay and concurrency coverage is still not established by these SQLite migration tests.
 - Next dependency-ready task: inspect notification identity guard coverage and the local Worker/D1 harness, then run the configured commands locally if the owner’s computer is available. No public deployment, merge, or remote database operation performed.
 - Overall completion remains **Baseline pending audit**. No hours added without an independently measured duration.
+
+
+## 2026-10-28 — mismatched stockout idempotency replay regression
+
+- Added a negative-path assertion to `scripts/test-http-rpc-security.mjs`: after a successful stockout route creation and same-payload replay, reusing the same idempotency key with a different origin product must fail safely.
+- The test then re-queries disposable local D1 and requires the original route/notification counts to remain exactly one route and two recipient notifications. This checks payload binding and no-mutation behavior, not just successful same-payload replay.
+- Test commit: [749ce51e18d13d43c8f7e3d077a56687c6cec40c](https://github.com/ismaileltahawy2/SWENETR/commit/749ce51e18d13d43c8f7e3d077a56687c6cec40c).
+- **Validation pending:** the test was edited through the repository connector; the local build, `bun run build:cloudflare`, and `bun run check:http-rpc-security` were not executable in this session. No pass is claimed until CI or local output confirms it.
+- Scope remains test-only. No production/remote database, deployment, merge, or business policy was changed.
+- Overall completion remains **Baseline pending audit**; no hours added because no independently measured duration is available.
