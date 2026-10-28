@@ -70,3 +70,54 @@ test("append-only deletion and immutability triggers are installed for referral 
     db.close();
   }
 });
+
+test("referral settlement source guard rejects unverified or missing source records", () => {
+  const db = createDatabase();
+  try {
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+
+    expect(() => insertSettlement.run(
+      "settlement-without-source",
+      "missing-allocation",
+      "missing-order",
+      "missing-reserve",
+      "settlement-key-without-source",
+      "EGP",
+      "verified-attribution-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("referral reclassification rejects destination facts without an active settlement", () => {
+  const db = createDatabase();
+  try {
+    expect(() => db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "reclassification-without-settlement",
+      "missing-settlement",
+      "missing-allocation",
+      "missing-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "missing-surplus-entry",
+      1,
+      "EGP",
+      "reclassification-key-without-settlement",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get())
+      .toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
