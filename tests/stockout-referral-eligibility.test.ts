@@ -245,6 +245,26 @@ expect(hasExactProductMatch(blankModel, exactProduct)).toBe(false);
 expect(hasExactProductMatch(nullColor, exactProduct)).toBe(false);
 });
 
+test("non-scalar runtime specification values fail closed", () => {
+  const malformedObject: ExactProductMatch = {
+    ...exactProduct,
+    specifications: {
+      ...exactProduct.specifications!,
+      model: { value: "Phone X" } as unknown as string,
+    },
+  };
+  const malformedArray: ExactProductMatch = {
+    ...exactProduct,
+    specifications: {
+      ...exactProduct.specifications!,
+      model: ["Phone X"] as unknown as string,
+    },
+  };
+
+  expect(hasExactProductMatch(malformedObject, malformedObject)).toBe(false);
+  expect(hasExactProductMatch(malformedArray, malformedArray)).toBe(false);
+});
+
 test("missing, null, or empty specification objects fail closed", () => {
 const missingSpecifications = {
 canonicalProductKey: exactProduct.canonicalProductKey,
