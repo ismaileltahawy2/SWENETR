@@ -640,3 +640,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Extended the Association fractional-remainder RPC integration test to retry fulfillment after the order is already terminal. The retry must be rejected, and the persisted order state, single surplus entry, exact amount/reason/idempotency key, and separate TAHAWY count must remain unchanged.
 - Test commit: [6e63b67d4c96d07a830811450358dc8d5491e0b5](https://github.com/ismaileltahawy2/SWENETR/commit/6e63b67d4c96d07a830811450358dc8d5491e0b5).
 - Test-only change; CI pending at time of recording; no local runtime execution is claimed.
+
+
+## 2026-10-28 — add post-migration smoke checks for Association pool guards
+
+- Extended the local-only D1 migration harness to require the Association reward update cap, Association reserve update cap, and Budget Surplus Association cap triggers after the full migration sequence. This closes a schema-smoke-check gap: a migration run could previously finish while one of these financial conservation guards was missing without this harness detecting it.
+- Test commit: [7374b4410a86c06208136e5d9346b7111193457f](https://github.com/ismaileltahawy2/SWENETR/commit/7374b4410a86c06208136e5d9346b7111193457f).
+- CI status at documentation time: pending ([CircleCI](https://app.circleci.com/workflow/7a5a7dba-144b-4cfd-92ba-2c195bb01146/job/8424cacb-eb63-4d73-96f3-6d08265caf14)). No local runtime execution is claimed.
+- Confirmed separately that the Association surplus terminal-replay test commit `6e63b67d` and its documentation commit `6668fa3c` both have successful CircleCI status. Their historical report entries are retained as originally written; the current status check is recorded here.
