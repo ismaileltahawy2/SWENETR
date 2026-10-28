@@ -200,6 +200,12 @@ if (pendingKeyWrite < 0 || orderSubmit < pendingKeyWrite || confirmedSuccess < o
   failures.push("Pending order recovery must restore the matching product and key, and only clear persisted recovery state after the server confirms success");
 }
 
+if (!home.includes("pendingOrderProductId.current !== null && pendingOrderProductId.current !== selectedProduct.id") ||
+    !home.includes("هناك محاولة طلب سابقة مرتبطة بمنتج آخر ولم تُحسم نتيجتها") ||
+    !home.includes("if (pendingOrderProductId.current === null)")) {
+  failures.push("A pending idempotency key must remain bound to its original product and must not be reused for a different product");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
