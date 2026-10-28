@@ -1596,3 +1596,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - **Impact:** we must not describe stockout route replay, two-party notifications, order-intent creation, fulfillment evidence, or rollback as Worker/D1 end-to-end verified. The existing unit/SQLite and CI evidence remains valid for its narrower test scope.
 - **Next ordered acceptance item:** extend the isolated local Worker/D1 RPC suite to create a route through the authenticated RPC, verify both durable notifications and route state, place an order using that route, fulfill it, and assert the intent/evidence/allocation rows. Include a repeated route idempotency key and a rejected invalid/mismatched route; keep the test database local-only and avoid remote/preview access.
 - **CI refresh:** documentation commit `c53820cae9b8ad4b854d8027f7c3fa911d438cfe` reports CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/e5cdc9a3-906f-4553-887c-f7dcde9e4d14/job/e8fc91e8-7fbb-4348-987a-76a6fccd0327. This success validates configured checks for that documentation commit; it does not mean the newly identified Worker/D1 coverage gap is closed.
+
+
+## 2026-10-28 — stockout fulfillment source-contract regression
+
+- Added a focused regression to `tests/commerce-security.test.ts` asserting that the fulfillment handler writes `stockout_route_fulfilled_evidence` from the matching route intent, order, and commission allocation, and that the fulfillment commit guard requires matching evidence for routed orders.
+- This is a source-contract regression, not a substitute for executing the authenticated Worker/D1 stockout flow. The local Worker/D1 suite still lacks end-to-end stockout route cases as recorded above.
+- Test commit: `f7dda547829a05f8606a7ca40f4d49cbbd1f9330`. CircleCI was `pending` at the last status check: https://app.circleci.com/workflow/b1b587e1-8112-451e-8c5e-e13e7312d095/job/38d6c415-8105-4c37-bc84-99a52d6464e9. Do not mark this regression tested until the exact commit's CI status is refreshed.
