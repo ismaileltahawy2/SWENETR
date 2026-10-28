@@ -1461,3 +1461,33 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
     db.close();
   }
 });
+
+test("fulfilled sales by another merchant cannot qualify the origin merchant's stockout route", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(`
+      INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+      VALUES ('origin-other-merchant', 'merchant-c', 'Other Merchant Origin', 100, 0, 'active', 'canonical-1')
+    `).run();
+
+    expect(() =>
+      insertRoute(db, {
+        id: "route-other-merchant-sales",
+        originalProductId: "origin-other-merchant",
+        originalMerchantId: "merchant-c",
+        idempotencyKey: "route-other-merchant-sales-key",
+      }),
+    ).toThrow();
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-other-merchant-sales'",
+      ).get(),
+    ).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
