@@ -233,6 +233,22 @@ function HomePage() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const orderIdempotencyKey = useRef<string | null>(null);
   const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
+  const pendingOrderProductId = useRef<string | null>(null);
+  useEffect(() => {
+    try {
+      const savedKey = window.sessionStorage.getItem("swenetr-pending-order-key");
+      const savedProductId = window.sessionStorage.getItem("swenetr-pending-order-product");
+      if (!savedKey || !savedProductId) return;
+      orderIdempotencyKey.current = savedKey;
+      pendingOrderProductId.current = savedProductId;
+      setHasOrderIdempotencyKey(true);
+      const matchingProduct = products.find((product) => product.id === savedProductId);
+      if (matchingProduct) setSelectedProduct(matchingProduct);
+      setMessage("يوجد طلب سابق لم تُحسم نتيجته. أعد إدخال بياناته نفسها ثم أعد المحاولة لتجنب إنشاء طلب مكرر.");
+    } catch {
+      /* session storage may be unavailable; server-side idempotency remains authoritative */
+    }
+  }, [products]);
   const [language, setLanguage] = useState("ar");
   const [localeReady, setLocaleReady] = useState(false);
   const [languageQuery, setLanguageQuery] = useState("العربية");
@@ -399,6 +415,13 @@ function HomePage() {
     orderIdempotencyKey.current = idempotencyKey;
     setHasOrderIdempotencyKey(true);
     try {
+      window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey);
+      window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id);
+      pendingOrderProductId.current = selectedProduct.id;
+    } catch {
+      /* server-side idempotency remains authoritative when storage is unavailable */
+    }
+    try {
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
@@ -414,7 +437,14 @@ function HomePage() {
       if (result.ok) {
         setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
         orderIdempotencyKey.current = null;
+        pendingOrderProductId.current = null;
         setHasOrderIdempotencyKey(false);
+        try {
+          window.sessionStorage.removeItem("swenetr-pending-order-key");
+          window.sessionStorage.removeItem("swenetr-pending-order-product");
+        } catch {
+          /* stale recovery data is harmless; server-side idempotency remains authoritative */
+        }
         setSelectedProduct(null);
         await refreshProducts();
       } else setMessage(result.message);
