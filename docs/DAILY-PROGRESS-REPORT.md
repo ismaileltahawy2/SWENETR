@@ -703,3 +703,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Successful implementation checkpoint: [f7f9e931ed6d04afe49c6f7cc4f55988dffc7057](https://github.com/ismaileltahawy2/SWENETR/commit/f7f9e931ed6d04afe49c6f7cc4f55988dffc7057). CircleCI `verify`: **success** at the exact SHA: [job](https://app.circleci.com/workflow/4f01eb04-62a8-46ce-a1ec-de264d4ce718/job/b13ad6db-ce9c-4b98-9a3d-5efd5a525334).
 - The intermediate commit `1f9c1266d7b3cbcd0000776d81bb045d25503e2f` failed CI due to the sentinel SQL/bind mismatch; the follow-up corrected the bindings and passed. No test failure is being counted as a successful verification.
 - Scope: this is a database-constraint rollback guard validated by the configured CI suite. It is not a claim of production D1 race testing. No production deployment, merge, or financial movement occurred.
+
+
+## 2026-10-28 — order creation guard also requires a rollback sentinel
+
+- Follow-up review found the same sentinel flaw in `placeOrder`: the `order_creation_guard` inserted a normal event with a valid order ID if its postcondition failed, so the batch could commit despite an invalid stockout-route state/receiver match.
+- Fix: the order-creation sentinel now uses `order_id = NULL` on its failure branch, relying on the existing `order_events.order_id NOT NULL` constraint to abort the batch. The SQL bind list was adjusted. Exact implementation commit [f9dd64dbf64ecd644880f3a0765741f4f1abb990](https://github.com/ismaileltahawy2/SWENETR/commit/f9dd64dbf64ecd644880f3a0765741f4f1abb990) passed CircleCI `verify`: [exact job](https://app.circleci.com/workflow/0ce1ac8a-831e-4be2-991b-d11395ed6f98/job/7b1a97ab-a495-4ee0-9ca2-89e87db3fe0c).
+- Added schema/source regression assertions for all four order transition sentinels and the required `NOT NULL` column. Exact test commit [a0024114ee5009d0863af74f20fa1e03b5d3df7a](https://github.com/ismaileltahawy2/SWENETR/commit/a0024114ee5009d0863af74f20fa1e03b5d3df7a) passed CircleCI `verify`: [exact job](https://app.circleci.com/workflow/344346eb-6bf2-44bb-8ccc-020d98323004/job/5dd9064c-f96e-47f2-923c-451cf593dea1).
+- Test scope is explicit: the new regression asserts the source sentinel shape and schema constraint; it does not itself simulate a D1 batch rollback or prove live D1 concurrency. Next add a direct rollback regression in a safe local test harness if the adapter supports it, then retain a separate D1 concurrency gate.
+- No merge, deployment, production database access, or financial movement occurred.
