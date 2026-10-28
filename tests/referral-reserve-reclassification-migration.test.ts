@@ -140,7 +140,7 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
-      .toThrow(/CHECK constraint failed|commit|reclassif/i);
+      .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
   } finally {
