@@ -48,6 +48,23 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
   return db;
 }
 
+function seedThreeFulfilledAssociationSales(
+  db: Database,
+  merchantId: string,
+  productId: string,
+  canonicalProductId: string,
+  prefix: string,
+) {
+  for (let index = 1; index <= 3; index += 1) {
+    const orderId = `${prefix}-sale-${index}`;
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?)")
+      .run(orderId, productId, merchantId, `Association Buyer ${index}`, "01000000000", "Association fixture", 1, 10000, 10000, "EGP", canonicalProductId);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run(`${prefix}-allocation-${index}`, orderId, `${prefix}:commission:${index}`, "EGP", 10000, 100, 50, 40, 10);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+  }
+}
+
 test("SQLite migration guards reject fulfillment without a matching allocation", () => {
   const db = createMigratedDatabase();
   try {
@@ -769,6 +786,7 @@ test("zero-value Association rewards cannot occupy a merchant's unique reward sl
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-positive-reward", "order-1", "commission:positive-reward", "EGP", 1000, 10, 5, 4, 1);
      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(db, "merchant-positive-reward", "product-positive-reward", "canonical-positive-reward", "positive-reward-eligibility");
 
     expect(() => db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("reward-zero-value", "allocation-positive-reward", "order-1", "merchant-positive-reward", "product-positive-reward", 0, "EGP", "held", "{}"))
@@ -795,6 +813,7 @@ test("Association reward snapshot persists eligibility facts from the guarded wr
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-snapshot", "order-1", "commission:snapshot", "EGP", 1000, 10, 5, 4, 1);
      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(db, "merchant-snapshot", "product-snapshot", "canonical-snapshot", "snapshot-eligibility");
 
     db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)")
       .run("reward-snapshot", "allocation-snapshot", "order-1", "merchant-snapshot", "product-snapshot", 1, "EGP", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-1", "allocation-snapshot", "merchant-snapshot", "product-snapshot", "canonical-snapshot", "merchant-1");
@@ -918,6 +937,7 @@ test("duplicate reward writes preserve Association pool conservation", () => {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-duplicate-reward", "order-1", "commission:duplicate-reward", "EGP", 10000, 100, 50, 40, 10);
      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1'").run();
+    seedThreeFulfilledAssociationSales(db, "merchant-duplicate-reward", "product-duplicate-reward", "canonical-duplicate-reward", "duplicate-reward-eligibility");
 
     const insertReward = db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) SELECT ?,?,?,?,?,?,?, 'held', (SELECT json_object('canonicalProductId',c.id,'identityVerificationStatus',c.verification_status,'identityVerifiedAt',c.verified_at,'membershipStatus',m.status,'matchedProductId',p.id,'productStatus',p.status,'productDeletedAt',p.deleted_at,'ruleVersion','association-v1','sellerExcluded',json('true'),'eligibilityCheckedAtWrite',datetime('now')) FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?) WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?) AND EXISTS (SELECT 1 FROM merchant_association_memberships m JOIN products p ON p.owner_id=m.merchant_id JOIN canonical_product_identities c ON c.id=p.canonical_product_id WHERE m.merchant_id=? AND m.status='active' AND p.id=? AND p.canonical_product_id=? AND p.status='active' AND p.deleted_at IS NULL AND c.verification_status='verified' AND m.merchant_id<>?)");
     const args = ["reward-duplicate-first", "allocation-duplicate-reward", "order-1", "merchant-duplicate-reward", "product-duplicate-reward", 10, "EGP", "merchant-duplicate-reward", "product-duplicate-reward", "canonical-duplicate-reward", "merchant-1", "allocation-duplicate-reward", "merchant-duplicate-reward", "product-duplicate-reward", "canonical-duplicate-reward", "merchant-1"] as const;
@@ -941,6 +961,7 @@ test("duplicate reward writes preserve Association pool conservation", () => {
       .run("merchant-over-cap", "Over Cap Merchant", "over-cap@example.invalid", "test-hash", "test-salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status,canonical_product_id) VALUES (?,?,?,?,?,'active',?)")
       .run("product-over-cap", "merchant-over-cap", "Over Cap Product", 10000, 1, "canonical-duplicate-reward");
+    seedThreeFulfilledAssociationSales(db, "merchant-over-cap", "product-over-cap", "canonical-duplicate-reward", "over-cap-eligibility");
     const overCapRewardArgs = [...args] as (string | number)[];
     overCapRewardArgs[0] = "reward-association-over-cap";
     overCapRewardArgs[3] = "merchant-over-cap";
