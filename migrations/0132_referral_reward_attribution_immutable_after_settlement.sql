@@ -9,7 +9,7 @@ WHEN (NEW.allocation_id IS NOT OLD.allocation_id
    OR NEW.currency IS NOT OLD.currency)
 AND EXISTS (
   SELECT 1 FROM commission_allocations a
-  WHERE a.id=OLD.allocation_id
+  WHERE a.id IN (OLD.allocation_id, NEW.allocation_id)
     AND a.rule_version='commission-split-v2-50-20-20-10'
 )
 BEGIN
