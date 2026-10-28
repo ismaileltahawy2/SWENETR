@@ -172,6 +172,20 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(1);
 
     expect(() => insertSettlement.run(
+      "settlement-whitespace-idempotency-key",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "   ",
+      "EGP",
+      "verified-fixture-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(1);
+
+    expect(() => insertSettlement.run(
       "settlement-empty-attribution-snapshot",
       "settlement-allocation",
       "settlement-order",
