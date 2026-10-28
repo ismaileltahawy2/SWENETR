@@ -136,6 +136,24 @@ test("referral settlement cannot commit before both referral components are full
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
+
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+    expect(() => insertSettlement.run(
+      "settlement-wrong-currency",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "settlement-wrong-currency-key",
+      "USD",
+      "verified-fixture-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(0);
+
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
 
