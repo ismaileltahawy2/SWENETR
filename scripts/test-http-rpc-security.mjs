@@ -151,6 +151,8 @@ VALUES ('rpc-product-checkout','rpc-merchant-a','RPC final-unit fixture',1000,'E
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-insert-failure','rpc-merchant-a','RPC rollback fixture',1000,'EGP',1,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-event-failure','rpc-merchant-a','RPC creation-event rollback fixture',1000,'EGP',1,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-paused','rpc-merchant-a','RPC paused fixture',1000,'EGP',2,'paused');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,deleted_at)
 VALUES ('rpc-product-deleted','rpc-merchant-a','RPC deleted fixture',1000,'EGP',2,'active',datetime('now'));
@@ -221,6 +223,12 @@ BEFORE INSERT ON orders
 WHEN NEW.product_id='rpc-product-insert-failure'
 BEGIN
   SELECT RAISE(ABORT, 'forced checkout insert failure');
+END;
+CREATE TRIGGER rpc_suppress_creation_event_failure
+BEFORE INSERT ON order_events
+WHEN NEW.event_type='created' AND NEW.order_id IN (SELECT id FROM orders WHERE product_id='rpc-product-event-failure')
+BEGIN
+  SELECT RAISE(IGNORE);
 END;
 CREATE TRIGGER rpc_force_component_accrual_failure
 BEFORE INSERT ON commission_component_accruals
@@ -503,6 +511,15 @@ END;
   const rollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-insert-failure')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-insert-failure') AS state FROM products WHERE id='rpc-product-insert-failure';"]);
   if (!rollbackState.includes("1|0|0")) throw new Error("Injected order INSERT failure left partial stock/order/event writes: " + rollbackState);
   console.log("[http-rpc-security] injected checkout INSERT failure rolled back stock, order, and event atomically.");
+  
+  const missingCreationEventPayload = { productId: "rpc-product-event-failure", customerName: "Missing Event Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000009" };
+  const missingCreationEvent = await postServerFunction(placeOrderId, missingCreationEventPayload);
+  if (missingCreationEvent.response.status >= 500 || !(missingCreationEvent.okValue?.t === 2 && missingCreationEvent.okValue?.s === 3)) {
+    throw new Error("Checkout with a suppressed creation event was not rejected safely: HTTP " + missingCreationEvent.response.status + " " + missingCreationEvent.body.slice(0, 800));
+  }
+  const missingEventState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-event-failure')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-event-failure') AS state FROM products WHERE id='rpc-product-event-failure';"]);
+  if (!missingEventState.includes("1|0|0")) throw new Error("Suppressed creation event did not force atomic checkout rollback: " + missingEventState);
+  console.log("[http-rpc-security] suppressed creation event forced checkout rollback; no order or stock decrement was committed.");
 
   const invalidProductCases = [
     { productId: "rpc-product-paused", key: "10000000-0000-4000-8000-000000000004", label: "paused product" },
