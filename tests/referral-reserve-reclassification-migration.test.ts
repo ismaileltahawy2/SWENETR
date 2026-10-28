@@ -486,6 +486,25 @@ test("referral settlement cannot commit before both referral components are full
       + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
       FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
       .toBe(400);
+
+    insertReclassification.run(
+      "tree-reward-update-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "referral_tree_reward",
+      "tree-reward-update-target",
+      100,
+      "EGP",
+      "tree-reward-update-reclassification-key",
+    );
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("tree-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
+    expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
+      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
+    expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
+      .toBe(100);
     expect(() => insertReclassification.run(
       "duplicate-idempotency-reclassification",
       "settlement-record",
