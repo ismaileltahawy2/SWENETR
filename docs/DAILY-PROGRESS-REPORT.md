@@ -619,3 +619,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Extended the concurrent duplicate-fulfillment database assertion to verify referral reserve state too: exactly one referral reserve row totaling 4 minor EGP units for the fixture's 4-unit combined referral share, alongside the exact 10-unit commission split and one-time inventory/event/allocation/component writes.
 - Test commit: [10b4be25a956ce0df07976d5604e9afc56268da5](https://github.com/ismaileltahawy2/SWENETR/commit/10b4be25a956ce0df07976d5604e9afc56268da5).
 - Test-only assertion change. CI is pending; no local runtime execution is claimed.
+
+
+## 2026-10-28 — verify referral reserve review reason under concurrency
+
+- Strengthened the concurrent fulfillment database assertion again: in addition to one reserve row and the exact amount, it now requires the referral reserve reason to remain `held_for_review`, matching the conservative attribution policy when the two referral paths are not independently reconciled.
+- Test commit: [f9adf7d7f4dec94662bcc6dd95df5dac1f758bb2](https://github.com/ismaileltahawy2/SWENETR/commit/f9adf7d7f4dec94662bcc6dd95df5dac1f758bb2).
+- Test-only assertion; CI status pending at documentation time; no local runtime execution is claimed.
