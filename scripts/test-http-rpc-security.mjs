@@ -627,6 +627,12 @@ END;
   if (authenticatedCandidates.response.status >= 500 || authenticatedCandidates.okValue?.s !== 2) {
     throw new Error("Ineligible origin product did not produce a safe empty stockout-candidate result: HTTP " + authenticatedCandidates.response.status + " " + authenticatedCandidates.body.slice(0, 800));
   }
+  const foreignOriginCandidates = await postServerFunction(listStockoutReferralCandidatesId, {
+    originalProductId: "rpc-product-checkout",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (foreignOriginCandidates.response.status >= 500 || foreignOriginCandidates.okValue?.s !== 2) {
+    throw new Error("Authenticated merchant could not safely query an origin product owned by another merchant: HTTP " + foreignOriginCandidates.response.status + " " + foreignOriginCandidates.body.slice(0, 800));
+  }
   const authenticatedStockoutLedgerAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
   if (!authenticatedStockoutLedgerBefore.includes("0|0") || !authenticatedStockoutLedgerAfter.includes("0|0")) {
