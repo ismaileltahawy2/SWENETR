@@ -1320,3 +1320,10 @@ This requirement is recorded as owner-approved policy, not as evidence that the 
 - Association pool conservation, payout-release fail-closed controls, and the database-level settlement-conversion block remain essential invariants. Currency identity lineage is present, but authoritative digit-registry provenance is not.
 - `ci/circleci: verify` succeeded on `09aa2a7123a0a5686a0866fccd8f8cad0882dc10`: https://app.circleci.com/workflow/e22dcac2-ab21-43d1-ad79-1fa23fe5da17/job/0497afd0-259c-4651-9634-b126273f1f88
 - No schema/runtime behavior changed. The next technical step remains finishing the complete source/writer/reader inventory and resolving the registry source/scope decision before proposing a migration.
+
+
+## Observed verification checkpoint — 2026-10-28
+
+- Fixed Association eligibility-trigger precedence in migration 0122_association_requires_three_fulfilled_sales.sql: the three-sale guard applies when the candidate reward otherwise has valid order/allocation/currency, active membership/listing, verified canonical identity, and seller-exclusion context. Existing ledger guards can therefore report their intended error for malformed or over-cap writes.
+- Updated the Association fixtures in the TAHAWY aggregation, schema, Budget Surplus, and commerce-ledger tests to seed three fulfilled sales by the receiving merchant for the exact canonical product where required.
+- Latest tested code commit: [4c344d4c53f19af10d5165d56d2b372279352840](https://github.com/ismaileltahawy2/SWENETR/commit/4c344d4c53f19af10d5165d56d2b372279352840). CircleCI ci/circleci: verify reported SUCCESS ([exact job](https://app.circleci.com/workflow/dfa13273-a918-49e8-af0c-26db7d96ffc2/job/df5bc78d-f530-4648-a6ca-0f6af74edeac)). This closes the observed regression for that commit only. It does not prove production readiness or replace the Phase 2 migration and Phase 3 real Worker/D1 acceptance gates.
