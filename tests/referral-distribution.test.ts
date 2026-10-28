@@ -81,3 +81,21 @@ describe("referral minor-unit pool validation", () => {
     expect(() => distributeTransactionReferralPool(Number.MAX_SAFE_INTEGER + 1, ["merchant"])).toThrow(RangeError);
   });
 });
+
+describe("referral distribution conservation regression", () => {
+  test("conserves every pool from 0 through 128 minor units across varied beneficiary counts", () => {
+    for (let pool = 0; pool <= 128; pool += 1) {
+      for (let count = 0; count <= 8; count += 1) {
+        const treeIds = Array.from({ length: count }, (_, index) => `tree-${index}`);
+        const merchantIds = Array.from({ length: count }, (_, index) => `merchant-${index}`);
+        const tree = distributeReferralTreePool(pool, treeIds);
+        const transaction = distributeTransactionReferralPool(pool, merchantIds);
+
+        expect(tree.shares.reduce((sum, share) => sum + share.amountMinor, 0) + tree.undistributedMinor).toBe(pool);
+        expect(transaction.shares.reduce((sum, share) => sum + share.amountMinor, 0) + transaction.undistributedMinor).toBe(pool);
+        expect(tree.shares.every((share) => Number.isSafeInteger(share.amountMinor) && share.amountMinor >= 0)).toBe(true);
+        expect(transaction.shares.every((share) => Number.isSafeInteger(share.amountMinor) && share.amountMinor >= 0)).toBe(true);
+      }
+    }
+  });
+});
