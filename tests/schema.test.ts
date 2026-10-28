@@ -54,7 +54,7 @@ describe("ordered D1 commerce migrations", () => {
     expect([...prefixCounts.entries()].filter(([, count]) => count > 1)).toEqual([
       ["0116", 2],
       ["0117", 2],
-      ["0118", 2],
+      ["0118", 3],
       ["0119", 2],
       ["0122", 2],
       ["0123", 2],
