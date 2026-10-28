@@ -1744,10 +1744,11 @@ test("durable stockout notification audit evidence cannot be deleted", () => {
 });
 
 
-test("unrelated notifications retain their existing editable lifecycle", () => {
+test("unrelated notifications remain editable and cannot be reclassified as stockout audit evidence", () => {
   const db = createDatabase();
 
   try {
+    insertRoute(db);
     db.query(
       `INSERT INTO user_notifications
         (id,user_id,kind,title,message)
@@ -1767,6 +1768,20 @@ test("unrelated notifications retain their existing editable lifecycle", () => {
         "SELECT title, message FROM user_notifications WHERE id='general-notification'",
       ).get(),
     ).toEqual({ title: "Updated title", message: "Updated message" });
+
+    expect(() =>
+      db.query(
+        `UPDATE user_notifications
+         SET kind='stockout_referral', route_id='route-1'
+         WHERE id='general-notification'`,
+      ).run(),
+    ).toThrow(/stockout notification audit fields are immutable/);
+
+    expect(
+      db.query(
+        "SELECT kind, route_id FROM user_notifications WHERE id='general-notification'",
+      ).get(),
+    ).toEqual({ kind: "general", route_id: null });
   } finally {
     db.close();
   }
