@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { createServer, request as httpRequest } from "node:http";
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -13,6 +14,7 @@ const baseUrl = "http://127.0.0.1:8803";
 const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
 const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
+let responseDropProxy;
 
 function runWrangler(args) {
   return execFileSync("bunx", ["wrangler", ...args], {
@@ -60,7 +62,7 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
@@ -70,7 +72,7 @@ async function postServerFunction(id, data, { origin = baseUrl, includeOrigin = 
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
-  const response = await fetch(baseUrl + "/_serverFn/" + id, {
+  const response = await fetch(endpoint + "/_serverFn/" + id, {
     method: "POST",
     headers,
     body: JSON.stringify(await toJSONAsync({ data })),
@@ -503,6 +505,51 @@ END;
   }
   console.log("[http-rpc-security] concurrent same-key requests converged to one order; mismatched-payload key reuse was rejected without changing state.");
 
+  // Simulate a transport that drops the response only after the Worker has
+  // completed the request and returned its upstream response. Retry must replay
+  // the committed order rather than decrement stock or create a second event.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES ('rpc-product-response-loss','rpc-merchant-a','RPC response-loss fixture',1000,'EGP',1,'active');"]);
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(8804, "127.0.0.1", resolve);
+  });
+  const responseLossPayload = { productId: "rpc-product-response-loss", customerName: "Response Loss Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000010" };
+  let responseWasDropped = false;
+  try {
+    await postServerFunction(placeOrderId, responseLossPayload, { endpoint: "http://127.0.0.1:8804" });
+  } catch {
+    responseWasDropped = true;
+  }
+  if (!responseWasDropped) throw new Error("Response-loss proxy unexpectedly delivered the checkout response.");
+  await new Promise((resolve) => responseDropProxy?.once("close", resolve));
+  responseDropProxy = undefined;
+  const responseLossRetry = await postServerFunction(placeOrderId, responseLossPayload);
+  if (responseLossRetry.response.status >= 500 || !(responseLossRetry.okValue?.t === 2 && responseLossRetry.okValue?.s === 2)) {
+    throw new Error("Retry after a dropped post-commit response did not reconcile the existing order: HTTP " + responseLossRetry.response.status + " " + responseLossRetry.body.slice(0, 800));
+  }
+  const responseLossState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-response-loss')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-response-loss') AS state FROM products WHERE id='rpc-product-response-loss';"]);
+  if (!responseLossState.includes("0|1|1")) throw new Error("Retry after response loss duplicated the order/event or changed stock more than once: " + responseLossState);
+  console.log("[http-rpc-security] dropped post-commit HTTP response; same-key retry reconciled one order/event and one stock decrement.");
+
   const failedCheckoutPayload = { productId: "rpc-product-insert-failure", customerName: "Rollback Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000003" };
   const failedCheckout = await postServerFunction(placeOrderId, failedCheckoutPayload);
   if (failedCheckout.response.status >= 500 || !(failedCheckout.okValue?.t === 2 && failedCheckout.okValue?.s === 3)) {
@@ -774,6 +821,7 @@ END;
   if (!finalState.includes("accepted|1|5|0")) throw new Error("Unauthorized/CSRF requests changed the order, stock, event, or allocation state: " + finalState);
   console.log("[http-rpc-security] passed: real Worker RPC exercised session, role, ownership and CSRF checks; denied requests left order state accepted, stock unchanged, and no commission allocation.");
 } finally {
+  if (responseDropProxy) responseDropProxy.close();
   if (worker && worker.exitCode === null) worker.kill("SIGTERM");
   await new Promise((resolve) => setTimeout(resolve, 300));
   rmSync(persistDir, { recursive: true, force: true });
