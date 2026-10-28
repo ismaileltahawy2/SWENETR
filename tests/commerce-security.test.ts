@@ -444,7 +444,7 @@ test("stockout referral replay requires notifications for both distinct merchant
 
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
-  expect(handler.match(/COUNT\\(DISTINCT n\\.user_id\\)/g)).toHaveLength(2);
+  expect(handler.match(/COUNT\(DISTINCT n\.user_id\)/g)).toHaveLength(2);
   expect(handler).toContain("existing.original_merchant_id !== actor.id");
   expect(handler).toContain("retry.original_merchant_id === actor.id");
   expect(handler).toContain("existing.original_product_id !== data.originalProductId");
