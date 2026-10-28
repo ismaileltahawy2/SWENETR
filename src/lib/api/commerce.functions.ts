@@ -944,7 +944,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const existing = await db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
               r.attempt_no,r.route_status,
-              (SELECT COUNT(*) FROM user_notifications n
+              (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                WHERE n.route_id=r.id AND n.kind='stockout_referral'
                  AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
               (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
@@ -1099,7 +1099,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       const retry = await db.prepare(
         `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
                 r.attempt_no,r.route_status,
-                (SELECT COUNT(*) FROM user_notifications n
+                (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                  WHERE n.route_id=r.id AND n.kind='stockout_referral'
                    AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
                 (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
