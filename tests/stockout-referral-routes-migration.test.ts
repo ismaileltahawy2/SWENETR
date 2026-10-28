@@ -916,6 +916,13 @@ test("route order intent requires the exact receiving product and is append-only
     ).run();
 
     expect(() =>
+      db.query("UPDATE orders SET idempotency_key='rewritten-order-key' WHERE id='order-route-1'").run(),
+    ).toThrow(/order idempotency key is immutable after stockout route intent/);
+    expect(
+      db.query("SELECT idempotency_key FROM orders WHERE id='order-route-1'").get(),
+    ).toEqual({ idempotency_key: "order-route-key-1" });
+
+    expect(() =>
       db.query("UPDATE stockout_route_order_intents SET route_id='route-2' WHERE id='intent-1'").run(),
     ).toThrow(/stockout route order intent is immutable/);
     expect(() =>
