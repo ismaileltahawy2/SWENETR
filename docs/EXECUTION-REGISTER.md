@@ -1685,3 +1685,12 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Exact evidence checkpoint: commit `df76c070e9a63831d2da32279ffbe79d916fab7f`, CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/3305579b-8fda-4c82-adb2-9110782a5a12/job/ab3bc8fd-1600-4e19-bee9-c2075cab4916.
 - **Still open:** the separate direct rollback regression for order-event transition sentinels. Two attempts failed CI and were removed; do not count that specific dynamic regression as complete. Existing checkout creation-event suppression and commission-component-accrual rollback tests are separate, already-present coverage.
 - Evidence is limited to the configured CI run and disposable local Worker/D1 harness; it does not establish production D1/payment behavior or release readiness.
+
+## Baseline reconciliation — 2026-10-28 (branch and draft-PR inventory)
+
+- GitHub branch listing was checked across both pages: **39 branches** were returned; the active working branch is `fix/commission-reserve-terminal-states` at `1510ea7cee479f7011f84fe030819ff8fcdce405`.
+- The open pull-request listing returned **one open PR**, #35, `feat/separate-commission-ledger-integration` → `main`. It is explicitly **Draft** and GitHub reports `mergeable_state: dirty`; it must not be merged or treated as an integration-ready baseline.
+- Related unmerged branches include multiple ledger/commission variants (including `fix/commission-order-ledger-consistency`, `fix/order-commission-lifecycle`, `fix/fulfillment-ledger-invariant`, `feat/project-price-uplift-calculation`, and `feat/integrate-project-price-uplift`). Their existence is inventory evidence only, not proof that they are current, compatible, or tested.
+- The current working branch's exact-SHA CircleCI verify for `1510ea7cee479f7011f84fe030819ff8fcdce405` reported **SUCCESS** at https://app.circleci.com/workflow/76442708-f6ac-4a0a-bd8d-bf19fdce1b20/job/63a3e2e6-d12a-49d2-8188-05d286bf1fe2. This verifies the configured CI job for that commit only; it does not resolve the draft PR's dirty merge state, validate other branches, or prove production readiness.
+- **Next Phase 0 action:** compare the PR #35 head and the active branch against the approved 50/20/20/10 pricing/commission contract and schema migration inventory; record overlap/conflict evidence before choosing a single integration path. Do not cherry-pick or merge solely because a branch name sounds relevant.
+
