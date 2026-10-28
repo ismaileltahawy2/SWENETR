@@ -526,3 +526,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Reviewed PRs #24/#25/#26 against active source and tests. No cherry-pick needed for #25's stale product snapshot guard: active `placeOrder` already validates active/non-deleted product, stock, unchanged owner/listed price/currency/canonical identity, and reconciles the exact creation event plus concurrent idempotency-key winner.
 - PR #26's cancellation behavior is already represented in active SQLite/security tests, including one-time stock restoration, rollback on missing stock/event effects, and wrong-merchant rejection. PR #24 proposes an ownership-history guard already present as `migrations/0013_product_owner_immutable_after_orders.sql`; do not add its `0005` migration as a duplicate.
 - This was a source/test comparison, not a new test execution. Latest code commit with a verified green CircleCI status remains `f1bd8231ec4749241b3d3ad22e30630559b17b82`; branch head has subsequent documentation-only commits. PRs remain unchanged and unmerged.
+
+
+## 2026-10-28 — stockout notification guard regression checkpoint
+
+- Active branch: `fix/commission-reserve-terminal-states`.
+- Latest focused test commit: [cfdbd75aed5e2b3e8879a4b8cca5f10017eed6f0](https://github.com/ismaileltahawy2/SWENETR/commit/cfdbd75aed5e2b3e8879a4b8cca5f10017eed6f0). CircleCI verify: **SUCCESS** ([exact job](https://app.circleci.com/workflow/40508a51-bb99-4cd1-b143-edb1d616fc3d/job/9395af53-603a-42b9-b155-69128da8a506)).
+- Added a SQLite migration regression test proving that a route with only the origin merchant's durable notification cannot transition to `restock_notified`; it must remain `created`. The preceding green test commit also checks that a later reroute cannot reuse the preceding route's notifications and that wrong-recipient notifications do not satisfy the recipient pair.
+- Evidence scope: migration/SQLite regression tests and configured CI checks for the exact commit. This does **not** prove authenticated Worker/D1 end-to-end behavior, production readiness, or payout readiness.
+- Next dependency-ready task: review route notification identity/immutability and API replay/transaction behavior, then inspect the local Worker/D1 test harness before claiming integration coverage.
+- Overall completion: **Baseline pending audit**; no hours added because no independently measured duration is available. No merge or deployment performed.
