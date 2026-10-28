@@ -150,6 +150,26 @@ if (!home.includes("const orderIdempotencyKey = useRef<string | null>(null)") ||
   failures.push("The storefront must reuse the same idempotency key for retries of one order submission");
 }
 
+const orderSubmitStart = home.indexOf("async function handleOrder");
+const orderSubmitEnd = home.indexOf("\n  return (", orderSubmitStart + 1);
+const orderSubmitHandler = orderSubmitStart >= 0
+  ? home.slice(orderSubmitStart, orderSubmitEnd > orderSubmitStart ? orderSubmitEnd : undefined)
+  : "";
+const orderSuccessBranch = orderSubmitHandler.indexOf("if (result.ok) {");
+const orderKeyClear = orderSubmitHandler.indexOf("orderIdempotencyKey.current = null;");
+const orderFailureBranch = orderSubmitHandler.indexOf("else setMessage(result.message)");
+const orderCatchBranch = orderSubmitHandler.indexOf("catch (error)");
+if (orderSuccessBranch < 0 ||
+    orderKeyClear < orderSuccessBranch ||
+    (orderFailureBranch >= 0 && orderKeyClear > orderFailureBranch) ||
+    (orderCatchBranch >= 0 && orderSubmitHandler.slice(orderCatchBranch).includes("orderIdempotencyKey.current = null;"))) {
+  failures.push("The storefront must clear an order retry key only after a confirmed success, preserving it after ambiguous failures and rejected responses");
+}
+if (!home.includes("if (orderIdempotencyKey.current !== null)") ||
+    !home.includes("setMessage(\"لم يتم تأكيد نتيجة الطلب بعد. أعد المحاولة من نفس النموذج قبل بدء طلب جديد.\")")) {
+  failures.push("The storefront must not discard an unresolved order form and its retry key before the order outcome is confirmed");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
