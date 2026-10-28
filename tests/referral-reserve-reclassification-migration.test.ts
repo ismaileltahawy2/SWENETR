@@ -648,6 +648,14 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/append-only/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("committed");
+    expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
+      COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
+      + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
+      + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
+      FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
+      .toBe(400);
 
     expect(() => insertReclassification.run(
       "post-commit-reclassification",
