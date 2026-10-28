@@ -169,7 +169,7 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
           SELECT 1 FROM budget_surplus_entries d
           WHERE d.id=x.destination_id AND d.allocation_id=NEW.allocation_id
             AND d.bucket_key='referral' AND d.currency=NEW.currency
-            AND d.reason='no_referral_attribution'
+            AND d.reason IN ('no_referral_attribution','referral_minor_unit_remainder')
             AND d.amount_minor=(
               SELECT SUM(x2.amount_minor) FROM commission_reserve_reclassifications x2
               WHERE x2.settlement_id=NEW.id AND x2.destination_kind='budget_surplus'
