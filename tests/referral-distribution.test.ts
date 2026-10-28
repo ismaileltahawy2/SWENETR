@@ -66,3 +66,9 @@ describe("exact TAHAWY referral-tree distribution", () => {
     expect(() => distributeReferralTreePoolTahawy(10n, ["root", "root"])).toThrow(TypeError);
   });
 });
+
+describe("transaction referral identity validation", () => {
+  test("rejects duplicate merchant identities", () => {
+    expect(() => distributeTransactionReferralPool(10, ["merchant", "merchant"])).toThrow(TypeError);
+  });
+});
