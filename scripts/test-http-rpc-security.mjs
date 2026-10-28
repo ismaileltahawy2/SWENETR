@@ -259,6 +259,11 @@ END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
+  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
+  if (!status.includes("expected-order-fixtures")) {
+    throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
+  }
+
   const stockoutSalesSeedPath = join(tempDir, "stockout-sales-seed.sql");
   writeFileSync(stockoutSalesSeedPath, `
 INSERT INTO orders
@@ -269,11 +274,6 @@ VALUES
   ('rpc-stockout-sale-3','rpc-product-stockout-origin','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','fulfilled','settled','rpc-canonical-stockout');
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
-
-  const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
-  if (!status.includes("expected-order-fixtures")) {
-    throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
-  }
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
