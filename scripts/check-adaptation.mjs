@@ -127,6 +127,15 @@ if (!orderHandler.includes("try {") ||
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
 }
 
+const priorOrderLookup = orderHandler.indexOf('WHERE o.idempotency_key=?');
+const rateLimitLookup = orderHandler.indexOf('incrementRateLimit(db, rateKey)');
+const inventoryBatch = orderHandler.indexOf('await db.batch([');
+if (priorOrderLookup < 0 || rateLimitLookup < 0 || inventoryBatch < 0 ||
+    priorOrderLookup > rateLimitLookup || priorOrderLookup > inventoryBatch ||
+    !orderHandler.includes('if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لبيانات مختلفة. ابدأ طلبًا جديدًا بمفتاح جديد." }')) {
+  failures.push("Idempotent retries must resolve an existing key and reject changed payloads before rate limiting or inventory mutation");
+}
+
 const idempotencyMigration = read("migrations/0060_order_request_idempotency.sql");
 const identityComparisons = [
   "stored.product_id === request.productId",
