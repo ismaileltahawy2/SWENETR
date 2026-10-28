@@ -1347,3 +1347,20 @@ GitHub's repository API returned **26 open pull requests; all 26 are drafts**. T
 - **Documentation/agent work:** #20 and #28 are docs candidates; #4 and #5 form a chained AI-agent documentation/code proposal. Keep these queued behind P0 source-of-truth, migration, security, and transaction acceptance work.
 
 **Status:** Phase 0 PR inventory is partially complete (26/26 open PRs counted; base/head relationships captured), but full diff overlap, checks, conflict/mergeability, and branch freshness remain **OPEN**. No PR was merged, closed, rebased, or deleted by this audit. Next step is to compare changed filenames and migration dependencies for the order/ledger cluster, starting with #15/#18/#21/#24/#25/#26/#30/#35, without altering PR state.
+
+
+## PR file-overlap audit — 2026-10-28
+
+A changed-filename comparison was completed for the eight highest-risk open candidates #15, #18, #21, #24, #25, #26, #30, and #35. The returned changed-file counts were 65, 11, 61, 3, 2, 1, 15, and 59 respectively. This confirms material overlap, not merely similar descriptions.
+
+High-conflict paths:
+- `.circleci/config.yml`: #15, #18, #21, #24, #30, #35.
+- `src/lib/api/commerce.functions.ts`: #15, #18, #21, #25, #30, #35.
+- `tests/commerce-security.test.ts`: #15, #18, #21, #30, #35.
+- `.github/workflows/verify.yml` and `scripts/check-adaptation.mjs`: #15, #18, #21, #35.
+- `tests/schema.test.ts`: #15, #18, #21, #35.
+- `src/routes/index.tsx` and `src/routes/dashboard.tsx`: #21, #30, #35.
+- `migrations/0002_commerce_core.sql`, `0006_fulfillment_ledger_invariant.sql`, `0007_remove_manual_design_seed_products.sql`, and `tests/commerce-ledger-sqlite.test.ts`: #18, #21, #35.
+- The price-uplift cluster (`migrations/0014_order_price_uplift_snapshot.sql`, `0015_order_separate_commission.sql`, `src/lib/project-pricing.ts`, and related tests) overlaps between #30 and #35; those proposed uplift migrations must be reconciled against the owner-approved merchant-listed-price rule before integration.
+
+**Decision:** do not merge or close any of these PRs based on filename overlap alone. The active branch remains the working source of truth while the next review compares actual patch hunks, migration side effects, base commit ancestry, and CI evidence. The current active branch's green CI is not transferable evidence for these divergent PR heads.
