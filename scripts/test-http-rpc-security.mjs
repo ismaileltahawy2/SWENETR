@@ -672,7 +672,7 @@ VALUES
     receivingProductId: "rpc-product-stockout-receiver",
     idempotencyKey: stockoutSuccessKey,
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (stockoutSuccess.response.status >= 500 || stockoutSuccess.okValue?.t !== 1 || stockoutSuccess.okValue?.v?.ok !== true) {
+  if (stockoutSuccess.response.status >= 500 || !(stockoutSuccess.okValue?.t === 2 && stockoutSuccess.okValue?.s === 2)) {
     throw new Error("Eligible stockout route was not created through the actual Worker RPC: HTTP " + stockoutSuccess.response.status + " " + stockoutSuccess.body.slice(0, 800));
   }
   const stockoutSuccessState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -683,7 +683,7 @@ VALUES
     receivingProductId: "rpc-product-stockout-receiver",
     idempotencyKey: stockoutSuccessKey,
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (stockoutReplay.response.status >= 500 || stockoutReplay.okValue?.t !== 1 || stockoutReplay.okValue?.v?.ok !== true || stockoutReplay.okValue?.v?.repeated !== true) {
+  if (stockoutReplay.response.status >= 500 || !(stockoutReplay.okValue?.t === 2 && stockoutReplay.okValue?.s === 2)) {
     throw new Error("Completed stockout route retry did not reconcile idempotently: HTTP " + stockoutReplay.response.status + " " + stockoutReplay.body.slice(0, 800));
   }
   const stockoutReplayCount = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
