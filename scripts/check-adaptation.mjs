@@ -260,6 +260,23 @@ const allocationInsert = statusHandler.match(/INSERT INTO commission_allocations
 if (!fulfillmentTransition.includes("EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")) {
   failures.push("Fulfillment must transition only when the matching commission allocation exists");
 }
+
+const routeEvidenceMigration = read("migrations/0120_stockout_route_order_evidence.sql");
+const fulfilledEvidenceTrigger = routeEvidenceMigration.slice(
+  routeEvidenceMigration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_valid_insert"),
+  routeEvidenceMigration.indexOf("CREATE TRIGGER IF NOT EXISTS trg_stockout_route_fulfilled_evidence_immutable"),
+);
+const fulfillmentGuard = statusHandler.match(/INSERT INTO order_events[^"]*'fulfillment_guard'[^"]*/)?.[0] ?? "";
+if (!statusHandler.includes("INSERT INTO stockout_route_fulfilled_evidence") ||
+    !fulfilledEvidenceTrigger.includes("c.verification_status = 'verified'") ||
+    !fulfilledEvidenceTrigger.includes("a.id = NEW.allocation_id") ||
+    !fulfilledEvidenceTrigger.includes("o.merchant_id = i.receiving_merchant_id") ||
+    !fulfilledEvidenceTrigger.includes("o.product_id = i.receiving_product_id") ||
+    !fulfillmentGuard.includes("stockout_route_fulfilled_evidence fe") ||
+    !fulfillmentGuard.includes("fe.allocation_id=a.id") ||
+    !fulfillmentGuard.includes("fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id)")) {
+  failures.push("Routed order fulfillment must persist verified evidence for the exact route intent, receiving merchant/product, and commission allocation, or roll back");
+}
 const acceptedMerchantOrderGuard = /WHERE EXISTS\s*\(\s*SELECT 1 FROM orders WHERE id=\?\s+AND merchant_id=\?\s+AND status='accepted'/i.test(allocationInsert);
 const commissionBasisGuard = /commission_basis_minor\s*=\s*\?/i.test(allocationInsert);
 const duplicateAllocationGuard = /NOT EXISTS\s*\(\s*SELECT 1 FROM commission_allocations WHERE order_id=\?\s*\)/i.test(allocationInsert);
