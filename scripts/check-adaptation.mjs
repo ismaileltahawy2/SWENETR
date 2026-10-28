@@ -227,8 +227,11 @@ if (productBindingWrite < 0 || retryKeyWrite < 0 || productBindingWrite > retryK
 
 if (!home.includes("if the retry key cannot survive a refresh") ||
     !home.includes("setBusy(false);") ||
-    !home.includes("لم نرسل الطلب")) {
-  failures.push("Order submission must fail closed when session storage cannot persist the idempotency key");
+    !home.includes("لم نرسل الطلب") ||
+    !home.includes("orderIdempotencyKey.current = null;") ||
+    !home.includes("pendingOrderProductId.current = null;") ||
+    !home.includes('window.sessionStorage.removeItem("swenetr-pending-order-product")')) {
+  failures.push("Order submission must fail closed and clear the unsent attempt when session storage cannot persist the idempotency key");
 }
 
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
