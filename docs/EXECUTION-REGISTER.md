@@ -1651,3 +1651,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Extended the disposable local Worker/D1 RPC test to query stockout candidates for an origin product using a different authenticated merchant session. The call must fail closed with an empty candidate result; existing checks continue to assert that rejected requests do not create route or notification rows.
 - Test commit: `6cf23c9ed9701e2487a23c05e7a01a3792ea851d`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/39f1ea98-9878-4fab-8636-452148b6770d/job/1d01378f-f8d9-4a48-bca8-a45784fa571c.
 - This covers authenticated cross-merchant read isolation for candidate discovery. Successful route creation, replay, routed order fulfillment and commission evidence remain open for end-to-end Worker/D1 coverage.
+
+
+## 2026-10-28 — stockout route origin ownership guard
+
+- Added a real local Worker/D1 RPC negative test where authenticated merchant B attempts to create a route using merchant A's origin product. The call must be rejected safely; the existing ledger invariant verifies no route or stockout notification was written.
+- Test commit: `c8b94e66dcc613e7586f9ab6c0b4255cb6cac6b5`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/37c6bda0-89f5-4506-861c-cdea6246c472/job/0b5903fd-d214-40ef-b153-25584a0f0242.
+- This extends negative-path ownership coverage only; the successful stockout route lifecycle is still not marked complete.
