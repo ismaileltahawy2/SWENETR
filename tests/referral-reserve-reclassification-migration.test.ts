@@ -234,6 +234,23 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
 
+    expect(() => insertReclassification.run(
+      "component-overflow-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "second-planned-referral-surplus",
+      101,
+      "EGP",
+      "component-overflow-reclassification-key",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
+      .toBe(1);
+    expect((db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserve_reclassifications WHERE allocation_id='settlement-allocation' AND component_key='referral_tree'").get() as { amount: number }).amount)
+      .toBe(100);
+
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
       .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
