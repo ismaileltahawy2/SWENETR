@@ -52,25 +52,3 @@ BEGIN
 END;
 
 
--- Reward identity is immutable after accrual. Moving a row to another allocation
--- would otherwise let an update satisfy a different allocation's reclassification
--- while removing the original reward from its held reserve's accounting.
-CREATE TRIGGER trg_referral_tree_reward_identity_immutable
-BEFORE UPDATE OF id, allocation_id, order_id, currency ON referral_tree_rewards
-WHEN NEW.id IS NOT OLD.id
-  OR NEW.allocation_id IS NOT OLD.allocation_id
-  OR NEW.order_id IS NOT OLD.order_id
-  OR NEW.currency IS NOT OLD.currency
-BEGIN
-  SELECT RAISE(ABORT, 'referral tree reward identity is immutable');
-END;
-
-CREATE TRIGGER trg_transaction_referral_reward_identity_immutable
-BEFORE UPDATE OF id, allocation_id, order_id, currency ON transaction_referral_rewards
-WHEN NEW.id IS NOT OLD.id
-  OR NEW.allocation_id IS NOT OLD.allocation_id
-  OR NEW.order_id IS NOT OLD.order_id
-  OR NEW.currency IS NOT OLD.currency
-BEGIN
-  SELECT RAISE(ABORT, 'transaction referral reward identity is immutable');
-END;
