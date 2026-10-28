@@ -604,8 +604,8 @@ END;
   }
   const stockoutLedgerAfterUnauthenticatedAttempt = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
-  if (!stockoutLedgerBeforeUnauthenticatedAttempt.includes(stockoutLedgerAfterUnauthenticatedAttempt.trim().split(/\\s+/).slice(-1)[0]) ||
-      stockoutLedgerBeforeUnauthenticatedAttempt.trim().split(/\\s+/).slice(-1)[0] !== stockoutLedgerAfterUnauthenticatedAttempt.trim().split(/\\s+/).slice(-1)[0]) {
+  if (!stockoutLedgerBeforeUnauthenticatedAttempt.includes("0|0") ||
+      !stockoutLedgerAfterUnauthenticatedAttempt.includes("0|0")) {
     throw new Error("Unauthenticated stockout RPC changed route or notification ledger state: before=" + stockoutLedgerBeforeUnauthenticatedAttempt + " after=" + stockoutLedgerAfterUnauthenticatedAttempt);
   }
   console.log("[http-rpc-security] unauthenticated stockout route creation was denied; candidate lookup failed closed and both left route/notification ledgers unchanged.");
