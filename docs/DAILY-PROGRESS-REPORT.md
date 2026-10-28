@@ -694,3 +694,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Updated the final order-creation guard to re-check the persisted route status (`restock_notified` or `listing_hidden`), receiving product, receiving merchant, and canonical product identity inside the same atomic batch. Invalidated routes cause the sentinel to fail so the order/stock/event batch rolls back.
 - Implementation commit: [513d1d29a0dccec415067a540710ee6fc8875a83](https://github.com/ismaileltahawy2/SWENETR/commit/513d1d29a0dccec415067a540710ee6fc8875a83). CircleCI `verify` status: **success** at the exact commit: [job](https://app.circleci.com/workflow/78c8e93b-ccfd-44fc-85bb-3020e2e77c84/job/e13274bf-18f3-403c-9e92-27d0380be70a).
 - Scope limitation: this is a guarded SQL change covered by the configured CI command set; it is not evidence of live D1 race/concurrency testing. No production database was used, no funds moved, and no deployment or merge occurred.
+
+
+## 2026-10-28 — order transition audit guards must abort failed batches
+
+- Audit finding: the acceptance, cancellation, and fulfillment sentinel statements inserted a normal `order_events` row when their guard condition failed. Since the sentinel insert itself did not throw, the D1 batch could commit earlier writes even though the server returned a failure; this undermined the intended all-or-nothing transition contract.
+- Fix: changed all three failure sentinels to attempt an `order_events` insert with `order_id = NULL`. The schema defines `order_events.order_id` as `TEXT NOT NULL REFERENCES orders(id)`, so a failed guard raises a constraint error and aborts the batch. The corresponding bind lists were updated to match the changed placeholders.
+- Successful implementation checkpoint: [f7f9e931ed6d04afe49c6f7cc4f55988dffc7057](https://github.com/ismaileltahawy2/SWENETR/commit/f7f9e931ed6d04afe49c6f7cc4f55988dffc7057). CircleCI `verify`: **success** at the exact SHA: [job](https://app.circleci.com/workflow/4f01eb04-62a8-46ce-a1ec-de264d4ce718/job/b13ad6db-ce9c-4b98-9a3d-5efd5a525334).
+- The intermediate commit `1f9c1266d7b3cbcd0000776d81bb045d25503e2f` failed CI due to the sentinel SQL/bind mismatch; the follow-up corrected the bindings and passed. No test failure is being counted as a successful verification.
+- Scope: this is a database-constraint rollback guard validated by the configured CI suite. It is not a claim of production D1 race testing. No production deployment, merge, or financial movement occurred.
