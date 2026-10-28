@@ -814,6 +814,42 @@ test("route order intent requires the exact receiving product and is append-only
   }
 });
 
+test("route order intent rejects an idempotency key that differs from the pending order", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-route-key-mismatch','receiver-product-b','merchant-b','Test Customer','0123456789',
+         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
+         'canonical-1','actual-order-key',NULL)`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO stockout_route_order_intents
+          (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+           receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+         VALUES ('intent-key-mismatch','route-1','order-route-key-mismatch','different-intent-key',
+           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+      ).run(),
+    ).toThrow(/stockout route intent requires a matching pending order and verified route/);
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_route_order_intents WHERE order_id='order-route-key-mismatch'",
+      ).get(),
+    ).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("route order intent cannot be recorded before the route notification state is valid", () => {
   const db = createDatabase();
 
