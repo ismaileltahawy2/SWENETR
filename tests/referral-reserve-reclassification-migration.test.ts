@@ -251,6 +251,10 @@ test("referral settlement cannot commit before both referral components are full
 
     expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='tampered' WHERE id='settlement-record'").run())
       .toThrow(/header facts are immutable/);
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='cancelled', committed_at=NULL WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
     expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
       .toThrow(/append-only/);
 
