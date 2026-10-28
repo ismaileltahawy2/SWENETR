@@ -72,3 +72,12 @@ describe("transaction referral identity validation", () => {
     expect(() => distributeTransactionReferralPool(10, ["merchant", "merchant"])).toThrow(TypeError);
   });
 });
+
+describe("referral minor-unit pool validation", () => {
+  test("rejects fractional and unsafe integer pools for both referral splitters", () => {
+    expect(() => distributeReferralTreePool(1.5, ["root"])).toThrow(RangeError);
+    expect(() => distributeReferralTreePool(Number.MAX_SAFE_INTEGER + 1, ["root"])).toThrow(RangeError);
+    expect(() => distributeTransactionReferralPool(1.5, ["merchant"])).toThrow(RangeError);
+    expect(() => distributeTransactionReferralPool(Number.MAX_SAFE_INTEGER + 1, ["merchant"])).toThrow(RangeError);
+  });
+});
