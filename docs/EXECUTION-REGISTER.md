@@ -1624,3 +1624,9 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Extended the disposable local Worker/D1 RPC suite to retry a previously committed ordinary checkout with the same idempotency key but a newly supplied, nonexistent `stockoutRouteId`. The test expects a safe mismatch rejection and verifies the already committed order, creation event, and single stock decrement remain unchanged.
 - Test commit: `88c893f28039541539d72c05035bf0d37383ba54`. CircleCI `ci/circleci: verify = success` confirmed: https://app.circleci.com/workflow/93fdad42-b679-48de-a99f-7cef32014f6d/job/5b57f5ab-27e3-4b1c-8eb0-50f57c5f980d.
 - This specifically checks that a retry cannot change routing semantics after an order has committed. It is not a substitute for successful route creation and fulfilled-route evidence integration tests.
+
+
+## CI confirmation — 2026-10-28
+
+- Documentation checkpoint `046b630cc969b47dd0f251b454ebeffa7a8ef0c4` passed CircleCI verify: https://app.circleci.com/workflow/602723b3-c03b-41cd-9ef8-ace99cc93686/job/1fb08370-87b7-4fc9-9665-26fcbc53ff84.
+- Scope remains local-only. Migration-level tests already cover route intent binding and fulfilled-evidence constraints, but the successful lifecycle through real Worker RPC remains the next integration target.
