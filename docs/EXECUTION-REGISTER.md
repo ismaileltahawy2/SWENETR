@@ -1617,3 +1617,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Extended `scripts/test-http-rpc-security.mjs` to submit a real `placeOrder` server-function RPC with a nonexistent `stockoutRouteId` against the disposable local Wrangler Worker/D1 database. The test expects a safe rejection and asserts no additional order/event or stock mutation was committed.
 - Test commit: `7ab17e481ddbe373cfbc1562658bc784edc1deb7`. CircleCI `ci/circleci: verify = success` confirmed: https://app.circleci.com/workflow/72b2f7eb-3987-4c59-9388-d2b6ecccb560/job/550e52cb-c2a8-4313-b20f-8ede018ecc96.
 - This is one real-transport negative case only. It does **not** close the complete route lifecycle gap: successful route creation with durable paired notifications, route replay, valid routed order placement, fulfillment evidence, and allocation linkage still need local Worker/D1 integration coverage.
+
+
+## 2026-10-28 — routed checkout idempotency binds route choice
+
+- Extended the disposable local Worker/D1 RPC suite to retry a previously committed ordinary checkout with the same idempotency key but a newly supplied, nonexistent `stockoutRouteId`. The test expects a safe mismatch rejection and verifies the already committed order, creation event, and single stock decrement remain unchanged.
+- Test commit: `88c893f28039541539d72c05035bf0d37383ba54`. CI status is pending until refreshed for this exact commit.
+- This specifically checks that a retry cannot change routing semantics after an order has committed. It is not a substitute for successful route creation and fulfilled-route evidence integration tests.
