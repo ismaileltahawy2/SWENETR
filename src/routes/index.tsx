@@ -421,11 +421,13 @@ function HomePage() {
     orderIdempotencyKey.current = idempotencyKey;
     setHasOrderIdempotencyKey(true);
     try {
-      window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey);
+      // Persist the product binding before the key so a stored retry key never
+      // exists without the product identity needed to safely restore the form.
       if (pendingOrderProductId.current === null) {
-        pendingOrderProductId.current = selectedProduct.id;
         window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id);
+        pendingOrderProductId.current = selectedProduct.id;
       }
+      window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey);
     } catch {
       /* server-side idempotency remains authoritative when storage is unavailable */
     }
