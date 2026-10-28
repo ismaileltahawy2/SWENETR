@@ -329,6 +329,7 @@ VALUES
   }
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
 
+  const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (nonOwnerLedgerRead.response.status >= 500 || nonOwnerLedgerRead.okValue?.s !== 3) {
     throw new Error("Non-owner was not denied private Budget Surplus/owner-policy audit read: " + nonOwnerLedgerRead.body.slice(0, 900));
@@ -341,8 +342,11 @@ VALUES
   if (configuredOwnerLedgerRead.response.status >= 500 || configuredOwnerLedgerRead.okValue?.s !== 2) {
     throw new Error("Configured owner could not read the private owner policy ledger: " + configuredOwnerLedgerRead.body.slice(0, 900));
   }
-
-  const ownerPolicyFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const ownerLedgerReadStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  if (ownerLedgerReadStateAfter !== ownerLedgerReadStateBefore) {
+    throw new Error("Private Budget Surplus ledger reads changed financial state: before=" + ownerLedgerReadStateBefore + " after=" + ownerLedgerReadStateAfter);
+  }
+  console.log("[http-rpc-security] private Budget Surplus ledger read denied unauthenticated/non-owner callers, allowed configured owner, and preserved financial row counts and surplus amount.");
   const ownerPolicyEnablePayload = {
     enabled: true,
     idempotencyKey: "10000000-0000-4000-8000-000000000020",
