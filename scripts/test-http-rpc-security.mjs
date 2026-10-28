@@ -717,7 +717,23 @@ VALUES
   if (!mismatchedStockoutReplayState.includes("1|2")) {
     throw new Error("Mismatched stockout replay changed the durable route or notification ledger: " + mismatchedStockoutReplayState);
   }
-  console.log("[http-rpc-security] eligible stockout route was created in local Worker/D1, replayed idempotently, and rejected a mismatched payload without ledger mutation.");
+  // The receiving product is part of the idempotent request identity too.
+  const mismatchedReceiverReplay = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-checkout",
+    idempotencyKey: stockoutSuccessKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (mismatchedReceiverReplay.response.status >= 500 ||
+      !(mismatchedReceiverReplay.okValue?.t === 2 && mismatchedReceiverReplay.okValue?.s === 3)) {
+    throw new Error("Stockout idempotency key was accepted for a different receiving product: HTTP " +
+      mismatchedReceiverReplay.response.status + " " + mismatchedReceiverReplay.body.slice(0, 800));
+  }
+  const mismatchedReceiverReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) AS state;"]);
+  if (!mismatchedReceiverReplayState.includes("1|2")) {
+    throw new Error("Mismatched receiving-product replay changed the durable route or notification ledger: " + mismatchedReceiverReplayState);
+  }
+  console.log("[http-rpc-security] eligible stockout route was created in local Worker/D1, replayed idempotently, and rejected mismatched origin/receiver payloads without ledger mutation.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
