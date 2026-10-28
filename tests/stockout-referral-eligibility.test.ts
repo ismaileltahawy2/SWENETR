@@ -265,6 +265,20 @@ test("non-scalar runtime specification values fail closed", () => {
   expect(hasExactProductMatch(malformedArray, malformedArray)).toBe(false);
 });
 
+test("non-finite numeric specification values fail closed", () => {
+  for (const invalidYear of [NaN, Infinity, -Infinity]) {
+    const malformed: ExactProductMatch = {
+      ...exactProduct,
+      specifications: {
+        ...exactProduct.specifications!,
+        manufacturingYear: invalidYear,
+      },
+    };
+    expect(hasExactProductMatch(malformed, exactProduct)).toBe(false);
+    expect(hasExactProductMatch(malformed, malformed)).toBe(false);
+  }
+});
+
 test("missing, null, or empty specification objects fail closed", () => {
 const missingSpecifications = {
 canonicalProductKey: exactProduct.canonicalProductKey,
