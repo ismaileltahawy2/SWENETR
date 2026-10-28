@@ -685,3 +685,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Evidence is limited to the configured CI commands on that exact commit; no local runtime execution, production D1 verification, merge, deployment, or financial movement is claimed.
 - Next dependency-ready task: continue Phase 2 migration dependency audit, including trigger/table creation ordering and the historical duplicate numeric prefixes. Do not rename or renumber migrations without evidence of an actual ledger/order defect.
 - Overall completion remains **Baseline pending audit**; this checkpoint does not provide enough reconciled deliverables to calculate a defensible project percentage.
+
+
+## 2026-10-28 — revalidate stockout route during atomic order creation
+
+- Reviewed `placeOrder` request idempotency and the stockout-routed order creation batch at the server-function boundary.
+- Found a stale-read gap: route status and receiver identity were checked before the batch, while the final creation sentinel only required a matching route-intent row. A route could change state between the read and the atomic write.
+- Updated the final order-creation guard to re-check the persisted route status (`restock_notified` or `listing_hidden`), receiving product, receiving merchant, and canonical product identity inside the same atomic batch. Invalidated routes cause the sentinel to fail so the order/stock/event batch rolls back.
+- Implementation commit: [513d1d29a0dccec415067a540710ee6fc8875a83](https://github.com/ismaileltahawy2/SWENETR/commit/513d1d29a0dccec415067a540710ee6fc8875a83). CircleCI `verify` status: **success** at the exact commit: [job](https://app.circleci.com/workflow/78c8e93b-ccfd-44fc-85bb-3020e2e77c84/job/e13274bf-18f3-403c-9e92-27d0380be70a).
+- Scope limitation: this is a guarded SQL change covered by the configured CI command set; it is not evidence of live D1 race/concurrency testing. No production database was used, no funds moved, and no deployment or merge occurred.
