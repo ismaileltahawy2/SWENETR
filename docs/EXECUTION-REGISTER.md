@@ -1658,3 +1658,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Added a real local Worker/D1 RPC negative test where authenticated merchant B attempts to create a route using merchant A's origin product. The call must be rejected safely; the existing ledger invariant verifies no route or stockout notification was written.
 - Test commit: `c8b94e66dcc613e7586f9ab6c0b4255cb6cac6b5`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/37c6bda0-89f5-4506-861c-cdea6246c472/job/0b5903fd-d214-40ef-b153-25584a0f0242.
 - This extends negative-path ownership coverage only; the successful stockout route lifecycle is still not marked complete.
+
+
+## CI confirmation — stockout route origin ownership checkpoint (2026-10-28)
+
+- Documentation commit `f6e52ab3d92b0994c75abc0d1dc3bb4125da0b86` is confirmed `ci/circleci: verify = success`: https://app.circleci.com/workflow/c7771182-a55b-4fad-a39b-470d2fd41ae7/job/28a0071f-8137-420b-87c3-cd70b3f1fd2d.
+- This confirms the configured CI checks for that documentation checkpoint only; it does not add new route-lifecycle test coverage.
+- Next ordered implementation target remains a successful disposable local Worker/D1 stockout lifecycle: create route + paired notifications, idempotent replay, routed checkout intent, fulfillment allocation, and immutable fulfilled-route evidence. Keep the current negative-path checks and all finance/release gates intact.
