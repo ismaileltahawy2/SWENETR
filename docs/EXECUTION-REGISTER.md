@@ -1500,3 +1500,12 @@ The new test proves that a missing creation event forces an atomic rollback and 
 - `scripts/test-d1-local.sh` separately uses `wrangler d1 migrations apply` twice and lists the ledger, then smoke-checks required schema objects. The filenames are unique even where numeric prefixes repeat. Do not rename or renumber historical migrations based on prefix inventory alone; first capture and compare the actual Wrangler migration ledger and its applied filenames.
 
 No production D1 writes, deployment, merge, or PR state changes were made. Local runtime execution was not performed from this review environment; the evidence above is the passing configured CircleCI check for each exact SHA.
+
+
+## Post-commit response-loss reconciliation test — 2026-10-28
+
+- Commit `6aabc858eb1aa152068d8e8884de4f140680335b` adds a one-request local HTTP proxy in the disposable Worker/D1 security harness. The proxy forwards the checkout request to the actual local Worker, drains the complete upstream response (so the handler has finished), and then destroys the client-facing socket before delivering that response.
+- The test requires the initial client call to observe a transport failure, retries with the identical idempotency key and payload directly against the Worker, and requires the retry to resolve as successful replay. Final disposable-D1 state must be `0|1|1` (stock 0, one order, one event).
+- Exact-SHA CircleCI evidence: `ci/circleci: verify = success` — https://app.circleci.com/workflow/9c8c1a4c-a275-4914-8d86-5023fff1f48d/job/913dfc9f-2d3c-473e-b8bf-ca845da43414.
+
+This closes the previously documented *test-design gap* for a lost client response after the Worker has completed the checkout. It is still only disposable local Worker/D1 integration evidence; it does not establish production D1 concurrency or production readiness. The phase remains in progress for a fresh pass over the final test harness and migration-ledger evidence. No production writes, deployment, merge, or PR changes were made.
