@@ -979,6 +979,10 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
          'EGP',10000,100,50,40,10)`,
     ).run();
 
+    db.query(
+      "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
+    ).run();
+
     expect(() =>
       db.query(
         `INSERT INTO stockout_route_fulfilled_evidence
@@ -995,10 +999,6 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
         "SELECT COUNT(*) AS count FROM stockout_route_fulfilled_evidence WHERE id='evidence-wrong-allocation'",
       ).get(),
     ).toEqual({ count: 0 });
-
-    db.query(
-      "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
-    ).run();
 
     db.query(
       `INSERT INTO stockout_route_fulfilled_evidence
