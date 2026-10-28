@@ -158,6 +158,20 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
 
     expect(() => insertSettlement.run(
+      "duplicate-allocation-settlement",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "duplicate-allocation-settlement-key",
+      "EGP",
+      "verified-fixture-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/UNIQUE constraint failed: commission_referral_settlements.allocation_id/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(1);
+
+    expect(() => insertSettlement.run(
       "settlement-empty-idempotency-key",
       "settlement-allocation",
       "settlement-order",
