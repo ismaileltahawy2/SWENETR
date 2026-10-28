@@ -307,6 +307,38 @@ test("route cannot enter notified state without both recipient notifications", (
   }
 });
 
+test("route notification guard rejects two notifications sent to the wrong recipient pair", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    for (const [id, userId] of [
+      ["origin-notification", "merchant-a"],
+      ["wrong-recipient-notification", "merchant-c"],
+    ] as const) {
+      db.query(
+        `INSERT INTO user_notifications
+          (id,user_id,kind,route_id,title,message)
+         VALUES (?,?,'stockout_referral','route-1','Stockout referral','Test notification')`,
+      ).run(id, userId);
+    }
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'",
+      ).run(),
+    ).toThrow(/both merchants have durable notifications/);
+
+    expect(
+      db.query(
+        "SELECT route_status FROM stockout_referral_routes WHERE id='route-1'",
+      ).get(),
+    ).toEqual({ route_status: "created" });
+  } finally {
+    db.close();
+  }
+});
+
 test(
   "stockout route ledger accepts an eligible, identity-matched, out-of-stock origin",
   () => {
