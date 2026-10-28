@@ -1421,3 +1421,42 @@ test("full referral reserve can be atomically reclassified to exact held reward 
     db.close();
   }
 });
+
+test("fulfilled sales for a different canonical product cannot qualify a stockout route", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(`
+      INSERT INTO canonical_product_identities
+        (id, brand, model, condition, canonical_key, verification_status, verified_at)
+      VALUES ('canonical-different-sales', 'Fixture', 'Different Product', 'new',
+        'fixture-different-product', 'verified', '2026-10-28T00:00:00Z')
+    `).run();
+    db.query(`
+      INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+      VALUES ('origin-different-sales', 'merchant-a', 'Different Origin', 100, 0, 'active', 'canonical-different-sales')
+    `).run();
+    db.query(`
+      INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+      VALUES ('receiver-different-sales', 'merchant-b', 'Different Receiver', 100, 4, 'active', 'canonical-different-sales')
+    `).run();
+
+    // The fixture already has three fulfilled orders, but all belong to canonical-1.
+    expect(() => insertRoute(db, {
+      id: "route-wrong-canonical-sales",
+      originalProductId: "origin-different-sales",
+      receivingProductId: "receiver-different-sales",
+      canonicalProductId: "canonical-different-sales",
+      idempotencyKey: "route-wrong-canonical-sales-key",
+    })).toThrow(/three real fulfilled sales of the exact canonical product/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-wrong-canonical-sales'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
