@@ -227,6 +227,12 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(1);
     expect((db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserve_reclassifications WHERE destination_id='planned-referral-surplus'").get() as { amount: number }).amount)
       .toBe(100);
+    expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
+      .toThrow(/facts are immutable/);
+    expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").run())
+      .toThrow(/append-only/);
+    expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
+      .toBe(100);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
       .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
