@@ -138,6 +138,8 @@ INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key
 VALUES ('rpc-canonical-association','SWENETR Test Brand','RPC Model','new','rpc-association-canonical-key','verified',datetime('now'));
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-association-remainder','SWENETR Test Brand','RPC Remainder Model','new','rpc-association-remainder-key','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout','SWENETR Test Brand','RPC Stockout Model','new','["SWENETR Test Brand","RPC Stockout Model","2020","new"]','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -160,6 +162,10 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,delete
 VALUES ('rpc-product-deleted','rpc-merchant-a','RPC deleted fixture',1000,'EGP',2,'active',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-ownerless',NULL,'RPC ownerless fixture',1000,'EGP',2,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-origin','rpc-merchant-a','RPC stockout origin fixture',1000,'EGP',0,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver','rpc-merchant-b','RPC stockout receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-zero-price','rpc-merchant-a','RPC zero-price fixture',0,'EGP',2,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -252,6 +258,17 @@ BEGIN
 END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
+
+  const stockoutSalesSeedPath = join(tempDir, "stockout-sales-seed.sql");
+  writeFileSync(stockoutSalesSeedPath, `
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-sale-1','rpc-product-stockout-origin','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','fulfilled','settled','rpc-canonical-stockout'),
+  ('rpc-stockout-sale-2','rpc-product-stockout-origin','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','fulfilled','settled','rpc-canonical-stockout'),
+  ('rpc-stockout-sale-3','rpc-product-stockout-origin','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','fulfilled','settled','rpc-canonical-stockout');
+`);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
   const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
@@ -648,6 +665,31 @@ END;
     throw new Error("Rejected authenticated stockout route changed route/notification ledgers: before=" + authenticatedStockoutLedgerBefore + " after=" + authenticatedStockoutLedgerAfter);
   }
   console.log("[http-rpc-security] authenticated self-routing/ineligible origin was rejected safely; no route or notification records were created.");
+
+  const stockoutSuccessKey = "10000000-0000-4000-8000-000000000027";
+  const stockoutSuccess = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: stockoutSuccessKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutSuccess.response.status >= 500 || stockoutSuccess.okValue?.t !== 1 || stockoutSuccess.okValue?.v?.ok !== true) {
+    throw new Error("Eligible stockout route was not created through the actual Worker RPC: HTTP " + stockoutSuccess.response.status + " " + stockoutSuccess.body.slice(0, 800));
+  }
+  const stockoutSuccessState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.route_status||'|'||r.attempt_no||'|'||r.confirmed_fulfilled_sales||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS state FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027';"]);
+  if (!stockoutSuccessState.includes("restock_notified|1|3|2")) throw new Error("Eligible route did not persist its expected route state and paired notifications: " + stockoutSuccessState);
+  const stockoutReplay = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: stockoutSuccessKey,
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutReplay.response.status >= 500 || stockoutReplay.okValue?.t !== 1 || stockoutReplay.okValue?.v?.ok !== true || stockoutReplay.okValue?.v?.repeated !== true) {
+    throw new Error("Completed stockout route retry did not reconcile idempotently: HTTP " + stockoutReplay.response.status + " " + stockoutReplay.body.slice(0, 800));
+  }
+  const stockoutReplayCount = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000027')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) AS state;"]);
+  if (!stockoutReplayCount.includes("1|2")) throw new Error("Stockout route replay duplicated route or recipient notifications: " + stockoutReplayCount);
+  console.log("[http-rpc-security] eligible stockout route was created in local Worker/D1, persisted three real fulfilled sales and paired notifications, and replayed idempotently.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
