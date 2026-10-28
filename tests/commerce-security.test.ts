@@ -492,3 +492,25 @@ test("routed-order fulfillment persists matching stockout evidence and requires 
   expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id");
   expect(handler).toContain("i.route_id");
 });
+
+
+test("stockout-routed order creation atomically binds the route intent to the exact idempotent order", () => {
+  const start = api.indexOf("export const placeOrder");
+  const end = api.indexOf("export const updateOrderStatus", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler).toContain("stockoutRouteId: z.string().trim().min(1).max(120).optional()");
+  expect(handler).toContain("stockout_route_order_intents");
+  expect(handler).toContain("data.idempotencyKey");
+  expect(handler).toContain("routeIntent.receiving_product_id !== product.id");
+  expect(handler).toContain("routeIntent.receiving_merchant_id !== product.owner_id");
+  expect(handler).toContain("routeIntent.canonical_product_id !== product.canonical_product_id");
+  expect(handler).toContain("INSERT INTO stockout_route_order_intents");
+  expect(handler).toContain("WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)");
+  expect(handler).toContain("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)");
+  expect(handler).toContain("const prior = await db.prepare");
+  expect(handler).toContain("stockout_route_id: string | null");
+  expect(handler).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
+});
