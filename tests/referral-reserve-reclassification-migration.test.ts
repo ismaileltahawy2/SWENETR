@@ -193,6 +193,8 @@ test("referral settlement cannot commit before both referral components are full
 
     expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
       .toThrow(/referral settlement records are append-only/);
+    expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=2 WHERE id='missing-reclassification'").run())
+      .not.toThrow();
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
