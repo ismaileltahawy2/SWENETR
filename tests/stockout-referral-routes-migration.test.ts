@@ -963,6 +963,40 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
     ).toEqual({ count: 0 });
 
     db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-route-evidence-other','receiver-product-b','merchant-b','Other Customer','0123456788',
+         'Other delivery address',1,10000,10000,10000,'EGP','fulfilled',NULL,'not_applicable',
+         'canonical-1','order-route-evidence-other-key',NULL)`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor)
+       VALUES ('allocation-route-evidence-other','order-route-evidence-other','allocation-route-evidence-other-key',
+         'EGP',10000,100,50,40,10)`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO stockout_route_fulfilled_evidence
+          (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+           receiving_product_id,receiving_merchant_id)
+         VALUES ('evidence-wrong-allocation','route-1','order-route-evidence',
+           'allocation-route-evidence-other','intent-evidence','canonical-1',
+           'receiver-product-b','merchant-b')`,
+      ).run(),
+    ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_route_fulfilled_evidence WHERE id='evidence-wrong-allocation'",
+      ).get(),
+    ).toEqual({ count: 0 });
+
+    db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
     ).run();
 
