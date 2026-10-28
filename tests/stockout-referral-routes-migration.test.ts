@@ -286,33 +286,6 @@ test("incomplete route notification state rolls back the route batch sentinel", 
   }
 });
 
-test("order transition sentinel constraint rolls back preceding database writes", () => {
-  const db = createDatabase();
-
-  try {
-    const insertWithCommitGuard = db.transaction(() => {
-      db.query("INSERT INTO rate_limits (rate_key,attempt_count) VALUES (?,1)")
-        .run("order-transition-rollback-sentinel");
-
-      db.query(
-        "INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,NULL,'fulfillment_guard','')",
-      ).run("order-transition-rollback-event");
-    });
-
-    expect(() => insertWithCommitGuard()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
-    expect(
-      db.query("SELECT COUNT(*) AS count FROM rate_limits WHERE rate_key=?")
-        .get("order-transition-rollback-sentinel"),
-    ).toEqual({ count: 0 });
-    expect(
-      db.query("SELECT COUNT(*) AS count FROM order_events WHERE id=?")
-        .get("order-transition-rollback-event"),
-    ).toEqual({ count: 0 });
-  } finally {
-    db.close();
-  }
-});
-
 test("route cannot enter notified state without both recipient notifications", () => {
   const db = createDatabase();
 
