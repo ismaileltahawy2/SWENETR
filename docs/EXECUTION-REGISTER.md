@@ -1443,3 +1443,17 @@ Inspection of the current order-placement tests and local D1 harness establishes
 - Acceptance work for the next Phase 3 gate: add a Worker/D1-compatible test or deterministic adapter-level regression that exercises the real order-placement batch path and proves (a) a failed stock claim cannot create an order/event, (b) ambiguous batch outcome is reconciled using the request's stable idempotency key and persisted creation event, (c) same-key concurrent attempts create at most one order and decrement stock once, and (d) mismatched payload reuse is rejected. Run it only against local/test resources; do not introduce remote D1 access or production writes.
 
 No source/test behavior was changed as part of this evidence review. Keep the task marked **IN PROGRESS / not D1-concurrency verified** until such a test is added and the exact commit has a passing CI result.
+
+
+## Migration prefix inventory refresh — 2026-10-28
+
+The live branch file inventory confirms **128 SQL migration files** and exactly six duplicated numeric prefixes. Full filenames are:
+
+- `0116_stockout_receiver_must_be_merchant.sql` / `0116_tahawy_aggregation_source_reservation.sql`
+- `0117_stockout_route_notification_status_guard.sql` / `0117_tahawy_claim_requires_fulfilled_order.sql`
+- `0118_association_tahawy_floor_remainder_surplus.sql` / `0118_stockout_notifications_are_append_only.sql`
+- `0119_scope_notification_audit_guards.sql` / `0119_tahawy_aggregation_source_amount_required.sql`
+- `0122_association_requires_three_fulfilled_sales.sql` / `0122_referral_reserve_reclassification_ledger.sql`
+- `0123_referral_reserve_net_pool_conservation.sql` / `0123_stockout_route_requires_real_sales.sql`
+
+This refresh is an inventory fact, not proof that Wrangler skips any file. Test bootstrap order is lexical by full filename; Wrangler applies through its migration ledger. Before any renumbering, inspect the actual local D1 migration ledger and dependencies, then choose a forward-only compatibility strategy. Do not rename these files speculatively.
