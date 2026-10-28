@@ -1678,3 +1678,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Plan update commit `79fe8c718804859f6086f98aee9aafd165673dd2` is confirmed `ci/circleci: verify = success`: https://app.circleci.com/workflow/d32078b9-8c39-4982-a492-ab8f8480a7b0/job/743603ec-8058-448d-9890-08279ecf6e42.
 - The plan now explicitly sequences the missing positive end-to-end stockout lifecycle through the real local Worker/D1 RPC path: eligibility fixtures, route + paired notifications, idempotent replay, routed checkout intent, fulfillment allocation, and immutable fulfilled-route evidence.
 - This is a documentation/CI checkpoint only. The positive lifecycle is still pending; do not report it as implemented or tested until persisted local D1 assertions pass on a recorded commit.
+
+## Evidence reconciliation — stockout lifecycle status (2026-10-28)
+
+- **Supersedes the older pending statements above** that describe the successful positive stockout Worker/D1 lifecycle as not yet implemented. Review of `scripts/test-http-rpc-security.mjs` confirmed the current harness already creates three fulfilled eligibility sales, creates an eligible route, asserts paired notifications and persisted route state, checks same-key idempotent replay and changed-payload rejection, performs routed checkout/replay, fulfills the routed order, and checks commission allocation plus immutable fulfilled-route evidence.
+- Exact evidence checkpoint: commit `df76c070e9a63831d2da32279ffbe79d916fab7f`, CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/3305579b-8fda-4c82-adb2-9110782a5a12/job/ab3bc8fd-1600-4e19-bee9-c2075cab4916.
+- **Still open:** the separate direct rollback regression for order-event transition sentinels. Two attempts failed CI and were removed; do not count that specific dynamic regression as complete. Existing checkout creation-event suppression and commission-component-accrual rollback tests are separate, already-present coverage.
+- Evidence is limited to the configured CI run and disposable local Worker/D1 harness; it does not establish production D1/payment behavior or release readiness.
