@@ -1528,3 +1528,11 @@ This closes the previously documented *test-design gap* for a lost client respon
 - **Next sequence:** (1) continue static review of migration/test invariants without speculative edits; (2) at the planned retest, decide whether to include the active branch in the workflow filters or dispatch a controlled run; (3) record exact run URL and commands before marking the stockout test additions TESTED.
 - **Safety:** no public deployment, merge, paid CI activation, or production database operation is authorized by this note.
 
+
+## 2026-10-28 — stockout notification deletion guard
+
+- **Finding:** migration 0118_stockout_notification_identity_immutable.sql prevented changing a durable stockout notification's recipient, kind, or route link, but the table still permitted deleting the notification row. That left a way to erase the durable evidence after a route had been marked restock_notified.
+- **Change:** added migration 0125_stockout_notification_delete_guard.sql, rejecting deletion of stockout_referral notifications while allowing read-state updates. Added a SQLite migration regression asserting deletion fails and both route-linked notifications remain present.
+- **Commits:** migration [26b2ce3e5b50eb31e35a85ea88028280fcda27ae](https://github.com/ismaileltahawy2/SWENETR/commit/26b2ce3e5b50eb31e35a85ea88028280fcda27ae); regression test [581e735852abfda286a0337d4233a273ada14797](https://github.com/ismaileltahawy2/SWENETR/commit/581e735852abfda286a0337d4233a273ada14797).
+- **Verification:** CircleCI ci/circleci: verify for the test commit is pending at the time of this note: https://app.circleci.com/workflow/b72fd257-8bb3-43a9-8dfc-3d5ff2efa95e/job/3f4d787c-5c04-4291-9f10-0dc8a4cf0ecc. No local test execution was performed. Do not mark this regression tested until the exact run reports success.
+- **Next ordered task:** check the CI result, then continue auditing notification delivery/route state transitions and the local-only Worker/D1 integration coverage. No public deployment, merge, remote database operation, settlement, or payout was performed.
