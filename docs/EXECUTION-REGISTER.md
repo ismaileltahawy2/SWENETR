@@ -1644,3 +1644,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Extended `scripts/test-http-rpc-security.mjs` with authenticated Worker/D1 RPC checks: a signed-in merchant cannot route a product to itself, and an ineligible origin product returns a safe empty candidate result. Both checks assert the route and stockout-notification ledgers remain unchanged.
 - Test commit: `988e9f56ba9cd9876c419794c5073000af8d5cd8`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/104ff69e-ff24-4a4e-aa12-82657088a3e7/job/09fc87ab-163d-42a8-98e5-190899f494c5.
 - Scope remains negative-path coverage. Do not mark authenticated successful route creation, paired notification delivery, routed checkout, fulfillment evidence, and allocation linkage complete until the full real Worker/D1 lifecycle test passes.
+
+
+## 2026-10-28 — stockout candidate ownership isolation
+
+- Extended the disposable local Worker/D1 RPC test to query stockout candidates for an origin product using a different authenticated merchant session. The call must fail closed with an empty candidate result; existing checks continue to assert that rejected requests do not create route or notification rows.
+- Test commit: `6cf23c9ed9701e2487a23c05e7a01a3792ea851d`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/39f1ea98-9878-4fab-8636-452148b6770d/job/1d01378f-f8d9-4a48-bca8-a45784fa571c.
+- This covers authenticated cross-merchant read isolation for candidate discovery. Successful route creation, replay, routed order fulfillment and commission evidence remain open for end-to-end Worker/D1 coverage.
