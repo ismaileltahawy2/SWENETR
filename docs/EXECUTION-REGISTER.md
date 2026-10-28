@@ -1517,3 +1517,14 @@ This closes the previously documented *test-design gap* for a lost client respon
 - `c130dbc1ee0cca29cf97063e46e5da609b68821b` corrects the ledger output formatting. Both exact-SHA CircleCI checks report success; the latest verified check is https://app.circleci.com/workflow/3cd27605-b4da-4978-9fb1-327d915cf4e5/job/99e316c8-8a71-4440-9cdb-ed2d8d1632b3.
 - This is evidence that the configured local D1 migration smoke test passed with the new ledger assertion. It does not prove production migration state or justify renumbering the six duplicate numeric prefixes; those historical filenames remain unchanged.
 - No remote/production database operations, deployment, merge, or PR state changes were performed.
+
+## CI resource constraint and stockout migration checkpoint — 2026-10-28 05:40 UTC
+
+- **Owner-reported blocker:** CircleCI credits are exhausted. Do not assume a new CircleCI run can be started; avoid paid usage or asking the owner to purchase credits.
+- **Current branch/head:** `fix/commission-reserve-terminal-states` at `c7a035de972a2cabd08dbf62c771777f062303a1`.
+- **Observed GitHub status at checkpoint:** GitHub's combined commit-status endpoint reports `ci/circleci: verify = success` for `c7a035d`; the preceding migration commit `69a4c0b912c83cbdfbbda6042ffe15977fb98936` also reports success. Treat these as recorded statuses for those exact commits only, not as evidence that a fresh run is currently possible.
+- **Stockout changes under review:** migration `0124_stockout_year_guard_uses_canonical_identity.sql` separates the verified manufacturing-year guard from migration `0123_stockout_route_requires_real_sales.sql`, which independently checks three real fulfilled sales for the same canonical identity and origin merchant. Two tests were added for cross-listing canonical sales and mismatched manufacturing year. Local execution has not been performed in this session; do not claim those tests were locally verified.
+- **GitHub Actions discovery:** `.github/workflows/verify.yml` does not list `fix/commission-reserve-terminal-states` under its push or pull-request branch filters. It does support `workflow_dispatch`. This is a validation-coverage/configuration gap to review at the already planned GitHub Actions retest on **2026-11-02**; do not trigger a run early or broaden branch filters without checking the owner's rollout plan.
+- **Next sequence:** (1) continue static review of migration/test invariants without speculative edits; (2) at the planned retest, decide whether to include the active branch in the workflow filters or dispatch a controlled run; (3) record exact run URL and commands before marking the stockout test additions TESTED.
+- **Safety:** no public deployment, merge, paid CI activation, or production database operation is authorized by this note.
+
