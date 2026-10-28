@@ -45,6 +45,10 @@ test("referral reserve reclassification migration installs conservation view and
     ]));
     expect(objects.filter((object) => object.type === "trigger")).toHaveLength(5);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
+    const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
+    const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
+    expect(surplusSchema.sql).toContain("referral_minor_unit_remainder");
+    expect(surplusReasonGuard.sql).toContain("referral_minor_unit_remainder");
   } finally {
     db.close();
   }
