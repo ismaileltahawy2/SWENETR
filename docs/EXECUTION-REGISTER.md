@@ -1665,3 +1665,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Documentation commit `f6e52ab3d92b0994c75abc0d1dc3bb4125da0b86` is confirmed `ci/circleci: verify = success`: https://app.circleci.com/workflow/c7771182-a55b-4fad-a39b-470d2fd41ae7/job/28a0071f-8137-420b-87c3-cd70b3f1fd2d.
 - This confirms the configured CI checks for that documentation checkpoint only; it does not add new route-lifecycle test coverage.
 - Next ordered implementation target remains a successful disposable local Worker/D1 stockout lifecycle: create route + paired notifications, idempotent replay, routed checkout intent, fulfillment allocation, and immutable fulfilled-route evidence. Keep the current negative-path checks and all finance/release gates intact.
+
+
+## CI confirmation — execution-register checkpoint (2026-10-28)
+
+- The prior documentation checkpoint `e23b4a6562948539d75ad872165dedbd16e445b8` is confirmed `ci/circleci: verify = success`: https://app.circleci.com/workflow/0a64bc61-6866-4adf-ac60-8e50c9d115f6/job/d863d3a8-76a8-4655-ba54-005803163e49.
+- The successful result validates the repository's configured checks for that commit. It does not mean the full successful stockout route lifecycle is implemented or tested.
+- Implementation remains sequenced behind the current negative-path security tests. Before adding the lifecycle case, the fixture must create a verified canonical identity whose `canonical_key` is a JSON array with manufacturing year at index 2, three genuinely fulfilled orders for the same origin merchant and canonical identity, and a separate in-stock receiver product owned by another merchant. The test must run only against the disposable local Worker/D1 harness and assert route, notification, order-intent, allocation, and fulfilled-evidence invariants.
