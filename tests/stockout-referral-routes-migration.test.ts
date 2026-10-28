@@ -1677,3 +1677,27 @@ test("durable stockout notification recipient cannot be reassigned", () => {
     db.close();
   }
 });
+
+
+test("durable stockout notification audit evidence cannot be deleted", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+
+    expect(() =>
+      db.query(
+        "DELETE FROM user_notifications WHERE id='test-notification-route-1-0'",
+      ).run(),
+    ).toThrow(/stockout notification audit evidence cannot be deleted/);
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM user_notifications WHERE route_id='route-1' AND kind='stockout_referral'",
+      ).get(),
+    ).toEqual({ count: 2 });
+  } finally {
+    db.close();
+  }
+});
