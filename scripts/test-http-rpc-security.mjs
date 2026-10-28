@@ -338,6 +338,10 @@ VALUES
   if (unauthenticatedLedgerRead.response.status >= 500 || unauthenticatedLedgerRead.okValue?.s !== 3) {
     throw new Error("Unauthenticated caller was not denied private Budget Surplus/owner-policy audit read: " + unauthenticatedLedgerRead.body.slice(0, 900));
   }
+  const expiredSessionLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-expired" });
+  if (expiredSessionLedgerRead.response.status >= 500 || expiredSessionLedgerRead.okValue?.s !== 3) {
+    throw new Error("Expired session was not denied private Budget Surplus/owner-policy audit read: " + expiredSessionLedgerRead.body.slice(0, 900));
+  }
   const configuredOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (configuredOwnerLedgerRead.response.status >= 500 || configuredOwnerLedgerRead.okValue?.s !== 2) {
     throw new Error("Configured owner could not read the private owner policy ledger: " + configuredOwnerLedgerRead.body.slice(0, 900));
