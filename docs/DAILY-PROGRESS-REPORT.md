@@ -655,3 +655,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added a dedicated Worker/D1 RPC fixture for a verified canonical product with no other qualifying Association merchants. The test requires fulfillment to create exactly one commission allocation, zero Association cash rewards, one Budget Surplus entry for the full 1-minor-unit Association pool with reason `no_eligible_merchants`, and zero Association TAHAWY reward rows.
 - Test commit: [52daccc1e12eae1943449f2e92a3b0a0841dc4dd](https://github.com/ismaileltahawy2/SWENETR/commit/52daccc1e12eae1943449f2e92a3b0a0841dc4dd).
 - CircleCI status subsequently confirmed successful ([CircleCI](https://app.circleci.com/workflow/a839e846-7bdd-43b0-b2b2-2da6ad8a86e5/job/1ea94e9e-87e7-4ce2-8d85-02c36b008a17)); no local runtime execution is claimed. This is test-only and does not alter the 50/20/20/10 policy.
+
+
+## 2026-10-28 — preserve no-eligible Association surplus on terminal replay
+
+- Extended the no-eligible-merchant Association scenario to retry fulfillment after its first successful terminal transition. The retry must return the terminal-state rejection and the full persisted state (fulfilled order, single allocation, zero rewards, one exact surplus entry, reason `no_eligible_merchants`, and zero Association TAHAWY rows) must remain byte-for-byte unchanged in the harness output.
+- Test commit: [fbc33fd5a2cc4f473c808823864c0523a191e03b](https://github.com/ismaileltahawy2/SWENETR/commit/fbc33fd5a2cc4f473c808823864c0523a191e03b).
+- CI status not yet reported at documentation time; no local runtime execution is claimed. Test-only; financial policy is unchanged.
