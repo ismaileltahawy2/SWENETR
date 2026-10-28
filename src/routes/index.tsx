@@ -241,10 +241,12 @@ function HomePage() {
       if (!savedKey || !savedProductId) return;
       orderIdempotencyKey.current = savedKey;
       pendingOrderProductId.current = savedProductId;
-      setHasOrderIdempotencyKey(true);
       const matchingProduct = products.find((product) => product.id === savedProductId);
-      if (matchingProduct) setSelectedProduct(matchingProduct);
-      setMessage("يوجد طلب سابق لم تُحسم نتيجته. أعد إدخال بياناته نفسها ثم أعد المحاولة لتجنب إنشاء طلب مكرر.");
+      startTransition(() => {
+        setHasOrderIdempotencyKey(true);
+        if (matchingProduct) setSelectedProduct(matchingProduct);
+        setMessage("يوجد طلب سابق لم تُحسم نتيجته. أعد إدخال بياناته نفسها ثم أعد المحاولة لتجنب إنشاء طلب مكرر.");
+      });
     } catch {
       /* session storage may be unavailable; server-side idempotency remains authoritative */
     }
