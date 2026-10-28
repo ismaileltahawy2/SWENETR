@@ -514,3 +514,29 @@ test("stockout-routed order creation atomically binds the route intent to the ex
   expect(handler).toContain("stockout_route_id: string | null");
   expect(handler).toContain("stockoutRouteId: data.stockoutRouteId ?? null");
 });
+
+test("stockout route creation enforces exact verified identity, three real fulfilled sales, and the three-attempt ceiling", () => {
+  const start = api.indexOf("export const createStockoutReferral");
+  const end = api.indexOf("export const listStockoutReferralCandidates", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
+  expect(handler).toContain("json_extract(c.canonical_key,'$[2]') AS manufacturing_year");
+  expect(handler).toContain("o.status='fulfilled'");
+  expect(handler).toContain("o.canonical_product_id=p.canonical_product_id");
+  expect(handler).toContain("origin.fulfilled_sales < 3");
+  expect(handler).toContain("origin.verification_status !== \"verified\"");
+  expect(handler).toContain("receiver.stock < 1");
+  expect(handler).toContain("receiver.canonical_product_id !== origin.canonical_product_id");
+  expect(handler).toContain("attemptNo > 3");
+  expect(handler).toContain("receiver.owner_id === actor.id");
+});
+
+test("stockout route database guard independently requires three persisted sales for the exact canonical identity", () => {
+  const migration = readFileSync(new URL("../migrations/0123_stockout_route_requires_real_sales.sql", import.meta.url), "utf8");
+  expect(migration).toContain("completed.status = 'fulfilled'");
+  expect(migration).toContain("completed.merchant_id = NEW.original_merchant_id");
+  expect(migration).toContain("completed.canonical_product_id = NEW.canonical_product_id");
+  expect(migration).toContain(") >= 3");
+  expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
+});
