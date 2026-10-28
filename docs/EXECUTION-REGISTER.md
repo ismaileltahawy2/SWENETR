@@ -1364,3 +1364,12 @@ High-conflict paths:
 - The price-uplift cluster (`migrations/0014_order_price_uplift_snapshot.sql`, `0015_order_separate_commission.sql`, `src/lib/project-pricing.ts`, and related tests) overlaps between #30 and #35; those proposed uplift migrations must be reconciled against the owner-approved merchant-listed-price rule before integration.
 
 **Decision:** do not merge or close any of these PRs based on filename overlap alone. The active branch remains the working source of truth while the next review compares actual patch hunks, migration side effects, base commit ancestry, and CI evidence. The current active branch's green CI is not transferable evidence for these divergent PR heads.
+
+
+## Patch-level integration finding — PR #35 is stale against current order safety
+
+Direct patches from PR #35 (head 0bd1c64944bf6ea1befa92e9b33389f095856c4c) show its proposed placeOrder path still uses calculateProjectPrice/customerUnitTotalMinor (the historical automatic price-uplift model), has no idempotencyKey in the validator, and reconciles a failed batch by querying only the generated order ID rather than requiring the exact creation-event ID and then checking a concurrent retry by the stable key. The PR description has been corrected to the current policy, but the code patch has not been reconciled to that contract. Do not merge PR #35 as written.
+
+The same PR introduces migrations named 0014_order_price_uplift_snapshot.sql and 0015_order_separate_commission.sql, while the active branch already has 0014_commission_reserve_terminal_states.sql and 0015_commission_reserve_initial_status_guard.sql. These are distinct filenames, not same-path conflicts, but would add duplicate numeric prefixes 0014 and 0015 to the migration chain and alter lexical order. Do not rename or transplant these migrations blindly; any accepted pricing snapshot schema must be redesigned against the current merchant-listed-price model and migration ledger first.
+
+The identical 0002_commerce_core.sql and 0006_fulfillment_ledger_invariant.sql blobs in PR #35 and the active branch do not offset the stale handler behavior or resolve the 0014/0015 migration conflict. This finding is source-diff evidence only; no PR has been changed or merged.
