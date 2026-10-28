@@ -1744,3 +1744,7 @@ Conclusion: current controls are intentionally fail-closed; do not add reserve r
 
 A follow-up code search found no application-source match for `INSERT INTO commission_reserves`. The only located `buildReferralSettlementPlan` references are its pure planner module and its unit tests; the module explicitly performs no database writes and does not enable settlement/payout. This strengthens the earlier finding: the referral split plan is implemented as deterministic calculation, but the reserve creation/reclassification workflow has not been located as a runtime writer in the active source. Treat reserve creation and settlement as unimplemented until a concrete server-side writer and integration tests are found. The schema guards remain fail-closed; no runtime or financial behavior changed in this audit.
 
+
+## CI status recheck — 2026-10-28 16:49 UTC
+
+Re-queried GitHub's commit status for `580fec1e3e285fe6745035b9662ca514eff0699c`: `ci/circleci: verify` reports `success` (updated 2026-10-28T16:49:30Z). GitHub Actions check-runs for this commit are empty; CircleCI is the reported verification source. This supersedes the earlier observation that the commit was failing, which was stale by the time of this recheck. The green status confirms the configured CI job passed for this commit; it does not prove referral settlement runtime writes exist or that payout is enabled. No application code or financial behavior changed.
