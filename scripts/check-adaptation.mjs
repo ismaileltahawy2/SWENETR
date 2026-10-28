@@ -184,6 +184,18 @@ if (home.includes('sessionStorage.setItem("swenetr-pending-order-customer') ||
   failures.push("Pending order recovery must not persist customer personal details in session storage");
 }
 
+const pendingKeyWrite = home.indexOf('window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey)');
+const orderSubmit = home.indexOf("await placeOrder({", pendingKeyWrite);
+const confirmedSuccess = home.indexOf("if (result.ok)", orderSubmit);
+const pendingKeyClear = home.indexOf('window.sessionStorage.removeItem("swenetr-pending-order-key")', confirmedSuccess);
+const pendingProductClear = home.indexOf('window.sessionStorage.removeItem("swenetr-pending-order-product")', confirmedSuccess);
+if (pendingKeyWrite < 0 || orderSubmit < pendingKeyWrite || confirmedSuccess < orderSubmit ||
+    pendingKeyClear < confirmedSuccess || pendingProductClear < confirmedSuccess ||
+    !home.includes('products.find((product) => product.id === savedProductId)') ||
+    !home.includes("startTransition(() => {\n        setHasOrderIdempotencyKey(true);")) {
+  failures.push("Pending order recovery must restore the matching product and key, and only clear persisted recovery state after the server confirms success");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
