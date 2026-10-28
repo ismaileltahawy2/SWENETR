@@ -492,3 +492,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Verified work: corrected Association guard precedence and aligned fixtures so tests that target pool caps, immutable facts, and TAHAWY aggregation have valid exact-product eligibility data.
 - Next dependency-ready task: continue Phase 2 schema/migration integrity review, then validate order/inventory state behavior against the local Worker/D1 harness as the execution plan requires.
 - Tracked hours: no unmeasured session duration added. The last recorded cumulative basis remains 312 hours until a measured addition is available.
+
+
+## 2026-10-28 — migration inventory follow-up
+
+- Recursive migration inventory confirmed **128 SQL migration files** and six duplicate numeric prefixes: 0116, 0117, 0118, 0119, 0122, and 0123. The two latest pairs were missing from the prior inventory note; this has now been corrected in the architecture plan and schema test. Full filenames remain unique and tests apply migrations in deterministic lexical order; do not rename files that may already exist in a D1 migration ledger.
+- Schema inventory test commit: [f1bd8231ec4749241b3d3ad22e30630559b17b82](https://github.com/ismaileltahawy2/SWENETR/commit/f1bd8231ec4749241b3d3ad22e30630559b17b82). CircleCI verify: **SUCCESS** ([exact job](https://app.circleci.com/workflow/ee78efc7-9d98-4cf0-8d16-3724a02d296d/job/a8833dcb-7ea4-48d4-b951-d581fbbd900a)). This verifies the updated inventory assertion and configured CI checks for that commit; migration renaming/history cleanup remains deferred pending ledger-aware review.
+- Overall completion remains **Baseline pending audit**. The next task is a dependency-aware review of the two 0122 and two 0123 migrations plus the existing local D1 smoke harness, without touching remote/production databases.
