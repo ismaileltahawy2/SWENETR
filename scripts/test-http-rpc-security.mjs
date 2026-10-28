@@ -610,6 +610,30 @@ END;
   }
   console.log("[http-rpc-security] unauthenticated stockout route creation was denied; candidate lookup failed closed and both left route/notification ledgers unchanged.");
 
+  const authenticatedStockoutLedgerBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  const invalidAuthenticatedStockoutRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-checkout",
+    receivingProductId: "rpc-product-checkout",
+    idempotencyKey: "10000000-0000-4000-8000-000000000025",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (invalidAuthenticatedStockoutRoute.response.status >= 500 ||
+      !(invalidAuthenticatedStockoutRoute.okValue?.t === 2 && invalidAuthenticatedStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Authenticated merchant was allowed to route a product to itself or received an unsafe failure: HTTP " + invalidAuthenticatedStockoutRoute.response.status + " " + invalidAuthenticatedStockoutRoute.body.slice(0, 800));
+  }
+  const authenticatedCandidates = await postServerFunction(listStockoutReferralCandidatesId, {
+    originalProductId: "rpc-product-checkout",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (authenticatedCandidates.response.status >= 500 || authenticatedCandidates.okValue?.s !== 2) {
+    throw new Error("Ineligible origin product did not produce a safe empty stockout-candidate result: HTTP " + authenticatedCandidates.response.status + " " + authenticatedCandidates.body.slice(0, 800));
+  }
+  const authenticatedStockoutLedgerAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  if (!authenticatedStockoutLedgerBefore.includes("0|0") || !authenticatedStockoutLedgerAfter.includes("0|0")) {
+    throw new Error("Rejected authenticated stockout route changed route/notification ledgers: before=" + authenticatedStockoutLedgerBefore + " after=" + authenticatedStockoutLedgerAfter);
+  }
+  console.log("[http-rpc-security] authenticated self-routing/ineligible origin was rejected safely; no route or notification records were created.");
+
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
     stockoutRouteId: "rpc-missing-stockout-route",
