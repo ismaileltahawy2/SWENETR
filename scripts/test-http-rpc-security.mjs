@@ -762,7 +762,29 @@ VALUES
   const routedCheckoutRetryEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
   if (!routedCheckoutRetryEvidence.includes("1|1|4")) throw new Error("Routed checkout retry duplicated its order/route intent or reserved stock twice: " + routedCheckoutRetryEvidence);
-  console.log("[http-rpc-security] valid stockout route reached checkout with durable route intent and idempotent inventory reservation; mismatched replay payloads were rejected without ledger mutation.");
+  const routedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028';"]);
+  const routedOrderId = routedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!routedOrderId) throw new Error("Could not recover the persisted routed order ID: " + routedOrderIdOutput);
+  const routedOrderAccepted = await postServerFunction(id, { orderId: routedOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (routedOrderAccepted.response.status >= 500 || !(routedOrderAccepted.okValue?.t === 2 && routedOrderAccepted.okValue?.s === 2)) {
+    throw new Error("Receiving merchant could not accept the routed order: HTTP " + routedOrderAccepted.response.status + " " + routedOrderAccepted.body.slice(0, 800));
+  }
+  const routedOrderFulfilled = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (routedOrderFulfilled.response.status >= 500 || !(routedOrderFulfilled.okValue?.t === 2 && routedOrderFulfilled.okValue?.s === 2)) {
+    throw new Error("Receiving merchant could not fulfill the routed order with its commission allocation: HTTP " + routedOrderFulfilled.response.status + " " + routedOrderFulfilled.body.slice(0, 800));
+  }
+  const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
+  if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+  const routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (routedFulfillmentReplay.response.status >= 500 || !(routedFulfillmentReplay.okValue?.t === 2 && routedFulfillmentReplay.okValue?.s === 3)) {
+    throw new Error("Repeated fulfillment was not rejected safely after the terminal state: HTTP " + routedFulfillmentReplay.response.status + " " + routedFulfillmentReplay.body.slice(0, 800));
+  }
+  const routedFulfillmentReplayEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='" + routedOrderId + "');"]);
+  if (!routedFulfillmentReplayEvidence.includes("1|1|4")) throw new Error("Repeated fulfillment duplicated commission allocations, component accruals, or route evidence: " + routedFulfillmentReplayEvidence);
+  console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, commission allocation, and fulfilled-route evidence are covered through Worker RPC.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
