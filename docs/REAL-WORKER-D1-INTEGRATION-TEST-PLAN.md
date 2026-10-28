@@ -52,6 +52,21 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 - Assert the reserve equals the Association pool minus the sum of actually inserted rewards, including races and fractional-minor-unit remainder.
 - Assert no reward can be paid or released by this integration suite; payout is out of scope.
 
+## Next sequential checkpoint — stockout referral lifecycle
+
+**Status:** Database migration tests and source-contract tests exist; the full stockout referral lifecycle through the built Worker RPC is still **not verified**. Do not infer end-to-end coverage from migration-only tests or from the general order/commission RPC suite.
+
+Add this as the next isolated local Worker/D1 integration slice, reusing the existing temporary D1 harness and dynamically derived RPC IDs. Do not use preview/production databases, deploy, release reserves, or pay rewards.
+
+1. **Eligibility setup:** Seed verified canonical identity, an origin merchant with an active origin listing at stock zero, a distinct receiving merchant with an active matching listing and positive stock, and three persisted fulfilled orders belonging to the origin merchant for the exact canonical product. Confirm the setup is local-only.
+2. **Fail-closed cases:** Through actual RPC requests, reject fewer than three fulfilled sales, sales by another merchant, a different canonical identity, unverified identity, invalid/out-of-stock receiver, self-routing, and attempt number four. Verify no route or notification rows persist after rejection.
+3. **Route creation and idempotency:** Create a valid route and verify the route state plus both durable notifications. Replay the same idempotency key and confirm no duplicate route or notifications; reuse the key with different payload and confirm rejection.
+4. **Routed checkout binding:** Place an order using the route. Verify the persisted order ID, creation event, idempotency key, receiving product/merchant, canonical identity, and immutable route-intent row all agree. Replay the same request and ensure stock is not reserved twice; mismatch the route or payload and ensure it fails closed.
+5. **Fulfillment evidence:** Accept then fulfill the routed order. Verify exactly one matching commission allocation and append-only fulfillment-evidence row. Retry fulfillment and race duplicate transitions; no duplicate allocation, event, reward, or evidence may appear. A failed evidence insert must roll back the fulfillment transition and all related ledger writes.
+6. **Durable outcomes:** Verify the third route hides/pauses the origin listing without erasing earlier valid route options, and confirm notifications remain linked to the intended route recipients. Do not claim this case complete until the test reads persisted local D1 state after the real RPC calls.
+
+**Evidence gate:** Record the exact commit SHA and passing CircleCI job for the new route-lifecycle RPC cases. Until then, describe route creation eligibility as covered by migration/source tests, but the end-to-end route-to-fulfillment lifecycle as pending.
+
 ## CI and evidence gate
 
 - Install dependencies with `bun install --frozen-lockfile`; the current HTTP harness does not add a separate Vitest dependency.
