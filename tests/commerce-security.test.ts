@@ -452,3 +452,28 @@ test("stockout referral replay requires notifications for both distinct merchant
   expect(handler).toContain("existing.notification_count !== 2");
   expect(handler).toContain("retry.notification_count !== 2");
 });
+
+
+test("stockout referral batches fail closed unless both notifications and terminal state persist", () => {
+  const start = api.indexOf("export const createStockoutReferral");
+  const end = api.indexOf("export const listStockoutReferralCandidates", start + 1);
+  const handler = api.slice(start, end);
+  const batchStart = handler.indexOf("const statements = [");
+  const batchEnd = handler.indexOf("const results = await db.batch(statements)", batchStart);
+  const batch = handler.slice(batchStart, batchEnd);
+
+  expect(batchStart).toBeGreaterThanOrEqual(0);
+  expect(batchEnd).toBeGreaterThan(batchStart);
+  expect(batch).toContain("INSERT INTO stockout_referral_routes");
+  expect(batch).toContain("INSERT INTO user_notifications");
+  expect(batch).toContain("UPDATE stockout_referral_routes SET route_status='restock_notified'");
+  expect(batch).toContain("WHERE NOT EXISTS (");
+  expect(batch).toContain("r.route_status=?");
+  expect(batch).toContain("AND (SELECT COUNT(*) FROM user_notifications n");
+  expect(batch).toContain("n.user_id IN (?,?)");
+  expect(batch).toContain("route_status='listing_hidden'");
+  expect(batch).toContain("INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)");
+  expect(batch).toContain("SELECT ?,NULL,'stockout_referral'");
+  expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
+  expect(handler).toContain("if (finalAttempt && !results[4]?.meta?.changes)");
+});
