@@ -139,6 +139,11 @@ test("referral settlement cannot commit before both referral components are full
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
 
+    expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='tampered' WHERE id='settlement-record'").run())
+      .toThrow(/header facts are immutable/);
+    expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
+      .toThrow(/append-only/);
+
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
       .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
