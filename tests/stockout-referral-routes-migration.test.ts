@@ -307,6 +307,36 @@ test("route cannot enter notified state without both recipient notifications", (
   }
 });
 
+test("a later reroute cannot reuse the preceding route's notifications", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    insertRoute(db, {
+      id: "route-2",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
+      idempotencyKey: "route-idempotency-2",
+    });
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-2'",
+      ).run(),
+    ).toThrow(/both merchants have durable notifications/);
+
+    expect(
+      db.query(
+        "SELECT route_status FROM stockout_referral_routes WHERE id='route-2'",
+      ).get(),
+    ).toEqual({ route_status: "created" });
+  } finally {
+    db.close();
+  }
+});
+
 test("route notification guard rejects two notifications sent to the wrong recipient pair", () => {
   const db = createDatabase();
 
