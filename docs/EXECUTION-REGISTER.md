@@ -1703,3 +1703,13 @@ Compared the active branch source with the open draft PR #35 branch `feat/separa
 - **Integration decision:** do not merge or cherry-pick PR #35 as-is. Before choosing a single path, trace order snapshot columns, reserve/ledger writes, pricing basis, and test coverage across both branches; preserve merchant-listed price and the approved separate 1% commission, and do not allow legacy 50/40/10 to become authoritative for new orders.
 - This is a static source comparison only. No local tests were run in this step, and no runtime/financial behavior was changed.
 
+## Order-pricing/schema compatibility check — 2026-10-28
+
+A second pass compared order creation and migration availability on the same two branch snapshots:
+
+- The active branch's order insert writes `total_minor` and `commission_basis_minor` from the merchant-listed sale basis, with the 1% commission tracked separately later in the accepted-order commission allocation flow. Migration `0061_commission_basis_matches_merchant_sale_total.sql` enforces that the commission basis equals the merchant sale total (with a legacy zero sentinel only for the insert default).
+- The draft PR's order insert instead writes the legacy order columns plus `base_unit_price_minor`, `project_uplift_unit_minor`, `swenetr_commission_unit_minor`, `swenetr_commission_total_minor`, and external-platform fee snapshots. Its branch tree includes older order migrations through `0017_order_total_uses_order_commission_snapshot.sql`, but a direct lookup for active-branch migration `0064_fixed_commission_components_and_referral_ledgers.sql` returns not found on that PR branch.
+- Therefore the PR's API expects a schema/contract set that is not a drop-in match for the active branch's migration chain. The additional pricing helper correctly describes a separate 1% commission conceptually, but that alone does not establish schema compatibility or correct integration with the active branch's reserve/ledger constraints.
+- **Decision remains: no merge/cherry-pick of PR #35 as-is.** First map every order snapshot column and migration dependency in the PR against the active branch, then decide which pricing behavior (merchant listed price + separate 1% commission, no unapproved project-price uplift) is retained and port it with matching migrations/tests as one reviewed vertical slice.
+- Static inspection only; no local tests were run, no application code or migrations changed, and no financial operation was activated.
+
