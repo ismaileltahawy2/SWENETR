@@ -727,3 +727,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Exact implementation commit [10d09301a1a86178829875ba1424763b9f708e51](https://github.com/ismaileltahawy2/SWENETR/commit/10d09301a1a86178829875ba1424763b9f708e51) passed CircleCI `verify`: [job](https://app.circleci.com/workflow/426a7058-3682-4629-8f20-ce0d9ca08bbb/job/7a04dc0b-185f-44d4-a1d3-7c150aa987d6).
 - Updated source/schema assertions to match the explicit sentinel SQL. Exact test commit [891390a6a8e4a47dfa880151df40098ce80940ab](https://github.com/ismaileltahawy2/SWENETR/commit/891390a6a8e4a47dfa880151df40098ce80940ab) passed CircleCI `verify`: [job](https://app.circleci.com/workflow/bd8d7fd4-4636-4ff8-bdde-5ab7904ae7a9/job/5df6487b-8167-4a53-8490-59e95179dc49).
 - Direct SQLite rollback simulation remains unverified because the attempted test commit failed and the job detail was inaccessible; it was removed in a follow-up. Do not promote that test to completed without a passing regression.
+
+
+## 2026-10-28 — second direct rollback simulation remains blocked
+
+- A second attempt placed the order-event NOT NULL rollback simulation in the stockout migration test harness, reusing its established SQLite transaction pattern (commit `e23367b8ad8c9a04de13bfc82bbbaa73a6c1306d`). CircleCI `verify` failed; the job detail again required login, so the exact cause is unconfirmed.
+- Removed that unverified test attempt in `ee66988d6b9a5a1550ff0bfaa5552c35a3f43c7b`; the original stockout migration test file content was restored, and exact-SHA CircleCI `verify` passed: [job](https://app.circleci.com/workflow/2b85567d-eea7-442d-81f6-335170fa2069/job/32e6dc0a-bf9b-4b97-b81d-fcf9b8cc108f).
+- Keep direct rollback simulation open. Existing source/schema contract assertions for all four order transition guards remain green; no claim of dynamic rollback regression coverage is made.
