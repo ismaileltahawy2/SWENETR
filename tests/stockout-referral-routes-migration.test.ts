@@ -814,6 +814,35 @@ test("route order intent requires the exact receiving product and is append-only
   }
 });
 
+test("route order intent cannot be recorded before the route notification state is valid", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('order-route-unnotified','receiver-product-b','merchant-b','Test Customer','0123456789',
+         'Test delivery address',1,100,100,100,'EGP','pending',NULL,'not_applicable',
+         'canonical-1','order-route-key-unnotified',NULL)`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO stockout_route_order_intents
+          (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+           receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+         VALUES ('intent-unnotified','route-1','order-route-unnotified','order-route-key-unnotified',
+           'origin-product','merchant-a','receiver-product-b','merchant-b','canonical-1','2025')`,
+      ).run(),
+    ).toThrow(/stockout route intent requires a matching pending order and verified route/);
+  } finally {
+    db.close();
+  }
+});
+
 test("route order intent rejects an order for the origin product", () => {
   const db = createDatabase();
 
