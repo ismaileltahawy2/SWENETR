@@ -1588,3 +1588,11 @@ This closes the previously documented *test-design gap* for a lost client respon
 - **Scope limitation:** this is a source-to-schema static trace, not a newly executed test. It does not establish live D1 concurrency behavior, populated pre-migration compatibility, or production readiness.
 - **Verification refresh:** CircleCI `ci/circleci: verify = success` is confirmed for documentation commit `500db52db8ddf37c55418ee35662f2d14c112bd6`: https://app.circleci.com/workflow/987da744-4497-4835-a2b0-f8177eaf3585/job/d8dd13da-5151-4925-b336-741c378bcf38.
 - **Next ordered task:** inspect the exact stockout route-creation SQL and its regression coverage for concurrency/replay behavior; do not infer that configured SQLite tests cover concurrent requests through the actual Worker/D1 boundary.
+
+
+## 2026-10-28 — stockout Worker/D1 coverage gap
+
+- **Finding:** static inspection of `scripts/test-http-rpc-security.mjs` found no stockout route/intent/evidence cases. Existing `tests/stockout-referral-routes-migration.test.ts` and `tests/commerce-security.test.ts` cover database constraints and source-contract assertions, but the current built-Worker/D1 RPC suite does not yet exercise the end-to-end stockout path through the actual server-function transport.
+- **Impact:** we must not describe stockout route replay, two-party notifications, order-intent creation, fulfillment evidence, or rollback as Worker/D1 end-to-end verified. The existing unit/SQLite and CI evidence remains valid for its narrower test scope.
+- **Next ordered acceptance item:** extend the isolated local Worker/D1 RPC suite to create a route through the authenticated RPC, verify both durable notifications and route state, place an order using that route, fulfill it, and assert the intent/evidence/allocation rows. Include a repeated route idempotency key and a rejected invalid/mismatched route; keep the test database local-only and avoid remote/preview access.
+- **CI refresh:** documentation commit `c53820cae9b8ad4b854d8027f7c3fa911d438cfe` reports CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/e5cdc9a3-906f-4553-887c-f7dcde9e4d14/job/e8fc91e8-7fbb-4348-987a-76a6fccd0327. This success validates configured checks for that documentation commit; it does not mean the newly identified Worker/D1 coverage gap is closed.
