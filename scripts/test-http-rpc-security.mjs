@@ -530,12 +530,14 @@ END;
   const responseDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
   await new Promise((resolve, reject) => {
     responseDropProxy.once("error", reject);
-    responseDropProxy.listen(8804, "127.0.0.1", resolve);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
   });
+  const proxyAddress = responseDropProxy.address();
+  if (!proxyAddress || typeof proxyAddress === "string") throw new Error("Response-drop proxy did not bind a TCP port.");
   const responseLossPayload = { productId: "rpc-product-response-loss", customerName: "Response Loss Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000010" };
   let responseWasDropped = false;
   try {
-    await postServerFunction(placeOrderId, responseLossPayload, { endpoint: "http://127.0.0.1:8804" });
+    await postServerFunction(placeOrderId, responseLossPayload, { endpoint: "http://127.0.0.1:" + proxyAddress.port });
   } catch {
     responseWasDropped = true;
   }
