@@ -1622,5 +1622,5 @@ This closes the previously documented *test-design gap* for a lost client respon
 ## 2026-10-28 — routed checkout idempotency binds route choice
 
 - Extended the disposable local Worker/D1 RPC suite to retry a previously committed ordinary checkout with the same idempotency key but a newly supplied, nonexistent `stockoutRouteId`. The test expects a safe mismatch rejection and verifies the already committed order, creation event, and single stock decrement remain unchanged.
-- Test commit: `88c893f28039541539d72c05035bf0d37383ba54`. CI status is pending until refreshed for this exact commit.
+- Test commit: `88c893f28039541539d72c05035bf0d37383ba54`. CircleCI `ci/circleci: verify = success` confirmed: https://app.circleci.com/workflow/93fdad42-b679-48de-a99f-7cef32014f6d/job/5b57f5ab-27e3-4b1c-8eb0-50f57c5f980d.
 - This specifically checks that a retry cannot change routing semantics after an order has committed. It is not a substitute for successful route creation and fulfilled-route evidence integration tests.
