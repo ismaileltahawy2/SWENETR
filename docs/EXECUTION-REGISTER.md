@@ -1457,3 +1457,11 @@ The live branch file inventory confirms **128 SQL migration files** and exactly 
 - `0123_referral_reserve_net_pool_conservation.sql` / `0123_stockout_route_requires_real_sales.sql`
 
 This refresh is an inventory fact, not proof that Wrangler skips any file. Test bootstrap order is lexical by full filename; Wrangler applies through its migration ledger. Before any renumbering, inspect the actual local D1 migration ledger and dependencies, then choose a forward-only compatibility strategy. Do not rename these files speculatively.
+
+
+## CI status reconciliation — 2026-10-28 03:30 UTC
+
+A fresh read of the GitHub commit-status endpoint for branch HEAD `d8f631d8daa2a4213a394b4e5575b1f9258c9e31` returns `ci/circleci: verify = success`, target:
+https://app.circleci.com/workflow/b81b565b-95f9-4bff-84ab-4bf8b1d31dfe/job/5bca956a-8b4b-4e06-8980-ac415edb4873
+
+An earlier connector status response for this SHA returned failure with a different target URL; the fresh commit-status API response is authoritative for this checkpoint and supersedes that earlier transient reading. Do not treat the documentation-only commit as a new source-code test run; CI passed for the checked tree, while the D1 concurrency evidence gap above remains open.
