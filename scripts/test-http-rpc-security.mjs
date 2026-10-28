@@ -260,6 +260,8 @@ END;
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
+  const createStockoutReferralId = findRpcId("createStockoutReferral");
+  const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
   const loginId = findRpcId("loginAccount");
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
@@ -583,6 +585,30 @@ END;
   const missingEventState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-event-failure')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-event-failure') AS state FROM products WHERE id='rpc-product-event-failure';"]);
   if (!missingEventState.includes("1|0|0")) throw new Error("Suppressed creation event did not force atomic checkout rollback: " + missingEventState);
   console.log("[http-rpc-security] suppressed creation event forced checkout rollback; no order or stock decrement was committed.");
+
+  const stockoutLedgerBeforeUnauthenticatedAttempt = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  const unauthenticatedStockoutRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-checkout",
+    receivingProductId: "rpc-product-checkout",
+    idempotencyKey: "10000000-0000-4000-8000-000000000024",
+  });
+  if (unauthenticatedStockoutRoute.response.status >= 500 || !(unauthenticatedStockoutRoute.okValue?.t === 2 && unauthenticatedStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Unauthenticated caller was not denied stockout route creation: HTTP " + unauthenticatedStockoutRoute.response.status + " " + unauthenticatedStockoutRoute.body.slice(0, 800));
+  }
+  const unauthenticatedCandidates = await postServerFunction(listStockoutReferralCandidatesId, {
+    originalProductId: "rpc-product-checkout",
+  });
+  if (unauthenticatedCandidates.response.status >= 500 || unauthenticatedCandidates.okValue?.s !== 2) {
+    throw new Error("Unauthenticated stockout candidate lookup did not fail closed: HTTP " + unauthenticatedCandidates.response.status + " " + unauthenticatedCandidates.body.slice(0, 800));
+  }
+  const stockoutLedgerAfterUnauthenticatedAttempt = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  if (!stockoutLedgerBeforeUnauthenticatedAttempt.includes(stockoutLedgerAfterUnauthenticatedAttempt.trim().split(/\\s+/).slice(-1)[0]) ||
+      stockoutLedgerBeforeUnauthenticatedAttempt.trim().split(/\\s+/).slice(-1)[0] !== stockoutLedgerAfterUnauthenticatedAttempt.trim().split(/\\s+/).slice(-1)[0]) {
+    throw new Error("Unauthenticated stockout RPC changed route or notification ledger state: before=" + stockoutLedgerBeforeUnauthenticatedAttempt + " after=" + stockoutLedgerAfterUnauthenticatedAttempt);
+  }
+  console.log("[http-rpc-security] unauthenticated stockout route creation was denied; candidate lookup failed closed and both left route/notification ledgers unchanged.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
