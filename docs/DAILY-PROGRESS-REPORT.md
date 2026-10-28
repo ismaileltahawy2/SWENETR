@@ -601,3 +601,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Strengthened the concurrent cancellation-versus-fulfillment Worker RPC assertion: a cancellation winner must leave stock unchanged and zero allocation/component/reserve rows; a fulfillment winner must leave exactly one allocation and four commission component accruals alongside the single terminal event and one-unit stock decrement.
 - Test commit: [03ea1ab889fdcf0ec4bcba3f7c0f268f8f645c39](https://github.com/ismaileltahawy2/SWENETR/commit/03ea1ab889fdcf0ec4bcba3f7c0f268f8f645c39).
 - This is test-only coverage. CI result is pending at commit time; no local runtime execution is claimed.
+
+## 2026-10-28 — cover concurrent duplicate fulfillment retries
+
+- Added a dedicated Worker RPC fixture and simultaneous duplicate-fulfillment requests. The assertion requires exactly one successful terminal transition, one order event, one stock decrement, one commission allocation, and four commission component accruals.
+- Test commit: [af2627aabd00a67c908e92efa6934a0fc89e0198](https://github.com/ismaileltahawy2/SWENETR/commit/af2627aabd00a67c908e92efa6934a0fc89e0198).
+- Test-only coverage; CI is pending and no local runtime execution is claimed.
