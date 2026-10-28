@@ -1510,3 +1510,10 @@ No production D1 writes, deployment, merge, or PR state changes were made. Local
 - Reliability hardening: commit `a9592ab4a797496fb2468208032568358673800f` changes the response-drop proxy to bind an OS-assigned ephemeral port rather than fixed port 8804, avoiding avoidable port collisions in CI. Its exact-SHA CircleCI check passed: https://app.circleci.com/workflow/9ec2a29c-d3a5-4a67-9098-ab0c02a84862/job/ba35becf-b8ec-404d-967a-73fcc3230604.
 
 This closes the previously documented *test-design gap* for a lost client response after the Worker has completed the checkout. It is still only disposable local Worker/D1 integration evidence; it does not establish production D1 concurrency or production readiness. The phase remains in progress for a fresh pass over the final test harness and migration-ledger evidence. No production writes, deployment, merge, or PR changes were made.
+
+## Wrangler migration-ledger completeness guard — 2026-10-28
+
+- `507673b0f0685e66ac1db76f0908cee711cfffcc` adds an explicit assertion to `scripts/test-d1-local.sh`: after the second local-only `wrangler d1 migrations apply` and ledger listing, the harness queries `d1_migrations` and checks that every checked-in numbered SQL migration filename is recorded as applied.
+- `c130dbc1ee0cca29cf97063e46e5da609b68821b` corrects the ledger output formatting. Both exact-SHA CircleCI checks report success; the latest verified check is https://app.circleci.com/workflow/3cd27605-b4da-4978-9fb1-327d915cf4e5/job/99e316c8-8a71-4440-9cdb-ed2d8d1632b3.
+- This is evidence that the configured local D1 migration smoke test passed with the new ledger assertion. It does not prove production migration state or justify renumbering the six duplicate numeric prefixes; those historical filenames remain unchanged.
+- No remote/production database operations, deployment, merge, or PR state changes were performed.
