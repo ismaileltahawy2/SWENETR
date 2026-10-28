@@ -429,7 +429,11 @@ function HomePage() {
       }
       window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey);
     } catch {
-      /* server-side idempotency remains authoritative when storage is unavailable */
+      // Do not submit if the retry key cannot survive a refresh: a lost response
+      // would otherwise leave the customer unable to safely replay this attempt.
+      setMessage("تعذر حفظ مفتاح المحاولة بأمان في هذا المتصفح؛ لم نرسل الطلب. فعّل التخزين للجلسة أو استخدم متصفحًا يسمح به ثم حاول مجددًا.");
+      setBusy(false);
+      return;
     }
     try {
       const result = await placeOrder({
