@@ -540,6 +540,10 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
     expect((db.query("SELECT currency FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { currency: string }).currency)
       .toBe("EGP");
+    expect(() => db.query("UPDATE referral_tree_rewards SET order_id='settlement-other-order' WHERE id='tree-reward-update-target'").run())
+      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification|referral tree reward must match its allocation order and currency/);
+    expect((db.query("SELECT order_id FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { order_id: string }).order_id)
+      .toBe("settlement-order");
     insertReclassification.run(
       "transaction-reward-update-reclassification",
       "settlement-record",
@@ -562,6 +566,10 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
     expect((db.query("SELECT currency FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { currency: string }).currency)
       .toBe("EGP");
+    expect(() => db.query("UPDATE transaction_referral_rewards SET order_id='settlement-other-order' WHERE id='transaction-reward-update-target'").run())
+      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification|transaction referral reward must match its allocation order and currency/);
+    expect((db.query("SELECT order_id FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { order_id: string }).order_id)
+      .toBe("settlement-order");
     expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
       .toThrow(/facts are immutable/);
     expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").run())
