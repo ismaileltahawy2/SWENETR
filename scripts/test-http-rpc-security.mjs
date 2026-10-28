@@ -910,11 +910,11 @@ VALUES
   if (failedFulfillment.response.status >= 500 || !(failedFulfillment.okValue?.t === 2 && failedFulfillment.okValue?.s === 3)) {
     throw new Error("Injected commission-component INSERT failure was not rejected: HTTP " + failedFulfillment.response.status + " " + failedFulfillment.body.slice(0, 1000));
   }
-  const failedFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-failure') AS state FROM orders o WHERE o.id='rpc-order-fulfill-failure';"]);
-  if (!failedFulfillmentState.includes("accepted|0|0|0|0|4")) {
-    throw new Error("Injected commission-component failure left partial ledger/order writes: " + failedFulfillmentState);
+  const failedFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.order_id=o.id)||'|'||(SELECT COUNT(*) FROM order_events e WHERE e.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-failure')||'|'||(SELECT COUNT(*) FROM association_pool_rewards ar WHERE ar.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy at WHERE at.order_id=o.id)||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence se WHERE se.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-fulfill-failure';"]);
+  if (!failedFulfillmentState.includes("accepted|0|0|0|0|4|0|0|0")) {
+    throw new Error("Injected commission-component failure left partial order, commission, Association, route-evidence, event, reserve, or stock writes: " + failedFulfillmentState);
   }
-  console.log("[http-rpc-security] injected component-accrual failure rolled back allocation, order state, reserves, events and stock.");
+  console.log("[http-rpc-security] injected component-accrual failure rolled back order state, commission allocation/components, reserves, Association rewards, route evidence, events and stock.");
 
   const terminalAttempts = await Promise.allSettled([
     postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
