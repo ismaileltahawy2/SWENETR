@@ -151,6 +151,8 @@ VALUES ('rpc-product-fulfill-failure','rpc-merchant-a','RPC ledger rollback fixt
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-race','rpc-merchant-a','RPC terminal-race fixture',1000,'EGP',4,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-fulfill-concurrent','rpc-merchant-a','RPC concurrent fulfillment fixture',1000,'EGP',4,'active');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-checkout','rpc-merchant-a','RPC final-unit fixture',1000,'EGP',1,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-insert-failure','rpc-merchant-a','RPC rollback fixture',1000,'EGP',1,'active');
@@ -202,6 +204,10 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-race','rpc-product-race','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-fulfill-concurrent','rpc-product-fulfill-concurrent','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
 VALUES
@@ -915,6 +921,24 @@ VALUES
     throw new Error("Injected commission-component failure left partial order, commission, Association, route-evidence, event, reserve, or stock writes: " + failedFulfillmentState);
   }
   console.log("[http-rpc-security] injected component-accrual failure rolled back order state, commission allocation/components, reserves, Association rewards, route evidence, events and stock.");
+
+  const concurrentFulfillmentAttempts = await Promise.allSettled([
+    postServerFunction(id, { orderId: "rpc-order-fulfill-concurrent", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(id, { orderId: "rpc-order-fulfill-concurrent", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const concurrentFulfillmentTransportErrors = concurrentFulfillmentAttempts.filter((attempt) => attempt.status === "rejected").map((attempt) => String(attempt.reason));
+  if (concurrentFulfillmentTransportErrors.length) {
+    throw new Error("Concurrent fulfillment retries failed at transport: " + JSON.stringify(concurrentFulfillmentTransportErrors));
+  }
+  const concurrentFulfillmentResults = concurrentFulfillmentAttempts.map((attempt) => attempt.value);
+  if (concurrentFulfillmentResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s))) || concurrentFulfillmentResults.filter((result) => result.okValue?.s === 2).length !== 1) {
+    throw new Error("Concurrent duplicate fulfillment did not produce exactly one winner: " + JSON.stringify(concurrentFulfillmentResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
+  }
+  const concurrentFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-fulfill-concurrent') AS state FROM orders WHERE id='rpc-order-fulfill-concurrent';"]);
+  if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4")) {
+    throw new Error("Concurrent duplicate fulfillment duplicated terminal events, stock decrement, allocation, or commission components: " + concurrentFulfillmentState);
+  }
+  console.log("[http-rpc-security] concurrent duplicate fulfillment produced one terminal winner and one consistent commission ledger.");
 
   const terminalAttempts = await Promise.allSettled([
     postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
