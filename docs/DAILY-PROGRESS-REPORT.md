@@ -613,3 +613,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Tightened the simultaneous duplicate-fulfillment test to inspect persisted allocation values as well as row counts. For the 1,000-minor-unit EGP fixture it now requires commission 10 and the unchanged 5/2/2/1 project/referral-tree/transaction-referral/Association split, in addition to one terminal event, one stock decrement, one allocation, and four component accruals.
 - Test commit: [d4b086797e5d213e1b7fdf4c2ba260204ac89a7f](https://github.com/ismaileltahawy2/SWENETR/commit/d4b086797e5d213e1b7fdf4c2ba260204ac89a7f).
 - Test-only change; CI status pending and no local runtime execution claimed.
+
+## 2026-10-28 — assert referral reserve uniqueness under concurrency
+
+- Extended the concurrent duplicate-fulfillment database assertion to verify referral reserve state too: exactly one referral reserve row totaling 4 minor EGP units for the fixture's 4-unit combined referral share, alongside the exact 10-unit commission split and one-time inventory/event/allocation/component writes.
+- Test commit: [10b4be25a956ce0df07976d5604e9afc56268da5](https://github.com/ismaileltahawy2/SWENETR/commit/10b4be25a956ce0df07976d5604e9afc56268da5).
+- Test-only assertion change. CI is pending; no local runtime execution is claimed.
