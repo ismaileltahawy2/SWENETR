@@ -574,6 +574,14 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/v2 transaction referral reward attribution is immutable|held v2 transaction referral reward update requires an exact reserve reclassification|transaction referral reward must match its allocation order and currency/);
     expect((db.query("SELECT order_id FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { order_id: string }).order_id)
       .toBe("settlement-order");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("legacy-settlement-allocation", "settlement-other-order", "commission:settlement-other-order:legacy", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "legacy-v1");
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("legacy-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
+    expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-reward-crossing-boundary'").run())
+      .toThrow(/v2 referral tree reward attribution is immutable/);
+    expect((db.query("SELECT allocation_id, order_id FROM referral_tree_rewards WHERE id='legacy-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
+      .toEqual({ allocation_id: "legacy-settlement-allocation", order_id: "settlement-other-order" });
     expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
       .toThrow(/facts are immutable/);
     expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").run())
