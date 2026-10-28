@@ -170,6 +170,20 @@ if (!home.includes("if (orderIdempotencyKey.current !== null)") ||
   failures.push("The storefront must not discard an unresolved order form and its retry key before the order outcome is confirmed");
 }
 
+if (!home.includes('window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey)') ||
+    !home.includes('window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id)') ||
+    !home.includes('window.sessionStorage.getItem("swenetr-pending-order-key")') ||
+    !home.includes('window.sessionStorage.getItem("swenetr-pending-order-product")') ||
+    !home.includes('window.sessionStorage.removeItem("swenetr-pending-order-key")') ||
+    !home.includes('window.sessionStorage.removeItem("swenetr-pending-order-product")')) {
+  failures.push("The storefront must persist only the pending order key and product ID for same-tab reload recovery, and clear them only after confirmed success");
+}
+if (home.includes('sessionStorage.setItem("swenetr-pending-order-customer') ||
+    home.includes('sessionStorage.setItem("swenetr-pending-order-phone') ||
+    home.includes('sessionStorage.setItem("swenetr-pending-order-address')) {
+  failures.push("Pending order recovery must not persist customer personal details in session storage");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
