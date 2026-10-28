@@ -945,6 +945,23 @@ test("fulfilled route evidence binds the exact route intent, fulfilled order, an
        VALUES ('allocation-route-evidence','order-route-evidence','allocation-route-evidence-key',
          'EGP',10000,100,50,40,10)`,
     ).run();
+    expect(() =>
+      db.query(
+        `INSERT INTO stockout_route_fulfilled_evidence
+          (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+           receiving_product_id,receiving_merchant_id)
+         VALUES ('evidence-before-fulfillment','route-1','order-route-evidence',
+           'allocation-route-evidence','intent-evidence','canonical-1',
+           'receiver-product-b','merchant-b')`,
+      ).run(),
+    ).toThrow(/fulfilled route evidence requires matching fulfilled order and allocation/);
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_route_fulfilled_evidence WHERE order_id='order-route-evidence'",
+      ).get(),
+    ).toEqual({ count: 0 });
+
     db.query(
       "UPDATE orders SET status='fulfilled' WHERE id='order-route-evidence'",
     ).run();
