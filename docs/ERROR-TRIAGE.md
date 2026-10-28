@@ -1,6 +1,6 @@
 # SWENETR — Error Triage and Cleanup Register
 
-**Updated:** 2026-10-25  
+**Updated:** 2026-10-28  
 **Working branch:** `fix/commission-reserve-terminal-states`  
 **Reviewed head before this register:** `00d1f523f2f3157eb77e653daacf1c623f20db8e`
 
@@ -260,3 +260,11 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - **Observed CI failure:** CircleCI verify run #2112 failed in `bun run typecheck` because the concurrent-order result type omitted `stockout_route_id`, while the query selected the route identity and the idempotency comparison read it.
 - **Correction:** commit `00e48398b99c4a937f10ba6e48052c7d7d148b39` adds `stockout_route_id: string | null` to the explicit concurrent-order type. The SQL scalar subquery already returns this field and the matching prior-order query already typed it the same way; this aligns the declaration rather than weakening the comparison.
 - **Verification boundary:** CircleCI verify run #2119 was pending at the latest status check. Treat the type correction as applied, not yet CI-verified; do not claim typecheck or tests passed until the run completes.
+
+
+## 2026-10-28 follow-up — Association eligibility guard precedence verified
+
+- The 0122_association_requires_three_fulfilled_sales.sql guard now applies the three-sale threshold only when the reward's order, allocation, currency, active membership, active listing, and verified canonical-product context are otherwise valid. Invalid writes therefore continue to reach the established ledger guards and report the relevant order/currency/amount/pool failure instead of being masked by the new eligibility message.
+- Updated Association fixtures in tests/tahawy-aggregation-book.test.ts, tests/schema.test.ts, tests/budget-surplus-ledger.test.ts, and tests/commerce-ledger-sqlite.test.ts to seed three completed sales by the receiving merchant for the exact verified canonical product when testing a different financial invariant.
+- Commits: c2cb2bdde0f5637525bf19975b5d236ba02748f4 (migration), 742311ccb0fc0d63ec14c85476a591b0587e227b, 24c00e0b8670feba9ba80bee8e748541cef6708c, 0c1ca88c9a4b6cf2ad38d4c7a056ba4768819594, and 4c344d4c53f19af10d5165d56d2b372279352840 (latest test fixture update).
+- Verification: CircleCI ci/circleci: verify reported SUCCESS for commit [4c344d4c53f19af10d5165d56d2b372279352840](https://github.com/ismaileltahawy2/SWENETR/commit/4c344d4c53f19af10d5165d56d2b372279352840) ([exact CircleCI job](https://app.circleci.com/workflow/dfa13273-a918-49e8-af0c-26db7d96ffc2/job/df5bc78d-f530-4648-a6ca-0f6af74edeac)). Mark this regression VERIFIED CLOSED for that tested commit. This does not close the broader authenticated Worker/D1, payout, or production-acceptance gates.
