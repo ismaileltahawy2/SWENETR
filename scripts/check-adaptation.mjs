@@ -118,6 +118,15 @@ if (!orderHandler.includes("EXISTS (SELECT 1 FROM stockout_route_order_intents i
   failures.push("A routed order must roll back stock and order creation if its required stockout route intent is not persisted");
 }
 
+const routeMigrationTests = read("tests/stockout-referral-routes-migration.test.ts");
+if (!routeMigrationTests.includes("route order intent rejects an idempotency key that differs from the pending order") ||
+    !routeMigrationTests.includes("route order intent cannot be recorded before the route notification state is valid") ||
+    !routeMigrationTests.includes("fulfilled route evidence requires matching fulfilled order and allocation") ||
+    !routeMigrationTests.includes("allocation-route-evidence-other") ||
+    !routeMigrationTests.includes("evidence-wrong-recipient")) {
+  failures.push("Stockout route evidence must reject mismatched order keys, unverified order states, foreign allocations, and wrong receiving merchants");
+}
+
 if (!orderHandler.includes("INSERT INTO orders") ||
     !orderHandler.includes("WHERE changes()=1") ||
     !orderHandler.includes("WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)") ||
