@@ -467,6 +467,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       const commissionEventId = uuid();
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','تم تسجيل تقسيم العمولة؛ الحصص المستحقة محمية، وغير المستحقة حُوّلت لفائض الميزانية، والمبالغ الملتبسة قيد المراجعة',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)").bind(commissionEventId,order.id,user.id,allocationId));
+      // Component accrual statements are inserted before the fulfillment transition.
+      // Keep the result index explicit so we verify the order update, not the first accrual.
+      const fulfillmentTransitionResultIndex = 1 + componentAccrualStatements.length;
       // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
       // Require the exact commission event as well as the allocation and fulfilled transition;
       // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
@@ -478,7 +481,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ تم رفض العملية. راجع حالة الطلب قبل إعادة المحاولة." };
       }
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
-      if (!results[1]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
+      if (!results[fulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
       return { ok: true as const, message: "تم إتمام الطلب وتسجيل تقسيم العمولة الثابت 50% للمشروع و20% لشجرة الإحالات و20% لإحالة الصفقة و10% للجمعية. حصص الإحالة والجمعية تظل محجوزة حتى التحقق والتسوية." };
     }
     const acceptanceEventId = uuid();
