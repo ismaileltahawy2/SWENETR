@@ -631,6 +631,15 @@ test("referral settlement cannot commit before both referral components are full
     db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
     expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
       .toMatchObject({ status: "committed" });
+    expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
+      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
+    expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
+      .toBe(100);
+    expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='second-transaction-reward-target'").run())
+      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
+    expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='second-transaction-reward-target'").get() as { amount_minor: number }).amount_minor)
+      .toBe(100);
+
     expect(() => insertReclassification.run(
       "post-commit-reclassification",
       "settlement-record",
