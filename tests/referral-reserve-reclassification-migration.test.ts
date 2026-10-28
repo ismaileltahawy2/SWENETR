@@ -140,8 +140,10 @@ test("referral settlement cannot commit before both referral components are full
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
 
-    expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
-      .toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
+    const reserveBalance = db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get() as { gross_minor: number; consumed_minor: number; pending_minor: number };
+    expect(reserveBalance.gross_minor).toBe(400);
+    expect(reserveBalance.consumed_minor).toBe(0);
+    expect(reserveBalance.pending_minor).toBe(0);
 
     const insertSettlement = db.query(
       "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
