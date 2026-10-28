@@ -1491,3 +1491,37 @@ test("fulfilled sales by another merchant cannot qualify the origin merchant's s
   }
 });
 
+test("stockout route cannot target an empty or inactive receiving product", () => {
+  const db = createDatabase();
+
+  try {
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    expect(() =>
+      insertRoute(db, {
+        id: "route-empty-receiver",
+        idempotencyKey: "route-empty-receiver-key",
+      }),
+    ).toThrow();
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-empty-receiver'",
+      ).get(),
+    ).toEqual({ count: 0 });
+
+    db.query("UPDATE products SET stock=4, status='paused' WHERE id='receiver-product'").run();
+    expect(() =>
+      insertRoute(db, {
+        id: "route-inactive-receiver",
+        idempotencyKey: "route-inactive-receiver-key",
+      }),
+    ).toThrow();
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-inactive-receiver'",
+      ).get(),
+    ).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
