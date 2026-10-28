@@ -1672,3 +1672,9 @@ This closes the previously documented *test-design gap* for a lost client respon
 - The prior documentation checkpoint `e23b4a6562948539d75ad872165dedbd16e445b8` is confirmed `ci/circleci: verify = success`: https://app.circleci.com/workflow/0a64bc61-6866-4adf-ac60-8e50c9d115f6/job/d863d3a8-76a8-4655-ba54-005803163e49.
 - The successful result validates the repository's configured checks for that commit. It does not mean the full successful stockout route lifecycle is implemented or tested.
 - Implementation remains sequenced behind the current negative-path security tests. Before adding the lifecycle case, the fixture must create a verified canonical identity whose `canonical_key` is a JSON array with manufacturing year at index 2, three genuinely fulfilled orders for the same origin merchant and canonical identity, and a separate in-stock receiver product owned by another merchant. The test must run only against the disposable local Worker/D1 harness and assert route, notification, order-intent, allocation, and fulfilled-evidence invariants.
+
+## CI confirmation — sequential stockout lifecycle plan checkpoint (2026-10-28)
+
+- Plan update commit `79fe8c718804859f6086f98aee9aafd165673dd2` is confirmed `ci/circleci: verify = success`: https://app.circleci.com/workflow/d32078b9-8c39-4982-a492-ab8f8480a7b0/job/743603ec-8058-448d-9890-08279ecf6e42.
+- The plan now explicitly sequences the missing positive end-to-end stockout lifecycle through the real local Worker/D1 RPC path: eligibility fixtures, route + paired notifications, idempotent replay, routed checkout intent, fulfillment allocation, and immutable fulfilled-route evidence.
+- This is a documentation/CI checkpoint only. The positive lifecycle is still pending; do not report it as implemented or tested until persisted local D1 assertions pass on a recorded commit.
