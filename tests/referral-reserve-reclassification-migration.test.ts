@@ -171,6 +171,20 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
+    expect(() => insertSettlement.run(
+      "settlement-empty-attribution-snapshot",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "settlement-empty-snapshot-key",
+      "EGP",
+      "   ",
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(1);
+
     expect(() => db.query("UPDATE commission_referral_settlements SET attribution_snapshot='tampered' WHERE id='settlement-record'").run())
       .toThrow(/header facts are immutable/);
     expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
