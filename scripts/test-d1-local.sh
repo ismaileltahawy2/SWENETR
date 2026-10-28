@@ -31,7 +31,7 @@ bun run wrangler d1 migrations list "$DATABASE" --local --config "$CONFIG"
 # Verify Wrangler's actual local migration ledger contains every checked-in SQL migration.
 # This catches a migration file that exists in the repository but was skipped by the runner.
 MIGRATION_LEDGER="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM d1_migrations ORDER BY name;")"
-printf '%s\\n' "$MIGRATION_LEDGER"
+printf '%s\n' "$MIGRATION_LEDGER"
 for MIGRATION_FILE in migrations/[0-9]*_*.sql; do
   test -f "$MIGRATION_FILE" || continue
   MIGRATION_NAME="${MIGRATION_FILE##*/}"
