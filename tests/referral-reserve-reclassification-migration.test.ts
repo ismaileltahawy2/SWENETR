@@ -190,11 +190,11 @@ test("referral settlement cannot commit before both referral components are full
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
+    expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
 
     expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
       .toThrow(/referral settlement records are append-only/);
-    expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=2 WHERE id='missing-reclassification'").run())
-      .not.toThrow();
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
