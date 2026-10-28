@@ -162,6 +162,23 @@ test("referral settlement cannot commit before both referral components are full
     expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
       .toThrow(/append-only/);
 
+    expect(() => db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "wrong-currency-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "missing-surplus-destination",
+      1,
+      "USD",
+      "wrong-currency-reclassification-key",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
+      .toBe(0);
+
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
       .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
