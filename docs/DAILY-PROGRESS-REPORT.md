@@ -555,3 +555,13 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Validation pending:** the test was edited through the repository connector; the local build, `bun run build:cloudflare`, and `bun run check:http-rpc-security` were not executable in this session. No pass is claimed until CI or local output confirms it.
 - Scope remains test-only. No production/remote database, deployment, merge, or business policy was changed.
 - Overall completion remains **Baseline pending audit**; no hours added because no independently measured duration is available.
+
+
+## 2026-10-28 — bind stockout replay to both products
+
+- Extended the local Worker/D1 RPC security test to cover both mismatched-origin and mismatched-receiver replays using an already-consumed idempotency key.
+- Each negative case asserts that the original durable route and its two recipient notifications remain unchanged. The existing successful same-payload replay case remains intact.
+- Test commit: [bbb875b8cba256bde1e68cf8ad7d0b3165b6f590](https://github.com/ismaileltahawy2/SWENETR/commit/bbb875b8cba256bde1e68cf8ad7d0b3165b6f590).
+- Validation status must be read from this commit's CI; no local runtime result is claimed.
+- Scope remains test-only. No production database, deployment, merge, or finance policy was changed.
+- Overall completion remains **Baseline pending audit**; no unmeasured hours added.
