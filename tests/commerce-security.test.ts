@@ -475,5 +475,5 @@ test("stockout referral batches fail closed unless both notifications and termin
   expect(batch).toContain("INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)");
   expect(batch).toContain("SELECT ?,NULL,'stockout_referral'");
   expect(handler).toContain("if (!results[0]?.meta?.changes || !results[1]?.meta?.changes");
-  expect(handler).toContain("if (finalAttempt && !results[4]?.meta?.changes)");
+  expect(handler).toContain("(finalAttempt && !results[4]?.meta?.changes)");
 });
