@@ -580,6 +580,29 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/v2 transaction referral reward attribution is immutable|held v2 transaction referral reward update requires an exact reserve reclassification|transaction referral reward must match its allocation order and currency/);
     expect((db.query("SELECT order_id FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { order_id: string }).order_id)
       .toBe("settlement-order");
+    insertReclassification.run(
+      "second-transaction-reward-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "transaction_referral",
+      "transaction_referral_reward",
+      "second-transaction-reward-target",
+      100,
+      "EGP",
+      "second-transaction-reward-reclassification-key",
+    );
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("second-transaction-reward-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
+    expect((db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get() as { gross_minor: number; consumed_minor: number; pending_minor: number }))
+      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+    expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
+      COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
+      + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
+      + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
+      FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
+      .toBe(400);
+
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("legacy-settlement-allocation", "settlement-other-order", "commission:settlement-other-order:legacy", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "legacy-v1");
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
@@ -605,10 +628,23 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
 
-    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
-      .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
-    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
-      .toBe("preparing");
+    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
+    expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
+      .toMatchObject({ status: "committed" });
+    expect(() => insertReclassification.run(
+      "post-commit-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "post-commit-surplus",
+      1,
+      "EGP",
+      "post-commit-reclassification-key",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id='post-commit-reclassification'").get() as { count: number }).count)
+      .toBe(0);
   } finally {
     db.close();
   }
