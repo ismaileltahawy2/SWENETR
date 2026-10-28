@@ -1740,3 +1740,7 @@ Reviewed the active reserve-state migrations and their test fixtures:
 
 Conclusion: current controls are intentionally fail-closed; do not add reserve release/reversal or referral settlement runtime behavior as a partial fix. The next implementation slice must include a reviewed atomic transition, idempotency, destination writes, compensation/reversal policy, and tests for retry/concurrency and rollback. No payout or ledger runtime code was changed in this audit.
 
+## Runtime writer cross-check — 2026-10-28
+
+A follow-up code search found no application-source match for `INSERT INTO commission_reserves`. The only located `buildReferralSettlementPlan` references are its pure planner module and its unit tests; the module explicitly performs no database writes and does not enable settlement/payout. This strengthens the earlier finding: the referral split plan is implemented as deterministic calculation, but the reserve creation/reclassification workflow has not been located as a runtime writer in the active source. Treat reserve creation and settlement as unimplemented until a concrete server-side writer and integration tests are found. The schema guards remain fail-closed; no runtime or financial behavior changed in this audit.
+
