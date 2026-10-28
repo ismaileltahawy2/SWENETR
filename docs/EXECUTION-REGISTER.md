@@ -1615,5 +1615,5 @@ This closes the previously documented *test-design gap* for a lost client respon
 ## 2026-10-28 — local Worker RPC rejects nonexistent stockout route
 
 - Extended `scripts/test-http-rpc-security.mjs` to submit a real `placeOrder` server-function RPC with a nonexistent `stockoutRouteId` against the disposable local Wrangler Worker/D1 database. The test expects a safe rejection and asserts no additional order/event or stock mutation was committed.
-- Test commit: `7ab17e481ddbe373cfbc1562658bc784edc1deb7`. CircleCI was **pending** at the last status check: https://app.circleci.com/workflow/72b2f7eb-3987-4c59-9388-d2b6ecccb560/job/550e52cb-c2a8-4313-b20f-8ede018ecc96.
+- Test commit: `7ab17e481ddbe373cfbc1562658bc784edc1deb7`. CircleCI `ci/circleci: verify = success` confirmed: https://app.circleci.com/workflow/72b2f7eb-3987-4c59-9388-d2b6ecccb560/job/550e52cb-c2a8-4313-b20f-8ede018ecc96.
 - This is one real-transport negative case only. It does **not** close the complete route lifecycle gap: successful route creation with durable paired notifications, route replay, valid routed order placement, fulfillment evidence, and allocation linkage still need local Worker/D1 integration coverage.
