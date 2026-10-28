@@ -82,6 +82,13 @@ if (!orderHandler.includes("!product.owner_id")) {
   failures.push("Orders must not be created for unowned demo products");
 }
 
+const priorOrderLookupIndex = orderHandler.indexOf("WHERE o.idempotency_key=?");
+const requestIpGateIndex = orderHandler.indexOf("const ip = requestIp();");
+const rateLimitIndex = orderHandler.indexOf('digestKey("order:" + ip)');
+if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || rateLimitIndex < requestIpGateIndex) {
+  failures.push("Existing idempotent orders must be reconciled before IP validation and rate limiting; new order attempts must still pass the IP gate");
+}
+
 // Current owner-approved pricing rule: listed price remains the payable price;
 // commission is computed separately from the same immutable sale basis.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
