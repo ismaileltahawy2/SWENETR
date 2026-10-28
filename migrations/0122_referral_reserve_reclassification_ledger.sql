@@ -78,6 +78,7 @@ WHEN NOT EXISTS (
     AND r.bucket_key='referral'
     AND r.status='reserved'
     AND r.amount_minor=a.referral_share_minor
+    AND length(trim(NEW.idempotency_key))>0
     AND typeof(NEW.amount_minor)='integer'
     AND NEW.amount_minor>0
     AND NEW.amount_minor<=9007199254740991
