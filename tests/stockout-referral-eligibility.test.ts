@@ -434,3 +434,16 @@ merchantIsOriginalSeller: false,
 ).toBe(false);
 }
 });
+
+test("exact product match rejects duplicate specification keys after normalization", () => {
+  const ambiguousSpecifications: ExactProductMatch = {
+    ...exactProduct,
+    specifications: {
+      ...exactProduct.specifications!,
+      Brand: "Acme",
+    },
+  };
+
+  expect(hasExactProductMatch(ambiguousSpecifications, exactProduct)).toBe(false);
+  expect(hasExactProductMatch(exactProduct, ambiguousSpecifications)).toBe(false);
+});
