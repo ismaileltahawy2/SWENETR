@@ -669,3 +669,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Added before/after snapshots covering Budget Surplus row count and total amount plus related TAHAWY, commission allocation, referral-tree, transaction-referral, and Association reward row counts. All values must remain unchanged across the read attempts.
 - Test commit: [ed7309e77835ead6440a88b960f45008a3400f7b](https://github.com/ismaileltahawy2/SWENETR/commit/ed7309e77835ead6440a88b960f45008a3400f7b).
 - Test-only change; CircleCI status is pending verification. No local runtime execution is claimed. No financial policy or production behavior was changed.
+
+## 2026-10-28 — reject expired sessions on private Budget Surplus reads
+
+- Extended the owner-only ledger RPC security coverage to include an expired session cookie, which must be denied just like an unauthenticated caller and an authenticated non-owner.
+- The existing before/after financial-state snapshot still verifies that denied and permitted read attempts do not change Budget Surplus amount/count or related commission, referral, Association, and TAHAWY row counts.
+- Test commit: [cf4ae2663fbc44e4f77d36c843bcbb4929a37e93](https://github.com/ismaileltahawy2/SWENETR/commit/cf4ae2663fbc44e4f77d36c843bcbb4929a37e93).
+- Test-only change; CircleCI status pending verification. No local runtime execution is claimed.
