@@ -589,3 +589,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Test commit: [cc7130662de2be5e821f9c134b3f47c947f5bac4](https://github.com/ismaileltahawy2/SWENETR/commit/cc7130662de2be5e821f9c134b3f47c947f5bac4).
 - CI/runtime validation remains pending until this commit's configured checks finish; no local runtime execution is claimed.
 - This adds a regression assertion only; it does not change financial policy or allocation implementation.
+
+## 2026-10-28 — strengthen fulfillment rollback invariants
+
+- Expanded the existing injected `commission_component_accruals` failure test to assert rollback across nine persisted outcomes: order remains accepted; no commission allocation, component accrual, order event, commission reserve, Association pool reward, Association TAHAWY reward, or fulfilled-route evidence survives; and product stock remains unchanged.
+- Test commit: [eb747f0ed6585b247134ab22abd994a723606747](https://github.com/ismaileltahawy2/SWENETR/commit/eb747f0ed6585b247134ab22abd994a723606747).
+- The change strengthens assertions only; configured CI is pending and no local runtime result is claimed.
