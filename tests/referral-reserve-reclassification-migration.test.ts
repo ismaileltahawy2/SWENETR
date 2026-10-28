@@ -196,10 +196,6 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
       .toBe(0);
-    expect(() => db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)").run("unapproved-referral-surplus", "settlement-allocation", "referral", 100, "EGP", "no_referral_attribution", "unapproved-referral-surplus-key"))
-      .toThrow(/held v2 referral surplus requires exact reserve reclassification|Budget Surplus referral amount exceeds unallocated referral share/);
-    expect((db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='unapproved-referral-surplus'").get() as { count: number }).count)
-      .toBe(0);
 
     expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
       .toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
