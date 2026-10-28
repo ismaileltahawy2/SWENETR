@@ -202,3 +202,15 @@ This addendum supersedes the 2026-10-27 statements above that described route-to
 These are repository-level implementation facts; they do not by themselves prove the live test suite passed on every branch or establish that stockout evidence is sufficient for a referral payout. The current CI status for commit `9a4b097649e0b6c7d95a2638f5b4f61c67dea1e2` is **success** as of 2026-10-28 17:00:34 UTC.
 
 The separate beneficiary-level referral settlement writer remains unverified. Migration `0122_referral_reserve_reclassification_ledger.sql` defines the settlement/reclassification tables and fail-closed guards, but its own header explicitly says it adds no runtime writer. Do not interpret the route evidence work as enabling reward settlement or payout. Before implementing that writer, inspect the full commit-batch behavior and add end-to-end tests for atomic settlement, duplicate requests, conditional zero-row writes, and rollback. Payout remains disabled.
+
+## Migration-test coverage audit — 2026-10-28
+
+The current `tests/referral-reserve-reclassification-migration.test.ts` has two tests. They verify that the settlement tables/view and selected triggers are installed, and that selected append-only triggers exist. They do **not** currently exercise a fully populated successful settlement, the `preparing → committed` guard, incomplete/mismatched destination rejection, duplicate settlement idempotency, or rollback after a failed destination insert. Therefore, the migration being installed by the SQLite chain is not evidence that the complete settlement protocol works end-to-end.
+
+Required next test slice before any runtime writer:
+1. Build a valid fulfilled v2 order, allocation, and full held referral reserve using the same ordered migration chain.
+2. Assert a settlement cannot commit with a missing tree or transaction component, a mismatched destination, or an unaccounted reserve unit.
+3. Assert a valid complete settlement can commit exactly once, and a duplicate idempotency attempt cannot create a second settlement.
+4. Exercise the intended atomic batch failure path and prove that no partial settlement/reward/surplus rows survive. If the current SQLite test harness cannot model D1 batch rollback semantics faithfully, label that test as adapter-level only and add a Worker/D1 integration gate instead of claiming parity.
+
+This is a test-coverage finding from reading the current test source; these cases have not been executed in this review. Do not implement the writer until the beneficiary policy for stockout transaction-referral rewards is owner-approved.
