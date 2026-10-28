@@ -1392,3 +1392,10 @@ Reviewed the patch scope of open drafts #24, #25, and #26 against the active bra
 - **PR #24 — immutable seller ownership after order history:** active branch already contains `migrations/0013_product_owner_immutable_after_orders.sql`, so its proposed `0005_product_owner_history_guard.sql` must not be cherry-picked as a second migration. Compare its tests for any genuinely missing edge case, but preserve the active migration history.
 
 **Disposition:** these three PRs are redundant or overlap with current implementation on the reviewed scope; they are not candidates for direct cherry-pick. This is a source and test inventory review, not a new runtime test run. Active code's latest verified CircleCI commit remains `f1bd8231ec4749241b3d3ad22e30630559b17b82`; later commits on branch are documentation-only.
+
+
+## Focused PR review — fulfillment invariant drafts #15 and #18 (2026-10-28)
+
+- PR #18's migration `0006_fulfillment_ledger_invariant.sql` is already present on the active branch with the same inspected trigger definitions (`trg_fulfilled_order_requires_commission_allocation_on_insert` and `trg_fulfilled_order_requires_commission_allocation`). The service path in the active branch creates the commission allocation before transitioning the accepted order to fulfilled and requires the specific allocation in the state-update predicate. No cherry-pick is needed for this invariant.
+- PR #15 instead proposes a differently named `0006_fulfillment_allocation_invariant.sql`, plus a broader set of referral, cancellation, and Association changes. Adding that migration would create a same-prefix collision and duplicate the fulfillment transition guard under another trigger name. Its broader patch is not a safe isolated migration and contains dependent policy/ledger changes that need separate review.
+- **Disposition:** PR #18 is redundant for the reviewed migration guard; PR #15 is not a direct integration candidate. Keep both draft/unmerged until full diff reconciliation establishes whether any independent tests or non-overlapping fixes remain. No branch code was changed in this review; only this register entry was added.
