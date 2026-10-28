@@ -1742,3 +1742,32 @@ test("durable stockout notification audit evidence cannot be deleted", () => {
     db.close();
   }
 });
+
+
+test("unrelated notifications retain their existing editable lifecycle", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,title,message)
+       VALUES ('general-notification','merchant-a','general','Original title','Original message')`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `UPDATE user_notifications
+         SET title='Updated title', message='Updated message'
+         WHERE id='general-notification'`,
+      ).run(),
+    ).not.toThrow();
+
+    expect(
+      db.query(
+        "SELECT title, message FROM user_notifications WHERE id='general-notification'",
+      ).get(),
+    ).toEqual({ title: "Updated title", message: "Updated message" });
+  } finally {
+    db.close();
+  }
+});
