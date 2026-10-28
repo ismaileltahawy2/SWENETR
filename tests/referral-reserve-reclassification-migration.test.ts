@@ -189,7 +189,7 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET allocation_id='different-allocation' WHERE id='settlement-record'").run())
-      .toThrow(/settlement facts are immutable/);
+      .toThrow(/referral settlement header facts are immutable/);
     expect((db.query("SELECT allocation_id FROM commission_referral_settlements WHERE id='settlement-record'").get() as { allocation_id: string }).allocation_id)
       .toBe("settlement-allocation");
 
