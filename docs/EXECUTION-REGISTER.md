@@ -1610,3 +1610,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Added `tests/commerce-security.test.ts` coverage for the order-placement contract: a stockout route must match the selected receiving product, receiving merchant, and verified canonical identity; the order intent binds the same request idempotency key; the conditional intent insert is part of the order-creation batch; and the commit guard requires that exact route intent before success can be reported.
 - **CI evidence:** CircleCI `ci/circleci: verify = success` for test commit `1cf5080f8eb8bab733f0363d9076ffabfafce4df`: https://app.circleci.com/workflow/ac5ea4ea-0b1f-455b-b366-0d64d9f549d1/job/bd257f90-dc7e-4dac-9685-54bf9446ef76.
 - **Still open:** the local built-Worker/D1 RPC suite does not yet run the complete stockout route lifecycle end to end; source-contract and SQLite migration tests do not replace that integration coverage.
+
+
+## 2026-10-28 — local Worker RPC rejects nonexistent stockout route
+
+- Extended `scripts/test-http-rpc-security.mjs` to submit a real `placeOrder` server-function RPC with a nonexistent `stockoutRouteId` against the disposable local Wrangler Worker/D1 database. The test expects a safe rejection and asserts no additional order/event or stock mutation was committed.
+- Test commit: `7ab17e481ddbe373cfbc1562658bc784edc1deb7`. CircleCI was **pending** at the last status check: https://app.circleci.com/workflow/72b2f7eb-3987-4c59-9388-d2b6ecccb560/job/550e52cb-c2a8-4313-b20f-8ede018ecc96.
+- This is one real-transport negative case only. It does **not** close the complete route lifecycle gap: successful route creation with durable paired notifications, route replay, valid routed order placement, fulfillment evidence, and allocation linkage still need local Worker/D1 integration coverage.
