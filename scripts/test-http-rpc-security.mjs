@@ -934,11 +934,11 @@ VALUES
   if (concurrentFulfillmentResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s))) || concurrentFulfillmentResults.filter((result) => result.okValue?.s === 2).length !== 1) {
     throw new Error("Concurrent duplicate fulfillment did not produce exactly one winner: " + JSON.stringify(concurrentFulfillmentResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
   }
-  const concurrentFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-fulfill-concurrent') AS state FROM orders WHERE id='rpc-order-fulfill-concurrent';"]);
-  if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4")) {
-    throw new Error("Concurrent duplicate fulfillment duplicated terminal events, stock decrement, allocation, or commission components: " + concurrentFulfillmentState);
+  const concurrentFulfillmentState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-fulfill-concurrent')||'|'||(SELECT commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='rpc-order-fulfill-concurrent' LIMIT 1) AS state FROM orders WHERE id='rpc-order-fulfill-concurrent';"]);
+  if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4|10|5|2|2|1")) {
+    throw new Error("Concurrent duplicate fulfillment duplicated terminal events, stock decrement, allocation/components, or violated the 1% commission split: " + concurrentFulfillmentState);
   }
-  console.log("[http-rpc-security] concurrent duplicate fulfillment produced one terminal winner and one consistent commission ledger.");
+  console.log("[http-rpc-security] concurrent duplicate fulfillment preserved one terminal winner, one inventory decrement, and the exact 1% commission split.");
 
   const terminalAttempts = await Promise.allSettled([
     postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
