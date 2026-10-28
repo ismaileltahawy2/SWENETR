@@ -122,3 +122,9 @@ This document records source review, not runtime proof. The current branch has r
 
 - Migration `0123_stockout_route_requires_real_sales.sql` counts persisted `fulfilled` orders by original merchant and canonical product identity; it does not restrict qualifying sales to the original listing ID. The handler and migration tests should preserve this rule.
 - The local D1 smoke harness now also asserts that `trg_stockout_route_verified_year_guard` exists after migration application, alongside the sales and notification guards. This is a source change only; the local D1 harness has not been executed in this session.
+
+### Replay notification recipient reconciliation — 2026-10-28
+
+- Static review found that the idempotency replay and conflict-reconciliation queries counted notification rows, not distinct recipients. A corrupted/legacy state with two matching notifications for only one merchant could therefore satisfy the count check despite the other merchant having no notification.
+- Updated both replay queries in `createStockoutReferral` to count distinct `user_id` values among the original and receiving merchants. Because the handler rejects same-merchant receivers, the required count of two now represents both distinct recipients.
+- This is source-level hardening only. No local tests, lint, typecheck, or CI run are claimed; API-level replay, failure-atomicity, and concurrency tests remain the next verification work.
