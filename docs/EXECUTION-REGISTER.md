@@ -1694,3 +1694,12 @@ This closes the previously documented *test-design gap* for a lost client respon
 - The current working branch's exact-SHA CircleCI verify for `1510ea7cee479f7011f84fe030819ff8fcdce405` reported **SUCCESS** at https://app.circleci.com/workflow/76442708-f6ac-4a0a-bd8d-bf19fdce1b20/job/63a3e2e6-d12a-49d2-8188-05d286bf1fe2. This verifies the configured CI job for that commit only; it does not resolve the draft PR's dirty merge state, validate other branches, or prove production readiness.
 - **Next Phase 0 action:** compare the PR #35 head and the active branch against the approved 50/20/20/10 pricing/commission contract and schema migration inventory; record overlap/conflict evidence before choosing a single integration path. Do not cherry-pick or merge solely because a branch name sounds relevant.
 
+## Commission integration comparison — 2026-10-28 (source inspection, no merge)
+
+Compared the active branch source with the open draft PR #35 branch `feat/separate-commission-ledger-integration`:
+
+- Active branch `src/lib/api/commerce.functions.ts` imports both `calculateCommissionAllocation` (legacy 50/40/10 shape) and `calculateFixedCommissionComponents` (authoritative 50/20/20/10), then uses the legacy helper's `commissionMinor` only as the 1% rounded commission amount before computing the fixed component split. The helper's legacy component outputs are not used at that call site. This is a compatibility-shaped calculation, not evidence that all live paths use the fixed split.
+- The draft PR's API imports `allocateCommissionAmount` and `distributeAssociationPool`; its commission helper still declares `COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10"`. The compared API/helper snapshots do not show the same four-component fixed-split path as the active branch. PR #35 also includes project-price uplift behavior, so it is not a safe drop-in replacement for the active branch.
+- **Integration decision:** do not merge or cherry-pick PR #35 as-is. Before choosing a single path, trace order snapshot columns, reserve/ledger writes, pricing basis, and test coverage across both branches; preserve merchant-listed price and the approved separate 1% commission, and do not allow legacy 50/40/10 to become authoritative for new orders.
+- This is a static source comparison only. No local tests were run in this step, and no runtime/financial behavior was changed.
+
