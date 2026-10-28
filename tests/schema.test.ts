@@ -22,6 +22,22 @@ afterEach(() => {
   db.close();
 });
 
+function seedThreeFulfilledAssociationSales(
+  merchantId: string,
+  productId: string,
+  canonicalProductId: string,
+  prefix: string,
+) {
+  for (let index = 1; index <= 3; index += 1) {
+    const orderId = `${prefix}-sale-${index}`;
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?)")
+      .run(orderId, productId, merchantId, `Buyer ${index}`, "01000000000", "Test", 1, 10000, 10000, "EGP", canonicalProductId);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run(`${prefix}-allocation-${index}`, orderId, `${prefix}:commission:${index}`, "EGP", 10000, 100, 50, 40, 10);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+  }
+}
+
 describe("ordered D1 commerce migrations", () => {
   test("uses unique migration filenames and deterministic lexical application order", () => {
     expect(migrationNames.every((name) => /^\d+_.+\.sql$/.test(name))).toBe(true);
@@ -415,6 +431,9 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("immutable-allocation", "immutable-order", "immutable:commission", "EGP", 10000, 100, 50, 40, 10);
   db.query("UPDATE orders SET status='fulfilled' WHERE id='immutable-order'").run();
+  seedThreeFulfilledAssociationSales(
+    "immutable-reward-merchant", "immutable-reward-product", "immutable-identity", "immutable-reward-eligibility",
+  );
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("immutable-reward", "immutable-allocation", "immutable-order", "immutable-reward-merchant", "immutable-reward-product", 10, "EGP", "{\"identity\":\"immutable-identity\"}");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
@@ -474,6 +493,9 @@ test("no commission, Association reward, or reserve can be released before payou
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("held-allocation", "held-order", "held:commission", "EGP", 10000, 100, 50, 40, 10);
   db.query("UPDATE orders SET status='fulfilled' WHERE id='held-order'").run();
+  seedThreeFulfilledAssociationSales(
+    "held-reward-merchant", "held-match-product", "held-identity", "held-reward-eligibility",
+  );
   db.query("INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,'held',?)")
     .run("held-reward", "held-allocation", "held-order", "held-reward-merchant", "held-match-product", 10, "EGP", "{\"status\":\"held\"}");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,'referral',?,'no_verified_referral')")
