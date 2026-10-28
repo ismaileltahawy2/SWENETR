@@ -45,7 +45,7 @@ describe("ordered D1 commerce migrations", () => {
     expect(migrationNames).toEqual([...migrationNames].sort());
   });
 
-  test("keeps known legacy duplicate numeric prefixes explicit instead of renaming applied migrations", () => {
+  test("records all known duplicate numeric prefixes without renaming migration history", () => {
     const prefixCounts = migrationNames.reduce((counts, name) => {
       const prefix = name.match(/^(\d+)_/)?.[1] ?? "";
       counts.set(prefix, (counts.get(prefix) ?? 0) + 1);
@@ -56,6 +56,8 @@ describe("ordered D1 commerce migrations", () => {
       ["0117", 2],
       ["0118", 2],
       ["0119", 2],
+      ["0122", 2],
+      ["0123", 2],
     ]);
   });
 
