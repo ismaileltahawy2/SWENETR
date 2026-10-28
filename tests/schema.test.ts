@@ -61,6 +61,19 @@ describe("ordered D1 commerce migrations", () => {
     ]);
   });
 
+  test("order transition guard sentinels use the NOT NULL rollback constraint", () => {
+    const source = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+
+    for (const guard of ["acceptance_guard", "cancellation_guard", "fulfillment_guard"]) {
+      expect(source).toContain(`SELECT ?,NULL,'${guard}',NULL,? WHERE NOT EXISTS`);
+    }
+
+    const columns = db.query<{ name: string; notnull: number }, []>(
+      "PRAGMA table_info(order_events)",
+    ).all();
+    expect(columns.find((column) => column.name === "order_id")?.notnull).toBe(1);
+  });
+
   test("creates every table required by commerce server functions", () => {
     const rows = db.query<{ name: string }, []>(
       "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
