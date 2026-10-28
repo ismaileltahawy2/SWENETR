@@ -225,6 +225,12 @@ if (productBindingWrite < 0 || retryKeyWrite < 0 || productBindingWrite > retryK
   failures.push("Persist the original product binding before persisting the pending order retry key");
 }
 
+if (!home.includes("if the retry key cannot survive a refresh") ||
+    !home.includes("setBusy(false);") ||
+    !home.includes("لم نرسل الطلب")) {
+  failures.push("Order submission must fail closed when session storage cannot persist the idempotency key");
+}
+
 const statusStart = commerceApi.indexOf("export const updateOrderStatus");
 const statusEnd = commerceApi.indexOf("export const ", statusStart + 1);
 const statusHandler = statusStart >= 0
