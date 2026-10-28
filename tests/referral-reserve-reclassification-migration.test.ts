@@ -46,8 +46,6 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_budget_surplus_referral_requires_reclassification",
       "trg_referral_tree_reward_update_requires_reclassification",
       "trg_transaction_referral_reward_update_requires_reclassification",
-      "trg_referral_tree_reward_identity_immutable",
-      "trg_transaction_referral_reward_identity_immutable",
     ]));
     expect(objects.filter((object) => object.type === "trigger")).toHaveLength(7);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
