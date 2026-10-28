@@ -15,9 +15,9 @@
 - `stockout-referral-eligibility.ts` supplies pure exact-specification and eligibility checks only. It does not persist routes, send notifications, or mutate inventory.
 - `createStockoutReferral` already authenticates merchant actors, derives the attempt from persisted route history, validates trusted product/identity/sales data, batches route + two notifications + status transitions, and uses an idempotency key. Candidate listing, route history, and personal notifications also exist.
 
-## Required server operation
+## Server operation — implemented, acceptance still open
 
-Implement one authenticated server-only operation per route attempt. The client must not be able to choose authoritative sales counts, verified identity, route attempt number, or current stock as trusted facts.
+`createStockoutReferral` is present in `src/lib/api/commerce.functions.ts`. It authenticates merchant actors, reads authoritative identity/sales/stock facts from the database, derives the attempt from route history, batches route creation with both notifications and terminal-state changes, and uses an idempotency key. The requirements below are the acceptance contract for that implementation; they are not a claim that runtime/API tests have passed. The client must not choose authoritative sales counts, verified identity, route attempt number, or current stock as trusted facts.
 
 1. Authenticate the acting original merchant or an explicitly authorized owner/admin. Reject unauthorized origin-product access.
 2. Require a caller idempotency key and derive a stable operation identity. A replay must return the existing route/result rather than create a second attempt or notification.
@@ -50,15 +50,15 @@ Implement one authenticated server-only operation per route attempt. The client 
 
 ## Implementation sequence
 
-1. Locate the canonical API/router registration and established auth/idempotency/database-batch patterns.
-2. Add a server-only route operation and typed request/response contract.
-3. Add transactional tests with notification-failure and concurrency cases before exposing any UI action.
-4. Wire merchant UI only after the API and tests are reviewed.
+1. **Next:** add API-level tests for cross-merchant replay denial and same-owner replay, and verify idempotency behavior against the handler.
+2. Add a failure-injection test proving notification failure rolls back route + notification writes through the handler's database batch.
+3. Add concurrency/duplicate-attempt coverage proving the unique attempt constraint and sequence guards fail closed under competing requests.
+4. Review the merchant UI wiring only after API acceptance tests pass.
 5. Integrate transaction-referral eligibility later as a separate financial workflow; route existence alone must not imply a commission entitlement.
 
 ## Evidence boundary
 
-This document is a source-derived implementation contract. The current branch has the route tables/triggers and pure eligibility helper, but no end-to-end server handler has been verified. No runtime tests or CI pass are claimed.
+This document records source review, not runtime proof. The current branch has route tables/triggers, the pure eligibility helper, and the `createStockoutReferral` server handler. Migration-level regression cases exist, but automated API-level coverage and end-to-end runtime acceptance remain open. No local runtime test execution is claimed here.
 
 
 ## Source review update — 2026-10-27
