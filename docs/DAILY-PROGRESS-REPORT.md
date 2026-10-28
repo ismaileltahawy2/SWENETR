@@ -536,3 +536,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Evidence scope: migration/SQLite regression tests and configured CI checks for the exact commit. This does **not** prove authenticated Worker/D1 end-to-end behavior, production readiness, or payout readiness.
 - Next dependency-ready task: review route notification identity/immutability and API replay/transaction behavior, then inspect the local Worker/D1 test harness before claiming integration coverage.
 - Overall completion: **Baseline pending audit**; no hours added because no independently measured duration is available. No merge or deployment performed.
+
+
+## 2026-10-28 — notification audit identity checkpoint
+
+- Latest focused code/test commit: [cb1baa90b6cd89e3debdea0ccc486c52b09d3d8e](https://github.com/ismaileltahawy2/SWENETR/commit/cb1baa90b6cd89e3debdea0ccc486c52b09d3d8e), testing that a durable stockout notification cannot be reassigned from route 1 to route 2 after creation.
+- CircleCI combined status for this exact commit: **SUCCESS** ([exact job](https://app.circleci.com/workflow/ee426c40-a40e-41cd-97f5-469d8cfea3c7/job/34064900-3417-469d-8921-9399954f87ca)). This supersedes the earlier pending observation. Evidence applies to this commit and configured checks only.
+- Notification regression coverage now includes wrong recipient pair, partial recipient pair, cross-reroute notification reuse, and immutable route linkage. Authenticated Worker/D1 end-to-end replay and concurrency coverage is still not established by these SQLite migration tests.
+- Next dependency-ready task: inspect notification identity guard coverage and the local Worker/D1 harness, then run the configured commands locally if the owner’s computer is available. No public deployment, merge, or remote database operation performed.
+- Overall completion remains **Baseline pending audit**. No hours added without an independently measured duration.
