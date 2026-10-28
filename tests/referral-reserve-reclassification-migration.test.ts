@@ -90,8 +90,8 @@ test("referral settlement source guard rejects unverified or missing source reco
       null,
     )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
 
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get())
-      .toEqual({ count: 0 });
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(0);
   } finally {
     db.close();
   }
@@ -115,8 +115,8 @@ test("referral reclassification rejects destination facts without an active sett
       "reclassification-key-without-settlement",
     )).toThrow(/source, component cap, or destination identity is invalid/);
 
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get())
-      .toEqual({ count: 0 });
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
+      .toBe(0);
   } finally {
     db.close();
   }
