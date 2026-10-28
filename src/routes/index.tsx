@@ -431,6 +431,17 @@ function HomePage() {
     } catch {
       // Do not submit if the retry key cannot survive a refresh: a lost response
       // would otherwise leave the customer unable to safely replay this attempt.
+      // No network request has started, so discard this unsent attempt and
+      // remove any partially persisted product binding before allowing a retry.
+      orderIdempotencyKey.current = null;
+      pendingOrderProductId.current = null;
+      setHasOrderIdempotencyKey(false);
+      try {
+        window.sessionStorage.removeItem("swenetr-pending-order-key");
+        window.sessionStorage.removeItem("swenetr-pending-order-product");
+      } catch {
+        /* the next submit still fails closed unless both values can be persisted */
+      }
       setMessage("تعذر حفظ مفتاح المحاولة بأمان في هذا المتصفح؛ لم نرسل الطلب. فعّل التخزين للجلسة أو استخدم متصفحًا يسمح به ثم حاول مجددًا.");
       setBusy(false);
       return;
