@@ -519,3 +519,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 - Current branch head after documentation-only audit commits: [0909f30296aab24220cf99ff24b06115f7b911f9](https://github.com/ismaileltahawy2/SWENETR/commit/0909f30296aab24220cf99ff24b06115f7b911f9).
 - Latest code/test commit with a verified green CircleCI status remains [f1bd8231ec4749241b3d3ad22e30630559b17b82](https://github.com/ismaileltahawy2/SWENETR/commit/f1bd8231ec4749241b3d3ad22e30630559b17b82). The commits after it update documentation only; no claim is made that CircleCI ran on the latest documentation head.
+
+
+## 2026-10-28 — focused PR review
+
+- Reviewed PRs #24/#25/#26 against active source and tests. No cherry-pick needed for #25's stale product snapshot guard: active `placeOrder` already validates active/non-deleted product, stock, unchanged owner/listed price/currency/canonical identity, and reconciles the exact creation event plus concurrent idempotency-key winner.
+- PR #26's cancellation behavior is already represented in active SQLite/security tests, including one-time stock restoration, rollback on missing stock/event effects, and wrong-merchant rejection. PR #24 proposes an ownership-history guard already present as `migrations/0013_product_owner_immutable_after_orders.sql`; do not add its `0005` migration as a duplicate.
+- This was a source/test comparison, not a new test execution. Latest code commit with a verified green CircleCI status remains `f1bd8231ec4749241b3d3ad22e30630559b17b82`; branch head has subsequent documentation-only commits. PRs remain unchanged and unmerged.
