@@ -506,3 +506,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - GitHub API snapshot: **26 open PRs, all draft**. The initial base/head relationship inventory is recorded in docs/EXECUTION-REGISTER.md; full diff overlap, mergeability, check status and branch freshness still require review.
 - The highest-risk overlapping cluster is #15/#18/#21/#24/#25/#26/#30/#35. Do not merge parallel order/ledger work without reconciling migrations and current business policy. PR #13's historical 50/40/10 wording and PRs #29/#30's automatic price-uplift model are not compatible with the current approved 50/20/20/10 split and merchant-listed-price rule as written.
 - No PR was merged, closed, rebased, or deleted. Phase 0 inventory is partially complete; overall project completion remains **Baseline pending audit**.
+
+
+## 2026-10-28 — high-risk PR overlap audit
+
+- Compared changed-file inventories for PRs #15, #18, #21, #24, #25, #26, #30, and #35. Counts: 65, 11, 61, 3, 2, 1, 15, and 59 changed files. Multiple core paths overlap, including commerce.functions.ts, commerce-security.test.ts, schema.test.ts, CircleCI/adaptation checks, and migrations 0002/0006/0007. Detailed findings are recorded in docs/EXECUTION-REGISTER.md.
+- Integration remains blocked pending patch-level and migration dependency review. No PR state changed and no PR's CI status was treated as transferable to the active branch.
+- Current completion report remains Baseline pending audit; Phase 0 PR inventory is partially complete, not closed.
