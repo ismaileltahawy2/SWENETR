@@ -373,6 +373,21 @@ test("referral settlement cannot commit before both referral components are full
       "first-destination-reclassification-key",
     );
     expect(() => insertReclassification.run(
+      "duplicate-idempotency-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "different-referral-surplus",
+      50,
+      "EGP",
+      "first-destination-reclassification-key",
+    )).toThrow(/UNIQUE constraint failed: commission_reserve_reclassifications.idempotency_key/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
+      .toBe(1);
+
+    expect(() => insertReclassification.run(
       "duplicate-destination-reclassification",
       "settlement-record",
       "settlement-allocation",
