@@ -134,6 +134,9 @@ test("referral settlement cannot commit before both referral components are full
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+      .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-other-order'").run();
     db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
       .run("settlement-reserve", "settlement-allocation", "referral", 400, "held_for_review");
 
@@ -147,6 +150,20 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "settlement-wrong-currency-key",
       "USD",
+      "verified-fixture-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(0);
+
+    expect(() => insertSettlement.run(
+      "settlement-mismatched-order",
+      "settlement-allocation",
+      "settlement-other-order",
+      "settlement-reserve",
+      "settlement-mismatched-order-key",
+      "EGP",
       "verified-fixture-snapshot",
       "preparing",
       null,
