@@ -1727,3 +1727,16 @@ A repository code search for `commission_referral_settlements` and `commission_r
 
 No migration, financial runtime code, or payout behavior was changed in this audit.
 
+## Commission reserve lifecycle gate audit — 2026-10-28
+
+Reviewed the active reserve-state migrations and their test fixtures:
+
+- `0014` prevents changing a reserve once its status is `released` or `reversed`; `0015` requires new reserve rows to start as `reserved`.
+- `0029` explicitly blocks an unreviewed transition to `reversed`; the test suite similarly installs a release guard and verifies that release/reversal cannot proceed without reviewed controls.
+- `0040` reinforces terminal-status immutability, and `0041` checks reason/bucket consistency on insert and update.
+- `0046` separately blocks unreviewed commission-allocation cancellation/reversal.
+- The test `tests/commission-reserve-terminal-states.test.ts` temporarily removes/restores specific guards only to seed historical terminal-state fixtures, then verifies terminal rows cannot be reopened. This is fixture setup, not an application bypass.
+- The `0122/0123` referral settlement schema requires a fulfilled v2 allocation, a full held referral reserve, exact component totals, and exact destination conservation before commit. Its migration explicitly leaves runtime writing and payout disabled.
+
+Conclusion: current controls are intentionally fail-closed; do not add reserve release/reversal or referral settlement runtime behavior as a partial fix. The next implementation slice must include a reviewed atomic transition, idempotency, destination writes, compensation/reversal policy, and tests for retry/concurrency and rollback. No payout or ledger runtime code was changed in this audit.
+
