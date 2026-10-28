@@ -676,3 +676,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - The existing before/after financial-state snapshot still verifies that denied and permitted read attempts do not change Budget Surplus amount/count or related commission, referral, Association, and TAHAWY row counts.
 - Test commit: [cf4ae2663fbc44e4f77d36c843bcbb4929a37e93](https://github.com/ismaileltahawy2/SWENETR/commit/cf4ae2663fbc44e4f77d36c843bcbb4929a37e93).
 - Test-only change; CircleCI status pending verification. No local runtime execution is claimed.
+
+
+## 2026-10-28 — verify private Budget Surplus read guard CI
+
+- Exact test commit: [cf4ae2663fbc44e4f77d36c843bcbb4929a37e93](https://github.com/ismaileltahawy2/SWENETR/commit/cf4ae2663fbc44e4f77d36c843bcbb4929a37e93).
+- Documentation checkpoint: [55bf3ca5fc8e5bd7d91252df539ff752e9bb8755](https://github.com/ismaileltahawy2/SWENETR/commit/55bf3ca5fc8e5bd7d91252df539ff752e9bb8755) has CircleCI `verify` status **success**: [exact CircleCI job](https://app.circleci.com/workflow/df2da900-17f6-4adc-904b-de86d3aca40d/job/f8434eeb-b54e-4052-9a3a-51b2deb872fa).
+- Evidence is limited to the configured CI commands on that exact commit; no local runtime execution, production D1 verification, merge, deployment, or financial movement is claimed.
+- Next dependency-ready task: continue Phase 2 migration dependency audit, including trigger/table creation ordering and the historical duplicate numeric prefixes. Do not rename or renumber migrations without evidence of an actual ledger/order defect.
+- Overall completion remains **Baseline pending audit**; this checkpoint does not provide enough reconciled deliverables to calculate a defensible project percentage.
