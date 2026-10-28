@@ -1476,3 +1476,27 @@ An earlier connector status response for this SHA returned failure with a differ
 - The migration-only D1 harness is isolated by the test-only Wrangler config, zero placeholder database ID, and `--local` commands. In addition, `scripts/test-http-rpc-security.mjs` starts a local Worker with disposable D1 and already exercises the actual `placeOrder` RPC for a different-key final-stock race, retry of the winner, and rollback on injected order insertion failure.
 - **Ordered next action remains Phase 2/3:** extend that existing Worker/D1 test with same-key concurrent attempts, same-key mismatched-payload rejection, and explicit ambiguous batch/creation-event reconciliation. Continue reviewing the schema-test lexical bootstrap versus Wrangler's migration ledger without renumbering the six colliding prefixes. Keep payout, remote/production writes, deployment, and PR integration disabled.
 
+
+
+## Phase 3 Worker/D1 checkout reconciliation update — 2026-10-28
+
+Verified on exact commit SHAs through GitHub combined commit status:
+
+- `e4483a39771d0161b70e1ed26dbb1fa544fa6f0d` — `ci/circleci: verify = success`. The actual local Worker/D1 RPC test now covers concurrent same-key requests converging to one order/event and one stock decrement, plus rejecting reuse of the key with a mismatched customer payload without changing state.
+- `b91e6ce292893124dd4386759f3bc3b0889a90d5` — `ci/circleci: verify = success`. Added a disposable D1 fixture whose trigger suppresses the exact `created` event. The order-placement sentinel must then abort the batch; the RPC must reject the checkout, and the final state must remain stock/order/event = `1|0|0`. This exercises missing-creation-event rollback and the failure/reconciliation branch at the Worker boundary.
+
+Evidence links:
+- Same-key/payload test CI: https://app.circleci.com/workflow/fc1d5f88-e093-4fbf-90c0-cec144562b00/job/f9a70d4d-cab7-4edd-ba4b-2ad7b4383d41
+- Suppressed-event rollback CI: https://app.circleci.com/workflow/269f6185-c819-4c04-9d0b-a1a9b3644064/job/89e2383c-f1c5-4693-9631-9308faa9ddd7
+
+### Remaining boundary — do not overstate coverage
+
+The new test proves that a missing creation event forces an atomic rollback and safe rejection. It does **not** simulate the distinct case where D1 commits the full batch but the client/Worker loses the response before receiving it. The existing same-key replay test proves a subsequent request can resolve an already committed order, but a transport-loss-after-commit scenario remains an explicit test gap. Keep this Phase 3 item in progress until that scenario can be tested without introducing a false-positive simulation.
+
+### Migration harness semantics reviewed
+
+- `tests/schema.test.ts` reads every matching migration file and applies the SQL to an in-memory SQLite database in deterministic lexical filename order; it explicitly records the six known duplicate numeric prefixes.
+- `scripts/test-http-rpc-security.mjs` likewise enumerates and executes each migration file individually against a disposable local Wrangler D1 store. This tests the SQL set in lexical order, but it is not itself Wrangler's migration-ledger behavior.
+- `scripts/test-d1-local.sh` separately uses `wrangler d1 migrations apply` twice and lists the ledger, then smoke-checks required schema objects. The filenames are unique even where numeric prefixes repeat. Do not rename or renumber historical migrations based on prefix inventory alone; first capture and compare the actual Wrangler migration ledger and its applied filenames.
+
+No production D1 writes, deployment, merge, or PR state changes were made. Local runtime execution was not performed from this review environment; the evidence above is the passing configured CircleCI check for each exact SHA.
