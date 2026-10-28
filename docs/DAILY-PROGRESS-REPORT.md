@@ -661,4 +661,4 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 
 - Extended the no-eligible-merchant Association scenario to retry fulfillment after its first successful terminal transition. The retry must return the terminal-state rejection and the full persisted state (fulfilled order, single allocation, zero rewards, one exact surplus entry, reason `no_eligible_merchants`, and zero Association TAHAWY rows) must remain byte-for-byte unchanged in the harness output.
 - Test commit: [fbc33fd5a2cc4f473c808823864c0523a191e03b](https://github.com/ismaileltahawy2/SWENETR/commit/fbc33fd5a2cc4f473c808823864c0523a191e03b).
-- CI status not yet reported at documentation time; no local runtime execution is claimed. Test-only; financial policy is unchanged.
+- CircleCI status subsequently confirmed successful ([CircleCI](https://app.circleci.com/workflow/7063951e-7d31-4d35-b098-e81e9fc83ed8/job/51c9d293-3cc6-417e-9fcf-bd0cc1798ecc)); no local runtime execution is claimed. Test-only; financial policy is unchanged.
