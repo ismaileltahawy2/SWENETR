@@ -236,7 +236,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
-    if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لبيانات مختلفة. ابدأ طلبًا جديدًا بمفتاح جديد." };
+    if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
     if (prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
@@ -330,7 +330,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     if (sameRequest && concurrent.has_created_event === 1) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
-    if (!sameRequest) return { ok: false as const, message: "مفتاح الطلب مستخدم لبيانات مختلفة. ابدأ طلبًا جديدًا بمفتاح جديد." };
+    if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
   return { ok: false as const, message: "لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا." };
 });
