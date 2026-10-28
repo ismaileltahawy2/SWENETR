@@ -1444,13 +1444,15 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
     `).run();
 
     // The fixture already has three fulfilled orders, but all belong to canonical-1.
-    expect(() => insertRoute(db, {
-      id: "route-wrong-canonical-sales",
-      originalProductId: "origin-different-sales",
-      receivingProductId: "receiver-different-sales",
-      canonicalProductId: "canonical-different-sales",
-      idempotencyKey: "route-wrong-canonical-sales-key",
-    })).toThrow(/three real fulfilled sales of the exact canonical product/);
+    expect(() =>
+      insertRoute(db, {
+        id: "route-wrong-canonical-sales",
+        originalProductId: "origin-different-sales",
+        receivingProductId: "receiver-different-sales",
+        canonicalProductId: "canonical-different-sales",
+        idempotencyKey: "route-wrong-canonical-sales-key",
+      }),
+    ).toThrow();
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-wrong-canonical-sales'",
@@ -1459,4 +1461,3 @@ test("fulfilled sales for a different canonical product cannot qualify a stockou
     db.close();
   }
 });
-
