@@ -452,6 +452,49 @@ END;
   if (!checkoutRetryState.includes("0|1|1")) throw new Error("Idempotent checkout retry changed stock/orders/events: " + checkoutRetryState);
   console.log("[http-rpc-security] concurrent checkout sold the final unit once; idempotent retry did not reserve stock again.");
 
+  // Exercise concurrent requests carrying the exact same idempotency key against
+  // the actual Worker/D1 path, using a separate disposable product with stock > 1.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES ('rpc-product-same-key','rpc-merchant-a','RPC same-key fixture',1000,'EGP',3,'active');"]);
+  const sameKeyPayload = {
+    productId: "rpc-product-same-key",
+    customerName: "Same Key Customer",
+    phone: "01000000000",
+    address: "Local integration test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000008",
+  };
+  const sameKeySettled = await Promise.allSettled([
+    postServerFunction(placeOrderId, sameKeyPayload),
+    postServerFunction(placeOrderId, sameKeyPayload),
+  ]);
+  const sameKeyTransportErrors = sameKeySettled.filter((result) => result.status === "rejected").map((result) => String(result.reason));
+  if (sameKeyTransportErrors.length) {
+    throw new Error("Concurrent same-key checkout transport failed: " + JSON.stringify(sameKeyTransportErrors) + "; Worker logs: " + logStream.join("").slice(-10000));
+  }
+  const sameKeyResults = sameKeySettled.map((result) => result.value);
+  if (sameKeyResults.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && [2, 3].includes(result.okValue?.s)))) {
+    throw new Error("Concurrent same-key checkout returned an unexpected HTTP/RPC result: " + JSON.stringify(sameKeyResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 800), ok: result.okValue }))));
+  }
+  const sameKeyStateQuery = "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-same-key')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-same-key') AS state FROM products WHERE id='rpc-product-same-key';";
+  const sameKeyState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sameKeyStateQuery]);
+  if (!sameKeyState.includes("2|1|1") || sameKeyResults.some((result) => result.okValue?.s !== 2)) {
+    throw new Error("Concurrent same-key retry did not converge to one confirmed order/event and one stock decrement: state=" + sameKeyState + "; responses=" + JSON.stringify(sameKeyResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
+  }
+  const mismatchedSameKey = await postServerFunction(placeOrderId, {
+    ...sameKeyPayload,
+    customerName: "Different Customer",
+  });
+  if (mismatchedSameKey.response.status >= 500 || !(mismatchedSameKey.okValue?.t === 2 && mismatchedSameKey.okValue?.s === 3)) {
+    throw new Error("Reusing an order idempotency key with a mismatched payload was not rejected: HTTP " + mismatchedSameKey.response.status + " " + mismatchedSameKey.body.slice(0, 800));
+  }
+  const afterMismatchState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sameKeyStateQuery]);
+  if (!afterMismatchState.includes("2|1|1")) {
+    throw new Error("Mismatched same-key request mutated inventory/order/event state: " + afterMismatchState);
+  }
+  console.log("[http-rpc-security] concurrent same-key requests converged to one order; mismatched-payload key reuse was rejected without changing state.");
+
   const failedCheckoutPayload = { productId: "rpc-product-insert-failure", customerName: "Rollback Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000003" };
   const failedCheckout = await postServerFunction(placeOrderId, failedCheckoutPayload);
   if (failedCheckout.response.status >= 500 || !(failedCheckout.okValue?.t === 2 && failedCheckout.okValue?.s === 3)) {
