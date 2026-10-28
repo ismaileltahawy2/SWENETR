@@ -28,6 +28,7 @@ for (const [label, pattern] of [
 }
 
 const commerceApi = read("src/lib/api/commerce.functions.ts");
+const stockClaimTests = read("tests/order-placement-stock-claim.test.ts");
 const publicMerchantStart = commerceApi.indexOf("export const listPublicMerchants");
 const publicProductStart = commerceApi.indexOf("export const listProducts");
 const publicMerchantEnd = commerceApi.indexOf("export const ", publicMerchantStart + 1);
@@ -110,6 +111,11 @@ if (!orderHandler.includes("await db.batch([") ||
     !orderHandler.includes("WHERE changes()=1") ||
     !orderHandler.includes("order_creation_guard")) {
   failures.push("Order creation must atomically reserve available non-deleted merchant stock and guard the order/event batch against partial success");
+}
+
+if (!orderHandler.includes("EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)") ||
+    !stockClaimTests.includes("missing stockout route intent forces the production-style order batch to roll back")) {
+  failures.push("A routed order must roll back stock and order creation if its required stockout route intent is not persisted");
 }
 
 if (!orderHandler.includes("INSERT INTO orders") ||
