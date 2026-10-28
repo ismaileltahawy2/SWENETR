@@ -1637,3 +1637,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Added real local Worker/D1 RPC checks for `createStockoutReferral` and `listStockoutReferralCandidates` without a session. Route creation must be denied; candidate lookup must return an empty fail-closed result; route and stockout-notification ledger counts must remain `0|0`.
 - Final test commit: `cd9fdbb7af66f2c472633b28c650a1a96e53694c`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/5434e2a5-f47c-4f6d-87ce-0b3027678a45/job/e921bb3f-7ece-407e-8e2d-0c2ab9cbf073.
 - This verifies unauthenticated access control only. Authenticated successful route creation, paired notification delivery, routed checkout and fulfilled evidence still require a complete real Worker/D1 lifecycle test.
+
+
+## 2026-10-28 — authenticated invalid stockout route RPC fails closed
+
+- Extended `scripts/test-http-rpc-security.mjs` with authenticated Worker/D1 RPC checks: a signed-in merchant cannot route a product to itself, and an ineligible origin product returns a safe empty candidate result. Both checks assert the route and stockout-notification ledgers remain unchanged.
+- Test commit: `988e9f56ba9cd9876c419794c5073000af8d5cd8`. CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/104ff69e-ff24-4a4e-aa12-82657088a3e7/job/09fc87ab-163d-42a8-98e5-190899f494c5.
+- Scope remains negative-path coverage. Do not mark authenticated successful route creation, paired notification delivery, routed checkout, fulfillment evidence, and allocation linkage complete until the full real Worker/D1 lifecycle test passes.
