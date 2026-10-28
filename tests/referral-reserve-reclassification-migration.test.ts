@@ -21,7 +21,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -31,6 +31,8 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_transaction_referral_reward_requires_reclassification",
       "trg_referral_tree_reward_requires_reclassification",
       "trg_budget_surplus_referral_requires_reclassification",
+      "trg_referral_tree_reward_update_requires_reclassification",
+      "trg_transaction_referral_reward_update_requires_reclassification",
     ) as Array<{ type: string; name: string }>;
 
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
@@ -42,6 +44,8 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_transaction_referral_reward_requires_reclassification",
       "trg_referral_tree_reward_requires_reclassification",
       "trg_budget_surplus_referral_requires_reclassification",
+      "trg_referral_tree_reward_update_requires_reclassification",
+      "trg_transaction_referral_reward_update_requires_reclassification",
     ]));
     expect(objects.filter((object) => object.type === "trigger")).toHaveLength(5);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
