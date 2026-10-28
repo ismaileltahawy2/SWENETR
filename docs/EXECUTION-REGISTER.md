@@ -1560,3 +1560,11 @@ This closes the previously documented *test-design gap* for a lost client respon
 - [x] Migration `0128_prevent_notification_reclassification_into_stockout_audit.sql` now protects an update whenever either the old or new row is a route-linked stockout notification. Ordinary notifications remain editable when they remain ordinary notifications.
 - [x] Regression test covers both ordinary title/message edits and rejection of conversion into stockout audit evidence.
 - [ ] CI is pending for the latest migration/test commits; local Bun tests and Worker/D1 acceptance remain unrun.
+
+
+## Stockout route intent retry-key immutability — 2026-10-28
+
+- [x] Static review found the order commercial snapshot guard does not include `orders.idempotency_key`. A route intent validated the key at insertion, but the order key could later be rewritten, severing the retry-identity link in the append-only intent record.
+- [x] Migration `0129_stockout_intent_order_idempotency_immutable.sql` prevents changing an order's idempotency key after a stockout route intent references it. Orders without a route intent retain the existing lifecycle.
+- [x] Added regression coverage proving the rewrite is rejected and the original key remains persisted.
+- [ ] CI status and migration/test acceptance remain to be checked for the exact branch head. No local tests were executed in this review; do not mark production verified.
