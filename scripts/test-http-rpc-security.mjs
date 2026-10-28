@@ -1062,7 +1062,16 @@ VALUES
   if (!associationRemainderState.includes("|0|2")) {
     throw new Error("Association remainder accounting diverged from the separate TAHAWY entitlement ledger: " + associationRemainderState);
   }
-  console.log("[http-rpc-security] Association minor-unit remainder was conserved in Budget Surplus while TAHAWY shares were recorded separately.");
+  const repeatedAssociationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (repeatedAssociationRemainder.response.status >= 500 || repeatedAssociationRemainder.okValue?.s !== 3) {
+    throw new Error("Repeated Association remainder fulfillment was not rejected as a terminal-state replay: HTTP " + repeatedAssociationRemainder.response.status + " " + repeatedAssociationRemainder.body.slice(0, 1000));
+  }
+  const associationRemainderStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT idempotency_key FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-remainder';"]);
+  const remainderState = (output) => output.match(/fulfilled\|1\|0\|1\|1\|fractional_minor_unit_remainder\|budget-surplus:[^|]+\|0\|2/)?.[0];
+  if (!remainderState(associationRemainderStateAfterRetry) || remainderState(associationRemainderStateAfterRetry) !== remainderState(associationRemainderState)) {
+    throw new Error("Repeated fulfillment changed the conserved Association remainder or its idempotency key: before=" + associationRemainderState + " after=" + associationRemainderStateAfterRetry);
+  }
+  console.log("[http-rpc-security] Association remainder survived a repeated terminal request without duplicate surplus or TAHAWY entries.");
 
   const associationRace = await postServerFunction(id, { orderId: "rpc-order-association-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (associationRace.response.status >= 500 || !(associationRace.okValue?.t === 2 && associationRace.okValue?.s === 3)) {
