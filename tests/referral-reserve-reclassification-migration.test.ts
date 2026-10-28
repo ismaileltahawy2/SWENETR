@@ -464,6 +464,8 @@ test("referral settlement cannot commit before both referral components are full
       "EGP",
       "first-destination-reclassification-key",
     );
+    expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 100, pending_minor: 100 });
     expect(() => insertReclassification.run(
       "duplicate-idempotency-reclassification",
       "settlement-record",
