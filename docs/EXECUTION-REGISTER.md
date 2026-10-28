@@ -1399,3 +1399,35 @@ Reviewed the patch scope of open drafts #24, #25, and #26 against the active bra
 - PR #18's migration `0006_fulfillment_ledger_invariant.sql` is already present on the active branch with the same inspected trigger definitions (`trg_fulfilled_order_requires_commission_allocation_on_insert` and `trg_fulfilled_order_requires_commission_allocation`). The service path in the active branch creates the commission allocation before transitioning the accepted order to fulfilled and requires the specific allocation in the state-update predicate. No cherry-pick is needed for this invariant.
 - PR #15 instead proposes a differently named `0006_fulfillment_allocation_invariant.sql`, plus a broader set of referral, cancellation, and Association changes. Adding that migration would create a same-prefix collision and duplicate the fulfillment transition guard under another trigger name. Its broader patch is not a safe isolated migration and contains dependent policy/ledger changes that need separate review.
 - **Disposition:** PR #18 is redundant for the reviewed migration guard; PR #15 is not a direct integration candidate. Keep both draft/unmerged until full diff reconciliation establishes whether any independent tests or non-overlapping fixes remain. No branch code was changed in this review; only this register entry was added.
+
+
+## Focused PR policy and migration reconciliation — 2026-10-28
+
+Fresh verification at this checkpoint:
+
+- Working branch HEAD: `63e4bd6054fea93f86a604f94726aa1b301e761e`.
+- GitHub combined status for that exact HEAD: `ci/circleci: verify = success` (https://app.circleci.com/workflow/76bfab14-886a-4a24-b603-f0e27644c439/job/6bda4ca0-6203-4ae9-8341-fa8dfca83bb4).
+- The last observed commit modifying `src/lib/api/commerce.functions.ts` is `a10f2fac37940b6ac5b45dc23b716a9fb73ae5c1` (2026-10-27); the intervening commits through current HEAD are documentation-only. This is CI evidence for the current branch tree, but it is not a new local test execution or production D1 concurrency test.
+
+### PR #21 — ledger/lifecycle candidate
+
+- The changed-file inventory includes migrations `0014`–`0026`, commerce service code, allocation helpers, CI configuration, and broad tests. The candidate is therefore not a narrow migration or test-only patch.
+- Its patch contains an explicit test asserting the old 50/40/10 split (10 minor units → 5/4/1). This contradicts the approved 50/20/20/10 policy (5/2/2/1 for a 10-minor-unit commission, subject to the established rounding/conservation rules).
+- It also proposes a broad migration chain and service changes overlapping the active order snapshot, commission reserve, terminal-state, and ledger invariants. Do not cherry-pick or merge this branch as written. Any potentially reusable test must be isolated and updated to current policy only after comparing its invariant with active coverage.
+
+### PR #30 — price-uplift branch
+
+- Its changed-file list explicitly includes `src/lib/project-pricing.ts`, `migrations/0014_order_price_uplift_snapshot.sql`, `migrations/0015_order_separate_commission.sql`, and price-uplift integration tests.
+- This conflicts with the owner-approved rule that the merchant-listed price remains the product/order basis and the 1% platform commission is a separate line item—not an automatic uplift of the listed unit price.
+- Its migration prefixes 0014/0015 overlap the active branch's historical migration numbers, so applying the patch would also require migration-ledger compatibility analysis. Do not merge or cherry-pick the pricing/migrations as written. Extract only genuinely independent improvements after redesign against the approved price model and current migration history.
+
+### PR #35 — combined commission integration
+
+- PR #35 inherits the same price-uplift migrations and adds commission-basis/order-total migration logic while also touching the same active commerce service, CI and test surfaces.
+- The branch description itself records the intended corrected policy (listed price unchanged, 1% commission separate, approved 50/20/20/10 split), but inspected source behavior still contains the older automatic price-uplift path and lacks the active branch's complete request idempotency/reconciliation contract on the inspected order path.
+- Its migration names 0014/0015 collide by numeric prefix with the active branch's existing migrations. The duplicate `0002` and `0006` migration blobs do not make the combined branch safe: its handler and migration chain still need reconciliation.
+- Disposition: PR #21, #30, and #35 remain draft/unmerged and unchanged. Do not integrate them as a unit; use the active branch as the baseline and transplant only a reviewed, policy-compatible, non-duplicative change.
+
+### Next ordered action
+
+Continue Phase 2 by reconciling the full migration ledger and the local-only D1 harness, then Phase 3 by reviewing the exact creation-event/idempotency and state-transition boundary against D1 batch semantics. The current CI pass is not evidence of live D1 concurrency. Keep settlement writer, payout, production database writes, merging to main, and public release disabled. Whole-project and workstream completion percentages remain **Baseline pending audit** until the deliverable register has complete evidence links.
