@@ -1679,6 +1679,47 @@ test("durable stockout notification recipient cannot be reassigned", () => {
 });
 
 
+test("durable stockout notification content is immutable but read state can change", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+
+    expect(() =>
+      db.query(
+        "UPDATE user_notifications SET message='rewritten audit evidence' WHERE id='test-notification-route-1-0'",
+      ).run(),
+    ).toThrow(/stockout notification audit fields are immutable/);
+
+    expect(() =>
+      db.query(
+        "UPDATE user_notifications SET title='rewritten title' WHERE id='test-notification-route-1-0'",
+      ).run(),
+    ).toThrow(/stockout notification audit fields are immutable/);
+
+    db.query(
+      "UPDATE user_notifications SET read_at=datetime('now') WHERE id='test-notification-route-1-0'",
+    ).run();
+
+    expect(
+      db.query(
+        "SELECT title, message, read_at FROM user_notifications WHERE id='test-notification-route-1-0'",
+      ).get(),
+    ).toMatchObject({
+      title: "Stockout referral",
+      message: "Test notification",
+    });
+    expect(
+      db.query(
+        "SELECT read_at FROM user_notifications WHERE id='test-notification-route-1-0'",
+      ).get(),
+    ).not.toEqual({ read_at: null });
+  } finally {
+    db.close();
+  }
+});
+
 test("durable stockout notification audit evidence cannot be deleted", () => {
   const db = createDatabase();
 
