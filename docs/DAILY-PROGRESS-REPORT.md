@@ -513,3 +513,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Compared changed-file inventories for PRs #15, #18, #21, #24, #25, #26, #30, and #35. Counts: 65, 11, 61, 3, 2, 1, 15, and 59 changed files. Multiple core paths overlap, including commerce.functions.ts, commerce-security.test.ts, schema.test.ts, CircleCI/adaptation checks, and migrations 0002/0006/0007. Detailed findings are recorded in docs/EXECUTION-REGISTER.md.
 - Integration remains blocked pending patch-level and migration dependency review. No PR state changed and no PR's CI status was treated as transferable to the active branch.
 - Current completion report remains Baseline pending audit; Phase 0 PR inventory is partially complete, not closed.
+
+
+## Branch-head qualification — 2026-10-28
+
+- Current branch head after documentation-only audit commits: [0909f30296aab24220cf99ff24b06115f7b911f9](https://github.com/ismaileltahawy2/SWENETR/commit/0909f30296aab24220cf99ff24b06115f7b911f9).
+- Latest code/test commit with a verified green CircleCI status remains [f1bd8231ec4749241b3d3ad22e30630559b17b82](https://github.com/ismaileltahawy2/SWENETR/commit/f1bd8231ec4749241b3d3ad22e30630559b17b82). The commits after it update documentation only; no claim is made that CircleCI ran on the latest documentation head.
