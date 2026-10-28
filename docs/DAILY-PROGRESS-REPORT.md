@@ -719,3 +719,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - A direct SQLite transaction rollback regression was attempted in commit `525730662309335bb9aabfd2e296f2591da96c6e`; CircleCI `verify` failed. The available status endpoint did not expose the failure detail, and the CircleCI job page required login, so the specific cause is **unconfirmed**.
 - Removed only the new dynamic transaction simulation in follow-up commit `62167e6305b66e10512ecc724d1507a75d809880`; the source/schema assertions for the four guard sentinels remain. Exact-SHA CircleCI `verify` passed: [job](https://app.circleci.com/workflow/366038f3-f347-4b39-836e-812a229fcd27/job/ed085535-fed6-4ab5-a89e-e3c228ccc29c).
 - Do not count the direct rollback regression as complete. Revisit it when the failing step/log is available; keep the limitation visible in the architecture queue. The code-level constraint-backed sentinel fixes themselves passed CI at their exact implementation commits.
+
+
+## 2026-10-28 — isolate the intended order-event constraint failure
+
+- Refined all four failed-transition sentinels (order creation, acceptance, cancellation, fulfillment) to supply an empty string for the `NOT NULL` note column while leaving only `order_id` null. This makes the intended failure mechanism explicit instead of relying on multiple simultaneously-invalid columns.
+- Exact implementation commit [10d09301a1a86178829875ba1424763b9f708e51](https://github.com/ismaileltahawy2/SWENETR/commit/10d09301a1a86178829875ba1424763b9f708e51) passed CircleCI `verify`: [job](https://app.circleci.com/workflow/426a7058-3682-4629-8f20-ce0d9ca08bbb/job/7a04dc0b-185f-44d4-a1d3-7c150aa987d6).
+- Updated source/schema assertions to match the explicit sentinel SQL. Exact test commit [891390a6a8e4a47dfa880151df40098ce80940ab](https://github.com/ismaileltahawy2/SWENETR/commit/891390a6a8e4a47dfa880151df40098ce80940ab) passed CircleCI `verify`: [job](https://app.circleci.com/workflow/bd8d7fd4-4636-4ff8-bdde-5ab7904ae7a9/job/5df6487b-8167-4a53-8490-59e95179dc49).
+- Direct SQLite rollback simulation remains unverified because the attempted test commit failed and the job detail was inaccessible; it was removed in a follow-up. Do not promote that test to completed without a passing regression.
