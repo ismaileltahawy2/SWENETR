@@ -206,3 +206,8 @@ Every new owner request must be recorded with its date, decision, affected subsy
 ## D1 smoke-check coverage extension — 2026-10-27
 
 The local-only D1 harness now checks for the stockout route insert eligibility trigger, merchant-owner trigger, and durable-notification status trigger, plus the Association reward insert eligibility trigger. This closes a coverage gap where SQLite schema tests could exercise the guards but the dedicated Wrangler/D1 smoke test did not assert that all of them were installed. The change is coded in `scripts/test-d1-local.sh`; it is not considered verified until CircleCI completes the local D1 migration smoke test successfully. Keep the test database local-only; do not add remote/preview flags or a real database identifier.
+
+
+## 2026-10-28 — branch/PR inventory checkpoint
+
+GitHub API inventory returned 26 open pull requests, all drafts. Base/head branch relationships were captured; a complete changed-file overlap, check, conflict, and freshness review remains open. The largest dependent chain is #2 → #12 → #13 → #15/#17 → #18; #30 is based on #25; #8 is based on #7; #5 is based on #4. Separate overlapping candidates #15/#18/#21/#24/#25/#26/#30/#35 touch order, stock, pricing, and ledger invariants. #13 and #30/#29 contain historical rules that conflict with current approved policy (50/40/10 or automatic price uplift) and must not be integrated as written. #31's GitHub Actions workflow remains draft; CircleCI is the active path, and the planned GitHub Actions retest date remains 2026-11-02. No PR state was changed. The next Phase 0 task is file-level diff/migration dependency reconciliation before any integration.
