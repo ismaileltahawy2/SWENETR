@@ -1713,3 +1713,17 @@ A second pass compared order creation and migration availability on the same two
 - **Decision remains: no merge/cherry-pick of PR #35 as-is.** First map every order snapshot column and migration dependency in the PR against the active branch, then decide which pricing behavior (merchant listed price + separate 1% commission, no unapproved project-price uplift) is retained and port it with matching migrations/tests as one reviewed vertical slice.
 - Static inspection only; no local tests were run, no application code or migrations changed, and no financial operation was activated.
 
+## Referral reserve and settlement writer audit — 2026-10-28
+
+Static inspection of the active migration chain found an important boundary between schema protection and executable settlement:
+
+- `0063_budget_surplus_unearned_commission.sql` creates the separate Budget Surplus ledger and caps referral/Association surplus against their allocated pools.
+- `0064_fixed_commission_components_and_referral_ledgers.sql` adds the v2 fixed-split referral subcomponents and append-only reward ledgers.
+- `0065_versioned_commission_split_guard.sql` preserves historical v1 split rows while validating the exact v2 50/20/20/10 apportionment.
+- `0104_budget_surplus_referral_share_conservation.sql` includes referral-tree and transaction-referral rewards when enforcing the shared referral pool.
+- `0122_referral_reserve_reclassification_ledger.sql` explicitly says it adds no runtime writer and does not enable payout. `0123_referral_reserve_net_pool_conservation.sql` adds the net-pool view and exact-destination guards.
+
+A repository code search for `commission_referral_settlements` and `commission_reserve_reclassifications` returned no application-code matches. This is evidence that the schema exists without a located application writer in the searched source, not proof that every possible indirect writer has been excluded. **Referral settlement/reclassification therefore remains schema-only and must not be reported as implemented or payable.** Do not add a writer until an explicit design/test slice defines atomic settlement, idempotency, exact destination accounting, cancellation/reversal, and zero-payout defaults.
+
+No migration, financial runtime code, or payout behavior was changed in this audit.
+
