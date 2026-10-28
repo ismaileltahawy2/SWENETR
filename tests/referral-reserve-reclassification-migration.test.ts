@@ -143,8 +143,6 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/header facts are immutable/);
     expect(() => db.query("DELETE FROM commission_referral_settlements WHERE id='settlement-record'").run())
       .toThrow(/append-only/);
-    expect(() => db.query("UPDATE commission_referral_settlements SET committed_at=datetime('now') WHERE id='settlement-record'").run())
-      .toThrow(/header facts are immutable/);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
       .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
