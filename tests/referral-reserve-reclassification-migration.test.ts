@@ -435,6 +435,11 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
       .toBe(0);
 
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-10-28 17:00:00' WHERE id='settlement-record'").run())
+      .toThrow(/complete conserved held destinations/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
+
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
     );
