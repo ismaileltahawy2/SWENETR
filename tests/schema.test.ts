@@ -73,6 +73,17 @@ describe("ordered D1 commerce migrations", () => {
       "PRAGMA table_info(order_events)",
     ).all();
     expect(columns.find((column) => column.name === "order_id")?.notnull).toBe(1);
+
+    const transaction = db.transaction(() => {
+      db.query("INSERT INTO rate_limits (rate_key,attempt_count) VALUES (?,1)").run("rollback-sentinel-test");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,NULL,'fulfillment_guard','')")
+        .run("rollback-sentinel-event");
+    });
+
+    expect(() => transaction()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
+    expect(
+      db.query("SELECT COUNT(*) AS count FROM rate_limits WHERE rate_key='rollback-sentinel-test'").get(),
+    ).toEqual({ count: 0 });
   });
 
   test("creates every table required by commerce server functions", () => {
