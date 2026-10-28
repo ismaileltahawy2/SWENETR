@@ -626,3 +626,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Strengthened the concurrent fulfillment database assertion again: in addition to one reserve row and the exact amount, it now requires the referral reserve reason to remain `held_for_review`, matching the conservative attribution policy when the two referral paths are not independently reconciled.
 - Test commit: [f9adf7d7f4dec94662bcc6dd95df5dac1f758bb2](https://github.com/ismaileltahawy2/SWENETR/commit/f9adf7d7f4dec94662bcc6dd95df5dac1f758bb2).
 - Test-only assertion; CI status pending at documentation time; no local runtime execution is claimed.
+
+
+## 2026-10-28 — assert Association Budget Surplus is recorded exactly once
+
+- Strengthened the Association fractional-minor-unit remainder integration assertion. It now checks the number of Budget Surplus rows (exactly one), exact remainder amount, reason, stable `budget-surplus:<allocation-id>:association` idempotency key prefix, and continued separation from Association TAHAWY entitlements.
+- Test commit: [9d5b2715981fa5611022d5dbb0e3c14ae0b8474f](https://github.com/ismaileltahawy2/SWENETR/commit/9d5b2715981fa5611022d5dbb0e3c14ae0b8474f).
+- Test-only assertion; CI pending at time of recording; no local runtime execution is claimed.
