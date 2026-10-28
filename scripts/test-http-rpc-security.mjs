@@ -929,9 +929,9 @@ VALUES
     throw new Error("Concurrent cancellation/fulfillment returned an unexpected HTTP/RPC result: " + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 700), ok: result.okValue }))));
   }
   const winners = terminalResults.filter((result) => result.okValue?.s === 2).length;
-  const raceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-race')||'|'||(SELECT stock FROM products WHERE id='rpc-product-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-race') AS state FROM orders WHERE id='rpc-order-race';"]);
-  const cancelWon = raceState.includes("cancelled|1|5|0");
-  const fulfillWon = raceState.includes("fulfilled|1|4|1");
+  const raceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-race')||'|'||(SELECT stock FROM products WHERE id='rpc-product-race')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='rpc-order-race')||'|'||(SELECT COUNT(*) FROM commission_reserves cr JOIN commission_allocations a ON a.id=cr.allocation_id WHERE a.order_id='rpc-order-race') AS state FROM orders WHERE id='rpc-order-race';"]);
+  const cancelWon = raceState.includes("cancelled|1|5|0|0|0");
+  const fulfillWon = raceState.includes("fulfilled|1|4|1|4|");
   if (winners !== 1 || (!cancelWon && !fulfillWon)) {
     throw new Error("Concurrent cancellation/fulfillment violated the one-terminal-winner invariant: winners=" + winners + "; state=" + raceState + "; results=" + JSON.stringify(terminalResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
   }
