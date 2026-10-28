@@ -536,6 +536,24 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
     expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
+    insertReclassification.run(
+      "transaction-reward-update-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "transaction_referral",
+      "transaction_referral_reward",
+      "transaction-reward-update-target",
+      100,
+      "EGP",
+      "transaction-reward-update-reclassification-key",
+    );
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("transaction-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
+    expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='transaction-reward-update-target'").run())
+      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
+    expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { amount_minor: number }).amount_minor)
+      .toBe(100);
     expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
       .toThrow(/facts are immutable/);
     expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").run())
