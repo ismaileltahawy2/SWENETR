@@ -410,6 +410,10 @@ function HomePage() {
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!selectedProduct) return;
+    if (pendingOrderProductId.current !== null && pendingOrderProductId.current !== selectedProduct.id) {
+      setMessage("هناك محاولة طلب سابقة مرتبطة بمنتج آخر ولم تُحسم نتيجتها. ارجع إلى المنتج الأصلي وأعد المحاولة ببياناته نفسها قبل بدء طلب جديد.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     const form = new FormData(event.currentTarget);
@@ -418,8 +422,10 @@ function HomePage() {
     setHasOrderIdempotencyKey(true);
     try {
       window.sessionStorage.setItem("swenetr-pending-order-key", idempotencyKey);
-      window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id);
-      pendingOrderProductId.current = selectedProduct.id;
+      if (pendingOrderProductId.current === null) {
+        pendingOrderProductId.current = selectedProduct.id;
+        window.sessionStorage.setItem("swenetr-pending-order-product", selectedProduct.id);
+      }
     } catch {
       /* server-side idempotency remains authoritative when storage is unavailable */
     }
