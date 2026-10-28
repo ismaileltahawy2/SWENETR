@@ -1649,3 +1649,31 @@ test("canonical stockout route still rejects a manufacturing year that differs f
     db.close();
   }
 });
+
+
+test("durable stockout notification recipient cannot be reassigned", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+
+    expect(() =>
+      db.query(
+        "UPDATE user_notifications SET user_id='merchant-c' WHERE id='test-notification-route-1-0'",
+      ).run(),
+    ).toThrow(/stockout notification identity is immutable/);
+
+    expect(
+      db.query(
+        "SELECT user_id, route_id, kind FROM user_notifications WHERE id='test-notification-route-1-0'",
+      ).get(),
+    ).toEqual({
+      user_id: "merchant-a",
+      route_id: "route-1",
+      kind: "stockout_referral",
+    });
+  } finally {
+    db.close();
+  }
+});
