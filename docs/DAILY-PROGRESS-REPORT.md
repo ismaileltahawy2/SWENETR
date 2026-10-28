@@ -633,3 +633,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Strengthened the Association fractional-minor-unit remainder integration assertion. It now checks the number of Budget Surplus rows (exactly one), exact remainder amount, reason, stable `budget-surplus:<allocation-id>:association` idempotency key prefix, and continued separation from Association TAHAWY entitlements.
 - Test commit: [9d5b2715981fa5611022d5dbb0e3c14ae0b8474f](https://github.com/ismaileltahawy2/SWENETR/commit/9d5b2715981fa5611022d5dbb0e3c14ae0b8474f).
 - Test-only assertion; CI pending at time of recording; no local runtime execution is claimed.
+
+
+## 2026-10-28 — prove Association surplus remains unchanged on terminal replay
+
+- Extended the Association fractional-remainder RPC integration test to retry fulfillment after the order is already terminal. The retry must be rejected, and the persisted order state, single surplus entry, exact amount/reason/idempotency key, and separate TAHAWY count must remain unchanged.
+- Test commit: [6e63b67d4c96d07a830811450358dc8d5491e0b5](https://github.com/ismaileltahawy2/SWENETR/commit/6e63b67d4c96d07a830811450358dc8d5491e0b5).
+- Test-only change; CI pending at time of recording; no local runtime execution is claimed.
