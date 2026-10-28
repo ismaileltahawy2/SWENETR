@@ -1490,3 +1490,50 @@ test("fulfilled sales by another merchant cannot qualify the origin merchant's s
     db.close();
   }
 });
+
+
+test("canonical fulfilled sales across the origin merchant's matching listings qualify after migration 0124", () => {
+  const db = createDatabase();
+
+  try {
+    db.query(`
+      INSERT INTO products
+        (id, owner_id, title, price_minor, stock, status, canonical_product_id)
+      VALUES ('origin-same-canonical-alt', 'merchant-a', 'Origin Alt Listing', 100, 0, 'active', 'canonical-1')
+    `).run();
+
+    // The three fulfilled orders are attached to origin-product, a different
+    // listing owned by the same merchant with the exact same canonical identity.
+    insertRoute(db, {
+      id: "route-canonical-sales-across-listings",
+      originalProductId: "origin-same-canonical-alt",
+      idempotencyKey: "route-canonical-sales-across-listings-key",
+    });
+
+    expect(db.query(
+      "SELECT id, route_status FROM stockout_referral_routes WHERE id='route-canonical-sales-across-listings'",
+    ).get()).toEqual({ id: "route-canonical-sales-across-listings", route_status: "created" });
+  } finally {
+    db.close();
+  }
+});
+
+test("canonical stockout route still rejects a manufacturing year that differs from verified identity", () => {
+  const db = createDatabase();
+
+  try {
+    expect(() =>
+      insertRoute(db, {
+        id: "route-wrong-manufacturing-year",
+        manufacturingYear: "2024",
+        idempotencyKey: "route-wrong-manufacturing-year-key",
+      }),
+    ).toThrow(/matching verified manufacturing year/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_referral_routes WHERE id='route-wrong-manufacturing-year'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
