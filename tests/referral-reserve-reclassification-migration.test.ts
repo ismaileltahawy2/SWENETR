@@ -21,7 +21,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -33,6 +33,8 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_budget_surplus_referral_requires_reclassification",
       "trg_referral_tree_reward_update_requires_reclassification",
       "trg_transaction_referral_reward_update_requires_reclassification",
+      "trg_referral_tree_reward_identity_immutable",
+      "trg_transaction_referral_reward_identity_immutable",
     ) as Array<{ type: string; name: string }>;
 
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
@@ -46,8 +48,10 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_budget_surplus_referral_requires_reclassification",
       "trg_referral_tree_reward_update_requires_reclassification",
       "trg_transaction_referral_reward_update_requires_reclassification",
+      "trg_referral_tree_reward_identity_immutable",
+      "trg_transaction_referral_reward_identity_immutable",
     ]));
-    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(7);
+    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(9);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
