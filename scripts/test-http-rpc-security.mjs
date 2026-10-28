@@ -551,6 +551,19 @@ END;
   const responseLossState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-response-loss')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-response-loss') AS state FROM products WHERE id='rpc-product-response-loss';"]);
   if (!responseLossState.includes("0|1|1")) throw new Error("Retry after response loss duplicated the order/event or changed stock more than once: " + responseLossState);
+
+  const mismatchedRouteRetry = await postServerFunction(placeOrderId, {
+    ...responseLossPayload,
+    stockoutRouteId: "rpc-missing-stockout-route",
+  });
+  if (mismatchedRouteRetry.response.status >= 500 || !(mismatchedRouteRetry.okValue?.t === 2 && mismatchedRouteRetry.okValue?.s === 3)) {
+    throw new Error("Same-key retry with a different stockout route was not rejected: HTTP " + mismatchedRouteRetry.response.status + " " + mismatchedRouteRetry.body.slice(0, 800));
+  }
+  const mismatchedRouteRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT stock||'|'||(SELECT COUNT(*) FROM orders WHERE product_id='rpc-product-response-loss')||'|'||(SELECT COUNT(*) FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.product_id='rpc-product-response-loss') AS state FROM products WHERE id='rpc-product-response-loss';"]);
+  if (!mismatchedRouteRetryState.includes("0|1|1")) throw new Error("Mismatched stockout-route retry changed the already committed order state: " + mismatchedRouteRetryState);
+  console.log("[http-rpc-security] idempotency replay with a changed stockout route was rejected without extra order/event or stock mutation.");
+
   console.log("[http-rpc-security] dropped post-commit HTTP response; same-key retry reconciled one order/event and one stock decrement.");
 
   const failedCheckoutPayload = { productId: "rpc-product-insert-failure", customerName: "Rollback Customer", phone: "01000000000", address: "Local integration test", quantity: 1, referralCode: "", idempotencyKey: "10000000-0000-4000-8000-000000000003" };
