@@ -527,6 +527,7 @@ END;
     upstream.on("error", () => outgoing.destroy());
     incoming.pipe(upstream);
   });
+  const responseDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
   await new Promise((resolve, reject) => {
     responseDropProxy.once("error", reject);
     responseDropProxy.listen(8804, "127.0.0.1", resolve);
@@ -539,7 +540,7 @@ END;
     responseWasDropped = true;
   }
   if (!responseWasDropped) throw new Error("Response-loss proxy unexpectedly delivered the checkout response.");
-  await new Promise((resolve) => responseDropProxy?.once("close", resolve));
+  await responseDropProxyClosed;
   responseDropProxy = undefined;
   const responseLossRetry = await postServerFunction(placeOrderId, responseLossPayload);
   if (responseLossRetry.response.status >= 500 || !(responseLossRetry.okValue?.t === 2 && responseLossRetry.okValue?.s === 2)) {
