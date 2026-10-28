@@ -127,6 +127,30 @@ function seedAssociationEntitlement(sourceId: string, beneficiaryUserId = "assoc
       'tahawy-v1', 'commission-split-v2-50-20-20-10')
   `).run();
   db.query("UPDATE orders SET status = 'fulfilled' WHERE id = 'association-source-order'").run();
+
+  // Eligibility is based on three completed sales by the receiving merchant,
+  // not the seller's source order. Seed those sales before either reward ledger.
+  for (let index = 1; index <= 3; index += 1) {
+    const saleOrderId = `association-beneficiary-sale-${sourceId}-${index}`;
+    const saleAllocationId = `association-beneficiary-allocation-${sourceId}-${index}`;
+    db.query(`
+      INSERT INTO orders (
+        id, product_id, merchant_id, customer_name, customer_phone,
+        delivery_address, quantity, unit_price_minor, total_minor, currency,
+        status, canonical_product_id
+      ) VALUES (?, 'association-match-product', ?, 'Test Customer',
+        '0000000000', 'Test Address', 1, 1000000, 1000000, 'EGP',
+        'accepted', 'association-canonical')
+    `).run(saleOrderId, beneficiaryUserId);
+    db.query(`
+      INSERT INTO commission_allocations (
+        id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+        project_share_minor, referral_share_minor, association_pool_minor
+      ) VALUES (?, ?, ?, 'EGP', 1000000, 10000, 5000, 4000, 1000)
+    `).run(saleAllocationId, saleOrderId, `commission:${saleOrderId}`);
+    db.query("UPDATE orders SET status = 'fulfilled' WHERE id = ?").run(saleOrderId);
+  }
+
   db.query(`
     INSERT INTO association_pool_rewards (
       id, allocation_id, order_id, merchant_id, matched_product_id,
