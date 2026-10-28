@@ -582,3 +582,10 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Test commit: [1538afaccd713937756c6a213e5cdfc47886735a](https://github.com/ismaileltahawy2/SWENETR/commit/1538afaccd713937756c6a213e5cdfc47886735a).
 - CI/runtime validation is pending until this commit's configured checks finish. No local runtime execution is claimed.
 - Scope remains test-only. Verify any CI failure before changing production logic; allocation rollback and detailed commission-component policy assertions remain separate follow-up work.
+
+## 2026-10-28 — assert the routed sale commission policy
+
+- Added a persisted-D1 assertion for the routed order's commission basis and allocation components: a 1,000-minor-unit EGP gross sale must produce a 10-minor-unit 1% commission split into project 5, referral-tree 2, transaction-referral 2, and association pool 1 under the existing 50/20/20/10 policy.
+- Test commit: [cc7130662de2be5e821f9c134b3f47c947f5bac4](https://github.com/ismaileltahawy2/SWENETR/commit/cc7130662de2be5e821f9c134b3f47c947f5bac4).
+- CI/runtime validation remains pending until this commit's configured checks finish; no local runtime execution is claimed.
+- This adds a regression assertion only; it does not change financial policy or allocation implementation.
