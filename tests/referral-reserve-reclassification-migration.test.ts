@@ -241,6 +241,23 @@ test("referral settlement cannot commit before both referral components are full
     expect(() => db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
+      "blank-destination-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "   ",
+      1,
+      "EGP",
+      "blank-destination-reclassification-key",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
+      .toBe(0);
+
+    expect(() => db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
       "over-cap-reclassification",
       "settlement-record",
       "settlement-allocation",
