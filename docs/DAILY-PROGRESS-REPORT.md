@@ -480,3 +480,15 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - **Change:** commit `ae4c062ff73a90e78f3e5cc72c45396711880350` updates `scripts/check-adaptation.mjs` to verify that both prior-order and concurrent-retry paths call `matchesOrderPlacementRequest`, and that the shared helper checks product, name, phone, address, quantity, referral code, authenticated customer identity, and stockout route identity. It retains the unique durable `orders.idempotency_key` migration checks and exact order-ID + creation-event reconciliation checks.
 - **Verification:** CircleCI `verify` was **pending** at the last status query: https://app.circleci.com/workflow/fcbfc0bc-5b22-4a38-9876-07636d5005a0/job/35fa19b3-a7f3-435c-801f-4f3fddffdddb. This is not yet a confirmed fix. No local Bun tests or live D1 concurrency tests were run.
 - **Safety:** no new retry-key table was added because the existing unique persisted `orders.idempotency_key` plus order/event reconciliation already form the durable record path; adding a second registry without evidence could introduce consistency problems. No merge, deployment, public release, settlement, or payout was performed.
+
+
+## 2026-10-28 — verified branch checkpoint
+
+- Active branch: fix/commission-reserve-terminal-states
+- Tested code commit: [4c344d4c53f19af10d5165d56d2b372279352840](https://github.com/ismaileltahawy2/SWENETR/commit/4c344d4c53f19af10d5165d56d2b372279352840)
+- CircleCI: ci/circleci: verify = SUCCESS ([exact job](https://app.circleci.com/workflow/dfa13273-a918-49e8-af0c-26db7d96ffc2/job/df5bc78d-f530-4648-a6ca-0f6af74edeac)). This confirms the configured checks for that commit only; no production or populated remote D1 verification is implied.
+- Overall completion: BASELINE PENDING AUDIT. The deliverable inventory and evidence denominator are not yet fully reconciled, so a whole-project percentage would be speculative.
+- Workstream status: Association eligibility/ledger regression — TESTED for this commit; migration chain, Worker/D1 concurrency and broader release gates — still open. No production deploy, merge, or money movement performed.
+- Verified work: corrected Association guard precedence and aligned fixtures so tests that target pool caps, immutable facts, and TAHAWY aggregation have valid exact-product eligibility data.
+- Next dependency-ready task: continue Phase 2 schema/migration integrity review, then validate order/inventory state behavior against the local Worker/D1 harness as the execution plan requires.
+- Tracked hours: no unmeasured session duration added. The last recorded cumulative basis remains 312 hours until a measured addition is available.
