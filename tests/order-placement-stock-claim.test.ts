@@ -137,6 +137,44 @@ test("missing creation event forces the production-style stock/order batch to ro
   }
 });
 
+test("missing stockout route intent forces the production-style order batch to roll back", () => {
+  const db = setup();
+  try {
+    db.exec(`
+      CREATE TABLE stockout_route_order_intents (
+        id TEXT PRIMARY KEY,
+        route_id TEXT NOT NULL,
+        order_id TEXT NOT NULL,
+        UNIQUE(order_id)
+      );
+    `);
+    db.query("INSERT INTO products (id,owner_id,stock,status,canonical_product_id) VALUES (?,?,?,?,?)")
+      .run("p-routed-guard", "merchant-receiver", 2, "active", "canonical-routed");
+    // Simulate an intent insert being suppressed by a trigger or constraint.
+    db.exec("CREATE TRIGGER suppress_route_intent BEFORE INSERT ON stockout_route_order_intents BEGIN SELECT RAISE(IGNORE); END");
+
+    expect(() => db.transaction(() => {
+      db.query("UPDATE products SET stock=stock-1 WHERE id='p-routed-guard' AND status='active' AND stock>=1").run();
+      db.query("INSERT INTO orders (id,product_id,merchant_id,status,idempotency_key) SELECT ?,id,owner_id,'pending',? FROM products WHERE id='p-routed-guard' AND changes()=1")
+        .run("order-routed-guard", "key-routed-guard");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','created' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)")
+        .run("event-routed-guard", "order-routed-guard", "order-routed-guard");
+      db.query("INSERT INTO stockout_route_order_intents (id,route_id,order_id) SELECT ?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)")
+        .run("intent-routed-guard", "route-1", "order-routed-guard", "order-routed-guard", "p-routed-guard", "merchant-receiver", "canonical-routed");
+      // A required route intent missing from a routed order must fail the batch.
+      db.query("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'order_creation_guard',NULL WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id AND i.route_id=?)))")
+        .run("route-creation-guard", "order-routed-guard", "event-routed-guard", "order-routed-guard", "merchant-receiver", "route-1", "route-1");
+    })()).toThrow();
+
+    expect(db.query("SELECT stock FROM products WHERE id='p-routed-guard'").get()).toEqual({ stock: 2 });
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='order-routed-guard'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE order_id='order-routed-guard'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_order_intents WHERE order_id='order-routed-guard'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("competing order attempts cannot oversell the final stock unit", () => {
   const db = setup();
   try {
