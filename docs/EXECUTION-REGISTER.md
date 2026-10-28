@@ -1465,3 +1465,13 @@ A fresh read of the GitHub commit-status endpoint for branch HEAD `d8f631d8daa2a
 https://app.circleci.com/workflow/b81b565b-95f9-4bff-84ab-4bf8b1d31dfe/job/5bca956a-8b4b-4e06-8980-ac415edb4873
 
 An earlier connector status response for this SHA returned failure with a different target URL; the fresh commit-status API response is authoritative for this checkpoint and supersedes that earlier transient reading. Do not treat the documentation-only commit as a new source-code test run; CI passed for the checked tree, while the D1 concurrency evidence gap above remains open.
+
+
+## Current branch verification and next gate — 2026-10-28 03:33 UTC
+
+- Working branch HEAD checked directly: `88e316c594fa78609e3d40c69721ce0d2c2c8d77`.
+- GitHub combined commit status for that exact SHA: `ci/circleci: verify = success` (CircleCI target: https://app.circleci.com/workflow/8b67465a-2948-4921-b2d6-74676a836f67/job/1aa85a4c-2b80-4331-a9e7-413d52dba31b).
+- The green status is evidence for the checked tree's configured CI only. It does not close the documented Phase 3 D1 concurrency/idempotency acceptance gap, and this review did not run the test suite locally.
+- The local D1 harness is explicitly isolated by the test-only Wrangler config, zero placeholder database ID, and `--local` commands. Its current contract is migration idempotence plus schema/trigger smoke checks; it does not yet invoke the actual `placeOrder` server-function path under D1 batch semantics.
+- **Ordered next action remains Phase 2/3:** review the schema-test migration bootstrap and Wrangler migration-ledger behavior without renumbering the six colliding prefixes; then add a local-only Worker/D1-compatible order-placement test for failed stock claim, persisted creation-event reconciliation, same-key concurrent retry, and mismatched-payload rejection. Keep payout, remote/production writes, deployment, and PR integration disabled.
+
