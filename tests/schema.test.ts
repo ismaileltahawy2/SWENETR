@@ -61,6 +61,18 @@ describe("ordered D1 commerce migrations", () => {
     ]);
   });
 
+  test("final stockout notification audit trigger blocks reclassification into route evidence", () => {
+    const trigger = db.query<{ sql: string }, []>(
+      "SELECT sql FROM sqlite_master WHERE type='trigger' AND name='trg_stockout_notification_audit_fields_immutable'",
+    ).get();
+
+    expect(trigger?.sql).toContain("OLD.kind = 'stockout_referral'");
+    expect(trigger?.sql).toContain("NEW.kind = 'stockout_referral'");
+    expect(trigger?.sql).toContain("OLD.route_id IS NOT NULL");
+    expect(trigger?.sql).toContain("NEW.route_id IS NOT NULL");
+    expect(trigger?.sql).toContain("NEW.message IS NOT OLD.message");
+  });
+
   test("order transition guard sentinels use the NOT NULL rollback constraint", () => {
     const source = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
 
