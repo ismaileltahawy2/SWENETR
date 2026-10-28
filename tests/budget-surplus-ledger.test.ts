@@ -15,8 +15,8 @@ function migratedDatabase() {
     .run("surplus-merchant", "Surplus Merchant", "surplus-merchant@example.invalid", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
     .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10);
-  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?)")
-    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP", "surplus-canonical");
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("surplus-order", "surplus-product", "surplus-merchant", "Test Customer", "0000000000", "Test fixture address", 1, 100_000, 100_000, 100_000, "EGP");
   db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
     .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 1_000, 500, 400, 100);
   db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
