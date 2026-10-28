@@ -216,8 +216,6 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
-  const ip = requestIp();
-  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const db = requireDb();
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
@@ -240,6 +238,10 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     if (prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
+  // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
+  // New order attempts still fail closed when the request IP cannot be established.
+  const ip = requestIp();
+  if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى بعد قليل." };
   const rateKey = await digestKey("order:" + ip);
   if (await incrementRateLimit(db, rateKey) > 20) return { ok: false as const, message: "تم تجاوز عدد الطلبات المسموح بها مؤقتًا. انتظر 15 دقيقة ثم حاول مرة أخرى." };
   const product = await db.prepare("SELECT id,owner_id,title,price_minor,currency,stock,status,canonical_product_id,deleted_at FROM products WHERE id=?").bind(data.productId).first<Pick<Product,"id"|"owner_id"|"title"|"price_minor"|"currency"|"stock"|"status"|"canonical_product_id"> & { deleted_at: string | null }>();
