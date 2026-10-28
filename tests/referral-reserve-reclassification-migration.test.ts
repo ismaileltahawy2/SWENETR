@@ -599,10 +599,40 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
 
+    insertReclassification.run(
+      "transaction-referral-surplus-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "transaction_referral",
+      "budget_surplus",
+      "transaction-referral-surplus",
+      100,
+      "EGP",
+      "transaction-referral-surplus-reclassification-key",
+    );
+    db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+      .run("transaction-referral-surplus", "settlement-allocation", "referral", 100, "EGP", "no_referral_attribution", "transaction-referral-surplus-key");
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run())
-      .toThrow(/CHECK constraint failed|complete conserved held destinations/i);
-    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
-      .toBe("preparing");
+      .not.toThrow();
+    expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string | null }).status)
+      .toBe("committed");
+    expect((db.query("SELECT committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { committed_at: string | null }).committed_at)
+      .not.toBeNull();
+    expect(() => insertReclassification.run(
+      "late-reclassification-after-commit",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "late-surplus-destination",
+      1,
+      "EGP",
+      "late-reclassification-after-commit-key",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='settlement-record'").get() as { count: number }).count)
+      .toBe(4);
   } finally {
     db.close();
   }
