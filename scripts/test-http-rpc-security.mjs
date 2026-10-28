@@ -627,6 +627,15 @@ END;
   if (authenticatedCandidates.response.status >= 500 || authenticatedCandidates.okValue?.s !== 2) {
     throw new Error("Ineligible origin product did not produce a safe empty stockout-candidate result: HTTP " + authenticatedCandidates.response.status + " " + authenticatedCandidates.body.slice(0, 800));
   }
+  const foreignOriginRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-checkout",
+    receivingProductId: "rpc-product-checkout",
+    idempotencyKey: "10000000-0000-4000-8000-000000000026",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (foreignOriginRoute.response.status >= 500 ||
+      !(foreignOriginRoute.okValue?.t === 2 && foreignOriginRoute.okValue?.s === 3)) {
+    throw new Error("Authenticated merchant was allowed to create a route for another merchant's origin product: HTTP " + foreignOriginRoute.response.status + " " + foreignOriginRoute.body.slice(0, 800));
+  }
   const foreignOriginCandidates = await postServerFunction(listStockoutReferralCandidatesId, {
     originalProductId: "rpc-product-checkout",
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
