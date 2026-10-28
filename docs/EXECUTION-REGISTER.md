@@ -1431,3 +1431,15 @@ Fresh verification at this checkpoint:
 ### Next ordered action
 
 Continue Phase 2 by reconciling the full migration ledger and the local-only D1 harness, then Phase 3 by reviewing the exact creation-event/idempotency and state-transition boundary against D1 batch semantics. The current CI pass is not evidence of live D1 concurrency. Keep settlement writer, payout, production database writes, merging to main, and public release disabled. Whole-project and workstream completion percentages remain **Baseline pending audit** until the deliverable register has complete evidence links.
+
+
+## Phase 3 evidence boundary — order placement vs D1 behavior — 2026-10-28
+
+Inspection of the current order-placement tests and local D1 harness establishes this evidence boundary:
+
+- `tests/order-placement-stock-claim.test.ts` uses Bun's in-memory `bun:sqlite` database and hand-written SQL that mirrors the service batch. It covers stock-claim failure, rollback, missing creation event, competing final-unit attempts, same-key retry, unique-key collision rollback, and stale price snapshot rejection. These are valuable SQLite regression tests, but the helper is not the production server function and does not itself reproduce Cloudflare D1's batch API/runtime.
+- `scripts/test-d1-local.sh` intentionally uses the local Wrangler D1 emulator and placeholder database ID. It applies migrations twice, lists the migration ledger, and checks required columns/tables/triggers and the owner-policy default. It does not currently execute a concurrent order-placement scenario through the actual Worker/server-function boundary.
+- Therefore the current green CI run supports the configured test suite and local D1 schema/migration smoke checks, but **does not establish D1 concurrency/idempotency behavior**. This is an explicit evidence gap, not a confirmed production bug.
+- Acceptance work for the next Phase 3 gate: add a Worker/D1-compatible test or deterministic adapter-level regression that exercises the real order-placement batch path and proves (a) a failed stock claim cannot create an order/event, (b) ambiguous batch outcome is reconciled using the request's stable idempotency key and persisted creation event, (c) same-key concurrent attempts create at most one order and decrement stock once, and (d) mismatched payload reuse is rejected. Run it only against local/test resources; do not introduce remote D1 access or production writes.
+
+No source/test behavior was changed as part of this evidence review. Keep the task marked **IN PROGRESS / not D1-concurrency verified** until such a test is added and the exact commit has a passing CI result.
