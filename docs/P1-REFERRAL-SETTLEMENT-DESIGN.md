@@ -189,3 +189,16 @@ Added `src/lib/commerce/referral-settlement-plan.ts` with `buildReferralSettleme
 ### Human policy gate before transaction-referral reward writes
 
 The verified order evidence currently binds one order to one selected route and snapshots both `original_merchant_id` and `receiving_merchant_id`. The reward table separately stores `beneficiary_merchant_id` and `referred_to_merchant_id`, but no existing implementation defines which side of a stockout reroute is the 20% transaction-referral beneficiary. Do not infer the answer from column names or route history: it changes merchant entitlements. Before enabling the runtime writer, the owner must confirm whether the beneficiary is (a) the original merchant who initiated the reroute, (b) the receiving merchant who fulfilled the sale, or (c) an explicitly defined equal split across both/other order-evidenced route participants. Until that decision is recorded, the pure planner can be tested with verified IDs, but production attribution and reward writes must remain disabled. Registration-tree attribution remains independently resolvable from the fulfilled customer's `customer_user_id` and verified `referral_tree_edges`; absent/invalid ancestry routes that component to the truthful referral-surplus reason rather than a partial reward.
+
+## Evidence status correction — 2026-10-28
+
+This addendum supersedes the 2026-10-27 statements above that described route-to-order evidence as not yet migrated. The active branch now contains:
+
+- `migrations/0120_stockout_route_order_evidence.sql`: append-only route-intent rows bind a notified route to its exact pending receiving-product order; fulfilled-evidence rows bind the same intent to a fulfilled order and its commission allocation.
+- `migrations/0129_stockout_intent_order_idempotency_immutable.sql`: prevents rewriting an order's idempotency key after its route intent is recorded.
+- `src/lib/api/commerce.functions.ts`: `placeOrder` accepts optional `stockoutRouteId`, resolves the route from the database, creates the intent in the order batch, and fulfillment attempts to insert the matching fulfilled-evidence row. The fulfillment guard checks that routed orders have matching evidence.
+- `tests/stockout-referral-routes-migration.test.ts`: contains regression coverage for route intent identity/idempotency and fulfilled-evidence linkage.
+
+These are repository-level implementation facts; they do not by themselves prove the live test suite passed on every branch or establish that stockout evidence is sufficient for a referral payout. The current CI status for commit `9a4b097649e0b6c7d95a2638f5b4f61c67dea1e2` is **success** as of 2026-10-28 17:00:34 UTC.
+
+The separate beneficiary-level referral settlement writer remains unverified. Migration `0122_referral_reserve_reclassification_ledger.sql` defines the settlement/reclassification tables and fail-closed guards, but its own header explicitly says it adds no runtime writer. Do not interpret the route evidence work as enabling reward settlement or payout. Before implementing that writer, inspect the full commit-batch behavior and add end-to-end tests for atomic settlement, duplicate requests, conditional zero-row writes, and rollback. Payout remains disabled.
