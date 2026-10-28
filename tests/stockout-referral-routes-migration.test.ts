@@ -779,6 +779,23 @@ test("stockout referral notifications are durable and unique per recipient", () 
       db.query("SELECT COUNT(*) AS count FROM user_notifications WHERE route_id='route-1'").get(),
     ).toEqual({ count: 2 });
 
+    db.query(
+      "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id='route-1'",
+    ).run();
+    insertRoute(db, {
+      id: "route-2",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
+      idempotencyKey: "route-idempotency-2",
+    });
+
+    expect(() =>
+      db.query(
+        "UPDATE user_notifications SET route_id='route-2' WHERE id='notification-origin'",
+      ).run(),
+    ).toThrow(/audit identity is immutable/);
+
     expect(() =>
       db.query(
         `INSERT INTO user_notifications
