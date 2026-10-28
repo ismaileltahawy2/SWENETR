@@ -595,3 +595,9 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Expanded the existing injected `commission_component_accruals` failure test to assert rollback across nine persisted outcomes: order remains accepted; no commission allocation, component accrual, order event, commission reserve, Association pool reward, Association TAHAWY reward, or fulfilled-route evidence survives; and product stock remains unchanged.
 - Test commit: [eb747f0ed6585b247134ab22abd994a723606747](https://github.com/ismaileltahawy2/SWENETR/commit/eb747f0ed6585b247134ab22abd994a723606747).
 - The change strengthens assertions only; configured CI is pending and no local runtime result is claimed.
+
+## 2026-10-28 — verify ledger consistency in terminal-state races
+
+- Strengthened the concurrent cancellation-versus-fulfillment Worker RPC assertion: a cancellation winner must leave stock unchanged and zero allocation/component/reserve rows; a fulfillment winner must leave exactly one allocation and four commission component accruals alongside the single terminal event and one-unit stock decrement.
+- Test commit: [03ea1ab889fdcf0ec4bcba3f7c0f268f8f645c39](https://github.com/ismaileltahawy2/SWENETR/commit/03ea1ab889fdcf0ec4bcba3f7c0f268f8f645c39).
+- This is test-only coverage. CI result is pending at commit time; no local runtime execution is claimed.
