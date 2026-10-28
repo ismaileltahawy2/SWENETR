@@ -1603,3 +1603,10 @@ This closes the previously documented *test-design gap* for a lost client respon
 - Added a focused regression to `tests/commerce-security.test.ts` asserting that the fulfillment handler writes `stockout_route_fulfilled_evidence` from the matching route intent, order, and commission allocation, and that the fulfillment commit guard requires matching evidence for routed orders.
 - This is a source-contract regression, not a substitute for executing the authenticated Worker/D1 stockout flow. The local Worker/D1 suite still lacks end-to-end stockout route cases as recorded above.
 - Test commit: `f7dda547829a05f8606a7ca40f4d49cbbd1f9330`. CircleCI was `pending` at the last status check: https://app.circleci.com/workflow/b1b587e1-8112-451e-8c5e-e13e7312d095/job/38d6c415-8105-4c37-bc84-99a52d6464e9. Do not mark this regression tested until the exact commit's CI status is refreshed.
+
+
+## 2026-10-28 — routed order intent binding regression
+
+- Added `tests/commerce-security.test.ts` coverage for the order-placement contract: a stockout route must match the selected receiving product, receiving merchant, and verified canonical identity; the order intent binds the same request idempotency key; the conditional intent insert is part of the order-creation batch; and the commit guard requires that exact route intent before success can be reported.
+- **CI evidence:** CircleCI `ci/circleci: verify = success` for test commit `1cf5080f8eb8bab733f0363d9076ffabfafce4df`: https://app.circleci.com/workflow/ac5ea4ea-0b1f-455b-b366-0d64d9f549d1/job/bd257f90-dc7e-4dac-9685-54bf9446ef76.
+- **Still open:** the local built-Worker/D1 RPC suite does not yet run the complete stockout route lifecycle end to end; source-contract and SQLite migration tests do not replace that integration coverage.
