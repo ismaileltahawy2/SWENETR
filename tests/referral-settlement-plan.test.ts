@@ -85,3 +85,25 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
   expect(() => buildReferralSettlementPlan({ ...base, verifiedRootToLeafUserIds: [" root-user"] }))
     .toThrow(/participant ids must be non-empty trimmed strings/);
 });
+
+test("settlement planner conserves small aggregate referral pools across missing and present attribution", () => {
+  for (let aggregate = 0; aggregate <= 128; aggregate += 1) {
+    for (let treeCount = 0; treeCount <= 4; treeCount += 1) {
+      for (let merchantCount = 0; merchantCount <= 4; merchantCount += 1) {
+        const treePool = Math.floor(aggregate / 2);
+        const transactionPool = aggregate - treePool;
+        const plan = buildReferralSettlementPlan({
+          allocationReferralShareMinor: aggregate,
+          referralTreeShareMinor: treePool,
+          transactionReferralShareMinor: transactionPool,
+          verifiedRootToLeafUserIds: Array.from({ length: treeCount }, (_, index) => `ancestor-${index}`),
+          verifiedEligibleMerchantIds: Array.from({ length: merchantCount }, (_, index) => `merchant-${index}`),
+        });
+
+        expect(plan.totalReclassifiedMinor).toBe(aggregate);
+        expect(plan.treeRewards.reduce((sum, share) => sum + share.amountMinor, 0) + plan.treeSurplusMinor).toBe(treePool);
+        expect(plan.transactionRewards.reduce((sum, share) => sum + share.amountMinor, 0) + plan.transactionSurplusMinor).toBe(transactionPool);
+      }
+    }
+  }
+});
