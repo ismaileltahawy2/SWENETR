@@ -25,31 +25,37 @@ A reviewed settlement operation must atomically resolve the entire allocation's 
 7. Keep all payout status changes blocked. This work only establishes held entitlements; payout requires a distinct later approval/reconciliation workflow with beneficiary authorization, reversals/compensation, audit, and idempotency.
 8. Ensure duplicate requests return the prior result, competing requests cannot over-allocate, and failed/partial batches leave the original reserve and all ledger facts unchanged.
 
-## Additional evidence gap found during route-schema review (2026-10-27)
+## Route-to-order evidence — reconciled checkpoint (2026-10-29)
 
-The current `stockout_referral_routes` schema (migration `0108`) records the original/receiving products and merchants, canonical identity, attempt number, and notification/routing status. It has **no order ID, fulfilled-sale ID, or immutable link to a downstream order**. A route in `restock_notified` therefore proves that a matching product route was recorded and both merchants were notified; it does not prove that a buyer purchased the receiving product or that the sale fulfilled.
+The original 2026-10-27 note below described a gap in migration 0108. That gap has since been partially closed by migration 0120, `stockout_route_order_evidence`, and the fulfillment path in `src/lib/api/commerce.functions.ts`. Treat the older note as historical, not as a statement of current schema.
 
-Consequences and guardrails:
+Verified by source inspection:
 
-- Do not create a transaction-referral reward from route existence, route count, a product match, or a caller-supplied order/merchant ID alone.
-- Before any transaction-referral settlement, design a durable route-to-order evidence contract that links a specific receiving-product order to a specific route, verifies the order's merchant/product/canonical identity and fulfilled terminal state, and handles cancellations, returns, duplicate orders, and repeated route attempts.
-- Preserve append-only route facts and immutable order snapshots. If the relationship needs a new table, prefer a dedicated evidence/link table with unique constraints and explicit reversal/compensation semantics rather than mutating historical route identity.
-- Update the route-to-order contract, shared 40% reserve reclassification, payout gates, migration tests, and rollback tests as one reviewed design change. Do not add a reward writer or weaken conservation triggers before that contract is approved.
+- `stockout_route_order_intents` links one pending order to a route, snapshots original/receiving products and merchants, canonical identity, manufacturing year, and idempotency key; `order_id` and `idempotency_key` are unique.
+- `stockout_route_fulfilled_evidence` links the route intent, fulfilled order, and commission allocation; `order_id`, `allocation_id`, and `route_intent_id` are unique.
+- Insert guards verify the pending/fulfilled order, receiving product and merchant, canonical identity, route state, and matching commission allocation. Both evidence tables are immutable and append-only.
+- The fulfillment transaction inserts the fulfilled evidence only when the matching route intent and fulfilled order/allocation are present.
+- The schema and writer establish route-to-order evidence; they do **not** implement the complete transaction-referral settlement writer or authorize payouts.
 
-This is a confirmed schema-level blocker, not a test failure: no runtime test was run as part of this review.
+Remaining limits:
 
-### Proposed route-to-order evidence contract (design only; not migrated)
+- Do not create transaction-referral rewards from route existence alone. A future writer must consume the persisted fulfilled-evidence row and independently resolve the eligible merchants from trusted database facts.
+- Keep registration-tree ancestry separate from transaction-referral route attribution.
+- The 40% reserve must not coexist with replacement rewards/surplus as double-counted active value. Reclassification, reward creation, surplus creation, settlement commit, and idempotency must remain atomic and conserved.
+- Return/cancellation/reversal compensation and concurrent duplicate settlement behavior still require explicit end-to-end coverage before settlement is accepted.
+- No runtime test was run as part of this documentation review; these findings come from reading migration 0120, the fulfillment writer, and existing test source.
 
-A future implementation should use two dedicated append-only relations rather than adding mutable attribution fields to historical route rows: one for the route selected when an order is created, and one for evidence that the same order later reached fulfilled state. A single row cannot truthfully represent both a pending intent and a completed sale without a mutable status field. Candidate minimum facts:
+The following earlier proposal is retained as history of the design idea. Its two-table route-intent/fulfilled-evidence structure is now represented by migration 0120, but the remaining settlement and compensation gates above are still open.
 
-- Route-intent relation: stable intent ID, `route_id`, `order_id`, idempotency key, and immutable route/product/merchant identity snapshot captured when the pending order is created. Enforce one route intent per order and ensure the order is for that route's receiving product and merchant.\n- Fulfilled-evidence relation: stable evidence ID, `route_id`, `order_id`, `allocation_id`, evidence timestamp, and a canonical JSON snapshot of the verified checks; require a matching prior intent.
-- A unique constraint on `order_id` so one order cannot be attributed to multiple stockout routes. Do not make `route_id` unique without an explicit business decision: one reroute may plausibly result in more than one independent customer order.
-- Insert fulfilled evidence only after the order is `fulfilled`, the commission allocation exists for that same order, the order product equals the route's receiving product, the order merchant equals the route's receiving merchant, and the product canonical identity equals the route identity.
-- Verify route state is `restock_notified` or `listing_hidden`; a bare `created` route is not sufficient evidence.
-- Preserve a snapshot of the route/order/allocation identifiers and the exact eligibility rule version. The caller must not supply trusted merchant, product, allocation, fulfillment, or canonical identity facts without the database resolver independently matching them.
-- Keep reversal/return handling in a separate append-only compensating evidence/ledger path; do not delete or rewrite a fulfilled-order evidence row. The eventual reward writer and reserve reclassification must share one transaction and idempotency contract.
+### Historical proposed route-to-order evidence contract
 
-Before implementing this candidate, review the cardinality and lifecycle against the approved transaction-referral policy and existing order/commission state machine. This section is a proposed design contract, not evidence that the table or runtime resolver exists.
+The design called for two append-only relations: one for the route selected when an order is created, and one for evidence that the same order later reached fulfilled state. A single row should not represent both a pending intent and a completed sale through a mutable status field.
+
+- Route-intent relation: stable intent ID, `route_id`, `order_id`, idempotency key, and immutable route/product/merchant identity snapshot captured when the pending order is created.
+- Fulfilled-evidence relation: stable evidence ID, `route_id`, `order_id`, `allocation_id`, evidence timestamp, and verified route/order identity; require a matching prior intent.
+- A unique constraint on `order_id` prevents one order from being attributed to multiple routes. `route_id` is not unique because one route may plausibly lead to multiple independent customer orders.
+- Insert fulfilled evidence only after the order is `fulfilled`, the commission allocation exists for that same order, and product, merchant, canonical identity, and route intent all match.
+- Preserve append-only evidence and use a separate compensating path for returns or reversals. The eventual reward writer and reserve reclassification must share one transaction and idempotency contract.
 
 ## Required database invariants and regression cases
 
