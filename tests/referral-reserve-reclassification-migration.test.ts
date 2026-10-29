@@ -643,6 +643,11 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/canonical commit timestamp/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
+    // Fractional seconds are parseable but are not part of the canonical 19-character timestamp format.
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-10-29 00:00:00.123' WHERE id='settlement-record'").run())
+      .toThrow(/canonical commit timestamp/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
     db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
     expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
       .toMatchObject({ status: "committed" });
