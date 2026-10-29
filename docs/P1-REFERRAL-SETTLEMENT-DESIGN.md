@@ -25,6 +25,18 @@ A reviewed settlement operation must atomically resolve the entire allocation's 
 7. Keep all payout status changes blocked. This work only establishes held entitlements; payout requires a distinct later approval/reconciliation workflow with beneficiary authorization, reversals/compensation, audit, and idempotency.
 8. Ensure duplicate requests return the prior result, competing requests cannot over-allocate, and failed/partial batches leave the original reserve and all ledger facts unchanged.
 
+## Owner decision gate — transaction-referral beneficiary after stockout reroute
+
+**Decision status: unresolved; do not encode an attribution rule in a runtime settlement writer yet.** When an original merchant's product is out of stock and the order is completed by a rerouted merchant, the 20% transaction-referral component needs an explicit owner-approved beneficiary rule. The currently documented evidence proves which route and fulfilled order are linked; it does not itself decide who owns the commission.
+
+Options to decide explicitly:
+
+1. **Original merchant** — the merchant who initiated/accepted the reroute receives the transaction-referral component.
+2. **Fulfilling merchant** — the merchant whose inventory actually fulfilled the order receives it.
+3. **Defined split** — divide the component between original and fulfilling merchant(s), with exact percentages, eligibility rules, and deterministic minor-unit remainder handling written down.
+
+Before implementation, record the selected option, whether it applies identically across all reroutes (up to the existing route limit), how ineligible parties are handled, and whether the component becomes Budget Surplus when no eligible beneficiary exists. Preserve the existing 20% component cap and combined 40% reserve regardless of the choice. This is a policy decision, not something to infer from route evidence or caller input.
+
 ## Route-to-order evidence — reconciled checkpoint (2026-10-29)
 
 The original 2026-10-27 note below described a gap in migration 0108. That gap has since been partially closed by migration 0120, `stockout_route_order_evidence`, and the fulfillment path in `src/lib/api/commerce.functions.ts`. Treat the older note as historical, not as a statement of current schema.
