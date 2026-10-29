@@ -226,3 +226,19 @@ This is a test-coverage finding from reading the current test source; these case
 A fresh source review of `tests/referral-reserve-reclassification-migration.test.ts` on `fix/commission-reserve-terminal-states` finds **five top-level tests**, not the two described in the 2026-10-28 audit above. The fifth test contains a populated fulfilled-allocation fixture and exercises several additional cases, including rejection of incomplete commit, mismatched/invalid reclassification facts, duplicate reclassification idempotency/destination, successful `preparing → committed` after conserved held destinations exist, post-commit write rejection, and conservation of the full 40% reserve. The earlier audit's blanket statements that no successful populated settlement or preparing-to-committed path is covered are therefore stale and superseded by this correction.
 
 Remaining gaps are narrower and still material: this migration test does not prove that a production runtime writer performs an atomic D1 batch with rollback after a later write fails; it does not prove API-level duplicate settlement requests return the prior result; and it does not resolve the human policy gate for who receives the transaction-referral share after stockout rerouting. SQLite migration coverage is not equivalent to Worker/D1 adapter integration. No runtime settlement writer or payout is enabled by these tests. This is a source audit only; no local Bun test run is claimed here.
+
+## Next integration-test gate — required before any runtime writer
+
+The next implementation step is test-first and must remain separate from payout. Add Worker/D1-adapter tests (not only raw SQLite migration tests) for these cases before writing a settlement handler:
+
+| Case | Required assertion |
+| --- | --- |
+| Atomic rollback | Seed a fulfilled v2 order, exact held 40% referral reserve, and verified attribution. Force a later conditional write in the batch to fail. Assert no settlement header, reclassification, reward, or surplus write remains and the reserve remains fully held. |
+| Conditional row counts | Simulate a stale/missing source reserve or a destination insert that fails its precondition. The operation must reject instead of treating a zero-row write as success. |
+| Duplicate request | Repeat the same idempotency key after a successful held settlement. Return the existing committed settlement/result and do not create extra rewards, surplus, or reclassification rows. |
+| Conflicting request | Reuse an idempotency key with a different allocation/order or attribution snapshot. Reject without modifying the first result. |
+| Concurrent attempts | Race two requests against the same allocation/reserve. Exactly one can consume the reserve; the other returns the prior result or a controlled conflict, with aggregate conservation intact. |
+| Attribution evidence | Reject a transaction-referral beneficiary without a persisted verified fulfilled-route link; do not accept a referral-code string or caller-provided merchant ID as evidence. |
+| Payout boundary | Verify all created entitlements remain held and that no test path marks them paid or transfers money. |
+
+For every failure case, assert the persisted state after the operation—not just that the promise/query throws. Keep the test fixture isolated and use the repository's actual Worker/D1 adapter and batch semantics. Until these tests pass and the transaction-referral beneficiary policy is explicitly approved, keep the runtime writer absent and the existing fail-closed guards unchanged.
