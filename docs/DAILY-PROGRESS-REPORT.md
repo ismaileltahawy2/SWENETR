@@ -757,3 +757,12 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Re-read `src/lib/commerce/referral-settlement-plan.ts`, its tests, and `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`: the planner is pure/deterministic and checks exact component/aggregate conservation, but it does not write to the database. Existing route-to-order evidence is implemented; complete settlement writer, atomic D1 reclassification, duplicate-request replay, concurrent settlement exclusion, and reversal compensation remain separate acceptance gates.
 - Owner decision still required before production attribution: who receives the transaction-referral 20% when a stockout reroute completes the order (original merchant, fulfilling merchant, or a defined split). No default is inferred.
 - No local tests were run during this review; no payout, live financial movement, merge, or deployment was performed. Treat this checkpoint as source/status review only.
+
+
+## 2026-10-29 — PR #42 timestamp guard exact-SHA verification
+
+- Polled the combined GitHub commit status for PR #42's latest head `76d7017ae7bf2487e46662c845a0b535f8ce3ade`: CircleCI `ci/circleci: verify` is now **success**: https://app.circleci.com/workflow/b282f66e-3d77-4a70-8a19-98ac4e0d9796/job/e7533392-e3eb-44a5-a41d-6ed4a0ad9f9c.
+- The previously failing explicit trigger-list assertion remains reverted; the latest successful head still includes the canonical timestamp guard and regression assertion for SQLite-normalized impossible date `2026-02-30 00:00:00`. The earlier CI failure cause remains unknown because its job logs were inaccessible; do not attribute a cause without logs.
+- PR #42 remains a draft/open stacked PR dependent on PR #40; it has not been merged. This verifies only its configured CircleCI check, not a local Bun test run, the full settlement writer, production D1, payout, or deployment.
+- Next work remains constrained by the unresolved owner policy for the 20% transaction-referral beneficiary on stockout-rerouted orders. Continue policy-neutral review/testing only; do not enable the runtime settlement writer or payout before that decision and Worker/D1 atomicity/idempotency/reversal gates are resolved.
+- No additional work hours are asserted in this entry; the historical 312-hour baseline is unchanged.
