@@ -783,3 +783,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Focused independent in-memory SQLite simulation rejected impossible date `2026-02-30 00:00:00`, fractional seconds, malformed text, and ISO separator, while accepting the exact canonical form. This is not a full migration/Bun test.
 - Current head's CircleCI check reports **failure**: https://circleci.com/gh/ismaileltahawy2/SWENETR/2630. Failure logs require login; exact cause remains unknown. PR #42 description has been corrected to show the current failure and evidence boundary. Do not call this change verified until CI failure is diagnosed and a passing run is recorded.
 - PR #39 and #40 also have latest observed failing status results with inaccessible logs; no cause is inferred. No PR merged, no payout or settlement writer enabled, and no deployment occurred. No new hours claimed; historical 312-hour baseline unchanged.
+
+
+## 2026-10-29 — canonical timestamp follow-up CI refresh
+
+- Fresh exact-SHA combined-status polls now report CircleCI **success** for PR #42 head `94c95a369424aeba7cd321bdc7c1304f4a76d6fc`: https://app.circleci.com/workflow/cef57de0-692d-4181-b7c6-fc4113174224/job/7a229dfc-a215-492e-869b-e5be4e2e90f4. An earlier poll had reported failure for this same SHA; the inconsistent status history is preserved rather than erased. PR #42 description has been updated with the fresh result.
+- The progress-report documentation commit `6d7776b1a598a88a6881489a1108c10ec58b31fa` also now reports CircleCI **success**: https://app.circleci.com/workflow/390ea032-e9fa-4fb0-929f-5e0dd5adc658/job/dfbdbc0d-5570-4c2a-98d7-9b75d2cd0727.
+- The timestamp trigger and regression test now enforce exact 19-character canonical values, including rejection of fractional-second suffixes. Evidence remains configured CI plus a focused in-memory SQLite trigger simulation; no local Bun suite is claimed.
+- PR #39/#40 statuses remain separately reported as failing in the latest recorded check, with inaccessible logs and unknown root cause. PR #42 remains draft/open and unmerged; no payout, live settlement writer, or deployment occurred. No new hours claimed.
