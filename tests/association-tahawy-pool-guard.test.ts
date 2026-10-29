@@ -294,6 +294,17 @@ describe("TAHAWY Association pool context guard", () => {
     }
   });
 
+  test("reports canonical amount errors before Association eligibility errors", () => {
+    db.close();
+    resetDatabase("1000", true, 2);
+
+    expect(() => insertAssociationReward("0")).toThrow(
+      /TAHAWY Association amount must be a canonical positive decimal integer/,
+    );
+    expect(db.query("SELECT COUNT(*) AS count FROM association_reward_tahawy").get())
+      .toEqual({ count: 0 });
+  });
+
   test("Association reward source facts cannot be deleted or reassigned", () => {
     insertAssociationReward("400", "association-reward-immutable");
     // Use a real alternate owner so this assertion proves the immutability guard,
