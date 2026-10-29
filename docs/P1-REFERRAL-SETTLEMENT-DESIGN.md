@@ -250,3 +250,10 @@ For every failure case, assert the persisted state after the operation—not jus
 - PR #39 commit `69ce3222450f4edc9c8d468b2a00a4a5c8177f51` currently reports **failure** in CircleCI (https://circleci.com/gh/ismaileltahawy2/SWENETR/2609). The failure details remain unavailable through the connected GitHub status response, so its cause is **unknown**, not diagnosed.
 - PR #40 is a separate open draft with the stronger malformed-timestamp transition test. Its earlier reported successful CI run is separate evidence and does not repair or merge PR #39 automatically.
 - No new settlement runtime code, payout path, production deployment, or live financial operation is enabled by this status update.
+
+
+## Verification status reconciliation — 2026-10-29 10:14 UTC
+
+- Documentation branch head `a74d9044e832f63a51b6eaba3848703849f848be` now reports CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/ceb0187a-918a-440d-af2d-94a027e08a2f/job/cedcecfc-da84-44ff-bfab-39e2d402d1c0. This supersedes the earlier pending observation. It verifies the configured CI job for that exact commit; no local test execution or merge is implied.
+- PR #39 remains an unresolved failed CI result for commit `69ce3222450f4edc9c8d468b2a00a4a5c8177f51`. Its added malformed-timestamp assertion targets an already committed settlement, where the immutable-header guard rejects updates regardless; PR #40 separately adds a stronger preparing-to-committed transition attempt. PR #40's exact commit has a successful CI status. Keep PR #39's failure cause unknown until logs are available.
+- The current schema guard validates `datetime(NEW.committed_at) IS NULL` during the permitted preparing-to-committed header update, and the transition test is on PR #40. No runtime writer, payout, merge, deployment, or live financial operation is enabled.
