@@ -285,7 +285,7 @@ describe("TAHAWY Association pool context guard", () => {
   });
 
   test("rejects non-canonical TAHAWY amount strings", () => {
-    for (const amount of ["01000", "-1", "+1", "1.5", " 1", "1 ", ""]) {
+    for (const amount of ["01000", "000", "0001000", "-1", "+1", "1.5", " 1", "1 ", "", "١"]) {
       expect(() => insertAssociationReward(amount), `amount=${JSON.stringify(amount)}`).toThrow(
         /TAHAWY Association amount must be a canonical positive decimal integer/,
       );
