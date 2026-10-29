@@ -227,6 +227,7 @@ WHEN OLD.status<>'preparing'
   OR NEW.attribution_snapshot IS NOT OLD.attribution_snapshot
   OR NEW.created_at IS NOT OLD.created_at
   OR NEW.committed_at IS NULL
+  OR datetime(NEW.committed_at) IS NULL
 BEGIN
   SELECT RAISE(ABORT, 'referral settlement header facts are immutable');
 END;
