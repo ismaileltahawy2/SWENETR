@@ -766,3 +766,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - PR #42 remains a draft/open stacked PR dependent on PR #40; it has not been merged. This verifies only its configured CircleCI check, not a local Bun test run, the full settlement writer, production D1, payout, or deployment.
 - Next work remains constrained by the unresolved owner policy for the 20% transaction-referral beneficiary on stockout-rerouted orders. Continue policy-neutral review/testing only; do not enable the runtime settlement writer or payout before that decision and Worker/D1 atomicity/idempotency/reversal gates are resolved.
 - No additional work hours are asserted in this entry; the historical 312-hour baseline is unchanged.
+
+
+## 2026-10-29 — timestamp PR status reconciliation
+
+- Confirmed current exact-SHA CircleCI status for PR #42 head `76d7017ae7bf2487e46662c845a0b535f8ce3ade` is **success**: https://app.circleci.com/workflow/45b373a3-579c-4124-8a77-53dca7e864fc/job/cfb0c1ef-64d6-4918-af1a-73117e2842f6. The PR description and this report were updated to remove the stale pending label. PR #42 remains draft/open and unmerged.
+- A fresh combined-status poll for PR #40 head `955f564dc3614af8a27493b005463d8d7f01a274` now reports **failure**: https://circleci.com/gh/ismaileltahawy2/SWENETR/2622, despite an earlier successful result recorded above. The available status payload does not identify the failing step. PR #40's description was corrected to state the conflicting status history and unknown cause; do not guess why it failed.
+- Exact-SHA status sweep: PR #36 head `1db4daf3b52ea085d74f35494758633a84c343c4` = success; PR #37 `57e05679c9c6d40fe1059cdfda0d088a985c08df` = success; PR #38 `898d0f48525446e56166f11e93475bc62561b395` = success; PR #41 `7952d326081c9557d44128cd5e77b2a6570d47a2` = success; PR #42 latest `76d7017ae7bf2487e46662c845a0b535f8ce3ade` = success. These are branch-specific CI statuses, not merge approvals or full-project verification.
+- No local Bun suite was run. No PR was merged, no payout/live money movement was enabled, and no deployment occurred. No new work-hour amount is asserted; the historical 312-hour baseline remains unchanged.
