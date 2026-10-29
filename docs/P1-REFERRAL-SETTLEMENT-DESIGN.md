@@ -242,3 +242,10 @@ The next implementation step is test-first and must remain separate from payout.
 | Payout boundary | Verify all created entitlements remain held and that no test path marks them paid or transfers money. |
 
 For every failure case, assert the persisted state after the operation—not just that the promise/query throws. Keep the test fixture isolated and use the repository's actual Worker/D1 adapter and batch semantics. Until these tests pass and the transaction-referral beneficiary policy is explicitly approved, keep the runtime writer absent and the existing fail-closed guards unchanged.
+
+
+## Verification status reconciliation — 2026-10-29 10:06 UTC
+
+- The latest CircleCI status for this documentation branch's current commit `2bc1e20aab870796cd3b446b815f591421af0618` is **success** (verify job: https://app.circleci.com/workflow/a46b47cf-f073-4d90-afcf-872ee1b7303e/job/73ae7f18-4147-4283-98d1-0ab56332a231). This is CI evidence for the branch commit, not a claim that local tests were run or that the PR is merged.
+- The timestamp-validation change in PR #39 has a failed CircleCI status; PR #40 contains the stronger malformed-timestamp transition test and its current CI status is success. PR #40 remains a separate open draft and has not been merged into this base branch.
+- No new settlement runtime code, payout path, production deployment, or live financial operation is enabled by this status update.
