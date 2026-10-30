@@ -25,23 +25,23 @@ WHEN CASE
     AND json_type(NEW.attribution_snapshot,'$.transactionReferral.routeIds')='array'
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.ancestry.userIds') j
-      WHERE j.type<>'text' OR length(trim(j.value))=0 OR j.value<>trim(j.value)
+      WHERE j.type<>'text' OR length(trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' '))=0 OR j.value<>trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' ')
     )
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.ancestry.edgeIds') j
-      WHERE j.type<>'text' OR length(trim(j.value))=0 OR j.value<>trim(j.value)
+      WHERE j.type<>'text' OR length(trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' '))=0 OR j.value<>trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' ')
     )
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.ancestry.ruleVersions') j
-      WHERE j.type<>'text' OR length(trim(j.value))=0 OR j.value<>trim(j.value)
+      WHERE j.type<>'text' OR length(trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' '))=0 OR j.value<>trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' ')
     )
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.merchantIds') j
-      WHERE j.type<>'text' OR length(trim(j.value))=0 OR j.value<>trim(j.value)
+      WHERE j.type<>'text' OR length(trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' '))=0 OR j.value<>trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' ')
     )
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeIds') j
-      WHERE j.type<>'text' OR length(trim(j.value))=0 OR j.value<>trim(j.value)
+      WHERE j.type<>'text' OR length(trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' '))=0 OR j.value<>trim(j.value, char(9)||char(10)||char(11)||char(12)||char(13)||' ')
     )
     AND (SELECT COUNT(*) FROM json_each(NEW.attribution_snapshot,'$.ancestry.userIds'))
       =(SELECT COUNT(DISTINCT value) FROM json_each(NEW.attribution_snapshot,'$.ancestry.userIds'))
