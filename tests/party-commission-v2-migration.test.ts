@@ -243,6 +243,83 @@ test("v2 referral settlement atomically reclassifies a full held reserve into ex
   }
 });
 
+
+test("v2 referral settlement commits a verified tree reward and reclassifies only the unearned transaction share", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    insertFeeEvent(db, "v2-settlement-tree-order");
+    db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-tree-allocation", "fee-event-v2-settlement-tree-order",
+      "v2-settlement-tree-order", "v2-settlement-tree-allocation-key",
+      10_000, 250, 125, 50, 50, 100, 25,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
+    );
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-fulfillment-gate-tree", "v2-settlement-tree-order", "legacy-gate:tree-order",
+      "EGP", 10_000, 100, 50, 40, 10, 20, 20,
+      "commission-split-v2-50-20-20-10", "pending",
+    );
+    db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+    ).run("v2-settlement-tree-edge", "fee-seller", "fee-customer", "SWFEESELLER", "verified", "verified ancestry");
+    db.query(
+      "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+    ).run("v2-settlement-tree-reserve", "v2-settlement-tree-allocation", "referral", 100, "EGP", "held_for_review");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v2-settlement-tree-order");
+    db.query(
+      "INSERT INTO commission_referral_settlements_v2 (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-tree", "v2-settlement-tree-allocation", "v2-settlement-tree-order",
+      "v2-settlement-tree-reserve", "v2-settlement-tree-key", "EGP",
+      '{"registration":["fee-seller"],"transaction":[]}',
+    );
+    const reclass = db.query(
+      "INSERT INTO commission_reserve_reclassifications_v2 (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    reclass.run(
+      "v2-settlement-tree-reward-reclass", "v2-settlement-tree", "v2-settlement-tree-allocation",
+      "v2-settlement-tree-reserve", "referral_tree", "referral_tree_reward", "v2-settlement-tree-reward",
+      50, "EGP", "v2-settlement-tree-reward-reclass-key",
+    );
+    reclass.run(
+      "v2-settlement-transaction-surplus-reclass", "v2-settlement-tree", "v2-settlement-tree-allocation",
+      "v2-settlement-tree-reserve", "transaction_referral", "budget_surplus", "v2-settlement-tree-surplus",
+      50, "EGP", "v2-settlement-transaction-surplus-reclass-key",
+    );
+    db.query(
+      "INSERT INTO referral_tree_rewards_v2 (id,allocation_id,order_id,beneficiary_user_id,child_user_id,source_edge_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-tree-reward", "v2-settlement-tree-allocation", "v2-settlement-tree-order",
+      "fee-seller", "fee-customer", "v2-settlement-tree-edge", 0, 50, "EGP",
+      "referral-tree-v2-parent-half-child", "edge:v2-settlement-tree-edge", "verified ancestry evidence",
+    );
+    db.query(
+      "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-tree-surplus", "v2-settlement-tree-allocation", "referral", 50, "EGP",
+      "no_referral_attribution", "v2-settlement-tree-surplus-key",
+    );
+    db.query(
+      "UPDATE commission_referral_settlements_v2 SET status='committed',committed_at=datetime('now') WHERE id=?",
+    ).run("v2-settlement-tree");
+
+    expect(db.query("SELECT status FROM commission_referral_settlements_v2 WHERE id=?").get("v2-settlement-tree"))
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT amount_minor FROM referral_tree_rewards_v2 WHERE id=?").get("v2-settlement-tree-reward"))
+      .toEqual({ amount_minor: 50 });
+    expect(db.query("SELECT amount_minor FROM budget_surplus_entries_v2 WHERE id=?").get("v2-settlement-tree-surplus"))
+      .toEqual({ amount_minor: 50 });
+  } finally {
+    db.close();
+  }
+});
+
 test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
   const db = makeDb();
   try {
