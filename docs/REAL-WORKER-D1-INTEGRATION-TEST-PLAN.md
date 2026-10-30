@@ -66,7 +66,7 @@ Verified by the current test script:
 7. The receiving merchant accepts and fulfills the routed order through RPC. The test reads back one fulfilled order, one commission allocation, and one immutable fulfilled-route evidence row. The allocation fixture checks the currently implemented 1% gross-sale rate and 50/20/20/10 component split.
 8. Repeated fulfillment is rejected safely and does not duplicate allocation, route evidence, or component accruals.
 
-**New Worker/RPC cases added in commit `78cb6d5b34c1f12b26bcaf1d56fd01206c9f2e49` — execution still pending CI evidence:**
+**New Worker/RPC cases added and CI-verified on commit `6ef3f50feeedeeb4f6860fa8398a667220ae557c`:**
 - A verified, zero-stock origin with exactly two fulfilled sales is rejected, and route/notification ledgers remain unchanged.
 - The second and third reroutes are created through Worker RPC; both recipient notifications are checked.
 - The third reroute is checked for terminal `listing_hidden` state and the origin listing's paused/deleted/zero-stock state.
