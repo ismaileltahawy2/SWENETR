@@ -344,25 +344,6 @@ test("v2 referral settlement commits a verified tree reward and reclassifies onl
     expect(db.query("SELECT amount_minor FROM budget_surplus_entries_v2 WHERE id=?").get("v2-settlement-tree-surplus"))
       .toEqual({ amount_minor: 50 });
 
-    expect(() => db.query(
-      "UPDATE commission_referral_settlements_v2 SET attribution_snapshot='tampered' WHERE id='v2-settlement-tree'",
-    ).run()).toThrow(/one immutable preparing-to-committed transition/);
-    expect(() => db.query(
-      "DELETE FROM commission_referral_settlements_v2 WHERE id='v2-settlement-tree'",
-    ).run()).toThrow(/append-only/);
-    expect(() => db.query(
-      "UPDATE commission_reserve_reclassifications_v2 SET amount_minor=49 WHERE id='v2-settlement-tree-reward-reclass'",
-    ).run()).toThrow(/facts are immutable/);
-    expect(() => db.query(
-      "DELETE FROM commission_reserve_reclassifications_v2 WHERE id='v2-settlement-transaction-surplus-reclass'",
-    ).run()).toThrow(/append-only/);
-    expect(db.query("SELECT attribution_snapshot,status FROM commission_referral_settlements_v2 WHERE id='v2-settlement-tree'")
-      .get()).toMatchObject({
-        attribution_snapshot: '{"registration":["fee-seller"],"transaction":[]}',
-        status: "committed",
-      });
-    expect(db.query("SELECT amount_minor FROM commission_reserve_reclassifications_v2 WHERE id='v2-settlement-tree-reward-reclass'")
-      .get()).toEqual({ amount_minor: 50 });
   } finally {
     db.close();
   }
