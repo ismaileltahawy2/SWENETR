@@ -570,3 +570,10 @@ The migration regression now seeds a real two-edge verified chain for the valid 
 ### Referral reward append-only identity — 2026-10-30
 
 Migration `0141_referral_reward_identity_append_only.sql` prevents changing the primary key of a v2 referral-tree/transaction-referral reward. The existing migration 0064 already prevents deletion and protects beneficiary/financial facts. Reclassification rows refer to reward IDs as durable destinations; allowing an ID change could orphan a committed reserve reclassification. Recovery must use compensating accounting entries, not rewriting the original reward fact.
+
+
+### D1 batch-promise ambiguous outcome — reusable readback primitive (2026-10-30)
+
+Added `executeD1BatchWithReadback`, a small fail-closed primitive that distinguishes an acknowledged batch, a rejected batch followed by a successful durable readback, and a state where readback itself is unavailable. `createStockoutReferral` now uses it with its existing `first-primary` D1 session and exact idempotency-key lookup. If the batch promise rejects after commit, the handler reconciles the persisted route and both notifications before returning an idempotent replay; if readback is absent/incomplete or unavailable, it does not blindly retry or claim success.
+
+Unit tests simulate (1) durable commit followed by lost batch acknowledgement, (2) normal acknowledgement without extra read, (3) failure before commit, and (4) failure of both batch and readback. This is an adapter-level simulation, not yet a fault injected into the actual D1 `batch()` transport. The Worker TCP response-drop test remains separate and already verifies client acknowledgement loss after handler completion.
