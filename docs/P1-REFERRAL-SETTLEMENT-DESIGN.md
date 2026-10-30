@@ -326,3 +326,11 @@ Verification scope remains limited to the CI test environment and its in-memory 
 Extended `scripts/test-d1-local.sh` to require both migration-0135 triggers in the local D1 schema inspection: `trg_commission_referral_settlement_idempotency_key_canonical` and `trg_commission_reserve_reclassification_idempotency_key_canonical`. This complements the existing SQLite behavior tests by checking that the local Wrangler migration path actually installs both guards. The smoke check asserts trigger presence only; rejection behavior remains covered by the SQLite migration tests, and neither check is a D1 settlement-writer or payout test.
 
 Implementation commit: `b4a6d03f12dae29f3f227f75d285e3658a158f43`. CI status must be checked on this exact commit before marking the local D1 smoke-check extension verified.
+
+
+
+### SQLite migration fixture avoids lossy SQL comment stripping — 2026-10-30
+
+The SQLite attribution fixture now passes each non-empty migration file directly to SQLite instead of using a regular expression to strip `--` text before deciding whether the file is empty. SQLite itself understands SQL comments; stripping them in application code was unnecessary and could misclassify a migration containing a comment marker inside a quoted SQL literal. Migration filename discovery remains restricted to numeric-prefix `.sql` files and sorted before application.
+
+Implementation commit: `787e65c527d15ea6c0230b3474a4945b7942d256`. This change is pending CI verification on the exact commit.
