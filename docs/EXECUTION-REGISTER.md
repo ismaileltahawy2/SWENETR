@@ -1838,3 +1838,12 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - This is a code-level consistency improvement validated by the repository's local Worker/D1 integration suite. It does not constitute a deterministic transport-level lost-response injection or remote/production D1 test.
 - An earlier mis-scoped attempt `31b94e037ba542d5deb3d4c32fcd310f1c03da96` placed the session change in an unrelated handler and failed CI; it was corrected before this successful commit. Do not count the failed attempt as implemented.
 
+
+
+## True Worker-to-client stockout response loss — verified (2026-10-30)
+
+- Code commit `72a607c6e0826d6fd45b1bc6a1018c78c731801c` adds a dedicated eligible stockout origin with three Worker-fulfilled sales and a real local TCP response-drop proxy.
+- The proxy forwards the route request to the Worker, consumes the completed upstream response (so the Worker has finished the handler and D1 batch), then destroys the downstream client connection without delivering the response.
+- The client observes a transport failure, retries the exact same payload and idempotency key through the normal Worker endpoint, and the test asserts the durable result remains exactly one route and two recipient notifications.
+- CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a3874797-a62c-4293-8954-0a4b9eb8970d/job/730c4e50-53bb-4163-aa99-60e895ed6053).
+- This verifies response loss between the completed Worker response and the client. It does not inject an ambiguous D1 outcome where the batch promise itself fails after the database may have committed; that remains a separate test gap.
