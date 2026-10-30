@@ -208,6 +208,18 @@ export async function loadVerifiedReferralSettlementAttribution(
          AND a.rule_version='commission-split-v2-50-20-20-10'
          AND i.order_id=o.id
          AND i.route_id=r.id
+         AND i.original_product_id=r.original_product_id
+         AND i.original_merchant_id=r.original_merchant_id
+         AND i.receiving_product_id=r.receiving_product_id
+         AND i.receiving_merchant_id=r.receiving_merchant_id
+         AND i.canonical_product_id=r.canonical_product_id
+         AND i.manufacturing_year=r.manufacturing_year
+         AND e.canonical_product_id=i.canonical_product_id
+         AND e.receiving_product_id=i.receiving_product_id
+         AND e.receiving_merchant_id=i.receiving_merchant_id
+         AND o.product_id=i.receiving_product_id
+         AND o.merchant_id=i.receiving_merchant_id
+         AND o.canonical_product_id=i.canonical_product_id
          AND r.route_status IN ('restock_notified','listing_hidden')
          AND c.verification_status='verified'
        LIMIT 2`,
@@ -286,6 +298,18 @@ export async function loadVerifiedReferralSettlementAttribution(
          AND o.status='fulfilled'
          AND a.order_id=o.id
          AND i.route_id=r.id AND i.order_id=o.id
+         AND i.original_product_id=r.original_product_id
+         AND i.original_merchant_id=r.original_merchant_id
+         AND i.receiving_product_id=r.receiving_product_id
+         AND i.receiving_merchant_id=r.receiving_merchant_id
+         AND i.canonical_product_id=r.canonical_product_id
+         AND i.manufacturing_year=r.manufacturing_year
+         AND e.canonical_product_id=i.canonical_product_id
+         AND e.receiving_product_id=i.receiving_product_id
+         AND e.receiving_merchant_id=i.receiving_merchant_id
+         AND o.product_id=i.receiving_product_id
+         AND o.merchant_id=i.receiving_merchant_id
+         AND o.canonical_product_id=i.canonical_product_id
          AND c.verification_status='verified'
        ORDER BY r.attempt_no ASC, e.receiving_merchant_id ASC, e.order_id ASC`,
     ).bind(
