@@ -919,6 +919,44 @@ test("referral reward beneficiaries must be present in the immutable attribution
   }
 });
 
+test("v2 referral reward beneficiary identities cannot be reassigned after insertion", () => {
+  const db = createDatabase();
+  try {
+    for (const [id, email] of [
+      ["beneficiary-immutable-a", "beneficiary-immutable-a@example.invalid"],
+      ["beneficiary-immutable-b", "beneficiary-immutable-b@example.invalid"],
+    ]) {
+      db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run(id, id, email, "hash", "salt", "merchant");
+    }
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+      .run("beneficiary-immutable-product", "beneficiary-immutable-a", "Beneficiary Immutable Fixture", 100_000, 10);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+      .run("beneficiary-immutable-order", "beneficiary-immutable-product", "beneficiary-immutable-a", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-immutable-allocation", "beneficiary-immutable-order", "commission:beneficiary-immutable-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-immutable-order'").run();
+
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("beneficiary-immutable-tree-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-a", 10, "EGP");
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("beneficiary-immutable-transaction-reward", "beneficiary-immutable-allocation", "beneficiary-immutable-a", 10, "EGP");
+
+    expect(() => db.query("UPDATE referral_tree_rewards SET beneficiary_user_id=? WHERE id=?")
+      .run("beneficiary-immutable-b", "beneficiary-immutable-tree-reward"))
+      .toThrow(/v2 referral tree reward beneficiary attribution is immutable/);
+    expect(() => db.query("UPDATE transaction_referral_rewards SET beneficiary_merchant_id=? WHERE id=?")
+      .run("beneficiary-immutable-b", "beneficiary-immutable-transaction-reward"))
+      .toThrow(/v2 transaction referral reward beneficiary attribution is immutable/);
+    expect((db.query("SELECT beneficiary_user_id FROM referral_tree_rewards WHERE id='beneficiary-immutable-tree-reward'").get() as { beneficiary_user_id: string }).beneficiary_user_id)
+      .toBe("beneficiary-immutable-a");
+    expect((db.query("SELECT beneficiary_merchant_id FROM transaction_referral_rewards WHERE id='beneficiary-immutable-transaction-reward'").get() as { beneficiary_merchant_id: string }).beneficiary_merchant_id)
+      .toBe("beneficiary-immutable-a");
+  } finally {
+    db.close();
+  }
+});
+
 test("referral settlement transaction rollback leaves no partial facts and permits same-key retry", () => {
   const db = createDatabase();
   try {
