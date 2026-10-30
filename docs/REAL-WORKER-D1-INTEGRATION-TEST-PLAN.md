@@ -79,7 +79,7 @@ Verified by the current test script:
 - Concurrent route creation using different idempotency keys against the same next attempt, and deterministic response-loss/ambiguous-commit recovery after a server-side commit.
 - A full end-to-end transaction-referral entitlement settlement writer. The resolver and pure plan remain separate read/calculation layers; no runtime settlement writer or payout is enabled.
 
-These newly added cases are source changes only until the exact CI run passes on the commit containing them. Migration/source tests are not substitutes for actual Worker/RPC evidence. No preview/production database, reserve release, payout, deployment, or public release is authorized.
+The cases listed above are execution-verified by the successful CircleCI run on exact commit `44cbf12f18e31dfe9775e3d43cf1b70ddafe3cbe`. The gaps listed below remain unimplemented/unverified; migration/source tests are not substitutes for actual Worker/RPC evidence. No preview/production database, reserve release, payout, deployment, or public release is authorized.
 
 ## CI and evidence gate
 
