@@ -130,9 +130,20 @@ The migration must explicitly review and either preserve or replace the followin
 | 0068–0071, 0079–0081, 0091–0094 | TAHAWY accruals, reversal compensation, terminal states, settlement disabled | V2 TAHAWY source/accrual/surplus entries with currency isolation and fail-closed payout |
 | 0097, 0100 | Referral reward allocation identity and update consistency | V2 child rows must match v2 event/allocation/order/currency |
 | 0120 | Stockout fulfilled evidence references allocation | V2 stockout evidence must reference the v2 allocation without rewriting v1 evidence |
-| 0122, 0130–0135 | Referral settlement/reclassification append-only facts, canonical timestamps and idempotency keys | V2 settlement/reclassification chain with the same canonical identity, timestamp, idempotency, and conservation rules |
+| 0122–0123, 0130–0132, 0134–0135 | Referral settlement/reclassification source and commit guards; net-pool conservation; mandatory reclassification before reward mutation; immutable attribution; canonical commit timestamp and idempotency key | V2 settlement/reclassification chain with exact source identities, net-pool conservation, mandatory reclassification, immutable attribution, canonical timestamp, idempotency, and append-only proofs |
 
 This list is a starting inventory, not proof that every trigger has been fully ported. Before writing SQL, inspect each named migration's actual trigger definitions and add a test for every inherited invariant.
+
+### Additional source-level dependency findings
+
+- `budget_surplus_entries` is allocation-parented and has aggregate referral/Association pool caps; v2 needs equivalent caps across rewards + reserves + surplus, not only per-table limits.
+- Referral tree and transaction referral rewards have component caps tied to the v2 20% sub-pools, child-not-beneficiary / distinct-merchant checks, and aggregate conservation across both reward tables, reserves, and Budget Surplus.
+- `commission_referral_settlements` references the allocation, order, and reserve; `commission_reserve_reclassifications` references the settlement, allocation, reserve, and destination. The derived `commission_referral_reserve_balances` view and its net-pool calculation must be rebuilt for v2 identities.
+- Reclassification is not optional bookkeeping: migrations 0123 and 0130 enforce reclassification before referral reward/surplus changes can consume a held reserve. V2 must preserve the full source→settlement→destination proof chain.
+- Stockout fulfilled evidence is a separate allocation-linked child and must retain its route-intent/order/allocation identity checks in v2.
+- This source audit confirms the table/FK and trigger relationships in the listed migration files; it does not yet prove that all trigger bodies have been exhaustively ported or exercised against D1.
+
+
 
 ## Required test gates
 
