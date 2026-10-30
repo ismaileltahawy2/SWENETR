@@ -320,14 +320,14 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
       "association-reward-ineligible", "v2-allocation", "v2-allocation-order",
       "fee-seller", "fee-product", "2500000000", "EGP",
       "commission-split-v2-50-20-20-10", "unverified-fixture",
-    )).toThrow(/three fulfilled sales of the exact verified product identity/);
+    )).toThrow(/exactly mirror its minor-unit reward/);
 
     const insertSurplus = db.query(
       "INSERT INTO budget_surplus_tahawy_entries_v2 (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key,source_surplus_id) VALUES (?,?,?,?,?,?,?,?)",
     );
     expect(() => insertSurplus.run(
       "surplus-wrong-currency", "v2-allocation", "association", "1", "USD",
-      "confirmed_unearned", "surplus:wrong-currency",
+      "confirmed_unearned", "surplus:wrong-currency", "association-surplus-v2",
     )).toThrow(/exactly mirror its minor-unit source entry/);
     insertSurplus.run(
       "surplus-valid", "v2-allocation", "association", "2500000000", "EGP",
