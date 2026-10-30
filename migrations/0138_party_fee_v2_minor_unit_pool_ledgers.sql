@@ -142,7 +142,8 @@ WHEN
     + NEW.amount_minor > COALESCE((SELECT association_pool_minor FROM commission_allocations_v2 WHERE id=NEW.allocation_id),-1))
   OR
   (NEW.bucket_key='other' AND
-    COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries_v2 WHERE allocation_id=NEW.allocation_id AND bucket_key='other'),0)
+    COALESCE((SELECT SUM(amount_minor) FROM commission_reserves_v2 WHERE allocation_id=NEW.allocation_id AND bucket_key='rounding'),0)
+    + COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries_v2 WHERE allocation_id=NEW.allocation_id AND bucket_key='other'),0)
     + NEW.amount_minor > COALESCE((SELECT project_share_minor FROM commission_allocations_v2 WHERE id=NEW.allocation_id),-1))
 BEGIN
   SELECT RAISE(ABORT, 'v2 Budget Surplus entry exceeds its allocation component pool');
