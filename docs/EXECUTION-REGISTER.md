@@ -1851,3 +1851,11 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - This verifies the database-level duplicate-prevention constraints without repeating the previously failing replay-insert assertion. It is **not** evidence that an application retry returns the original settlement, that concurrent writers are serialized correctly on D1, or that cross-request replay behavior is fully tested.
 - Exact passing commit: `5949e2a7c64a5753ca45fa7e541ca4d00a2b7e85`; CircleCI `ci/circleci: verify` reports **SUCCESS**: https://app.circleci.com/workflow/c0e0a110-3e5d-4cc0-a04e-4eb4db2c3fa0/job/b2d6456c-ec0f-4e65-8eeb-158df712b30d.
 - No runtime writer, live payout, production fee activation, merge, or deployment was introduced.
+
+
+## 2026-10-30 — held-only v2 settlement retry classifier
+
+- Added `src/lib/commerce/referral-settlement-retry-v2.ts`, a pure decision helper for the future settlement adapter. It classifies an exact request replay as reuse of the existing `preparing` or `committed` settlement; rejects reuse of an idempotency key with changed allocation/order/reserve/currency/attribution snapshot; rejects a second settlement identity for an already-settled allocation; and fails closed when key/allocation lookups disagree.
+- Added seven focused tests covering exact committed replay, preparing replay, changed-key payload collision, alternate-key reuse of an allocation, inconsistent lookup results, no-existing-record creation eligibility, and immutable order/reserve/currency/attribution mismatches.
+- Exact commit containing the helper and tests: `61b75de7664f3969ac2a4fa80bf025dc1f5d3e1e`; CircleCI `ci/circleci: verify` reports **SUCCESS**: https://app.circleci.com/workflow/361c029c-0564-4a43-b2c7-e1cdb075c3d2/job/9326a0c9-0462-4cda-85d7-a6f6ead070cb.
+- This is a pure simulation/classification contract only. It is not wired to D1 or fulfillment and does not create settlement rows, change entitlement states, collect fees, or pay beneficiaries. Database lookup race handling, D1 batch atomicity, and concurrent same-key retries remain unverified.
