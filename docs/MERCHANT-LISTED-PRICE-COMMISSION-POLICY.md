@@ -41,3 +41,7 @@ The earlier 1.00% total rate in this document is historical and is superseded fo
 - Historical orders/allocations remain unchanged. No collection, payout, or settlement is enabled by this policy update.
 
 The new calculator is a pure foundation only. Order-level fee snapshots, checkout display, fulfillment allocation, schema guards, and D1/Worker verification remain required before the policy is operational. See `COMMISSION-POLICY-2.5-AUCTION-2026-10-30.md`.
+
+## Runtime integration note — 2026-10-30
+
+New ordinary-sale order placement now saves the 2.50% policy snapshot separately from the merchant-listed gross price. The buyer's 1.25% fee and estimated total are shown before submitting the unpaid order request. The seller's 1.25% share and estimated net are stored and shown in the merchant dashboard. Fulfillment consumes the saved policy version; legacy orders without a snapshot retain their historical rate. This source change remains draft and unverified until exact-head CI passes. No payment is collected.
