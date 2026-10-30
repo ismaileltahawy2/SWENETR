@@ -6,7 +6,7 @@ CREATE TRIGGER trg_commission_referral_settlement_beneficiary_cohort_valid
 BEFORE INSERT ON commission_referral_settlements
 WHEN CASE
   WHEN json_valid(NEW.attribution_snapshot) THEN NOT (
-    json_type(NEW.attribution_snapshot,'$.transactionReferral.beneficiaryMerchantIds')='array'
+    json_type(NEW.attribution_snapshot,'$.transactionReferral.beneficiaryMerchantIds') IS 'array'
     AND NOT EXISTS (
       SELECT 1
       FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.beneficiaryMerchantIds') b
