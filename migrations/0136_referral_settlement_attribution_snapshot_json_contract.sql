@@ -52,7 +52,7 @@ WHEN CASE
     AND (SELECT COUNT(*) FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeIds'))
       =(SELECT COUNT(DISTINCT value) FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeIds'))
   )
-  ELSE 0
+  ELSE 1
 END
 BEGIN
   SELECT RAISE(ABORT, 'referral settlement attribution snapshot must be valid versioned JSON matching its source');
