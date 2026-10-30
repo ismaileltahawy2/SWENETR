@@ -285,7 +285,6 @@ export async function loadVerifiedReferralSettlementAttribution(
          AND r.route_status IN ('restock_notified','listing_hidden')
          AND o.status='fulfilled'
          AND a.order_id=o.id
-         AND a.rule_version='commission-split-v2-50-20-20-10'
          AND i.route_id=r.id AND i.order_id=o.id
          AND c.verification_status='verified'
        ORDER BY r.attempt_no ASC, e.receiving_merchant_id ASC, e.order_id ASC`,
