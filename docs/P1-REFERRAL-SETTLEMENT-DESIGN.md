@@ -550,3 +550,6 @@ A further database review found that earlier reserve reclassification guards che
 - These checks establish evidence-backed candidacy only. They do not choose which role receives the sale-referral pool; the owner-approved entitlement policy remains unresolved and no writer may treat every candidate as automatically payable.
 
 A migration regression seeds exact held source/reclassification facts, attempts both reward types for an unrelated merchant, and asserts both inserts fail with no reward rows created. Await full CI before treating this test as verified.
+
+
+The v2 database snapshot guard also binds the participant cohort to the settlement's own source order: a non-empty route-participant list requires a route intent for the settlement order and must include that exact order/allocation evidence. Every participant must belong to the same original product, original merchant, canonical product identity, and manufacturing year as the current route chain, and cannot come from a later attempt. Conversely, a source order without a route intent must have empty transaction-route evidence. This prevents valid-but-unrelated route evidence from being attached to an otherwise valid settlement.
