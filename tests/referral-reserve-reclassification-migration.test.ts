@@ -113,6 +113,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["\\t"], edgeIds: ["edge-a"], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
       JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["user-a", "user-a"], edgeIds: ["edge-a", "edge-b"], ruleVersions: ["tree-v1", "tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
       JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: [], edgeIds: [], ruleVersions: [] }, transactionReferral: { merchantIds: ["merchant-a", "merchant-a"], routeIds: ["route-a"] } }),
+      JSON.stringify({ schemaVersion: 2, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["unverified-root"], edgeIds: ["missing-edge"], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] } }),
     ]) {
       expect(() => insertSettlement.run("settlement-invalid-snapshot", "allocation-x", "order-x", "reserve-x", "invalid-snapshot-key", "EGP", invalid, "preparing", null))
         .toThrow(/attribution snapshot must be valid versioned JSON/);
@@ -126,11 +127,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       orderId: "order-x",
       reserveId: "reserve-x",
       currency: "EGP",
-      ancestry: {
-        userIds: ["root-user", "parent-user"],
-        edgeIds: ["edge-root", "edge-parent"],
-        ruleVersions: ["tree-v1", "tree-v1"],
-      },
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     expect(() => insertSettlement.run(
