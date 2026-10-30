@@ -83,13 +83,14 @@ Verified by the current test script:
 - A verified but different canonical product identity is rejected as a receiving product.
 - A same-identity receiving product with zero available stock is rejected.
 - Both requests must leave route and notification ledgers unchanged.
+- An unverified canonical identity on the origin is rejected even when the fixture has three fulfilled sales completed through the Worker workflow; the harness checks the precondition and confirms no route or notification ledger mutation. Verified by CircleCI on exact commit `40eda2b22c130b70e00ae53efd1f5e07a12416ab`.
+
 
 **Remaining Worker/RPC gaps — not yet implemented in the harness:**
-- Runtime rejection for an unverified canonical identity specifically (the different verified identity and unavailable-stock cases are now added but await CI evidence).
 - True network-level response loss injected after D1 commit but before the Worker response reaches the client, plus ambiguous-commit recovery across a fresh request/session.
 - A full end-to-end transaction-referral entitlement settlement writer. The resolver and pure plan remain separate read/calculation layers; no runtime settlement writer or payout is enabled.
 
-The same-key, three-attempt, different-key race, discarded-ack retry, different-canonical receiver, and unavailable-stock receiver cases are execution-verified by successful CircleCI runs on their exact commits listed above. The unverified-origin test added in commit `23cd5432a23d59eec98d2cd48537b902022771de` is awaiting its own CI result. The remaining gaps listed below remain unimplemented/unverified; migration/source tests are not substitutes for actual Worker/RPC evidence. No preview/production database, reserve release, payout, deployment, or public release is authorized.
+The same-key, three-attempt, different-key race, discarded-ack retry, different-canonical receiver, and unavailable-stock receiver cases are execution-verified by successful CircleCI runs on their exact commits listed above. The unverified-origin test is execution-verified on exact commit `40eda2b22c130b70e00ae53efd1f5e07a12416ab`. Its three prerequisite sales are seeded as accepted and fulfilled through the Worker RPC, and the harness asserts the unverified identity has three fulfilled sales before attempting the route; this isolates the identity-verification rejection rather than relying on another eligibility failure. The remaining gaps listed below remain unimplemented/unverified; migration/source tests are not substitutes for actual Worker/RPC evidence. No preview/production database, reserve release, payout, deployment, or public release is authorized.
 
 ## CI and evidence gate
 
