@@ -748,3 +748,11 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Rechecked commit `df76c070e9a63831d2da32279ffbe79d916fab7f` after the prior report: GitHub's combined commit status now reports `ci/circleci: verify = success` (https://app.circleci.com/workflow/3305579b-8fda-4c82-adb2-9110782a5a12/job/ab3bc8fd-1600-4e19-bee9-c2075cab4916).
 - Inspected the actual local Worker/D1 harness rollback fixtures: it injects an order INSERT abort, suppresses the required creation event, and injects a commission-component accrual abort. Assertions verify rejected operations leave no partial order/event/inventory/commission/route-evidence changes.
 - Evidence boundary: this confirms the configured CI run and disposable local test assertions on the referenced commit; it is not a new test execution from this session, nor proof of production database/payment behavior.
+
+
+## 2026-10-30 — canonical referral-settlement timestamp regression alignment
+
+- Follow-up audit found the malformed timestamp transition assertion was expecting the generic immutable-header error, while migration `0134_referral_settlement_canonical_commit_timestamp.sql` intentionally rejects malformed values first with the specific canonical-timestamp error.
+- Updated only that assertion in `tests/referral-reserve-reclassification-migration.test.ts`; the test still verifies that the settlement remains `preparing` after rejection. Exact commit: [57a0c432adaa032c8d1ad86f96857f119f2a969f](https://github.com/ismaileltahawy2/SWENETR/commit/57a0c432adaa032c8d1ad86f96857f119f2a969f).
+- CircleCI `ci/circleci: verify` reports **success** for that exact commit: [job](https://app.circleci.com/workflow/c53e5382-17dd-4c3e-87dc-8a02a4313e42/job/ce03d72a-befb-454e-8ed4-40d1ae1148bf). This is the configured CI result; no local test execution is claimed.
+- Scope remains schema/test hardening only. The referral settlement runtime writer, beneficiary release, payout, production migration/deployment and merge remain disabled/not completed.
