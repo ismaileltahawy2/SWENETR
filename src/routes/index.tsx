@@ -986,7 +986,7 @@ function HomePage() {
                 )}
               </strong>
             </div>
-            {orderCommissionPreview && (
+            {selectedProduct && orderCommissionPreview && (
               <div className="sw-order-fee-breakdown" aria-live="polite">
                 <p>
                   <span>{t("قيمة المنتجات", "Products subtotal")}</span>
