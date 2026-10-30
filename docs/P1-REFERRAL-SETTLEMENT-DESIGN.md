@@ -308,3 +308,13 @@ The character set intentionally matches the repository's established ASCII-white
 A follow-up source audit found that the migration filename filter in `tests/referral-settlement-attribution-sqlite.test.ts` was over-escaped (`/^\\\\d+_.*\\\\.sql$/`), so it did not match the repository's numeric migration filenames. Consequently, the earlier description that this specific fixture applied the complete migration chain and exercised the resolver against the migrated schema was not supported by the test source as committed. The prior green CI status must not be treated as proof that this integration fixture ran successfully; the test may not have been included in the executed test set, or would have failed if run with the empty schema.
 
 Corrected the filter to the numeric-prefix matcher `/^\\d+_.*\\.sql$/` in commit `3bef99175f706e37d366e682dfe2a2e99b3c49e0`. This is a test-harness correction only. The corrected integration test remains **unverified** until a new CI run on the corrected commit confirms it is discovered and passes. The read-only resolver's unit tests and other existing checks must be evaluated separately; do not claim full SQLite migration-chain coverage until this exact test is observed running successfully. No settlement writer, reserve consumption, payout, or deployment is enabled.
+
+
+
+### SQLite attribution migration-discovery verification — 2026-10-30
+
+The corrected numeric migration filename matcher is now verified on exact commit `5c31aa54763bad7f193c49f58d277d4ba11435f7`. CircleCI `verify` succeeded for that commit: https://app.circleci.com/workflow/d47a74a4-4452-40b3-a181-d41325ab15e2/job/b8824761-32da-4571-b3db-d731757eae55.
+
+The active `.circleci/config.yml` runs `bun run test` after the Smarter Testing step under the explicit label “Complete test suite (no selective test skipping)”; `package.json` maps this command to `bun test tests/*.test.ts`. Therefore the corrected `tests/referral-settlement-attribution-sqlite.test.ts` is included in the full test command, and its setup now selects numeric-prefix migration files using `/^\\d+_.*\\.sql$/` before executing them in order. This closes the earlier test-discovery gap for this fixture.
+
+Verification scope remains limited to the CI test environment and its in-memory SQLite migration fixture. It is not a deployed D1 settlement-writer test, does not prove D1 multi-statement rollback or concurrent retry behavior, and does not authorize any beneficiary policy or payout. The local-only D1 schema smoke test is a separate CI step and must not be conflated with runtime settlement execution.
