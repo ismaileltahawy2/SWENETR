@@ -1761,3 +1761,15 @@ Re-queried GitHub's commit status for `580fec1e3e285fe6745035b9662ca514eff0699c`
 A deeper call-site trace of `src/lib/api/commerce.functions.ts` corrects the scope of the prior runtime-writer cross-check. The authenticated fulfillment path does create the `commission_allocations` row, writes four held `commission_component_accruals`, and inserts a `commission_reserves` row for the combined referral share (`bucket_key='referral'`, `reason='held_for_review'`) inside the same D1 batch as fulfillment. It also writes Association rewards and places unresolved Association remainder into reserve/surplus ledgers, with a postcondition guard checking pool conservation. Therefore it was inaccurate to say that *reserve creation* itself had not been located; reserve creation is present in this fulfillment path.
 
 The narrower unresolved gap is beneficiary-level referral settlement/reclassification after attribution verification: repository searches for `commission_referral_settlements` and `commission_reserve_reclassifications` found no application-source matches, and `buildReferralSettlementPlan` remains a pure calculator. The combined referral reserve is intentionally held; this audit does not find a runtime writer that converts its two referral sub-pools into verified beneficiary rewards and reconciled surplus/reclassification destinations. Do not describe referral settlement/payout as implemented. Static inspection only; no application code, migration, live ledger, or payout behavior changed.
+
+
+## Stockout referral Worker test expansion — 2026-10-30
+
+Commits on `fix/referral-settlement-calendar-timestamp-20261029`:
+- `de50bfc6e13301bf01777800dac592d21417c97a` adds Worker/RPC coverage for the second and third stockout reroutes, terminal listing hide, paired notifications, and a safe post-terminal fourth-request rejection.
+- `78cb6d5b34c1f12b26bcaf1d56fd01206c9f2e49` adds an underqualified fixture with exactly two fulfilled sales and asserts the Worker rejects the route without changing route/notification ledgers.
+- `b0c96546d3255d765ef2131f529b6fd2d68165ee` updates the integration test plan to distinguish newly added cases from still-missing concurrency/response-loss and settlement-writer coverage.
+
+**Evidence state:** GitHub reports `ci/circleci: verify = failure` for `b0c96546d3255d765ef2131f529b6fd2d68165ee` (CircleCI run: [2905](https://circleci.com/gh/ismaileltahawy2/SWENETR/2905)). The job details could not be retrieved without CircleCI authentication, so the exact failing step and cause are unknown. The user reports the CircleCI credit balance is exhausted; no paid rerun was requested or initiated. The new test code and fixtures have been statically inspected in the GitHub source, but the added cases are **not execution-verified**. Do not mark them passed until an accessible no-cost run or a later verified CI run produces evidence.
+
+No production/preview D1 database was touched. No reserve release, beneficiary settlement, payout, commission-rate change, deployment, or public release occurred. The 1% commission rate remains unchanged.
