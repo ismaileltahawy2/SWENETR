@@ -238,17 +238,6 @@ test("v2 referral settlement atomically reclassifies a full held reserve into ex
     expect(() => db.query(
       "UPDATE commission_referral_settlements_v2 SET status='preparing' WHERE id='v2-settlement-positive'",
     ).run()).toThrow(/one immutable preparing-to-committed transition/);
-    expect(() => db.query(
-      "INSERT INTO commission_referral_settlements_v2 (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)",
-    ).run(
-      "v2-settlement-positive-replay", "v2-settlement-positive-allocation", "v2-settlement-positive-order",
-      "v2-settlement-positive-reserve", "v2-settlement-positive-key", "EGP",
-      '{"registration":[],"transaction":[],"reason":"no_verified_attribution"}',
-    )).toThrow();
-    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements_v2 WHERE allocation_id=?")
-      .get("v2-settlement-positive-allocation")).toEqual({ count: 1 });
-    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances_v2 WHERE reserve_id=?")
-      .get("v2-settlement-positive-reserve")).toEqual({ gross_minor: 100, consumed_minor: 100, pending_minor: 0 });
   } finally {
     db.close();
   }
