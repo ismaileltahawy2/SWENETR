@@ -1,7 +1,7 @@
 # SWENETR — Real Worker/D1 Integration Test Plan
 
 **Status:** IMPLEMENTED / CI VERIFIED for the local built-Worker RPC cases listed below; remote/production behavior is not verified.  
-**Branch:** `fix/commission-reserve-terminal-states`  
+**Branch:** `fix/referral-settlement-calendar-timestamp-20261029`  
 **Scope:** Test-only. No production migration, deployment, payout, or shared/preview database access is authorized by this document.
 
 ## Purpose
@@ -52,20 +52,27 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 - Assert the reserve equals the Association pool minus the sum of actually inserted rewards, including races and fractional-minor-unit remainder.
 - Assert no reward can be paid or released by this integration suite; payout is out of scope.
 
-## Next sequential checkpoint — stockout referral lifecycle
+## Stockout referral lifecycle — Worker/RPC coverage checkpoint
 
-**Status:** Database migration tests and source-contract tests exist; the full stockout referral lifecycle through the built Worker RPC is still **not verified**. Do not infer end-to-end coverage from migration-only tests or from the general order/commission RPC suite.
+**Status:** Core positive lifecycle and key authorization/idempotency paths are now exercised through the actual built Worker RPC suite in `scripts/test-http-rpc-security.mjs`. The suite uses a fresh temporary local D1 database and reads persisted state after requests. This supersedes the earlier statement that the entire route-to-fulfillment path had no Worker/RPC coverage.
 
-Add this as the next isolated local Worker/D1 integration slice, reusing the existing temporary D1 harness and dynamically derived RPC IDs. Do not use preview/production databases, deploy, release reserves, or pay rewards.
+Verified by the current test script:
+1. Three exact-canonical-product sales for the origin merchant are fulfilled through the Worker before route eligibility is tested; persisted state is checked as `3|3|3`.
+2. Unauthenticated route creation is rejected; candidate lookup is checked to fail closed; route and notification ledgers remain unchanged.
+3. Authenticated self-routing and a merchant attempting to route another merchant's origin product are rejected without route/notification writes.
+4. A valid route is created through RPC. Persisted state checks `restock_notified`, attempt 1, three fulfilled sales, and two recipient notifications.
+5. Exact idempotent replay returns the existing route without duplicating route or notifications. Reusing the key with a different origin or receiving product is rejected without changing persisted state.
+6. A valid routed checkout is created through RPC. The route intent is bound to the order, product, merchant, and creation event; stock is reserved once. Same-payload retry does not duplicate the order, intent, or stock reservation.
+7. The receiving merchant accepts and fulfills the routed order through RPC. The test reads back one fulfilled order, one commission allocation, and one immutable fulfilled-route evidence row. The allocation fixture checks the currently implemented 1% gross-sale rate and 50/20/20/10 component split.
+8. Repeated fulfillment is rejected safely and does not duplicate allocation, route evidence, or component accruals.
 
-1. **Eligibility setup:** Seed verified canonical identity, an origin merchant with an active origin listing at stock zero, a distinct receiving merchant with an active matching listing and positive stock, and three persisted fulfilled orders belonging to the origin merchant for the exact canonical product. Confirm the setup is local-only.
-2. **Fail-closed cases:** Through actual RPC requests, reject fewer than three fulfilled sales, sales by another merchant, a different canonical identity, unverified identity, invalid/out-of-stock receiver, self-routing, and attempt number four. Verify no route or notification rows persist after rejection.
-3. **Route creation and idempotency:** Create a valid route and verify the route state plus both durable notifications. Replay the same idempotency key and confirm no duplicate route or notifications; reuse the key with different payload and confirm rejection.
-4. **Routed checkout binding:** Place an order using the route. Verify the persisted order ID, creation event, idempotency key, receiving product/merchant, canonical identity, and immutable route-intent row all agree. Replay the same request and ensure stock is not reserved twice; mismatch the route or payload and ensure it fails closed.
-5. **Fulfillment evidence:** Accept then fulfill the routed order. Verify exactly one matching commission allocation and append-only fulfillment-evidence row. Retry fulfillment and race duplicate transitions; no duplicate allocation, event, reward, or evidence may appear. A failed evidence insert must roll back the fulfillment transition and all related ledger writes.
-6. **Durable outcomes:** Verify the third route hides/pauses the origin listing without erasing earlier valid route options, and confirm notifications remain linked to the intended route recipients. Do not claim this case complete until the test reads persisted local D1 state after the real RPC calls.
+**Remaining Worker/RPC gaps — do not mark these complete from the current suite:**
+- Explicit runtime rejection for fewer than three qualifying fulfilled sales, a different/unverified canonical identity, an invalid or unavailable receiver, and attempt number four.
+- Full three-reroute terminal behavior, including hiding/pausing the origin listing after the third route while retaining prior valid route evidence.
+- Concurrent duplicate route-creation requests and ambiguous route-creation response-loss recovery.
+- A full end-to-end transaction-referral entitlement settlement writer. The resolver and pure plan remain separate read/calculation layers; no runtime settlement writer or payout is enabled.
 
-**Evidence gate:** Record the exact commit SHA and passing CircleCI job for the new route-lifecycle RPC cases. Until then, describe route creation eligibility as covered by migration/source tests, but the end-to-end route-to-fulfillment lifecycle as pending.
+Migration/source tests may cover some of these boundaries, but they are not substitutes for the missing actual Worker/RPC cases. Add the remaining cases to the isolated harness, and do not claim completion until the exact CI run passes on the commit containing them. No preview/production database, reserve release, payout, deployment, or public release is authorized.
 
 ## CI and evidence gate
 
