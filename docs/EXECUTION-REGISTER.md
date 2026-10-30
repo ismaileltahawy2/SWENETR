@@ -1828,3 +1828,13 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a92c26c8-1b2a-4721-8617-ca452abfdb8d/job/a0f4f49a-823e-49f4-abd5-055acf8a1cdc).
 - The earlier test revision `1b74fe0493fedb74aff7a303892df60862b24433` failed CI; it was corrected by using the real Worker fulfillment path rather than directly inserting fulfilled orders. Do not count the failed revision as verified.
 - True network-level response loss between D1 commit and delivery of the Worker response remains untested. The discarded-ack test only retries after the completed handler response is deliberately ignored by the harness.
+
+
+## Stockout retry reconciliation now uses a primary-backed D1 session — 2026-10-30
+
+- Code commit `19ceb332a452c38ea3871a6ea2fb3c341e3b67b0` changes only the `createStockoutReferral` handler's D1 handle to `requireDb().withSession("first-primary")`.
+- The idempotency preflight read, atomic `db.batch(statements)`, and catch-path reconciliation query now share that same session. This avoids relying on a potentially lagging read replica to decide whether an ambiguous batch outcome committed.
+- CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/447966a1-7e00-4d14-9eef-3e87b3b75b3f/job/98e50c85-4ed3-4ea1-8b27-30ec1ae385e7).
+- This is a code-level consistency improvement validated by the repository's local Worker/D1 integration suite. It does not constitute a deterministic transport-level lost-response injection or remote/production D1 test.
+- An earlier mis-scoped attempt `31b94e037ba542d5deb3d4c32fcd310f1c03da96` placed the session change in an unrelated handler and failed CI; it was corrected before this successful commit. Do not count the failed attempt as implemented.
+
