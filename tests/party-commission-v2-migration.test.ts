@@ -65,6 +65,57 @@ function insertFeeEvent(db: Database, orderId: string, transactionType: "standar
   return quote;
 }
 
+
+test("v2 referral tree and transaction rewards enforce verified attribution and shared 20% component caps", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("fee-route-merchant", "Route Merchant", "fee-route@example.invalid", "hash", "salt", "merchant");
+    insertFeeEvent(db, "v2-referral-order");
+    db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-referral-allocation", "fee-event-v2-referral-order", "v2-referral-order", "v2-referral-allocation-key",
+      10_000, 250, 125, 50, 50, 100, 25,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
+    );
+    db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence) VALUES (?,?,?,?,?,?)",
+    ).run("v2-edge", "fee-seller", "fee-customer", "SWFEESELLER", "verified", "verified test evidence");
+
+    const treeInsert = db.query(
+      "INSERT INTO referral_tree_rewards_v2 (id,allocation_id,order_id,beneficiary_user_id,child_user_id,source_edge_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    treeInsert.run(
+      "v2-tree-reward", "v2-referral-allocation", "v2-referral-order", "fee-seller", "fee-customer",
+      "v2-edge", 0, 50, "EGP", "referral-tree-v2-parent-half-child", "edge:v2-edge", "verified referral evidence",
+    );
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards_v2 SET status='paid' WHERE id='v2-tree-reward'",
+    ).run()).toThrow(/payout remains disabled/);
+
+    const transactionInsert = db.query(
+      "INSERT INTO transaction_referral_rewards_v2 (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+    transactionInsert.run(
+      "v2-transaction-reward", "v2-referral-allocation", "v2-referral-order",
+      "fee-route-merchant", "fee-seller", 50, "EGP",
+      "transaction-referral-v2-equal-route-merchants", "verified route merchant evidence",
+    );
+    expect(() => transactionInsert.run(
+      "v2-transaction-over-cap", "v2-referral-allocation", "v2-referral-order",
+      "fee-customer", "fee-seller", 1, "EGP",
+      "transaction-referral-v2-equal-route-merchants", "over-cap evidence",
+    )).toThrow(/transaction or aggregate referral component/);
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards_v2").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards_v2").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
 test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
   const db = makeDb();
   try {
