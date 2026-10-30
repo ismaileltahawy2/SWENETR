@@ -1,9 +1,29 @@
 # SWENETR Commission Policy — Owner Approved
-Effective: 2026-10-26
+Effective: 2026-10-30 (with historical decisions retained below)
 
 This is a fixed financial policy. No code, agent, migration, test, or automated process may change the split without the owner's personal and direct authorization.
 
 > **Policy precedence (2026-10-27):** The final “Owner decision clarification — 2026-10-27: denomination, threshold choice, and no trading” section controls over all conflicting earlier wallet/denomination wording. Earlier 100,000,000-TAHAWY-per-SWENETR statements are retained as history only, not active rules.
+
+## Party-paid commission rates — owner-approved 2026-10-30
+
+### Standard completed sale
+- Total commission is **2.5%** of eligible gross sale value.
+- Buyer bears **1.25%** and seller bears **1.25%**.
+- These are two payer-side contributions to one commission event. They must sum exactly to the single total commission pool.
+- Apply the fixed internal split below once to the combined 2.5% pool; do not calculate or allocate two separate pools.
+- The merchant-listed product price remains unchanged. The buyer fee is shown separately; seller fee is recorded separately as a liability/deduction fact.
+
+### Auction
+- Total auction commission is **10%** of eligible completed auction sale value: 5% buyer and 5% seller.
+- Auction commission replaces the standard 2.5% fee; never stack the rates.
+- The auction internal allocation is not yet defined by an owner-approved accounting mapping. Do not infer that the standard 50/20/20/10 allocation applies to auction proceeds.
+- Recognize/release auction commission only after successful transaction completion. No actual collection or payout is authorized.
+
+### Runtime and migration boundary
+- The historical 1% runtime and its schema constraint remain in the current fulfillment path until a forward-only v2 migration is implemented and verified.
+- The new 2.5%/10% calculator is isolated and is not yet connected to order fulfillment, the TAHAWY ledger writer, or live payment collection.
+- Do not rewrite historical 1% order/allocation facts. Keep settlement and payout fail-closed.
 
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
@@ -73,7 +93,7 @@ For a SWENETR balance, the account holder may choose:
 7. Do not enable real-money payouts until migrations, authorization, legal/policy review, and reconciliation tests pass.
 
 ## Mandatory acceptance tests
-- A 1,000 EGP qualifying sale with 10 EGP commission allocates 5 EGP project, 2 EGP tree, 2 EGP transaction referral and 1 EGP Association.
+- A 1,000 EGP standard sale has 25 EGP total commission: 12.50 EGP buyer fee and 12.50 EGP seller fee. The combined pool allocates 12.50 EGP project, 5 EGP registration tree, 5 EGP transaction referral and 2.50 EGP Association.
 - Multi-level tree tests verify every parent receives half the child entitlement and the tree sums exactly to its 20% component.
 - Transaction-referral tests prove equal distribution among eligible distinct merchants.
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
