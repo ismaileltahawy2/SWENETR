@@ -34,7 +34,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
