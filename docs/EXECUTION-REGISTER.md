@@ -1881,3 +1881,8 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 The resolver/snapshot integration review found a second part of the same alignment issue: after preserving one rule version per edge, the snapshot builder still treated rule-version strings as unique identities. That is incorrect because the same policy version normally applies to multiple ancestry edges. The builder now validates each rule-version string as non-empty and trimmed while allowing repeated values; uniqueness remains enforced for user IDs and edge IDs. The integration test exercises two edges with the same `tree-v1` value through the actual resolver and snapshot builder, and a negative test rejects padded rule-version values.
 
 Source/test commits: `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`, `f9276effe4e727999d68aea574304dde7a4ec4ac`, `1515aa604702cbd34fdb1c2b50afc0af4656f965`. CI status for the current branch head is still pending; no execution claim is made yet.
+
+
+### Database-level regression for repeated ancestry rule versions — 2026-10-30
+
+Added a migration regression case that inserts a structurally valid version-1 attribution snapshot with two ancestry edges sharing the same rule version. It must pass the snapshot trigger and then fail only at the later source-record guard (the fixture intentionally has no source allocation). This confirms the SQL contract treats rule versions as positional metadata, not unique identities. Commit: `3d33416d87c19f03cc025684f2b0877756213228`. The combined branch head CI remains pending; this database test is not marked execution-verified until the full CI run completes.
