@@ -100,6 +100,27 @@ Add immutable `commission_policy_version` and `commission_transaction_type` fiel
 7. Ensure cancellation, non-fulfillment, partial fulfillment, dispute, refund, and replay paths do not create duplicate or payable fees.
 8. Keep all actual collection, settlement, and payout fail-closed.
 
+## Guard inheritance map to audit during v2 migration
+
+The migration must explicitly review and either preserve or replace the following v1 guard families; creating v2 tables without their equivalent protections is not sufficient:
+
+| Existing migration(s) | Invariant family | V2 requirement |
+|---|---|---|
+| 0005, 0008, 0028, 0061 | 1% legacy table CHECK, accepted-order basis/currency match, immutable order financial basis | New fee-event rate checks; exact immutable gross basis/currency; preserve v1 history |
+| 0006 | Fulfilled order requires commission allocation | Policy-version-aware fulfillment guard for exactly one v1 or v2 path |
+| 0016, 0032, 0057 | Reserve and Association pool caps | Rebuild caps against v2 allocation and all v2 reward/reserve/surplus rows |
+| 0034, 0035, 0043, 0064, 0065 | Immutable allocation facts and versioned 50/20/20/10 split | V2 immutable event/allocation facts and standard-sale 50/20/20/10 only |
+| 0044–0047, 0051–0053, 0058–0059 | Terminal states, reconciliation gate, positive amounts, payout disabled | Equivalent v2 status and no-payout guards |
+| 0049, 0069, 0085, 0101–0102, 0122 | Association eligibility, TAHAWY pool cap, reward conservation/reclassification | V2 exact identity/three-sale checks, caps, and immutable surplus routing |
+| 0055, 0082–0084 | Exact safe integer money/TAHAWY amounts | Safe integer minor units plus exact BigInt TAHAWY snapshots |
+| 0066–0067, 0086–0088, 0095–0100, 0103–0105 | Referral ancestry, component caps, attribution immutability, aggregate pool conservation | V2 referral-tree and transaction-referral attribution and aggregate caps |
+| 0068–0071, 0079–0081, 0091–0094 | TAHAWY accruals, reversal compensation, terminal states, settlement disabled | V2 TAHAWY source/accrual/surplus entries with currency isolation and fail-closed payout |
+| 0097, 0100 | Referral reward allocation identity and update consistency | V2 child rows must match v2 event/allocation/order/currency |
+| 0120 | Stockout fulfilled evidence references allocation | V2 stockout evidence must reference the v2 allocation without rewriting v1 evidence |
+| 0122, 0130–0135 | Referral settlement/reclassification append-only facts, canonical timestamps and idempotency keys | V2 settlement/reclassification chain with the same canonical identity, timestamp, idempotency, and conservation rules |
+
+This list is a starting inventory, not proof that every trigger has been fully ported. Before writing SQL, inspect each named migration's actual trigger definitions and add a test for every inherited invariant.
+
 ## Required test gates
 
 - Migration bootstrap from an empty database and from a populated v1 fixture with all dependent ledger rows.
