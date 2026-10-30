@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   TAHAWY_PER_MINOR_UNIT,
   calculateCommissionTahawy,
+  calculateCommissionPolicyTahawy,
   minorUnitsToTahawy,
   settleTahawy,
   splitCommissionTahawy,
@@ -51,4 +52,16 @@ describe("TAHAWY commission arithmetic", () => {
     expect(() => splitCommissionTahawy(-1n)).toThrow(RangeError);
     expect(() => settleTahawy(-1n)).toThrow(RangeError);
   });
+});
+
+
+test("new commission policy rates accrue exact ordinary-sale and auction TAHAWY", () => {
+  // EGP 1,000 = 100,000 piastres; 2.5% = 2,500 piastres.
+  expect(calculateCommissionPolicyTahawy(100_000n, 250))
+    .toBe(2_500n * TAHAWY_PER_MINOR_UNIT);
+  // The auction's 10% commission is kept exact in the same source-currency context.
+  expect(calculateCommissionPolicyTahawy(100_000n, 1_000))
+    .toBe(10_000n * TAHAWY_PER_MINOR_UNIT);
+  expect(() => calculateCommissionPolicyTahawy(-1n, 250)).toThrow(RangeError);
+  expect(() => calculateCommissionPolicyTahawy(100n, 100)).toThrow(RangeError);
 });
