@@ -83,6 +83,44 @@ WHEN CASE
           AND o.status='fulfilled'
       )
     )
+    AND (
+      (
+        json_array_length(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants')=0
+        AND NOT EXISTS (
+          SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=NEW.order_id
+        )
+      )
+      OR
+      (
+        json_array_length(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants')>0
+        AND EXISTS (
+          SELECT 1
+          FROM stockout_route_order_intents current_i
+          JOIN stockout_referral_routes current_r ON current_r.id=current_i.route_id
+          WHERE current_i.order_id=NEW.order_id
+            AND EXISTS (
+              SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
+              WHERE json_extract(p.value,'$.orderId')=NEW.order_id
+                AND json_extract(p.value,'$.allocationId')=NEW.allocation_id
+            )
+            AND NOT EXISTS (
+              SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
+              WHERE NOT EXISTS (
+                SELECT 1
+                FROM stockout_route_order_intents participant_i
+                JOIN stockout_referral_routes participant_r ON participant_r.id=participant_i.route_id
+                WHERE participant_i.order_id=json_extract(p.value,'$.orderId')
+                  AND participant_r.id=json_extract(p.value,'$.routeId')
+                  AND participant_r.original_product_id=current_r.original_product_id
+                  AND participant_r.original_merchant_id=current_r.original_merchant_id
+                  AND participant_r.canonical_product_id=current_r.canonical_product_id
+                  AND participant_r.manufacturing_year=current_r.manufacturing_year
+                  AND participant_r.attempt_no<=current_r.attempt_no
+              )
+            )
+        )
+      )
+    )
     AND NOT EXISTS (
       SELECT 1 FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeIds') x
       WHERE NOT EXISTS (
