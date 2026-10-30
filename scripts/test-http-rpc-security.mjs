@@ -288,6 +288,17 @@ VALUES
   ('rpc-stockout-sale-1','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
   ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
   ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout');
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-underqualified','SWENETR Test Brand','RPC Underqualified Model','new','["SWENETR Test Brand","RPC Underqualified Model","2020","new"]','verified',datetime('now'));
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-underqualified','rpc-merchant-a','RPC underqualified stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout-underqualified');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-underqualified-receiver','rpc-merchant-b','RPC underqualified stockout receiver',1000,'EGP',5,'active','rpc-canonical-stockout-underqualified');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-underqualified-sale-1','rpc-product-stockout-underqualified','rpc-merchant-a','Underqualified customer 1','01000000041','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-underqualified'),
+  ('rpc-stockout-underqualified-sale-2','rpc-product-stockout-underqualified','rpc-merchant-a','Underqualified customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-underqualified');
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
@@ -698,6 +709,31 @@ VALUES
     throw new Error("Rejected authenticated stockout route changed route/notification ledgers: before=" + authenticatedStockoutLedgerBefore + " after=" + authenticatedStockoutLedgerAfter);
   }
   console.log("[http-rpc-security] authenticated self-routing/ineligible origin was rejected safely; no route or notification records were created.");
+
+  const underqualifiedStockoutLedgerBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  const underqualifiedStockoutRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-underqualified",
+    receivingProductId: "rpc-product-stockout-underqualified-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000032",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (underqualifiedStockoutRoute.response.status >= 500 ||
+      !(underqualifiedStockoutRoute.okValue?.t === 2 && underqualifiedStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Origin with only two fulfilled sales was not safely rejected: HTTP " +
+      underqualifiedStockoutRoute.response.status + " " + underqualifiedStockoutRoute.body.slice(0, 800));
+  }
+  const underqualifiedStockoutEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout-underqualified' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  const underqualifiedStockoutLedgerAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  if (!underqualifiedStockoutEvidence.includes("2|0|0") ||
+      underqualifiedStockoutLedgerBefore !== underqualifiedStockoutLedgerAfter) {
+    throw new Error("Two-sale ineligible origin unexpectedly created route/notification state: evidence=" +
+      underqualifiedStockoutEvidence + "; before=" + underqualifiedStockoutLedgerBefore +
+      "; after=" + underqualifiedStockoutLedgerAfter);
+  }
+  console.log("[http-rpc-security] Worker RPC rejected an otherwise verified, matching, zero-stock origin with only two fulfilled sales and preserved both ledgers.");
+
 
   const stockoutSuccessKey = "10000000-0000-4000-8000-000000000027";
   const stockoutSuccess = await postServerFunction(createStockoutReferralId, {
