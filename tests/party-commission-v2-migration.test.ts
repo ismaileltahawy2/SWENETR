@@ -853,13 +853,11 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     db.query("UPDATE orders SET canonical_product_id=? WHERE id=?")
       .run("legacy-canonical-product", "legacy-v1-order");
     db.query(
-      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,amount_tahawy,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "legacy-v1-tree-reward", "legacy-v1-allocation", "legacy-v1-order", "fee-seller", "fee-customer",
-      0, 20, "EGP", "referral-tree-v1-parent-half-child", "legacy ancestry snapshot", "legacy verified evidence",
+      0, 20, "2000000000", "EGP", "referral-tree-v1-parent-half-child", "legacy ancestry snapshot", "legacy verified evidence",
     );
-    db.query("UPDATE referral_tree_rewards SET amount_tahawy=? WHERE id=?")
-      .run("2000000000", "legacy-v1-tree-reward");
     db.query(
       "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
