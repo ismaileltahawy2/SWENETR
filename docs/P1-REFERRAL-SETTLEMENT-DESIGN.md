@@ -290,3 +290,10 @@ Added a focused resolver unit test that injects a participant row whose attempt 
 ### Settlement-header idempotency regression — 2026-10-30
 
 Added a migrated-SQLite regression proving the settlement header enforces both identity dimensions: one settlement per allocation (a second header with a different key is rejected) and global idempotency-key uniqueness across distinct fulfilled v2 allocations (a second allocation cannot reuse the first header's key). The test also verifies both rejected attempts leave exactly one preparing header and do not mutate its identity/status. Commit: `18640d7aa4c93396dba98eb491c95b9779b845c5`. This is schema-level protection only; it does not implement retry/resume behavior, write destinations, commit a settlement, or release a reserve.
+
+
+### Canonical idempotency-key boundary guard — 2026-10-30
+
+Added migration `0135_referral_settlement_idempotency_key_canonical.sql` to reject surrounding ASCII whitespace (space, tab, line feed, vertical tab, form feed, and carriage return) on settlement-header and reserve-reclassification idempotency keys. This closes the gap left by SQLite's default `trim()`, which removes ordinary spaces but does not remove tabs or line breaks. The migration adds insert-time guards only; it does not change existing rows, create a settlement writer, consume reserves, or enable payout.
+
+Added migrated-SQLite regression coverage for leading spaces/tabs and trailing line-feed/carriage-return on both header and reclassification keys, including assertions that rejected attempts leave no partial reclassification and the source reserve remains reserved. Commit containing the migration and test: `7e50165cf36b73e2750c9341b792401ab110bc7f`. CI status must be checked on the latest branch head before marking this change verified.
