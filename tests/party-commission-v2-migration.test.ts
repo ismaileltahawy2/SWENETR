@@ -180,6 +180,9 @@ test("party-fee foundation installs versioned immutable quote and v2 ledger sche
     ).all().map((row) => row.name);
     expect(guards).toContain("trg_association_reward_tahawy_v2_source_immutable");
     expect(guards).toContain("trg_transaction_referral_rewards_v2_requires_fulfilled_route");
+    expect(guards).toContain("trg_commission_referral_settlements_v2_net_reserve_zero");
+    expect(db.query("SELECT name FROM sqlite_schema WHERE type='view' AND name='commission_referral_reserve_balances_v2'").get())
+      .toEqual({ name: "commission_referral_reserve_balances_v2" });
 
     const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all().map((row) => row.name);
     for (const column of [
