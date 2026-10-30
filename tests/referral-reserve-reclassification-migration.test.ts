@@ -204,11 +204,11 @@ test("referral settlement cannot commit before both referral components are full
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
       .toBe(0);
-    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-transaction-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-transaction-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/held v2 transaction referral reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='unapproved-transaction-reward'").get() as { count: number }).count)
       .toBe(0);
@@ -540,9 +540,9 @@ test("referral settlement cannot commit before both referral components are full
       "EGP",
       "tree-reward-update-reclassification-key",
     );
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("tree-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("tree-reward-duplicate-beneficiary", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/UNIQUE constraint failed: referral_tree_rewards.allocation_id, referral_tree_rewards.beneficiary_user_id/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='settlement-allocation' AND beneficiary_user_id='settlement-merchant'").get() as { count: number }).count)
@@ -571,9 +571,9 @@ test("referral settlement cannot commit before both referral components are full
       "EGP",
       "transaction-reward-update-reclassification-key",
     );
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("transaction-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
-    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("transaction-reward-duplicate-beneficiary", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/UNIQUE constraint failed: transaction_referral_rewards.allocation_id, transaction_referral_rewards.beneficiary_merchant_id/);
     expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='settlement-allocation' AND beneficiary_merchant_id='settlement-merchant'").get() as { count: number }).count)
@@ -608,7 +608,7 @@ test("referral settlement cannot commit before both referral components are full
       "EGP",
       "second-transaction-reward-reclassification-key",
     );
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("second-transaction-reward-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
     expect((db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get() as { gross_minor: number; consumed_minor: number; pending_minor: number }))
       .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
@@ -621,7 +621,7 @@ test("referral settlement cannot commit before both referral components are full
 
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("legacy-settlement-allocation", "settlement-other-order", "commission:settlement-other-order:legacy", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "legacy-v1");
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("legacy-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-reward-crossing-boundary'").run())
       .toThrow(/v2 referral tree reward attribution is immutable/);
@@ -629,7 +629,7 @@ test("referral settlement cannot commit before both referral components are full
       .toEqual({ allocation_id: "legacy-settlement-allocation", order_id: "settlement-other-order" });
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation' WHERE id='legacy-reward-crossing-boundary'").run())
       .toThrow(/v2 referral tree reward attribution is immutable/);
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("legacy-transaction-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
     expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-transaction-reward-crossing-boundary'").run())
       .toThrow(/v2 transaction referral reward attribution is immutable/);
