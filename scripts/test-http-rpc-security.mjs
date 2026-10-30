@@ -813,6 +813,63 @@ VALUES
   if (!routedFulfillmentReplayEvidence.includes("1|1|4")) throw new Error("Repeated fulfillment duplicated commission allocations, component accruals, or route evidence: " + routedFulfillmentReplayEvidence);
   console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, commission allocation, and fulfilled-route evidence are covered through Worker RPC.");
 
+  // Complete the origin product's three-attempt lifecycle only after the first
+  // routed order has been fulfilled and its immutable evidence has been checked.
+  const stockoutSecondAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000029",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutSecondAttempt.response.status >= 500 ||
+      !(stockoutSecondAttempt.okValue?.t === 2 && stockoutSecondAttempt.okValue?.s === 2)) {
+    throw new Error("Second stockout reroute was not accepted through Worker RPC: HTTP " +
+      stockoutSecondAttempt.response.status + " " + stockoutSecondAttempt.body.slice(0, 800));
+  }
+  const stockoutSecondAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  if (!stockoutSecondAttemptState.includes("2|restock_notified|2")) {
+    throw new Error("Second reroute did not persist attempt 2 and its two recipient notifications: " + stockoutSecondAttemptState);
+  }
+
+  const stockoutThirdAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000030",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutThirdAttempt.response.status >= 500 ||
+      !(stockoutThirdAttempt.okValue?.t === 2 && stockoutThirdAttempt.okValue?.s === 2)) {
+    throw new Error("Third stockout reroute was not accepted through Worker RPC: HTTP " +
+      stockoutThirdAttempt.response.status + " " + stockoutThirdAttempt.body.slice(0, 800));
+  }
+  const stockoutThirdAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT p.status||'|'||CASE WHEN p.deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||p.stock FROM products p WHERE p.id=r.original_product_id) FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000030';"]);
+  if (!stockoutThirdAttemptState.includes("3|listing_hidden|2|paused|1|0")) {
+    throw new Error("Third reroute did not persist its terminal state, paired notifications, and hidden zero-stock origin listing: " + stockoutThirdAttemptState);
+  }
+  const stockoutOriginAttemptLedger = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-origin');"]);
+  if (!stockoutOriginAttemptLedger.includes("3|6|paused|1|0")) {
+    throw new Error("Three-attempt terminal ledger did not reconcile to exactly three routes, six recipient notifications, and one hidden origin listing: " + stockoutOriginAttemptLedger);
+  }
+
+  const stockoutFourthAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000031",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutFourthAttempt.response.status >= 500 ||
+      !(stockoutFourthAttempt.okValue?.t === 2 && stockoutFourthAttempt.okValue?.s === 3)) {
+    throw new Error("A fourth reroute was not safely rejected after the terminal third attempt: HTTP " +
+      stockoutFourthAttempt.response.status + " " + stockoutFourthAttempt.body.slice(0, 800));
+  }
+  const stockoutFourthAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-origin');"]);
+  if (!stockoutFourthAttemptState.includes("3|6|paused|1|0")) {
+    throw new Error("Rejected fourth reroute changed the terminal route, notification, or origin-listing state: " + stockoutFourthAttemptState);
+  }
+  console.log("[http-rpc-security] stockout lifecycle verified all three reroutes, terminal origin-listing hide, paired notifications, and safe rejection after the terminal attempt.");
+
+
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
     stockoutRouteId: "rpc-missing-stockout-route",
