@@ -799,10 +799,15 @@ VALUES
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
   if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+  const routedOrderSnapshot = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT commission_policy_version||'|'||commission_transaction_kind||'|'||commission_rate_basis_points||'|'||commission_total_minor||'|'||buyer_commission_minor||'|'||seller_commission_minor||'|'||buyer_payable_total_minor||'|'||seller_net_minor FROM orders WHERE id='" + routedOrderId + "';"]);
+  if (!routedOrderSnapshot.includes("commission-policy-v3-ordinary-2.5-auction-10-2026-10-30|ordinary_sale|250|25|13|12|1013|988")) {
+    throw new Error("Routed order did not persist the exact 2.5% commission policy and 1.25% buyer/seller payer snapshots: " + routedOrderSnapshot);
+  }
   const routedCommissionBreakdown = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT commission_basis_minor||'|'||commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND currency='EGP';"]);
-  if (!routedCommissionBreakdown.includes("1000|10|5|2|2|1")) {
-    throw new Error("Routed order commission allocation does not match the 1% gross-sale policy and 50/20/20/10 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
+  if (!routedCommissionBreakdown.includes("1000|25|13|5|5|2")) {
+    throw new Error("Routed order commission allocation does not match the 2.5% gross-sale policy and 50/20/20/10 split for a 1000-minor-unit fixture: " + routedCommissionBreakdown);
   }
   const routedFulfillmentReplay = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedFulfillmentReplay.response.status >= 500 || !(routedFulfillmentReplay.okValue?.t === 2 && routedFulfillmentReplay.okValue?.s === 3)) {
@@ -954,7 +959,7 @@ VALUES
   if (!concurrentFulfillmentState.includes("fulfilled|1|3|1|4|10|5|2|2|1|1|4|held_for_review")) {
     throw new Error("Concurrent duplicate fulfillment duplicated terminal events, stock decrement, allocation/components/reserves, or failed to preserve the exact held-for-review referral amount: " + concurrentFulfillmentState);
   }
-  console.log("[http-rpc-security] concurrent duplicate fulfillment preserved one terminal winner, one inventory decrement, and the exact 1% commission split.");
+  console.log("[http-rpc-security] concurrent duplicate fulfillment preserved one terminal winner, one inventory decrement, and the legacy 1% commission split for a pre-policy fixture.");
 
   const terminalAttempts = await Promise.allSettled([
     postServerFunction(id, { orderId: "rpc-order-race", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" }),

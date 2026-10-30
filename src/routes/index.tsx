@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateCommissionPolicy } from "@/lib/commerce/commission-policy";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
@@ -231,6 +232,11 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [orderQuantity, setOrderQuantity] = useState(1);
+  const orderGrossPreview = selectedProduct ? selectedProduct.price_minor * orderQuantity : 0;
+  const orderCommissionPreview = selectedProduct && Number.isSafeInteger(orderGrossPreview)
+    ? calculateCommissionPolicy("ordinary_sale", orderGrossPreview)
+    : null;
   const orderIdempotencyKey = useRef<string | null>(null);
   const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
   const pendingOrderProductId = useRef<string | null>(null);
@@ -405,6 +411,7 @@ function HomePage() {
       return;
     }
     setSelectedProduct(null);
+    setOrderQuantity(1);
   }
 
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
@@ -471,6 +478,7 @@ function HomePage() {
           /* stale recovery data is harmless; server-side idempotency remains authoritative */
         }
         setSelectedProduct(null);
+        setOrderQuantity(1);
         await refreshProducts();
       } else setMessage(result.message);
     } catch (error) {
@@ -745,7 +753,7 @@ function HomePage() {
                     </strong>
                     <button
                       disabled={product.stock < 1}
-                      onClick={() => { setSelectedProduct(product); }}
+                      onClick={() => { setOrderQuantity(1); setSelectedProduct(product); }}
                     >
                       {product.stock < 1
                         ? t("نفد المخزون", "Out of stock")
@@ -978,6 +986,23 @@ function HomePage() {
                 )}
               </strong>
             </div>
+            {selectedProduct && orderCommissionPreview && (
+              <div className="sw-order-fee-breakdown" aria-live="polite">
+                <p>
+                  <span>{t("قيمة المنتجات", "Products subtotal")}</span>
+                  <strong>{money(orderGrossPreview, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                </p>
+                <p>
+                  <span>{t("عمولة المشتري 1.25%", "Buyer fee 1.25%")}</span>
+                  <strong>{money(orderCommissionPreview.buyerChargeMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                </p>
+                <p>
+                  <span>{t("الإجمالي المتوقع", "Estimated buyer total")}</span>
+                  <strong>{money(orderCommissionPreview.buyerPayableTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                </p>
+                <small>{t("عمولة التاجر 1.25% تُسجل منفصلة وتُخصم من مستحقاته. لا يتم تحصيل أي مبلغ إلكتروني في هذه النسخة.", "The seller's 1.25% contribution is recorded separately and deducted from seller proceeds. No online payment is collected in this version.")}</small>
+              </div>
+            )}
             <form className="sw-form" onSubmit={handleOrder}>
               <label>
                 {t("الاسم الكامل", "Full name")}
@@ -1033,7 +1058,8 @@ function HomePage() {
                     required
                     min="1"
                     max={Math.min(100, selectedProduct.stock)}
-                    defaultValue="1"
+                    value={orderQuantity}
+                    onChange={(event) => setOrderQuantity(Math.max(1, Math.min(Math.min(100, selectedProduct.stock), Number(event.target.value) || 1)))}
                   />
                 </label>
                 <label>
@@ -1049,8 +1075,8 @@ function HomePage() {
               </button>
               <p className="sw-form-foot">
                 {t(
-                  "لن يتم تحصيل أي مبلغ إلكتروني. ستُسجل بيانات الطلب لأغراض اختبار دورة التجارة فقط.",
-                  "No online payment will be collected. Request details are recorded for testing the commerce workflow only.",
+                  "العمولة موضحة قبل التأكيد وتُحفظ ضمن لقطة الطلب. لن يتم تحصيل أي مبلغ إلكتروني في هذه النسخة.",
+                  "The fee is disclosed before confirmation and saved in the order snapshot. No online payment is collected in this version.",
                 )}
               </p>
             </form>

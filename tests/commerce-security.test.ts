@@ -27,7 +27,9 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
   expect(handler).toContain("const total = orderPrice.payableTotalMinor");
   expect(handler).toContain("const commissionBasis = orderPrice.commissionBasisMinor");
-  expect(handler).toContain("total_minor,commission_basis_minor,currency,status");
+  expect(handler).toContain("total_minor,commission_basis_minor,commission_policy_version");
+  expect(handler).toContain("buyer_payable_total_minor");
+  expect(handler).toContain('calculateCommissionPolicy("ordinary_sale", orderPrice.commissionBasisMinor)');
   expect(handler).toContain("catch {");
   expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
 
@@ -539,4 +541,15 @@ test("stockout route database guard independently requires three persisted sales
   expect(migration).toContain("completed.canonical_product_id = NEW.canonical_product_id");
   expect(migration).toContain(") >= 3");
   expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
+});
+
+
+test("fulfillment consumes the immutable order commission snapshot and preserves legacy rates", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const handler = api.slice(start);
+  expect(handler).toContain("order.commission_policy_version === COMMISSION_POLICY_VERSION");
+  expect(handler).toContain("order.commission_total_minor!");
+  expect(handler).toContain("calculateCommissionPolicyTahawy");
+  expect(handler).toContain("calculateCommissionAllocation(order.commission_basis_minor).commissionMinor");
+  expect(handler).toContain("commission_policy_version IS ?");
 });

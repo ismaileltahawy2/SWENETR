@@ -249,3 +249,7 @@ This section supersedes the earlier 1.00% total commission rate for **new transa
 - Calculate and round the total fee once in integer minor units; split payer amounts as evenly as possible. If indivisible, the buyer receives the one-minor-unit remainder deterministically. Preserve exact conservation.
 - Store immutable transaction kind, policy version, gross basis, total commission and payer/component snapshots before any payment or fulfillment relies on them.
 - This update is a policy decision, not authorization to enable payment collection or settlement. Existing rows are not repriced. See `docs/COMMISSION-POLICY-2.5-AUCTION-2026-10-30.md` for the canonical detailed rule and implementation status.
+
+## Runtime implementation note — 2026-10-30
+
+The new 2.50% ordinary-sale policy is now wired into the order-placement and fulfillment source path on a draft branch: immutable payer/rate snapshots are written at order creation, and fulfillment consumes the saved snapshot. Legacy orders with NULL policy version continue using the legacy rate path. The buyer fee is disclosed in the order modal and the seller fee/net estimate is shown in the merchant dashboard. This is not payment collection or settlement; exact-head CI and integration verification remain required. Auction remains a calculator/schema policy only until an auction workflow exists.

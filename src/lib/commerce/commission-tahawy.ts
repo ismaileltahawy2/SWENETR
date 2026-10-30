@@ -5,7 +5,8 @@
  * precision units and are not independently spendable. Keep values as bigint.
  */
 export const TAHAWY_PER_MINOR_UNIT = 100_000_000n;
-export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n; // 1% * 100,000,000
+/** Legacy 1.00% TAHAWY rate, retained only for orders without a policy snapshot. */
+export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n;
 export const TAHAWY_COMMISSION_RULE_VERSION = "commission-tahawy-v1-50-20-20-10" as const;
 
 export type TahawyCommissionComponents = {
@@ -29,7 +30,10 @@ export function minorUnitsToTahawy(minorUnits: bigint): bigint {
   return minorUnits * TAHAWY_PER_MINOR_UNIT;
 }
 
-/** Calculate 1% of the eligible sale total in exact TAHAWY precision. */
+/**
+ * @deprecated Legacy 1.00% TAHAWY accrual for orders without a saved policy
+ * snapshot. New orders must use calculateCommissionPolicyTahawy.
+ */
 export function calculateCommissionTahawy(grossMinor: bigint): bigint {
   assertNonNegativeBigInt(grossMinor, "grossMinor");
   return grossMinor * COMMISSION_RATE_BASIS_POINTS_TAHAWY;
@@ -78,4 +82,24 @@ export function settleTahawy(tahawy: bigint): { settledMinorUnits: bigint; remai
     settledMinorUnits: tahawy / TAHAWY_PER_MINOR_UNIT,
     remainderTahawy: tahawy % TAHAWY_PER_MINOR_UNIT,
   };
+}
+
+/** Version marker for exact TAHAWY accruals under the 2026-10-30 payer/rate policy. */
+export const COMMISSION_POLICY_TAHAWY_RULE_VERSION =
+  "commission-tahawy-policy-v2-2026-10-30" as const;
+
+/**
+ * Calculate exact commission TAHAWY from a saved rate snapshot.
+ * Supported rates are 250 bps (ordinary sale) and 1,000 bps (auction).
+ * Unlike the minor-unit settlement amount, this retains fractional minor units.
+ */
+export function calculateCommissionPolicyTahawy(
+  grossMinor: bigint,
+  rateBasisPoints: number,
+): bigint {
+  assertNonNegativeBigInt(grossMinor, "grossMinor");
+  if (!Number.isSafeInteger(rateBasisPoints) || ![250, 1_000].includes(rateBasisPoints)) {
+    throw new RangeError("rateBasisPoints must match an approved commission policy rate");
+  }
+  return (grossMinor * BigInt(rateBasisPoints) * TAHAWY_PER_MINOR_UNIT) / 10_000n;
 }

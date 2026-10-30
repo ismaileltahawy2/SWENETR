@@ -4,8 +4,11 @@
  *
  * This module deliberately does not settle money or infer referral/product eligibility.
  */
+/** Historical rule identifiers retained only for legacy allocations and compatibility. */
 export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
-export const COMMISSION_RATE_BASIS_POINTS = 100; // 1.00% of gross eligible sale value
+/** @deprecated Legacy 1.00% rate; new orders must use calculateCommissionPolicy. */
+export const LEGACY_COMMISSION_RATE_BASIS_POINTS = 100;
+export const COMMISSION_RATE_BASIS_POINTS = LEGACY_COMMISSION_RATE_BASIS_POINTS;
 export const BASIS_POINTS_DENOMINATOR = 10_000;
 
 export type CommissionAllocation = {
@@ -34,7 +37,11 @@ function assertMinorAmount(value: number, label: string): void {
   }
 }
 
-/** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
+/**
+ * @deprecated Historical 1.00% fee calculator retained for orders without a
+ * saved current-policy snapshot. New orders must use calculateCommissionPolicy.
+ * Round the legacy gross-sale fee to the nearest minor unit, ties upward.
+ */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
   const commissionMinor = Number(
