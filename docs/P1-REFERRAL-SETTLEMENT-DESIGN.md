@@ -318,3 +318,11 @@ The corrected numeric migration filename matcher is now verified on exact commit
 The active `.circleci/config.yml` runs `bun run test` after the Smarter Testing step under the explicit label “Complete test suite (no selective test skipping)”; `package.json` maps this command to `bun test tests/*.test.ts`. Therefore the corrected `tests/referral-settlement-attribution-sqlite.test.ts` is included in the full test command, and its setup now selects numeric-prefix migration files using `/^\\d+_.*\\.sql$/` before executing them in order. This closes the earlier test-discovery gap for this fixture.
 
 Verification scope remains limited to the CI test environment and its in-memory SQLite migration fixture. It is not a deployed D1 settlement-writer test, does not prove D1 multi-statement rollback or concurrent retry behavior, and does not authorize any beneficiary policy or payout. The local-only D1 schema smoke test is a separate CI step and must not be conflated with runtime settlement execution.
+
+
+
+### Local D1 smoke-check coverage for canonical idempotency guards — 2026-10-30
+
+Extended `scripts/test-d1-local.sh` to require both migration-0135 triggers in the local D1 schema inspection: `trg_commission_referral_settlement_idempotency_key_canonical` and `trg_commission_reserve_reclassification_idempotency_key_canonical`. This complements the existing SQLite behavior tests by checking that the local Wrangler migration path actually installs both guards. The smoke check asserts trigger presence only; rejection behavior remains covered by the SQLite migration tests, and neither check is a D1 settlement-writer or payout test.
+
+Implementation commit: `b4a6d03f12dae29f3f227f75d285e3658a158f43`. CI status must be checked on this exact commit before marking the local D1 smoke-check extension verified.
