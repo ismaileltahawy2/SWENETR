@@ -131,6 +131,8 @@ VALUES ('rpc-merchant-b','RPC Test Merchant B','rpc-merchant-b@example.invalid',
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-c','RPC Test Merchant C','rpc-merchant-c@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-d','RPC Test Merchant D','rpc-merchant-d@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
@@ -142,6 +144,8 @@ INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key
 VALUES ('rpc-canonical-association-no-eligible','SWENETR Test Brand','RPC No Eligible Model','new','rpc-association-no-eligible-key','verified',datetime('now'));
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-stockout','SWENETR Test Brand','RPC Stockout Model','new','["SWENETR Test Brand","RPC Stockout Model","2020","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-other','SWENETR Test Brand','RPC Different Model','new','["SWENETR Test Brand","RPC Different Model","2020","new"]','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -170,6 +174,14 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-stockout-origin','rpc-merchant-a','RPC stockout origin fixture',1000,'EGP',0,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver','rpc-merchant-b','RPC stockout receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-c','rpc-merchant-c','RPC stockout receiver C fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-d','rpc-merchant-d','RPC stockout receiver D fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-wrong-identity','rpc-merchant-b','RPC wrong canonical stockout receiver',1000,'EGP',5,'active','rpc-canonical-stockout-other');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-unavailable','rpc-merchant-b','RPC unavailable stockout receiver',1000,'EGP',0,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-zero-price','rpc-merchant-a','RPC zero-price fixture',0,'EGP',2,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -288,13 +300,60 @@ VALUES
   ('rpc-stockout-sale-1','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 1','01000000001','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
   ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
   ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout');
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-key-race','SWENETR Test Brand','RPC Stockout Key Race','new','["SWENETR Test Brand","RPC Stockout Key Race","2021","new"]','verified',datetime('now'));
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-origin','rpc-merchant-a','RPC stockout key-race origin',1000,'EGP',0,'active','rpc-canonical-stockout-key-race');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-receiver-c','rpc-merchant-c','RPC stockout key-race receiver C',1000,'EGP',5,'active','rpc-canonical-stockout-key-race');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-receiver-d','rpc-merchant-d','RPC stockout key-race receiver D',1000,'EGP',5,'active','rpc-canonical-stockout-key-race');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-history','rpc-merchant-a','RPC stockout key-race sales history',1000,'EGP',3,'active','rpc-canonical-stockout-key-race');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-key-race-sale-1','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 1','01000000051','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race'),
+  ('rpc-stockout-key-race-sale-2','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 2','01000000052','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race'),
+  ('rpc-stockout-key-race-sale-3','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 3','01000000053','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race');
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-underqualified','SWENETR Test Brand','RPC Underqualified Model','new','["SWENETR Test Brand","RPC Underqualified Model","2020","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-unverified','SWENETR Test Brand','RPC Unverified Model','new','["SWENETR Test Brand","RPC Unverified Model","2022","new"]','pending',NULL);
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-unverified-origin','rpc-merchant-a','RPC unverified canonical origin',1000,'EGP',0,'active','rpc-canonical-stockout-unverified');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-response-loss-origin','rpc-merchant-a','RPC response-loss stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-response-loss-history','rpc-merchant-a','RPC response-loss stockout history',1000,'EGP',3,'active','rpc-canonical-stockout');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-response-loss-sale-1','rpc-product-stockout-response-loss-history','rpc-merchant-a','Route response-loss customer 1','01000000071','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
+  ('rpc-stockout-response-loss-sale-2','rpc-product-stockout-response-loss-history','rpc-merchant-a','Route response-loss customer 2','01000000072','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
+  ('rpc-stockout-response-loss-sale-3','rpc-product-stockout-response-loss-history','rpc-merchant-a','Route response-loss customer 3','01000000073','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-unverified-sale-1','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 1','01000000061','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-unverified'),
+  ('rpc-stockout-unverified-sale-2','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 2','01000000062','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-unverified'),
+  ('rpc-stockout-unverified-sale-3','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 3','01000000063','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-unverified');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-underqualified','rpc-merchant-a','RPC underqualified stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout-underqualified');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-underqualified-receiver','rpc-merchant-b','RPC underqualified stockout receiver',1000,'EGP',5,'active','rpc-canonical-stockout-underqualified');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-underqualified-sale-1','rpc-product-stockout-underqualified','rpc-merchant-a','Underqualified customer 1','01000000041','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-underqualified'),
+  ('rpc-stockout-underqualified-sale-2','rpc-product-stockout-underqualified','rpc-merchant-a','Underqualified customer 2','01000000042','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-underqualified');
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
-  for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
+  for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3", "rpc-stockout-unverified-sale-1", "rpc-stockout-unverified-sale-2", "rpc-stockout-unverified-sale-3", "rpc-stockout-response-loss-sale-1", "rpc-stockout-response-loss-sale-2", "rpc-stockout-response-loss-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
       throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800));
@@ -302,6 +361,53 @@ VALUES
   }
   const stockoutSaleEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' THEN 1 ELSE 0 END),0)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' AND canonical_product_id='rpc-canonical-stockout' AND merchant_id='rpc-merchant-a' THEN 1 ELSE 0 END),0) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3');"]);
   if (!stockoutSaleEvidence.includes("3|3|3")) throw new Error("Stockout eligibility fixtures did not produce three Worker-fulfilled sales for the exact canonical identity: " + stockoutSaleEvidence);
+
+
+  // Competing requests with different idempotency keys may serialize as one or
+  // two contiguous attempts. They must never duplicate an attempt or recipient.
+  for (const saleId of ["rpc-stockout-key-race-sale-1","rpc-stockout-key-race-sale-2","rpc-stockout-key-race-sale-3"]) {
+    const fulfilled = await postServerFunction(id, { orderId: saleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (fulfilled.response.status >= 500 || !(fulfilled.okValue?.t === 2 && fulfilled.okValue?.s === 2)) {
+      throw new Error("Different-key stockout race fixture sale could not be fulfilled: " + saleId + " " + fulfilled.body.slice(0, 800));
+    }
+  }
+  const differentKeyRace = await Promise.allSettled([
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-key-race-origin",
+      receivingProductId: "rpc-product-stockout-key-race-receiver-c",
+      idempotencyKey: "10000000-0000-4000-8000-000000000033",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-key-race-origin",
+      receivingProductId: "rpc-product-stockout-key-race-receiver-d",
+      idempotencyKey: "10000000-0000-4000-8000-000000000034",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const differentKeyTransportErrors = differentKeyRace.filter((x) => x.status === "rejected").map((x) => String(x.reason));
+  if (differentKeyTransportErrors.length) {
+    throw new Error("Different-key concurrent stockout requests failed at transport: " + JSON.stringify(differentKeyTransportErrors));
+  }
+  const differentKeyResults = differentKeyRace.map((x) => x.value);
+  if (differentKeyResults.some((x) => x.response.status >= 500 ||
+      !(x.okValue?.t === 2 && (x.okValue?.s === 2 || x.okValue?.s === 3)))) {
+    throw new Error("Different-key concurrent stockout requests returned an unexpected result: " +
+      JSON.stringify(differentKeyResults.map((x) => ({ status: x.response.status, body: x.body.slice(0, 800), ok: x.okValue }))));
+  }
+  const differentKeyRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(MIN(attempt_no),0)||'|'||COALESCE(MAX(attempt_no),0)||'|'||(SELECT COUNT(*) FROM (SELECT attempt_no FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-key-race-origin' GROUP BY attempt_no HAVING COUNT(*)>1))||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-key-race-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(DISTINCT receiving_merchant_id) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-key-race-origin') FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-key-race-origin';"]);
+  const raceStateMatch = differentKeyRaceState.match(/(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)/);
+  if (!raceStateMatch) throw new Error("Could not parse different-key race ledger: " + differentKeyRaceState);
+  const [, routeCountText, minAttemptText, maxAttemptText, duplicateAttemptText, notificationCountText, receiverCountText] = raceStateMatch;
+  const routeCount = Number(routeCountText);
+  if (routeCount < 1 || routeCount > 2 || Number(minAttemptText) !== 1 ||
+      Number(maxAttemptText) !== routeCount || Number(duplicateAttemptText) !== 0 ||
+      Number(notificationCountText) !== routeCount * 2 || Number(receiverCountText) !== routeCount) {
+    throw new Error("Different-key concurrent requests left non-contiguous attempts, duplicate attempts, missing notifications, or reused receivers: " + differentKeyRaceState);
+  }
+  console.log("[http-rpc-security] different-key concurrent stockout requests preserved a contiguous attempt sequence, unique receivers, and exactly two notifications per committed route.");
+
+
+
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
@@ -699,15 +805,179 @@ VALUES
   }
   console.log("[http-rpc-security] authenticated self-routing/ineligible origin was rejected safely; no route or notification records were created.");
 
-  const stockoutSuccessKey = "10000000-0000-4000-8000-000000000027";
-  const stockoutSuccess = await postServerFunction(createStockoutReferralId, {
-    originalProductId: "rpc-product-stockout-origin",
-    receivingProductId: "rpc-product-stockout-receiver",
-    idempotencyKey: stockoutSuccessKey,
+  const underqualifiedStockoutLedgerBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  const underqualifiedStockoutRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-underqualified",
+    receivingProductId: "rpc-product-stockout-underqualified-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000032",
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (stockoutSuccess.response.status >= 500 || !(stockoutSuccess.okValue?.t === 2 && stockoutSuccess.okValue?.s === 2)) {
-    throw new Error("Eligible stockout route was not created through the actual Worker RPC: HTTP " + stockoutSuccess.response.status + " " + stockoutSuccess.body.slice(0, 800));
+  if (underqualifiedStockoutRoute.response.status >= 500 ||
+      !(underqualifiedStockoutRoute.okValue?.t === 2 && underqualifiedStockoutRoute.okValue?.s === 3)) {
+    throw new Error("Origin with only two fulfilled sales was not safely rejected: HTTP " +
+      underqualifiedStockoutRoute.response.status + " " + underqualifiedStockoutRoute.body.slice(0, 800));
   }
+  const underqualifiedStockoutEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout-underqualified' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  const underqualifiedStockoutLedgerAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral') AS state;"]);
+  if (!underqualifiedStockoutEvidence.includes("2|0|0") ||
+      underqualifiedStockoutLedgerBefore !== underqualifiedStockoutLedgerAfter) {
+    throw new Error("Two-sale ineligible origin unexpectedly created route/notification state: evidence=" +
+      underqualifiedStockoutEvidence + "; before=" + underqualifiedStockoutLedgerBefore +
+      "; after=" + underqualifiedStockoutLedgerAfter);
+  }
+  console.log("[http-rpc-security] Worker RPC rejected an otherwise verified, matching, zero-stock origin with only two fulfilled sales and preserved both ledgers.");
+
+
+
+  const invalidStockoutReceiverBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  for (const invalidReceiver of [
+    { productId: "rpc-product-stockout-wrong-identity", label: "different canonical identity" },
+    { productId: "rpc-product-stockout-unavailable", label: "unavailable stock" },
+  ]) {
+    const invalidReceiverResult = await postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-origin",
+      receivingProductId: invalidReceiver.productId,
+      idempotencyKey: invalidReceiver.productId === "rpc-product-stockout-wrong-identity"
+        ? "10000000-0000-4000-8000-000000000035"
+        : "10000000-0000-4000-8000-000000000036",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (invalidReceiverResult.response.status >= 500 ||
+        !(invalidReceiverResult.okValue?.t === 2 && invalidReceiverResult.okValue?.s === 3)) {
+      throw new Error("Stockout route accepted a receiver with " + invalidReceiver.label + ": HTTP " +
+        invalidReceiverResult.response.status + " " + invalidReceiverResult.body.slice(0, 800));
+    }
+  }
+  const invalidStockoutReceiverAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  if (invalidStockoutReceiverBefore !== invalidStockoutReceiverAfter) {
+    throw new Error("Invalid canonical identity or unavailable receiver changed route/notification ledgers: before=" +
+      invalidStockoutReceiverBefore + "; after=" + invalidStockoutReceiverAfter);
+  }
+  console.log("[http-rpc-security] Worker RPC rejected different-canonical-identity and unavailable stockout receivers without ledger writes.");
+
+
+  const unverifiedOriginEligibilityEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT verification_status||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout-unverified' AND status='fulfilled') FROM canonical_product_identities WHERE id='rpc-canonical-stockout-unverified';"]);
+  if (!unverifiedOriginEligibilityEvidence.includes("pending|3")) {
+    throw new Error("Unverified-origin negative fixture is not otherwise eligible by fulfilled-sale count: " + unverifiedOriginEligibilityEvidence);
+  }
+  const unverifiedOriginLedgerBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  const unverifiedOriginResult = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-unverified-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000037",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (unverifiedOriginResult.response.status >= 500 ||
+      !(unverifiedOriginResult.okValue?.t === 2 && unverifiedOriginResult.okValue?.s === 3)) {
+    throw new Error("Stockout route accepted an origin with an unverified canonical identity: HTTP " +
+      unverifiedOriginResult.response.status + " " + unverifiedOriginResult.body.slice(0, 800));
+  }
+  const unverifiedOriginLedgerAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  if (unverifiedOriginLedgerBefore !== unverifiedOriginLedgerAfter) {
+    throw new Error("Unverified canonical origin changed route/notification ledgers: before=" +
+      unverifiedOriginLedgerBefore + "; after=" + unverifiedOriginLedgerAfter);
+  }
+  console.log("[http-rpc-security] Worker RPC rejected an unverified canonical origin without ledger writes.");
+
+  // Drop the real Worker response after its route batch commits, then retry the
+  // exact request through the normal endpoint to exercise ambiguous client outcome.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  const stockoutResponseDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const stockoutProxyAddress = responseDropProxy.address();
+  if (!stockoutProxyAddress || typeof stockoutProxyAddress === "string") {
+    throw new Error("Stockout response-drop proxy did not bind a TCP port.");
+  }
+  const stockoutResponseLossPayload = {
+    originalProductId: "rpc-product-stockout-response-loss-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000038",
+  };
+  let stockoutResponseWasDropped = false;
+  try {
+    await postServerFunction(createStockoutReferralId, stockoutResponseLossPayload, {
+      endpoint: "http://127.0.0.1:" + stockoutProxyAddress.port,
+      cookie: "swenetr_session=rpc-session-merchant-a",
+    });
+  } catch {
+    stockoutResponseWasDropped = true;
+  }
+  if (!stockoutResponseWasDropped) {
+    throw new Error("Stockout response-drop proxy unexpectedly delivered the Worker response.");
+  }
+  await stockoutResponseDropProxyClosed;
+  responseDropProxy = undefined;
+  const stockoutResponseLossCommittedState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000038' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT attempt_no||'|'||route_status||'|'||receiving_merchant_id FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000038') FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000038';"]);
+  if (!stockoutResponseLossCommittedState.includes("1|2|1|restock_notified|rpc-merchant-b")) {
+    throw new Error("Dropped Worker response did not leave exactly one committed stockout route and two notifications: " + stockoutResponseLossCommittedState);
+  }
+  const stockoutResponseLossRetry = await postServerFunction(createStockoutReferralId, stockoutResponseLossPayload, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (stockoutResponseLossRetry.response.status >= 500 ||
+      !(stockoutResponseLossRetry.okValue?.t === 2 && stockoutResponseLossRetry.okValue?.s === 2)) {
+    throw new Error("Retry after true stockout transport response loss did not reconcile: HTTP " +
+      stockoutResponseLossRetry.response.status + " " + stockoutResponseLossRetry.body.slice(0, 800));
+  }
+  const stockoutResponseLossFinalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000038' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000038';"]);
+  if (!stockoutResponseLossFinalState.includes("1|2")) {
+    throw new Error("Stockout retry after true response loss duplicated the route or notifications: " + stockoutResponseLossFinalState);
+  }
+  console.log("[http-rpc-security] dropped the real post-commit stockout Worker response; same-key retry reconciled one route and two notifications.");
+
+  const stockoutSuccessKey = "10000000-0000-4000-8000-000000000027";
+  const concurrentStockoutCreates = await Promise.allSettled([
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-origin",
+      receivingProductId: "rpc-product-stockout-receiver",
+      idempotencyKey: stockoutSuccessKey,
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-origin",
+      receivingProductId: "rpc-product-stockout-receiver",
+      idempotencyKey: stockoutSuccessKey,
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const concurrentStockoutTransportErrors = concurrentStockoutCreates
+    .filter((attempt) => attempt.status === "rejected")
+    .map((attempt) => String(attempt.reason));
+  if (concurrentStockoutTransportErrors.length) {
+    throw new Error("Concurrent same-key stockout route requests failed at transport: " + JSON.stringify(concurrentStockoutTransportErrors));
+  }
+  const concurrentStockoutResults = concurrentStockoutCreates.map((attempt) => attempt.value);
+  if (concurrentStockoutResults.some((result) => result.response.status >= 500 ||
+      !(result.okValue?.t === 2 && result.okValue?.s === 2))) {
+    throw new Error("Concurrent same-key stockout route requests did not both reconcile successfully: " +
+      JSON.stringify(concurrentStockoutResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 800), ok: result.okValue }))));
+  }
+  // The transport wrapper exposes the serialized result envelope, so assert the
+  // durable database outcome below rather than inspecting an un-decoded payload field.
   const stockoutSuccessState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT r.route_status||'|'||r.attempt_no||'|'||r.confirmed_fulfilled_sales||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS state FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027';"]);
   if (!stockoutSuccessState.includes("restock_notified|1|3|2")) throw new Error("Eligible route did not persist its expected route state and paired notifications: " + stockoutSuccessState);
@@ -812,6 +1082,77 @@ VALUES
     "SELECT (SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_component_accruals WHERE order_id='" + routedOrderId + "');"]);
   if (!routedFulfillmentReplayEvidence.includes("1|1|4")) throw new Error("Repeated fulfillment duplicated commission allocations, component accruals, or route evidence: " + routedFulfillmentReplayEvidence);
   console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, commission allocation, and fulfilled-route evidence are covered through Worker RPC.");
+
+  // Complete the origin product's three-attempt lifecycle only after the first
+  // routed order has been fulfilled and its immutable evidence has been checked.
+  // Simulate a client losing the acknowledgement after the server request returns:
+  // intentionally discard the first response, verify the durable commit, then retry
+  // with the exact same key and payload as a real client recovery would do.
+  const intentionallyDiscardedSecondAttemptAck = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver-c",
+    idempotencyKey: "10000000-0000-4000-8000-000000000029",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  void intentionallyDiscardedSecondAttemptAck;
+  const stockoutSecondAttemptCommittedState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  if (!stockoutSecondAttemptCommittedState.includes("2|restock_notified|2|rpc-merchant-c")) {
+    throw new Error("Second reroute did not commit before simulated client acknowledgement loss: " + stockoutSecondAttemptCommittedState);
+  }
+  const stockoutSecondAttemptRetry = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver-c",
+    idempotencyKey: "10000000-0000-4000-8000-000000000029",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutSecondAttemptRetry.response.status >= 500 ||
+      !(stockoutSecondAttemptRetry.okValue?.t === 2 && stockoutSecondAttemptRetry.okValue?.s === 2)) {
+    throw new Error("Retry after discarded stockout acknowledgement did not reconcile successfully: HTTP " +
+      stockoutSecondAttemptRetry.response.status + " " + stockoutSecondAttemptRetry.body.slice(0, 800));
+  }
+  const stockoutSecondAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT attempt_no||'|'||route_status||'|'||receiving_merchant_id FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029');"]);
+  if (!stockoutSecondAttemptState.includes("1|2|2|restock_notified|rpc-merchant-c")) {
+    throw new Error("Retry after discarded acknowledgement duplicated or changed the committed second reroute: " + stockoutSecondAttemptState);
+  }
+
+  const stockoutThirdAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver-d",
+    idempotencyKey: "10000000-0000-4000-8000-000000000030",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutThirdAttempt.response.status >= 500 ||
+      !(stockoutThirdAttempt.okValue?.t === 2 && stockoutThirdAttempt.okValue?.s === 2)) {
+    throw new Error("Third stockout reroute was not accepted through Worker RPC: HTTP " +
+      stockoutThirdAttempt.response.status + " " + stockoutThirdAttempt.body.slice(0, 800));
+  }
+  const stockoutThirdAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT p.status||'|'||CASE WHEN p.deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||p.stock FROM products p WHERE p.id=r.original_product_id)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000030';"]);
+  if (!stockoutThirdAttemptState.includes("3|listing_hidden|2|paused|1|0|rpc-merchant-d")) {
+    throw new Error("Third reroute did not persist its terminal state, paired notifications, and hidden zero-stock origin listing: " + stockoutThirdAttemptState);
+  }
+  const stockoutOriginAttemptLedger = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-origin');"]);
+  if (!stockoutOriginAttemptLedger.includes("3|6|paused|1|0")) {
+    throw new Error("Three-attempt terminal ledger did not reconcile to exactly three routes, six recipient notifications, and one hidden origin listing: " + stockoutOriginAttemptLedger);
+  }
+
+  const stockoutFourthAttempt = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000031",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutFourthAttempt.response.status >= 500 ||
+      !(stockoutFourthAttempt.okValue?.t === 2 && stockoutFourthAttempt.okValue?.s === 3)) {
+    throw new Error("A fourth reroute was not safely rejected after the terminal third attempt: HTTP " +
+      stockoutFourthAttempt.response.status + " " + stockoutFourthAttempt.body.slice(0, 800));
+  }
+  const stockoutFourthAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-origin')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT status||'|'||CASE WHEN deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||stock FROM products WHERE id='rpc-product-stockout-origin');"]);
+  if (!stockoutFourthAttemptState.includes("3|6|paused|1|0")) {
+    throw new Error("Rejected fourth reroute changed the terminal route, notification, or origin-listing state: " + stockoutFourthAttemptState);
+  }
+  console.log("[http-rpc-security] stockout lifecycle verified all three reroutes, terminal origin-listing hide, paired notifications, and safe rejection after the terminal attempt.");
+
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",

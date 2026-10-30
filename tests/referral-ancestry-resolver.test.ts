@@ -20,7 +20,26 @@ test("resolves only verified ancestors in root-to-leaf order and excludes the sa
     ok: true,
     rootToLeafUserIds: ["root", "middle"],
     edgeIdsRootToLeaf: ["e1", "e2"],
-    ruleVersions: ["referral-tree-v1-parent-half-child"],
+    ruleVersions: [
+      "referral-tree-v1-parent-half-child",
+      "referral-tree-v1-parent-half-child",
+    ],
+  });
+});
+
+test("preserves the exact rule version for each edge in the ancestry chain", () => {
+  const result = resolveVerifiedReferralAncestry("customer", [
+    edge("edge-customer", "middle", "customer"),
+    { ...edge("edge-middle", "root", "middle"), rule_version: "referral-tree-v2-parent-half-child" },
+  ]);
+  expect(result).toMatchObject({
+    ok: true,
+    rootToLeafUserIds: ["root", "middle"],
+    edgeIdsRootToLeaf: ["edge-middle", "edge-customer"],
+    ruleVersions: [
+      "referral-tree-v2-parent-half-child",
+      "referral-tree-v1-parent-half-child",
+    ],
   });
 });
 

@@ -106,6 +106,7 @@ export function resolveVerifiedReferralAncestry(
     ok: true,
     rootToLeafUserIds: rootToLeaf.map((edge) => edge.parent_user_id),
     edgeIdsRootToLeaf: rootToLeaf.map((edge) => edge.id),
-    ruleVersions: [...new Set(rootToLeaf.map((edge) => edge.rule_version))],
+    // Preserve one rule version per edge; snapshot contracts require positional alignment.
+    ruleVersions: rootToLeaf.map((edge) => edge.rule_version),
   };
 }

@@ -214,3 +214,366 @@ Required next test slice before any runtime writer:
 4. Exercise the intended atomic batch failure path and prove that no partial settlement/reward/surplus rows survive. If the current SQLite test harness cannot model D1 batch rollback semantics faithfully, label that test as adapter-level only and add a Worker/D1 integration gate instead of claiming parity.
 
 This is a test-coverage finding from reading the current test source; these cases have not been executed in this review. Do not implement the writer until the beneficiary policy for stockout transaction-referral rewards is owner-approved.
+
+### Retry and rollback recovery contract — reviewed 2026-10-30
+
+The append-only settlement header has unique constraints on allocation, order, reserve, and idempotency key, and settlement/reclassification rows cannot be deleted. A header left in `preparing` therefore occupies the allocation/order/reserve identity permanently. A retry that blindly attempts a second header insert will fail its uniqueness constraints; it must not create a second settlement or bypass the append-only guards.
+
+Before a runtime writer is approved, its retry contract must explicitly do one of the following:
+
+1. Prefer a single database transaction/batch containing header creation, every reclassification row, every held reward or surplus destination, the final `preparing → committed` transition, and the required audit evidence. Any failed statement, zero-row conditional write, or audit failure must roll back the entire transaction so no partial settlement header or ledger facts remain.
+2. If the selected D1 execution path cannot guarantee that full atomic boundary, implement and test a deterministic resume protocol for the same existing `preparing` header and idempotency key. The resolver must compare all immutable source and attribution facts, recognize already-inserted exact rows, reject conflicting or incomplete rows, and continue without duplicating any destination. It must never delete or replace the preparing header.
+
+Required regression cases before wiring a writer: inject failure after header insertion; after the first reclassification; after a destination insert; immediately before commit; and during audit evidence insertion. For the atomic design, assert that each failure leaves no header, reclassification, reward, or surplus destination from the attempted settlement and that a retry with the same idempotency key can complete. For a resume design, assert that retry reuses the exact same preparing header, produces one copy of every destination, rejects changed source/beneficiary/amount facts, and commits only after full conservation. Also test two concurrent requests with the same key and two different keys for the same allocation.
+
+This is a newly recorded implementation gate from schema inspection, not a claim that a runtime writer, rollback test, or resume protocol exists. The current migration tests exercise individual trigger rejections and conservation states; they do not demonstrate application-level multi-statement rollback or retry recovery.
+
+### Rollback regression evidence and D1 writer boundary — 2026-10-30
+
+The migration test suite now includes a database-transaction regression that deliberately throws after the settlement header, both component reclassification rows, and the referral Budget Surplus destination have been inserted. It asserts that the header, reclassification rows, destination, and reserve-balance changes all roll back, then retries with the same IDs/idempotency keys and asserts one committed settlement with exact 400-minor-unit conservation. The test is in `tests/referral-reserve-reclassification-migration.test.ts`, commit `311ffaf0ae2c6f6039fb3e0999c31bab5768f8a1`; CircleCI `verify` succeeded for that exact commit (job: https://app.circleci.com/workflow/06e28f22-0a11-4a8f-a6cf-bc36dc20f442/job/78810409-bb6c-4704-9cb4-3e416f028570).
+
+Runtime architecture review found that the app uses Cloudflare D1 and already uses `db.batch([...])` for order creation and account/session creation, with conditional SQL and a NOT NULL sentinel to force rollback when a conditional statement affects zero rows. This is a viable existing application pattern to evaluate for a future referral settlement writer. It is not yet evidence that a referral writer exists, nor proof that its exact D1 batch, concurrency, ambiguous-outcome reconciliation, or audit boundary has been implemented. The new regression currently proves SQLite transaction rollback in the migration test harness only; a future writer must receive D1-adapter integration tests and same-key/concurrent retry coverage before it can be treated as production-safe.
+
+### Local D1 settlement-schema smoke coverage — 2026-10-30
+
+Extended `scripts/test-d1-local.sh` to verify the migrated local D1 schema contains both settlement tables, the `commission_referral_reserve_balances` view, and all 20 triggers defined across migrations 0122, 0123, 0130, 0131, and 0134. The harness remains fail-closed to its named local-only database and placeholder ID; it never targets remote/preview D1. CircleCI `verify` succeeded on exact commit `ddd3118eb6ee5298ead5a2467ba77410828748ad` (job: https://app.circleci.com/workflow/14ec45d7-426d-4ccd-b6d5-5f7238b165e7/job/88820621-1320-491e-b28f-a179723bdbee).
+
+This is evidence that the local D1 migration harness and schema smoke checks passed on that commit. It does not prove a settlement writer, D1 transaction rollback/retry behavior for such a writer, concurrency safety, payout readiness, or production migration execution.
+
+### Runtime-wiring audit — 2026-10-30
+
+Reviewed the exact active-branch source after the local D1 schema smoke check:
+
+- `src/lib/commerce/referral-settlement-plan.ts` exports a deterministic pure planner. Its inputs are already-verified beneficiary IDs; it does not query D1 or write ledger rows.
+- `src/lib/commerce/referral-ancestry-loader.ts` exports a database reader for verified registration ancestry, but the active server entry point `src/lib/api/commerce.functions.ts` contains no import or call to this loader or to the settlement planner.
+- That server entry point also contains no references to `commission_referral_settlements` or `commission_reserve_reclassifications`.
+- The stockout fulfilled-evidence migration supplies a verified route/order/allocation/receiving-merchant link, but there is not yet a server-side resolver that turns the full eligible route history into the unique merchant beneficiary set required by the transaction-referral planner.
+
+Therefore the current branch has schema guards, pure calculation helpers, ancestry resolution, and evidence migrations, but **no wired referral settlement writer or production call path**. The next implementation slice must be a read-only D1 attribution resolver with tests first (verified customer ancestry plus route evidence and deterministic distinct eligible merchants), followed by a separate D1 batch writer with atomic rollback, same-key retry, concurrent-request and audit-failure tests. Keep all rewards held and payout disabled. This source review is not a runtime test and does not authorize beneficiary assumptions beyond the recorded business rules.
+
+### Read-only referral attribution resolver — 2026-10-30
+
+Added `src/lib/commerce/referral-settlement-attribution.ts` and focused tests in `tests/referral-settlement-attribution.test.ts`.
+
+The resolver accepts only an allocation ID and reads the held v2 source allocation, fulfilled order, matching full referral reserve, authenticated customer account, verified registration ancestry, and persisted fulfilled stockout-route evidence. It derives the transaction-referral merchant set from the same original product, original merchant, canonical identity, manufacturing year, and route attempts up to the current sale; duplicate merchants are collapsed deterministically. It does not accept caller-supplied beneficiary IDs.
+
+Fail-closed behavior covered by tests includes non-conserving source facts, unverified ancestry, a route intent without fulfilled evidence, a route chain missing its current sale, and no-attribution cases that return empty beneficiary sets rather than fabricated identities. Route history includes prior fulfilled evidence regardless of the older order's commission rule version; only the current allocation being resolved must be held v2 and fully reserved.
+
+CircleCI `verify` passed on exact commit `2369fae191618aa72ccb11ceddeb7bbf34153ec5` (job: https://app.circleci.com/workflow/8758a341-33b8-4d72-b2fa-f0ba1ccafa1c/job/00ba4d2a-4001-42cf-b583-140740866d46).
+
+Scope boundary: this is a read-only attribution resolver plus automated tests. It is not wired into a production request path, creates no settlement/reclassification/reward rows, and does not enable payout. The next gate is review of the evidence-chain assumptions and then a separate atomic D1 writer with rollback, same-key retry, concurrency, and audit-failure tests.
+
+### SQLite execution coverage for attribution SQL — 2026-10-30
+
+Added `tests/referral-settlement-attribution-sqlite.test.ts`. Unlike the isolated reader mocks, this test applies the complete migration chain to an in-memory SQLite database, creates verified customer ancestry, three real origin-product fulfilled sales, two notified stockout route attempts, pending-to-fulfilled route orders, their allocations and immutable fulfilled evidence, and the current full held v2 referral reserve. It then executes the actual resolver SQL through a SQLite-backed reader and asserts the exact ancestry chain and distinct route merchants.
+
+The integration fixture deliberately gives the earlier route order a v1 allocation and the current sale a v2 allocation. This verifies that the current reserve must be v2 while previously fulfilled route evidence remains usable to identify route participants.
+
+CircleCI `verify` passed on exact commit `5bbf5ff96277bbbfa0764e771b07193ea0b40fc0` (job: https://app.circleci.com/workflow/0f136961-7824-48a9-8aa4-71c970e64f80/job/849a5aa0-bddf-4150-8093-e9406104035f). The subsequent SQLite binding type cleanup also passed on `e4e289fcfe7a4ed90752376e10d521b873d8cc1a` (job: https://app.circleci.com/workflow/0d000f5b-8a87-44da-9c41-4073d03ada6c/job/86fa2a46-40ba-4bf3-a7e2-91689c9a5fa8).
+
+This proves the resolver SQL against the migrated SQLite schema and fixture, not against a deployed D1 binding or a production writer. No financial rows are created by the resolver.
+
+### Route-history attribution boundary — review required before any writer
+
+The current route schema keys attempts by `(original_product_id, attempt_no)`, requires contiguous attempts, and prevents reuse of a receiving merchant for the same origin product. It does not define a separate per-customer or per-order route-chain ID. Accordingly, the read-only resolver treats fulfilled evidence from all earlier notified attempts for that same origin product, canonical identity, original merchant, and manufacturing year as the route-participant set for the current sale, and deduplicates receiving merchants.
+
+This matches the persisted product-level route model but is still an attribution-policy boundary: before a settlement writer is implemented, confirm that the 20% transaction-referral pool is intended to be shared across all fulfilled merchants in that product-level route history, rather than only a narrower per-order subset. Until that policy is explicitly confirmed, the resolver output is candidate attribution evidence only and must not be used to create rewards or release reserves.
+
+### Route-attempt temporal cutoff regression — 2026-10-30
+
+Extended the migrated-SQLite attribution fixture with a third, later route attempt and its own fulfilled order/allocation/evidence, while resolving the earlier second-attempt allocation. The expected candidate set remains limited to attempts 1 and 2; the later third-attempt merchant and route must be excluded. This specifically exercises the resolver's `attempt_no <= current.attempt_no` boundary against persisted schema/evidence rather than a mocked row set. The change is committed as `87ac9bad7938f670a5ea0e9178877115cd367126`; its CI result must be checked before treating the regression as verified. This test does not settle the business-policy question about whether earlier fulfilled route merchants share the 20% pool, and it does not authorize any writer or payout.
+
+### Fail-closed future-attempt unit regression — 2026-10-30
+
+Added a focused resolver unit test that injects a participant row whose attempt number is later than the current allocation's route attempt. The resolver must reject the inconsistent evidence set with `invalid_route_evidence`, rather than silently trusting a caller/test reader that returns rows outside the SQL cutoff. Together with the migrated-SQLite regression added immediately before this note, coverage now checks both the database query cutoff and the resolver's defensive row validation. Commit: `9b683199410811404f7120ffcfac1813a67c6bd0`. CI verification is pending until a status result is recorded. No business entitlement rule or payout permission is changed.
+
+### Settlement-header idempotency regression — 2026-10-30
+
+Added a migrated-SQLite regression proving the settlement header enforces both identity dimensions: one settlement per allocation (a second header with a different key is rejected) and global idempotency-key uniqueness across distinct fulfilled v2 allocations (a second allocation cannot reuse the first header's key). The test also verifies both rejected attempts leave exactly one preparing header and do not mutate its identity/status. Commit: `18640d7aa4c93396dba98eb491c95b9779b845c5`. This is schema-level protection only; it does not implement retry/resume behavior, write destinations, commit a settlement, or release a reserve.
+
+
+### Canonical idempotency-key boundary guard — 2026-10-30
+
+Added migration `0135_referral_settlement_idempotency_key_canonical.sql` to reject surrounding ASCII whitespace (space, tab, line feed, vertical tab, form feed, and carriage return) on settlement-header and reserve-reclassification idempotency keys. This closes the gap left by SQLite's default `trim()`, which removes ordinary spaces but does not remove tabs or line breaks. The migration adds insert-time guards only; it does not change existing rows, create a settlement writer, consume reserves, or enable payout.
+
+Added migrated-SQLite regression coverage for leading spaces/tabs and trailing line-feed/carriage-return on both header and reclassification keys, including assertions that rejected attempts leave no partial reclassification and the source reserve remains reserved. Commit containing the migration and test: `7e50165cf36b73e2750c9341b792401ab110bc7f`. CI status must be checked on the latest branch head before marking this change verified.
+
+
+The character set intentionally matches the repository's established ASCII-whitespace convention in migration `0094_tahawy_idempotency_ascii_whitespace.sql`. The follow-up regression now covers all six boundary characters in that set (space, tab, line feed, vertical tab, form feed, carriage return) for both settlement headers and reclassification rows. Test extension commit: `2c0c4d249ac4168dfdf5054b174b8ab4170870da`.
+
+
+
+### SQLite attribution fixture migration-discovery correction — 2026-10-30
+
+A follow-up source audit found that the migration filename filter in `tests/referral-settlement-attribution-sqlite.test.ts` was over-escaped (`/^\\\\d+_.*\\\\.sql$/`), so it did not match the repository's numeric migration filenames. Consequently, the earlier description that this specific fixture applied the complete migration chain and exercised the resolver against the migrated schema was not supported by the test source as committed. The prior green CI status must not be treated as proof that this integration fixture ran successfully; the test may not have been included in the executed test set, or would have failed if run with the empty schema.
+
+Corrected the filter to the numeric-prefix matcher `/^\\d+_.*\\.sql$/` in commit `3bef99175f706e37d366e682dfe2a2e99b3c49e0`. This is a test-harness correction only. The corrected integration test remains **unverified** until a new CI run on the corrected commit confirms it is discovered and passes. The read-only resolver's unit tests and other existing checks must be evaluated separately; do not claim full SQLite migration-chain coverage until this exact test is observed running successfully. No settlement writer, reserve consumption, payout, or deployment is enabled.
+
+
+
+### SQLite attribution migration-discovery verification — 2026-10-30
+
+The corrected numeric migration filename matcher is now verified on exact commit `5c31aa54763bad7f193c49f58d277d4ba11435f7`. CircleCI `verify` succeeded for that commit: https://app.circleci.com/workflow/d47a74a4-4452-40b3-a181-d41325ab15e2/job/b8824761-32da-4571-b3db-d731757eae55.
+
+The active `.circleci/config.yml` runs `bun run test` after the Smarter Testing step under the explicit label “Complete test suite (no selective test skipping)”; `package.json` maps this command to `bun test tests/*.test.ts`. Therefore the corrected `tests/referral-settlement-attribution-sqlite.test.ts` is included in the full test command, and its setup now selects numeric-prefix migration files using `/^\\d+_.*\\.sql$/` before executing them in order. This closes the earlier test-discovery gap for this fixture.
+
+Verification scope remains limited to the CI test environment and its in-memory SQLite migration fixture. It is not a deployed D1 settlement-writer test, does not prove D1 multi-statement rollback or concurrent retry behavior, and does not authorize any beneficiary policy or payout. The local-only D1 schema smoke test is a separate CI step and must not be conflated with runtime settlement execution.
+
+
+
+### Local D1 smoke-check coverage for canonical idempotency guards — 2026-10-30
+
+Extended `scripts/test-d1-local.sh` to require both migration-0135 triggers in the local D1 schema inspection: `trg_commission_referral_settlement_idempotency_key_canonical` and `trg_commission_reserve_reclassification_idempotency_key_canonical`. This complements the existing SQLite behavior tests by checking that the local Wrangler migration path actually installs both guards. The smoke check asserts trigger presence only; rejection behavior remains covered by the SQLite migration tests, and neither check is a D1 settlement-writer or payout test.
+
+Implementation commit: `b4a6d03f12dae29f3f227f75d285e3658a158f43`. CI status must be checked on this exact commit before marking the local D1 smoke-check extension verified.
+
+
+
+### SQLite migration fixture avoids lossy SQL comment stripping — 2026-10-30
+
+The SQLite attribution fixture now passes each non-empty migration file directly to SQLite instead of using a regular expression to strip `--` text before deciding whether the file is empty. SQLite itself understands SQL comments; stripping them in application code was unnecessary and could misclassify a migration containing a comment marker inside a quoted SQL literal. Migration filename discovery remains restricted to numeric-prefix `.sql` files and sorted before application.
+
+Implementation commit: `787e65c527d15ea6c0230b3474a4945b7942d256`. This change is pending CI verification on the exact commit.
+
+### Resolver route-evidence cross-binding defense — 2026-10-30
+
+The read-only referral settlement attribution resolver now independently re-checks the immutable route-intent snapshot against its route, fulfilled evidence, and receiving order when loading both the current route and earlier route participants. It verifies original/receiving product and merchant IDs, canonical product identity, manufacturing year, and the receiving order's product/merchant/identity linkage. These predicates are defense in depth: migrations 0120 and 0129 already enforce insert-time evidence consistency and idempotency-key immutability, while the resolver now fails closed if legacy or corrupted rows bypassed those write-time guards.
+
+The migrated-SQLite integration test deliberately drops the intent immutability trigger for one earlier route, mutates its original-merchant snapshot, and verifies that the resolver excludes that route's merchant while retaining the valid current route. This tests the read boundary against inconsistent persisted evidence; it does not modify production data, authorize a beneficiary policy, create settlement entries, release reserves, or enable payouts. CI verification is pending for the exact resulting branch head.
+
+
+### Reversal, rollback, and retry audit — 2026-10-30
+
+Read-only review of the active branch's reserve and referral-settlement migrations/tests confirms the following boundaries:
+
+- Commission reserve rows must be inserted as `reserved` (`0015`); transition to `reversed` is rejected until reviewed reconciliation controls exist (`0029`); and `released` is likewise blocked by the terminal-state test's restored production guard. Once a reserve is `released` or `reversed`, its terminal status cannot be reopened (`0014`, `0040`). Reserve identity and financial facts are separately immutable.
+- Commission allocations cannot transition into `cancelled` or `reversed` until a reviewed compensating-reconciliation workflow exists (`0046`). Orders with a commission allocation cannot use ordinary cancellation (`0012`). These are deliberate fail-closed gates, not implemented refund/reversal workflows.
+- The referral reserve reclassification migration is append-only. A settlement can commit only when both referral components and the aggregate held reserve are fully represented by matching reward or permitted referral-surplus destinations. The shared reserve view tracks gross, consumed, and pending amounts so a reclassification is not counted twice.
+- `tests/referral-reserve-reclassification-migration.test.ts` includes a transaction-failure injection after destination insertion, verifies the settlement header, reclassification rows, and surplus destination all roll back, then retries with the same idempotency keys and verifies a complete committed result and exact reserve conservation.
+- `0134` rejects malformed/non-canonical settlement commit timestamps; `0135` rejects empty or edge-whitespace idempotency keys for both settlement headers and reclassification rows.
+
+Remaining gaps and explicit non-claims:
+
+- These are schema/migration tests and guards; no runtime settlement writer, reserve consumption executor, payout, or live-money movement is enabled.
+- The rollback/retry fixture demonstrates transaction atomicity and same-key retry in SQLite, but this review did not establish concurrent settlement execution under a live D1/production database, nor did it execute the suite locally.
+- The schema does not yet implement a general refund/return/reversal compensating workflow for commission rewards and route attribution. Existing gates block ordinary cancellation/reversal rather than pretending that reversal is complete. A future compensating ledger must preserve original facts, reverse prior entitlements exactly once, and reconcile reserve/reward/surplus balances atomically.
+- Beneficiary ownership and route-attempt scope for the transaction-referral 20% remain owner-decision-gated. No candidate attribution list is itself an entitlement decision.
+
+This audit records source and test coverage only. CI status is tracked against the exact branch commit separately; no local test execution is claimed.
+
+
+### TAHAWY aggregation source-terminal guard chain — 2026-10-30
+
+A focused migration/test cross-check resolved an apparent permissive condition in the earlier `0116` claim guard. That guard's `NOT IN ('held','cancelled','reversed')` condition is not the sole source-state protection: migration `0077_tahawy_aggregation_active_source_guard.sql` adds a separate BEFORE INSERT guard that explicitly rejects cancelled or reversed referral-tree sources and reversed Association sources. The current migration-chain tests in `tests/tahawy-aggregation-book.test.ts` and `tests/tahawy-aggregation-context-integrity.test.ts` exercise those rejected cases. This is a layered guard, not an unaddressed vulnerability.
+
+The compensation chain was also checked: `0072_tahawy_aggregation_book.sql` makes claims unique per source, allows only one reversal per claim, and requires the reversal to match the original claim's account, route choice, entitlement identity, TAHAWY amount, source amount/currency/precision, FX snapshot/context, and policy version. `0079_tahawy_source_reversal_requires_compensation.sql` prevents a claimed referral or Association source from moving to its terminal reversed/cancelled state until that exact compensating entry exists. Tests cover rejection without compensation and acceptance after an exact compensation.
+
+Scope: these are database-level TAHAWY aggregation-choice/compensation protections. They do not implement live-currency payout, SWENETR issuance, or a general order-refund/commission-reversal workflow.
+
+
+### Referral entitlement lifecycle and payout-gate audit — 2026-10-30
+
+A read-only cross-check of the current branch's migration chain confirms that the entitlement lifecycle is intentionally fail-closed; there is no enabled transition from a held reward into a payable or paid state:
+
+- Migration `0066_referral_tree_foundation_and_payout_gates.sql` rejects inserts and status updates that would set either referral-tree or transaction-referral rewards to `eligible`, `payable`, or `paid`. Its guards require future attribution, reroute-proof, and reconciliation controls before payout can be enabled.
+- Migration `0069_association_reward_tahawy_ledger.sql` applies the same `eligible`/`payable`/`paid` block to the TAHAWY Association ledger. Migration `0093_association_tahawy_settlement_fail_closed.sql` independently reiterates the fail-closed Association settlement gate.
+- Migration `0116_tahawy_aggregation_source_reservation.sql` prevents a source already claimed into the TAHAWY aggregation book from later being released through the legacy reward-status workflow. This applies to both referral-tree and Association TAHAWY sources. The claim remains a ledger-choice lock, not a payout authorization.
+- For v2 referral rewards, `0122` requires a preparing settlement and exact reserve-reclassification evidence before destination rows can be inserted; `0123` requires exact matching reclassification for held-reserve destinations; `0130` also requires exact reclassification evidence for protected reward amount/allocation/order/currency updates. `0131`/ `0132` preserve attribution identity, with `0132` extending immutability beyond the period when the reserve is held.
+- Migration `0103` enforces the shared referral-pool ceiling across tree rewards, transaction-referral rewards, reserves, and referral Budget Surplus. The settlement commit guard in `0122` additionally requires complete, conserved held destinations for both referral components.
+
+This means the current schema supports a guarded, auditable preparation/commit of held referral destinations, but it does **not** implement the later `held -> eligible -> payable -> paid` lifecycle. In particular, a committed reserve reclassification is not proof of payout, and the held reward row is not spendable or withdrawable.
+
+No new runtime writer or payout path was added in this audit. The inspected migrations and existing tests establish database guard behavior; this review did not execute tests locally or verify a new CI run. Future enablement requires a separately reviewed workflow for eligibility evidence, beneficiary policy, payout authorization, idempotent payment execution, reconciliation, and compensation. The transaction-referral 20% beneficiary and route-attempt scope decisions remain unresolved and must not be inferred from the resolver's candidate set.
+
+### Duplicate-beneficiary and attribution-proof boundary audit — 2026-10-30
+
+A focused review of the base reward schema and settlement migrations confirms the following:
+
+- `referral_tree_rewards` has `UNIQUE(allocation_id, beneficiary_user_id)`; `transaction_referral_rewards` has `UNIQUE(allocation_id, beneficiary_merchant_id)`. A second reward row for the same beneficiary and allocation is rejected even if it uses a different reward ID.
+- The original reward-ledger financial-fact triggers make allocation/order/beneficiary/amount/currency/rule/snapshot facts immutable and prohibit deletion. The later v2 attribution guards additionally prevent moving a v2 reward to another allocation/order/currency after settlement; the v2 amount and currency update path remains subject to exact reclassification guards.
+- The append-only reclassification ledger rejects duplicate destination/component identities and duplicate idempotency keys. Its insert guard binds each reclassification to the same preparing settlement, allocation, reserve, currency, component cap, and destination identity. The commit guard requires complete, conserved held destinations and rejects unmatched reward/surplus rows.
+
+Important boundary: these database constraints establish uniqueness, immutability, and amount conservation; they do not independently prove that a reward's beneficiary is entitled under verified registration ancestry or stockout-route evidence. The settlement header's `attribution_snapshot` is currently required to be non-empty, but the schema does not parse it or compare it to the resolver's verified evidence. The future writer must therefore obtain attribution only from the read-only verified resolver, persist a canonical reproducible snapshot, and cross-check each destination beneficiary against that resolver result before inserting any reclassification or reward row. It must not accept beneficiary IDs or opaque snapshots supplied by an untrusted caller.
+
+The amount-update guards are defense in depth, not a supported correction workflow: the original reward financial-fact immutability triggers already reject amount edits. No new amount-adjustment path is authorized by this review. Any correction must use a separately designed, append-only compensating workflow rather than editing a reward in place.
+
+No runtime writer, payout path, or schema change was introduced by this audit. This section records source-level constraints and remaining application-layer proof requirements; it does not claim a new test execution.
+
+## Evidence checkpoint — 2026-10-30 (documentation reconciliation)
+
+The design above records earlier blockers and proposals. The following later work now exists on branch `fix/referral-settlement-calendar-timestamp-20261029` at commit `c76b636d3cccc034106a5013e4899ec2d99f39ef`:
+
+- Route-to-order intent and fulfilled-sale evidence are now represented by the `stockout_route_order_intents` and `stockout_route_fulfilled_evidence` relations (migration `0120_stockout_route_order_evidence.sql`). The order/route/product/merchant/canonical-identity joins are checked by the read-only attribution resolver.
+- `loadVerifiedReferralSettlementAttribution` resolves verified registration ancestry and distinct route merchants from persisted evidence. It is a read-only resolver; it does not create reward rows or move reserve value.
+- `buildReferralSettlementPlan` and the distribution helpers calculate the two separate 20% components, preserve the approved geometric tree rule and equal merchant split, and reconcile every minor unit to the aggregate 40% referral component.
+- Migrations `0122_referral_reserve_reclassification_ledger.sql` and `0123_referral_reserve_net_pool_conservation.sql` define the append-only settlement/reclassification ledger, held destination guards, and shared reserve accounting. Migrations `0130`–`0132` strengthen update and attribution immutability; `0134` and `0135` enforce canonical commit timestamps and idempotency-key boundaries.
+- The current exact-commit CircleCI combined status for `c76b636d3cccc034106a5013e4899ec2d99f39ef` is `ci/circleci: verify = success`. This is evidence for the configured CI workflow at that SHA only.
+
+### Still not implemented or authorized
+
+- No runtime settlement writer currently connects the resolver and pure plan to the reclassification/destination tables. The schema is a guarded design contract, not an operating settlement service.
+- No production D1/Worker concurrency proof, authenticated end-to-end test, or real payout is established by this CI result.
+- Reward destinations remain held; payout, currency conversion, SWENETR issuance, deployment, and public release remain disabled.
+- Before a writer is considered, its server-side transaction/batch contract must prove stable idempotent replay, concurrent allocation safety, exact affected-row reconciliation, rollback on any partial failure, immutable attribution snapshots, and a read-after-write reconciliation of the full reserve. It must use the resolver output rather than client-supplied beneficiaries.
+- Keep the approved 50/20/20/10 policy unchanged. This checkpoint does not authorize a commission-rate or entitlement-policy change.
+
+This checkpoint supersedes only the earlier evidence statements that said the route-evidence schema/resolver or all CI execution were absent. Historical findings remain preserved as history; the outstanding runtime and payout gates remain in force.
+
+### Route-attempt ceiling enforcement — 2026-10-30
+
+The read-only settlement attribution resolver now independently rejects persisted current route evidence with `attempt_no > 3`, and rejects any participant row outside the allowed 1–3 range or later than the current allocation's attempt. This duplicates the database route-sequence policy at the financial-attribution boundary so malformed/legacy rows fail closed rather than becoming referral candidates.
+
+Regression coverage was added for a malformed current evidence row at attempt 4. The exact test/code commit is `845db8b8c8d356b66d8d38cabf21e32be64406ff`; its `ci/circleci: verify` status is SUCCESS. The subsequent documentation-only rate-policy gate commit `7b81dc5fa5bb0e7bf6de5633e9740ab739b9f240` also reports `ci/circleci: verify = success`.
+
+This closes only the resolver's attempt-number boundary. It does not settle the still-open policy question of whether all earlier fulfilled route merchants, only the current route merchant, or another subset should receive the transaction-referral component. It also does not implement the settlement writer, held reward creation, payout, or deployment.
+
+### Versioned attribution snapshot contract — 2026-10-30
+
+Migration `0136_referral_settlement_attribution_snapshot_json_contract.sql` now requires every new settlement header to carry a versioned JSON object with this shape:
+
+- `schemaVersion: 1`
+- source identity: `allocationId`, `orderId`, `reserveId`, and `currency`, each matching the settlement header columns exactly
+- `ancestry.userIds`, `ancestry.edgeIds`, and `ancestry.ruleVersions` as arrays with equal lengths
+- `transactionReferral.merchantIds` and `transactionReferral.routeIds` as arrays
+
+All array identities must be unique, non-empty, trimmed strings; malformed JSON, missing arrays, mismatched ancestry lengths, duplicate IDs, whitespace-only IDs, and source-identity mismatches are rejected before a settlement header can be inserted. The snapshot remains immutable under the existing settlement-header immutability guard.
+
+Regression cases were added in `tests/referral-reserve-reclassification-migration.test.ts`. An isolated SQLite execution confirmed that the trigger accepts a structurally valid snapshot and rejects malformed, mismatched, duplicate, and whitespace-only identities. The full configured CircleCI verification for commit `b98e08342d9cb8d27d97e118ed00a4721c73c88a` reports `ci/circleci: verify = success`.
+
+This validates snapshot structure and header identity only. It does not prove that snapshot values were produced by the trusted resolver, does not add a runtime settlement writer, and does not authorize held rewards or payout. The future writer must serialize the resolver output server-side and insert the header, reclassification rows, held destinations, and final commit marker in one atomic transaction.
+
+### Atomic writer and retry contract — design gate, 2026-10-30
+
+The settlement tables are append-only and uniquely bind one allocation, order, reserve, and idempotency key. Reclassification rows and destination rows are accepted only while the parent settlement is `preparing`; the final transition to `committed` is guarded by full component and destination conservation. These database guards are necessary but are not, by themselves, a runtime writer.
+
+The future D1 writer must use one atomic `db.batch([...])` for the complete state transition. It must not split the operation across independent batches or leave a durable `preparing` header between requests. The ordered statements must:
+
+1. Insert the settlement header in `preparing` with the canonical versioned snapshot serialized from the trusted server-side attribution resolver output.
+2. Insert one append-only reclassification for every positive planned destination, each with a deterministic destination identity and idempotency key.
+3. Insert the corresponding reward or Budget Surplus destination rows in `held` state, matching the predeclared reclassification exactly.
+4. Transition the same header from `preparing` to `committed` with the canonical timestamp. The commit guard must reject any incomplete or over/under-allocated pool.
+5. After the batch response, read back the settlement and full allocation-level ledger totals; do not report success based only on a submitted batch or statement count.
+
+Retry and ambiguous-outcome rules:
+
+- The settlement idempotency key must be deterministic and server-owned for the allocation and schema/rule version; a client must not choose a fresh key to retry the same allocation.
+- Before writing, look up by idempotency key and by allocation. If a committed row exists and its immutable source identity and snapshot match the current request, return the persisted result as a replay. If the key or allocation exists with a different identity/snapshot, return an idempotency conflict and write nothing.
+- If a batch outcome is ambiguous (timeout/connection loss), perform the same lookup and full read-after-write reconciliation before deciding whether to retry. Never assume that a lost response means rollback.
+- Unique constraints on allocation, order, reserve, destination identity, and idempotency keys are the final concurrent-writer race guards. A uniqueness conflict must be reconciled against the persisted row; it must not be converted into a second key or a second payout.
+- A failed batch must leave no partial header, reclassification, reward, or surplus rows. If that invariant cannot be demonstrated by integration tests against the deployed D1-compatible runtime, keep the writer disabled.
+
+Open owner-policy gate: the current route resolver returns a set of merchants supported by fulfilled route evidence, but the business rule defining which of those merchants actually earn the 20% transaction-referral component remains undecided. Do not turn that candidate set into monetary beneficiaries until the owner approves the eligibility rule. Until then, no production settlement writer or payout is authorized.
+
+Required writer tests before implementation can be called complete: exact replay; same key/different identity conflict; same allocation/different key conflict; concurrent same-allocation requests; batch failure after each statement position with full rollback; response-loss/ambiguous-outcome recovery; exact reserve and component conservation; destination snapshot equality; and read-after-write reconciliation. These tests must run in the D1-compatible integration environment, not only in pure helper tests.
+
+### D1 transaction semantics verified against Cloudflare documentation — 2026-10-30
+
+The chosen runtime primitive is supported by the current D1 Workers Binding API: `D1Database.batch()` executes prepared statements sequentially as a SQL transaction; if any statement fails, D1 aborts/rolls back the entire batch. Therefore the complete settlement write can be submitted as one `batch()` call, provided every statement and all decisions are prepared before submission and database triggers/constraints enforce the invariants. JavaScript must not expect to inspect an intermediate statement result and then conditionally append another statement inside the same batch.
+
+Implementation constraints:
+- Resolve attribution and build the pure settlement plan before the write. Serialize the snapshot on the server from the trusted resolver result; do not accept a client-built snapshot.
+- Build all prepared statements in deterministic order and submit one `db.batch(statements)`. Use only bound values. No independent `.run()` writes before or after the batch as part of the settlement.
+- Make each statement conditional and let unique constraints/triggers reject stale, duplicate, incomplete, or conflicting work. The final committed-state transition remains the last statement and must only succeed when all destination/reclassification conservation guards pass.
+- Treat the batch response as an outcome, not as proof that the caller received it. A network/Worker response loss can leave the commit outcome unknown to the caller; resolve that by querying the canonical idempotency key/allocation before retrying.
+- For read-after-write reconciliation where D1 read replication is enabled, use a D1 Session with sequential consistency (e.g. start with `withSession("first-primary")`, perform the batch and subsequent verification reads through that same session, and retain its bookmark when crossing session boundaries). Do not issue a fresh unconstrained read that could be served by a lagging replica.
+- The D1 documentation guarantees batch rollback on statement failure and sequential execution. It does not replace our own concurrency/replay integration tests; those must still prove exactly-one settlement under concurrent same-allocation requests and correct recovery after an ambiguous response.
+
+Official references: [D1 Database — batch() and withSession()](https://developers.cloudflare.com/d1/worker-api/d1-database/), [D1 read replication and sequential consistency](https://developers.cloudflare.com/d1/best-practices/read-replication/).
+
+
+### Pure attribution snapshot builder — 2026-10-30
+
+A server-side pure helper now exists at `src/lib/commerce/referral-settlement-snapshot.ts`:
+
+- Accepts only the successful/verified resolver result type; it does not accept caller-supplied beneficiary IDs.
+- Builds the exact versioned `0136` JSON shape with source allocation/order/reserve/currency identity and ancestry/transaction-referral evidence arrays.
+- Checks source component conservation, safe integer amounts, unique non-empty trimmed identities, equal ancestry array lengths, paired route/merchant evidence, and consistency between attribution flags and the evidence arrays.
+- Exposes stable JSON serialization for a future writer, but performs no database writes, reserve reclassification, reward creation, payout, or currency conversion.
+
+Regression coverage is in `tests/referral-settlement-snapshot.test.ts` (valid snapshot, empty attribution, malformed/mismatched arrays, inconsistent flags, duplicate/whitespace identities, and unsafe/non-conserving amounts). CircleCI reports `ci/circleci: verify = success` for exact commit `cd9f1f647e78e39d00ede7ae2951f4c09cf115d7`: [verification run](https://app.circleci.com/workflow/d6d81a1e-348e-4de1-aaa4-c6b172ea14d2/job/62090242-d167-42de-92bf-a3239f43e4ad).
+
+This closes only deterministic snapshot preparation. It does not resolve the owner-policy gate for transaction-referral beneficiaries and does not implement the settlement writer or enable any held reward/payout.
+
+
+
+### D1 session and transport-retry evidence from the stockout Worker — 2026-10-30
+
+The stockout route writer now provides a tested reference pattern for the future financial writer:
+
+- `createStockoutReferral` uses `requireDb().withSession("first-primary")` for the initial idempotency lookup, atomic batch, and catch-path reconciliation. CircleCI passed on exact commit `19ceb332a452c38ea3871a6ea2fb3c341e3b67b0`.
+- A local TCP proxy test consumes the completed Worker response, drops the client connection, then retries the exact route request with the same idempotency key. The durable state remains one route and two recipient notifications. CircleCI passed on exact commit `72a607c6e0826d6fd45b1bc6a1018c78c731801c`.
+- The same session pattern should be used by the eventual referral settlement writer so its preflight lookup, batch, and read-after-write reconciliation do not depend on a lagging replica.
+- These are stockout-route integration proofs only. They do not prove the settlement writer's concurrent allocation behavior, statement-by-statement rollback, or D1 batch-promise ambiguous outcome; those remain required writer tests.
+
+
+
+### Ancestry boundary and snapshot positional alignment — 2026-10-30
+
+Two resolver/snapshot integration defects are corrected in the current branch:
+
+- The ancestry loader now permits exactly 64 verified edges by reading one final parent cursor to prove the root has no further parent; a 65th edge still fails closed. Regression tests cover both exact-boundary and over-boundary chains.
+- The pure ancestry resolver now preserves one rule-version value per edge in root-to-leaf order instead of deduplicating repeated versions. The snapshot schema requires positional alignment among user IDs, edge IDs, and rule versions; deduplicating a common rule version made a normal multi-level chain impossible to serialize.
+- The snapshot tests now pass actual output from `resolveVerifiedReferralAncestry` into `buildReferralSettlementAttributionSnapshot`, proving the two pure layers agree on the versioned contract.
+- Code/test commits: `7821ad482baf03b6b0ed4570440a09527f1a5e9e`, `520dd7bf287d5e7a7876f8ba145929a11db1c6f9`, `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`.
+- Integrated branch head `63ed88a7b262b7d2d83168b703c21cf0db46ab0c` includes the ancestry boundary fix, per-edge rule-version alignment, pure resolver/snapshot integration test, and database-level repeated-version regression. CircleCI reports `ci/circleci: verify = success` for that exact head: [verification run](https://app.circleci.com/workflow/98160d4a-7b2b-4227-a1c4-b4164a726a09/job/afc7993a-db0d-4a1a-868a-9e76e7c8ea06). The integrated code/test slice is execution-verified on this head.
+
+No settlement writer, reserve reclassification, reward release, payout, rate change, or deployment is part of this correction.
+
+
+### Important resolver scope limit — receiving-merchant evidence is not the approved beneficiary rule
+
+The current read-only resolver's `eligibleMerchantIds` field is populated from `stockout_route_fulfilled_evidence.receiving_merchant_id` values only. It does not currently include `original_merchant_id` as a candidate. Therefore:
+
+- This field represents a verified receiving-merchant evidence cohort, **not** a final entitlement decision.
+- It is not sufficient to implement the still-open owner choices involving the original merchant or a split between original and receiving merchants.
+- Do not pass this field directly into a production reward writer or describe its members as entitled beneficiaries.
+- Before the settlement writer is built, revise the attribution snapshot to preserve the role-specific original/receiving merchant evidence and then apply only the owner-approved beneficiary rule to the pure distribution plan.
+
+This limitation is documented now so the existing read-only resolver cannot be mistaken for having closed the transaction-referral policy gate.
+
+
+### Role-specific route evidence snapshot v2 — 2026-10-30
+
+The read-only attribution resolver now retains every verified fulfilled route-evidence row with its immutable evidence ID, route/order/allocation IDs, original merchant ID, receiving merchant ID, and attempt number. It rejects duplicate evidence IDs, malformed identities, same-party original/receiving roles, and attempts outside 1–3. The receiving-merchant summary remains a candidate/evidence cohort only; original merchants are now preserved explicitly rather than silently omitted.
+
+The immutable settlement snapshot contract is version 2. Migration `0137_referral_settlement_role_evidence_snapshot_v2.sql` replaces the v1 trigger contract and requires role-specific participant records to be structurally valid, unique by evidence ID, consistent with the route/merchant summary arrays, and backed by the corresponding persisted fulfilled route evidence, intent, route, and fulfilled order. A fabricated participant reference fails closed. Empty route attribution is represented by three empty arrays (merchant IDs, route IDs, participant records).
+
+This is evidence preservation, not a beneficiary decision. No original or receiving merchant is entitled merely by appearing in the snapshot. The owner-approved transaction-referral beneficiary policy remains open; the runtime settlement writer must not be enabled until that decision is recorded and the writer's atomicity/idempotency tests are complete.
+
+
+### Reward beneficiary evidence guard — 2026-10-30
+
+A further database review found that earlier reserve reclassification guards checked exact amounts, destinations, and aggregate conservation but did not bind each reward beneficiary identity to the immutable attribution snapshot. Migration `0138_referral_reward_beneficiary_snapshot_guard.sql` adds fail-closed insert guards:
+
+- Registration-tree rewards must name a user in `ancestry.userIds` from the preparing version-2 settlement snapshot.
+- Transaction-referral rewards must name a merchant appearing as an original or receiving merchant in verified `routeParticipants` evidence (or in its receiving-merchant summary).
+- These checks establish evidence-backed candidacy only. They do not choose which role receives the sale-referral pool; the owner-approved entitlement policy remains unresolved and no writer may treat every candidate as automatically payable.
+
+A migration regression seeds exact held source/reclassification facts, attempts both reward types for an unrelated merchant, and asserts both inserts fail with no reward rows created. Await full CI before treating this test as verified.
+
+
+The v2 database snapshot guard also binds the participant cohort to the settlement's own source order: a non-empty route-participant list requires a route intent for the settlement order and must include that exact order/allocation evidence. Every participant must belong to the same original product, original merchant, canonical product identity, and manufacturing year as the current route chain, and cannot come from a later attempt. Conversely, a source order without a route intent must have empty transaction-route evidence. This prevents valid-but-unrelated route evidence from being attached to an otherwise valid settlement.
+
+
+### Beneficiary identity immutability — 2026-10-30
+
+The review confirmed migration `0064_fixed_commission_components_and_referral_ledgers.sql` already makes beneficiary fields immutable and prevents reward deletion for both referral reward tables. The new regression test explicitly verifies those existing protections, including that beneficiary reassignment fails and the original beneficiary remains persisted. Migration `0140_referral_reward_identity_append_only.sql` adds the missing protection for reward primary-key changes, which were not included in the original immutable-facts trigger.
+
+
+### Registration ancestry database proof — 2026-10-30
+
+Migration `0139_referral_settlement_ancestry_snapshot_evidence_guard.sql` extends snapshot v2 validation to registration ancestry. A non-empty ancestry snapshot must match the order's authenticated customer and every indexed parent/child edge, edge ID, verified status, and rule version in `referral_tree_edges`; the first/root user must have no additional parent edge. An empty ancestry snapshot is accepted only when the order's customer has no persisted referral edge. This prevents a forged snapshot from inventing an ancestor and then using the reward beneficiary guard to authorize that unrelated account.
+
+The migration regression now seeds a real two-edge verified chain for the valid repeated-rule-version snapshot and adds a negative case referencing a nonexistent edge. CI is pending for this latest integration.
+
+
+### Referral reward append-only identity — 2026-10-30
+
+Migration `0140_referral_reward_identity_append_only.sql` prevents changing the primary key of a v2 referral-tree/transaction-referral reward. The existing migration 0064 already prevents deletion and protects beneficiary/financial facts. Reclassification rows refer to reward IDs as durable destinations; allowing an ID change could orphan a committed reserve reclassification. Recovery must use compensating accounting entries, not rewriting the original reward fact.
+
+
+### D1 batch-promise ambiguous outcome — reusable readback primitive (2026-10-30)
+
+Added `executeD1BatchWithReadback`, a small fail-closed primitive that distinguishes an acknowledged batch, a rejected batch followed by a successful durable readback, and a state where readback itself is unavailable. `createStockoutReferral` now uses it with its existing `first-primary` D1 session and exact idempotency-key lookup. If the batch promise rejects after commit, the handler reconciles the persisted route and both notifications before returning an idempotent replay; if readback is absent/incomplete or unavailable, it does not blindly retry or claim success.
+
+Unit tests simulate (1) durable commit followed by lost batch acknowledgement, (2) normal acknowledgement without extra read, (3) failure before commit, and (4) failure of both batch and readback. This is an adapter-level simulation, not yet a fault injected into the actual D1 `batch()` transport. The Worker TCP response-drop test remains separate and already verifies client acknowledgement loss after handler completion.

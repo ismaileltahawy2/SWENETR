@@ -1,0 +1,340 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { loadVerifiedReferralSettlementAttribution } from "../src/lib/commerce/referral-settlement-attribution";
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .sort()) {
+    const migration = readFileSync(join(migrationDir, file), "utf8");
+    if (migration.trim()) db.exec(migration);
+  }
+  return db;
+}
+
+function insertUser(db: Database, id: string, role: "merchant" | "customer") {
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run(id, id, `${id}@example.invalid`, "hash", "salt", role);
+}
+
+function insertOrder(db: Database, input: {
+  id: string;
+  productId: string;
+  merchantId: string;
+  customerUserId?: string | null;
+  status?: "pending" | "accepted" | "fulfilled";
+}) {
+  db.query(
+    `INSERT INTO orders
+      (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+       referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+     VALUES (?,?,?,?,?,?,1,10000,10000,10000,'EGP',?,NULL,'not_applicable',
+       'canonical-1',?,?)`,
+  ).run(
+    input.id,
+    input.productId,
+    input.merchantId,
+    "Fixture Customer",
+    "01000000000",
+    "Fixture Address",
+    input.status ?? "pending",
+    `order-key-${input.id}`,
+    input.customerUserId ?? null,
+  );
+}
+
+function fulfillOrder(db: Database, orderId: string) {
+  db.query("UPDATE orders SET status='accepted' WHERE id=?").run(orderId);
+  db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+}
+
+function insertAllocation(db: Database, input: {
+  id: string;
+  orderId: string;
+  ruleVersion: "commission-split-v1-50-40-10" | "commission-split-v2-50-20-20-10";
+}) {
+  db.query(
+    `INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       project_share_minor,referral_share_minor,association_pool_minor,
+       referral_tree_share_minor,transaction_referral_share_minor,rule_version)
+     VALUES (?,?,?,'EGP',10000,100,50,40,10,?,?,?)`,
+  ).run(
+    input.id,
+    input.orderId,
+    `allocation-key-${input.id}`,
+    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 20 : 0,
+    input.ruleVersion === "commission-split-v2-50-20-20-10" ? 20 : 0,
+    input.ruleVersion,
+  );
+}
+
+function insertRoute(db: Database, input: {
+  id: string;
+  receiverProductId: string;
+  receiverMerchantId: string;
+  attempt: number;
+}) {
+  db.query(
+    `INSERT INTO stockout_referral_routes
+      (id,original_product_id,original_merchant_id,receiving_product_id,
+       receiving_merchant_id,canonical_product_id,manufacturing_year,
+       confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+       attempt_no,idempotency_key)
+     VALUES (?,?,?,?,?,'canonical-1','2025',3,1,0,?,?)`,
+  ).run(
+    input.id,
+    "origin-product",
+    "origin-merchant",
+    input.receiverProductId,
+    input.receiverMerchantId,
+    input.attempt,
+    `route-key-${input.id}`,
+  );
+  for (const [suffix, userId] of [
+    ["origin", "origin-merchant"],
+    ["receiver", input.receiverMerchantId],
+  ] as const) {
+    db.query(
+      `INSERT INTO user_notifications
+        (id,user_id,kind,route_id,title,message)
+       VALUES (?,?,'stockout_referral',?,'Route notice','A stockout route was recorded.')`,
+    ).run(`notice-${input.id}-${suffix}`, userId, input.id);
+  }
+  db.query("UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=?")
+    .run(input.id);
+}
+
+function insertRouteOrderEvidence(db: Database, input: {
+  routeId: string;
+  orderId: string;
+  allocationId: string;
+  intentId: string;
+  receiverProductId: string;
+  receiverMerchantId: string;
+}) {
+  insertOrder(db, {
+    id: input.orderId,
+    productId: input.receiverProductId,
+    merchantId: input.receiverMerchantId,
+    customerUserId: input.orderId === "order-route-2" ? "customer-1" : null,
+  });
+  db.query(
+    `INSERT INTO stockout_route_order_intents
+      (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+       receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+     VALUES (?,?,?,?,?,'origin-merchant',?,?,'canonical-1','2025')`,
+  ).run(
+    input.intentId,
+    input.routeId,
+    input.orderId,
+    `order-key-${input.orderId}`,
+    "origin-product",
+    input.receiverProductId,
+    input.receiverMerchantId,
+  );
+  fulfillOrder(db, input.orderId);
+  insertAllocation(db, {
+    id: input.allocationId,
+    orderId: input.orderId,
+    ruleVersion: input.orderId === "order-route-2"
+      ? "commission-split-v2-50-20-20-10"
+      : "commission-split-v1-50-40-10",
+  });
+  db.query(
+    `INSERT INTO stockout_route_fulfilled_evidence
+      (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+       receiving_product_id,receiving_merchant_id)
+     VALUES (?,?,?,?,?,'canonical-1',?,?)`,
+  ).run(
+    `evidence-${input.orderId}`,
+    input.routeId,
+    input.orderId,
+    input.allocationId,
+    input.intentId,
+    input.receiverProductId,
+    input.receiverMerchantId,
+  );
+}
+
+function sqliteReader(db: Database) {
+  return {
+    prepare(sql: string) {
+      return {
+        bind(...values: unknown[]) {
+          return {
+            async all<T>() {
+              return { results: db.query(sql).all(...(values as never[])) as T[] };
+            },
+          };
+        },
+      };
+    },
+  };
+}
+
+test("read-only attribution resolver executes against the full migrated SQLite schema", async () => {
+  const db = createDatabase();
+  try {
+    for (const [id, role] of [
+      ["origin-merchant", "merchant"],
+      ["merchant-b", "merchant"],
+      ["merchant-c", "merchant"],
+      ["merchant-d", "merchant"],
+      ["root-user", "customer"],
+      ["middle-user", "customer"],
+      ["customer-1", "customer"],
+    ] as const) insertUser(db, id, role);
+
+    db.query(
+      `INSERT INTO canonical_product_identities
+        (id,brand,model,condition,canonical_key,verification_status,verified_at)
+       VALUES ('canonical-1','Fixture','Model','new',
+         '[\"fixture\",\"model\",\"2025\",\"\",\"\",\"\",\"\",\"new\",\"\",\"\"]',
+         'verified','2026-10-30T00:00:00Z')`,
+    ).run();
+
+    for (const [id, ownerId, stock] of [
+      ["origin-product", "origin-merchant", 0],
+      ["receiver-product-b", "merchant-b", 5],
+      ["receiver-product-c", "merchant-c", 5],
+      ["receiver-product-d", "merchant-d", 5],
+    ] as const) {
+      db.query(
+        `INSERT INTO products
+          (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+         VALUES (?,?,?,10000,?,'active','canonical-1')`,
+      ).run(id, ownerId, id, stock);
+    }
+
+    for (let index = 1; index <= 3; index += 1) {
+      insertOrder(db, {
+        id: `origin-sale-${index}`,
+        productId: "origin-product",
+        merchantId: "origin-merchant",
+      });
+      fulfillOrder(db, `origin-sale-${index}`);
+    }
+
+    db.query(
+      `INSERT INTO referral_tree_edges
+        (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+       VALUES ('edge-root-middle','root-user','middle-user','root-code','verified','tree-v1'),
+              ('edge-middle-customer','middle-user','customer-1','middle-code','verified','tree-v1')`,
+    ).run();
+
+    insertRoute(db, {
+      id: "route-1",
+      receiverProductId: "receiver-product-b",
+      receiverMerchantId: "merchant-b",
+      attempt: 1,
+    });
+    insertRouteOrderEvidence(db, {
+      routeId: "route-1",
+      orderId: "order-route-1",
+      allocationId: "allocation-route-1",
+      intentId: "intent-route-1",
+      receiverProductId: "receiver-product-b",
+      receiverMerchantId: "merchant-b",
+    });
+
+    insertRoute(db, {
+      id: "route-2",
+      receiverProductId: "receiver-product-c",
+      receiverMerchantId: "merchant-c",
+      attempt: 2,
+    });
+    insertRouteOrderEvidence(db, {
+      routeId: "route-2",
+      orderId: "order-route-2",
+      allocationId: "allocation-route-2",
+      intentId: "intent-route-2",
+      receiverProductId: "receiver-product-c",
+      receiverMerchantId: "merchant-c",
+    });
+    db.query(
+      `INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+       VALUES ('reserve-route-2','allocation-route-2','referral',40,'held_for_review')`,
+    ).run();
+
+    // A later fulfilled attempt must not be pulled backward into an earlier
+    // allocation's candidate set.
+    insertRoute(db, {
+      id: "route-3",
+      receiverProductId: "receiver-product-d",
+      receiverMerchantId: "merchant-d",
+      attempt: 3,
+    });
+    insertRouteOrderEvidence(db, {
+      routeId: "route-3",
+      orderId: "order-route-3",
+      allocationId: "allocation-route-3",
+      intentId: "intent-route-3",
+      receiverProductId: "receiver-product-d",
+      receiverMerchantId: "merchant-d",
+    });
+
+    const result = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-route-2",
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      allocationId: "allocation-route-2",
+      orderId: "order-route-2",
+      reserveId: "reserve-route-2",
+      currency: "EGP",
+      allocationReferralShareMinor: 40,
+      referralTreeShareMinor: 20,
+      transactionReferralShareMinor: 20,
+      rootToLeafUserIds: ["root-user", "middle-user"],
+      ancestryEdgeIdsRootToLeaf: ["edge-root-middle", "edge-middle-customer"],
+      eligibleMerchantIds: ["merchant-b", "merchant-c"],
+      routeIds: ["route-1", "route-2"],
+      hasRegistrationAttribution: true,
+      hasTransactionAttribution: true,
+    });
+
+    // Simulate a legacy/corrupt snapshot that bypassed the insert-time
+    // immutability trigger. The resolver must not attribute this route to
+    // the original merchant/product chain when its intent no longer matches.
+    db.exec("DROP TRIGGER trg_stockout_route_intent_immutable");
+    db.query(
+      "UPDATE stockout_route_order_intents SET original_merchant_id='merchant-d' WHERE id='intent-route-1'",
+    ).run();
+    const crossBoundResult = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-route-2",
+    );
+    expect(crossBoundResult).toMatchObject({
+      ok: true,
+      eligibleMerchantIds: ["merchant-c"],
+      routeIds: ["route-2"],
+      hasTransactionAttribution: true,
+    });
+
+    db.query(
+      "UPDATE stockout_route_order_intents SET original_merchant_id='origin-merchant', receiving_merchant_id='merchant-d' WHERE id='intent-route-1'",
+    ).run();
+    const receivingMerchantMismatch = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-route-2",
+    );
+    expect(receivingMerchantMismatch).toMatchObject({
+      ok: true,
+      eligibleMerchantIds: ["merchant-c"],
+      routeIds: ["route-2"],
+      hasTransactionAttribution: true,
+    });
+  } finally {
+    db.close();
+  }
+});

@@ -1761,3 +1761,197 @@ Re-queried GitHub's commit status for `580fec1e3e285fe6745035b9662ca514eff0699c`
 A deeper call-site trace of `src/lib/api/commerce.functions.ts` corrects the scope of the prior runtime-writer cross-check. The authenticated fulfillment path does create the `commission_allocations` row, writes four held `commission_component_accruals`, and inserts a `commission_reserves` row for the combined referral share (`bucket_key='referral'`, `reason='held_for_review'`) inside the same D1 batch as fulfillment. It also writes Association rewards and places unresolved Association remainder into reserve/surplus ledgers, with a postcondition guard checking pool conservation. Therefore it was inaccurate to say that *reserve creation* itself had not been located; reserve creation is present in this fulfillment path.
 
 The narrower unresolved gap is beneficiary-level referral settlement/reclassification after attribution verification: repository searches for `commission_referral_settlements` and `commission_reserve_reclassifications` found no application-source matches, and `buildReferralSettlementPlan` remains a pure calculator. The combined referral reserve is intentionally held; this audit does not find a runtime writer that converts its two referral sub-pools into verified beneficiary rewards and reconciled surplus/reclassification destinations. Do not describe referral settlement/payout as implemented. Static inspection only; no application code, migration, live ledger, or payout behavior changed.
+
+
+## Stockout referral Worker test expansion — 2026-10-30
+
+Commits on `fix/referral-settlement-calendar-timestamp-20261029`:
+- `de50bfc6e13301bf01777800dac592d21417c97a` adds Worker/RPC coverage for the second and third stockout reroutes, terminal listing hide, paired notifications, and a safe post-terminal fourth-request rejection.
+- `78cb6d5b34c1f12b26bcaf1d56fd01206c9f2e49` adds an underqualified fixture with exactly two fulfilled sales and asserts the Worker rejects the route without changing route/notification ledgers.
+- `b0c96546d3255d765ef2131f529b6fd2d68165ee` updates the integration test plan to distinguish newly added cases from still-missing concurrency/response-loss and settlement-writer coverage.
+
+**Evidence state:** GitHub reports `ci/circleci: verify = failure` for `b0c96546d3255d765ef2131f529b6fd2d68165ee` (CircleCI run: [2905](https://circleci.com/gh/ismaileltahawy2/SWENETR/2905)). The job details could not be retrieved without CircleCI authentication, so the exact failing step and cause are unknown. The user reports the CircleCI credit balance is exhausted; no paid rerun was requested or initiated. The new test code and fixtures have been statically inspected in the GitHub source, but the added cases are **not execution-verified**. Do not mark them passed until an accessible no-cost run or a later verified CI run produces evidence.
+
+No production/preview D1 database was touched. No reserve release, beneficiary settlement, payout, commission-rate change, deployment, or public release occurred. The 1% commission rate remains unchanged.
+
+
+## Stockout reroute test fixture correction and CI verification — 2026-10-30
+
+A final schema cross-check against migration `0109_stockout_route_sequence_guard.sql` confirmed that each reroute for one origin product must use a **new receiving merchant**. The added lifecycle test initially reused merchant B for attempts 2 and 3; that fixture would violate the migration's explicit guard. Commit `6ef3f50feeedeeb4f6860fa8398a667220ae557c` corrects the fixtures to use merchants B, C, and D for attempts 1, 2, and 3 respectively.
+
+GitHub's exact commit status now reports `ci/circleci: verify = success` for `6ef3f50feeedeeb4f6860fa8398a667220ae557c` (CircleCI workflow/job: [open verification](https://app.circleci.com/workflow/cfc1fa00-8c18-46d6-bd68-601a2dd9a170/job/85957fb6-3f51-4bd3-a25f-60674d294691)). This successful run supersedes the prior failure recorded for `b0c96546d3255d765ef2131f529b6fd2d68165ee`. The successful exact commit includes:
+- the two-fulfilled-sales rejection case with unchanged route/notification ledgers;
+- attempt 2 and attempt 3 with distinct receiving merchants;
+- terminal listing hide and exact route/notification state reconciliation;
+- safe rejection after the terminal third attempt without additional route or notification rows.
+
+This is CI evidence for the local disposable Worker/D1 harness, not production behavior. Remaining gaps are concurrent duplicate route creation, ambiguous route-creation response-loss recovery, separate invalid/unverified identity and unavailable-receiver cases, and beneficiary-level referral settlement writer. No payout or deployment was enabled.
+
+
+## Concurrent stockout route idempotency verification — 2026-10-30
+
+Commit `cda5cf7209096ede2f0e36ac18765b196ca0d211` introduced two simultaneous same-key Worker RPC requests for one stockout route. Static review found that the RPC test wrapper exposes a serialized result envelope; it does not expose the inner `repeated` field as a direct property. The assertion was corrected to validate both successful responses and the durable D1 route/notification counts instead of reading an un-decoded field.
+
+Commit `44cbf12f18e31dfe9775e3d43cf1b70ddafe3cbe` also strengthened the reroute assertions to prove attempt 2 was assigned to `rpc-merchant-c` and attempt 3 to `rpc-merchant-d`, matching migration `0109`'s distinct-receiver requirement.
+
+GitHub reports `ci/circleci: verify = success` for exact commit `44cbf12f18e31dfe9775e3d43cf1b70ddafe3cbe` (CircleCI workflow/job: [open verification](https://app.circleci.com/workflow/552fadc0-faee-4910-9347-37016fc3a0db/job/0f09906d-0d6c-4792-a519-5de418977721)). The configured Worker/D1 integration suite therefore passed with:
+- exactly two concurrent same-key RPC requests reconciling to one durable route and two recipient notifications;
+- two-sale underqualification rejection;
+- all three sequential reroutes using three distinct receiving merchants;
+- third-attempt terminal hide and post-terminal fourth-request rejection.
+
+Different-key concurrent requests competing for the same next attempt and explicit response-loss-after-commit injection remain unverified. No payout, referral-beneficiary settlement writer, deployment, or public release was enabled.
+
+
+## Distinct-key stockout race and acknowledgement-retry tests — 2026-10-30
+
+- `7e9d3d03268ea4569a030fe64e99203fad273acb` adds a separate verified canonical-product fixture with three fulfilled sales, then races two Worker RPC route requests using different idempotency keys and different receiving merchants. The durable-state assertion allows one or two committed attempts depending on serialization timing, but requires contiguous attempt numbers, no duplicate attempt number, unique receivers, and exactly two recipient notifications per committed route. CircleCI reports success for this exact commit.
+- `93de965da5f6a77ca071a6b8db20f5aa4b7cef13` adds a client-acknowledgement-loss simulation: the harness deliberately discards the first completed request's response, verifies the D1 commit, retries with the exact same key and payload, and asserts the route and two notifications remain singular. CircleCI reports success for this exact commit.
+- The second test simulates loss of the client acknowledgement after handler completion. It does **not** inject a network failure between D1 commit and socket delivery; true transport-level response-loss injection remains open.
+- No production/preview database, settlement writer, reserve release, payout, commission-rate change, deployment, or public release was touched.
+
+
+## Stockout receiver eligibility negative tests — 2026-10-30
+
+Commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12` adds two independent Worker/RPC rejection cases against an otherwise eligible origin:
+- a receiver with a different, separately verified canonical product identity;
+- a receiver with the correct canonical identity but zero available stock.
+
+Both cases assert the route and notification ledgers are unchanged. CircleCI reports success for exact commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12`: [verification run](https://app.circleci.com/workflow/592a2f2a-ad44-4eea-86de-d50d970bb3a5/job/40dae4bb-2934-4cda-b59d-6341428d5593). These tests are execution-verified on that commit.
+
+
+## Unverified canonical stockout origin — verified Worker test (2026-10-30)
+
+- Code commit `40eda2b22c130b70e00ae53efd1f5e07a12416ab` adds a canonical identity with `verification_status='pending'` and an origin product with zero stock.
+- Three orders are initially seeded as accepted and then fulfilled through the actual Worker `updateOrderStatus` RPC. The harness explicitly asserts `pending|3` before attempting the route, so the negative result is not explained by the three-sale threshold.
+- The Worker RPC rejects the route and the route/notification ledger counts remain unchanged.
+- CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a92c26c8-1b2a-4721-8617-ca452abfdb8d/job/a0f4f49a-823e-49f4-abd5-055acf8a1cdc).
+- The earlier test revision `1b74fe0493fedb74aff7a303892df60862b24433` failed CI; it was corrected by using the real Worker fulfillment path rather than directly inserting fulfilled orders. Do not count the failed revision as verified.
+- At the time of this original entry, true Worker-to-client response loss was not yet covered. This gap was subsequently closed by the dedicated TCP proxy test recorded in **True Worker-to-client stockout response loss — verified** below; D1 batch-promise ambiguity remains open.
+
+
+## Stockout retry reconciliation now uses a primary-backed D1 session — 2026-10-30
+
+- Code commit `19ceb332a452c38ea3871a6ea2fb3c341e3b67b0` changes only the `createStockoutReferral` handler's D1 handle to `requireDb().withSession("first-primary")`.
+- The idempotency preflight read, atomic `db.batch(statements)`, and catch-path reconciliation query now share that same session. This avoids relying on a potentially lagging read replica to decide whether an ambiguous batch outcome committed.
+- CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/447966a1-7e00-4d14-9eef-3e87b3b75b3f/job/98e50c85-4ed3-4ea1-8b27-30ec1ae385e7).
+- This is a code-level consistency improvement validated by the repository's local Worker/D1 integration suite. It does not constitute a deterministic transport-level lost-response injection or remote/production D1 test.
+- An earlier mis-scoped attempt `31b94e037ba542d5deb3d4c32fcd310f1c03da96` placed the session change in an unrelated handler and failed CI; it was corrected before this successful commit. Do not count the failed attempt as implemented.
+
+
+
+## True Worker-to-client stockout response loss — verified (2026-10-30)
+
+- Code commit `72a607c6e0826d6fd45b1bc6a1018c78c731801c` adds a dedicated eligible stockout origin with three Worker-fulfilled sales and a real local TCP response-drop proxy.
+- The proxy forwards the route request to the Worker, consumes the completed upstream response (so the Worker has finished the handler and D1 batch), then destroys the downstream client connection without delivering the response.
+- The client observes a transport failure, retries the exact same payload and idempotency key through the normal Worker endpoint, and the test asserts the durable result remains exactly one route and two recipient notifications.
+- CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a3874797-a62c-4293-8954-0a4b9eb8970d/job/730c4e50-53bb-4163-aa99-60e895ed6053).
+- This verifies response loss between the completed Worker response and the client. It does not inject an ambiguous D1 outcome where the batch promise itself fails after the database may have committed; that remains a separate test gap.
+
+
+## Referral settlement attribution snapshot builder — verified (2026-10-30)
+
+- `src/lib/commerce/referral-settlement-snapshot.ts` now constructs and serializes the version-1 snapshot required by migration `0136`, taking only a successful typed resolver result.
+- It validates source identity strings, safe integer amounts and 40% component conservation, unique trimmed IDs, equal ancestry arrays, paired merchant/route evidence, and consistency of attribution flags.
+- `tests/referral-settlement-snapshot.test.ts` adds six pure tests covering valid serialization, empty attribution, malformed arrays, inconsistent flags, duplicate/whitespace identities, and invalid/non-conserving amounts.
+- CircleCI reports `ci/circleci: verify = success` for exact code/test commit `cd9f1f647e78e39d00ede7ae2951f4c09cf115d7`: [verification run](https://app.circleci.com/workflow/d6d81a1e-348e-4de1-aaa4-c6b172ea14d2/job/62090242-d167-42de-92bf-a3239f43e4ad).
+- This is pure snapshot preparation only. No settlement header, reclassification, reward, surplus, payout, or reserve state is written.
+
+
+
+## Branch-specific CI reconciliation — 2026-10-30
+
+- The feature branch `fix/referral-settlement-calendar-timestamp-20261029` currently points to `5ffab2648d6618201f9eaddc6a8c1cc209f26a0e`; GitHub reports `ci/circleci: verify = success` for that exact head: [CircleCI verification](https://app.circleci.com/workflow/657a0a1e-9f2a-452b-8efe-e120af4565bd/job/cb4f74b6-c129-40e3-b77f-5a6f4da93260).
+- The three failures recently visible in repository-wide latest-commit search (`2c3b17c`, `25e6a9f`, `9983a73`) belong to `main`, whose current ref is `9983a7348677b7357afc5b16bbb5b20519e421b3`; they are not commits on this feature branch. Do not attribute those main-branch failures to the current feature branch.
+- The feature branch's verified status is not a blanket claim that every historical commit passed. It is the exact CI result for its current head.
+
+
+
+## Referral ancestry boundary and snapshot alignment — verified (2026-10-30)
+
+- Fixed the 64-edge boundary so an exactly 64-edge verified chain is accepted only after a final empty-parent read; a 65th edge remains rejected. Added exact-64 and 65-edge loader regression tests.
+- Fixed ancestry rule-version output to preserve one value per edge in root-to-leaf order. The previous Set-based deduplication conflicted with migration `0136` and the snapshot builder's equal-length ancestry arrays.
+- Added an integration-level pure test that feeds actual `resolveVerifiedReferralAncestry` output into `buildReferralSettlementAttributionSnapshot`. This exposed and now guards the positional alignment requirement.
+- Integrated code/test changes are included in branch head `63ed88a7b262b7d2d83168b703c21cf0db46ab0c`; CircleCI reports **success** for that exact head: [verification run](https://app.circleci.com/workflow/98160d4a-7b2b-4227-a1c4-b4164a726a09/job/afc7993a-db0d-4a1a-868a-9e76e7c8ea06). The ancestry-boundary, resolver/snapshot alignment, and migration regression slice is execution-verified.
+- No financial writer or payout path is enabled.
+
+
+### Follow-up: repeated rule versions are valid positional evidence — 2026-10-30
+
+The resolver/snapshot integration review found a second part of the same alignment issue: after preserving one rule version per edge, the snapshot builder still treated rule-version strings as unique identities. That is incorrect because the same policy version normally applies to multiple ancestry edges. The builder now validates each rule-version string as non-empty and trimmed while allowing repeated values; uniqueness remains enforced for user IDs and edge IDs. The integration test exercises two edges with the same `tree-v1` value through the actual resolver and snapshot builder, and a negative test rejects padded rule-version values.
+
+Source/test commits: `7821ad482baf03b6b0ed4570440a09527f1a5e9e`, `520dd7bf287d5e7a7876f8ba145929a11db1c6f9`, `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`, `f9276effe4e727999d68aea574304dde7a4ec4ac`, `1515aa604702cbd34fdb1c2b50afc0af4656f965`, and `3d33416d87c19f03cc025684f2b0877756213228`. The integrated tests passed on exact test commit `90d963da41a64985b9bd2a5c51f29f247a68785c` and docs commit `55ae96efdbf10482193d5e5db84a5d2d8aaf1dd7`; see the exact CI links in the follow-up below.
+
+
+### Database-level regression for repeated ancestry rule versions — 2026-10-30
+
+Added a migration regression case that inserts a structurally valid version-1 attribution snapshot with two ancestry edges sharing the same rule version. It must pass the snapshot trigger and then fail only at the later source-record guard (the fixture intentionally has no source allocation). This confirms the SQL contract treats rule versions as positional metadata, not unique identities. Commit: `3d33416d87c19f03cc025684f2b0877756213228`. CircleCI reports **success** for integrated branch head `63ed88a7b262b7d2d83168b703c21cf0db46ab0c`, which includes this database regression: [verification run](https://app.circleci.com/workflow/98160d4a-7b2b-4227-a1c4-b4164a726a09/job/afc7993a-db0d-4a1a-868a-9e76e7c8ea06). The test is execution-verified as part of that full suite.
+
+
+## Transaction-referral resolver candidate limitation — owner-policy gate remains open (2026-10-30)
+
+A code review confirmed that `loadVerifiedReferralSettlementAttribution` currently builds `eligibleMerchantIds` only from persisted `receiving_merchant_id` values in fulfilled route evidence. It does not include `original_merchant_id`. This is evidence of which merchants received the rerouted orders, not a complete candidate model for all owner-policy choices. In particular, it cannot yet implement an original-merchant beneficiary or a split involving both roles. The field must not be treated as final monetary entitlement or passed directly to a production writer. Before writer implementation, preserve original and receiving merchant roles separately in the immutable snapshot, then apply the owner-approved rule. No beneficiary policy has been inferred or activated.
+
+
+The SQL regression was strengthened further: the existing valid fulfilled-v2 allocation/reserve fixture now creates its actual `settlement-record` using two ancestry edges with repeated `tree-v1` values, then reads the persisted snapshot back and compares it byte-for-byte. This proves the version-1 snapshot trigger accepts repeated rule versions when all source identities are valid, rather than relying only on a missing-source fixture's trigger ordering. Test commit: `90d963da41a64985b9bd2a5c51f29f247a68785c`; CircleCI reports **success** for this exact test commit: [verification run](https://app.circleci.com/workflow/72c168ac-3458-4297-ad45-e47cde2f3a38/job/5ea804b2-959c-41ca-8b69-cc58e36a5b27). The subsequent docs head `55ae96efdbf10482193d5e5db84a5d2d8aaf1dd7` also reports success: [verification run](https://app.circleci.com/workflow/8efaa58b-d5cb-486d-8b63-b86c67af8b87/job/2a678d50-7c88-44a1-b978-23953a0a5df7).
+
+
+## Latest feature-branch CI reconciliation — 2026-10-30
+
+The feature branch `fix/referral-settlement-calendar-timestamp-20261029` currently points to `24320f339b996945d1c253152fe8f956b528684f`. GitHub reports `ci/circleci: verify = success` for that exact head: [CircleCI verification run](https://app.circleci.com/workflow/6454cf44-c155-4f21-89bf-e9e6af80ea38/job/f334f8fa-3f44-4eed-9cd8-4826944595c6). This is the latest branch-head result at the time of this entry. The result verifies the current code, tests, and documentation as a combined branch snapshot; it does not authorize payout, deployment, merge, or public release.
+
+
+## Role-specific route evidence snapshot v2 — 2026-10-30
+
+- Resolver output now preserves every fulfilled route evidence row with evidence ID, route/order/allocation IDs, original merchant, receiving merchant, and attempt number. Duplicate evidence IDs, malformed identities, identical original/receiving merchant roles, and attempts outside 1–3 fail closed.
+- Settlement snapshot schema advanced to version 2. Migration `0137_referral_settlement_role_evidence_snapshot_v2.sql` requires participant rows to match real immutable fulfilled evidence and its route intent/order records; the route/merchant summary arrays must match the participant set. Fabricated/missing evidence references are rejected.
+- Pure tests cover role preservation, resolver-to-snapshot integration, duplicate evidence rejection, role mismatch, attempt boundary, summary consistency, and SQL rejection of fabricated evidence.
+- These changes preserve facts only. They do not establish monetary entitlement, choose between original/receiving merchants, write settlements, release reserves, or pay rewards.
+- Code/test commits: `02394040f6f0291cd64b102258bacc9ab153f6a7`, `45baf838497cbfd5bcbcc296e85d58becefe1e5b`, `0aad87037f0f548bddb665b87f55b3f7b574d016`, `ed5d3052990e60d3e6f253637128736f65fb96c3`, `31b70390ebff402040666d1d3ba65fe801c9d641`, `78bd42ea0227bdc19fa6d849cf8d2601bf8447ee`.
+- CI status for the latest integrated head must be checked before marking this slice execution-verified.
+
+
+## Reward beneficiary snapshot guard — 2026-10-30
+
+- Review found the previous DB guards verified reserve amounts and destination rows but did not verify that reward beneficiary IDs belonged to the immutable attribution snapshot.
+- Migration `0138_referral_reward_beneficiary_snapshot_guard.sql` now rejects registration rewards for users absent from the ancestry snapshot and transaction-referral rewards for merchants absent from both original/receiving route evidence roles.
+- Added a migration test with a valid held allocation, settlement, and exact reclassification rows; unrelated beneficiary inserts for both reward types must fail and leave no reward rows.
+- This is an evidence-membership guard, not an entitlement policy. It does not decide whether the original merchant, receiving merchants, or a split is entitled to the 20% sale-referral component.
+- Code/test commits: `59bfc8ab260c92bbefbfd8d5f3f88c75bc875934`, `43d4cfa400c00d11e67a14a39dcf53b1472ed2ac`. CircleCI reports **success** for integrated branch head `d4ae175b755b90c56bb0488a88e170c745b7d85f`: [verification run](https://app.circleci.com/workflow/db19df58-89b7-4c49-b637-fc3e73c4ab66/job/19cdefe1-2fdb-4c53-94fb-5b697062ef29).
+
+
+Follow-up hardening to migration 0137: non-empty route evidence must include the settlement's exact source order/allocation, must be associated with that order's persisted route intent, and every included row must belong to the same original product/merchant, canonical identity, and manufacturing year, with no later attempt. A source order with no route intent must carry empty route evidence. Code commit: `9b8da1f32f41cf40c741ce49237d1494562f1380`. The CI result for the resulting branch head is pending at the time of this entry.
+
+
+## Beneficiary reassignment protection — 2026-10-30
+
+- Added migration `0139_referral_reward_beneficiary_immutable.sql`: v2 referral-tree and transaction-referral reward beneficiary IDs cannot be changed after insertion, regardless of reserve status.
+- Added a regression test proving both beneficiary update paths fail and persisted beneficiary IDs remain unchanged.
+- This complements migration 0138's insert-time snapshot-membership checks; identity is now guarded both when the reward is created and during later updates.
+- Code/test commits: `dcf226e923365d5f40b73d125b6c4fad63f0c788`, `6af0916dd33edfebb5fc706df6d6256659a63396`. CircleCI reports **success** for integrated branch head `f0373d31ff5c2dbcdbc902865a11e50e46a4a974`: [verification run](https://app.circleci.com/workflow/4559b426-d162-4aff-967b-e187e7f3f370/job/31e3f8b7-82ac-4ead-bdc3-a874c77ab705).
+
+
+## Registration ancestry snapshot evidence guard — 2026-10-30
+
+- Added migration `0139_referral_settlement_ancestry_snapshot_evidence_guard.sql`: version-2 ancestry snapshots must match the authenticated order customer and every persisted verified referral-tree edge in exact root-to-customer order, including rule version. The root must have no additional parent edge.
+- Empty ancestry is accepted only when the order's customer has no persisted referral edge; held/rejected/reversed or missing edges cannot be silently converted into no attribution.
+- Migration tests now seed a valid two-edge chain with repeated rule versions and reject a fabricated ancestry edge.
+- This makes the registration reward beneficiary snapshot guard evidence-backed at the database layer, not merely structurally valid.
+- Code/test commits: `99bb27c8ee0418b4d41473b5e3b88ded4d31b04d`, `54669e1edbbdc1152e9ae9392852365a9e049d73`, `51a8b3c37e735180432cfc65208b099b6a65c238`, `5bcb958774dbf08224bdbfb06ac8635376c8d0b2`. CircleCI reports **success** for integrated branch head `ec917056e77dabc6a0ea1ac29bdb6044c10171b1`: [verification run](https://app.circleci.com/workflow/7dc5595b-4fbf-4597-905c-6d4529162d6e/job/ef2b4666-3c79-4da8-a88d-efc467e02026).
+
+
+## Referral reward append-only identity — 2026-10-30
+
+- Added migration `0140_referral_reward_identity_append_only.sql`: v2 referral reward IDs cannot be changed, and v2 reward rows cannot be deleted.
+- Added regression assertions for both reward types: beneficiary reassignment, ID rewrite, and deletion all fail; the original IDs and rows remain persisted.
+- Rationale: reserve reclassification destinations reference reward IDs; changing/removing them could orphan immutable ledger facts after settlement.
+- Code/test commits: `280cf023a1b2bf101d71a986a883bb6fe085ad84`, `bbff56f8a2c55a08a045071464d9c2dbf6d698bf`. CircleCI reports **success** for integrated branch head `ec917056e77dabc6a0ea1ac29bdb6044c10171b1`: [verification run](https://app.circleci.com/workflow/7dc5595b-4fbf-4597-905c-6d4529162d6e/job/ef2b4666-3c79-4da8-a88d-efc467e02026).
+
+
+## D1 ambiguous batch promise reconciliation — 2026-10-30
+
+- Added `src/lib/commerce/d1-batch-readback.ts` with explicit outcomes: acknowledged batch, rejected batch with durable readback, or unavailable readback.
+- Refactored `createStockoutReferral` to use this primitive. The batch, preflight lookup, and post-rejection reconciliation share `withSession("first-primary")`; exact idempotency key + owner/product identity + route status + two recipient notifications + final listing-hidden evidence are checked before an ambiguous result can be returned as a repeated success.
+- Added unit tests for commit-then-ack-loss, normal acknowledgement, pre-commit failure, and readback failure.
+- Important evidence boundary: these tests simulate the D1 adapter contract; they do not yet inject a failure inside the real local Worker D1 `batch()` promise. The existing TCP proxy test still covers a separate client-response loss after handler completion.
+- Code/test commits: `7b8d9904cba14c6a5767204aef92b5f051139edd`, `5e3d00682a504395ef56aea179248b1f44795065`, `21c0a39899ae8d8cc79468222fe2eda468dde13f`. CircleCI reports **success** for the integrated code/test commit `21c0a39899ae8d8cc79468222fe2eda468dde13f`: [verification run](https://app.circleci.com/workflow/c4d61d2e-9ce8-404f-a318-b2fd0633ec22/job/8f452de2-2a53-4390-ba58-8edb1e3f979b). The subsequent documentation head `504e5dd3d62a843b4b2a1dde32c3cbce0403d87b` also reports **success**: [verification run](https://app.circleci.com/workflow/e75c1a18-f6a6-47d0-9ef0-180b0fe8563b/job/5b2f0439-796a-4787-bfb5-484a90a5843a).

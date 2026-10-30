@@ -113,6 +113,35 @@ for TRIGGER in trg_owner_policy_audit_no_update trg_owner_policy_audit_no_delete
   }
 done
 
+# Referral settlement schema smoke checks: verify the actual local D1 migration result,
+# including the conservation view and all append-only/commit guards. This does not
+# claim that a settlement writer or payout path exists.
+for TABLE in commission_referral_settlements commission_reserve_reclassifications; do
+  SETTLEMENT_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\n' "$SETTLEMENT_TABLE_CHECK"
+  printf '%s' "$SETTLEMENT_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: referral settlement table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+SETTLEMENT_VIEW="commission_referral_reserve_balances"
+SETTLEMENT_VIEW_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='$SETTLEMENT_VIEW';")"
+printf '%s\n' "$SETTLEMENT_VIEW_CHECK"
+printf '%s' "$SETTLEMENT_VIEW_CHECK" | grep -Fq "$SETTLEMENT_VIEW" || {
+  echo "D1 smoke check failed: referral reserve conservation view is missing" >&2
+  exit 1
+}
+
+for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification trg_referral_tree_reward_aggregate_share_cap_insert trg_transaction_referral_reward_aggregate_share_cap_insert trg_referral_tree_reward_aggregate_share_cap_update trg_transaction_referral_reward_aggregate_share_cap_update trg_budget_surplus_referral_cap trg_referral_tree_reward_update_requires_reclassification trg_transaction_referral_reward_update_requires_reclassification trg_referral_tree_reward_identity_immutable trg_transaction_referral_reward_identity_immutable trg_commission_referral_settlement_commit_timestamp_canonical trg_commission_referral_settlement_idempotency_key_canonical trg_commission_reserve_reclassification_idempotency_key_canonical; do
+  SETTLEMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\n' "$SETTLEMENT_TRIGGER_CHECK"
+  printf '%s' "$SETTLEMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: referral settlement guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 OWNER_POLICY_DEFAULT="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT policy_key||'|'||enabled||'|'||version FROM owner_policy_settings WHERE policy_key='project_share_exception';")"
 printf '%s\n' "$OWNER_POLICY_DEFAULT"
 printf '%s' "$OWNER_POLICY_DEFAULT" | grep -Fq 'project_share_exception|0|0' || {
