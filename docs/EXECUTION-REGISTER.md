@@ -1817,3 +1817,10 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - The test compares every added legacy row before and after forward migrations 0136–0145, in addition to the previously covered allocation, reserve, registration-tree minor reward, transaction-referral reward, and Budget Surplus entry.
 - CircleCI `ci/circleci: verify` passed for exact commit `54ab21d8b1cf529b2ae87c6791b8d604233277b4`.
 - Scope remains a SQLite migration-preservation fixture only. It does not prove D1 concurrency, production dual-write, payout, or full coverage of every legacy child ledger.
+
+## 2026-10-30 — legacy referral identity and settlement preservation
+
+- Extended the forward-migration preservation fixture to include the legacy user's immutable referral code, a verified registration ancestry edge with its code snapshot, a preparing referral settlement header, and both referral-tree and transaction-referral reserve reclassification rows.
+- The settlement fixture is intentionally left in `preparing`: it proves historical header/reclassification preservation without fabricating a committed settlement or bypassing destination validation.
+- CircleCI `ci/circleci: verify` passed for exact commit `568293d73c640b41b898e6df5457befebc6c1c72` (referral code and edge preservation) and exact commit `8e79ee5f7e3c8149733d7f780bf65d67411c4146` (settlement header and reclassification preservation).
+- Coverage now includes referral identity and selected settlement child rows, but remains a fixture-based SQLite migration test. It does not establish D1 concurrency, production settlement writers, committed settlement replay safety, or exhaustive preservation of every legacy child ledger.
