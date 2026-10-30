@@ -205,10 +205,22 @@ test("referral settlement cannot commit before both referral components are full
   try {
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
+    for (const [id, email] of [
+      ["root-user", "root-user@example.invalid"],
+      ["parent-user", "parent-user@example.invalid"],
+      ["customer-user", "customer-user@example.invalid"],
+    ]) {
+      db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run(id, id, email, "hash", "salt", "customer");
+    }
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
+      .run("edge-root", "root-user", "parent-user", "ROOTCODE", "verified", "tree-v1");
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
+      .run("edge-parent", "parent-user", "customer-user", "PARENTCODE", "verified", "tree-v1");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
       .run("settlement-product", "settlement-merchant", "Settlement Fixture", 100_000, 10);
-    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+      .run("settlement-order", "settlement-product", "settlement-merchant", "customer-user", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
@@ -895,7 +907,7 @@ test("referral reward beneficiaries must be present in the immutable attribution
       orderId: "beneficiary-guard-order",
       reserveId: "beneficiary-guard-reserve",
       currency: "EGP",
-      ancestry: { userIds: ["approved-ancestor"], edgeIds: ["approved-edge"], ruleVersions: ["tree-v1"] },
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
