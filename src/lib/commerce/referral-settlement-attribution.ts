@@ -58,6 +58,11 @@ export type ReferralSettlementAttribution =
       rootToLeafUserIds: string[];
       ancestryEdgeIdsRootToLeaf: string[];
       ancestryRuleVersions: string[];
+      /**
+       * Receiving merchants present in verified fulfilled-route evidence only.
+       * This is a candidate cohort, not an owner-approved payout beneficiary set.
+       * The original merchant role is not included by this resolver field.
+       */
       eligibleMerchantIds: string[];
       routeIds: string[];
       hasRegistrationAttribution: boolean;
