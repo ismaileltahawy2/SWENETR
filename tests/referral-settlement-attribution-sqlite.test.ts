@@ -302,6 +302,24 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       hasRegistrationAttribution: true,
       hasTransactionAttribution: true,
     });
+
+    // Simulate a legacy/corrupt snapshot that bypassed the insert-time
+    // immutability trigger. The resolver must not attribute this route to
+    // the original merchant/product chain when its intent no longer matches.
+    db.exec("DROP TRIGGER trg_stockout_route_intent_immutable");
+    db.query(
+      "UPDATE stockout_route_order_intents SET original_merchant_id='merchant-d' WHERE id='intent-route-1'",
+    ).run();
+    const crossBoundResult = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-route-2",
+    );
+    expect(crossBoundResult).toMatchObject({
+      ok: true,
+      eligibleMerchantIds: ["merchant-c"],
+      routeIds: ["route-2"],
+      hasTransactionAttribution: true,
+    });
   } finally {
     db.close();
   }
