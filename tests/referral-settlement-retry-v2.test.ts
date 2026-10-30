@@ -58,6 +58,20 @@ test("disagreeing key and allocation lookups fail closed", () => {
   })).toEqual({ kind: "conflict", reason: "existing_records_disagree" });
 });
 
+test("same settlement ID with conflicting lookup snapshots fails closed", () => {
+  expect(classifyReferralSettlementRetryV2({
+    requested,
+    existingByIdempotencyKey: existing,
+    existingByAllocation: { ...existing, attributionSnapshot: '{"tree":["stale"],"routes":[]}' },
+  })).toEqual({ kind: "conflict", reason: "existing_records_disagree" });
+
+  expect(classifyReferralSettlementRetryV2({
+    requested,
+    existingByIdempotencyKey: existing,
+    existingByAllocation: { ...existing, status: "preparing" },
+  })).toEqual({ kind: "conflict", reason: "existing_records_disagree" });
+});
+
 test("a request with no existing key or allocation is eligible for creation", () => {
   expect(classifyReferralSettlementRetryV2({ requested })).toEqual({ kind: "create" });
 });
