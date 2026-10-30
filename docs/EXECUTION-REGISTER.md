@@ -1867,7 +1867,7 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 
 
 
-## Referral ancestry boundary and snapshot alignment — awaiting CI (2026-10-30)
+## Referral ancestry boundary and snapshot alignment — verified (2026-10-30)
 
 - Fixed the 64-edge boundary so an exactly 64-edge verified chain is accepted only after a final empty-parent read; a 65th edge remains rejected. Added exact-64 and 65-edge loader regression tests.
 - Fixed ancestry rule-version output to preserve one value per edge in root-to-leaf order. The previous Set-based deduplication conflicted with migration `0136` and the snapshot builder's equal-length ancestry arrays.
@@ -1880,7 +1880,7 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 
 The resolver/snapshot integration review found a second part of the same alignment issue: after preserving one rule version per edge, the snapshot builder still treated rule-version strings as unique identities. That is incorrect because the same policy version normally applies to multiple ancestry edges. The builder now validates each rule-version string as non-empty and trimmed while allowing repeated values; uniqueness remains enforced for user IDs and edge IDs. The integration test exercises two edges with the same `tree-v1` value through the actual resolver and snapshot builder, and a negative test rejects padded rule-version values.
 
-Source/test commits: `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`, `f9276effe4e727999d68aea574304dde7a4ec4ac`, `1515aa604702cbd34fdb1c2b50afc0af4656f965`. CI status for the current branch head is still pending; no execution claim is made yet.
+Source/test commits: `7821ad482baf03b6b0ed4570440a09527f1a5e9e`, `520dd7bf287d5e7a7876f8ba145929a11db1c6f9`, `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`, `f9276effe4e727999d68aea574304dde7a4ec4ac`, `1515aa604702cbd34fdb1c2b50afc0af4656f965`, and `3d33416d87c19f03cc025684f2b0877756213228`. The integrated tests passed on exact test commit `90d963da41a64985b9bd2a5c51f29f247a68785c` and docs commit `55ae96efdbf10482193d5e5db84a5d2d8aaf1dd7`; see the exact CI links in the follow-up below.
 
 
 ### Database-level regression for repeated ancestry rule versions — 2026-10-30
@@ -1894,3 +1894,8 @@ A code review confirmed that `loadVerifiedReferralSettlementAttribution` current
 
 
 The SQL regression was strengthened further: the existing valid fulfilled-v2 allocation/reserve fixture now creates its actual `settlement-record` using two ancestry edges with repeated `tree-v1` values, then reads the persisted snapshot back and compares it byte-for-byte. This proves the version-1 snapshot trigger accepts repeated rule versions when all source identities are valid, rather than relying only on a missing-source fixture's trigger ordering. Test commit: `90d963da41a64985b9bd2a5c51f29f247a68785c`; CircleCI reports **success** for this exact test commit: [verification run](https://app.circleci.com/workflow/72c168ac-3458-4297-ad45-e47cde2f3a38/job/5ea804b2-959c-41ca-8b69-cc58e36a5b27). The subsequent docs head `55ae96efdbf10482193d5e5db84a5d2d8aaf1dd7` also reports success: [verification run](https://app.circleci.com/workflow/8efaa58b-d5cb-486d-8b63-b86c67af8b87/job/2a678d50-7c88-44a1-b978-23953a0a5df7).
+
+
+## Latest feature-branch CI reconciliation — 2026-10-30
+
+The feature branch `fix/referral-settlement-calendar-timestamp-20261029` currently points to `7f36bd3d7d66c33fa8825602e8bd552f6c59c27f`. GitHub reports `ci/circleci: verify = success` for that exact head: [CircleCI verification run](https://app.circleci.com/workflow/292edfa5-7874-4abd-808a-2bc4cb0a8539/job/3147460d-770e-4a70-ad8f-bf774ab2f461). This is the latest branch-head result at the time of this entry. The result verifies the current code, tests, and documentation as a combined branch snapshot; it does not authorize payout, deployment, merge, or public release.
