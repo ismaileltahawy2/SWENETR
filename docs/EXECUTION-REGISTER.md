@@ -1805,10 +1805,9 @@ Different-key concurrent requests competing for the same next attempt and explic
 
 ## Distinct-key stockout race and acknowledgement-retry tests — 2026-10-30
 
-- `7e9d3d03268ea4569a030fe64e99203fad273acb` adds a separate verified canonical-product fixture with three fulfilled sales, then races two Worker RPC route requests using different idempotency keys and different receiving merchants. The durable-state assertion allows one or two committed attempts depending on serialization timing, but requires contiguous attempt numbers, no duplicate attempt number, unique receivers, and exactly two recipient notifications per committed route.
-- `93de965da5f6a77ca071a6b8db20f5aa4b7cef13` adds a client-acknowledgement-loss simulation: the harness deliberately discards the first completed request's response, verifies the D1 commit, retries with the exact same key and payload, and asserts the route and two notifications remain singular.
+- `7e9d3d03268ea4569a030fe64e99203fad273acb` adds a separate verified canonical-product fixture with three fulfilled sales, then races two Worker RPC route requests using different idempotency keys and different receiving merchants. The durable-state assertion allows one or two committed attempts depending on serialization timing, but requires contiguous attempt numbers, no duplicate attempt number, unique receivers, and exactly two recipient notifications per committed route. CircleCI reports success for this exact commit.
+- `93de965da5f6a77ca071a6b8db20f5aa4b7cef13` adds a client-acknowledgement-loss simulation: the harness deliberately discards the first completed request's response, verifies the D1 commit, retries with the exact same key and payload, and asserts the route and two notifications remain singular. CircleCI reports success for this exact commit.
 - The second test simulates loss of the client acknowledgement after handler completion. It does **not** inject a network failure between D1 commit and socket delivery; true transport-level response-loss injection remains open.
-- At the time of this register update, GitHub has not yet reported a CI status for these new commits. They are source changes only and are **not execution-verified**. Do not mark them passed until a no-cost CI result for the exact commit is green.
 - No production/preview database, settlement writer, reserve release, payout, commission-rate change, deployment, or public release was touched.
 
 
@@ -1818,7 +1817,7 @@ Commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12` adds two independent Worker/RP
 - a receiver with a different, separately verified canonical product identity;
 - a receiver with the correct canonical identity but zero available stock.
 
-Both cases assert the route and notification ledgers are unchanged. The source and disposable fixtures were statically inspected; the exact commit's CI status was not yet reported when recorded. These cases are **not execution-verified** until CI reports success for the exact commit. The previously recorded distinct-key race and discarded-ack retry cases also remain pending CI evidence.
+Both cases assert the route and notification ledgers are unchanged. CircleCI reports success for exact commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12`: [verification run](https://app.circleci.com/workflow/592a2f2a-ad44-4eea-86de-d50d970bb3a5/job/40dae4bb-2934-4cda-b59d-6341428d5593). These tests are execution-verified on that commit.
 
 
 ## Unverified canonical stockout origin — verified Worker test (2026-10-30)
