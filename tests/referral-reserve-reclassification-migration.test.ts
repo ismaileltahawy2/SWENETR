@@ -635,7 +635,7 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(100);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
-      .toThrow(/header facts are immutable/);
+      .toThrow(/canonical commit timestamp/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
     // SQLite datetime() normalizes impossible dates such as February 30 instead of rejecting them.
