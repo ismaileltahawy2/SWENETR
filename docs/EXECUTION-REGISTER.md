@@ -1955,3 +1955,18 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Added unit tests for commit-then-ack-loss, normal acknowledgement, pre-commit failure, and readback failure.
 - Important evidence boundary: these tests simulate the D1 adapter contract; they do not yet inject a failure inside the real local Worker D1 `batch()` promise. The existing TCP proxy test still covers a separate client-response loss after handler completion.
 - Code/test commits: `7b8d9904cba14c6a5767204aef92b5f051139edd`, `5e3d00682a504395ef56aea179248b1f44795065`, `21c0a39899ae8d8cc79468222fe2eda468dde13f`. CircleCI reports **success** for the integrated code/test commit `21c0a39899ae8d8cc79468222fe2eda468dde13f`: [verification run](https://app.circleci.com/workflow/c4d61d2e-9ce8-404f-a318-b2fd0633ec22/job/8f452de2-2a53-4390-ba58-8edb1e3f979b). The subsequent documentation head `504e5dd3d62a843b4b2a1dde32c3cbce0403d87b` also reports **success**: [verification run](https://app.circleci.com/workflow/e75c1a18-f6a6-47d0-9ef0-180b0fe8563b/job/5b2f0439-796a-4787-bfb5-484a90a5843a).
+
+
+## Owner-approved stockout referral beneficiary cohort and surplus reason guard — 2026-10-30
+
+- Owner decision: the transaction-referral pool is shared equally across the original merchant and every distinct receiving merchant supported by verified fulfilled-route evidence. Repeated appearances of the same merchant across route attempts count once.
+- Draft PR #56 adds the resolver cohort and immutable snapshot field `beneficiaryMerchantIds`; the existing `merchantIds` field remains the receiving-role evidence summary for schema-v2 compatibility.
+- Draft stacked PR #57 adds migration `0142_referral_surplus_reason_component_guard.sql`: tree surplus must be `no_referral_attribution` with empty verified ancestry; transaction-referral surplus may use `no_referral_attribution` only with an empty beneficiary cohort, or `referral_minor_unit_remainder` only with a non-empty verified cohort.
+- Migration tests cover mismatched tree/transaction reasons, empty/non-empty attribution, and verified ancestry. CircleCI `ci/circleci: verify` reports **success** for the exact stacked PR #57 head `0ed2efd364ae2c19f8fa1ff439254b091386b396`: [verification run](https://app.circleci.com/workflow/5f1245a7-fd14-4700-bd51-6dab90f2a21d/job/48103670-ed25-4043-808a-b34165e55003).
+- Both PRs remain draft and unmerged. No settlement writer, reserve release, or payout was enabled. PR #57's green result validates the stacked changes; the earlier standalone PR #56 head still has a failed status and should not be represented as independently green.
+
+## D1 integration boundary — 2026-10-30
+
+- `scripts/test-d1-local.sh` is explicitly local-only: it asserts the test-only Wrangler config, requires the all-zero placeholder database ID, rejects remote/preview flags, applies migrations twice locally, and inspects the local migration ledger and schema.
+- CircleCI invokes `bun run test:d1:local`, but this is a local Wrangler D1 emulator migration smoke test, not an isolated remote Cloudflare D1 integration test of the real server handlers, concurrency, batch rollback, or Association eligibility races.
+- `wrangler.d1-test.jsonc` retains the all-zero placeholder ID and must not be used for remote execution. Issue #14 remains open until a genuinely isolated D1 environment and handler-level integration tests are proven. Do not replace the local-only guard with a remote target as a shortcut.
