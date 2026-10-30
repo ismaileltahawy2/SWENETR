@@ -1773,3 +1773,16 @@ Commits on `fix/referral-settlement-calendar-timestamp-20261029`:
 **Evidence state:** GitHub reports `ci/circleci: verify = failure` for `b0c96546d3255d765ef2131f529b6fd2d68165ee` (CircleCI run: [2905](https://circleci.com/gh/ismaileltahawy2/SWENETR/2905)). The job details could not be retrieved without CircleCI authentication, so the exact failing step and cause are unknown. The user reports the CircleCI credit balance is exhausted; no paid rerun was requested or initiated. The new test code and fixtures have been statically inspected in the GitHub source, but the added cases are **not execution-verified**. Do not mark them passed until an accessible no-cost run or a later verified CI run produces evidence.
 
 No production/preview D1 database was touched. No reserve release, beneficiary settlement, payout, commission-rate change, deployment, or public release occurred. The 1% commission rate remains unchanged.
+
+
+## Stockout reroute test fixture correction and CI verification — 2026-10-30
+
+A final schema cross-check against migration `0109_stockout_route_sequence_guard.sql` confirmed that each reroute for one origin product must use a **new receiving merchant**. The added lifecycle test initially reused merchant B for attempts 2 and 3; that fixture would violate the migration's explicit guard. Commit `6ef3f50feeedeeb4f6860fa8398a667220ae557c` corrects the fixtures to use merchants B, C, and D for attempts 1, 2, and 3 respectively.
+
+GitHub's exact commit status now reports `ci/circleci: verify = success` for `6ef3f50feeedeeb4f6860fa8398a667220ae557c` (CircleCI workflow/job: [open verification](https://app.circleci.com/workflow/cfc1fa00-8c18-46d6-bd68-601a2dd9a170/job/85957fb6-3f51-4bd3-a25f-60674d294691)). This successful run supersedes the prior failure recorded for `b0c96546d3255d765ef2131f529b6fd2d68165ee`. The successful exact commit includes:
+- the two-fulfilled-sales rejection case with unchanged route/notification ledgers;
+- attempt 2 and attempt 3 with distinct receiving merchants;
+- terminal listing hide and exact route/notification state reconciliation;
+- safe rejection after the terminal third attempt without additional route or notification rows.
+
+This is CI evidence for the local disposable Worker/D1 harness, not production behavior. Remaining gaps are concurrent duplicate route creation, ambiguous route-creation response-loss recovery, separate invalid/unverified identity and unavailable-receiver cases, and beneficiary-level referral settlement writer. No payout or deployment was enabled.
