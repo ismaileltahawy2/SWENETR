@@ -250,3 +250,15 @@ Reviewed the exact active-branch source after the local D1 schema smoke check:
 - The stockout fulfilled-evidence migration supplies a verified route/order/allocation/receiving-merchant link, but there is not yet a server-side resolver that turns the full eligible route history into the unique merchant beneficiary set required by the transaction-referral planner.
 
 Therefore the current branch has schema guards, pure calculation helpers, ancestry resolution, and evidence migrations, but **no wired referral settlement writer or production call path**. The next implementation slice must be a read-only D1 attribution resolver with tests first (verified customer ancestry plus route evidence and deterministic distinct eligible merchants), followed by a separate D1 batch writer with atomic rollback, same-key retry, concurrent-request and audit-failure tests. Keep all rewards held and payout disabled. This source review is not a runtime test and does not authorize beneficiary assumptions beyond the recorded business rules.
+
+### Read-only referral attribution resolver — 2026-10-30
+
+Added `src/lib/commerce/referral-settlement-attribution.ts` and focused tests in `tests/referral-settlement-attribution.test.ts`.
+
+The resolver accepts only an allocation ID and reads the held v2 source allocation, fulfilled order, matching full referral reserve, authenticated customer account, verified registration ancestry, and persisted fulfilled stockout-route evidence. It derives the transaction-referral merchant set from the same original product, original merchant, canonical identity, manufacturing year, and route attempts up to the current sale; duplicate merchants are collapsed deterministically. It does not accept caller-supplied beneficiary IDs.
+
+Fail-closed behavior covered by tests includes non-conserving source facts, unverified ancestry, a route intent without fulfilled evidence, a route chain missing its current sale, and no-attribution cases that return empty beneficiary sets rather than fabricated identities. Route history includes prior fulfilled evidence regardless of the older order's commission rule version; only the current allocation being resolved must be held v2 and fully reserved.
+
+CircleCI `verify` passed on exact commit `2369fae191618aa72ccb11ceddeb7bbf34153ec5` (job: https://app.circleci.com/workflow/8758a341-33b8-4d72-b2fa-f0ba1ccafa1c/job/00ba4d2a-4001-42cf-b583-140740866d46).
+
+Scope boundary: this is a read-only attribution resolver plus automated tests. It is not wired into a production request path, creates no settlement/reclassification/reward rows, and does not enable payout. The next gate is review of the evidence-chain assumptions and then a separate atomic D1 writer with rollback, same-key retry, concurrency, and audit-failure tests.
