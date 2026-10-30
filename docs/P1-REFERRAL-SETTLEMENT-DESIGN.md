@@ -25,31 +25,49 @@ A reviewed settlement operation must atomically resolve the entire allocation's 
 7. Keep all payout status changes blocked. This work only establishes held entitlements; payout requires a distinct later approval/reconciliation workflow with beneficiary authorization, reversals/compensation, audit, and idempotency.
 8. Ensure duplicate requests return the prior result, competing requests cannot over-allocate, and failed/partial batches leave the original reserve and all ledger facts unchanged.
 
-## Additional evidence gap found during route-schema review (2026-10-27)
+## Owner decision gate — transaction-referral beneficiary after stockout reroute
 
-The current `stockout_referral_routes` schema (migration `0108`) records the original/receiving products and merchants, canonical identity, attempt number, and notification/routing status. It has **no order ID, fulfilled-sale ID, or immutable link to a downstream order**. A route in `restock_notified` therefore proves that a matching product route was recorded and both merchants were notified; it does not prove that a buyer purchased the receiving product or that the sale fulfilled.
+**Decision status: unresolved; do not encode an attribution rule in a runtime settlement writer yet.** When an original merchant's product is out of stock and the order is completed by a rerouted merchant, the 20% transaction-referral component needs an explicit owner-approved beneficiary rule. The currently documented evidence proves which route and fulfilled order are linked; it does not itself decide who owns the commission.
 
-Consequences and guardrails:
+Options to decide explicitly:
 
-- Do not create a transaction-referral reward from route existence, route count, a product match, or a caller-supplied order/merchant ID alone.
-- Before any transaction-referral settlement, design a durable route-to-order evidence contract that links a specific receiving-product order to a specific route, verifies the order's merchant/product/canonical identity and fulfilled terminal state, and handles cancellations, returns, duplicate orders, and repeated route attempts.
-- Preserve append-only route facts and immutable order snapshots. If the relationship needs a new table, prefer a dedicated evidence/link table with unique constraints and explicit reversal/compensation semantics rather than mutating historical route identity.
-- Update the route-to-order contract, shared 40% reserve reclassification, payout gates, migration tests, and rollback tests as one reviewed design change. Do not add a reward writer or weaken conservation triggers before that contract is approved.
+1. **Original merchant** — the merchant who initiated/accepted the reroute receives the transaction-referral component.
+2. **Fulfilling merchant** — the merchant whose inventory actually fulfilled the order receives it.
+3. **Defined split** — divide the component between original and fulfilling merchant(s), with exact percentages, eligibility rules, and deterministic minor-unit remainder handling written down.
 
-This is a confirmed schema-level blocker, not a test failure: no runtime test was run as part of this review.
+Before implementation, record the selected option, whether it applies identically across all reroutes (up to the existing route limit), how ineligible parties are handled, and whether the component becomes Budget Surplus when no eligible beneficiary exists. Preserve the existing 20% component cap and combined 40% reserve regardless of the choice. This is a policy decision, not something to infer from route evidence or caller input.
 
-### Proposed route-to-order evidence contract (design only; not migrated)
+## Route-to-order evidence — reconciled checkpoint (2026-10-29)
 
-A future implementation should use two dedicated append-only relations rather than adding mutable attribution fields to historical route rows: one for the route selected when an order is created, and one for evidence that the same order later reached fulfilled state. A single row cannot truthfully represent both a pending intent and a completed sale without a mutable status field. Candidate minimum facts:
+The original 2026-10-27 note below described a gap in migration 0108. That gap has since been partially closed by migration 0120, `stockout_route_order_evidence`, and the fulfillment path in `src/lib/api/commerce.functions.ts`. Treat the older note as historical, not as a statement of current schema.
 
-- Route-intent relation: stable intent ID, `route_id`, `order_id`, idempotency key, and immutable route/product/merchant identity snapshot captured when the pending order is created. Enforce one route intent per order and ensure the order is for that route's receiving product and merchant.\n- Fulfilled-evidence relation: stable evidence ID, `route_id`, `order_id`, `allocation_id`, evidence timestamp, and a canonical JSON snapshot of the verified checks; require a matching prior intent.
-- A unique constraint on `order_id` so one order cannot be attributed to multiple stockout routes. Do not make `route_id` unique without an explicit business decision: one reroute may plausibly result in more than one independent customer order.
-- Insert fulfilled evidence only after the order is `fulfilled`, the commission allocation exists for that same order, the order product equals the route's receiving product, the order merchant equals the route's receiving merchant, and the product canonical identity equals the route identity.
-- Verify route state is `restock_notified` or `listing_hidden`; a bare `created` route is not sufficient evidence.
-- Preserve a snapshot of the route/order/allocation identifiers and the exact eligibility rule version. The caller must not supply trusted merchant, product, allocation, fulfillment, or canonical identity facts without the database resolver independently matching them.
-- Keep reversal/return handling in a separate append-only compensating evidence/ledger path; do not delete or rewrite a fulfilled-order evidence row. The eventual reward writer and reserve reclassification must share one transaction and idempotency contract.
+Verified by source inspection:
 
-Before implementing this candidate, review the cardinality and lifecycle against the approved transaction-referral policy and existing order/commission state machine. This section is a proposed design contract, not evidence that the table or runtime resolver exists.
+- `stockout_route_order_intents` links one pending order to a route, snapshots original/receiving products and merchants, canonical identity, manufacturing year, and idempotency key; `order_id` and `idempotency_key` are unique.
+- `stockout_route_fulfilled_evidence` links the route intent, fulfilled order, and commission allocation; `order_id`, `allocation_id`, and `route_intent_id` are unique.
+- Insert guards verify the pending/fulfilled order, receiving product and merchant, canonical identity, route state, and matching commission allocation. Both evidence tables are immutable and append-only.
+- The fulfillment transaction inserts the fulfilled evidence only when the matching route intent and fulfilled order/allocation are present.
+- The schema and writer establish route-to-order evidence; they do **not** implement the complete transaction-referral settlement writer or authorize payouts.
+
+Remaining limits:
+
+- Do not create transaction-referral rewards from route existence alone. A future writer must consume the persisted fulfilled-evidence row and independently resolve the eligible merchants from trusted database facts.
+- Keep registration-tree ancestry separate from transaction-referral route attribution.
+- The 40% reserve must not coexist with replacement rewards/surplus as double-counted active value. Reclassification, reward creation, surplus creation, settlement commit, and idempotency must remain atomic and conserved.
+- Return/cancellation/reversal compensation and concurrent duplicate settlement behavior still require explicit end-to-end coverage before settlement is accepted.
+- No runtime test was run as part of this documentation review; these findings come from reading migration 0120, the fulfillment writer, and existing test source.
+
+The following earlier proposal is retained as history of the design idea. Its two-table route-intent/fulfilled-evidence structure is now represented by migration 0120, but the remaining settlement and compensation gates above are still open.
+
+### Historical proposed route-to-order evidence contract
+
+The design called for two append-only relations: one for the route selected when an order is created, and one for evidence that the same order later reached fulfilled state. A single row should not represent both a pending intent and a completed sale through a mutable status field.
+
+- Route-intent relation: stable intent ID, `route_id`, `order_id`, idempotency key, and immutable route/product/merchant identity snapshot captured when the pending order is created.
+- Fulfilled-evidence relation: stable evidence ID, `route_id`, `order_id`, `allocation_id`, evidence timestamp, and verified route/order identity; require a matching prior intent.
+- A unique constraint on `order_id` prevents one order from being attributed to multiple routes. `route_id` is not unique because one route may plausibly lead to multiple independent customer orders.
+- Insert fulfilled evidence only after the order is `fulfilled`, the commission allocation exists for that same order, and product, merchant, canonical identity, and route intent all match.
+- Preserve append-only evidence and use a separate compensating path for returns or reversals. The eventual reward writer and reserve reclassification must share one transaction and idempotency contract.
 
 ## Required database invariants and regression cases
 
@@ -203,14 +221,58 @@ These are repository-level implementation facts; they do not by themselves prove
 
 The separate beneficiary-level referral settlement writer remains unverified. Migration `0122_referral_reserve_reclassification_ledger.sql` defines the settlement/reclassification tables and fail-closed guards, but its own header explicitly says it adds no runtime writer. Do not interpret the route evidence work as enabling reward settlement or payout. Before implementing that writer, inspect the full commit-batch behavior and add end-to-end tests for atomic settlement, duplicate requests, conditional zero-row writes, and rollback. Payout remains disabled.
 
-## Migration-test coverage audit — 2026-10-28
+## Migration-test coverage audit — 2026-10-28 (historical; corrected 2026-10-29)
 
-The current `tests/referral-reserve-reclassification-migration.test.ts` has two tests. They verify that the settlement tables/view and selected triggers are installed, and that selected append-only triggers exist. They do **not** currently exercise a fully populated successful settlement, the `preparing → committed` guard, incomplete/mismatched destination rejection, duplicate settlement idempotency, or rollback after a failed destination insert. Therefore, the migration being installed by the SQLite chain is not evidence that the complete settlement protocol works end-to-end.
+The initial 2026-10-28 source audit described two top-level tests. That count and its blanket coverage conclusions were superseded by the 2026-10-29 re-review below: the current `tests/referral-reserve-reclassification-migration.test.ts` on `fix/commission-reserve-terminal-states` has five top-level tests, including a populated fulfilled-allocation fixture and a successful `preparing → committed` path with conserved held destinations.
 
-Required next test slice before any runtime writer:
-1. Build a valid fulfilled v2 order, allocation, and full held referral reserve using the same ordered migration chain.
-2. Assert a settlement cannot commit with a missing tree or transaction component, a mismatched destination, or an unaccounted reserve unit.
-3. Assert a valid complete settlement can commit exactly once, and a duplicate idempotency attempt cannot create a second settlement.
-4. Exercise the intended atomic batch failure path and prove that no partial settlement/reward/surplus rows survive. If the current SQLite test harness cannot model D1 batch rollback semantics faithfully, label that test as adapter-level only and add a Worker/D1 integration gate instead of claiming parity.
+The remaining gaps are not the absence of all successful settlement coverage. They are specifically:
+1. No Worker/D1-adapter proof that a later conditional write failure atomically rolls back the settlement header, reclassification, rewards, and surplus while leaving the reserve held.
+2. No API-level proof that duplicate settlement requests return the prior result without duplicate ledger writes, or that a conflicting idempotency-key replay is rejected.
+3. No concurrency test proving exactly one competing request can consume a reserve.
+4. The owner-level beneficiary policy for stockout transaction-referral rewards remains unresolved.
 
-This is a test-coverage finding from reading the current test source; these cases have not been executed in this review. Do not implement the writer until the beneficiary policy for stockout transaction-referral rewards is owner-approved.
+These findings are from source inspection; no local Bun test run is claimed here. The migration test passing in CI does not prove runtime settlement behavior end-to-end. Do not implement the settlement writer until the integration-test gates are addressed and the beneficiary policy is explicitly owner-approved.
+
+## Test coverage reconciliation — 2026-10-29
+
+A fresh source review of `tests/referral-reserve-reclassification-migration.test.ts` on `fix/commission-reserve-terminal-states` finds **five top-level tests**, not the two described in the 2026-10-28 audit above. The fifth test contains a populated fulfilled-allocation fixture and exercises several additional cases, including rejection of incomplete commit, mismatched/invalid reclassification facts, duplicate reclassification idempotency/destination, successful `preparing → committed` after conserved held destinations exist, post-commit write rejection, and conservation of the full 40% reserve. The earlier audit's blanket statements that no successful populated settlement or preparing-to-committed path is covered are therefore stale and superseded by this correction.
+
+Remaining gaps are narrower and still material: this migration test does not prove that a production runtime writer performs an atomic D1 batch with rollback after a later write fails; it does not prove API-level duplicate settlement requests return the prior result; and it does not resolve the human policy gate for who receives the transaction-referral share after stockout rerouting. SQLite migration coverage is not equivalent to Worker/D1 adapter integration. No runtime settlement writer or payout is enabled by these tests. This is a source audit only; no local Bun test run is claimed here.
+
+## Next integration-test gate — required before any runtime writer
+
+The next implementation step is test-first and must remain separate from payout. Add Worker/D1-adapter tests (not only raw SQLite migration tests) for these cases before writing a settlement handler:
+
+| Case | Required assertion |
+| --- | --- |
+| Atomic rollback | Seed a fulfilled v2 order, exact held 40% referral reserve, and verified attribution. Force a later conditional write in the batch to fail. Assert no settlement header, reclassification, reward, or surplus write remains and the reserve remains fully held. |
+| Conditional row counts | Simulate a stale/missing source reserve or a destination insert that fails its precondition. The operation must reject instead of treating a zero-row write as success. |
+| Duplicate request | Repeat the same idempotency key after a successful held settlement. Return the existing committed settlement/result and do not create extra rewards, surplus, or reclassification rows. |
+| Conflicting request | Reuse an idempotency key with a different allocation/order or attribution snapshot. Reject without modifying the first result. |
+| Concurrent attempts | Race two requests against the same allocation/reserve. Exactly one can consume the reserve; the other returns the prior result or a controlled conflict, with aggregate conservation intact. |
+| Attribution evidence | Reject a transaction-referral beneficiary without a persisted verified fulfilled-route link; do not accept a referral-code string or caller-provided merchant ID as evidence. |
+| Payout boundary | Verify all created entitlements remain held and that no test path marks them paid or transfers money. |
+
+For every failure case, assert the persisted state after the operation—not just that the promise/query throws. Keep the test fixture isolated and use the repository's actual Worker/D1 adapter and batch semantics. Until these tests pass and the transaction-referral beneficiary policy is explicitly approved, keep the runtime writer absent and the existing fail-closed guards unchanged.
+
+
+## Verification status reconciliation — 2026-10-29 10:11 UTC
+
+- Latest checked CircleCI status for this documentation branch's current head commit `0ea6af147e5bff0aec2be5d25750ba75e765c69a` is **success** (verify job: https://app.circleci.com/workflow/00c61d18-0638-4314-ac1c-1545c7b7329c/job/97f6507a-c972-4fc2-87de-1ed028d4bcfb). This supersedes the older commit-specific status noted below; it is CI evidence for this branch commit, not a claim that local tests were run or that the PR is merged.
+- PR #39 commit `69ce3222450f4edc9c8d468b2a00a4a5c8177f51` currently reports **failure** in CircleCI (https://circleci.com/gh/ismaileltahawy2/SWENETR/2609). The failure details remain unavailable through the connected GitHub status response, so its cause is **unknown**, not diagnosed.
+- PR #40 is a separate open draft with the stronger malformed-timestamp transition test. Its earlier reported successful CI run is separate evidence and does not repair or merge PR #39 automatically.
+- No new settlement runtime code, payout path, production deployment, or live financial operation is enabled by this status update.
+
+
+## Verification status reconciliation — 2026-10-29 10:14 UTC
+
+- Documentation branch head `a74d9044e832f63a51b6eaba3848703849f848be` now reports CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/ceb0187a-918a-440d-af2d-94a027e08a2f/job/cedcecfc-da84-44ff-bfab-39e2d402d1c0. This supersedes the earlier pending observation. It verifies the configured CI job for that exact commit; no local test execution or merge is implied.
+- PR #39 remains an unresolved failed CI result for commit `69ce3222450f4edc9c8d468b2a00a4a5c8177f51`. Its added malformed-timestamp assertion targets an already committed settlement, where the immutable-header guard rejects updates regardless; PR #40 separately adds a stronger preparing-to-committed transition attempt. PR #40's exact commit has a successful CI status. Keep PR #39's failure cause unknown until logs are available.
+- The current schema guard validates `datetime(NEW.committed_at) IS NULL` during the permitted preparing-to-committed header update, and the transition test is on PR #40. No runtime writer, payout, merge, deployment, or live financial operation is enabled.
+
+
+## Verification checkpoint — 2026-10-29 10:33 UTC
+
+- Commit `fe94221e69cbeb5c26f03be4656df0e623c5d4a9` (owner decision gate in this document) now reports CircleCI `ci/circleci: verify = success`: https://app.circleci.com/workflow/c30a4a8a-4f1b-47b5-bcb1-f1dc16441210/job/76ac0079-5ca9-4c17-b20c-b61eb3441133. This status belongs to that exact commit; it does not certify later commits or imply merge.
+- Source review confirms `buildReferralSettlementPlan` is a pure planner: it validates safe-integer aggregate/component conservation and produces deterministic reward/surplus plans, but does not write to a database. A repository code search did not locate a Worker/D1 settlement adapter implementing atomic reclassification, duplicate-result replay, and concurrent-settlement control. Treat this as a search finding, not proof that no implementation can exist outside the searched paths.
+- The required Worker/D1 atomicity, idempotency, conflict, concurrency, and post-failure state assertions remain a release gate. No local Bun test run is claimed; no settlement writer, payout, merge, or deployment is enabled.
