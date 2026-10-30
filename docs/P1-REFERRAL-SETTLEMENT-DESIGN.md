@@ -465,3 +465,17 @@ Retry and ambiguous-outcome rules:
 Open owner-policy gate: the current route resolver returns a set of merchants supported by fulfilled route evidence, but the business rule defining which of those merchants actually earn the 20% transaction-referral component remains undecided. Do not turn that candidate set into monetary beneficiaries until the owner approves the eligibility rule. Until then, no production settlement writer or payout is authorized.
 
 Required writer tests before implementation can be called complete: exact replay; same key/different identity conflict; same allocation/different key conflict; concurrent same-allocation requests; batch failure after each statement position with full rollback; response-loss/ambiguous-outcome recovery; exact reserve and component conservation; destination snapshot equality; and read-after-write reconciliation. These tests must run in the D1-compatible integration environment, not only in pure helper tests.
+
+### D1 transaction semantics verified against Cloudflare documentation — 2026-10-30
+
+The chosen runtime primitive is supported by the current D1 Workers Binding API: `D1Database.batch()` executes prepared statements sequentially as a SQL transaction; if any statement fails, D1 aborts/rolls back the entire batch. Therefore the complete settlement write can be submitted as one `batch()` call, provided every statement and all decisions are prepared before submission and database triggers/constraints enforce the invariants. JavaScript must not expect to inspect an intermediate statement result and then conditionally append another statement inside the same batch.
+
+Implementation constraints:
+- Resolve attribution and build the pure settlement plan before the write. Serialize the snapshot on the server from the trusted resolver result; do not accept a client-built snapshot.
+- Build all prepared statements in deterministic order and submit one `db.batch(statements)`. Use only bound values. No independent `.run()` writes before or after the batch as part of the settlement.
+- Make each statement conditional and let unique constraints/triggers reject stale, duplicate, incomplete, or conflicting work. The final committed-state transition remains the last statement and must only succeed when all destination/reclassification conservation guards pass.
+- Treat the batch response as an outcome, not as proof that the caller received it. A network/Worker response loss can leave the commit outcome unknown to the caller; resolve that by querying the canonical idempotency key/allocation before retrying.
+- For read-after-write reconciliation where D1 read replication is enabled, use a D1 Session with sequential consistency (e.g. start with `withSession("first-primary")`, perform the batch and subsequent verification reads through that same session, and retain its bookmark when crossing session boundaries). Do not issue a fresh unconstrained read that could be served by a lagging replica.
+- The D1 documentation guarantees batch rollback on statement failure and sequential execution. It does not replace our own concurrency/replay integration tests; those must still prove exactly-one settlement under concurrent same-allocation requests and correct recovery after an ambiguous response.
+
+Official references: [D1 Database — batch() and withSession()](https://developers.cloudflare.com/d1/worker-api/d1-database/), [D1 read replication and sequential consistency](https://developers.cloudflare.com/d1/best-practices/read-replication/).
