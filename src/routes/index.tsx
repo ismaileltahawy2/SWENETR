@@ -3,6 +3,7 @@ import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent }
 import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
+import { calculatePartyCommission } from "@/lib/commerce/party-commission";
 
 type PublicMerchant = { full_name: string; product_count: number };
 type PublicStockoutRoute = { route_id: string; receiving_product_id: string; original_product_title: string; original_merchant_name: string; attempt_no: number };
@@ -231,8 +232,16 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [orderQuantity, setOrderQuantity] = useState(1);
   const orderIdempotencyKey = useRef<string | null>(null);
   const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
+  const orderGrossMinor = selectedProduct ? selectedProduct.price_minor * orderQuantity : 0;
+  const partyFeePreview = selectedProduct && Number.isSafeInteger(orderGrossMinor)
+    ? calculatePartyCommission(orderGrossMinor)
+    : null;
+  const buyerTotalPreview = partyFeePreview && Number.isSafeInteger(orderGrossMinor + partyFeePreview.buyerFeeMinor)
+    ? orderGrossMinor + partyFeePreview.buyerFeeMinor
+    : null;
   const pendingOrderProductId = useRef<string | null>(null);
   useEffect(() => {
     try {
@@ -405,6 +414,7 @@ function HomePage() {
       return;
     }
     setSelectedProduct(null);
+    setOrderQuantity(1);
   }
 
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
@@ -471,6 +481,7 @@ function HomePage() {
           /* stale recovery data is harmless; server-side idempotency remains authoritative */
         }
         setSelectedProduct(null);
+        setOrderQuantity(1);
         await refreshProducts();
       } else setMessage(result.message);
     } catch (error) {
@@ -745,7 +756,7 @@ function HomePage() {
                     </strong>
                     <button
                       disabled={product.stock < 1}
-                      onClick={() => { setSelectedProduct(product); }}
+                      onClick={() => { setOrderQuantity(1); setSelectedProduct(product); }}
                     >
                       {product.stock < 1
                         ? t("نفد المخزون", "Out of stock")
@@ -978,6 +989,21 @@ function HomePage() {
                 )}
               </strong>
             </div>
+            <div className="sw-order-fee-summary" aria-live="polite">
+              <div>
+                <span>{t("قيمة المنتجات", "Products subtotal")}</span>
+                <strong>{money(orderGrossMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+              </div>
+              <div>
+                <span>{t("رسوم المنصة التقديرية على المشتري (1.25%)", "Estimated buyer platform fee (1.25%)")}</span>
+                <strong>{partyFeePreview ? money(partyFeePreview.buyerFeeMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG") : "—"}</strong>
+              </div>
+              <div>
+                <span>{t("الإجمالي التقديري شامل رسوم المشتري", "Estimated total including buyer fee")}</span>
+                <strong>{buyerTotalPreview !== null ? money(buyerTotalPreview, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG") : "—"}</strong>
+              </div>
+              <small>{t("تقدير توضيحي وفق سياسة العمولة؛ هذا الطلب غير مدفوع ولن تُحصّل أي رسوم الآن.", "Illustrative estimate under the commission policy; this request is unpaid and no fee is collected now.")}</small>
+            </div>
             <form className="sw-form" onSubmit={handleOrder}>
               <label>
                 {t("الاسم الكامل", "Full name")}
@@ -1033,7 +1059,8 @@ function HomePage() {
                     required
                     min="1"
                     max={Math.min(100, selectedProduct.stock)}
-                    defaultValue="1"
+                    value={orderQuantity}
+                    onChange={(event) => setOrderQuantity(Math.max(1, Number(event.currentTarget.value) || 1))}
                   />
                 </label>
                 <label>
