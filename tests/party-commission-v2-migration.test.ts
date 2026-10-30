@@ -175,6 +175,11 @@ test("party-fee foundation installs versioned immutable quote and v2 ledger sche
     ).all().map((row) => row.name);
     expect(tables).toContain("commission_party_fee_events");
     expect(tables).toContain("commission_allocations_v2");
+    const guards = db.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_schema WHERE type='trigger'",
+    ).all().map((row) => row.name);
+    expect(guards).toContain("trg_association_reward_tahawy_v2_source_immutable");
+    expect(guards).toContain("trg_transaction_referral_rewards_v2_requires_fulfilled_route");
 
     const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all().map((row) => row.name);
     for (const column of [
