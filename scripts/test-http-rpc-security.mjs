@@ -322,6 +322,16 @@ INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key
 VALUES ('rpc-canonical-stockout-unverified','SWENETR Test Brand','RPC Unverified Model','new','["SWENETR Test Brand","RPC Unverified Model","2022","new"]','pending',NULL);
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-unverified-origin','rpc-merchant-a','RPC unverified canonical origin',1000,'EGP',0,'active','rpc-canonical-stockout-unverified');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-response-loss-origin','rpc-merchant-a','RPC response-loss stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-response-loss-history','rpc-merchant-a','RPC response-loss stockout history',1000,'EGP',3,'active','rpc-canonical-stockout');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-response-loss-sale-1','rpc-product-stockout-response-loss-history','rpc-merchant-a','Route response-loss customer 1','01000000071','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
+  ('rpc-stockout-response-loss-sale-2','rpc-product-stockout-response-loss-history','rpc-merchant-a','Route response-loss customer 2','01000000072','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
+  ('rpc-stockout-response-loss-sale-3','rpc-product-stockout-response-loss-history','rpc-merchant-a','Route response-loss customer 3','01000000073','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
 VALUES
@@ -343,7 +353,7 @@ VALUES
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
-  for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3", "rpc-stockout-unverified-sale-1", "rpc-stockout-unverified-sale-2", "rpc-stockout-unverified-sale-3"]) {
+  for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3", "rpc-stockout-unverified-sale-1", "rpc-stockout-unverified-sale-2", "rpc-stockout-unverified-sale-3", "rpc-stockout-response-loss-sale-1", "rpc-stockout-response-loss-sale-2", "rpc-stockout-response-loss-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
       throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800));
@@ -395,6 +405,74 @@ VALUES
     throw new Error("Different-key concurrent requests left non-contiguous attempts, duplicate attempts, missing notifications, or reused receivers: " + differentKeyRaceState);
   }
   console.log("[http-rpc-security] different-key concurrent stockout requests preserved a contiguous attempt sequence, unique receivers, and exactly two notifications per committed route.");
+
+
+  // Drop the real Worker response after its route batch commits, then retry the
+  // exact request through the normal endpoint to exercise ambiguous client outcome.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  const stockoutResponseDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const stockoutProxyAddress = responseDropProxy.address();
+  if (!stockoutProxyAddress || typeof stockoutProxyAddress === "string") {
+    throw new Error("Stockout response-drop proxy did not bind a TCP port.");
+  }
+  const stockoutResponseLossPayload = {
+    originalProductId: "rpc-product-stockout-response-loss-origin",
+    receivingProductId: "rpc-product-stockout-receiver",
+    idempotencyKey: "10000000-0000-4000-8000-000000000038",
+  };
+  let stockoutResponseWasDropped = false;
+  try {
+    await postServerFunction(createStockoutReferralId, stockoutResponseLossPayload, {
+      endpoint: "http://127.0.0.1:" + stockoutProxyAddress.port,
+      cookie: "swenetr_session=rpc-session-merchant-a",
+    });
+  } catch {
+    stockoutResponseWasDropped = true;
+  }
+  if (!stockoutResponseWasDropped) {
+    throw new Error("Stockout response-drop proxy unexpectedly delivered the Worker response.");
+  }
+  await stockoutResponseDropProxyClosed;
+  responseDropProxy = undefined;
+  const stockoutResponseLossCommittedState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000038' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT attempt_no||'|'||route_status||'|'||receiving_merchant_id FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000038') FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000038';"]);
+  if (!stockoutResponseLossCommittedState.includes("1|2|1|restock_notified|rpc-merchant-b")) {
+    throw new Error("Dropped Worker response did not leave exactly one committed stockout route and two notifications: " + stockoutResponseLossCommittedState);
+  }
+  const stockoutResponseLossRetry = await postServerFunction(createStockoutReferralId, stockoutResponseLossPayload, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (stockoutResponseLossRetry.response.status >= 500 ||
+      !(stockoutResponseLossRetry.okValue?.t === 2 && stockoutResponseLossRetry.okValue?.s === 2)) {
+    throw new Error("Retry after true stockout transport response loss did not reconcile: HTTP " +
+      stockoutResponseLossRetry.response.status + " " + stockoutResponseLossRetry.body.slice(0, 800));
+  }
+  const stockoutResponseLossFinalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000038' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000038';"]);
+  if (!stockoutResponseLossFinalState.includes("1|2")) {
+    throw new Error("Stockout retry after true response loss duplicated the route or notifications: " + stockoutResponseLossFinalState);
+  }
+  console.log("[http-rpc-security] dropped the real post-commit stockout Worker response; same-key retry reconciled one route and two notifications.");
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
