@@ -1808,3 +1808,12 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - [!] An exploratory cross-allocation settlement replay test at `258a5a60ec202ae0510ac53ccb635b4342a73253` failed CircleCI; its unverified fixture was removed. The cleanup commit `2638ceadead2b124da9a2c12eed328856c9c3e17` passed exact-SHA CircleCI. Do not count DB replay/idempotency retry coverage as complete until a corrected test passes.
 - [!] A follow-up same-allocation replay assertion against an already committed settlement also failed CircleCI at `d4b77b924292b42ddc3546d907d208bc9c281083`; the assertion was reverted in `96f90f5a98bea923bb8946e42aae559c3cd0074c`. Replay/idempotency behavior remains unproven and must be diagnosed from the job logs before another test attempt.
 - [ ] Runtime still uses the legacy 1% allocation path. No v2 writer is connected, no financial collection/settlement/payout is enabled, and no deployment/merge/public release was performed.
+
+## 2026-10-30 — expanded legacy TAHAWY preservation fixture
+
+- Extended `tests/party-commission-v2-migration.test.ts` with pre-v2 historical rows for the Association minor-unit reward, Association TAHAWY reward, and registration-tree TAHAWY amount.
+- The Association fixture uses an active merchant membership, a verified canonical product identity shared by the original seller product and the Association merchant product, a held minor-unit reward, and its exact TAHAWY mirror. The legacy allocation snapshots TAHAWY as integer strings at 100,000,000 TAHAWY per minor currency unit.
+- The registration-tree TAHAWY amount is inserted as an immutable historical fact; the fixture does not update it after its immutability trigger is installed.
+- The test compares every added legacy row before and after forward migrations 0136–0145, in addition to the previously covered allocation, reserve, registration-tree minor reward, transaction-referral reward, and Budget Surplus entry.
+- CircleCI `ci/circleci: verify` passed for exact commit `54ab21d8b1cf529b2ae87c6791b8d604233277b4`.
+- Scope remains a SQLite migration-preservation fixture only. It does not prove D1 concurrency, production dual-write, payout, or full coverage of every legacy child ledger.
