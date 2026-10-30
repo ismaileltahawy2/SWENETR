@@ -1876,3 +1876,12 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - CircleCI failed on exact SHA `5086a1296d6565f50ce64a11fd4c98780113758c` (job: https://circleci.com/gh/ismaileltahawy2/SWENETR/2880). The failure output was not exposed through the available integration, so the precise failing assertion is unknown.
 - Removed the new assertions pending access to the failing test output. Existing migration triggers remain present in source, but this added DML behavior is not claimed as newly tested.
 - Cleanup commit: `8d9bd5ea551669587c9df0b94667f867d93187ce`; CircleCI result pending verification.
+
+## 2026-10-30 — branch verification after exploratory settlement tests
+
+- Rechecked the active branch `feat/commission-party-fees-20261030`: its HEAD is exactly `c1c2d179c13d966b955d278b8f11a475337a94ba`.
+- GitHub commit status for that exact SHA reports `ci/circleci: verify = success` (updated 2026-10-30T15:06:14Z): https://app.circleci.com/workflow/01a7dae8-84db-4640-b1b6-b4dc24a76fe4/job/1c789c95-dd81-41a6-8cf0-4ae92f5532d5.
+- This confirms the branch is green after the rejected late-destination rollback and committed-settlement DML assertions were removed. The cleanup commit `8d9bd5ea551669587c9df0b94667f867d93187ce` is the parent of the current documentation-only verification commit.
+- The two exploratory test gaps remain open: rollback after a destination insert has already succeeded, and direct DML proof of committed settlement/reclassification immutability. Their failed attempts have unknown root causes because the failing CircleCI output was unavailable; neither behavior is claimed as newly tested.
+- Current verified scope remains isolated SQLite schema/settlement fixtures plus pure read-only attribution and retry-classification helpers. Runtime still uses legacy 1% allocation; v2 fulfillment writing, D1 concurrency, production settlement, collection, and payout remain disabled/unverified.
+- Next safe implementation priority: design and test the future adapter contract around the pure attribution + settlement plan + retry classifier, without connecting it to fulfillment or any financial writer. Do not repeat the two failed DML experiments until their exact failure output is available.
