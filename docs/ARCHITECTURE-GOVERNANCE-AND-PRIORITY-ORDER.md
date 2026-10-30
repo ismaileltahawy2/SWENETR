@@ -25,6 +25,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 - **Transaction integrity:** atomic writes, idempotency, concurrency-safe state transitions, immutable snapshots, append-only audit evidence, and explicit compensating entries for reversals.
 - **Financial separation:** keep project commission, registration-referral tree, transaction-referral/reroute, Association, TAHAWY aggregation, ordinary live-currency wallets, and Budget Surplus distinct. Shared orchestration does not mean shared balances.
 - **Policy immutability:** current approved commission split is 50% project / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association. Older 50/40/10 references are historical and superseded for current implementation. Only the owner can personally and directly authorize a split change.
+- **Party-paid rates (owner-approved 2026-10-30):** standard completed sale = 2.5% total, 1.25% buyer + 1.25% seller; auction = 10% total, 5% buyer + 5% seller, replacing the standard rate. Standard internal allocation remains 50/20/20/10 once across the combined pool. Auction internal allocation is not yet approved. Runtime v1 still applies legacy 1% until the forward-only v2 ledger migration passes; no collection or payout is active.
 - **TAHAWY/SWENETR:** 100,000,000 eligible TAHAWY represents one planned SWENETR unit, not a fiat exchange rate. No buying/selling SWENETR. Ordinary-holder conversion/threshold paths remain gated by the latest owner decision plus legal, accounting, security, FX, reconciliation, and explicit activation gates. The owner's separate exception applies only to the project's own 50% share and does not by itself change any financial calculation or move money.
 - **No false completion:** code exists, unit tests pass, local Worker/D1 integration passes, CI passes, and production acceptance are different statuses. Cite exact commit and observed check. Never infer the reason for a failed CI run without logs.
 
@@ -39,7 +40,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 6. Complete real local Worker + disposable D1 integration for order creation, final-stock concurrency, cancellation/fulfillment races, commission accrual, rollback, and ledger invariants.
 
 ### P1 — Close financial correctness and accounting invariants
-1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, 1% total commission, and exact 50/20/20/10 conservation including remainders and large values.
+1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, 2.5% standard commission (1.25% per party), 10% auction commission (5% per party, replacing standard), and exact 50/20/20/10 standard-sale conservation including remainders and large values. Auction internal allocation remains blocked.
 2. Prove eligibility and isolation for each component; verified referral ancestry and transaction reroute are separate evidence paths. Test reversal/compensation and no double consumption.
 3. Prove Association exact-product identity, three confirmed completed-sale threshold, seller exclusion, deduplication, eligibility races, and reserve conservation.
 4. Prove TAHAWY aggregation source ownership, source/terminal-state guards, idempotent retry, concurrent claims, reversal compensation, immutable records, and unchanged wallets/Budget Surplus.
@@ -73,7 +74,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 
 ## 5. Current next task
 
-The next task is a **documentation and evidence reconciliation pass**, not another new feature: resolve the governance conflict above, align stale 50/40/10 references with the current 50/20/20/10 policy without deleting historical records, reconcile old immediate-work queues with the current P0/P1 order, and verify the exact current CI state. Then continue P0 Worker/D1, migration, authorization, concurrency, and rollback gaps. Do not start P2/P3 feature work while a reproducible P0 failure remains.
+The documentation pass has aligned the commission policy, entitlement core, merchant-listed pricing policy, and multi-currency policy with the 2026-10-30 party-fee decision; the root README-versus-AGENTS/readiness conflict remains unresolved. Continue P0-A schema-to-UI inventory, migration integrity, Worker/D1, authorization, concurrency, and rollback gaps in dependency order. Do not start P2/P3 feature work while a reproducible P0 failure remains.
 
 
 
