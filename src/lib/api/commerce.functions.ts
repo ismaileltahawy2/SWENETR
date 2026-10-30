@@ -14,9 +14,10 @@ import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../c
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+import { activeRoleKeys, type RoleAssignmentRecord } from "../security/role-assignments";
 
 type UserRole = "customer" | "merchant" | "supplier";
-type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
+type PublicUser = { id: string; full_name: string; email: string; role: UserRole; roles: string[] };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
 const COOKIE = "swenetr_session";
@@ -59,12 +60,19 @@ function requireDb() {
   if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
   return DB;
 }
+async function loadActiveRoles(db: ReturnType<typeof requireDb>, userId: string): Promise<string[]> {
+  const rows = await db.prepare("SELECT role_key, assignment_status FROM user_role_assignments WHERE user_id=? ORDER BY role_key")
+    .bind(userId).all<RoleAssignmentRecord>();
+  return activeRoleKeys(rows.results ?? []);
+}
 async function currentUser(): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
   const db = requireDb();
-  const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
-  return row ?? null;
+  const row = await db.prepare("SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')")
+    .bind(token).first<Omit<PublicUser, "roles">>();
+  if (!row) return null;
+  return { ...row, roles: await loadActiveRoles(db, row.id) };
 }
 const authInput = z.object({ fullName: z.string().trim().min(2).max(90), email: z.string().trim().email().max(180), password: z.string().min(10).max(128), role: z.enum(["customer", "merchant", "supplier"]), referralCode: z.string().trim().max(40).optional().default("") });
 export const registerAccount = createServerFn({ method: "POST" }).validator(authInput).handler(async ({ data }) => {
@@ -91,7 +99,8 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   // Keep account creation, its initial session, and verified registration-code ancestry atomic.
   const statements = [
     db.prepare("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)").bind(id,data.fullName,email,hash,salt,data.role),
-    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id)
+    db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,id),
+    db.prepare("INSERT INTO user_role_assignments (id,user_id,role_key,assignment_status,verification_status,source) VALUES (?,?,?,'active','unverified','self_service')").bind(uuid(),id,data.role)
   ];
   if (referrerUserId) {
     const edgeId = uuid();
@@ -104,7 +113,7 @@ export const registerAccount = createServerFn({ method: "POST" }).validator(auth
   }
   await db.batch(statements);
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role } satisfies PublicUser };
+  return { ok: true as const, user: { id, full_name: data.fullName, email, role: data.role, roles: [data.role] } satisfies PublicUser };
 });
 export const loginAccount = createServerFn({ method: "POST" }).validator(z.object({ email: z.string().trim().email(), password: z.string().min(1).max(128) })).handler(async ({ data }) => {
   const ip = requestIp();
@@ -119,7 +128,7 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
     incrementRateLimit(db, accountRateKey),
   ]);
   if (ipAttempts > 30 || accountAttempts > 10) return { ok: false as const, message: "تم تجاوز عدد محاولات تسجيل الدخول. انتظر 15 دقيقة ثم حاول مرة أخرى." };
-  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<PublicUser & {password_hash:string;password_salt:string}>();
+  const row = await db.prepare("SELECT id,full_name,email,role,password_hash,password_salt FROM users WHERE email=?").bind(data.email.toLowerCase()).first<Omit<PublicUser, "roles"> & {password_hash:string;password_salt:string}>();
   // Perform the same expensive password derivation for unknown emails to reduce
   // account-enumeration timing differences. This salt is only a dummy, never stored.
   const saltForCheck = row?.password_salt ?? "AAAAAAAAAAAAAAAAAAAAAA==";
@@ -131,7 +140,8 @@ export const loginAccount = createServerFn({ method: "POST" }).validator(z.objec
   const token = uuid();
   await db.prepare("INSERT INTO sessions (id,user_id,expires_at) VALUES (?,?,datetime('now','+30 days'))").bind(token,row.id).run();
   setSessionCookie(token, 60 * 60 * 24 * 30);
-  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role } satisfies PublicUser };
+  const roles = await loadActiveRoles(db, row.id);
+  return { ok: true as const, user: { id: row.id, full_name: row.full_name, email: row.email, role: row.role, roles } satisfies PublicUser };
 });
 export const logoutAccount = createServerFn({ method: "POST" }).handler(async () => {
   const token = cookieValue();
