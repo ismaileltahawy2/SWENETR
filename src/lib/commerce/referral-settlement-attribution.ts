@@ -147,27 +147,28 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
 
   if (sourceRows.length !== 1) return fail("source_not_settlement_eligible");
-  const source: unknown = sourceRows[0];
+  const rawSource: unknown = sourceRows[0];
   if (
-    !isRecord(source)
-    || !isNonEmptyTrimmed(source.allocation_id)
-    || source.allocation_id !== allocationId
-    || !isNonEmptyTrimmed(source.order_id)
-    || !isNonEmptyTrimmed(source.reserve_id)
-    || !isNonEmptyTrimmed(source.currency)
-    || !isSafeMinor(source.referral_share_minor)
-    || !isSafeMinor(source.referral_tree_share_minor)
-    || !isSafeMinor(source.transaction_referral_share_minor)
-    || source.referral_tree_share_minor + source.transaction_referral_share_minor
-      !== source.referral_share_minor
-    || !Number.isSafeInteger(source.referral_tree_share_minor + source.transaction_referral_share_minor)
-    || (source.customer_user_id !== null && !isNonEmptyTrimmed(source.customer_user_id))
-    || (source.has_route_intent !== 0 && source.has_route_intent !== 1)
+    !isRecord(rawSource)
+    || !isNonEmptyTrimmed(rawSource.allocation_id)
+    || rawSource.allocation_id !== allocationId
+    || !isNonEmptyTrimmed(rawSource.order_id)
+    || !isNonEmptyTrimmed(rawSource.reserve_id)
+    || !isNonEmptyTrimmed(rawSource.currency)
+    || !isSafeMinor(rawSource.referral_share_minor)
+    || !isSafeMinor(rawSource.referral_tree_share_minor)
+    || !isSafeMinor(rawSource.transaction_referral_share_minor)
+    || rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor
+      !== rawSource.referral_share_minor
+    || !Number.isSafeInteger(rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor)
+    || (rawSource.customer_user_id !== null && !isNonEmptyTrimmed(rawSource.customer_user_id))
+    || (rawSource.has_route_intent !== 0 && rawSource.has_route_intent !== 1)
   ) {
     return fail("invalid_source_facts");
   }
 
-  let ancestry: VerifiedReferralAncestry = {
+  const source = rawSource as SourceRow;
+\n  let ancestry: VerifiedReferralAncestry = {
     ok: false,
     reason: "no_referral_attribution",
     rootToLeafUserIds: [],
@@ -240,25 +241,25 @@ export async function loadVerifiedReferralSettlementAttribution(
     };
   }
 
-  const current: unknown = currentEvidenceRows[0];
+  const rawCurrent: unknown = currentEvidenceRows[0];
   if (
-    !isRecord(current)
-    || !isNonEmptyTrimmed(current.route_id)
-    || !isNonEmptyTrimmed(current.order_id)
-    || current.order_id !== source.order_id
-    || !isNonEmptyTrimmed(current.allocation_id)
-    || current.allocation_id !== source.allocation_id
-    || !isNonEmptyTrimmed(current.original_product_id)
-    || !isNonEmptyTrimmed(current.original_merchant_id)
-    || !isNonEmptyTrimmed(current.receiving_merchant_id)
-    || !isNonEmptyTrimmed(current.canonical_product_id)
-    || !isNonEmptyTrimmed(current.manufacturing_year)
-    || !isPositiveSafeInteger(current.attempt_no)
+    !isRecord(rawCurrent)
+    || !isNonEmptyTrimmed(rawCurrent.route_id)
+    || !isNonEmptyTrimmed(rawCurrent.order_id)
+    || rawCurrent.order_id !== source.order_id
+    || !isNonEmptyTrimmed(rawCurrent.allocation_id)
+    || rawCurrent.allocation_id !== source.allocation_id
+    || !isNonEmptyTrimmed(rawCurrent.original_product_id)
+    || !isNonEmptyTrimmed(rawCurrent.original_merchant_id)
+    || !isNonEmptyTrimmed(rawCurrent.receiving_merchant_id)
+    || !isNonEmptyTrimmed(rawCurrent.canonical_product_id)
+    || !isNonEmptyTrimmed(rawCurrent.manufacturing_year)
+    || !isPositiveSafeInteger(rawCurrent.attempt_no)
   ) {
     return fail("invalid_route_evidence");
   }
 
-  let participantRows: RouteParticipantRow[];
+  const current = rawCurrent as RouteEvidenceRow;\n\n  let participantRows: RouteParticipantRow[];
   try {
     const response = await db.prepare(
       `SELECT
