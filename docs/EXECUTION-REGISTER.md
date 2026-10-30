@@ -1847,3 +1847,13 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - The client observes a transport failure, retries the exact same payload and idempotency key through the normal Worker endpoint, and the test asserts the durable result remains exactly one route and two recipient notifications.
 - CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a3874797-a62c-4293-8954-0a4b9eb8970d/job/730c4e50-53bb-4163-aa99-60e895ed6053).
 - This verifies response loss between the completed Worker response and the client. It does not inject an ambiguous D1 outcome where the batch promise itself fails after the database may have committed; that remains a separate test gap.
+
+
+## Referral settlement attribution snapshot builder — verified (2026-10-30)
+
+- `src/lib/commerce/referral-settlement-snapshot.ts` now constructs and serializes the version-1 snapshot required by migration `0136`, taking only a successful typed resolver result.
+- It validates source identity strings, safe integer amounts and 40% component conservation, unique trimmed IDs, equal ancestry arrays, paired merchant/route evidence, and consistency of attribution flags.
+- `tests/referral-settlement-snapshot.test.ts` adds six pure tests covering valid serialization, empty attribution, malformed arrays, inconsistent flags, duplicate/whitespace identities, and invalid/non-conserving amounts.
+- CircleCI reports `ci/circleci: verify = success` for exact code/test commit `cd9f1f647e78e39d00ede7ae2951f4c09cf115d7`: [verification run](https://app.circleci.com/workflow/d6d81a1e-348e-4de1-aaa4-c6b172ea14d2/job/62090242-d167-42de-92bf-a3239f43e4ad).
+- This is pure snapshot preparation only. No settlement header, reclassification, reward, surplus, payout, or reserve state is written.
+
