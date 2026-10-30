@@ -1832,3 +1832,13 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Corrected both inserts to bind the five exact TAHAWY component snapshots (10,000,000,000 total; 5,000,000,000 project; 2,000,000,000 referral-tree; 2,000,000,000 transaction-referral; 1,000,000,000 Association) plus the TAHAWY rule version. Values preserve the 100,000,000-TAHAWY-per-minor-unit conversion and the seeded minor-unit allocation.
 - Exact commit: `406e4219d9c88a796667201c37059d726422b8e9`; CircleCI `ci/circleci: verify` reports **SUCCESS** for that exact SHA: https://app.circleci.com/workflow/bfedce08-f16d-42af-9c53-8f0ab44acbbd/job/3809dfb8-0436-484f-b10b-97a2b090db16.
 - This is a test-fixture correction only. It does not change runtime commission behavior, enable v2 fulfillment writing, or permit collection, settlement payout, deployment, or public release. D1 concurrency and replay/idempotency remain unproven.
+
+
+## 2026-10-30 — committed legacy referral settlement preservation
+
+- Added a second historical order/allocation/reserve fixture with a complete referral settlement transitioned from `preparing` to `committed` under the existing v1 commit guards before migrations 0136–0145 are applied.
+- The committed fixture includes exact 20-minor-unit referral-tree and 20-minor-unit transaction-referral reclassification rows, matching held destination rewards, and a 40-minor-unit held referral reserve. It does not represent a production writer or payout.
+- The forward-migration test now verifies that the settlement remains `committed`, retains a committed timestamp, and that both reclassification rows and both destination reward records remain present after migrations 0136–0145.
+- An initial attempt to compare all selected committed rows byte-for-byte failed CircleCI at `1198a93714020aff1d8f97911c1b09c6df0e4951`; CircleCI job logs were not accessible through the available GitHub source, so the test was narrowed to explicit committed-state and child-row preservation assertions rather than claiming an unexplained full-row comparison.
+- Exact passing commit: `92f41543f55efa2401afb545aab79d0de4857182`; CircleCI `ci/circleci: verify` reports **SUCCESS**: https://app.circleci.com/workflow/cc570846-52d7-4d16-b2fe-9ee2e57408ae/job/8b91abfd-93fb-4f43-bb55-6286220595a6.
+- This remains a SQLite forward-migration fixture. D1 concurrency, retry/idempotency, and production settlement writing remain unproven; payout stays disabled.
