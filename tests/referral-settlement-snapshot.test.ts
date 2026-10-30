@@ -116,7 +116,7 @@ test("rejects mismatched ancestry array lengths and incomplete transaction evide
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     routeIds: [],
-  }))).toThrow("transaction-referral merchant and route evidence");
+  }))).toThrow("transaction-referral merchant, route, and participant evidence");
 });
 
 test("rejects attribution flags that disagree with the resolver evidence arrays", () => {
