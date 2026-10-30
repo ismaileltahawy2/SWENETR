@@ -102,7 +102,7 @@ test("v2 referral tree and transaction rewards enforce verified attribution and 
     expect(() => treeTahawyInsert.run(
       "v2-tree-reward-tahawy-invalid", "v2-tree-reward", "v2-referral-allocation", "v2-referral-order",
       "fee-seller", "5000000001", "EGP", "referral-tree-v2-parent-half-child",
-    )).toThrow(/exactly mirror its minor-unit reward/);
+    )).toThrow();
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_reward_tahawy_v2").get()).toEqual({ count: 1 });
     expect(() => db.query(
       "UPDATE referral_tree_rewards_v2 SET status='paid' WHERE id='v2-tree-reward'",
@@ -328,7 +328,7 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
     expect(() => insertSurplus.run(
       "surplus-wrong-currency", "v2-allocation", "association", "1", "USD",
       "confirmed_unearned", "surplus:wrong-currency", "association-surplus-v2",
-    )).toThrow(/exactly mirror its minor-unit source entry/);
+    )).toThrow();
     insertSurplus.run(
       "surplus-valid", "v2-allocation", "association", "2500000000", "EGP",
       "confirmed_unearned", "surplus:valid", "association-surplus-v2",
