@@ -40,6 +40,14 @@ function copyDistinctIdentities(values: readonly string[], name: string): string
   return result;
 }
 
+function copyRuleVersions(values: readonly string[]): string[] {
+  if (!Array.isArray(values)) throw new TypeError("ancestry.ruleVersions must be an array");
+  return values.map((value) => {
+    assertIdentity(value, "ancestry.ruleVersions");
+    return value;
+  });
+}
+
 /**
  * Serialize only resolver-produced, verified attribution into the exact
  * versioned shape enforced by migration 0136. This is a pure preparation step:
@@ -72,7 +80,7 @@ export function buildReferralSettlementAttributionSnapshot(
 
   const userIds = copyDistinctIdentities(attribution.rootToLeafUserIds, "ancestry.userIds");
   const edgeIds = copyDistinctIdentities(attribution.ancestryEdgeIdsRootToLeaf, "ancestry.edgeIds");
-  const ruleVersions = copyDistinctIdentities(attribution.ancestryRuleVersions, "ancestry.ruleVersions");
+  const ruleVersions = copyRuleVersions(attribution.ancestryRuleVersions);
   const merchantIds = copyDistinctIdentities(attribution.eligibleMerchantIds, "transactionReferral.merchantIds");
   const routeIds = copyDistinctIdentities(attribution.routeIds, "transactionReferral.routeIds");
 
