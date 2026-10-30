@@ -113,7 +113,15 @@ export function buildReferralSettlementAttributionSnapshot(
     if (!Number.isSafeInteger(participant.attemptNo) || participant.attemptNo < 1 || participant.attemptNo > 3) {
       throw new RangeError("route participant attemptNo must be an integer from 1 through 3");
     }
-    return { ...participant };
+    return {
+      evidenceId: participant.evidenceId,
+      routeId: participant.routeId,
+      orderId: participant.orderId,
+      allocationId: participant.allocationId,
+      originalMerchantId: participant.originalMerchantId,
+      receivingMerchantId: participant.receivingMerchantId,
+      attemptNo: participant.attemptNo,
+    };
   });
 
   if (userIds.length !== edgeIds.length || userIds.length !== ruleVersions.length) {
