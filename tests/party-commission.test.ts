@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { calculatePartyCommission } from "../src/lib/commerce/party-commission";
+import { calculatePartyCommission, calculatePartyCommissionTahawy } from "../src/lib/commerce/party-commission";
 
 test("standard sale charges 1.25% to each party and conserves one 2.5% pool", () => {
   const result = calculatePartyCommission(100_000);
@@ -55,6 +55,32 @@ test("conserves every minor unit over a broad standard and auction amount range"
       expect(result.totalCommissionMinor).toBeGreaterThanOrEqual(0);
       expect(result.buyerFeeMinor).toBeGreaterThanOrEqual(result.sellerFeeMinor);
       expect(result.buyerFeeMinor - result.sellerFeeMinor).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
+
+test("TAHAWY party fees retain exact 2.5% standard and 10% auction precision", () => {
+  const standard = calculatePartyCommissionTahawy(100_000n);
+  expect(standard.totalCommissionTahawy).toBe(250_000_000_000n);
+  expect(standard.buyerFeeTahawy).toBe(125_000_000_000n);
+  expect(standard.sellerFeeTahawy).toBe(125_000_000_000n);
+
+  const auction = calculatePartyCommissionTahawy(100_000n, "auction");
+  expect(auction.totalCommissionTahawy).toBe(1_000_000_000_000n);
+  expect(auction.buyerFeeTahawy).toBe(500_000_000_000n);
+  expect(auction.sellerFeeTahawy).toBe(500_000_000_000n);
+});
+
+test("TAHAWY calculator rejects invalid values and conserves every exact unit", () => {
+  expect(() => calculatePartyCommissionTahawy(0n)).toThrow(RangeError);
+  expect(() => calculatePartyCommissionTahawy(-1n)).toThrow(RangeError);
+  expect(() => calculatePartyCommissionTahawy(1n, "other" as never)).toThrow(TypeError);
+
+  for (let grossMinor = 1n; grossMinor <= 10_000n; grossMinor += 1n) {
+    for (const type of ["standard", "auction"] as const) {
+      const result = calculatePartyCommissionTahawy(grossMinor, type);
+      expect(result.buyerFeeTahawy + result.sellerFeeTahawy).toBe(result.totalCommissionTahawy);
     }
   }
 });
