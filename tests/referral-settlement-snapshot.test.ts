@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { resolveVerifiedReferralAncestry } from "../src/lib/commerce/referral-ancestry-resolver";
 import {
   buildReferralSettlementAttributionSnapshot,
   serializeReferralSettlementAttributionSnapshot,
@@ -50,6 +51,38 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
   });
   expect(serializeReferralSettlementAttributionSnapshot(source)).toBe(JSON.stringify(snapshot));
   expect(source.rootToLeafUserIds).toEqual(["root-user", "customer-user"]);
+});
+
+test("accepts the actual ancestry resolver output with one rule version per edge", () => {
+  const ancestry = resolveVerifiedReferralAncestry("customer", [
+    {
+      id: "edge-customer",
+      parent_user_id: "middle",
+      child_user_id: "customer",
+      status: "verified",
+      rule_version: "tree-v1",
+    },
+    {
+      id: "edge-middle",
+      parent_user_id: "root",
+      child_user_id: "middle",
+      status: "verified",
+      rule_version: "tree-v1",
+    },
+  ]);
+  if (!ancestry.ok) throw new Error("Expected verified ancestry fixture.");
+
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution({
+    rootToLeafUserIds: ancestry.rootToLeafUserIds,
+    ancestryEdgeIdsRootToLeaf: ancestry.edgeIdsRootToLeaf,
+    ancestryRuleVersions: ancestry.ruleVersions,
+  }));
+
+  expect(snapshot.ancestry).toEqual({
+    userIds: ["root", "middle"],
+    edgeIds: ["edge-middle", "edge-customer"],
+    ruleVersions: ["tree-v1", "tree-v1"],
+  });
 });
 
 test("allows absent attribution as explicit empty arrays", () => {
