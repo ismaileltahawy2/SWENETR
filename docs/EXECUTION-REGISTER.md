@@ -1868,3 +1868,11 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - The new fixture failed CircleCI on exact SHA `01f56f54c3308628b2f47c177b85dcdb649a2b87` (job: https://circleci.com/gh/ismaileltahawy2/SWENETR/2877). The available GitHub/CircleCI interfaces did not expose the failing test output, so the root cause is not established.
 - Removed the unverified fixture rather than weakening assertions or treating the attempt as passing. Existing atomic rollback coverage for a missing destination remains in place; late destination-insert rollback is still an open test gap.
 - Cleanup commit: `16e18b65560ee2989113b77cc1af617cbcad7e5c`; its CircleCI result must be checked before considering the branch green.
+
+
+## 2026-10-30 — committed-settlement immutability assertion attempt (not accepted)
+
+- Added DML assertions to the existing positive settlement fixture to verify that committed settlement facts and reserve reclassification rows reject updates/deletes.
+- CircleCI failed on exact SHA `5086a1296d6565f50ce64a11fd4c98780113758c` (job: https://circleci.com/gh/ismaileltahawy2/SWENETR/2880). The failure output was not exposed through the available integration, so the precise failing assertion is unknown.
+- Removed the new assertions pending access to the failing test output. Existing migration triggers remain present in source, but this added DML behavior is not claimed as newly tested.
+- Cleanup commit: `8d9bd5ea551669587c9df0b94667f867d93187ce`; CircleCI result pending verification.
