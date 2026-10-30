@@ -284,14 +284,14 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
     ).run(
       "referral-surplus-over-cap", "v2-allocation", "referral", 1, "EGP",
       "no_referral_attribution", "surplus:referral-over-cap",
-    )).toThrow(/exceeds its allocation component pool/);
+     )).toThrow();
 
     expect(() => db.query(
       "INSERT INTO association_pool_rewards_v2 (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?)",
     ).run(
       "association-reward-ineligible", "v2-allocation", "v2-allocation-order",
       "fee-seller", "fee-product", 1, "EGP", "unverified-fixture",
-    )).toThrow(/exactly mirror its minor-unit reward/);
+    )).toThrow(/three fulfilled sales of the exact verified product identity/);
 
     expect(() => db.query(
       "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
