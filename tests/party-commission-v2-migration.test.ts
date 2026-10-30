@@ -861,6 +861,63 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     );
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("legacy-referrer", "Legacy Referrer", "legacy-referrer@example.invalid", "hash", "salt", "merchant");
+
+    // Preserve a second, fully committed historical settlement as well as the
+    // preparing fixture above. This exercises the v1 commit guards before v2 migrations.
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')",
+    ).run("legacy-v1-committed-order", "fee-product", "fee-seller", "Committed Buyer", "01000000001", "Committed Address", 1, 10_000, 10_000, 10_000, "EGP");
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-committed-allocation", "legacy-v1-committed-order", "legacy-commission:committed-order", "EGP",
+      10_000, 100, 50, 40, 10, 20, 20,
+      "10000000000", "5000000000", "2000000000", "2000000000", "1000000000",
+      "tahawy-100000000-per-minor-unit-v1", "commission-split-v2-50-20-20-10", "pending",
+    );
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run("legacy-v1-committed-reserve", "legacy-v1-committed-allocation", "referral", 40, "held_for_review");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("legacy-v1-committed-order");
+    db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status) VALUES (?,?,?,?,?,?,?,'preparing')",
+    ).run(
+      "legacy-v1-committed-settlement", "legacy-v1-committed-allocation", "legacy-v1-committed-order",
+      "legacy-v1-committed-reserve", "legacy-v1-committed-settlement-key", "EGP",
+      "legacy committed referral attribution snapshot",
+    );
+    db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-committed-tree-reclass", "legacy-v1-committed-settlement", "legacy-v1-committed-allocation",
+      "legacy-v1-committed-reserve", "referral_tree", "referral_tree_reward",
+      "legacy-v1-committed-tree-reward", 20, "EGP", "legacy-v1-committed-tree-reclass-key",
+    );
+    db.query(
+      "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-committed-transaction-reclass", "legacy-v1-committed-settlement", "legacy-v1-committed-allocation",
+      "legacy-v1-committed-reserve", "transaction_referral", "transaction_referral_reward",
+      "legacy-v1-committed-transaction-reward", 20, "EGP", "legacy-v1-committed-transaction-reclass-key",
+    );
+    db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,amount_tahawy,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-committed-tree-reward", "legacy-v1-committed-allocation", "legacy-v1-committed-order",
+      "fee-seller", "fee-customer", 0, 20, "2000000000", "EGP",
+      "referral-tree-v1-parent-half-child", "legacy committed ancestry snapshot", "legacy committed verified evidence",
+    );
+    db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-committed-transaction-reward", "legacy-v1-committed-allocation", "legacy-v1-committed-order",
+      "legacy-referrer", "fee-seller", 20, "EGP", "transaction-referral-v1",
+      "legacy committed route eligibility snapshot",
+    );
+    db.query(
+      "UPDATE commission_referral_settlements SET status='committed',committed_at=datetime('now') WHERE id=?",
+    ).run("legacy-v1-committed-settlement");
+
     const legacyReferralCode = db.query<{ referral_code: string }, [string]>(
       "SELECT referral_code FROM user_referral_codes WHERE user_id=?",
     ).get("legacy-referrer")!.referral_code;
