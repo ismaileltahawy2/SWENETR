@@ -1899,3 +1899,13 @@ The SQL regression was strengthened further: the existing valid fulfilled-v2 all
 ## Latest feature-branch CI reconciliation — 2026-10-30
 
 The feature branch `fix/referral-settlement-calendar-timestamp-20261029` currently points to `24320f339b996945d1c253152fe8f956b528684f`. GitHub reports `ci/circleci: verify = success` for that exact head: [CircleCI verification run](https://app.circleci.com/workflow/6454cf44-c155-4f21-89bf-e9e6af80ea38/job/f334f8fa-3f44-4eed-9cd8-4826944595c6). This is the latest branch-head result at the time of this entry. The result verifies the current code, tests, and documentation as a combined branch snapshot; it does not authorize payout, deployment, merge, or public release.
+
+
+## Role-specific route evidence snapshot v2 — 2026-10-30
+
+- Resolver output now preserves every fulfilled route evidence row with evidence ID, route/order/allocation IDs, original merchant, receiving merchant, and attempt number. Duplicate evidence IDs, malformed identities, identical original/receiving merchant roles, and attempts outside 1–3 fail closed.
+- Settlement snapshot schema advanced to version 2. Migration `0137_referral_settlement_role_evidence_snapshot_v2.sql` requires participant rows to match real immutable fulfilled evidence and its route intent/order records; the route/merchant summary arrays must match the participant set. Fabricated/missing evidence references are rejected.
+- Pure tests cover role preservation, resolver-to-snapshot integration, duplicate evidence rejection, role mismatch, attempt boundary, summary consistency, and SQL rejection of fabricated evidence.
+- These changes preserve facts only. They do not establish monetary entitlement, choose between original/receiving merchants, write settlements, release reserves, or pay rewards.
+- Code/test commits: `02394040f6f0291cd64b102258bacc9ab153f6a7`, `45baf838497cbfd5bcbcc296e85d58becefe1e5b`, `0aad87037f0f548bddb665b87f55b3f7b574d016`, `ed5d3052990e60d3e6f253637128736f65fb96c3`, `31b70390ebff402040666d1d3ba65fe801c9d641`, `78bd42ea0227bdc19fa6d849cf8d2601bf8447ee`.
+- CI status for the latest integrated head must be checked before marking this slice execution-verified.
