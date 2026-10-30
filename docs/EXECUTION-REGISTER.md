@@ -1937,7 +1937,7 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Empty ancestry is accepted only when the order's customer has no persisted referral edge; held/rejected/reversed or missing edges cannot be silently converted into no attribution.
 - Migration tests now seed a valid two-edge chain with repeated rule versions and reject a fabricated ancestry edge.
 - This makes the registration reward beneficiary snapshot guard evidence-backed at the database layer, not merely structurally valid.
-- Code/test commits: `99bb27c8ee0418b4d41473b5e3b88ded4d31b04d`, `54669e1edbbdc1152e9ae9392852365a9e049d73`, `51a8b3c37e735180432cfc65208b099b6a65c238`, `5bcb958774dbf08224bdbfb06ac8635376c8d0b2`. CI for the integrated branch head is pending.
+- Code/test commits: `99bb27c8ee0418b4d41473b5e3b88ded4d31b04d`, `54669e1edbbdc1152e9ae9392852365a9e049d73`, `51a8b3c37e735180432cfc65208b099b6a65c238`, `5bcb958774dbf08224bdbfb06ac8635376c8d0b2`. CircleCI reports **success** for integrated branch head `ec917056e77dabc6a0ea1ac29bdb6044c10171b1`: [verification run](https://app.circleci.com/workflow/7dc5595b-4fbf-4597-905c-6d4529162d6e/job/ef2b4666-3c79-4da8-a88d-efc467e02026).
 
 
 ## Referral reward append-only identity — 2026-10-30
@@ -1945,4 +1945,4 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Added migration `0141_referral_reward_identity_append_only.sql`: v2 referral reward IDs cannot be changed, and v2 reward rows cannot be deleted.
 - Added regression assertions for both reward types: beneficiary reassignment, ID rewrite, and deletion all fail; the original IDs and rows remain persisted.
 - Rationale: reserve reclassification destinations reference reward IDs; changing/removing them could orphan immutable ledger facts after settlement.
-- Code/test commits: `280cf023a1b2bf101d71a986a883bb6fe085ad84`, `bbff56f8a2c55a08a045071464d9c2dbf6d698bf`. CI is pending for the full branch snapshot.
+- Code/test commits: `280cf023a1b2bf101d71a986a883bb6fe085ad84`, `bbff56f8a2c55a08a045071464d9c2dbf6d698bf`. CircleCI reports **success** for integrated branch head `ec917056e77dabc6a0ea1ac29bdb6044c10171b1`: [verification run](https://app.circleci.com/workflow/7dc5595b-4fbf-4597-905c-6d4529162d6e/job/ef2b4666-3c79-4da8-a88d-efc467e02026).
