@@ -6,7 +6,7 @@ export type VerifiedReferralSettlementAttribution = Extract<
 >;
 
 export type ReferralSettlementAttributionSnapshot = {
-  schemaVersion: 1;
+  schemaVersion: 2;
   allocationId: string;
   orderId: string;
   reserveId: string;
@@ -19,6 +19,15 @@ export type ReferralSettlementAttributionSnapshot = {
   transactionReferral: {
     merchantIds: string[];
     routeIds: string[];
+    routeParticipants: Array<{
+      evidenceId: string;
+      routeId: string;
+      orderId: string;
+      allocationId: string;
+      originalMerchantId: string;
+      receivingMerchantId: string;
+      attemptNo: number;
+    }>;
   };
 };
 
@@ -50,7 +59,7 @@ function copyRuleVersions(values: readonly string[]): string[] {
 
 /**
  * Serialize only resolver-produced, verified attribution into the exact
- * versioned shape enforced by migration 0136. This is a pure preparation step:
+ * versioned shape enforced by migration 0137. This is a pure preparation step:
  * it does not create settlement rows, release reserves, or authorize payout.
  */
 export function buildReferralSettlementAttributionSnapshot(
@@ -83,6 +92,29 @@ export function buildReferralSettlementAttributionSnapshot(
   const ruleVersions = copyRuleVersions(attribution.ancestryRuleVersions);
   const merchantIds = copyDistinctIdentities(attribution.eligibleMerchantIds, "transactionReferral.merchantIds");
   const routeIds = copyDistinctIdentities(attribution.routeIds, "transactionReferral.routeIds");
+  if (!Array.isArray(attribution.routeParticipants)) {
+    throw new TypeError("transactionReferral.routeParticipants must be an array");
+  }
+  const routeParticipants = attribution.routeParticipants.map((participant) => {
+    if (typeof participant !== "object" || participant === null || Array.isArray(participant)) {
+      throw new TypeError("transactionReferral.routeParticipants entries must be objects");
+    }
+    for (const [key, value] of Object.entries({
+      evidenceId: participant.evidenceId,
+      routeId: participant.routeId,
+      orderId: participant.orderId,
+      allocationId: participant.allocationId,
+      originalMerchantId: participant.originalMerchantId,
+      receivingMerchantId: participant.receivingMerchantId,
+    })) assertIdentity(value, `transactionReferral.routeParticipants.${key}`);
+    if (participant.originalMerchantId === participant.receivingMerchantId) {
+      throw new RangeError("route participant original and receiving merchants must differ");
+    }
+    if (!Number.isSafeInteger(participant.attemptNo) || participant.attemptNo < 1 || participant.attemptNo > 3) {
+      throw new RangeError("route participant attemptNo must be an integer from 1 through 3");
+    }
+    return { ...participant };
+  });
 
   if (userIds.length !== edgeIds.length || userIds.length !== ruleVersions.length) {
     throw new RangeError("ancestry snapshot arrays must have equal lengths");
@@ -93,18 +125,29 @@ export function buildReferralSettlementAttributionSnapshot(
   if (attribution.hasTransactionAttribution !== (merchantIds.length > 0)) {
     throw new RangeError("transaction-attribution flag must match the verified route snapshot");
   }
-  if ((merchantIds.length === 0) !== (routeIds.length === 0)) {
-    throw new RangeError("transaction-referral merchant and route evidence must either both be present or both be empty");
+  if ((merchantIds.length === 0) !== (routeIds.length === 0)
+    || (routeIds.length === 0) !== (routeParticipants.length === 0)) {
+    throw new RangeError("transaction-referral merchant, route, and participant evidence must either all be present or all be empty");
+  }
+  const evidenceIds = routeParticipants.map((participant) => participant.evidenceId);
+  if (new Set(evidenceIds).size !== evidenceIds.length) {
+    throw new TypeError("transaction-referral route participant evidence IDs must be unique");
+  }
+  const participantRouteIds = [...new Set(routeParticipants.map((participant) => participant.routeId))].sort();
+  const participantMerchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
+  if (JSON.stringify(participantRouteIds) !== JSON.stringify([...routeIds].sort())
+    || JSON.stringify(participantMerchantIds) !== JSON.stringify([...merchantIds].sort())) {
+    throw new RangeError("transaction-referral summary identities must match role-specific route participant evidence");
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     allocationId: attribution.allocationId,
     orderId: attribution.orderId,
     reserveId: attribution.reserveId,
     currency: attribution.currency,
     ancestry: { userIds, edgeIds, ruleVersions },
-    transactionReferral: { merchantIds, routeIds },
+    transactionReferral: { merchantIds, routeIds, routeParticipants },
   };
 }
 
