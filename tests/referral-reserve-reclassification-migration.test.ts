@@ -542,6 +542,11 @@ test("referral settlement cannot commit before both referral components are full
     );
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("tree-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("tree-reward-duplicate-beneficiary", "settlement-allocation", "settlement-merchant", 100, "EGP"))
+      .toThrow(/UNIQUE constraint failed: referral_tree_rewards.allocation_id, referral_tree_rewards.beneficiary_user_id/);
+    expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='settlement-allocation' AND beneficiary_user_id='settlement-merchant'").get() as { count: number }).count)
+      .toBe(1);
     expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
       .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
     expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
@@ -568,6 +573,11 @@ test("referral settlement cannot commit before both referral components are full
     );
     db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
       .run("transaction-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("transaction-reward-duplicate-beneficiary", "settlement-allocation", "settlement-merchant", 100, "EGP"))
+      .toThrow(/UNIQUE constraint failed: transaction_referral_rewards.allocation_id, transaction_referral_rewards.beneficiary_merchant_id/);
+    expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='settlement-allocation' AND beneficiary_merchant_id='settlement-merchant'").get() as { count: number }).count)
+      .toBe(1);
     expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
       COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
       + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
