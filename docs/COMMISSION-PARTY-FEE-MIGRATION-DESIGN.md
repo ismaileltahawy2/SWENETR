@@ -163,7 +163,8 @@ This list is a starting inventory, not proof that every trigger has been fully p
 - [x] Phase 1 foundation added in `migrations/0136_party_fee_v2_foundation.sql`: immutable order quote snapshot columns/guards, held-only party-fee event parent, and standard-only 50/20/20/10 v2 allocation parent. The legacy `commission_allocations` table, v1 children, and current fulfillment writer were not changed.
 - [x] Added `tests/party-commission-v2-migration.test.ts` for standard and auction fee arithmetic, immutable quote/event facts, standard split enforcement, auction allocation blocking, and preservation of populated legacy allocation/reserve rows with a foreign-key check.
 - [x] Exact-SHA CircleCI `verify` passed for commit `84141d952107773184cdb008c7adac77d864e41d`.
-- [ ] Phase 2 dependent v2 child ledgers and equivalent guard families remain unimplemented. The new parent tables are not connected to fulfillment and must not be treated as live accounting.
+- [x] Phase 2A partial child-ledger foundation added in `migrations/0137_party_fee_v2_tahawy_ledgers.sql`: immutable held-only four-component TAHAWY accruals, Association TAHAWY reward eligibility guard (verified exact canonical product identity + three fulfilled sales), and separate held-only TAHAWY Budget Surplus entries. Exact-SHA CircleCI passed for `8f995a7ab7cecc1e5015e1472fade3fe2c079819`.
+- [ ] Phase 2 remains incomplete: v2 minor-unit reserves, Association pool rewards, Budget Surplus minor-unit entries, referral-tree/transaction-referral rewards, referral settlement/reclassification, stockout fulfilled evidence, and cross-ledger aggregate caps/conservation are not yet implemented. The v2 parent/child tables are not connected to fulfillment. The TAHAWY Budget Surplus table still lacks a database-enforced aggregate component cap; no writer may use it until that guard is implemented.
 
 ## Safe implementation sequence
 
