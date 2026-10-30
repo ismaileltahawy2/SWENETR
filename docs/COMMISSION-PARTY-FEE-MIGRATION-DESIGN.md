@@ -50,6 +50,45 @@ Evaluate a forward-only, versioned v2 parent ledger (for example `commission_all
 
 A v2 parent needs versioned child ledgers for each existing downstream relationship. Do not silently point old v1 children at the new parent or change the meaning of their `allocation_id`. Preserve the v1 parent and all historical child rows untouched.
 
+## Proposed v2 data shape (design target, not migration SQL)
+
+Use two versioned layers rather than changing the meaning of the historical `commission_allocations` table:
+
+### `commission_party_fee_events` — one event per order
+- `id`, `order_id` (unique), `idempotency_key` (unique), `gross_minor`, `currency`.
+- `transaction_type` (`standard` or `auction`), `policy_version`, `rounding_rule_version`.
+- `total_rate_basis_points`, `buyer_rate_basis_points`, `seller_rate_basis_points`.
+- `total_commission_minor`, `buyer_fee_minor`, `seller_fee_minor`.
+- TAHAWY exact-precision total/buyer/seller facts and a TAHAWY rule version.
+- Status/timestamps and immutable financial-fact guards.
+- Database checks must bind standard to 250/125/125 bps and auction to 1000/500/500 bps; require buyer + seller = total; enforce exact safe integer amounts and deterministic total-first rounding. The event records party fee facts even when settlement is disabled.
+
+### `commission_allocations_v2` — one internal allocation per eligible standard event
+- `id`, `fee_event_id` (unique FK), `order_id`, `idempotency_key`, `gross_minor`, `commission_minor`, `currency`, `rule_version`.
+- Standard-sale components: project 50%, registration tree 20%, transaction referral 20%, Association 10%, with exact largest-remainder conservation.
+- Auction events must not receive this standard allocation until the auction-specific internal allocation is explicitly approved. Keep an auction event held rather than inventing beneficiaries.
+- The v2 allocation is the parent for versioned downstream standard-sale ledgers. Preserve all v1 parent and child rows untouched.
+
+### Required v2 child-ledger family
+Create explicit v2 counterparts, with the same or stronger guards, for every v1 child relationship identified in the source/migration audit:
+
+- `commission_reserves_v2`
+- `association_pool_rewards_v2`
+- `budget_surplus_entries_v2`
+- `referral_tree_rewards_v2`
+- `transaction_referral_rewards_v2`
+- `commission_component_accruals_v2`
+- `budget_surplus_tahawy_entries_v2`
+- `association_reward_tahawy_v2`
+- `commission_referral_settlements_v2`
+- `commission_reserve_reclassifications_v2`
+- `stockout_route_fulfilled_evidence_v2`
+
+Each v2 child must reference the v2 allocation/event identity explicitly; do not overload an `allocation_id` that still points to the legacy table. Recreate currency/identity consistency, aggregate pool caps, conservation, append-only facts, terminal states, reclassification proofs, idempotency, and no-payout guards. Add migration tests that verify all legacy v1 foreign keys and rows remain intact.
+
+### Order snapshot contract
+Add immutable `commission_policy_version` and `commission_transaction_type` fields to orders. New standard orders snapshot the v2 standard policy; future auction orders must be created only by an auction-specific server flow. The order/fulfillment guard must select exactly one required ledger path from this immutable snapshot and reject both missing and duplicate fee events/allocations.
+
 ## Required order and fulfillment contract changes
 
 1. Snapshot transaction type and commission policy version on order creation so a retry cannot switch standard/auction fee policy.
