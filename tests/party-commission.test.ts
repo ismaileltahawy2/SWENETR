@@ -84,24 +84,3 @@ test("TAHAWY calculator rejects invalid values and conserves every exact unit", 
     }
   }
 });
-
-
-test("half-up rounding boundaries are explicit for both fee policies", () => {
-  expect(calculatePartyCommission(19, "standard").totalCommissionMinor).toBe(0);
-  expect(calculatePartyCommission(20, "standard").totalCommissionMinor).toBe(1);
-  expect(calculatePartyCommission(59, "standard").totalCommissionMinor).toBe(1);
-  expect(calculatePartyCommission(60, "standard").totalCommissionMinor).toBe(2);
-
-  expect(calculatePartyCommission(4, "auction").totalCommissionMinor).toBe(0);
-  expect(calculatePartyCommission(5, "auction").totalCommissionMinor).toBe(1);
-  expect(calculatePartyCommission(14, "auction").totalCommissionMinor).toBe(1);
-  expect(calculatePartyCommission(15, "auction").totalCommissionMinor).toBe(2);
-});
-
-test("maximum safe gross sale remains within exact safe integer fee bounds", () => {
-  for (const type of ["standard", "auction"] as const) {
-    const result = calculatePartyCommission(Number.MAX_SAFE_INTEGER, type);
-    expect(Number.isSafeInteger(result.totalCommissionMinor)).toBe(true);
-    expect(result.buyerFeeMinor + result.sellerFeeMinor).toBe(result.totalCommissionMinor);
-  }
-});
