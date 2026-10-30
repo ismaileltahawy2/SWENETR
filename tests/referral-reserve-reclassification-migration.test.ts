@@ -953,10 +953,10 @@ test("v2 referral reward beneficiary identities cannot be reassigned after inser
 
     expect(() => db.query("UPDATE referral_tree_rewards SET beneficiary_user_id=? WHERE id=?")
       .run("beneficiary-immutable-b", "beneficiary-immutable-tree-reward"))
-      .toThrow(/v2 referral tree reward beneficiary attribution is immutable/);
+      .toThrow(/referral tree reward facts are immutable/);
     expect(() => db.query("UPDATE transaction_referral_rewards SET beneficiary_merchant_id=? WHERE id=?")
       .run("beneficiary-immutable-b", "beneficiary-immutable-transaction-reward"))
-      .toThrow(/v2 transaction referral reward beneficiary attribution is immutable/);
+      .toThrow(/transaction referral reward facts are immutable/);
     expect((db.query("SELECT beneficiary_user_id FROM referral_tree_rewards WHERE id='beneficiary-immutable-tree-reward'").get() as { beneficiary_user_id: string }).beneficiary_user_id)
       .toBe("beneficiary-immutable-a");
     expect((db.query("SELECT beneficiary_merchant_id FROM transaction_referral_rewards WHERE id='beneficiary-immutable-transaction-reward'").get() as { beneficiary_merchant_id: string }).beneficiary_merchant_id)
@@ -969,10 +969,10 @@ test("v2 referral reward beneficiary identities cannot be reassigned after inser
       .toThrow(/v2 transaction referral reward identity is immutable/);
     expect(() => db.query("DELETE FROM referral_tree_rewards WHERE id=?")
       .run("beneficiary-immutable-tree-reward"))
-      .toThrow(/v2 referral tree rewards are append-only/);
+      .toThrow(/referral tree rewards cannot be deleted; use compensating entries/);
     expect(() => db.query("DELETE FROM transaction_referral_rewards WHERE id=?")
       .run("beneficiary-immutable-transaction-reward"))
-      .toThrow(/v2 transaction referral rewards are append-only/);
+      .toThrow(/transaction referral rewards cannot be deleted; use compensating entries/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='beneficiary-immutable-tree-reward'").get() as { count: number }).count)
       .toBe(1);
     expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='beneficiary-immutable-transaction-reward'").get() as { count: number }).count)
