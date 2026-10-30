@@ -1,7 +1,7 @@
 -- Immutable, versioned payer/rate snapshots for new SWENETR commerce transactions.
 -- Historical orders keep NULL policy snapshots and retain their original commission rules.
 ALTER TABLE orders ADD COLUMN commission_policy_version TEXT
-  CHECK (commission_policy_version IS NULL OR length(trim(commission_policy_version)) > 0);
+  CHECK (commission_policy_version IS NULL OR commission_policy_version = 'commission-policy-v3-ordinary-2.5-auction-10-2026-10-30');
 ALTER TABLE orders ADD COLUMN commission_transaction_kind TEXT
   CHECK (commission_transaction_kind IS NULL OR commission_transaction_kind IN ('ordinary_sale','auction'));
 ALTER TABLE orders ADD COLUMN commission_rate_basis_points INTEGER
