@@ -557,7 +557,7 @@ The v2 database snapshot guard also binds the participant cohort to the settleme
 
 ### Beneficiary identity immutability — 2026-10-30
 
-Migration `0139_referral_reward_beneficiary_immutable.sql` makes the beneficiary identity immutable for v2 registration-tree and transaction-referral rewards. This closes the post-insert reassignment path that would otherwise bypass the new insert-time snapshot-membership guards. The regression test creates v2 rewards without a held reserve, attempts to change each beneficiary field, and verifies both updates are rejected and the original IDs remain persisted. This protects attribution identity independently of reserve status.
+The review confirmed migration `0064_fixed_commission_components_and_referral_ledgers.sql` already makes beneficiary fields immutable and prevents reward deletion for both referral reward tables. The new regression test explicitly verifies those existing protections, including that beneficiary reassignment fails and the original beneficiary remains persisted. Migration `0141_referral_reward_identity_append_only.sql` adds the missing protection for reward primary-key changes, which were not included in the original immutable-facts trigger.
 
 
 ### Registration ancestry database proof — 2026-10-30
@@ -569,4 +569,4 @@ The migration regression now seeds a real two-edge verified chain for the valid 
 
 ### Referral reward append-only identity — 2026-10-30
 
-Migration `0141_referral_reward_identity_append_only.sql` prevents changing the primary key or deleting a v2 referral-tree/transaction-referral reward. Reclassification rows refer to reward IDs as durable destinations; allowing an ID change or deletion could orphan a committed reserve reclassification and make the reserve balance appear pending or incomplete. Recovery must use compensating accounting entries, not rewriting or removing the original reward fact.
+Migration `0141_referral_reward_identity_append_only.sql` prevents changing the primary key of a v2 referral-tree/transaction-referral reward. The existing migration 0064 already prevents deletion and protects beneficiary/financial facts. Reclassification rows refer to reward IDs as durable destinations; allowing an ID change could orphan a committed reserve reclassification. Recovery must use compensating accounting entries, not rewriting the original reward fact.
