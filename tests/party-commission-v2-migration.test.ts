@@ -10,7 +10,7 @@ const migrationFiles = readdirSync(migrationDir)
 
 function applyMigrations(db: Database, includePartyFeeFoundation = true) {
   for (const file of migrationFiles) {
-    if (!includePartyFeeFoundation && file === "0136_party_fee_v2_foundation.sql") continue;
+    if (!includePartyFeeFoundation && file >= "0136_party_fee_v2_foundation.sql") continue;
     db.exec(readFileSync(join(migrationDir, file), "utf8"));
   }
 }
@@ -147,6 +147,26 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
       "EGP", "commission-split-v2-50-20-20-10",
     )).toThrow(/fixed 50\/20\/20\/10 split/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations_v2").get()).toEqual({ count: 1 });
+    const insertAccrual = db.query(
+      "INSERT INTO commission_component_accruals_v2 (id,allocation_id,order_id,component_key,amount_tahawy,currency,rule_version,idempotency_key) VALUES (?,?,?,?,?,?,?,?)",
+    );
+    for (const [component, amount] of [
+      ["project", "12500000000"],
+      ["referral_tree", "5000000000"],
+      ["transaction_referral", "5000000000"],
+      ["association", "2500000000"],
+    ]) {
+      insertAccrual.run(
+        "accrual-" + component, "v2-allocation", "v2-allocation-order",
+        component, amount, "EGP", "commission-split-v2-50-20-20-10", "accrual:" + component,
+      );
+    }
+    expect(() => insertAccrual.run(
+      "accrual-project-invalid", "v2-allocation", "v2-allocation-order",
+      "project", "12500000001", "EGP", "commission-split-v2-50-20-20-10", "accrual:project-invalid",
+    )).toThrow(/must match its immutable allocation snapshot/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_component_accruals_v2").get()).toEqual({ count: 4 });
+
   } finally {
     db.close();
   }
@@ -192,6 +212,7 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation");
     const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve");
     db.exec(readFileSync(join(migrationDir, "0136_party_fee_v2_foundation.sql"), "utf8"));
+    db.exec(readFileSync(join(migrationDir, "0137_party_fee_v2_tahawy_ledgers.sql"), "utf8"));
 
     expect(db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation")).toEqual(allocationBefore);
     expect(db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve")).toEqual(reserveBefore);
