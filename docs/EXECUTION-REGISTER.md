@@ -1819,3 +1819,13 @@ Commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12` adds two independent Worker/RP
 - a receiver with the correct canonical identity but zero available stock.
 
 Both cases assert the route and notification ledgers are unchanged. The source and disposable fixtures were statically inspected; the exact commit's CI status was not yet reported when recorded. These cases are **not execution-verified** until CI reports success for the exact commit. The previously recorded distinct-key race and discarded-ack retry cases also remain pending CI evidence.
+
+
+## Unverified canonical stockout origin — verified Worker test (2026-10-30)
+
+- Code commit `40eda2b22c130b70e00ae53efd1f5e07a12416ab` adds a canonical identity with `verification_status='pending'` and an origin product with zero stock.
+- Three orders are initially seeded as accepted and then fulfilled through the actual Worker `updateOrderStatus` RPC. The harness explicitly asserts `pending|3` before attempting the route, so the negative result is not explained by the three-sale threshold.
+- The Worker RPC rejects the route and the route/notification ledger counts remain unchanged.
+- CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a92c26c8-1b2a-4721-8617-ca452abfdb8d/job/a0f4f49a-823e-49f4-abd5-055acf8a1cdc).
+- The earlier test revision `1b74fe0493fedb74aff7a303892df60862b24433` failed CI; it was corrected by using the real Worker fulfillment path rather than directly inserting fulfilled orders. Do not count the failed revision as verified.
+- True network-level response loss between D1 commit and delivery of the Worker response remains untested. The discarded-ack test only retries after the completed handler response is deliberately ignored by the harness.
