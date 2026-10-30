@@ -1929,3 +1929,12 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Added a regression test proving both beneficiary update paths fail and persisted beneficiary IDs remain unchanged.
 - This complements migration 0138's insert-time snapshot-membership checks; identity is now guarded both when the reward is created and during later updates.
 - Code/test commits: `dcf226e923365d5f40b73d125b6c4fad63f0c788`, `6af0916dd33edfebb5fc706df6d6256659a63396`. CircleCI reports **success** for integrated branch head `f0373d31ff5c2dbcdbc902865a11e50e46a4a974`: [verification run](https://app.circleci.com/workflow/4559b426-d162-4aff-967b-e187e7f3f370/job/31e3f8b7-82ac-4ead-bdc3-a874c77ab705).
+
+
+## Registration ancestry snapshot evidence guard — 2026-10-30
+
+- Added migration `0140_referral_settlement_ancestry_snapshot_evidence_guard.sql`: version-2 ancestry snapshots must match the authenticated order customer and every persisted verified referral-tree edge in exact root-to-customer order, including rule version. The root must have no additional parent edge.
+- Empty ancestry is accepted only when the order's customer has no persisted referral edge; held/rejected/reversed or missing edges cannot be silently converted into no attribution.
+- Migration tests now seed a valid two-edge chain with repeated rule versions and reject a fabricated ancestry edge.
+- This makes the registration reward beneficiary snapshot guard evidence-backed at the database layer, not merely structurally valid.
+- Code/test commits: `99bb27c8ee0418b4d41473b5e3b88ded4d31b04d`, `54669e1edbbdc1152e9ae9392852365a9e049d73`, `51a8b3c37e735180432cfc65208b099b6a65c238`, `5bcb958774dbf08224bdbfb06ac8635376c8d0b2`. CI for the integrated branch head is pending.
