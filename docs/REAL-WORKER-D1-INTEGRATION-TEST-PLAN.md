@@ -41,7 +41,9 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 ### D. Fulfillment and commission ledger
 - Place and accept an order through the real handlers, then fulfill it.
 - Assert the order transitions once and exactly one allocation/idempotency key exists.
-- Assert gross amount, 1% commission, 50/40/10 shares, currency, reserves, and event rows reconcile in integer minor units.
+- For new-policy orders, assert the saved 2.50% total commission, 1.25% buyer and seller contributions, buyer payable total, seller net estimate, and internal 50/20/20/10 allocation reconcile in integer minor units.
+- Keep legacy fixtures without a policy snapshot on their historical 1.00% rate path; they must not be silently repriced.
+- Auction policy is 10.00% total (5% buyer / 5% seller, 100% project allocation), but no auction lifecycle is claimed until its separate transaction and ledger path is implemented.
 - Retry fulfillment and race two fulfillment requests; no duplicate allocation, event, reward, or reserve may be created.
 - Inject a deterministic SQL/batch failure after an earlier write and prove that order state, allocation, reserves, rewards, and events all roll back together.
 - Assert zero-row conditional writes trigger the sentinel rollback and cannot leave an orphan allocation.
