@@ -132,6 +132,10 @@ test("rejects duplicate, whitespace, and malformed identities", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     reserveId: " ",
   }))).toThrow("non-empty trimmed string");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    ancestryRuleVersions: ["tree-v1", " tree-v1"],
+  }))).toThrow("non-empty trimmed string");
 });
 
 test("rejects unsafe or non-conserving source component amounts", () => {
