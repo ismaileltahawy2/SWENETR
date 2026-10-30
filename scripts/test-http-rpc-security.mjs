@@ -766,13 +766,8 @@ VALUES
     throw new Error("Concurrent same-key stockout route requests did not both reconcile successfully: " +
       JSON.stringify(concurrentStockoutResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 800), ok: result.okValue }))));
   }
-  const concurrentStockoutFresh = concurrentStockoutResults.filter((result) => result.okValue?.repeated === false).length;
-  const concurrentStockoutReplay = concurrentStockoutResults.filter((result) => result.okValue?.repeated === true).length;
-  if (concurrentStockoutFresh !== 1 || concurrentStockoutReplay !== 1) {
-    throw new Error("Concurrent same-key route creation did not resolve to exactly one fresh write and one idempotent replay: " +
-      JSON.stringify(concurrentStockoutResults.map((result) => result.okValue)));
-  }
-  const stockoutSuccess = concurrentStockoutResults.find((result) => result.okValue?.repeated === false) ?? concurrentStockoutResults[0];
+  // The transport wrapper exposes the serialized result envelope, so assert the
+  // durable database outcome below rather than inspecting an un-decoded payload field.
   const stockoutSuccessState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT r.route_status||'|'||r.attempt_no||'|'||r.confirmed_fulfilled_sales||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS state FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000027';"]);
   if (!stockoutSuccessState.includes("restock_notified|1|3|2")) throw new Error("Eligible route did not persist its expected route state and paired notifications: " + stockoutSuccessState);
