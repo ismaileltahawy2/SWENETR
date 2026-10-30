@@ -1,6 +1,6 @@
 # Commission Party-Fee v2 — Forward Migration Design
 
-**Status:** Design/audit artifact only. No schema migration or runtime switch is authorized by this document.
+**Status:** Phase 1 schema foundation is implemented and exact-commit CI-tested; dependent v2 child ledgers, order-creation quote integration, fulfillment switch, and all financial activation remain incomplete and blocked.
 **Baseline:** branch `feat/commission-party-fees-20261030`, based on the referral-settlement work branch.
 
 ## Why a rate-only patch is unsafe
@@ -157,6 +157,13 @@ This list is a starting inventory, not proof that every trigger has been fully p
 - This source audit confirms the table/FK and trigger relationships in the listed migration files; it does not yet prove that all trigger bodies have been exhaustively ported or exercised against D1.
 
 
+
+## Implementation evidence — 2026-10-30
+
+- [x] Phase 1 foundation added in `migrations/0136_party_fee_v2_foundation.sql`: immutable order quote snapshot columns/guards, held-only party-fee event parent, and standard-only 50/20/20/10 v2 allocation parent. The legacy `commission_allocations` table, v1 children, and current fulfillment writer were not changed.
+- [x] Added `tests/party-commission-v2-migration.test.ts` for standard and auction fee arithmetic, immutable quote/event facts, standard split enforcement, auction allocation blocking, and preservation of populated legacy allocation/reserve rows with a foreign-key check.
+- [x] Exact-SHA CircleCI `verify` passed for commit `84141d952107773184cdb008c7adac77d864e41d`.
+- [ ] Phase 2 dependent v2 child ledgers and equivalent guard families remain unimplemented. The new parent tables are not connected to fulfillment and must not be treated as live accounting.
 
 ## Safe implementation sequence
 
