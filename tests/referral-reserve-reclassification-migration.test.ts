@@ -285,6 +285,39 @@ test("referral settlement cannot commit before both referral components are full
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", repeatedRuleVersionSnapshot, "preparing", null);
     expect((db.query("SELECT attribution_snapshot FROM commission_referral_settlements WHERE id='settlement-record'").get() as { attribution_snapshot: string }).attribution_snapshot)
       .toBe(repeatedRuleVersionSnapshot);
+
+    const fabricatedRoleEvidenceSnapshot = JSON.stringify({
+      schemaVersion: 2,
+      allocationId: "settlement-allocation",
+      orderId: "settlement-order",
+      reserveId: "settlement-reserve",
+      currency: "EGP",
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      transactionReferral: {
+        merchantIds: ["merchant-b"],
+        routeIds: ["route-fake"],
+        routeParticipants: [{
+          evidenceId: "missing-evidence",
+          routeId: "route-fake",
+          orderId: "missing-order",
+          allocationId: "missing-allocation",
+          originalMerchantId: "origin-merchant",
+          receivingMerchantId: "merchant-b",
+          attemptNo: 1,
+        }],
+      },
+    });
+    expect(() => insertSettlement.run(
+      "settlement-fabricated-role-evidence",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "settlement-fabricated-role-evidence-key",
+      "EGP",
+      fabricatedRoleEvidenceSnapshot,
+      "preparing",
+      null,
+    )).toThrow(/attribution snapshot must be valid versioned JSON matching its source/);
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
