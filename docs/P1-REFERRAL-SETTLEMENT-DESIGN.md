@@ -214,3 +214,16 @@ Required next test slice before any runtime writer:
 4. Exercise the intended atomic batch failure path and prove that no partial settlement/reward/surplus rows survive. If the current SQLite test harness cannot model D1 batch rollback semantics faithfully, label that test as adapter-level only and add a Worker/D1 integration gate instead of claiming parity.
 
 This is a test-coverage finding from reading the current test source; these cases have not been executed in this review. Do not implement the writer until the beneficiary policy for stockout transaction-referral rewards is owner-approved.
+
+### Retry and rollback recovery contract — reviewed 2026-10-30
+
+The append-only settlement header has unique constraints on allocation, order, reserve, and idempotency key, and settlement/reclassification rows cannot be deleted. A header left in `preparing` therefore occupies the allocation/order/reserve identity permanently. A retry that blindly attempts a second header insert will fail its uniqueness constraints; it must not create a second settlement or bypass the append-only guards.
+
+Before a runtime writer is approved, its retry contract must explicitly do one of the following:
+
+1. Prefer a single database transaction/batch containing header creation, every reclassification row, every held reward or surplus destination, the final `preparing → committed` transition, and the required audit evidence. Any failed statement, zero-row conditional write, or audit failure must roll back the entire transaction so no partial settlement header or ledger facts remain.
+2. If the selected D1 execution path cannot guarantee that full atomic boundary, implement and test a deterministic resume protocol for the same existing `preparing` header and idempotency key. The resolver must compare all immutable source and attribution facts, recognize already-inserted exact rows, reject conflicting or incomplete rows, and continue without duplicating any destination. It must never delete or replace the preparing header.
+
+Required regression cases before wiring a writer: inject failure after header insertion; after the first reclassification; after a destination insert; immediately before commit; and during audit evidence insertion. For the atomic design, assert that each failure leaves no header, reclassification, reward, or surplus destination from the attempted settlement and that a retry with the same idempotency key can complete. For a resume design, assert that retry reuses the exact same preparing header, produces one copy of every destination, rejects changed source/beneficiary/amount facts, and commits only after full conservation. Also test two concurrent requests with the same key and two different keys for the same allocation.
+
+This is a newly recorded implementation gate from schema inspection, not a claim that a runtime writer, rollback test, or resume protocol exists. The current migration tests exercise individual trigger rejections and conservation states; they do not demonstrate application-level multi-statement rollback or retry recovery.
