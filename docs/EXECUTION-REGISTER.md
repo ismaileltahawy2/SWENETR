@@ -1918,3 +1918,6 @@ The feature branch `fix/referral-settlement-calendar-timestamp-20261029` current
 - Added a migration test with a valid held allocation, settlement, and exact reclassification rows; unrelated beneficiary inserts for both reward types must fail and leave no reward rows.
 - This is an evidence-membership guard, not an entitlement policy. It does not decide whether the original merchant, receiving merchants, or a split is entitled to the 20% sale-referral component.
 - Code/test commits: `59bfc8ab260c92bbefbfd8d5f3f88c75bc875934`, `43d4cfa400c00d11e67a14a39dcf53b1472ed2ac`. CircleCI reports **success** for integrated branch head `d4ae175b755b90c56bb0488a88e170c745b7d85f`: [verification run](https://app.circleci.com/workflow/db19df58-89b7-4c49-b637-fc3e73c4ab66/job/19cdefe1-2fdb-4c53-94fb-5b697062ef29).
+
+
+Follow-up hardening to migration 0137: non-empty route evidence must include the settlement's exact source order/allocation, must be associated with that order's persisted route intent, and every included row must belong to the same original product/merchant, canonical identity, and manufacturing year, with no later attempt. A source order with no route intent must carry empty route evidence. Code commit: `9b8da1f32f41cf40c741ce49237d1494562f1380`. The CI result for the resulting branch head is pending at the time of this entry.
