@@ -67,7 +67,7 @@ test("new ordinary-sale order stores a conserved 2.5% payer snapshot", () => {
 
 test("database rejects an incorrect rate, payer split, buyer total or seller net", () => {
   const cases = [
-    { commission_rate_basis_points: 100 },
+    { commission_transaction_kind: "auction" },
     { commission_total_minor: 1000, buyer_commission_minor: 500, seller_commission_minor: 500, buyer_payable_total_minor: 100500, seller_net_minor: 99500 },
     { buyer_commission_minor: 1249 },
     { buyer_payable_total_minor: 101249 },
@@ -101,7 +101,7 @@ test("new commission allocation must match the saved policy and internal 50/20/2
   const db = setup();
   try {
     insertPolicyOrder(db);
-    const insert = (id: string, fee: number, policyVersion = POLICY_VERSION) => db.query(`
+    const insert = (id: string, fee: number, policyVersion: string | null = POLICY_VERSION) => db.query(`
       INSERT INTO commission_allocations (
         id,order_id,idempotency_key,currency,gross_minor,commission_minor,
         project_share_minor,referral_share_minor,association_pool_minor,
@@ -111,7 +111,7 @@ test("new commission allocation must match the saved policy and internal 50/20/2
     `).run(id, "policy-order", "commission:" + id, "EGP", 100_000, fee,
       1250, 1000, 250, 500, 500, "commission-split-v2-50-20-20-10", policyVersion);
     expect(() => insert("bad-policy-allocation", 2499)).toThrow(/commission allocation does not match/);
-    expect(() => insert("bad-version-allocation", 2500, "old-version")).toThrow(/commission allocation does not match/);
+    expect(() => insert("bad-version-allocation", 2500, null)).toThrow(/commission allocation does not match/);
     insert("valid-policy-allocation", 2500);
     expect(db.query("SELECT commission_minor,commission_policy_version FROM commission_allocations WHERE id='valid-policy-allocation'").get())
       .toEqual({ commission_minor: 2500, commission_policy_version: POLICY_VERSION });
@@ -126,5 +126,16 @@ test("order commission policy snapshot cannot be rewritten after creation", () =
       .toThrow(/commission policy snapshot is immutable/);
     expect(() => db.query("UPDATE orders SET commission_policy_version='changed' WHERE id='policy-order'").run())
       .toThrow(/commission policy snapshot is immutable/);
+  } finally { db.close(); }
+});
+
+test("database rejects an unknown policy version on a new order", () => {
+  const db = setup();
+  try {
+    expect(() => insertPolicyOrder(db, {
+      commission_policy_version: "unrecognized-policy-version",
+    })).toThrow();
+    expect(db.query("SELECT COUNT(*) AS count FROM orders WHERE id='policy-order'").get())
+      .toEqual({ count: 0 });
   } finally { db.close(); }
 });
