@@ -771,3 +771,12 @@ The latest approved financial policy for new transactions is recorded in `docs/C
 - Existing orders and allocations are immutable historical facts and must not be repriced.
 - New transactions require immutable policy/rate/payer/component snapshots and exact integer-minor-unit conservation before payment or fulfillment integration.
 - Current implementation status: a pure calculator and tests have been added on a draft branch; checkout/fulfillment wiring, auction workflows, database migrations, end-to-end verification and financial activation remain incomplete. No payment collection or payout is enabled.
+
+## Commission policy runtime integration — 2026-10-30
+
+- New ordinary-sale orders now save the owner-approved 2.50% policy version, 250-basis-point rate, total fee, buyer/seller shares, buyer payable total and seller net.
+- Idempotent order retries preserve and return the original saved fee snapshot.
+- Fulfillment uses the saved 2.50% snapshot for new orders and preserves the legacy 1.00% path for orders without a policy snapshot; no historical repricing occurs.
+- Storefront order confirmation discloses the buyer's 1.25% fee and estimated total; merchant dashboard records/shows the seller's 1.25% contribution and estimated net.
+- Exact-head CI is pending for this runtime integration. No payment collection, payout, settlement, production migration, merge or deployment is authorized.
+- Auction remains policy calculator/schema groundwork only; its transaction lifecycle and separate project-only ledger integration are not implemented.
