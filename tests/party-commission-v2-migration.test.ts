@@ -166,6 +166,33 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
       "project", "12500000001", "EGP", "commission-split-v2-50-20-20-10", "accrual:project-invalid",
     )).toThrow(/must match its immutable allocation snapshot/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_component_accruals_v2").get()).toEqual({ count: 4 });
+    expect(() => db.query(
+      "UPDATE commission_component_accruals_v2 SET status='paid' WHERE id='accrual-project'",
+    ).run()).toThrow();
+
+    expect(() => db.query(
+      "INSERT INTO association_reward_tahawy_v2 (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "association-reward-ineligible", "v2-allocation", "v2-allocation-order",
+      "fee-seller", "fee-product", "2500000000", "EGP",
+      "commission-split-v2-50-20-20-10", "unverified-fixture",
+    )).toThrow(/three fulfilled sales of the exact verified product identity/);
+
+    const insertSurplus = db.query(
+      "INSERT INTO budget_surplus_tahawy_entries_v2 (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    );
+    expect(() => insertSurplus.run(
+      "surplus-wrong-currency", "v2-allocation", "association", "1", "USD",
+      "confirmed_unearned", "surplus:wrong-currency",
+    )).toThrow(/currency must match its allocation/);
+    insertSurplus.run(
+      "surplus-valid", "v2-allocation", "association", "1", "EGP",
+      "confirmed_unearned", "surplus:valid",
+    );
+    expect(() => db.query(
+      "UPDATE budget_surplus_tahawy_entries_v2 SET amount_tahawy='2' WHERE id='surplus-valid'",
+    ).run()).toThrow(/entries are immutable/);
+
 
   } finally {
     db.close();
