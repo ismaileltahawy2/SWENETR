@@ -539,3 +539,14 @@ The read-only attribution resolver now retains every verified fulfilled route-ev
 The immutable settlement snapshot contract is version 2. Migration `0137_referral_settlement_role_evidence_snapshot_v2.sql` replaces the v1 trigger contract and requires role-specific participant records to be structurally valid, unique by evidence ID, consistent with the route/merchant summary arrays, and backed by the corresponding persisted fulfilled route evidence, intent, route, and fulfilled order. A fabricated participant reference fails closed. Empty route attribution is represented by three empty arrays (merchant IDs, route IDs, participant records).
 
 This is evidence preservation, not a beneficiary decision. No original or receiving merchant is entitled merely by appearing in the snapshot. The owner-approved transaction-referral beneficiary policy remains open; the runtime settlement writer must not be enabled until that decision is recorded and the writer's atomicity/idempotency tests are complete.
+
+
+### Reward beneficiary evidence guard — 2026-10-30
+
+A further database review found that earlier reserve reclassification guards checked exact amounts, destinations, and aggregate conservation but did not bind each reward beneficiary identity to the immutable attribution snapshot. Migration `0138_referral_reward_beneficiary_snapshot_guard.sql` adds fail-closed insert guards:
+
+- Registration-tree rewards must name a user in `ancestry.userIds` from the preparing version-2 settlement snapshot.
+- Transaction-referral rewards must name a merchant appearing as an original or receiving merchant in verified `routeParticipants` evidence (or in its receiving-merchant summary).
+- These checks establish evidence-backed candidacy only. They do not choose which role receives the sale-referral pool; the owner-approved entitlement policy remains unresolved and no writer may treat every candidate as automatically payable.
+
+A migration regression seeds exact held source/reclassification facts, attempts both reward types for an unrelated merchant, and asserts both inserts fail with no reward rows created. Await full CI before treating this test as verified.
