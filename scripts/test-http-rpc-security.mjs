@@ -144,6 +144,8 @@ INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key
 VALUES ('rpc-canonical-association-no-eligible','SWENETR Test Brand','RPC No Eligible Model','new','rpc-association-no-eligible-key','verified',datetime('now'));
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-stockout','SWENETR Test Brand','RPC Stockout Model','new','["SWENETR Test Brand","RPC Stockout Model","2020","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-other','SWENETR Test Brand','RPC Different Model','new','["SWENETR Test Brand","RPC Different Model","2020","new"]','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-own','rpc-merchant-a','RPC isolated fixture',1000,'EGP',5,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
@@ -176,6 +178,10 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-stockout-receiver-c','rpc-merchant-c','RPC stockout receiver C fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver-d','rpc-merchant-d','RPC stockout receiver D fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-wrong-identity','rpc-merchant-b','RPC wrong canonical stockout receiver',1000,'EGP',5,'active','rpc-canonical-stockout-other');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-unavailable','rpc-merchant-b','RPC unavailable stockout receiver',1000,'EGP',0,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-zero-price','rpc-merchant-a','RPC zero-price fixture',0,'EGP',2,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -800,6 +806,34 @@ VALUES
   }
   console.log("[http-rpc-security] Worker RPC rejected an otherwise verified, matching, zero-stock origin with only two fulfilled sales and preserved both ledgers.");
 
+
+
+  const invalidStockoutReceiverBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  for (const invalidReceiver of [
+    { productId: "rpc-product-stockout-wrong-identity", label: "different canonical identity" },
+    { productId: "rpc-product-stockout-unavailable", label: "unavailable stock" },
+  ]) {
+    const invalidReceiverResult = await postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-origin",
+      receivingProductId: invalidReceiver.productId,
+      idempotencyKey: invalidReceiver.productId === "rpc-product-stockout-wrong-identity"
+        ? "10000000-0000-4000-8000-000000000035"
+        : "10000000-0000-4000-8000-000000000036",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (invalidReceiverResult.response.status >= 500 ||
+        !(invalidReceiverResult.okValue?.t === 2 && invalidReceiverResult.okValue?.s === 3)) {
+      throw new Error("Stockout route accepted a receiver with " + invalidReceiver.label + ": HTTP " +
+        invalidReceiverResult.response.status + " " + invalidReceiverResult.body.slice(0, 800));
+    }
+  }
+  const invalidStockoutReceiverAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  if (invalidStockoutReceiverBefore !== invalidStockoutReceiverAfter) {
+    throw new Error("Invalid canonical identity or unavailable receiver changed route/notification ledgers: before=" +
+      invalidStockoutReceiverBefore + "; after=" + invalidStockoutReceiverAfter);
+  }
+  console.log("[http-rpc-security] Worker RPC rejected different-canonical-identity and unavailable stockout receivers without ledger writes.");
 
   const stockoutSuccessKey = "10000000-0000-4000-8000-000000000027";
   const concurrentStockoutCreates = await Promise.allSettled([
