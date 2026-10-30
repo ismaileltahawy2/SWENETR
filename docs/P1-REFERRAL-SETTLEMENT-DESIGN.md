@@ -558,3 +558,10 @@ The v2 database snapshot guard also binds the participant cohort to the settleme
 ### Beneficiary identity immutability — 2026-10-30
 
 Migration `0139_referral_reward_beneficiary_immutable.sql` makes the beneficiary identity immutable for v2 registration-tree and transaction-referral rewards. This closes the post-insert reassignment path that would otherwise bypass the new insert-time snapshot-membership guards. The regression test creates v2 rewards without a held reserve, attempts to change each beneficiary field, and verifies both updates are rejected and the original IDs remain persisted. This protects attribution identity independently of reserve status.
+
+
+### Registration ancestry database proof — 2026-10-30
+
+Migration `0140_referral_settlement_ancestry_snapshot_evidence_guard.sql` extends snapshot v2 validation to registration ancestry. A non-empty ancestry snapshot must match the order's authenticated customer and every indexed parent/child edge, edge ID, verified status, and rule version in `referral_tree_edges`; the first/root user must have no additional parent edge. An empty ancestry snapshot is accepted only when the order's customer has no persisted referral edge. This prevents a forged snapshot from inventing an ancestor and then using the reward beneficiary guard to authorize that unrelated account.
+
+The migration regression now seeds a real two-edge verified chain for the valid repeated-rule-version snapshot and adds a negative case referencing a nonexistent edge. CI is pending for this latest integration.
