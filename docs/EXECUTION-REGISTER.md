@@ -1810,3 +1810,12 @@ Different-key concurrent requests competing for the same next attempt and explic
 - The second test simulates loss of the client acknowledgement after handler completion. It does **not** inject a network failure between D1 commit and socket delivery; true transport-level response-loss injection remains open.
 - At the time of this register update, GitHub has not yet reported a CI status for these new commits. They are source changes only and are **not execution-verified**. Do not mark them passed until a no-cost CI result for the exact commit is green.
 - No production/preview database, settlement writer, reserve release, payout, commission-rate change, deployment, or public release was touched.
+
+
+## Stockout receiver eligibility negative tests — 2026-10-30
+
+Commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12` adds two independent Worker/RPC rejection cases against an otherwise eligible origin:
+- a receiver with a different, separately verified canonical product identity;
+- a receiver with the correct canonical identity but zero available stock.
+
+Both cases assert the route and notification ledgers are unchanged. The source and disposable fixtures were statically inspected; the exact commit's CI status was not yet reported when recorded. These cases are **not execution-verified** until CI reports success for the exact commit. The previously recorded distinct-key race and discarded-ack retry cases also remain pending CI evidence.
