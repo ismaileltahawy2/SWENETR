@@ -90,13 +90,25 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
   failures.push("Existing idempotent orders must be reconciled before IP validation and rate limiting; new order attempts must still pass the IP gate");
 }
 
-// Current owner-approved pricing rule: listed price remains the payable price;
-// commission is computed separately from the same immutable sale basis.
+// Current owner-approved pricing rule: the merchant-listed amount remains the gross
+// sale basis; the buyer's 1.25% fee is separately disclosed and included in the saved
+// buyer payable snapshot, while the seller's 1.25% share is separately recorded.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
     commerceApi.includes('from "../commerce/included-price"')) {
   failures.push("Order placement must use the dedicated merchant-listed pricing module and calculate commission separately");
+}
+if (!orderHandler.includes('calculateCommissionPolicy("ordinary_sale", orderPrice.commissionBasisMinor)') ||
+    !orderHandler.includes("commission_policy_version") ||
+    !orderHandler.includes("buyer_payable_total_minor") ||
+    !orderHandler.includes("seller_net_minor")) {
+  failures.push("New orders must persist the approved buyer/seller fee snapshot without mutating the merchant-listed gross price");
+}
+const fulfillmentPolicy = commerceApi.slice(commerceApi.indexOf("export const updateOrderStatus"));
+if (!fulfillmentPolicy.includes("order.commission_policy_version === COMMISSION_POLICY_VERSION") ||
+    !fulfillmentPolicy.includes("order.commission_total_minor!")) {
+  failures.push("Fulfillment must consume the immutable order commission snapshot and not reprice a new-policy order");
 }
 const dashboard = read("src/routes/dashboard.tsx");
 if (home.includes("calculateIncludedPrice") ||
