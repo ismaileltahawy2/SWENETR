@@ -111,7 +111,7 @@ The migration must explicitly review and either preserve or replace the followin
 | 0016, 0032, 0057 | Reserve and Association pool caps | Rebuild caps against v2 allocation and all v2 reward/reserve/surplus rows |
 | 0034, 0035, 0043, 0064, 0065 | Immutable allocation facts and versioned 50/20/20/10 split | V2 immutable event/allocation facts and standard-sale 50/20/20/10 only |
 | 0044–0047, 0051–0053, 0058–0059 | Terminal states, reconciliation gate, positive amounts, payout disabled | Equivalent v2 status and no-payout guards |
-| 0049, 0069, 0085, 0101–0102, 0122 | Association eligibility, TAHAWY pool cap, reward conservation/reclassification | V2 exact identity/three-sale checks, caps, and immutable surplus routing |
+| 0049, 0069, 0085, 0101–0102 | Association eligibility, TAHAWY pool cap, reward conservation/reclassification | V2 exact identity/three-sale checks, caps, and immutable surplus routing |
 | 0055, 0082–0084 | Exact safe integer money/TAHAWY amounts | Safe integer minor units plus exact BigInt TAHAWY snapshots |
 | 0066–0067, 0086–0088, 0095–0100, 0103–0105 | Referral ancestry, component caps, attribution immutability, aggregate pool conservation | V2 referral-tree and transaction-referral attribution and aggregate caps |
 | 0068–0071, 0079–0081, 0091–0094 | TAHAWY accruals, reversal compensation, terminal states, settlement disabled | V2 TAHAWY source/accrual/surplus entries with currency isolation and fail-closed payout |
