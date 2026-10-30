@@ -739,3 +739,13 @@ a { color: inherit; text-decoration: none; }
 .sw-notification-list li .sw-button { justify-self:start; }
 #stockout-referrals .sw-form { display:grid;gap:14px; }
 #stockout-referrals .sw-form select { width:100%;min-width:0; }
+
+
+/* Separate, clearly estimated buyer-side commission in the unpaid order form. */
+.sw-order-fee-summary { display:grid;gap:10px;margin:12px 25px 0;padding:14px 16px;border:1px solid rgba(215,181,109,.18);background:rgba(215,181,109,.035); }
+.sw-order-fee-summary>div { display:flex;align-items:center;justify-content:space-between;gap:16px;color:#a89b80;font-size:10px;line-height:1.7; }
+.sw-order-fee-summary>div strong { color:var(--sw-gold-light);font-size:11px;font-weight:500;white-space:nowrap; }
+.sw-order-fee-summary>div:last-of-type { padding-top:9px;border-top:1px solid rgba(215,181,109,.14);color:var(--sw-ivory); }
+.sw-order-fee-summary>div:last-of-type strong { font-size:13px; }
+.sw-order-fee-summary small { color:#817762;font-size:9px;line-height:1.8; }
+@media(max-width:640px){.sw-order-fee-summary{margin-right:18px;margin-left:18px;padding:12px}.sw-order-fee-summary>div{font-size:9px}}
