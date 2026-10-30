@@ -837,9 +837,32 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run("legacy-v1-reserve", "legacy-v1-allocation", "referral", 40, "held_for_review");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("legacy-referrer", "Legacy Referrer", "legacy-referrer@example.invalid", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-tree-reward", "legacy-v1-allocation", "legacy-v1-order", "fee-seller", "fee-customer",
+      0, 20, "EGP", "referral-tree-v1-parent-half-child", "legacy ancestry snapshot", "legacy verified evidence",
+    );
+    db.query(
+      "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-transaction-reward", "legacy-v1-allocation", "legacy-v1-order", "legacy-referrer", "fee-seller",
+      20, "EGP", "transaction-referral-v1", "legacy route eligibility snapshot",
+    );
+    db.query(
+      "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-surplus", "legacy-v1-allocation", "association", 10, "EGP", "no_eligible_merchants",
+      "legacy-v1-surplus-key",
+    );
 
     const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation");
     const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve");
+    const treeRewardBefore = db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward");
+    const transactionRewardBefore = db.query("SELECT * FROM transaction_referral_rewards WHERE id=?").get("legacy-v1-transaction-reward");
+    const surplusBefore = db.query("SELECT * FROM budget_surplus_entries WHERE id=?").get("legacy-v1-surplus");
     for (const file of migrationFiles) {
       if (file >= "0136_party_fee_v2_foundation.sql") {
         db.exec(readFileSync(join(migrationDir, file), "utf8"));
@@ -848,6 +871,9 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
 
     expect(db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation")).toEqual(allocationBefore);
     expect(db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve")).toEqual(reserveBefore);
+    expect(db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward")).toEqual(treeRewardBefore);
+    expect(db.query("SELECT * FROM transaction_referral_rewards WHERE id=?").get("legacy-v1-transaction-reward")).toEqual(transactionRewardBefore);
+    expect(db.query("SELECT * FROM budget_surplus_entries WHERE id=?").get("legacy-v1-surplus")).toEqual(surplusBefore);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_party_fee_events").get()).toEqual({ count: 0 });
   } finally {
