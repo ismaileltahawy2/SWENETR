@@ -494,3 +494,14 @@ Regression coverage is in `tests/referral-settlement-snapshot.test.ts` (valid sn
 
 This closes only deterministic snapshot preparation. It does not resolve the owner-policy gate for transaction-referral beneficiaries and does not implement the settlement writer or enable any held reward/payout.
 
+
+
+### D1 session and transport-retry evidence from the stockout Worker — 2026-10-30
+
+The stockout route writer now provides a tested reference pattern for the future financial writer:
+
+- `createStockoutReferral` uses `requireDb().withSession("first-primary")` for the initial idempotency lookup, atomic batch, and catch-path reconciliation. CircleCI passed on exact commit `19ceb332a452c38ea3871a6ea2fb3c341e3b67b0`.
+- A local TCP proxy test consumes the completed Worker response, drops the client connection, then retries the exact route request with the same idempotency key. The durable state remains one route and two recipient notifications. CircleCI passed on exact commit `72a607c6e0826d6fd45b1bc6a1018c78c731801c`.
+- The same session pattern should be used by the eventual referral settlement writer so its preflight lookup, batch, and read-after-write reconciliation do not depend on a lagging replica.
+- These are stockout-route integration proofs only. They do not prove the settlement writer's concurrent allocation behavior, statement-by-statement rollback, or D1 batch-promise ambiguous outcome; those remain required writer tests.
+
