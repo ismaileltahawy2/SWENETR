@@ -340,3 +340,23 @@ Implementation commit: `787e65c527d15ea6c0230b3474a4945b7942d256`. This change i
 The read-only referral settlement attribution resolver now independently re-checks the immutable route-intent snapshot against its route, fulfilled evidence, and receiving order when loading both the current route and earlier route participants. It verifies original/receiving product and merchant IDs, canonical product identity, manufacturing year, and the receiving order's product/merchant/identity linkage. These predicates are defense in depth: migrations 0120 and 0129 already enforce insert-time evidence consistency and idempotency-key immutability, while the resolver now fails closed if legacy or corrupted rows bypassed those write-time guards.
 
 The migrated-SQLite integration test deliberately drops the intent immutability trigger for one earlier route, mutates its original-merchant snapshot, and verifies that the resolver excludes that route's merchant while retaining the valid current route. This tests the read boundary against inconsistent persisted evidence; it does not modify production data, authorize a beneficiary policy, create settlement entries, release reserves, or enable payouts. CI verification is pending for the exact resulting branch head.
+
+
+### Reversal, rollback, and retry audit — 2026-10-30
+
+Read-only review of the active branch's reserve and referral-settlement migrations/tests confirms the following boundaries:
+
+- Commission reserve rows must be inserted as `reserved` (`0015`); transition to `reversed` is rejected until reviewed reconciliation controls exist (`0029`); and `released` is likewise blocked by the terminal-state test's restored production guard. Once a reserve is `released` or `reversed`, its terminal status cannot be reopened (`0014`, `0040`). Reserve identity and financial facts are separately immutable.
+- Commission allocations cannot transition into `cancelled` or `reversed` until a reviewed compensating-reconciliation workflow exists (`0046`). Orders with a commission allocation cannot use ordinary cancellation (`0012`). These are deliberate fail-closed gates, not implemented refund/reversal workflows.
+- The referral reserve reclassification migration is append-only. A settlement can commit only when both referral components and the aggregate held reserve are fully represented by matching reward or permitted referral-surplus destinations. The shared reserve view tracks gross, consumed, and pending amounts so a reclassification is not counted twice.
+- `tests/referral-reserve-reclassification-migration.test.ts` includes a transaction-failure injection after destination insertion, verifies the settlement header, reclassification rows, and surplus destination all roll back, then retries with the same idempotency keys and verifies a complete committed result and exact reserve conservation.
+- `0134` rejects malformed/non-canonical settlement commit timestamps; `0135` rejects empty or edge-whitespace idempotency keys for both settlement headers and reclassification rows.
+
+Remaining gaps and explicit non-claims:
+
+- These are schema/migration tests and guards; no runtime settlement writer, reserve consumption executor, payout, or live-money movement is enabled.
+- The rollback/retry fixture demonstrates transaction atomicity and same-key retry in SQLite, but this review did not establish concurrent settlement execution under a live D1/production database, nor did it execute the suite locally.
+- The schema does not yet implement a general refund/return/reversal compensating workflow for commission rewards and route attribution. Existing gates block ordinary cancellation/reversal rather than pretending that reversal is complete. A future compensating ledger must preserve original facts, reverse prior entitlements exactly once, and reconcile reserve/reward/surplus balances atomically.
+- Beneficiary ownership and route-attempt scope for the transaction-referral 20% remain owner-decision-gated. No candidate attribution list is itself an entitlement decision.
+
+This audit records source and test coverage only. CI status is tracked against the exact branch commit separately; no local test execution is claimed.
