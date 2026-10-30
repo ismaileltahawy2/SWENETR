@@ -63,9 +63,9 @@ function dbReader(options: {
               }
               if (sql.includes("FROM stockout_route_fulfilled_evidence e") && sql.includes("WHERE r.original_product_id=?")) {
                 return { results: (options.participants ?? [
-                  { route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", receiving_merchant_id: "merchant-a", attempt_no: 1 },
-                  { route_id: "route-2", order_id: "order-1", allocation_id: "allocation-1", receiving_merchant_id: "merchant-b", attempt_no: 2 },
-                  { route_id: "route-2", order_id: "second-order", allocation_id: "second-allocation", receiving_merchant_id: "merchant-b", attempt_no: 2 },
+                  { evidence_id: "evidence-1", route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-a", attempt_no: 1 },
+                  { evidence_id: "evidence-2", route_id: "route-2", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-b", attempt_no: 2 },
+                  { evidence_id: "evidence-3", route_id: "route-2", order_id: "second-order", allocation_id: "second-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-b", attempt_no: 2 },
                 ]) as T[] };
               }
               throw new Error("Unexpected query in attribution test");
@@ -86,9 +86,49 @@ test("derives verified registration ancestry and distinct route merchants from p
     ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
     eligibleMerchantIds: ["merchant-a", "merchant-b"],
     routeIds: ["route-1", "route-2"],
+    routeParticipants: [
+      { evidenceId: "evidence-1", routeId: "route-1", orderId: "prior-order", allocationId: "prior-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-a", attemptNo: 1 },
+      { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
+      { evidenceId: "evidence-3", routeId: "route-2", orderId: "second-order", allocationId: "second-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
+    ],
     hasRegistrationAttribution: true,
     hasTransactionAttribution: true,
   });
+});
+
+test("preserves original and receiving merchant roles for every fulfilled route evidence row", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
+  expect(result).toMatchObject({
+    ok: true,
+    routeParticipants: [
+      {
+        evidenceId: "evidence-1",
+        routeId: "route-1",
+        orderId: "prior-order",
+        originalMerchantId: "origin-merchant",
+        receivingMerchantId: "merchant-a",
+        attemptNo: 1,
+      },
+      {
+        evidenceId: "evidence-2",
+        routeId: "route-2",
+        orderId: "order-1",
+        originalMerchantId: "origin-merchant",
+        receivingMerchantId: "merchant-b",
+        attemptNo: 2,
+      },
+    ],
+  });
+});
+
+test("fails closed when route evidence repeats an evidence identity", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "duplicate", route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-a", attempt_no: 1 },
+      { evidence_id: "duplicate", route_id: "route-2", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-b", attempt_no: 2 },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
 test("rejects a held or otherwise unverified registration edge rather than skipping it", async () => {
@@ -114,6 +154,7 @@ test("no customer account and no stockout route produce empty attribution, not i
     ok: true,
     rootToLeafUserIds: [],
     eligibleMerchantIds: [],
+    routeParticipants: [],
     hasRegistrationAttribution: false,
     hasTransactionAttribution: false,
   });
