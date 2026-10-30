@@ -418,3 +418,11 @@ The design above records earlier blockers and proposals. The following later wor
 - Keep the approved 50/20/20/10 policy unchanged. This checkpoint does not authorize a commission-rate or entitlement-policy change.
 
 This checkpoint supersedes only the earlier evidence statements that said the route-evidence schema/resolver or all CI execution were absent. Historical findings remain preserved as history; the outstanding runtime and payout gates remain in force.
+
+### Route-attempt ceiling enforcement — 2026-10-30
+
+The read-only settlement attribution resolver now independently rejects persisted current route evidence with `attempt_no > 3`, and rejects any participant row outside the allowed 1–3 range or later than the current allocation's attempt. This duplicates the database route-sequence policy at the financial-attribution boundary so malformed/legacy rows fail closed rather than becoming referral candidates.
+
+Regression coverage was added for a malformed current evidence row at attempt 4. The exact test/code commit is `845db8b8c8d356b66d8d38cabf21e32be64406ff`; its `ci/circleci: verify` status is SUCCESS. The subsequent documentation-only rate-policy gate commit `7b81dc5fa5bb0e7bf6de5633e9740ab739b9f240` also reports `ci/circleci: verify = success`.
+
+This closes only the resolver's attempt-number boundary. It does not settle the still-open policy question of whether all earlier fulfilled route merchants, only the current route merchant, or another subset should receive the transaction-referral component. It also does not implement the settlement writer, held reward creation, payout, or deployment.
