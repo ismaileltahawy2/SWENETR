@@ -318,6 +318,10 @@ VALUES
   ('rpc-stockout-key-race-sale-3','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 3','01000000053','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-stockout-underqualified','SWENETR Test Brand','RPC Underqualified Model','new','["SWENETR Test Brand","RPC Underqualified Model","2020","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-unverified','SWENETR Test Brand','RPC Unverified Model','new','["SWENETR Test Brand","RPC Unverified Model","2022","new"]','pending',NULL);
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-unverified-origin','rpc-merchant-a','RPC unverified canonical origin',1000,'EGP',0,'active','rpc-canonical-stockout-unverified');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-underqualified','rpc-merchant-a','RPC underqualified stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout-underqualified');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -834,6 +838,27 @@ VALUES
       invalidStockoutReceiverBefore + "; after=" + invalidStockoutReceiverAfter);
   }
   console.log("[http-rpc-security] Worker RPC rejected different-canonical-identity and unavailable stockout receivers without ledger writes.");
+
+
+  const unverifiedOriginLedgerBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  const unverifiedOriginResult = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-unverified-origin",
+    receivingProductId: "rpc-product-stockout-receiver-b",
+    idempotencyKey: "10000000-0000-4000-8000-000000000037",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (unverifiedOriginResult.response.status >= 500 ||
+      !(unverifiedOriginResult.okValue?.t === 2 && unverifiedOriginResult.okValue?.s === 3)) {
+    throw new Error("Stockout route accepted an origin with an unverified canonical identity: HTTP " +
+      unverifiedOriginResult.response.status + " " + unverifiedOriginResult.body.slice(0, 800));
+  }
+  const unverifiedOriginLedgerAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
+  if (unverifiedOriginLedgerBefore !== unverifiedOriginLedgerAfter) {
+    throw new Error("Unverified canonical origin changed route/notification ledgers: before=" +
+      unverifiedOriginLedgerBefore + "; after=" + unverifiedOriginLedgerAfter);
+  }
+  console.log("[http-rpc-security] Worker RPC rejected an unverified canonical origin without ledger writes.");
 
   const stockoutSuccessKey = "10000000-0000-4000-8000-000000000027";
   const concurrentStockoutCreates = await Promise.allSettled([
