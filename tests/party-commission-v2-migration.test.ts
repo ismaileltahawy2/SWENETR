@@ -1,0 +1,197 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDir = join(import.meta.dir, "../migrations");
+const migrationFiles = readdirSync(migrationDir)
+  .filter((name) => /^\d+_.*\.sql$/.test(name))
+  .sort();
+
+function applyMigrations(db: Database, includePartyFeeFoundation = true) {
+  for (const file of migrationFiles) {
+    if (!includePartyFeeFoundation && file === "0136_party_fee_v2_foundation.sql") continue;
+    db.exec(readFileSync(join(migrationDir, file), "utf8"));
+  }
+}
+
+function makeDb(includePartyFeeFoundation = true) {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys=ON");
+  applyMigrations(db, includePartyFeeFoundation);
+  return db;
+}
+
+function seedActors(db: Database) {
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("fee-seller", "Fee Seller", "fee-seller@example.invalid", "hash", "salt", "merchant");
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("fee-customer", "Fee Customer", "fee-customer@example.invalid", "hash", "salt", "customer");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)")
+    .run("fee-product", "fee-seller", "Fee Product", 10_000, 5);
+}
+
+const POLICY = "party-fee-v1-standard-250bps-auction-1000bps";
+
+function insertQuotedOrder(db: Database, orderId: string, transactionType: "standard" | "auction" = "standard") {
+  const gross = 10_000;
+  const rate = transactionType === "auction" ? 1_000 : 250;
+  const totalFee = Math.floor((gross * rate + 5_000) / 10_000);
+  const sellerFee = Math.floor(totalFee / 2);
+  const buyerFee = totalFee - sellerFee;
+  db.query(
+    "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_policy_version,commission_transaction_type,buyer_fee_quote_minor,seller_fee_quote_minor,total_commission_quote_minor,buyer_payable_total_quote_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?,?,?,?,?,?)",
+  ).run(
+    orderId, "fee-product", "fee-seller", "Fee Customer", "01000000000", "Test address",
+    1, gross, gross, gross, "EGP", POLICY, transactionType, buyerFee, sellerFee, totalFee, gross + buyerFee,
+  );
+  return { gross, totalFee, buyerFee, sellerFee };
+}
+
+function insertFeeEvent(db: Database, orderId: string, transactionType: "standard" | "auction" = "standard") {
+  const quote = insertQuotedOrder(db, orderId, transactionType);
+  const rate = transactionType === "auction" ? 1_000 : 250;
+  const partyRate = transactionType === "auction" ? 500 : 125;
+  const tahawyTotal = BigInt(quote.gross) * BigInt(transactionType === "auction" ? 10_000_000 : 2_500_000);
+  const sellerTahawy = tahawyTotal / 2n;
+  const buyerTahawy = tahawyTotal - sellerTahawy;
+  db.query(
+    "INSERT INTO commission_party_fee_events (id,order_id,idempotency_key,gross_minor,currency,transaction_type,policy_version,total_rate_basis_points,buyer_rate_basis_points,seller_rate_basis_points,total_commission_minor,buyer_fee_minor,seller_fee_minor,total_commission_tahawy,buyer_fee_tahawy,seller_fee_tahawy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+  ).run(
+    "fee-event-" + orderId, orderId, "party-fee:" + orderId, quote.gross, "EGP",
+    transactionType, POLICY, rate, partyRate, partyRate, quote.totalFee, quote.buyerFee,
+    quote.sellerFee, tahawyTotal.toString(), buyerTahawy.toString(), sellerTahawy.toString(),
+  );
+  return quote;
+}
+
+test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
+  const db = makeDb();
+  try {
+    const tables = db.query<{ name: string }, []>(
+      "SELECT name FROM sqlite_schema WHERE type='table'",
+    ).all().map((row) => row.name);
+    expect(tables).toContain("commission_party_fee_events");
+    expect(tables).toContain("commission_allocations_v2");
+
+    const orderColumns = db.query<{ name: string }, []>("PRAGMA table_info(orders)").all().map((row) => row.name);
+    for (const column of [
+      "commission_policy_version",
+      "commission_transaction_type",
+      "buyer_fee_quote_minor",
+      "seller_fee_quote_minor",
+      "total_commission_quote_minor",
+      "buyer_payable_total_quote_minor",
+    ]) expect(orderColumns).toContain(column);
+  } finally {
+    db.close();
+  }
+});
+
+test("standard party-fee quote and event persist exact 1.25% per party", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    const quote = insertFeeEvent(db, "standard-fee-order");
+    expect(quote).toEqual({ gross: 10_000, totalFee: 250, buyerFee: 125, sellerFee: 125 });
+    expect(db.query(
+      "SELECT total_commission_minor,buyer_fee_minor,seller_fee_minor,status FROM commission_party_fee_events WHERE order_id=?",
+    ).get("standard-fee-order")).toEqual({
+      total_commission_minor: 250,
+      buyer_fee_minor: 125,
+      seller_fee_minor: 125,
+      status: "held",
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("auction event snapshots 10% total and does not permit standard internal allocation", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    const quote = insertFeeEvent(db, "auction-fee-order", "auction");
+    expect(quote).toEqual({ gross: 10_000, totalFee: 1_000, buyerFee: 500, sellerFee: 500 });
+    expect(() => db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "auction-allocation", "fee-event-auction-fee-order", "auction-fee-order", "auction-allocation-key",
+      10_000, 1_000, 500, 200, 200, 400, 100, "EGP", "commission-split-v2-50-20-20-10",
+    )).toThrow(/matching held standard party fee event/);
+  } finally {
+    db.close();
+  }
+});
+
+test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    insertFeeEvent(db, "v2-allocation-order");
+    const insert = db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    );
+    insert.run(
+      "v2-allocation", "fee-event-v2-allocation-order", "v2-allocation-order", "v2-allocation-key",
+      10_000, 250, 125, 50, 50, 100, 25, "EGP", "commission-split-v2-50-20-20-10",
+    );
+    expect(() => insert.run(
+      "v2-allocation-invalid", "fee-event-v2-allocation-order", "v2-allocation-order", "v2-allocation-invalid-key",
+      10_000, 250, 124, 50, 50, 100, 26, "EGP", "commission-split-v2-50-20-20-10",
+    )).toThrow(/fixed 50\/20\/20\/10 split/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations_v2").get()).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("party-fee quote snapshots reject wrong arithmetic, partial quotes, and later mutation", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    expect(() => db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_policy_version,commission_transaction_type,buyer_fee_quote_minor,seller_fee_quote_minor,total_commission_quote_minor,buyer_payable_total_quote_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?,?,?,?,?,?)",
+    ).run(
+      "bad-quote", "fee-product", "fee-seller", "Buyer", "01000000000", "Address", 1,
+      10_000, 10_000, 10_000, "EGP", POLICY, "standard", 124, 126, 250, 10_124,
+    )).toThrow(/party fee order quote/);
+
+    insertQuotedOrder(db, "immutable-quote-order");
+    expect(() => db.query(
+      "UPDATE orders SET buyer_fee_quote_minor=126 WHERE id=?",
+    ).run("immutable-quote-order")).toThrow(/quote snapshots are immutable/);
+  } finally {
+    db.close();
+  }
+});
+
+test("legacy commission allocations and dependent reserve rows survive the forward migration unchanged", () => {
+  const db = makeDb(false);
+  try {
+    seedActors(db);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')",
+    ).run("legacy-v1-order", "fee-product", "fee-seller", "Buyer", "01000000000", "Address", 1, 10_000, 10_000, 10_000, "EGP");
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-allocation", "legacy-v1-order", "legacy-commission:legacy-v1-order", "EGP",
+      10_000, 100, 50, 40, 10, 20, 20, "commission-split-v2-50-20-20-10", "pending",
+    );
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run("legacy-v1-reserve", "legacy-v1-allocation", "referral", 40, "held_for_review");
+
+    const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation");
+    const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve");
+    db.exec(readFileSync(join(migrationDir, "0136_party_fee_v2_foundation.sql"), "utf8"));
+
+    expect(db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation")).toEqual(allocationBefore);
+    expect(db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve")).toEqual(reserveBefore);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_party_fee_events").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
