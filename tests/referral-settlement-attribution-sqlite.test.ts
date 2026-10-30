@@ -187,6 +187,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       ["origin-merchant", "merchant"],
       ["merchant-b", "merchant"],
       ["merchant-c", "merchant"],
+      ["merchant-d", "merchant"],
       ["root-user", "customer"],
       ["middle-user", "customer"],
       ["customer-1", "customer"],
@@ -204,6 +205,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       ["origin-product", "origin-merchant", 0],
       ["receiver-product-b", "merchant-b", 5],
       ["receiver-product-c", "merchant-c", 5],
+      ["receiver-product-d", "merchant-d", 5],
     ] as const) {
       db.query(
         `INSERT INTO products
@@ -262,6 +264,23 @@ test("read-only attribution resolver executes against the full migrated SQLite s
         (id,allocation_id,bucket_key,amount_minor,reason)
        VALUES ('reserve-route-2','allocation-route-2','referral',40,'held_for_review')`,
     ).run();
+
+    // A later fulfilled attempt must not be pulled backward into an earlier
+    // allocation's candidate set.
+    insertRoute(db, {
+      id: "route-3",
+      receiverProductId: "receiver-product-d",
+      receiverMerchantId: "merchant-d",
+      attempt: 3,
+    });
+    insertRouteOrderEvidence(db, {
+      routeId: "route-3",
+      orderId: "order-route-3",
+      allocationId: "allocation-route-3",
+      intentId: "intent-route-3",
+      receiverProductId: "receiver-product-d",
+      receiverMerchantId: "merchant-d",
+    });
 
     const result = await loadVerifiedReferralSettlementAttribution(
       sqliteReader(db),
