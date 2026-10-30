@@ -2896,6 +2896,8 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
       ["space", " settlement-leading-space"],
       ["tab", "\\tsettlement-leading-tab"],
       ["newline", "settlement-trailing-newline\\n"],
+      ["vertical-tab", "settlement-trailing-vt\\v"],
+      ["form-feed", "settlement-trailing-ff\\f"],
       ["carriage-return", "settlement-trailing-cr\\r"],
     ]) {
       expect(() => insertSettlement.run(
@@ -2924,6 +2926,8 @@ test("referral settlement idempotency keys reject surrounding ASCII whitespace",
       ["space", " reclass-leading-space"],
       ["tab", "\\treclass-leading-tab"],
       ["newline", "reclass-trailing-newline\\n"],
+      ["vertical-tab", "reclass-trailing-vt\\v"],
+      ["form-feed", "reclass-trailing-ff\\f"],
       ["carriage-return", "reclass-trailing-cr\\r"],
     ]) {
       expect(() => insertReclassification.run(
