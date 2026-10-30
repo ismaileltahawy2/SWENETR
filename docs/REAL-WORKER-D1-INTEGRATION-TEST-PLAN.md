@@ -72,9 +72,11 @@ Verified by the current test script:
 - The third reroute is checked for terminal `listing_hidden` state and the origin listing's paused/deleted/zero-stock state.
 - A subsequent fourth route request is rejected; the three route rows, six recipient notifications, and hidden origin state must remain unchanged.
 
+**Additional concurrent-idempotency case added and CI-verified on commit `44cbf12f18e31dfe9775e3d43cf1b70ddafe3cbe`:** two simultaneous Worker RPC requests with the same origin, receiving merchant, and idempotency key must both reconcile successfully while durable D1 state remains one route row and exactly two recipient notifications. The exact commit reports `ci/circleci: verify = success`.
+
 **Remaining Worker/RPC gaps — not yet implemented in the harness:**
 - Runtime rejection for a different/unverified canonical identity and an invalid or unavailable receiver, as distinct negative cases.
-- Concurrent duplicate route-creation requests and ambiguous route-creation response-loss recovery.
+- Concurrent route creation using different idempotency keys against the same next attempt, and deterministic response-loss/ambiguous-commit recovery after a server-side commit.
 - A full end-to-end transaction-referral entitlement settlement writer. The resolver and pure plan remain separate read/calculation layers; no runtime settlement writer or payout is enabled.
 
 These newly added cases are source changes only until the exact CI run passes on the commit containing them. Migration/source tests are not substitutes for actual Worker/RPC evidence. No preview/production database, reserve release, payout, deployment, or public release is authorized.
