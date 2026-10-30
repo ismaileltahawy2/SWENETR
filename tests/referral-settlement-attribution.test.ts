@@ -85,7 +85,7 @@ test("derives verified registration ancestry and distinct route merchants from p
     allocationId: "allocation-1",
     rootToLeafUserIds: ["middle", "root"],
     ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
-    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+    eligibleMerchantIds: ["merchant-a", "merchant-b", "origin-merchant"],
     routeIds: ["route-1", "route-2"],
     routeParticipants: [
       { evidenceId: "evidence-1", routeId: "route-1", orderId: "prior-order", allocationId: "prior-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-a", attemptNo: 1 },
@@ -102,6 +102,8 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   if (!result.ok) throw new Error("Expected verified settlement attribution.");
   const snapshot = buildReferralSettlementAttributionSnapshot(result);
   expect(snapshot.schemaVersion).toBe(2);
+  expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-a", "merchant-b"]);
+  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "origin-merchant"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
     { evidenceId: "evidence-1", routeId: "route-1", orderId: "prior-order", allocationId: "prior-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-a", attemptNo: 1 },
     { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
