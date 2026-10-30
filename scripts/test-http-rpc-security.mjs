@@ -322,6 +322,12 @@ INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key
 VALUES ('rpc-canonical-stockout-unverified','SWENETR Test Brand','RPC Unverified Model','new','["SWENETR Test Brand","RPC Unverified Model","2022","new"]','pending',NULL);
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-unverified-origin','rpc-merchant-a','RPC unverified canonical origin',1000,'EGP',0,'active','rpc-canonical-stockout-unverified');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-unverified-sale-1','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 1','01000000061','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-unverified'),
+  ('rpc-stockout-unverified-sale-2','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 2','01000000062','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-unverified'),
+  ('rpc-stockout-unverified-sale-3','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 3','01000000063','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-unverified');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-underqualified','rpc-merchant-a','RPC underqualified stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout-underqualified');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -840,6 +846,11 @@ VALUES
   console.log("[http-rpc-security] Worker RPC rejected different-canonical-identity and unavailable stockout receivers without ledger writes.");
 
 
+  const unverifiedOriginEligibilityEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT verification_status||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-stockout-unverified' AND status='fulfilled') FROM canonical_product_identities WHERE id='rpc-canonical-stockout-unverified';"]);
+  if (!unverifiedOriginEligibilityEvidence.includes("pending|3")) {
+    throw new Error("Unverified-origin negative fixture is not otherwise eligible by fulfilled-sale count: " + unverifiedOriginEligibilityEvidence);
+  }
   const unverifiedOriginLedgerBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
   const unverifiedOriginResult = await postServerFunction(createStockoutReferralId, {
