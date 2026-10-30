@@ -426,3 +426,18 @@ The read-only settlement attribution resolver now independently rejects persiste
 Regression coverage was added for a malformed current evidence row at attempt 4. The exact test/code commit is `845db8b8c8d356b66d8d38cabf21e32be64406ff`; its `ci/circleci: verify` status is SUCCESS. The subsequent documentation-only rate-policy gate commit `7b81dc5fa5bb0e7bf6de5633e9740ab739b9f240` also reports `ci/circleci: verify = success`.
 
 This closes only the resolver's attempt-number boundary. It does not settle the still-open policy question of whether all earlier fulfilled route merchants, only the current route merchant, or another subset should receive the transaction-referral component. It also does not implement the settlement writer, held reward creation, payout, or deployment.
+
+### Versioned attribution snapshot contract — 2026-10-30
+
+Migration `0136_referral_settlement_attribution_snapshot_json_contract.sql` now requires every new settlement header to carry a versioned JSON object with this shape:
+
+- `schemaVersion: 1`
+- source identity: `allocationId`, `orderId`, `reserveId`, and `currency`, each matching the settlement header columns exactly
+- `ancestry.userIds`, `ancestry.edgeIds`, and `ancestry.ruleVersions` as arrays with equal lengths
+- `transactionReferral.merchantIds` and `transactionReferral.routeIds` as arrays
+
+All array identities must be unique, non-empty, trimmed strings; malformed JSON, missing arrays, mismatched ancestry lengths, duplicate IDs, whitespace-only IDs, and source-identity mismatches are rejected before a settlement header can be inserted. The snapshot remains immutable under the existing settlement-header immutability guard.
+
+Regression cases were added in `tests/referral-reserve-reclassification-migration.test.ts`. An isolated SQLite execution confirmed that the trigger accepts a structurally valid snapshot and rejects malformed, mismatched, duplicate, and whitespace-only identities. The full configured CircleCI verification for commit `b98e08342d9cb8d27d97e118ed00a4721c73c88a` reports `ci/circleci: verify = success`.
+
+This validates snapshot structure and header identity only. It does not prove that snapshot values were produced by the trusted resolver, does not add a runtime settlement writer, and does not authorize held rewards or payout. The future writer must serialize the resolver output server-side and insert the header, reclassification rows, held destinations, and final commit marker in one atomic transaction.
