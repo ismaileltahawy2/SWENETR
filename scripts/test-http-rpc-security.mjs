@@ -325,9 +325,9 @@ VALUES ('rpc-product-stockout-unverified-origin','rpc-merchant-a','RPC unverifie
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
 VALUES
-  ('rpc-stockout-unverified-sale-1','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 1','01000000061','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-unverified'),
-  ('rpc-stockout-unverified-sale-2','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 2','01000000062','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-unverified'),
-  ('rpc-stockout-unverified-sale-3','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 3','01000000063','Local test only',1,1000,1000,1000,'EGP','fulfilled','pending','rpc-canonical-stockout-unverified');
+  ('rpc-stockout-unverified-sale-1','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 1','01000000061','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-unverified'),
+  ('rpc-stockout-unverified-sale-2','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 2','01000000062','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-unverified'),
+  ('rpc-stockout-unverified-sale-3','rpc-product-stockout-unverified-origin','rpc-merchant-a','Unverified identity customer 3','01000000063','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-unverified');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-underqualified','rpc-merchant-a','RPC underqualified stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout-underqualified');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -343,7 +343,7 @@ VALUES
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
-  for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3"]) {
+  for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3", "rpc-stockout-unverified-sale-1", "rpc-stockout-unverified-sale-2", "rpc-stockout-unverified-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
       throw new Error("Stockout eligibility fixture could not complete a sale through the Worker fulfillment workflow for " + stockoutSaleId + ": HTTP " + stockoutSale.response.status + " " + stockoutSale.body.slice(0, 800));
