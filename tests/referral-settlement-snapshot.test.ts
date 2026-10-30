@@ -23,6 +23,10 @@ function attribution(
     ancestryRuleVersions: ["tree-v1", "tree-v1"],
     eligibleMerchantIds: ["merchant-b", "merchant-c"],
     routeIds: ["route-1", "route-2"],
+    routeParticipants: [
+      { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
+      { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    ],
     hasRegistrationAttribution: true,
     hasTransactionAttribution: true,
     ...overrides,
@@ -34,7 +38,7 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
   const snapshot = buildReferralSettlementAttributionSnapshot(source);
 
   expect(snapshot).toEqual({
-    schemaVersion: 1,
+    schemaVersion: 2,
     allocationId: "allocation-1",
     orderId: "order-1",
     reserveId: "reserve-1",
@@ -47,6 +51,10 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
     transactionReferral: {
       merchantIds: ["merchant-b", "merchant-c"],
       routeIds: ["route-1", "route-2"],
+      routeParticipants: [
+        { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
+        { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      ],
     },
   });
   expect(serializeReferralSettlementAttributionSnapshot(source)).toBe(JSON.stringify(snapshot));
@@ -92,12 +100,13 @@ test("allows absent attribution as explicit empty arrays", () => {
     ancestryRuleVersions: [],
     eligibleMerchantIds: [],
     routeIds: [],
+    routeParticipants: [],
     hasRegistrationAttribution: false,
     hasTransactionAttribution: false,
   }));
 
   expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
-  expect(snapshot.transactionReferral).toEqual({ merchantIds: [], routeIds: [] });
+  expect(snapshot.transactionReferral).toEqual({ merchantIds: [], routeIds: [], routeParticipants: [] });
 });
 
 test("rejects mismatched ancestry array lengths and incomplete transaction evidence", () => {
@@ -136,6 +145,33 @@ test("rejects duplicate, whitespace, and malformed identities", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     ancestryRuleVersions: ["tree-v1", " tree-v1"],
   }))).toThrow("non-empty trimmed string");
+});
+
+test("rejects role evidence that is incomplete, duplicated, or inconsistent with summary arrays", () => {
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeParticipants: [],
+  }))).toThrow("merchant, route, and participant evidence");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeParticipants: [
+      { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin", receivingMerchantId: "merchant-b", attemptNo: 1 },
+      { evidenceId: "evidence-1", routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    ],
+  }))).toThrow("evidence IDs must be unique");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeParticipants: [
+      { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-b", attemptNo: 1 },
+      { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    ],
+  }))).toThrow("original and receiving merchants must differ");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeParticipants: [
+      { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin", receivingMerchantId: "merchant-b", attemptNo: 4 },
+      { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    ],
+  }))).toThrow("attemptNo must be an integer from 1 through 3");
 });
 
 test("rejects unsafe or non-conserving source component amounts", () => {
