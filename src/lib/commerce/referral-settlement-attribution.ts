@@ -168,7 +168,8 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
 
   const source = rawSource as SourceRow;
-\n  let ancestry: VerifiedReferralAncestry = {
+
+  let ancestry: VerifiedReferralAncestry = {
     ok: false,
     reason: "no_referral_attribution",
     rootToLeafUserIds: [],
@@ -259,7 +260,9 @@ export async function loadVerifiedReferralSettlementAttribution(
     return fail("invalid_route_evidence");
   }
 
-  const current = rawCurrent as RouteEvidenceRow;\n\n  let participantRows: RouteParticipantRow[];
+  const current = rawCurrent as RouteEvidenceRow;
+
+  let participantRows: RouteParticipantRow[];
   try {
     const response = await db.prepare(
       `SELECT
