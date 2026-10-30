@@ -1824,3 +1824,11 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - The settlement fixture is intentionally left in `preparing`: it proves historical header/reclassification preservation without fabricating a committed settlement or bypassing destination validation.
 - CircleCI `ci/circleci: verify` passed for exact commit `568293d73c640b41b898e6df5457befebc6c1c72` (referral code and edge preservation) and exact commit `8e79ee5f7e3c8149733d7f780bf65d67411c4146` (settlement header and reclassification preservation).
 - Coverage now includes referral identity and selected settlement child rows, but remains a fixture-based SQLite migration test. It does not establish D1 concurrency, production settlement writers, committed settlement replay safety, or exhaustive preservation of every legacy child ledger.
+
+
+## 2026-10-30 — legacy commission fixture binding correction
+
+- A focused source audit found two malformed historical/compatibility fixture inserts in `tests/party-commission-v2-migration.test.ts`: the positive v2 settlement's legacy fulfillment-gate allocation declared TAHAWY columns without supplying their values, and the populated-v1 preservation allocation supplied TAHAWY values without listing the matching columns.
+- Corrected both inserts to bind the five exact TAHAWY component snapshots (10,000,000,000 total; 5,000,000,000 project; 2,000,000,000 referral-tree; 2,000,000,000 transaction-referral; 1,000,000,000 Association) plus the TAHAWY rule version. Values preserve the 100,000,000-TAHAWY-per-minor-unit conversion and the seeded minor-unit allocation.
+- Exact commit: `406e4219d9c88a796667201c37059d726422b8e9`; CircleCI `ci/circleci: verify` reports **SUCCESS** for that exact SHA: https://app.circleci.com/workflow/bfedce08-f16d-42af-9c53-8f0ab44acbbd/job/3809dfb8-0436-484f-b10b-97a2b090db16.
+- This is a test-fixture correction only. It does not change runtime commission behavior, enable v2 fulfillment writing, or permit collection, settlement payout, deployment, or public release. D1 concurrency and replay/idempotency remain unproven.
