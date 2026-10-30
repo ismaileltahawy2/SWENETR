@@ -79,8 +79,13 @@ Verified by the current test script:
 - A client-acknowledgement-loss simulation intentionally discards the response after the route request completes, checks the committed D1 state, then retries with the same key and payload. The retry must reconcile to the same single route and two notifications.
 - The acknowledgement-loss case simulates client-side loss after handler completion; it is not a network fault injected between D1 commit and socket delivery. True transport-level response-loss injection remains a separate gap.
 
+**Further negative receiver cases added; CI evidence pending for exact commit `eeb84ecab7f618a6d662d3f0fe79f38d5dce8b12`:**
+- A verified but different canonical product identity is rejected as a receiving product.
+- A same-identity receiving product with zero available stock is rejected.
+- Both requests must leave route and notification ledgers unchanged.
+
 **Remaining Worker/RPC gaps — not yet implemented in the harness:**
-- Runtime rejection for a different/unverified canonical identity and an invalid or unavailable receiver, as distinct negative cases.
+- Runtime rejection for an unverified canonical identity specifically (the different verified identity and unavailable-stock cases are now added but await CI evidence).
 - True network-level response loss injected after D1 commit but before the Worker response reaches the client, plus ambiguous-commit recovery across a fresh request/session.
 - A full end-to-end transaction-referral entitlement settlement writer. The resolver and pure plan remain separate read/calculation layers; no runtime settlement writer or payout is enabled.
 
