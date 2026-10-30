@@ -167,6 +167,82 @@ test("v2 referral settlement refuses an unfulfilled order and has append-only se
   }
 });
 
+
+test("v2 referral settlement atomically reclassifies a full held reserve into exact surplus destination", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    insertFeeEvent(db, "v2-settlement-positive-order");
+    db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-positive-allocation", "fee-event-v2-settlement-positive-order",
+      "v2-settlement-positive-order", "v2-settlement-positive-allocation-key",
+      10_000, 250, 125, 50, 50, 100, 25,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
+    );
+    // The current global fulfillment invariant still requires a legacy allocation.
+    // This fixture proves the isolated v2 settlement schema only; it is not a runtime dual-write.
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-fulfillment-gate", "v2-settlement-positive-order", "legacy-gate:v2-settlement-positive-order",
+      "EGP", 10_000, 100, 50, 40, 10, 20, 20,
+      "commission-split-v2-50-20-20-10", "pending",
+    );
+    db.query(
+      "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-positive-reserve", "v2-settlement-positive-allocation",
+      "referral", 100, "EGP", "held_for_review",
+    );
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v2-settlement-positive-order");
+
+    db.query(
+      "INSERT INTO commission_referral_settlements_v2 (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-positive", "v2-settlement-positive-allocation", "v2-settlement-positive-order",
+      "v2-settlement-positive-reserve", "v2-settlement-positive-key", "EGP",
+      '{"registration":[],"transaction":[],"reason":"no_verified_attribution"}',
+    );
+    const insertReclass = db.query(
+      "INSERT INTO commission_reserve_reclassifications_v2 (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    insertReclass.run(
+      "v2-settlement-tree-surplus-reclass", "v2-settlement-positive",
+      "v2-settlement-positive-allocation", "v2-settlement-positive-reserve",
+      "referral_tree", "budget_surplus", "v2-settlement-referral-surplus",
+      50, "EGP", "v2-settlement-tree-surplus-key",
+    );
+    insertReclass.run(
+      "v2-settlement-transaction-surplus-reclass", "v2-settlement-positive",
+      "v2-settlement-positive-allocation", "v2-settlement-positive-reserve",
+      "transaction_referral", "budget_surplus", "v2-settlement-referral-surplus",
+      50, "EGP", "v2-settlement-transaction-surplus-key",
+    );
+    db.query(
+      "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-referral-surplus", "v2-settlement-positive-allocation",
+      "referral", 100, "EGP", "no_referral_attribution", "v2-settlement-surplus-key",
+    );
+    db.query(
+      "UPDATE commission_referral_settlements_v2 SET status='committed',committed_at=datetime('now') WHERE id=?",
+    ).run("v2-settlement-positive");
+
+    expect(db.query("SELECT status,committed_at FROM commission_referral_settlements_v2 WHERE id=?")
+      .get("v2-settlement-positive")).toMatchObject({ status: "committed" });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances_v2 WHERE reserve_id=?")
+      .get("v2-settlement-positive-reserve")).toEqual({ gross_minor: 100, consumed_minor: 100, pending_minor: 0 });
+    expect(() => db.query(
+      "UPDATE commission_referral_settlements_v2 SET status='preparing' WHERE id='v2-settlement-positive'",
+    ).run()).toThrow(/one immutable preparing-to-committed transition/);
+  } finally {
+    db.close();
+  }
+});
+
 test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
   const db = makeDb();
   try {
