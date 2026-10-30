@@ -24,25 +24,3 @@ AND EXISTS (
 BEGIN
   SELECT RAISE(ABORT, 'v2 transaction referral reward identity is immutable');
 END;
-
-CREATE TRIGGER trg_referral_tree_reward_no_delete
-BEFORE DELETE ON referral_tree_rewards
-WHEN EXISTS (
-  SELECT 1 FROM commission_allocations a
-  WHERE a.id=OLD.allocation_id
-    AND a.rule_version='commission-split-v2-50-20-20-10'
-)
-BEGIN
-  SELECT RAISE(ABORT, 'v2 referral tree rewards are append-only; use compensating entries');
-END;
-
-CREATE TRIGGER trg_transaction_referral_reward_no_delete
-BEFORE DELETE ON transaction_referral_rewards
-WHEN EXISTS (
-  SELECT 1 FROM commission_allocations a
-  WHERE a.id=OLD.allocation_id
-    AND a.rule_version='commission-split-v2-50-20-20-10'
-)
-BEGIN
-  SELECT RAISE(ABORT, 'v2 transaction referral rewards are append-only; use compensating entries');
-END;
