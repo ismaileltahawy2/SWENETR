@@ -185,7 +185,7 @@ test("v2 referral settlement atomically reclassifies a full held reserve into ex
     // The current global fulfillment invariant still requires a legacy allocation.
     // This fixture proves the isolated v2 settlement schema only; it is not a runtime dual-write.
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "legacy-fulfillment-gate", "v2-settlement-positive-order", "legacy-gate:v2-settlement-positive-order",
       "EGP", 10_000, 100, 50, 40, 10, 20, 20,
@@ -832,18 +832,47 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
       "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "legacy-v1-allocation", "legacy-v1-order", "legacy-commission:legacy-v1-order", "EGP",
-      10_000, 100, 50, 40, 10, 20, 20, "commission-split-v2-50-20-20-10", "pending",
+      10_000, 100, 50, 40, 10, 20, 20,
+      "10000000000", "5000000000", "2000000000", "2000000000", "1000000000",
+      "tahawy-100000000-per-minor-unit-v1", "commission-split-v2-50-20-20-10", "pending",
     );
     db.query(
       "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
     ).run("legacy-v1-reserve", "legacy-v1-allocation", "referral", 40, "held_for_review");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("legacy-referrer", "Legacy Referrer", "legacy-referrer@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("legacy-association-merchant", "Legacy Association Merchant", "legacy-association@example.invalid", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO canonical_product_identities (id,brand,model,variant,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,?,?)",
+    ).run("legacy-canonical-product", "Legacy Brand", "Legacy Model", "Standard", "new", "legacy-brand-model-standard-new", "verified", "2026-10-01T00:00:00Z");
+    db.query("UPDATE products SET canonical_product_id=? WHERE id=?")
+      .run("legacy-canonical-product", "fee-product");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,canonical_product_id) VALUES (?,?,?,?,?,?)")
+      .run("legacy-association-product", "legacy-association-merchant", "Legacy Matching Product", 10_000, 5, "legacy-canonical-product");
+    db.query("UPDATE orders SET canonical_product_id=? WHERE id=?")
+      .run("legacy-canonical-product", "legacy-v1-order");
     db.query(
       "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "legacy-v1-tree-reward", "legacy-v1-allocation", "legacy-v1-order", "fee-seller", "fee-customer",
       0, 20, "EGP", "referral-tree-v1-parent-half-child", "legacy ancestry snapshot", "legacy verified evidence",
+    );
+    db.query("UPDATE referral_tree_rewards SET amount_tahawy=? WHERE id=?")
+      .run("2000000000", "legacy-v1-tree-reward");
+    db.query(
+      "INSERT INTO association_pool_rewards (id,allocation_id,order_id,merchant_id,matched_product_id,amount_minor,currency,status,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-association-reward", "legacy-v1-allocation", "legacy-v1-order",
+      "legacy-association-merchant", "legacy-association-product", 10, "EGP", "held",
+      "verified exact canonical product association fixture",
+    );
+    db.query(
+      "INSERT INTO association_reward_tahawy (id,allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-association-tahawy", "legacy-v1-allocation", "legacy-v1-order",
+      "legacy-association-merchant", "legacy-association-product", "1000000000", "EGP",
+      "commission-split-v2-50-20-20-10", "verified exact canonical product association fixture", "held",
     );
     db.query(
       "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
@@ -861,6 +890,8 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation");
     const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve");
     const treeRewardBefore = db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward");
+    const associationRewardBefore = db.query("SELECT * FROM association_pool_rewards WHERE id=?").get("legacy-v1-association-reward");
+    const associationTahawyBefore = db.query("SELECT * FROM association_reward_tahawy WHERE id=?").get("legacy-v1-association-tahawy");
     const transactionRewardBefore = db.query("SELECT * FROM transaction_referral_rewards WHERE id=?").get("legacy-v1-transaction-reward");
     const surplusBefore = db.query("SELECT * FROM budget_surplus_entries WHERE id=?").get("legacy-v1-surplus");
     for (const file of migrationFiles) {
@@ -872,6 +903,8 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     expect(db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation")).toEqual(allocationBefore);
     expect(db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve")).toEqual(reserveBefore);
     expect(db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward")).toEqual(treeRewardBefore);
+    expect(db.query("SELECT * FROM association_pool_rewards WHERE id=?").get("legacy-v1-association-reward")).toEqual(associationRewardBefore);
+    expect(db.query("SELECT * FROM association_reward_tahawy WHERE id=?").get("legacy-v1-association-tahawy")).toEqual(associationTahawyBefore);
     expect(db.query("SELECT * FROM transaction_referral_rewards WHERE id=?").get("legacy-v1-transaction-reward")).toEqual(transactionRewardBefore);
     expect(db.query("SELECT * FROM budget_surplus_entries WHERE id=?").get("legacy-v1-surplus")).toEqual(surplusBefore);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
