@@ -760,3 +760,8 @@ Owner-approved requirements, in implementation priority order:
 - **Required tests:** mixed currencies and precision; ordinary-wallet vs SWENETR-wallet routing; idempotent claims; concurrency and reversal compensation; backing ledger no-double-counting; valid/stale FX; developer-only per-currency report; accurate USD aggregate; operational routes disabled until gates pass.
 
 This sequence is subordinate only to an active P0 security/migration/Worker-D1 regression, which must be fixed first. After the foundation is green, execute P0-A, P0-B, P0-C, P0-D in order, then resume the existing P1 commission/referral/Association invariants. Do not begin unrelated P2/P3 UI or integration work until these dependencies are accepted. The TAHAWY-per-live-currency-minor-unit scale does not establish a TAHAWY-to-SWENETR ratio. Preserve historical decisions and the 2026-10-01 project origin milestone.
+
+
+## 14. Architecture decisions — 2026-10-30
+
+The owner-approved near-term architecture is recorded in [ARCHITECTURE-DECISIONS-2026-10-30.md](./ARCHITECTURE-DECISIONS-2026-10-30.md). This is an additive requirements record, not evidence of implementation. Follow its dependency order and preserve the existing fail-closed commission reserve and payout controls until beneficiary, compensation/reversal and legal requirements are reviewed.
