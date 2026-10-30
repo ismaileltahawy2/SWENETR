@@ -1874,3 +1874,10 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - Added an integration-level pure test that feeds actual `resolveVerifiedReferralAncestry` output into `buildReferralSettlementAttributionSnapshot`. This exposed and now guards the positional alignment requirement.
 - Integrated source/test head: `0bb307e417df40ec49c9a8e22b6b65540dce72ee`. CircleCI status is **pending** for this exact SHA; do not mark verified until it becomes green.
 - No financial writer or payout path is enabled.
+
+
+### Follow-up: repeated rule versions are valid positional evidence — 2026-10-30
+
+The resolver/snapshot integration review found a second part of the same alignment issue: after preserving one rule version per edge, the snapshot builder still treated rule-version strings as unique identities. That is incorrect because the same policy version normally applies to multiple ancestry edges. The builder now validates each rule-version string as non-empty and trimmed while allowing repeated values; uniqueness remains enforced for user IDs and edge IDs. The integration test exercises two edges with the same `tree-v1` value through the actual resolver and snapshot builder, and a negative test rejects padded rule-version values.
+
+Source/test commits: `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`, `f9276effe4e727999d68aea574304dde7a4ec4ac`, `1515aa604702cbd34fdb1c2b50afc0af4656f965`. CI status for the current branch head is still pending; no execution claim is made yet.
