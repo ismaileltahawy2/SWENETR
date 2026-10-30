@@ -166,6 +166,34 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
       "project", "12500000001", "EGP", "commission-split-v2-50-20-20-10", "accrual:project-invalid",
     )).toThrow(/must match its immutable allocation snapshot/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_component_accruals_v2").get()).toEqual({ count: 4 });
+    db.query(
+      "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+    ).run("referral-reserve-v2", "v2-allocation", "referral", 100, "EGP", "held_for_review");
+    expect(() => db.query(
+      "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "referral-surplus-over-cap", "v2-allocation", "referral", 1, "EGP",
+      "no_referral_attribution", "surplus:referral-over-cap",
+    )).toThrow(/exceeds its allocation component pool/);
+
+    db.query(
+      "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "association-surplus-v2", "v2-allocation", "association", 25, "EGP",
+      "no_eligible_merchants", "surplus:association",
+    );
+    expect(() => db.query(
+      "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+    ).run(
+      "association-reserve-over-cap", "v2-allocation", "association", 1, "EGP", "held_for_review",
+    )).toThrow(/exceeds its allocation component pool/);
+    expect(() => db.query(
+      "UPDATE commission_reserves_v2 SET amount_minor=99 WHERE id='referral-reserve-v2'",
+    ).run()).toThrow(/reserves are immutable/);
+    expect(() => db.query(
+      "DELETE FROM budget_surplus_entries_v2 WHERE id='association-surplus-v2'",
+    ).run()).toThrow(/append-only/);
+
     expect(() => db.query(
       "UPDATE commission_component_accruals_v2 SET status='paid' WHERE id='accrual-project'",
     ).run()).toThrow();
