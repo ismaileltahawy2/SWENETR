@@ -12,7 +12,7 @@ function snapshotFor(allocationId: string, orderId: string, reserveId: string, c
     reserveId,
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
+    transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
   });
 }
 
@@ -1042,6 +1042,60 @@ test("referral settlement transaction rollback leaves no partial facts and permi
       .toBe(400);
     expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='rollback-reserve'").get())
       .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("referral settlement beneficiary cohort must exactly match verified original and receiving route roles", () => {
+  const db = createDatabase();
+  try {
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+    const withoutBeneficiaries = JSON.stringify({
+      schemaVersion: 2,
+      allocationId: "allocation-x",
+      orderId: "order-x",
+      reserveId: "reserve-x",
+      currency: "EGP",
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
+    });
+    const wrongEmptyCohort = JSON.stringify({
+      schemaVersion: 2,
+      allocationId: "allocation-x",
+      orderId: "order-x",
+      reserveId: "reserve-x",
+      currency: "EGP",
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      transactionReferral: { merchantIds: [], beneficiaryMerchantIds: ["original-merchant"], routeIds: [], routeParticipants: [] },
+    });
+    for (const snapshot of [withoutBeneficiaries, wrongEmptyCohort]) {
+      expect(() => insertSettlement.run(
+        "settlement-invalid-beneficiary-cohort",
+        "allocation-x",
+        "order-x",
+        "reserve-x",
+        "invalid-beneficiary-cohort-key",
+        "EGP",
+        snapshot,
+        "preparing",
+        null,
+      )).toThrow(/attribution snapshot must be valid versioned JSON/);
+    }
+    const validEmpty = snapshotFor("allocation-x", "order-x", "reserve-x", "EGP");
+    expect(() => insertSettlement.run(
+      "settlement-valid-empty-beneficiary-cohort",
+      "allocation-x",
+      "order-x",
+      "reserve-x",
+      "valid-empty-beneficiary-cohort-key",
+      "EGP",
+      validEmpty,
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
   } finally {
     db.close();
   }
