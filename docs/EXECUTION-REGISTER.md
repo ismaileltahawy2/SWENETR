@@ -1860,3 +1860,11 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Hardened the classifier so two database lookups that return the same settlement ID but disagree on status or any immutable identity field fail closed instead of silently reusing a possibly stale/inconsistent read.
 - Exact commit containing the helper, tests, and consistency hardening: `af64e24a50cc1bb40944a0fe1b2ae3995a5c7cc2`; CircleCI `ci/circleci: verify` reports **SUCCESS**: https://app.circleci.com/workflow/a8b6c8d2-ed1f-469c-b690-fc29332602fc/job/23eda4d7-2b98-4ac7-8286-9af23fac4f27.
 - This is a pure simulation/classification contract only. It is not wired to D1 or fulfillment and does not create settlement rows, change entitlement states, collect fees, or pay beneficiaries. Database lookup race handling, D1 batch atomicity, and concurrent same-key retries remain unverified.
+
+
+## 2026-10-30 — late-destination rollback test attempt (not accepted)
+
+- Attempted to extend the existing atomic rollback coverage with a failure injected after the first referral destination row had been inserted, intending to prove that a later destination failure removes the earlier destination, settlement, and reclassification rows together.
+- The new fixture failed CircleCI on exact SHA `01f56f54c3308628b2f47c177b85dcdb649a2b87` (job: https://circleci.com/gh/ismaileltahawy2/SWENETR/2877). The available GitHub/CircleCI interfaces did not expose the failing test output, so the root cause is not established.
+- Removed the unverified fixture rather than weakening assertions or treating the attempt as passing. Existing atomic rollback coverage for a missing destination remains in place; late destination-insert rollback is still an open test gap.
+- Cleanup commit: `16e18b65560ee2989113b77cc1af617cbcad7e5c`; its CircleCI result must be checked before considering the branch green.
