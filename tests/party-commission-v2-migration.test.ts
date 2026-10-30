@@ -92,6 +92,18 @@ test("v2 referral tree and transaction rewards enforce verified attribution and 
       "v2-tree-reward", "v2-referral-allocation", "v2-referral-order", "fee-seller", "fee-customer",
       "v2-edge", 0, 50, "EGP", "referral-tree-v2-parent-half-child", "edge:v2-edge", "verified referral evidence",
     );
+    const treeTahawyInsert = db.query(
+      "INSERT INTO referral_tree_reward_tahawy_v2 (id,source_reward_id,allocation_id,order_id,beneficiary_user_id,amount_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?)",
+    );
+    treeTahawyInsert.run(
+      "v2-tree-reward-tahawy", "v2-tree-reward", "v2-referral-allocation", "v2-referral-order",
+      "fee-seller", "5000000000", "EGP", "referral-tree-v2-parent-half-child",
+    );
+    expect(() => treeTahawyInsert.run(
+      "v2-tree-reward-tahawy-invalid", "v2-tree-reward", "v2-referral-allocation", "v2-referral-order",
+      "fee-seller", "5000000001", "EGP", "referral-tree-v2-parent-half-child",
+    )).toThrow(/exactly mirror its minor-unit reward/);
+    expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_reward_tahawy_v2").get()).toEqual({ count: 1 });
     expect(() => db.query(
       "UPDATE referral_tree_rewards_v2 SET status='paid' WHERE id='v2-tree-reward'",
     ).run()).toThrow(/payout remains disabled/);
@@ -271,7 +283,7 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
     ).run(
       "association-reward-ineligible", "v2-allocation", "v2-allocation-order",
       "fee-seller", "fee-product", 1, "EGP", "unverified-fixture",
-    )).toThrow(/three fulfilled sales of the exact verified product identity/);
+    )).toThrow(/exactly mirror its minor-unit reward/);
 
     expect(() => db.query(
       "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
@@ -311,15 +323,15 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
     )).toThrow(/three fulfilled sales of the exact verified product identity/);
 
     const insertSurplus = db.query(
-      "INSERT INTO budget_surplus_tahawy_entries_v2 (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+      "INSERT INTO budget_surplus_tahawy_entries_v2 (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key,source_surplus_id) VALUES (?,?,?,?,?,?,?,?)",
     );
     expect(() => insertSurplus.run(
       "surplus-wrong-currency", "v2-allocation", "association", "1", "USD",
       "confirmed_unearned", "surplus:wrong-currency",
-    )).toThrow(/currency must match its allocation/);
+    )).toThrow(/exactly mirror its minor-unit source entry/);
     insertSurplus.run(
-      "surplus-valid", "v2-allocation", "association", "1", "EGP",
-      "confirmed_unearned", "surplus:valid",
+      "surplus-valid", "v2-allocation", "association", "2500000000", "EGP",
+      "confirmed_unearned", "surplus:valid", "association-surplus-v2",
     );
     expect(() => db.query(
       "UPDATE budget_surplus_tahawy_entries_v2 SET amount_tahawy='2' WHERE id='surplus-valid'",
