@@ -14,11 +14,22 @@ import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../c
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
 type Product = { id: string; owner_id: string | null; title: string; description: string; category: string; price_minor: number; currency: string; stock: number; status: string; created_at: string; canonical_product_id?: string | null; deleted_at?: string | null; fulfilled_sales?: number; identity_verification_status?: string | null; manufacturing_year?: string | null };
 type Order = { id: string; product_id: string; product_title?: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; unit_price_minor: number; total_minor: number; currency: string; status: string; referral_code: string | null; commission_status: string; created_at: string };
+type StockoutReferralReadback = {
+  id: string;
+  original_product_id: string;
+  original_merchant_id: string;
+  receiving_product_id: string;
+  attempt_no: number;
+  route_status: string;
+  notification_count: number;
+  origin_listing_hidden: number | null;
+};
 const COOKIE = "swenetr_session";
 const uuid = () => crypto.randomUUID();
 const base64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
@@ -944,7 +955,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     // reconciliation on one primary-backed sequentially consistent session.
     // A replica read here could miss a committed batch after a lost response.
     const db = requireDb().withSession("first-primary");
-    const existing = await db.prepare(
+    const readExistingRoute = () => db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
               r.attempt_no,r.route_status,
               (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
@@ -954,11 +965,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                            THEN 1 ELSE 0 END
                FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
        FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
-    ).bind(data.idempotencyKey).first<{
-      id: string; original_product_id: string; original_merchant_id: string;
-      receiving_product_id: string; attempt_no: number; route_status: string;
-      notification_count: number; origin_listing_hidden: number | null;
-    }>();
+    ).bind(data.idempotencyKey).first<StockoutReferralReadback>();
+
+    const existing = await readExistingRoute();
 
     if (existing) {
       if (existing.original_merchant_id !== actor.id) {
@@ -1036,84 +1045,74 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       : "تم توجيه طلبات هذا المنتج إلى تاجر آخر موثوق بسبب نفاد المخزون. يمكنك متابعة سجل الإحالة.";
     const receiverMessage = "تم توجيه العملاء إليك لمنتج مطابق لهوية المنتج الموثقة. راجع المخزون والطلبات من لوحة التاجر.";
 
-    try {
-      const statements = [
-        db.prepare(
-          `INSERT INTO stockout_referral_routes
-            (id,original_product_id,original_merchant_id,receiving_product_id,
-             receiving_merchant_id,canonical_product_id,manufacturing_year,
-             confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
-             attempt_no,idempotency_key)
-           VALUES (?,?,?,?,?,?,?,?,1,0,?,?)`,
-        ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
-          origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
-          attemptNo,data.idempotencyKey),
-        db.prepare(
-          "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
-        ).bind(originNotificationId,actor.id,routeId,title,originMessage),
-        db.prepare(
-          "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
-        ).bind(receiverNotificationId,receiver.owner_id,"stockout_referral",routeId,title,receiverMessage),
-        db.prepare(
-          "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=? AND route_status='created'",
-        ).bind(routeId),
-      ];
+    const statements = [
+      db.prepare(
+        `INSERT INTO stockout_referral_routes
+          (id,original_product_id,original_merchant_id,receiving_product_id,
+           receiving_merchant_id,canonical_product_id,manufacturing_year,
+           confirmed_fulfilled_sales,identity_verified,original_stock_at_route,
+           attempt_no,idempotency_key)
+         VALUES (?,?,?,?,?,?,?,?,1,0,?,?)`,
+      ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
+        origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
+        attemptNo,data.idempotencyKey),
+      db.prepare(
+        "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
+      ).bind(originNotificationId,actor.id,routeId,title,originMessage),
+      db.prepare(
+        "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
+      ).bind(receiverNotificationId,receiver.owner_id,"stockout_referral",routeId,title,receiverMessage),
+      db.prepare(
+        "UPDATE stockout_referral_routes SET route_status='restock_notified' WHERE id=? AND route_status='created'",
+      ).bind(routeId),
+    ];
 
-      if (finalAttempt) {
-        statements.push(
-          db.prepare(
-            "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
-          ).bind(routeId),
-        );
-      }
-
-      // D1 batch statements that affect zero rows do not necessarily abort the batch.
-      // This NOT NULL sentinel makes the whole batch roll back unless the route reached
-      // its required terminal state, both distinct recipients have notifications, and
-      // the third-attempt listing trigger actually hid the origin product.
+    if (finalAttempt) {
       statements.push(
         db.prepare(
-          `INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)
-           SELECT ?,NULL,'stockout_referral',?,'route_commit_guard','route commit guard'
-           WHERE NOT EXISTS (
-             SELECT 1 FROM stockout_referral_routes r
-             WHERE r.id=?
-               AND r.route_status=?
-               AND (SELECT COUNT(*) FROM user_notifications n
-                    WHERE n.route_id=r.id AND n.kind='stockout_referral'
-                      AND n.user_id IN (?,?))=2
-               AND (?=0 OR EXISTS (
-                 SELECT 1 FROM products p
-                 WHERE p.id=r.original_product_id AND p.status='paused'
-                   AND p.deleted_at IS NOT NULL AND p.stock=0
-               ))
-           )`,
-        ).bind(uuid(),routeId,routeId,finalAttempt ? "listing_hidden" : "restock_notified",
-          actor.id,receiver.owner_id,finalAttempt ? 1 : 0),
+          "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
+        ).bind(routeId),
       );
+    }
 
-      const results = await db.batch(statements);
+    // A rejected D1 batch promise is ambiguous: the database may have committed
+    // before the acknowledgement was lost. Always reconcile the exact idempotency
+    // key on this first-primary session before deciding whether to retry.
+    statements.push(
+      db.prepare(
+        `INSERT INTO user_notifications (id,user_id,kind,route_id,title,message)
+         SELECT ?,NULL,'stockout_referral',?,'route_commit_guard','route commit guard'
+         WHERE NOT EXISTS (
+           SELECT 1 FROM stockout_referral_routes r
+           WHERE r.id=?
+             AND r.route_status=?
+             AND (SELECT COUNT(*) FROM user_notifications n
+                  WHERE n.route_id=r.id AND n.kind='stockout_referral'
+                    AND n.user_id IN (?,?))=2
+             AND (?=0 OR EXISTS (
+               SELECT 1 FROM products p
+               WHERE p.id=r.original_product_id AND p.status='paused'
+                 AND p.deleted_at IS NOT NULL AND p.stock=0
+             ))
+         )`,
+      ).bind(uuid(),routeId,routeId,finalAttempt ? "listing_hidden" : "restock_notified",
+        actor.id,receiver.owner_id,finalAttempt ? 1 : 0),
+    );
+
+    const batchOutcome = await executeD1BatchWithReadback(
+      () => db.batch(statements),
+      readExistingRoute,
+    );
+
+    if (batchOutcome.kind === "batch") {
+      const results = batchOutcome.value;
       if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
         || !results[2]?.meta?.changes || !results[3]?.meta?.changes
         || (finalAttempt && !results[4]?.meta?.changes)) {
         return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
       }
-    } catch {
-      const retry = await db.prepare(
-        `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
-                r.attempt_no,r.route_status,
-                (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
-                 WHERE n.route_id=r.id AND n.kind='stockout_referral'
-                   AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
-                (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
-                             THEN 1 ELSE 0 END
-                 FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
-         FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
-      ).bind(data.idempotencyKey).first<{
-        id:string; original_product_id:string; original_merchant_id:string;
-        receiving_product_id:string; attempt_no:number; route_status:string;
-        notification_count:number; origin_listing_hidden:number|null;
-      }>();
+    } else if (batchOutcome.kind === "readback") {
+      const retry = batchOutcome.value;
       if (retry && retry.original_merchant_id === actor.id
         && retry.original_product_id === data.originalProductId
         && retry.receiving_product_id === data.receivingProductId) {
@@ -1127,6 +1126,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
           message: "الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها." };
       }
       return { ok: false as const, message: "رفضت قاعدة البيانات إنشاء الإحالة؛ تحقق من أهلية المنتج وتسلسل الإحالات قبل إعادة المحاولة." };
+    } else {
+      return { ok: false as const, message: "تعذر التحقق من نتيجة الإحالة بعد انقطاع الاتصال؛ لم نكرر العملية تلقائيًا حتى لا ننشئ إحالة مزدوجة." };
     }
 
     return { ok: true as const, repeated: false as const, routeId, attemptNo,
