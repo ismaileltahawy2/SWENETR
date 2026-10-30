@@ -523,6 +523,33 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(400);
 
     expect(() => insertReclassification.run(
+      "tab-idempotency-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "tab-key-invalid-destination",
+      1,
+      "EGP",
+      "\t",
+    )).toThrow(/idempotency key must be canonical/);
+    expect(() => insertReclassification.run(
+      "newline-idempotency-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "budget_surplus",
+      "newline-key-invalid-destination",
+      1,
+      "EGP",
+      "\n",
+    )).toThrow(/idempotency key must be canonical/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
+      .toBe(1);
+
+    expect(() => insertReclassification.run(
       "duplicate-idempotency-reclassification",
       "settlement-record",
       "settlement-allocation",
