@@ -1002,7 +1002,7 @@ function HomePage() {
                 <span>{t("الإجمالي التقديري شامل رسوم المشتري", "Estimated total including buyer fee")}</span>
                 <strong>{buyerTotalPreview !== null ? money(buyerTotalPreview, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG") : "—"}</strong>
               </div>
-              <small>{t("تقدير توضيحي وفق سياسة العمولة؛ هذا الطلب غير مدفوع ولن تُحصّل أي رسوم الآن.", "Illustrative estimate under the commission policy; this request is unpaid and no fee is collected now.")}</small>
+              <small>{t("تقدير توضيحي للسياسة الجديدة فقط، وليس تحصيلًا أو قيدًا محاسبيًا؛ هذا الطلب غير مدفوع ولن تُحصّل أي رسوم الآن.", "Illustrative estimate under the commission policy; this request is unpaid and no fee is collected now.")}</small>
             </div>
             <form className="sw-form" onSubmit={handleOrder}>
               <label>
