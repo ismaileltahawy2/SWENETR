@@ -1,5 +1,7 @@
 /**
- * Pure, deterministic accounting helpers for SWENETR's approved commission split.
+ * Legacy v1 amount calculator and deterministic accounting helpers.
+ * The current product policy is documented in docs/MERCHANT-LISTED-PRICE-COMMISSION-POLICY.md;
+ * do not change this 1% v1 rate independently before the forward-only v2 ledger migration.
  * Amounts are integer minor currency units (piastres for EGP); never pass floats.
  *
  * This module deliberately does not settle money or infer referral/product eligibility.
