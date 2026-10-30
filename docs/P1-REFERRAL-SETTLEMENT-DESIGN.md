@@ -398,3 +398,23 @@ Important boundary: these database constraints establish uniqueness, immutabilit
 The amount-update guards are defense in depth, not a supported correction workflow: the original reward financial-fact immutability triggers already reject amount edits. No new amount-adjustment path is authorized by this review. Any correction must use a separately designed, append-only compensating workflow rather than editing a reward in place.
 
 No runtime writer, payout path, or schema change was introduced by this audit. This section records source-level constraints and remaining application-layer proof requirements; it does not claim a new test execution.
+
+## Evidence checkpoint — 2026-10-30 (documentation reconciliation)
+
+The design above records earlier blockers and proposals. The following later work now exists on branch `fix/referral-settlement-calendar-timestamp-20261029` at commit `c76b636d3cccc034106a5013e4899ec2d99f39ef`:
+
+- Route-to-order intent and fulfilled-sale evidence are now represented by the `stockout_route_order_intents` and `stockout_route_fulfilled_evidence` relations (migration `0120_stockout_route_order_evidence.sql`). The order/route/product/merchant/canonical-identity joins are checked by the read-only attribution resolver.
+- `loadVerifiedReferralSettlementAttribution` resolves verified registration ancestry and distinct route merchants from persisted evidence. It is a read-only resolver; it does not create reward rows or move reserve value.
+- `buildReferralSettlementPlan` and the distribution helpers calculate the two separate 20% components, preserve the approved geometric tree rule and equal merchant split, and reconcile every minor unit to the aggregate 40% referral component.
+- Migrations `0122_referral_reserve_reclassification_ledger.sql` and `0123_referral_reserve_net_pool_conservation.sql` define the append-only settlement/reclassification ledger, held destination guards, and shared reserve accounting. Migrations `0130`–`0132` strengthen update and attribution immutability; `0134` and `0135` enforce canonical commit timestamps and idempotency-key boundaries.
+- The current exact-commit CircleCI combined status for `c76b636d3cccc034106a5013e4899ec2d99f39ef` is `ci/circleci: verify = success`. This is evidence for the configured CI workflow at that SHA only.
+
+### Still not implemented or authorized
+
+- No runtime settlement writer currently connects the resolver and pure plan to the reclassification/destination tables. The schema is a guarded design contract, not an operating settlement service.
+- No production D1/Worker concurrency proof, authenticated end-to-end test, or real payout is established by this CI result.
+- Reward destinations remain held; payout, currency conversion, SWENETR issuance, deployment, and public release remain disabled.
+- Before a writer is considered, its server-side transaction/batch contract must prove stable idempotent replay, concurrent allocation safety, exact affected-row reconciliation, rollback on any partial failure, immutable attribution snapshots, and a read-after-write reconciliation of the full reserve. It must use the resolver output rather than client-supplied beneficiaries.
+- Keep the approved 50/20/20/10 policy unchanged. This checkpoint does not authorize a commission-rate or entitlement-policy change.
+
+This checkpoint supersedes only the earlier evidence statements that said the route-evidence schema/resolver or all CI execution were absent. Historical findings remain preserved as history; the outstanding runtime and payout gates remain in force.
