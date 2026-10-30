@@ -208,3 +208,13 @@ test("fails closed if persisted route participants contain an attempt later than
   }), "allocation-1");
   expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
+
+
+test("snapshot rejects a beneficiary cohort that omits the original merchant", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
+  if (!result.ok) throw new Error("Expected verified settlement attribution.");
+  expect(() => buildReferralSettlementAttributionSnapshot({
+    ...result,
+    eligibleMerchantIds: ["merchant-a", "merchant-b"],
+  })).toThrow(/must equal the distinct original and receiving merchants/);
+});
