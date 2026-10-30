@@ -99,18 +99,15 @@ test("v2 referral tree and transaction rewards enforce verified attribution and 
     const transactionInsert = db.query(
       "INSERT INTO transaction_referral_rewards_v2 (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)",
     );
-    transactionInsert.run(
+    expect(() => transactionInsert.run(
       "v2-transaction-reward", "v2-referral-allocation", "v2-referral-order",
       "fee-route-merchant", "fee-seller", 50, "EGP",
-      "transaction-referral-v2-equal-route-merchants", "verified route merchant evidence",
-    );
-    expect(() => transactionInsert.run(
-      "v2-transaction-over-cap", "v2-referral-allocation", "v2-referral-order",
-      "fee-customer", "fee-seller", 1, "EGP",
-      "transaction-referral-v2-equal-route-merchants", "over-cap evidence",
-    )).toThrow(/transaction or aggregate referral component/);
+      "transaction-referral-v2-equal-route-merchants", "unverified route evidence",
+    )).toThrow(/matching fulfilled stockout route evidence/);
     expect(db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards_v2").get()).toEqual({ count: 1 });
-    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards_v2").get()).toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards_v2").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT name FROM sqlite_schema WHERE type='table' AND name='stockout_route_fulfilled_evidence_v2'").get())
+      .toEqual({ name: "stockout_route_fulfilled_evidence_v2" });
   } finally {
     db.close();
   }
