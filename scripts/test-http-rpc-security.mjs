@@ -295,6 +295,22 @@ VALUES
   ('rpc-stockout-sale-2','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 2','01000000002','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout'),
   ('rpc-stockout-sale-3','rpc-product-stockout-history','rpc-merchant-a','Stockout fixture customer 3','01000000003','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-stockout-key-race','SWENETR Test Brand','RPC Stockout Key Race','new','["SWENETR Test Brand","RPC Stockout Key Race","2021","new"]','verified',datetime('now'));
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-origin','rpc-merchant-a','RPC stockout key-race origin',1000,'EGP',0,'active','rpc-canonical-stockout-key-race');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-receiver-c','rpc-merchant-c','RPC stockout key-race receiver C',1000,'EGP',5,'active','rpc-canonical-stockout-key-race');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-receiver-d','rpc-merchant-d','RPC stockout key-race receiver D',1000,'EGP',5,'active','rpc-canonical-stockout-key-race');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-key-race-history','rpc-merchant-a','RPC stockout key-race sales history',1000,'EGP',3,'active','rpc-canonical-stockout-key-race');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+  ('rpc-stockout-key-race-sale-1','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 1','01000000051','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race'),
+  ('rpc-stockout-key-race-sale-2','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 2','01000000052','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race'),
+  ('rpc-stockout-key-race-sale-3','rpc-product-stockout-key-race-history','rpc-merchant-a','Key race customer 3','01000000053','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-stockout-key-race');
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-stockout-underqualified','SWENETR Test Brand','RPC Underqualified Model','new','["SWENETR Test Brand","RPC Underqualified Model","2020","new"]','verified',datetime('now'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-underqualified','rpc-merchant-a','RPC underqualified stockout origin',1000,'EGP',0,'active','rpc-canonical-stockout-underqualified');
@@ -319,6 +335,50 @@ VALUES
   }
   const stockoutSaleEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' THEN 1 ELSE 0 END),0)||'|'||COALESCE(SUM(CASE WHEN status='fulfilled' AND canonical_product_id='rpc-canonical-stockout' AND merchant_id='rpc-merchant-a' THEN 1 ELSE 0 END),0) FROM orders WHERE id IN ('rpc-stockout-sale-1','rpc-stockout-sale-2','rpc-stockout-sale-3');"]);
   if (!stockoutSaleEvidence.includes("3|3|3")) throw new Error("Stockout eligibility fixtures did not produce three Worker-fulfilled sales for the exact canonical identity: " + stockoutSaleEvidence);
+
+
+  // Competing requests with different idempotency keys may serialize as one or
+  // two contiguous attempts. They must never duplicate an attempt or recipient.
+  for (const saleId of ["rpc-stockout-key-race-sale-1","rpc-stockout-key-race-sale-2","rpc-stockout-key-race-sale-3"]) {
+    const fulfilled = await postServerFunction(id, { orderId: saleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+    if (fulfilled.response.status >= 500 || !(fulfilled.okValue?.t === 2 && fulfilled.okValue?.s === 2)) {
+      throw new Error("Different-key stockout race fixture sale could not be fulfilled: " + saleId + " " + fulfilled.body.slice(0, 800));
+    }
+  }
+  const differentKeyRace = await Promise.allSettled([
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-key-race-origin",
+      receivingProductId: "rpc-product-stockout-key-race-receiver-c",
+      idempotencyKey: "10000000-0000-4000-8000-000000000033",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-product-stockout-key-race-origin",
+      receivingProductId: "rpc-product-stockout-key-race-receiver-d",
+      idempotencyKey: "10000000-0000-4000-8000-000000000034",
+    }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  const differentKeyTransportErrors = differentKeyRace.filter((x) => x.status === "rejected").map((x) => String(x.reason));
+  if (differentKeyTransportErrors.length) {
+    throw new Error("Different-key concurrent stockout requests failed at transport: " + JSON.stringify(differentKeyTransportErrors));
+  }
+  const differentKeyResults = differentKeyRace.map((x) => x.value);
+  if (differentKeyResults.some((x) => x.response.status >= 500 ||
+      !(x.okValue?.t === 2 && (x.okValue?.s === 2 || x.okValue?.s === 3)))) {
+    throw new Error("Different-key concurrent stockout requests returned an unexpected result: " +
+      JSON.stringify(differentKeyResults.map((x) => ({ status: x.response.status, body: x.body.slice(0, 800), ok: x.okValue }))));
+  }
+  const differentKeyRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(MIN(attempt_no),0)||'|'||COALESCE(MAX(attempt_no),0)||'|'||(SELECT COUNT(*) FROM (SELECT attempt_no FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-key-race-origin' GROUP BY attempt_no HAVING COUNT(*)>1))||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-product-stockout-key-race-origin' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT COUNT(DISTINCT receiving_merchant_id) FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-key-race-origin') FROM stockout_referral_routes WHERE original_product_id='rpc-product-stockout-key-race-origin';"]);
+  const raceStateMatch = differentKeyRaceState.match(/(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)\|(\d+)/);
+  if (!raceStateMatch) throw new Error("Could not parse different-key race ledger: " + differentKeyRaceState);
+  const [, routeCountText, minAttemptText, maxAttemptText, duplicateAttemptText, notificationCountText, receiverCountText] = raceStateMatch;
+  const routeCount = Number(routeCountText);
+  if (routeCount < 1 || routeCount > 2 || Number(minAttemptText) !== 1 ||
+      Number(maxAttemptText) !== routeCount || Number(duplicateAttemptText) !== 0 ||
+      Number(notificationCountText) !== routeCount * 2 || Number(receiverCountText) !== routeCount) {
+    throw new Error("Different-key concurrent requests left non-contiguous attempts, duplicate attempts, missing notifications, or reused receivers: " + differentKeyRaceState);
+  }
+  console.log("[http-rpc-security] different-key concurrent stockout requests preserved a contiguous attempt sequence, unique receivers, and exactly two notifications per committed route.");
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
