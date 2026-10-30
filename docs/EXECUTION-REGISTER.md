@@ -1801,3 +1801,12 @@ GitHub reports `ci/circleci: verify = success` for exact commit `44cbf12f18e31df
 - third-attempt terminal hide and post-terminal fourth-request rejection.
 
 Different-key concurrent requests competing for the same next attempt and explicit response-loss-after-commit injection remain unverified. No payout, referral-beneficiary settlement writer, deployment, or public release was enabled.
+
+
+## Distinct-key stockout race and acknowledgement-retry tests — 2026-10-30
+
+- `7e9d3d03268ea4569a030fe64e99203fad273acb` adds a separate verified canonical-product fixture with three fulfilled sales, then races two Worker RPC route requests using different idempotency keys and different receiving merchants. The durable-state assertion allows one or two committed attempts depending on serialization timing, but requires contiguous attempt numbers, no duplicate attempt number, unique receivers, and exactly two recipient notifications per committed route.
+- `93de965da5f6a77ca071a6b8db20f5aa4b7cef13` adds a client-acknowledgement-loss simulation: the harness deliberately discards the first completed request's response, verifies the D1 commit, retries with the exact same key and payload, and asserts the route and two notifications remain singular.
+- The second test simulates loss of the client acknowledgement after handler completion. It does **not** inject a network failure between D1 commit and socket delivery; true transport-level response-loss injection remains open.
+- At the time of this register update, GitHub has not yet reported a CI status for these new commits. They are source changes only and are **not execution-verified**. Do not mark them passed until a no-cost CI result for the exact commit is green.
+- No production/preview database, settlement writer, reserve release, payout, commission-rate change, deployment, or public release was touched.
