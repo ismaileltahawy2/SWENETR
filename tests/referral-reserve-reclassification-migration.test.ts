@@ -119,6 +119,31 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
     }
     expect(() => insertSettlement.run("settlement-valid-snapshot", "allocation-x", "order-x", "reserve-x", "valid-snapshot-key", "EGP", valid, "preparing", null))
       .toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+
+    const repeatedRuleVersionSnapshot = JSON.stringify({
+      schemaVersion: 1,
+      allocationId: "allocation-x",
+      orderId: "order-x",
+      reserveId: "reserve-x",
+      currency: "EGP",
+      ancestry: {
+        userIds: ["root-user", "parent-user"],
+        edgeIds: ["edge-root", "edge-parent"],
+        ruleVersions: ["tree-v1", "tree-v1"],
+      },
+      transactionReferral: { merchantIds: [], routeIds: [] },
+    });
+    expect(() => insertSettlement.run(
+      "settlement-repeated-rule-version",
+      "allocation-x",
+      "order-x",
+      "reserve-x",
+      "repeated-rule-version-key",
+      "EGP",
+      repeatedRuleVersionSnapshot,
+      "preparing",
+      null,
+    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
   } finally {
     db.close();
   }
