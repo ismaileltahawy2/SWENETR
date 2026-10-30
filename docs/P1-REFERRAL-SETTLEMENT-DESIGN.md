@@ -553,3 +553,8 @@ A migration regression seeds exact held source/reclassification facts, attempts 
 
 
 The v2 database snapshot guard also binds the participant cohort to the settlement's own source order: a non-empty route-participant list requires a route intent for the settlement order and must include that exact order/allocation evidence. Every participant must belong to the same original product, original merchant, canonical product identity, and manufacturing year as the current route chain, and cannot come from a later attempt. Conversely, a source order without a route intent must have empty transaction-route evidence. This prevents valid-but-unrelated route evidence from being attached to an otherwise valid settlement.
+
+
+### Beneficiary identity immutability — 2026-10-30
+
+Migration `0139_referral_reward_beneficiary_immutable.sql` makes the beneficiary identity immutable for v2 registration-tree and transaction-referral rewards. This closes the post-insert reassignment path that would otherwise bypass the new insert-time snapshot-membership guards. The regression test creates v2 rewards without a held reserve, attempts to change each beneficiary field, and verifies both updates are rejected and the original IDs remain persisted. This protects attribution identity independently of reserve status.
