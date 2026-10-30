@@ -441,3 +441,27 @@ All array identities must be unique, non-empty, trimmed strings; malformed JSON,
 Regression cases were added in `tests/referral-reserve-reclassification-migration.test.ts`. An isolated SQLite execution confirmed that the trigger accepts a structurally valid snapshot and rejects malformed, mismatched, duplicate, and whitespace-only identities. The full configured CircleCI verification for commit `b98e08342d9cb8d27d97e118ed00a4721c73c88a` reports `ci/circleci: verify = success`.
 
 This validates snapshot structure and header identity only. It does not prove that snapshot values were produced by the trusted resolver, does not add a runtime settlement writer, and does not authorize held rewards or payout. The future writer must serialize the resolver output server-side and insert the header, reclassification rows, held destinations, and final commit marker in one atomic transaction.
+
+### Atomic writer and retry contract — design gate, 2026-10-30
+
+The settlement tables are append-only and uniquely bind one allocation, order, reserve, and idempotency key. Reclassification rows and destination rows are accepted only while the parent settlement is `preparing`; the final transition to `committed` is guarded by full component and destination conservation. These database guards are necessary but are not, by themselves, a runtime writer.
+
+The future D1 writer must use one atomic `db.batch([...])` for the complete state transition. It must not split the operation across independent batches or leave a durable `preparing` header between requests. The ordered statements must:
+
+1. Insert the settlement header in `preparing` with the canonical versioned snapshot serialized from the trusted server-side attribution resolver output.
+2. Insert one append-only reclassification for every positive planned destination, each with a deterministic destination identity and idempotency key.
+3. Insert the corresponding reward or Budget Surplus destination rows in `held` state, matching the predeclared reclassification exactly.
+4. Transition the same header from `preparing` to `committed` with the canonical timestamp. The commit guard must reject any incomplete or over/under-allocated pool.
+5. After the batch response, read back the settlement and full allocation-level ledger totals; do not report success based only on a submitted batch or statement count.
+
+Retry and ambiguous-outcome rules:
+
+- The settlement idempotency key must be deterministic and server-owned for the allocation and schema/rule version; a client must not choose a fresh key to retry the same allocation.
+- Before writing, look up by idempotency key and by allocation. If a committed row exists and its immutable source identity and snapshot match the current request, return the persisted result as a replay. If the key or allocation exists with a different identity/snapshot, return an idempotency conflict and write nothing.
+- If a batch outcome is ambiguous (timeout/connection loss), perform the same lookup and full read-after-write reconciliation before deciding whether to retry. Never assume that a lost response means rollback.
+- Unique constraints on allocation, order, reserve, destination identity, and idempotency keys are the final concurrent-writer race guards. A uniqueness conflict must be reconciled against the persisted row; it must not be converted into a second key or a second payout.
+- A failed batch must leave no partial header, reclassification, reward, or surplus rows. If that invariant cannot be demonstrated by integration tests against the deployed D1-compatible runtime, keep the writer disabled.
+
+Open owner-policy gate: the current route resolver returns a set of merchants supported by fulfilled route evidence, but the business rule defining which of those merchants actually earn the 20% transaction-referral component remains undecided. Do not turn that candidate set into monetary beneficiaries until the owner approves the eligibility rule. Until then, no production settlement writer or payout is authorized.
+
+Required writer tests before implementation can be called complete: exact replay; same key/different identity conflict; same allocation/different key conflict; concurrent same-allocation requests; batch failure after each statement position with full rollback; response-loss/ambiguous-outcome recovery; exact reserve and component conservation; destination snapshot equality; and read-after-write reconciliation. These tests must run in the D1-compatible integration environment, not only in pure helper tests.
