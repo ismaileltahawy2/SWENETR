@@ -286,3 +286,7 @@ Extended the migrated-SQLite attribution fixture with a third, later route attem
 ### Fail-closed future-attempt unit regression — 2026-10-30
 
 Added a focused resolver unit test that injects a participant row whose attempt number is later than the current allocation's route attempt. The resolver must reject the inconsistent evidence set with `invalid_route_evidence`, rather than silently trusting a caller/test reader that returns rows outside the SQL cutoff. Together with the migrated-SQLite regression added immediately before this note, coverage now checks both the database query cutoff and the resolver's defensive row validation. Commit: `9b683199410811404f7120ffcfac1813a67c6bd0`. CI verification is pending until a status result is recorded. No business entitlement rule or payout permission is changed.
+
+### Settlement-header idempotency regression — 2026-10-30
+
+Added a migrated-SQLite regression proving the settlement header enforces both identity dimensions: one settlement per allocation (a second header with a different key is rejected) and global idempotency-key uniqueness across distinct fulfilled v2 allocations (a second allocation cannot reuse the first header's key). The test also verifies both rejected attempts leave exactly one preparing header and do not mutate its identity/status. Commit: `18640d7aa4c93396dba98eb491c95b9779b845c5`. This is schema-level protection only; it does not implement retry/resume behavior, write destinations, commit a settlement, or release a reserve.
