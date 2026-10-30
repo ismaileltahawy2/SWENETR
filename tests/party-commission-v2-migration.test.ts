@@ -841,6 +841,15 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     ).run("legacy-v1-reserve", "legacy-v1-allocation", "referral", 40, "held_for_review");
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("legacy-referrer", "Legacy Referrer", "legacy-referrer@example.invalid", "hash", "salt", "merchant");
+    const legacyReferralCode = db.query<{ referral_code: string }, [string]>(
+      "SELECT referral_code FROM user_referral_codes WHERE user_id=?",
+    ).get("legacy-referrer")!.referral_code;
+    db.query(
+      "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,rule_version,verified_at) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-v1-referral-edge", "legacy-referrer", "fee-customer", legacyReferralCode,
+      "verified", "legacy verified registration evidence", "referral-tree-v1-parent-half-child", "2026-10-01T00:00:00Z",
+    );
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("legacy-association-merchant", "Legacy Association Merchant", "legacy-association@example.invalid", "hash", "salt", "merchant");
     db.query(
@@ -885,6 +894,8 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
       "legacy-v1-surplus-key",
     );
 
+    const referralCodeBefore = db.query("SELECT * FROM user_referral_codes WHERE user_id=?").get("legacy-referrer");
+    const referralEdgeBefore = db.query("SELECT * FROM referral_tree_edges WHERE id=?").get("legacy-v1-referral-edge");
     const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation");
     const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve");
     const treeRewardBefore = db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward");
@@ -898,6 +909,8 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
       }
     }
 
+    expect(db.query("SELECT * FROM user_referral_codes WHERE user_id=?").get("legacy-referrer")).toEqual(referralCodeBefore);
+    expect(db.query("SELECT * FROM referral_tree_edges WHERE id=?").get("legacy-v1-referral-edge")).toEqual(referralEdgeBefore);
     expect(db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation")).toEqual(allocationBefore);
     expect(db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve")).toEqual(reserveBefore);
     expect(db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward")).toEqual(treeRewardBefore);
