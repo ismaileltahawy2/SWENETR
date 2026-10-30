@@ -77,6 +77,16 @@ test("rejects mismatched ancestry array lengths and incomplete transaction evide
   }))).toThrow("transaction-referral merchant and route evidence");
 });
 
+test("rejects attribution flags that disagree with the resolver evidence arrays", () => {
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    hasRegistrationAttribution: false,
+  }))).toThrow("registration-attribution flag");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    hasTransactionAttribution: false,
+  }))).toThrow("transaction-attribution flag");
+});
+
 test("rejects duplicate, whitespace, and malformed identities", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     eligibleMerchantIds: ["merchant-b", "merchant-b"],
