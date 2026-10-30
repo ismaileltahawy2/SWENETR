@@ -518,3 +518,15 @@ Two resolver/snapshot integration defects are corrected in the current branch:
 - Integrated branch head `63ed88a7b262b7d2d83168b703c21cf0db46ab0c` includes the ancestry boundary fix, per-edge rule-version alignment, pure resolver/snapshot integration test, and database-level repeated-version regression. CircleCI reports `ci/circleci: verify = success` for that exact head: [verification run](https://app.circleci.com/workflow/98160d4a-7b2b-4227-a1c4-b4164a726a09/job/afc7993a-db0d-4a1a-868a-9e76e7c8ea06). The integrated code/test slice is execution-verified on this head.
 
 No settlement writer, reserve reclassification, reward release, payout, rate change, or deployment is part of this correction.
+
+
+### Important resolver scope limit — receiving-merchant evidence is not the approved beneficiary rule
+
+The current read-only resolver's `eligibleMerchantIds` field is populated from `stockout_route_fulfilled_evidence.receiving_merchant_id` values only. It does not currently include `original_merchant_id` as a candidate. Therefore:
+
+- This field represents a verified receiving-merchant evidence cohort, **not** a final entitlement decision.
+- It is not sufficient to implement the still-open owner choices involving the original merchant or a split between original and receiving merchants.
+- Do not pass this field directly into a production reward writer or describe its members as entitled beneficiaries.
+- Before the settlement writer is built, revise the attribution snapshot to preserve the role-specific original/receiving merchant evidence and then apply only the owner-approved beneficiary rule to the pure distribution plan.
+
+This limitation is documented now so the existing read-only resolver cannot be mistaken for having closed the transaction-referral policy gate.
