@@ -11,7 +11,7 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The platform commission is calculated separately as 1% of gross sale value and is not a merchant price uplift.
+- Preserve the merchant-listed product price. The current owner-approved standard-sale platform commission is 2.5% of gross sale value, charged 1.25% to the buyer and 1.25% to the seller; it is not a merchant price uplift. The auction commission is 10% total, replacing (not adding to) the standard rate, charged 5% to each party. Auction proceeds' internal allocation and settlement timing remain a separately gated policy item until the owner-approved ledger design is documented.
 - Commission allocation policy: 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. Apply the saved order-level commission snapshot and approved policy version; do not revive superseded 50/40/10 implementations.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
@@ -57,7 +57,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate 1% from gross sale value using the approved rounding policy and safe integer bounds.
+1. Keep merchant-listed price unchanged; calculate the 2.5% standard-sale fee from gross sale value, split 1.25% buyer / 1.25% seller; auction fee is 10% total (5% per party) and replaces the standard fee. Use integer-safe arithmetic, immutable per-party fee facts, and explicit policy versions.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
