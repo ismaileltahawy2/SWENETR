@@ -49,6 +49,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
       "trg_commission_referral_settlement_attribution_snapshot_valid",
+      "trg_commission_referral_settlement_beneficiary_cohort_valid",
     ) as Array<{ type: string; name: string }>;
 
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
@@ -65,8 +66,9 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
       "trg_commission_referral_settlement_attribution_snapshot_valid",
+      "trg_commission_referral_settlement_beneficiary_cohort_valid",
     ]));
-    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(10);
+    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(11);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
