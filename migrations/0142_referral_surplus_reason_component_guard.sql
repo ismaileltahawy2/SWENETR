@@ -14,11 +14,8 @@ WHEN OLD.status='preparing' AND NEW.status='committed'
        (
          x.component_key='referral_tree'
          AND (
-           (d.reason='no_referral_attribution'
-             AND json_array_length(NEW.attribution_snapshot,'$.ancestry.userIds')<>0)
-           OR
-           (d.reason='referral_minor_unit_remainder'
-             AND json_array_length(NEW.attribution_snapshot,'$.ancestry.userIds')=0)
+           d.reason<>'no_referral_attribution'
+           OR json_array_length(NEW.attribution_snapshot,'$.ancestry.userIds')<>0
          )
        )
        OR
