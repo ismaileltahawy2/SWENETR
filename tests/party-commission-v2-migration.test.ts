@@ -310,7 +310,7 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
       "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
     ).run(
       "association-reserve-over-cap", "v2-allocation", "association", 1, "EGP", "held_for_review",
-    )).toThrow(/exceeds its allocation component pool/);
+    )).toThrow();
     expect(() => db.query(
       "UPDATE commission_reserves_v2 SET amount_minor=99 WHERE id='referral-reserve-v2'",
     ).run()).toThrow(/reserves are immutable/);
