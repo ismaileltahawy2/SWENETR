@@ -131,6 +131,8 @@ VALUES ('rpc-merchant-b','RPC Test Merchant B','rpc-merchant-b@example.invalid',
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-merchant-c','RPC Test Merchant C','rpc-merchant-c@example.invalid','unused','unused','merchant');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-merchant-d','RPC Test Merchant D','rpc-merchant-d@example.invalid','unused','unused','merchant');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
@@ -170,6 +172,10 @@ INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canoni
 VALUES ('rpc-product-stockout-origin','rpc-merchant-a','RPC stockout origin fixture',1000,'EGP',0,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
 VALUES ('rpc-product-stockout-receiver','rpc-merchant-b','RPC stockout receiver fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-c','rpc-merchant-c','RPC stockout receiver C fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
+VALUES ('rpc-product-stockout-receiver-d','rpc-merchant-d','RPC stockout receiver D fixture',1000,'EGP',5,'active','rpc-canonical-stockout');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-zero-price','rpc-merchant-a','RPC zero-price fixture',0,'EGP',2,'active');
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -853,7 +859,7 @@ VALUES
   // routed order has been fulfilled and its immutable evidence has been checked.
   const stockoutSecondAttempt = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin",
-    receivingProductId: "rpc-product-stockout-receiver",
+    receivingProductId: "rpc-product-stockout-receiver-c",
     idempotencyKey: "10000000-0000-4000-8000-000000000029",
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (stockoutSecondAttempt.response.status >= 500 ||
@@ -869,7 +875,7 @@ VALUES
 
   const stockoutThirdAttempt = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin",
-    receivingProductId: "rpc-product-stockout-receiver",
+    receivingProductId: "rpc-product-stockout-receiver-d",
     idempotencyKey: "10000000-0000-4000-8000-000000000030",
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (stockoutThirdAttempt.response.status >= 500 ||
