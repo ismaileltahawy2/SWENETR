@@ -3,6 +3,19 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
+
+function snapshotFor(allocationId: string, orderId: string, reserveId: string, currency: string) {
+  return JSON.stringify({
+    schemaVersion: 1,
+    allocationId,
+    orderId,
+    reserveId,
+    currency,
+    ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    transactionReferral: { merchantIds: [], routeIds: [] },
+  });
+}
+
 function createDatabase() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
@@ -35,6 +48,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_transaction_referral_reward_update_requires_reclassification",
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
+      "trg_commission_referral_settlement_attribution_snapshot_valid",
     ) as Array<{ type: string; name: string }>;
 
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
@@ -50,8 +64,9 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_transaction_referral_reward_update_requires_reclassification",
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
+      "trg_commission_referral_settlement_attribution_snapshot_valid",
     ]));
-    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(9);
+    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(10);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
@@ -83,6 +98,31 @@ test("append-only deletion and immutability triggers are installed for referral 
   }
 });
 
+test("referral settlement rejects malformed or mismatched attribution snapshot JSON", () => {
+  const db = createDatabase();
+  try {
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)",
+    );
+    const valid = snapshotFor("allocation-x", "order-x", "reserve-x", "EGP");
+    for (const invalid of [
+      "not-json",
+      JSON.stringify({ schemaVersion: 2 }),
+      JSON.stringify({ schemaVersion: 1, allocationId: "wrong", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: [], edgeIds: [], ruleVersions: [] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
+      JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["user-a"], edgeIds: [], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
+      JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["user-a", "user-a"], edgeIds: ["edge-a", "edge-b"], ruleVersions: ["tree-v1", "tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
+      JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: [], edgeIds: [], ruleVersions: [] }, transactionReferral: { merchantIds: ["merchant-a", "merchant-a"], routeIds: ["route-a"] } }),
+    ]) {
+      expect(() => insertSettlement.run("settlement-invalid-snapshot", "allocation-x", "order-x", "reserve-x", "invalid-snapshot-key", "EGP", invalid, "preparing", null))
+        .toThrow(/attribution snapshot must be valid versioned JSON/);
+    }
+    expect(() => insertSettlement.run("settlement-valid-snapshot", "allocation-x", "order-x", "reserve-x", "valid-snapshot-key", "EGP", valid, "preparing", null))
+      .toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+  } finally {
+    db.close();
+  }
+});
+
 test("referral settlement source guard rejects unverified or missing source records", () => {
   const db = createDatabase();
   try {
@@ -97,7 +137,7 @@ test("referral settlement source guard rejects unverified or missing source reco
       "missing-reserve",
       "settlement-key-without-source",
       "EGP",
-      "verified-attribution-snapshot",
+      snapshotFor("missing-allocation", "missing-order", "missing-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
@@ -167,7 +207,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "settlement-wrong-currency-key",
       "USD",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "USD"),
       "preparing",
       null,
     )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
@@ -298,7 +338,7 @@ test("referral settlement cannot commit before both referral components are full
       "   ",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    )).toThrow(/attribution snapshot must be valid versioned JSON/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
@@ -777,7 +817,7 @@ test("referral settlement transaction rollback leaves no partial facts and permi
 
     const settle = db.transaction(() => {
       db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", "verified-rollback-snapshot", "preparing", null);
+        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", snapshotFor("rollback-allocation", "rollback-order", "rollback-reserve", "EGP"), "preparing", null);
       const insertReclassification = db.query(
         "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
       );
