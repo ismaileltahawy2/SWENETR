@@ -10,9 +10,9 @@ The current 1% assumption is enforced in multiple layers:
 1. `migrations/0005_merchant_association_pool.sql` creates `commission_allocations` with a table CHECK:
    `commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER)`.
    This enforces the legacy 1% rounded fee even if application code changes.
-2. `src/lib/commerce/commission-allocation.ts` defines `COMMISSION_RATE_BASIS_POINTS = 100` and uses the v1 50/40/10 helper; the v2 helper only changes the internal 50/20/20/10 split.
-3. `src/lib/commerce/commission-tahawy.ts` defines `COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n`, which is exactly 1% at 100,000,000 TAHAWY per minor currency unit.
-4. `src/lib/api/commerce.functions.ts` creates the commission allocation on fulfillment using the 1% helper and separately computes TAHAWY from gross sale basis.
+2. `src/lib/commerce/commission-allocation.ts` contains both a legacy 1% + 50/40/10 helper (`calculateCommissionAllocation`) and a separate fixed 50/20/20/10 component helper (`calculateFixedCommissionComponents`). The current fulfillment handler calls the legacy helper only to calculate the 1% total, then immediately applies the 50/20/20/10 helper to that total. Do not mistake the old helper's 50/40/10 output shape for the actual current fulfillment allocation.
+3. `src/lib/commerce/commission-tahawy.ts` defines `COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n`, exactly 1% at 100,000,000 TAHAWY per minor currency unit; `splitCommissionTahawy` divides that amount 50/20/20/10.
+4. `src/lib/api/commerce.functions.ts` creates the commission allocation on fulfillment using the legacy 1% total calculator, applies 50/20/20/10 to the combined total, and computes the matching 1% TAHAWY pool. Thus the live fulfillment writer is currently **1% total with 50/20/20/10 internal allocation**, not 2.5% party-paid.
 5. `migrations/0006_fulfillment_ledger_invariant.sql` requires a commission allocation for a fulfilled order.
 6. `migrations/0061_commission_basis_matches_merchant_sale_total.sql` fixes the commission basis to the merchant-listed sale total. This remains correct and should not be weakened.
 
@@ -31,7 +31,7 @@ The allocation row is a parent identity for multiple immutable ledgers and guard
 - `commission_referral_settlements`
 - `commission_reserve_reclassifications`
 
-Their constraints include currency/identity consistency, per-component pool caps, conservation, immutable attribution, idempotency, terminal-state rules, reserve reclassification requirements, and fail-closed settlement. Replacing only the commission allocation insert would strand these references or bypass accounting invariants.
+Their constraints include currency/identity consistency, per-component pool caps, conservation, immutable attribution, idempotency, terminal-state rules, reserve reclassification requirements, and fail-closed settlement. The stockout evidence table `stockout_route_fulfilled_evidence` also has a direct FK to `commission_allocations` and an insert trigger joining the fulfilled order to that exact allocation. Replacing only the commission allocation insert would strand these references or bypass accounting invariants.
 
 ## Preferred migration direction to evaluate
 
@@ -89,6 +89,19 @@ Each v2 child must reference the v2 allocation/event identity explicitly; do not
 ### Order snapshot contract
 Add immutable `commission_policy_version` and `commission_transaction_type` fields to orders. New standard orders snapshot the v2 standard policy; future auction orders must be created only by an auction-specific server flow. The order/fulfillment guard must select exactly one required ledger path from this immutable snapshot and reject both missing and duplicate fee events/allocations.
 
+## Exact current writer audit — 2026-10-30
+
+This audit corrects an easy-to-miss distinction in the legacy helper names:
+
+- The database table `commission_allocations` still has the hard 1% CHECK from migration `0005`: `commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER)`. This blocks a 2.5% standard commission regardless of application-side arithmetic.
+- The current `updateOrderStatus(... status='fulfilled')` handler imports both `calculateCommissionAllocation` and `calculateFixedCommissionComponents`. It calls the former to derive only the legacy 1% rounded total, then calls the latter to apportion that total 50/20/20/10. It persists the 50/20/20/10 rule version and four TAHAWY components.
+- The current TAHAWY writer still calls `calculateCommissionTahawy(grossMinor)`, whose rate is 1%, and then `splitCommissionTahawy`, whose internal split is 50/20/20/10.
+- Therefore, **current fulfilled-sale behavior = 1% total commission with 50/20/20/10 internal allocation**. The new party-fee calculator's 2.5% / 10% figures are not wired into order fulfillment, and buyer/seller party fee facts are not persisted by the current writer.
+- `migrations/0065_versioned_commission_split_guard.sql` already accepts both the historical `commission-split-v1-50-40-10` and `commission-split-v2-50-20-20-10` versions. The v1 50/40/10 helper remains in the module for compatibility, but it is not the split helper used by the inspected current fulfillment path.
+- `stockout_route_fulfilled_evidence.allocation_id` directly references the legacy allocation table. Its insert guard verifies that the referenced allocation belongs to the exact fulfilled order and route intent; this needs a separately versioned v2 evidence relationship.
+
+This audit is based on the checked-in SQL and TypeScript at the branch head, not a live D1 execution. It is source inspection evidence only.
+
 ## Required order and fulfillment contract changes
 
 1. Snapshot transaction type and commission policy version on order creation so a retry cannot switch standard/auction fee policy.
@@ -109,7 +122,7 @@ The migration must explicitly review and either preserve or replace the followin
 | 0005, 0008, 0028, 0061 | 1% legacy table CHECK, accepted-order basis/currency match, immutable order financial basis | New fee-event rate checks; exact immutable gross basis/currency; preserve v1 history |
 | 0006 | Fulfilled order requires commission allocation | Policy-version-aware fulfillment guard for exactly one v1 or v2 path |
 | 0016, 0032, 0057 | Reserve and Association pool caps | Rebuild caps against v2 allocation and all v2 reward/reserve/surplus rows |
-| 0034, 0035, 0043, 0064, 0065 | Immutable allocation facts and versioned 50/20/20/10 split | V2 immutable event/allocation facts and standard-sale 50/20/20/10 only |
+| 0034, 0035, 0043, 0064, 0065 | Immutable allocation facts; 0065 explicitly accepts historical 50/40/10 v1 and 50/20/20/10 v2 allocation versions | V2 immutable event/allocation facts and standard-sale 50/20/20/10 only |
 | 0044–0047, 0051–0053, 0058–0059 | Terminal states, reconciliation gate, positive amounts, payout disabled | Equivalent v2 status and no-payout guards |
 | 0049, 0069, 0085, 0101–0102 | Association eligibility, TAHAWY pool cap, reward conservation/reclassification | V2 exact identity/three-sale checks, caps, and immutable surplus routing |
 | 0055, 0082–0084 | Exact safe integer money/TAHAWY amounts | Safe integer minor units plus exact BigInt TAHAWY snapshots |
