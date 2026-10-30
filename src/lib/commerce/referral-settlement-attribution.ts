@@ -38,11 +38,23 @@ type RouteEvidenceRow = {
 };
 
 type RouteParticipantRow = {
+  evidence_id: string;
   route_id: string;
   order_id: string;
   allocation_id: string;
+  original_merchant_id: string;
   receiving_merchant_id: string;
   attempt_no: number;
+};
+
+export type VerifiedRouteParticipantEvidence = {
+  evidenceId: string;
+  routeId: string;
+  orderId: string;
+  allocationId: string;
+  originalMerchantId: string;
+  receivingMerchantId: string;
+  attemptNo: number;
 };
 
 export type ReferralSettlementAttribution =
@@ -65,6 +77,8 @@ export type ReferralSettlementAttribution =
        */
       eligibleMerchantIds: string[];
       routeIds: string[];
+      /** Immutable role-specific evidence; these identities are not entitlement decisions. */
+      routeParticipants: VerifiedRouteParticipantEvidence[];
       hasRegistrationAttribution: boolean;
       hasTransactionAttribution: boolean;
     }
@@ -254,6 +268,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
       eligibleMerchantIds: [],
       routeIds: [],
+      routeParticipants: [],
       hasRegistrationAttribution: ancestry.ok,
       hasTransactionAttribution: false,
     };
@@ -284,9 +299,11 @@ export async function loadVerifiedReferralSettlementAttribution(
   try {
     const response = await db.prepare(
       `SELECT
+         e.id AS evidence_id,
          e.route_id AS route_id,
          e.order_id AS order_id,
          e.allocation_id AS allocation_id,
+         r.original_merchant_id AS original_merchant_id,
          e.receiving_merchant_id AS receiving_merchant_id,
          r.attempt_no AS attempt_no
        FROM stockout_route_fulfilled_evidence e
@@ -333,26 +350,43 @@ export async function loadVerifiedReferralSettlementAttribution(
 
   const merchantIds = new Set<string>();
   const routeIds = new Set<string>();
+  const evidenceIds = new Set<string>();
+  const routeParticipants: VerifiedRouteParticipantEvidence[] = [];
   let currentEvidenceIncluded = false;
   for (const raw of participantRows as unknown[]) {
     if (
       !isRecord(raw)
+      || !isNonEmptyTrimmed(raw.evidence_id)
       || !isNonEmptyTrimmed(raw.route_id)
       || !isNonEmptyTrimmed(raw.order_id)
       || !isNonEmptyTrimmed(raw.allocation_id)
+      || !isNonEmptyTrimmed(raw.original_merchant_id)
       || !isNonEmptyTrimmed(raw.receiving_merchant_id)
+      || raw.original_merchant_id === raw.receiving_merchant_id
       || !isPositiveSafeInteger(raw.attempt_no)
       || raw.attempt_no > 3
       || raw.attempt_no > current.attempt_no
     ) {
       return fail("invalid_route_evidence");
     }
+    if (evidenceIds.has(raw.evidence_id)) return fail("invalid_route_evidence");
+    evidenceIds.add(raw.evidence_id);
     if (raw.order_id === source.order_id && raw.allocation_id === source.allocation_id
-      && raw.route_id === current.route_id && raw.receiving_merchant_id === current.receiving_merchant_id) {
+      && raw.route_id === current.route_id && raw.receiving_merchant_id === current.receiving_merchant_id
+      && raw.original_merchant_id === current.original_merchant_id) {
       currentEvidenceIncluded = true;
     }
     merchantIds.add(raw.receiving_merchant_id);
     routeIds.add(raw.route_id);
+    routeParticipants.push({
+      evidenceId: raw.evidence_id,
+      routeId: raw.route_id,
+      orderId: raw.order_id,
+      allocationId: raw.allocation_id,
+      originalMerchantId: raw.original_merchant_id,
+      receivingMerchantId: raw.receiving_merchant_id,
+      attemptNo: raw.attempt_no,
+    });
   }
   if (!currentEvidenceIncluded) return fail("incomplete_route_evidence");
 
@@ -370,6 +404,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
     eligibleMerchantIds: [...merchantIds].sort(),
     routeIds: [...routeIds].sort(),
+    routeParticipants,
     hasRegistrationAttribution: ancestry.ok,
     hasTransactionAttribution: merchantIds.size > 0,
   };
