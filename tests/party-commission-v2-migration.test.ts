@@ -168,6 +168,33 @@ test("v2 referral settlement refuses an unfulfilled order and has append-only se
 });
 
 
+test("v2 referral settlement schema exposes unique allocation, order, reserve and retry keys", () => {
+  const db = makeDb();
+  try {
+    const uniqueColumns = (table: string) => {
+      const indexes = db.query<{ name: string; unique: number }, []>(
+        `PRAGMA index_list("${table.replaceAll('"', '""')}")`,
+      ).all().filter((index) => index.unique === 1);
+      return indexes.map((index) => db.query<{ name: string; seqno: number }, []>(
+        `PRAGMA index_info("${index.name.replaceAll('"', '""')}")`,
+      ).all().sort((left, right) => left.seqno - right.seqno).map((column) => column.name));
+    };
+
+    const settlementUniqueKeys = uniqueColumns("commission_referral_settlements_v2");
+    expect(settlementUniqueKeys).toContainEqual(["allocation_id"]);
+    expect(settlementUniqueKeys).toContainEqual(["order_id"]);
+    expect(settlementUniqueKeys).toContainEqual(["reserve_id"]);
+    expect(settlementUniqueKeys).toContainEqual(["idempotency_key"]);
+
+    const reclassificationUniqueKeys = uniqueColumns("commission_reserve_reclassifications_v2");
+    expect(reclassificationUniqueKeys).toContainEqual(["idempotency_key"]);
+    expect(reclassificationUniqueKeys).toContainEqual(["destination_kind", "destination_id", "component_key"]);
+  } finally {
+    db.close();
+  }
+});
+
+
 test("v2 referral settlement atomically reclassifies a full held reserve into exact surplus destination", () => {
   const db = makeDb();
   try {
