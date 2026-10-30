@@ -300,3 +300,11 @@ Added migrated-SQLite regression coverage for leading spaces/tabs and trailing l
 
 
 The character set intentionally matches the repository's established ASCII-whitespace convention in migration `0094_tahawy_idempotency_ascii_whitespace.sql`. The follow-up regression now covers all six boundary characters in that set (space, tab, line feed, vertical tab, form feed, carriage return) for both settlement headers and reclassification rows. Test extension commit: `2c0c4d249ac4168dfdf5054b174b8ab4170870da`.
+
+
+
+### SQLite attribution fixture migration-discovery correction — 2026-10-30
+
+A follow-up source audit found that the migration filename filter in `tests/referral-settlement-attribution-sqlite.test.ts` was over-escaped (`/^\\\\d+_.*\\\\.sql$/`), so it did not match the repository's numeric migration filenames. Consequently, the earlier description that this specific fixture applied the complete migration chain and exercised the resolver against the migrated schema was not supported by the test source as committed. The prior green CI status must not be treated as proof that this integration fixture ran successfully; the test may not have been included in the executed test set, or would have failed if run with the empty schema.
+
+Corrected the filter to the numeric-prefix matcher `/^\\d+_.*\\.sql$/` in commit `3bef99175f706e37d366e682dfe2a2e99b3c49e0`. This is a test-harness correction only. The corrected integration test remains **unverified** until a new CI run on the corrected commit confirms it is discovered and passes. The read-only resolver's unit tests and other existing checks must be evaluated separately; do not claim full SQLite migration-chain coverage until this exact test is observed running successfully. No settlement writer, reserve consumption, payout, or deployment is enabled.
