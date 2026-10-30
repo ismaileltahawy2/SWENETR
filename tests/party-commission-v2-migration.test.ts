@@ -391,8 +391,11 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
 
     const allocationBefore = db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation");
     const reserveBefore = db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve");
-    db.exec(readFileSync(join(migrationDir, "0136_party_fee_v2_foundation.sql"), "utf8"));
-    db.exec(readFileSync(join(migrationDir, "0137_party_fee_v2_tahawy_ledgers.sql"), "utf8"));
+    for (const file of migrationFiles) {
+      if (file >= "0136_party_fee_v2_foundation.sql") {
+        db.exec(readFileSync(join(migrationDir, file), "utf8"));
+      }
+    }
 
     expect(db.query("SELECT * FROM commission_allocations WHERE id=?").get("legacy-v1-allocation")).toEqual(allocationBefore);
     expect(db.query("SELECT * FROM commission_reserves WHERE id=?").get("legacy-v1-reserve")).toEqual(reserveBefore);
