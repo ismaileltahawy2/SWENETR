@@ -5,7 +5,8 @@
  * precision units and are not independently spendable. Keep values as bigint.
  */
 export const TAHAWY_PER_MINOR_UNIT = 100_000_000n;
-export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n; // 1% * 100,000,000
+/** Legacy 1.00% TAHAWY rate, retained only for orders without a policy snapshot. */
+export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n;
 export const TAHAWY_COMMISSION_RULE_VERSION = "commission-tahawy-v1-50-20-20-10" as const;
 
 export type TahawyCommissionComponents = {
@@ -29,7 +30,10 @@ export function minorUnitsToTahawy(minorUnits: bigint): bigint {
   return minorUnits * TAHAWY_PER_MINOR_UNIT;
 }
 
-/** Calculate 1% of the eligible sale total in exact TAHAWY precision. */
+/**
+ * @deprecated Legacy 1.00% TAHAWY accrual for orders without a saved policy
+ * snapshot. New orders must use calculateCommissionPolicyTahawy.
+ */
 export function calculateCommissionTahawy(grossMinor: bigint): bigint {
   assertNonNegativeBigInt(grossMinor, "grossMinor");
   return grossMinor * COMMISSION_RATE_BASIS_POINTS_TAHAWY;
