@@ -245,7 +245,7 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    )).toThrow(/idempotency key must be canonical/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
@@ -259,7 +259,32 @@ test("referral settlement cannot commit before both referral components are full
       "verified-fixture-snapshot",
       "preparing",
       null,
-    )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    )).toThrow(/idempotency key must be canonical/);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
+      .toBe(1);
+
+    expect(() => insertSettlement.run(
+      "settlement-tab-idempotency-key",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "\t",
+      "EGP",
+      "verified-fixture-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/idempotency key must be canonical/);
+    expect(() => insertSettlement.run(
+      "settlement-prefixed-tab-idempotency-key",
+      "settlement-allocation",
+      "settlement-order",
+      "settlement-reserve",
+      "\tsettlement-key",
+      "EGP",
+      "verified-fixture-snapshot",
+      "preparing",
+      null,
+    )).toThrow(/idempotency key must be canonical/);
     expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get() as { count: number }).count)
       .toBe(1);
 
