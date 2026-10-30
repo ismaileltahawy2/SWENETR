@@ -48,6 +48,7 @@ test("user role assignments reject blank or non-canonical role keys and invalid 
       VALUES (?,?,?,?,?,?)`);
     expect(() => insert.run("blank-role", "user-1", " ", "active", "unverified", "self_service")).toThrow();
     expect(() => insert.run("upper-role", "user-1", "Merchant", "active", "unverified", "self_service")).toThrow();
+    expect(() => insert.run("padded-role", "user-1", " merchant ", "active", "unverified", "self_service")).toThrow();
     expect(() => insert.run("bad-status", "user-1", "merchant", "enabled", "unverified", "self_service")).toThrow();
     expect(() => insert.run("bad-verification", "user-1", "merchant", "active", "approved", "self_service")).toThrow();
   } finally {

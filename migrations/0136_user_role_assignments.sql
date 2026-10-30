@@ -3,7 +3,7 @@
 CREATE TABLE IF NOT EXISTS user_role_assignments (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role_key TEXT NOT NULL CHECK (length(trim(role_key)) > 0 AND role_key = lower(role_key)),
+  role_key TEXT NOT NULL CHECK (length(trim(role_key)) > 0 AND role_key = lower(trim(role_key)) AND role_key NOT GLOB '*[^a-z0-9_.-]*'),
   assignment_status TEXT NOT NULL DEFAULT 'active'
     CHECK (assignment_status IN ('active','pending','suspended','revoked')),
   verification_status TEXT NOT NULL DEFAULT 'unverified'
