@@ -1865,3 +1865,12 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - The three failures recently visible in repository-wide latest-commit search (`2c3b17c`, `25e6a9f`, `9983a73`) belong to `main`, whose current ref is `9983a7348677b7357afc5b16bbb5b20519e421b3`; they are not commits on this feature branch. Do not attribute those main-branch failures to the current feature branch.
 - The feature branch's verified status is not a blanket claim that every historical commit passed. It is the exact CI result for its current head.
 
+
+
+## Referral ancestry boundary and snapshot alignment — awaiting CI (2026-10-30)
+
+- Fixed the 64-edge boundary so an exactly 64-edge verified chain is accepted only after a final empty-parent read; a 65th edge remains rejected. Added exact-64 and 65-edge loader regression tests.
+- Fixed ancestry rule-version output to preserve one value per edge in root-to-leaf order. The previous Set-based deduplication conflicted with migration `0136` and the snapshot builder's equal-length ancestry arrays.
+- Added an integration-level pure test that feeds actual `resolveVerifiedReferralAncestry` output into `buildReferralSettlementAttributionSnapshot`. This exposed and now guards the positional alignment requirement.
+- Integrated source/test head: `0bb307e417df40ec49c9a8e22b6b65540dce72ee`. CircleCI status is **pending** for this exact SHA; do not mark verified until it becomes green.
+- No financial writer or payout path is enabled.
