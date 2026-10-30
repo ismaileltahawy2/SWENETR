@@ -1857,3 +1857,11 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - CircleCI reports `ci/circleci: verify = success` for exact code/test commit `cd9f1f647e78e39d00ede7ae2951f4c09cf115d7`: [verification run](https://app.circleci.com/workflow/d6d81a1e-348e-4de1-aaa4-c6b172ea14d2/job/62090242-d167-42de-92bf-a3239f43e4ad).
 - This is pure snapshot preparation only. No settlement header, reclassification, reward, surplus, payout, or reserve state is written.
 
+
+
+## Branch-specific CI reconciliation — 2026-10-30
+
+- The feature branch `fix/referral-settlement-calendar-timestamp-20261029` currently points to `5ffab2648d6618201f9eaddc6a8c1cc209f26a0e`; GitHub reports `ci/circleci: verify = success` for that exact head: [CircleCI verification](https://app.circleci.com/workflow/657a0a1e-9f2a-452b-8efe-e120af4565bd/job/cb4f74b6-c129-40e3-b77f-5a6f4da93260).
+- The three failures recently visible in repository-wide latest-commit search (`2c3b17c`, `25e6a9f`, `9983a73`) belong to `main`, whose current ref is `9983a7348677b7357afc5b16bbb5b20519e421b3`; they are not commits on this feature branch. Do not attribute those main-branch failures to the current feature branch.
+- The feature branch's verified status is not a blanket claim that every historical commit passed. It is the exact CI result for its current head.
+
