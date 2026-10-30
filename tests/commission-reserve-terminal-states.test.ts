@@ -2878,3 +2878,75 @@ test("held referral reserve reclassification requires a fulfilled v2 allocation 
     db.close();
   }
 });
+
+
+test("referral settlement idempotency keys reject surrounding ASCII whitespace", () => {
+  const db = createMigratedDatabase();
+  try {
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("order-referral-canonical-key", "product-reserve-test", "merchant-reserve-test", "Canonical Key Customer", "0000000000", "Canonical key fixture", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-canonical-key", "order-referral-canonical-key", "commission:referral-canonical-key", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-canonical-key'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-canonical-key", "allocation-referral-canonical-key", "referral", 4, "held_for_review");
+
+    const insertSettlement = db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)");
+    for (const [suffix, key] of [
+      ["space", " settlement-leading-space"],
+      ["tab", "\\tsettlement-leading-tab"],
+      ["newline", "settlement-trailing-newline\\n"],
+      ["carriage-return", "settlement-trailing-cr\\r"],
+    ]) {
+      expect(() => insertSettlement.run(
+        `settlement-referral-canonical-${suffix}`,
+        "allocation-referral-canonical-key",
+        "order-referral-canonical-key",
+        "reserve-referral-canonical-key",
+        key,
+        "EGP",
+        "{}",
+      )).toThrow(/idempotency key must be canonical/);
+    }
+
+    insertSettlement.run(
+      "settlement-referral-canonical-valid",
+      "allocation-referral-canonical-key",
+      "order-referral-canonical-key",
+      "reserve-referral-canonical-key",
+      "settlement-canonical-valid",
+      "EGP",
+      "{}",
+    );
+
+    const insertReclassification = db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)");
+    for (const [suffix, key] of [
+      ["space", " reclass-leading-space"],
+      ["tab", "\\treclass-leading-tab"],
+      ["newline", "reclass-trailing-newline\\n"],
+      ["carriage-return", "reclass-trailing-cr\\r"],
+    ]) {
+      expect(() => insertReclassification.run(
+        `reclass-referral-canonical-${suffix}`,
+        "settlement-referral-canonical-valid",
+        "allocation-referral-canonical-key",
+        "reserve-referral-canonical-key",
+        "referral_tree",
+        "budget_surplus",
+        `surplus-referral-canonical-${suffix}`,
+        1,
+        "EGP",
+        key,
+      )).toThrow(/idempotency key must be canonical/);
+    }
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM commission_reserves WHERE id='reserve-referral-canonical-key'").get())
+      .toEqual({ status: "reserved" });
+  } finally {
+    db.close();
+  }
+});
