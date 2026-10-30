@@ -48,7 +48,7 @@
 - [ ] **Validation history:** CircleCI #2736 failed on an early commit; the job log was login-protected. A later extra maximum-safe-value test attempt failed as CircleCI #2759; those added tests were removed rather than claiming success. The isolated half-up boundary tests passed exact-SHA at `13377e18cda3417f9d16ea69b2ea3543e367bcea`. The removed maximum-safe acceptance test remains unverified.
 
 **Current state:** policy and calculator groundwork = CODED / CI-TESTED at the cited commits; v2 database migration and fulfillment integration = NOT IMPLEMENTED / BLOCKED pending the full dependent-ledger migration and tests. Do not report the new rates as live.
-- **Latest branch-head correction:** commit `289e833ddb5d6e9b9d0e10bd1b5960789bd0aec8` (documentation-register update) reports CircleCI failure #2772. The available read path exposes only the failure status, not the login-protected job log; the cause is unconfirmed. The earlier exact-SHA successes above remain valid for those commits only; do not call the current branch head green. A subsequent documentation-only commit `7af1e6ac6f3075c299958ad391c63b13a40a8767` reports CircleCI `verify` **success**; the branch head is green at this exact SHA, but this still does not verify a v2 database migration, live D1 concurrency, or financial activation.
+- **Latest branch-head correction:** commit `289e833ddb5d6e9b9d0e10bd1b5960789bd0aec8` (documentation-register update) reports CircleCI failure #2772. The available read path exposes only the failure status, not the login-protected job log; the cause is unconfirmed. The earlier exact-SHA successes above remain valid for those commits only; do not call the current branch head green.
 
 ## Cross-branch policy conflict found — 2026-10-27
 
