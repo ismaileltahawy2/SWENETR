@@ -334,3 +334,9 @@ Implementation commit: `b4a6d03f12dae29f3f227f75d285e3658a158f43`. CI status mus
 The SQLite attribution fixture now passes each non-empty migration file directly to SQLite instead of using a regular expression to strip `--` text before deciding whether the file is empty. SQLite itself understands SQL comments; stripping them in application code was unnecessary and could misclassify a migration containing a comment marker inside a quoted SQL literal. Migration filename discovery remains restricted to numeric-prefix `.sql` files and sorted before application.
 
 Implementation commit: `787e65c527d15ea6c0230b3474a4945b7942d256`. This change is pending CI verification on the exact commit.
+
+### Resolver route-evidence cross-binding defense — 2026-10-30
+
+The read-only referral settlement attribution resolver now independently re-checks the immutable route-intent snapshot against its route, fulfilled evidence, and receiving order when loading both the current route and earlier route participants. It verifies original/receiving product and merchant IDs, canonical product identity, manufacturing year, and the receiving order's product/merchant/identity linkage. These predicates are defense in depth: migrations 0120 and 0129 already enforce insert-time evidence consistency and idempotency-key immutability, while the resolver now fails closed if legacy or corrupted rows bypassed those write-time guards.
+
+The migrated-SQLite integration test deliberately drops the intent immutability trigger for one earlier route, mutates its original-merchant snapshot, and verifies that the resolver excludes that route's merchant while retaining the valid current route. This tests the read boundary against inconsistent persisted evidence; it does not modify production data, authorize a beneficiary policy, create settlement entries, release reserves, or enable payouts. CI verification is pending for the exact resulting branch head.
