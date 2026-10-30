@@ -384,3 +384,17 @@ A read-only cross-check of the current branch's migration chain confirms that th
 This means the current schema supports a guarded, auditable preparation/commit of held referral destinations, but it does **not** implement the later `held -> eligible -> payable -> paid` lifecycle. In particular, a committed reserve reclassification is not proof of payout, and the held reward row is not spendable or withdrawable.
 
 No new runtime writer or payout path was added in this audit. The inspected migrations and existing tests establish database guard behavior; this review did not execute tests locally or verify a new CI run. Future enablement requires a separately reviewed workflow for eligibility evidence, beneficiary policy, payout authorization, idempotent payment execution, reconciliation, and compensation. The transaction-referral 20% beneficiary and route-attempt scope decisions remain unresolved and must not be inferred from the resolver's candidate set.
+
+### Duplicate-beneficiary and attribution-proof boundary audit — 2026-10-30
+
+A focused review of the base reward schema and settlement migrations confirms the following:
+
+- `referral_tree_rewards` has `UNIQUE(allocation_id, beneficiary_user_id)`; `transaction_referral_rewards` has `UNIQUE(allocation_id, beneficiary_merchant_id)`. A second reward row for the same beneficiary and allocation is rejected even if it uses a different reward ID.
+- The original reward-ledger financial-fact triggers make allocation/order/beneficiary/amount/currency/rule/snapshot facts immutable and prohibit deletion. The later v2 attribution guards additionally prevent moving a v2 reward to another allocation/order/currency after settlement; the v2 amount and currency update path remains subject to exact reclassification guards.
+- The append-only reclassification ledger rejects duplicate destination/component identities and duplicate idempotency keys. Its insert guard binds each reclassification to the same preparing settlement, allocation, reserve, currency, component cap, and destination identity. The commit guard requires complete, conserved held destinations and rejects unmatched reward/surplus rows.
+
+Important boundary: these database constraints establish uniqueness, immutability, and amount conservation; they do not independently prove that a reward's beneficiary is entitled under verified registration ancestry or stockout-route evidence. The settlement header's `attribution_snapshot` is currently required to be non-empty, but the schema does not parse it or compare it to the resolver's verified evidence. The future writer must therefore obtain attribution only from the read-only verified resolver, persist a canonical reproducible snapshot, and cross-check each destination beneficiary against that resolver result before inserting any reclassification or reward row. It must not accept beneficiary IDs or opaque snapshots supplied by an untrusted caller.
+
+The amount-update guards are defense in depth, not a supported correction workflow: the original reward financial-fact immutability triggers already reject amount edits. No new amount-adjustment path is authorized by this review. Any correction must use a separately designed, append-only compensating workflow rather than editing a reward in place.
+
+No runtime writer, payout path, or schema change was introduced by this audit. This section records source-level constraints and remaining application-layer proof requirements; it does not claim a new test execution.
