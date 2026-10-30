@@ -369,3 +369,18 @@ A focused migration/test cross-check resolved an apparent permissive condition i
 The compensation chain was also checked: `0072_tahawy_aggregation_book.sql` makes claims unique per source, allows only one reversal per claim, and requires the reversal to match the original claim's account, route choice, entitlement identity, TAHAWY amount, source amount/currency/precision, FX snapshot/context, and policy version. `0079_tahawy_source_reversal_requires_compensation.sql` prevents a claimed referral or Association source from moving to its terminal reversed/cancelled state until that exact compensating entry exists. Tests cover rejection without compensation and acceptance after an exact compensation.
 
 Scope: these are database-level TAHAWY aggregation-choice/compensation protections. They do not implement live-currency payout, SWENETR issuance, or a general order-refund/commission-reversal workflow.
+
+
+### Referral entitlement lifecycle and payout-gate audit — 2026-10-30
+
+A read-only cross-check of the current branch's migration chain confirms that the entitlement lifecycle is intentionally fail-closed; there is no enabled transition from a held reward into a payable or paid state:
+
+- Migration `0066_referral_tree_foundation_and_payout_gates.sql` rejects inserts and status updates that would set either referral-tree or transaction-referral rewards to `eligible`, `payable`, or `paid`. Its guards require future attribution, reroute-proof, and reconciliation controls before payout can be enabled.
+- Migration `0069_association_reward_tahawy_ledger.sql` applies the same `eligible`/`payable`/`paid` block to the TAHAWY Association ledger. Migration `0093_association_tahawy_settlement_fail_closed.sql` independently reiterates the fail-closed Association settlement gate.
+- Migration `0116_tahawy_aggregation_source_reservation.sql` prevents a source already claimed into the TAHAWY aggregation book from later being released through the legacy reward-status workflow. This applies to both referral-tree and Association TAHAWY sources. The claim remains a ledger-choice lock, not a payout authorization.
+- For v2 referral rewards, `0122` requires a preparing settlement and exact reserve-reclassification evidence before destination rows can be inserted; `0123` requires exact matching reclassification for held-reserve destinations; `0130` also requires exact reclassification evidence for protected reward amount/allocation/order/currency updates. `0131`/ `0132` preserve attribution identity, with `0132` extending immutability beyond the period when the reserve is held.
+- Migration `0103` enforces the shared referral-pool ceiling across tree rewards, transaction-referral rewards, reserves, and referral Budget Surplus. The settlement commit guard in `0122` additionally requires complete, conserved held destinations for both referral components.
+
+This means the current schema supports a guarded, auditable preparation/commit of held referral destinations, but it does **not** implement the later `held -> eligible -> payable -> paid` lifecycle. In particular, a committed reserve reclassification is not proof of payout, and the held reward row is not spendable or withdrawable.
+
+No new runtime writer or payout path was added in this audit. The inspected migrations and existing tests establish database guard behavior; this review did not execute tests locally or verify a new CI run. Future enablement requires a separately reviewed workflow for eligibility evidence, beneficiary policy, payout authorization, idempotent payment execution, reconciliation, and compensation. The transaction-referral 20% beneficiary and route-attempt scope decisions remain unresolved and must not be inferred from the resolver's candidate set.
