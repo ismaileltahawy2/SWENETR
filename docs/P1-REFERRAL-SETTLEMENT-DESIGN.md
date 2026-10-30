@@ -557,19 +557,19 @@ The v2 database snapshot guard also binds the participant cohort to the settleme
 
 ### Beneficiary identity immutability — 2026-10-30
 
-The review confirmed migration `0064_fixed_commission_components_and_referral_ledgers.sql` already makes beneficiary fields immutable and prevents reward deletion for both referral reward tables. The new regression test explicitly verifies those existing protections, including that beneficiary reassignment fails and the original beneficiary remains persisted. Migration `0141_referral_reward_identity_append_only.sql` adds the missing protection for reward primary-key changes, which were not included in the original immutable-facts trigger.
+The review confirmed migration `0064_fixed_commission_components_and_referral_ledgers.sql` already makes beneficiary fields immutable and prevents reward deletion for both referral reward tables. The new regression test explicitly verifies those existing protections, including that beneficiary reassignment fails and the original beneficiary remains persisted. Migration `0140_referral_reward_identity_append_only.sql` adds the missing protection for reward primary-key changes, which were not included in the original immutable-facts trigger.
 
 
 ### Registration ancestry database proof — 2026-10-30
 
-Migration `0140_referral_settlement_ancestry_snapshot_evidence_guard.sql` extends snapshot v2 validation to registration ancestry. A non-empty ancestry snapshot must match the order's authenticated customer and every indexed parent/child edge, edge ID, verified status, and rule version in `referral_tree_edges`; the first/root user must have no additional parent edge. An empty ancestry snapshot is accepted only when the order's customer has no persisted referral edge. This prevents a forged snapshot from inventing an ancestor and then using the reward beneficiary guard to authorize that unrelated account.
+Migration `0139_referral_settlement_ancestry_snapshot_evidence_guard.sql` extends snapshot v2 validation to registration ancestry. A non-empty ancestry snapshot must match the order's authenticated customer and every indexed parent/child edge, edge ID, verified status, and rule version in `referral_tree_edges`; the first/root user must have no additional parent edge. An empty ancestry snapshot is accepted only when the order's customer has no persisted referral edge. This prevents a forged snapshot from inventing an ancestor and then using the reward beneficiary guard to authorize that unrelated account.
 
 The migration regression now seeds a real two-edge verified chain for the valid repeated-rule-version snapshot and adds a negative case referencing a nonexistent edge. CI is pending for this latest integration.
 
 
 ### Referral reward append-only identity — 2026-10-30
 
-Migration `0141_referral_reward_identity_append_only.sql` prevents changing the primary key of a v2 referral-tree/transaction-referral reward. The existing migration 0064 already prevents deletion and protects beneficiary/financial facts. Reclassification rows refer to reward IDs as durable destinations; allowing an ID change could orphan a committed reserve reclassification. Recovery must use compensating accounting entries, not rewriting the original reward fact.
+Migration `0140_referral_reward_identity_append_only.sql` prevents changing the primary key of a v2 referral-tree/transaction-referral reward. The existing migration 0064 already prevents deletion and protects beneficiary/financial facts. Reclassification rows refer to reward IDs as durable destinations; allowing an ID change could orphan a committed reserve reclassification. Recovery must use compensating accounting entries, not rewriting the original reward fact.
 
 
 ### D1 batch-promise ambiguous outcome — reusable readback primitive (2026-10-30)
