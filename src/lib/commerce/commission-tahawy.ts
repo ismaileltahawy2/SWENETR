@@ -1,5 +1,7 @@
 /**
- * Exact TAHAWY arithmetic for commission accruals.
+ * Legacy v1 exact TAHAWY arithmetic for commission accruals.
+ * The 1% rate remains only for the current v1 fulfillment/ledger path until
+ * the party-fee v2 migration and all dependent ledgers are switched atomically.
  *
  * One smallest currency unit = 100,000,000 TAHAWY. TAHAWY are internal
  * precision units and are not independently spendable. Keep values as bigint.
