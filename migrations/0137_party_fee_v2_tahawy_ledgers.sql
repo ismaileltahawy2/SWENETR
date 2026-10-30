@@ -128,3 +128,78 @@ BEFORE DELETE ON budget_surplus_tahawy_entries_v2
 BEGIN
   SELECT RAISE(ABORT, 'v2 TAHAWY surplus entries are append-only');
 END;
+
+
+CREATE TABLE association_reward_tahawy_v2 (
+  id TEXT PRIMARY KEY,
+  allocation_id TEXT NOT NULL REFERENCES commission_allocations_v2(id),
+  order_id TEXT NOT NULL REFERENCES orders(id),
+  merchant_id TEXT NOT NULL REFERENCES users(id),
+  matched_product_id TEXT NOT NULL REFERENCES products(id),
+  amount_tahawy TEXT NOT NULL CHECK (length(amount_tahawy)>0 AND amount_tahawy NOT GLOB '*[^0-9]*'),
+  currency TEXT NOT NULL,
+  rule_version TEXT NOT NULL CHECK (rule_version='commission-split-v2-50-20-20-10'),
+  eligibility_snapshot TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'held' CHECK (status='held'),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  UNIQUE (allocation_id,merchant_id)
+);
+
+CREATE INDEX idx_association_reward_tahawy_v2_merchant
+  ON association_reward_tahawy_v2(merchant_id,status,created_at);
+CREATE INDEX idx_association_reward_tahawy_v2_allocation
+  ON association_reward_tahawy_v2(allocation_id);
+
+CREATE TRIGGER trg_association_reward_tahawy_v2_allocation_matches
+BEFORE INSERT ON association_reward_tahawy_v2
+WHEN NOT EXISTS (
+  SELECT 1 FROM commission_allocations_v2 a
+  WHERE a.id=NEW.allocation_id AND a.order_id=NEW.order_id
+    AND a.currency=NEW.currency AND a.rule_version=NEW.rule_version
+    AND a.association_share_tahawy IS NOT NULL
+)
+BEGIN
+  SELECT RAISE(ABORT, 'v2 TAHAWY Association reward must match a v2 allocation');
+END;
+
+CREATE TRIGGER trg_association_reward_tahawy_v2_eligibility_guard
+BEFORE INSERT ON association_reward_tahawy_v2
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM merchant_association_memberships m
+  JOIN products p ON p.owner_id=m.merchant_id
+  JOIN canonical_product_identities c ON c.id=p.canonical_product_id
+  JOIN orders o ON o.id=NEW.order_id
+  WHERE m.merchant_id=NEW.merchant_id AND m.status='active'
+    AND p.id=NEW.matched_product_id AND p.canonical_product_id=o.canonical_product_id
+    AND p.status='active' AND p.deleted_at IS NULL
+    AND c.verification_status='verified'
+    AND m.merchant_id<>o.merchant_id
+    AND (SELECT COUNT(*) FROM orders completed
+      WHERE completed.merchant_id=m.merchant_id
+        AND completed.status='fulfilled'
+        AND completed.canonical_product_id=p.canonical_product_id)>=3
+)
+BEGIN
+  SELECT RAISE(ABORT, 'v2 TAHAWY Association reward requires three fulfilled sales of the exact verified product identity');
+END;
+
+CREATE TRIGGER trg_association_reward_tahawy_v2_facts_immutable
+BEFORE UPDATE OF allocation_id,order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,eligibility_snapshot,created_at
+ON association_reward_tahawy_v2
+BEGIN
+  SELECT RAISE(ABORT, 'v2 TAHAWY Association reward facts are immutable');
+END;
+
+CREATE TRIGGER trg_association_reward_tahawy_v2_no_delete
+BEFORE DELETE ON association_reward_tahawy_v2
+BEGIN
+  SELECT RAISE(ABORT, 'v2 TAHAWY Association rewards are append-only');
+END;
+
+CREATE TRIGGER trg_association_reward_tahawy_v2_no_payout_update
+BEFORE UPDATE OF status ON association_reward_tahawy_v2
+WHEN NEW.status<>'held'
+BEGIN
+  SELECT RAISE(ABORT, 'v2 TAHAWY Association payouts remain disabled pending reconciliation');
+END;
