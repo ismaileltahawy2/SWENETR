@@ -360,3 +360,12 @@ Remaining gaps and explicit non-claims:
 - Beneficiary ownership and route-attempt scope for the transaction-referral 20% remain owner-decision-gated. No candidate attribution list is itself an entitlement decision.
 
 This audit records source and test coverage only. CI status is tracked against the exact branch commit separately; no local test execution is claimed.
+
+
+### TAHAWY aggregation source-terminal guard chain — 2026-10-30
+
+A focused migration/test cross-check resolved an apparent permissive condition in the earlier `0116` claim guard. That guard's `NOT IN ('held','cancelled','reversed')` condition is not the sole source-state protection: migration `0077_tahawy_aggregation_active_source_guard.sql` adds a separate BEFORE INSERT guard that explicitly rejects cancelled or reversed referral-tree sources and reversed Association sources. The current migration-chain tests in `tests/tahawy-aggregation-book.test.ts` and `tests/tahawy-aggregation-context-integrity.test.ts` exercise those rejected cases. This is a layered guard, not an unaddressed vulnerability.
+
+The compensation chain was also checked: `0072_tahawy_aggregation_book.sql` makes claims unique per source, allows only one reversal per claim, and requires the reversal to match the original claim's account, route choice, entitlement identity, TAHAWY amount, source amount/currency/precision, FX snapshot/context, and policy version. `0079_tahawy_source_reversal_requires_compensation.sql` prevents a claimed referral or Association source from moving to its terminal reversed/cancelled state until that exact compensating entry exists. Tests cover rejection without compensation and acceptance after an exact compensation.
+
+Scope: these are database-level TAHAWY aggregation-choice/compensation protections. They do not implement live-currency payout, SWENETR issuance, or a general order-refund/commission-reversal workflow.
