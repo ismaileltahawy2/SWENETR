@@ -2,11 +2,11 @@
 
 Status: approved product rule; implementation requirements for the commerce and financial architecture.
 
-## 1. Merchant-listed price and commission are separate (owner decision, 2026-10-25)
+## 1. Merchant-listed price and commission are separate (owner decision, 2026-10-25; party-fee update 2026-10-30)
 
-The customer-facing product price must be the exact price recorded by the merchant. SWENETR must not automatically add its 1% commission to the listed price or show that commission as a checkout markup. Record the merchant-listed unit price and the customer payable total as separate order facts even when they are numerically equal.
+The customer-facing product price must be the exact price recorded by the merchant. SWENETR must not silently fold its commission into the merchant-listed product price. The buyer-side commission is a separate disclosed checkout line; record the merchant-listed unit price, product subtotal, buyer fee, and expected payable total as separate facts.
 
-Calculate SWENETR's 1% commission separately from the eligible gross sale value, in integer minor units, and record it through the isolated commission-allocation ledger. This pricing decision changes the customer-facing amount, not the approved commission rate, the 50/40/10 allocation, the commission ledger, or the order's immutable financial snapshots. Historical orders retain their recorded price and commission basis; do not rewrite them to match the current rule.
+Calculate SWENETR's commission separately from eligible gross sale value using the current party-paid rates in Section 3. The standard-sale internal allocation is 50/20/20/10 and applies once to the combined fee pool. Historical orders retain their recorded price and commission basis; do not rewrite them to match the current rule.
 
 If a product is displayed or sold through an external marketplace, that marketplace's own commission, fees, display rules, and checkout policy remain separate and must not be silently conflated with SWENETR's commission.
 
@@ -18,7 +18,7 @@ The transaction records must preserve the original amount and currency. Do not s
 
 ## 3. Commission is calculated from the original transaction amount
 
-SWENETR's current commission rule is 1% of gross eligible sales value. Calculate the commission first in the transaction currency using integer minor units and the existing rounding rule. The order, allocation, and commission record must agree on the original currency and gross amount.
+Current owner-approved rates (2026-10-30): standard completed sale = 2.5% total (1.25% buyer + 1.25% seller); completed auction = 10% total (5% buyer + 5% seller), replacing rather than stacking with the standard fee. Calculate the single total fee in the transaction currency using integer minor units, round it once using half-up rounding, then split equally with any indivisible minor unit assigned to the buyer. Buyer fee + seller fee must equal the single total commission. The order and allocation must agree on the original currency and gross amount. Auction internal allocation is separately gated and not inferred from the standard-sale split.
 
 A foreign-currency order is not invalid merely because it is not EGP. The integrity guard must reject a currency mismatch between the accepted order and its allocation, not reject every non-EGP currency.
 
@@ -43,12 +43,12 @@ Never compare raw numeric amounts in different currencies as though they were th
 
 ## 6. Examples
 
-- A phone sold in the United States for USD: record the deal in USD and calculate the 1% commission in USD. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try same-time documented fine-gold reference prices, then an auditable cross-rate.
-- A car sold in Egypt for EGP: record the deal in EGP and calculate the commission in EGP. If Saudi reporting requires SAR, use a verified EGP/SAR quote first; if unavailable, use the documented gold reference, then an auditable cross-rate.
+- A phone sold in the United States for USD: record the deal in USD and calculate the 2.5% standard-sale commission in USD, split 1.25% to each party. If Egyptian reporting requires EGP, use a verified USD/EGP quote; if unavailable, try same-time documented fine-gold reference prices, then an auditable cross-rate.
+- A car sold in Egypt for EGP: record the deal in EGP and calculate the 2.5% standard-sale commission in EGP, split 1.25% to each party. If Saudi reporting requires SAR, use a verified EGP/SAR quote first; if unavailable, use the documented gold reference, then an auditable cross-rate.
 
 ## 7. Required invariants
 
-1. The customer payable amount equals the merchant-listed price multiplied by quantity; SWENETR commission is calculated separately and is not automatically added to checkout.
+1. The merchant-listed product subtotal equals listed unit price multiplied by quantity; the buyer-side commission is shown as a separate fee line and the seller-side fee is separately recorded.
 2. Exactly one transaction currency is authoritative per deal.
 3. The accepted order and its commission allocation must have identical commission-basis amount and currency.
 4. Commission arithmetic and conversion arithmetic use integer minor units and deterministic integer/rational math; no binary floating-point money arithmetic.
@@ -58,6 +58,7 @@ Never compare raw numeric amounts in different currencies as though they were th
 8. Gold fallback must be labeled as such and must not silently be treated as a fiat FX quote or physical-gold settlement instruction.
 9. Missing or unverifiable reference data never becomes a zero rate or an implicit 1:1 rate.
 10. Reports label each amount with its currency; consolidated totals state the reporting currency and rate-selection policy.
+11. Standard-sale buyer fee + seller fee equals one 2.5% commission pool; auction buyer fee + seller fee equals one 10% pool and never stacks with standard commission.
 
 ## 8. Implementation sequence
 
@@ -68,4 +69,4 @@ Never compare raw numeric amounts in different currencies as though they were th
 - Enforce conversion arithmetic in deterministic integer helpers and test direction, rounding, overflow, missing/stale rates, snapshot mismatch, and multi-step/cross-rate conversion.
 - Do not enable any settlement path until its legal, compliance, source freshness, and authorization requirements are explicit and tested.
 
-This policy does not authorize changing the approved 1% commission rate or the existing 50/40/10 commission split; it defines how transaction currencies and foreign-currency representations are handled.
+The 2026-10-30 party-fee decision supersedes the historical 1% rate and 50/40/10 split for new policy-versioned standard sales. The standard internal allocation remains 50/20/20/10. The current runtime/schema still implements legacy 1% until the v2 migration is complete; no live collection or settlement is enabled. This document defines how transaction currencies and foreign-currency representations are handled.
