@@ -86,6 +86,19 @@ Create explicit v2 counterparts, with the same or stronger guards, for every v1 
 
 Each v2 child must reference the v2 allocation/event identity explicitly; do not overload an `allocation_id` that still points to the legacy table. Recreate currency/identity consistency, aggregate pool caps, conservation, append-only facts, terminal states, reclassification proofs, idempotency, and no-payout guards. Add migration tests that verify all legacy v1 foreign keys and rows remain intact.
 
+### Buyer/seller quote snapshot fields on orders
+
+For newly created policy-versioned orders, preserve the merchant-listed product subtotal and party-fee quote as distinct immutable facts:
+
+- `commission_policy_version`: nullable only for historical/legacy rows; new party-fee orders snapshot the exact policy version string.
+- `commission_transaction_type`: `standard` or `auction`; immutable and never inferred from a later UI selection or retry.
+- `buyer_fee_quote_minor`, `seller_fee_quote_minor`, and `total_commission_quote_minor`: integer minor units calculated from the immutable `commission_basis_minor`; buyer + seller must equal the one total.
+- `buyer_payable_total_quote_minor`: merchant-listed product subtotal plus buyer fee. Do not change `unit_price_minor` or silently fold the buyer fee into the merchant-listed product price.
+- Seller fee remains a separate seller-side liability quote; it is not a collected withholding or payout fact while payment integrations are disabled.
+- Quote columns and policy identity must be immutable after order insertion. A policy-versioned order must have all quote columns populated and satisfy the exact policy arithmetic; a historical row with NULL policy version remains on its original v1 path.
+- New standard order creation must persist these snapshots in the same atomic order-creation transaction as stock reservation and idempotency. A retry must return the original policy/version/quote, not recalculate under a newer policy.
+- The party-fee event created at successful fulfillment must match the order's immutable quote values exactly. It is the accounting event, not a new quote.
+
 ### Order snapshot contract
 Add immutable `commission_policy_version` and `commission_transaction_type` fields to orders. New standard orders snapshot the v2 standard policy; future auction orders must be created only by an auction-specific server flow. The order/fulfillment guard must select exactly one required ledger path from this immutable snapshot and reject both missing and duplicate fee events/allocations.
 
@@ -144,6 +157,20 @@ This list is a starting inventory, not proof that every trigger has been fully p
 - This source audit confirms the table/FK and trigger relationships in the listed migration files; it does not yet prove that all trigger bodies have been exhaustively ported or exercised against D1.
 
 
+
+## Safe implementation sequence
+
+Do not ship a partial migration that changes fulfillment while child ledgers still point to the old parent. Implement in dependency-ordered, independently testable phases:
+
+1. **Schema foundation only:** add nullable order policy/quote snapshot columns, immutable snapshot guards, `commission_party_fee_events`, and `commission_allocations_v2` with exact rate/split checks. Do not change the existing fulfillment writer or its required v1 allocation path yet.
+2. **Dependent v2 ledgers:** add all v2 reserve, Association, referral, component-accrual, TAHAWY, Budget Surplus, settlement/reclassification, and stockout evidence tables and recreate their complete guards against v2 identities. Keep payout/settlement fail-closed.
+3. **Historical and dual-path fixtures:** test migration from an empty DB and populated legacy DB containing v1 allocations plus every child row. Assert all v1 values, foreign keys, triggers, and behavior remain unchanged; test NULL-policy legacy orders and policy-versioned v2 orders separately.
+4. **Order quote snapshot:** update order creation to calculate and persist buyer/seller fee quotes with stock reservation and idempotency in one transaction. Prove retries preserve the first quote and immutable policy.
+5. **Atomic fulfillment switch:** replace the current 1% v1 writer only after all v2 child tables/guards exist. Select exactly one ledger path from immutable order policy. Standard sales create one party event + one 50/20/20/10 v2 allocation and required children; auction creates only a held party event until its internal allocation is separately approved.
+6. **Exact-commit verification:** run full Bun tests, lint, typecheck, adaptation checks, migration fixtures, and CircleCI on the exact commit. D1 concurrency and populated deployed-D1 migration remain separate acceptance gates.
+7. **Activation gate:** collection, seller withholding, wallet credit, settlement, payout, deployment, and public release stay disabled until separate legal, security, payment, reconciliation, and explicit owner-authorization gates pass.
+
+A phase is not complete because its design is documented or its migration file exists. It requires implementation, tests against the stated fixtures, and exact-commit verification.
 
 ## Required test gates
 
