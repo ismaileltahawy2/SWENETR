@@ -20,6 +20,7 @@ test("customer order form previews buyer fee separately without collecting payme
   const storefront = readFileSync(join(import.meta.dir, "../src/routes/index.tsx"), "utf8");
   expect(storefront).toContain("رسوم المنصة التقديرية على المشتري (1.25%)");
   expect(storefront).toContain("الإجمالي التقديري شامل رسوم المشتري");
+  expect(storefront).toContain("وليس تحصيلًا أو قيدًا محاسبيًا");
   expect(storefront).toContain("هذا الطلب غير مدفوع ولن تُحصّل أي رسوم الآن");
   expect(storefront).toContain("calculatePartyCommission(orderGrossMinor)");
 });
