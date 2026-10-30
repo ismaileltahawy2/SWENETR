@@ -171,7 +171,7 @@ function sqliteReader(db: Database) {
         bind(...values: unknown[]) {
           return {
             async all<T>() {
-              return { results: db.query(sql).all(...values) as T[] };
+              return { results: db.query(sql).all(...(values as never[])) as T[] };
             },
           };
         },
