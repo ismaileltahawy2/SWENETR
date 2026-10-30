@@ -635,7 +635,7 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(100);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
-      .toThrow(/header facts are immutable/);
+      .toThrow(/referral settlement commit timestamp must be canonical/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
     db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
