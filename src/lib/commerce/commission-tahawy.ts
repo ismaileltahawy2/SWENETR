@@ -79,3 +79,23 @@ export function settleTahawy(tahawy: bigint): { settledMinorUnits: bigint; remai
     remainderTahawy: tahawy % TAHAWY_PER_MINOR_UNIT,
   };
 }
+
+/** Version marker for exact TAHAWY accruals under the 2026-10-30 payer/rate policy. */
+export const COMMISSION_POLICY_TAHAWY_RULE_VERSION =
+  "commission-tahawy-policy-v2-2026-10-30" as const;
+
+/**
+ * Calculate exact commission TAHAWY from a saved rate snapshot.
+ * Supported rates are 250 bps (ordinary sale) and 1,000 bps (auction).
+ * Unlike the minor-unit settlement amount, this retains fractional minor units.
+ */
+export function calculateCommissionPolicyTahawy(
+  grossMinor: bigint,
+  rateBasisPoints: number,
+): bigint {
+  assertNonNegativeBigInt(grossMinor, "grossMinor");
+  if (!Number.isSafeInteger(rateBasisPoints) || ![250, 1_000].includes(rateBasisPoints)) {
+    throw new RangeError("rateBasisPoints must match an approved commission policy rate");
+  }
+  return (grossMinor * BigInt(rateBasisPoints) * TAHAWY_PER_MINOR_UNIT) / 10_000n;
+}
