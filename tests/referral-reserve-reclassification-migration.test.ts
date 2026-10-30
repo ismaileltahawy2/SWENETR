@@ -34,7 +34,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -221,7 +221,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "settlement-mismatched-order-key",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
@@ -235,7 +235,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "settlement-direct-commit-key",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "committed",
       "2026-10-28 17:00:00",
     )).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
@@ -243,7 +243,7 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(0);
 
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
-      .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", "verified-fixture-snapshot", "preparing", null);
+      .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"), "preparing", null);
     expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
@@ -268,7 +268,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "duplicate-allocation-settlement-key",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/UNIQUE constraint failed: commission_referral_settlements.allocation_id/);
@@ -282,7 +282,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/idempotency key must be canonical/);
@@ -296,7 +296,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "   ",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/idempotency key must be canonical/);
@@ -310,7 +310,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "\t",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/idempotency key must be canonical/);
@@ -321,7 +321,7 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-reserve",
       "\tsettlement-key",
       "EGP",
-      "verified-fixture-snapshot",
+      snapshotFor("settlement-allocation", "settlement-order", "settlement-reserve", "EGP"),
       "preparing",
       null,
     )).toThrow(/idempotency key must be canonical/);
@@ -840,7 +840,7 @@ test("referral settlement transaction rollback leaves no partial facts and permi
 
     const retry = db.transaction(() => {
       db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", "verified-rollback-snapshot", "preparing", null);
+        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", snapshotFor("rollback-allocation", "rollback-order", "rollback-reserve", "EGP"), "preparing", null);
       const insertReclassification = db.query(
         "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
       );
