@@ -320,6 +320,20 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
+
+    db.query(
+      "UPDATE stockout_route_order_intents SET original_merchant_id='origin-merchant', receiving_merchant_id='merchant-d' WHERE id='intent-route-1'",
+    ).run();
+    const receivingMerchantMismatch = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-route-2",
+    );
+    expect(receivingMerchantMismatch).toMatchObject({
+      ok: true,
+      eligibleMerchantIds: ["merchant-c"],
+      routeIds: ["route-2"],
+      hasTransactionAttribution: true,
+    });
   } finally {
     db.close();
   }
