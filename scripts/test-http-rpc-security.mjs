@@ -935,20 +935,34 @@ VALUES
 
   // Complete the origin product's three-attempt lifecycle only after the first
   // routed order has been fulfilled and its immutable evidence has been checked.
-  const stockoutSecondAttempt = await postServerFunction(createStockoutReferralId, {
+  // Simulate a client losing the acknowledgement after the server request returns:
+  // intentionally discard the first response, verify the durable commit, then retry
+  // with the exact same key and payload as a real client recovery would do.
+  const intentionallyDiscardedSecondAttemptAck = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin",
     receivingProductId: "rpc-product-stockout-receiver-c",
     idempotencyKey: "10000000-0000-4000-8000-000000000029",
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (stockoutSecondAttempt.response.status >= 500 ||
-      !(stockoutSecondAttempt.okValue?.t === 2 && stockoutSecondAttempt.okValue?.s === 2)) {
-    throw new Error("Second stockout reroute was not accepted through Worker RPC: HTTP " +
-      stockoutSecondAttempt.response.status + " " + stockoutSecondAttempt.body.slice(0, 800));
+  void intentionallyDiscardedSecondAttemptAck;
+  const stockoutSecondAttemptCommittedState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  if (!stockoutSecondAttemptCommittedState.includes("2|restock_notified|2|rpc-merchant-c")) {
+    throw new Error("Second reroute did not commit before simulated client acknowledgement loss: " + stockoutSecondAttemptCommittedState);
+  }
+  const stockoutSecondAttemptRetry = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-origin",
+    receivingProductId: "rpc-product-stockout-receiver-c",
+    idempotencyKey: "10000000-0000-4000-8000-000000000029",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (stockoutSecondAttemptRetry.response.status >= 500 ||
+      !(stockoutSecondAttemptRetry.okValue?.t === 2 && stockoutSecondAttemptRetry.okValue?.s === 2)) {
+    throw new Error("Retry after discarded stockout acknowledgement did not reconcile successfully: HTTP " +
+      stockoutSecondAttemptRetry.response.status + " " + stockoutSecondAttemptRetry.body.slice(0, 800));
   }
   const stockoutSecondAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
-  if (!stockoutSecondAttemptState.includes("2|restock_notified|2|rpc-merchant-c")) {
-    throw new Error("Second reroute did not persist attempt 2 and its two recipient notifications: " + stockoutSecondAttemptState);
+    "SELECT (SELECT COUNT(*) FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT attempt_no||'|'||route_status||'|'||receiving_merchant_id FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029');"]);
+  if (!stockoutSecondAttemptState.includes("1|2|2|restock_notified|rpc-merchant-c")) {
+    throw new Error("Retry after discarded acknowledgement duplicated or changed the committed second reroute: " + stockoutSecondAttemptState);
   }
 
   const stockoutThirdAttempt = await postServerFunction(createStockoutReferralId, {
