@@ -1105,3 +1105,93 @@ test("referral settlement beneficiary cohort must exactly match verified origina
     db.close();
   }
 });
+
+
+test("referral Budget Surplus reason must match the verified component cohort", () => {
+  const cases = [
+    {
+      name: "tree-remainder-without-ancestry",
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      treeReason: "referral_minor_unit_remainder",
+      transactionReason: "no_referral_attribution",
+    },
+    {
+      name: "tree-no-attribution-with-verified-ancestry",
+      ancestry: { userIds: ["surplus-root"], edgeIds: ["surplus-edge"], ruleVersions: ["tree-v1"] },
+      treeReason: "no_referral_attribution",
+      transactionReason: "no_referral_attribution",
+    },
+    {
+      name: "transaction-remainder-without-beneficiaries",
+      ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      treeReason: "no_referral_attribution",
+      transactionReason: "referral_minor_unit_remainder",
+    },
+  ] as const;
+
+  for (const scenario of cases) {
+    const db = createDatabase();
+    try {
+      db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run("surplus-merchant", "Surplus Merchant", "surplus-merchant@example.invalid", "hash", "salt", "merchant");
+      if (scenario.ancestry.userIds.length > 0) {
+        db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+          .run("surplus-root", "Surplus Root", "surplus-root@example.invalid", "hash", "salt", "customer");
+        db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+          .run("surplus-customer", "Surplus Customer", "surplus-customer@example.invalid", "hash", "salt", "customer");
+        db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?,?,?)")
+          .run("surplus-edge", "surplus-root", "surplus-customer", "SURPLUSROOT", "verified", "tree-v1");
+      }
+      db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+        .run("surplus-product", "surplus-merchant", "Surplus Fixture", 100_000, 10);
+      db.query("INSERT INTO orders (id,product_id,merchant_id,customer_user_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+        .run(
+          "surplus-order",
+          "surplus-product",
+          "surplus-merchant",
+          scenario.ancestry.userIds.length > 0 ? "surplus-customer" : null,
+          "Test Customer",
+          "0000000000",
+          "Fixture address",
+          1,
+          100_000,
+          100_000,
+          100_000,
+          "EGP",
+        );
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run("surplus-allocation", "surplus-order", "commission:surplus-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='surplus-order'").run();
+      db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+        .run("surplus-reserve", "surplus-allocation", "referral", 400, "held_for_review");
+      const snapshot = JSON.stringify({
+        schemaVersion: 2,
+        allocationId: "surplus-allocation",
+        orderId: "surplus-order",
+        reserveId: "surplus-reserve",
+        currency: "EGP",
+        ancestry: scenario.ancestry,
+        transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
+      });
+      db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("surplus-settlement", "surplus-allocation", "surplus-order", "surplus-reserve", "surplus-settlement-key", "EGP", snapshot, "preparing", null);
+      const insertReclassification = db.query(
+        "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      );
+      insertReclassification.run("surplus-tree-reclass", "surplus-settlement", "surplus-allocation", "surplus-reserve", "referral_tree", "budget_surplus", "surplus-tree-entry", 200, "EGP", "surplus-tree-key");
+      insertReclassification.run("surplus-transaction-reclass", "surplus-settlement", "surplus-allocation", "surplus-reserve", "transaction_referral", "budget_surplus", "surplus-transaction-entry", 200, "EGP", "surplus-transaction-key");
+      const insertSurplus = db.query(
+        "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+      );
+      insertSurplus.run("surplus-tree-entry", "surplus-allocation", "referral", 200, "EGP", scenario.treeReason, "surplus-tree-entry-key");
+      insertSurplus.run("surplus-transaction-entry", "surplus-allocation", "referral", 200, "EGP", scenario.transactionReason, "surplus-transaction-entry-key");
+
+      expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='surplus-settlement'").run())
+        .toThrow(/referral surplus reason does not match verified referral component attribution/);
+      expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='surplus-settlement'").get() as { status: string }).status)
+        .toBe("preparing");
+    } finally {
+      db.close();
+    }
+  }
+});
