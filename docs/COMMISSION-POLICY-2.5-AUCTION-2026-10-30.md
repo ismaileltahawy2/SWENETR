@@ -50,3 +50,13 @@ This record is the latest authority for commission rates and payer responsibilit
 - Commission allocations can reference the exact saved order policy version and are rejected when their gross basis, total fee, currency, or ordinary-sale allocation version does not match.
 - Legacy orders and allocations remain nullable historical records; no backfill or repricing occurs.
 - **Status:** migration and focused SQLite migration tests are authored. Runtime order placement/fulfillment has not yet begun writing these fields; the new policy is not live.
+
+## Runtime integration update — 2026-10-30
+
+- New ordinary-sale order placement now calculates the 2.50% total policy and stores the immutable version, rate, total fee, buyer fee, seller fee, buyer payable total and seller net.
+- Idempotent retries return the previously stored buyer-fee snapshot rather than recalculating under a potentially changed policy.
+- Fulfillment uses the saved policy snapshot for new orders. Orders without the new snapshot continue through the legacy 1.00% calculation and are not repriced.
+- The storefront order modal displays product subtotal, the buyer's 1.25% fee and estimated buyer total before confirmation. The merchant dashboard explains the seller's 1.25% share and shows its amount/net estimate on new-policy orders.
+- No payment is collected. Seller net is an accounting snapshot, not a payable balance or payout.
+- Auction calculation and schema support exist, but no auction lifecycle/order route is implemented; ordinary-sale allocation logic is not reused for auction settlement.
+- **Verification status:** implementation is committed on a draft branch and awaits exact-head CI. No local Bun run, production migration, payment, payout or deployment is claimed.
