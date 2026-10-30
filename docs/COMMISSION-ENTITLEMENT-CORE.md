@@ -237,3 +237,15 @@ This dated clarification governs over any earlier sentence in this document that
 - Calculate and retain fee basis by original source-currency partition. Any aggregate valuation must use an approved, timestamped FX basis; never sum unlike nominal currencies. Fee precision, rounding and any indivisible remainder must be explicit, deterministic, auditable and tested.
 - Record the 2.5% rate/policy version, gross basis, fee amount, net conversion result, source claim, currency/precision and valuation evidence, idempotency key, timestamps and linked compensating reversal. Keep the fee ledger separate from the project's commission entitlement, ordinary Budget Surplus, Association/referral ledgers and restricted SWENETR backing ledger.
 - This is an approved policy rule, **not activation authorization**. Because denomination and valuation remain unresolved, do not calculate or post a real fee, debit a user, credit project income, or enable the conversion until the denomination, valuation/FX, accounting, legal disclosure, rounding, reconciliation, security and explicit owner activation gates pass.
+
+## Commission-rate activation gate — 2026-10-30
+
+The commission **distribution split** and the commission **rate charged on a transaction** are separate decisions:
+
+- The fixed component split remains 50% project / 20% registration referral / 20% transaction referral / 10% Association. No change to the project's 50% is permitted without the owner's personal, direct authorization.
+- The currently inspected legacy helper `calculateCommissionAllocation` still calculates a 1.00% gross-sale rate and emits the legacy 50/40/10 rule version. The v2 helper `calculateFixedCommissionComponents` only apportions an already-calculated commission amount into 50/20/20/10; it does not set the transaction rate.
+- A discussion recorded ordinary transactions at 2.5% total (1.25% buyer + 1.25% merchant) and auctions at 10% total (5% buyer + 5% merchant). The available conversation record does **not** establish a direct owner authorization to activate those rates. Treat these figures as pending policy confirmation, not active rules.
+- Until explicit direct approval is recorded, do not change the live calculation helper, create a rate migration, collect the proposed amounts, or alter existing order snapshots. The 1.00% helper is a legacy implementation fact, not proof that the proposed new rates have been activated.
+- Before activation, specify and approve the rate by transaction type, payer split, gross calculation basis, rounding rule, refund/reversal behavior, historical-order treatment, policy versioning, and Arabic/English checkout disclosure. Then update the calculation helper, server call sites, database constraints/snapshots, UI copy, and regression tests as one ordered change.
+
+This gate preserves the pending rate decision without silently changing a financial policy.
