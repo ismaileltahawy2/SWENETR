@@ -978,6 +978,11 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     const settlementBefore = db.query("SELECT * FROM commission_referral_settlements WHERE id=?").get("legacy-v1-settlement");
     const treeReclassificationBefore = db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-tree-reclassification");
     const transactionReclassificationBefore = db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-transaction-reclassification");
+    const committedSettlementBefore = db.query("SELECT * FROM commission_referral_settlements WHERE id=?").get("legacy-v1-committed-settlement");
+    const committedTreeReclassificationBefore = db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-committed-tree-reclass");
+    const committedTransactionReclassificationBefore = db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-committed-transaction-reclass");
+    const committedTreeRewardBefore = db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-committed-tree-reward");
+    const committedTransactionRewardBefore = db.query("SELECT * FROM transaction_referral_rewards WHERE id=?").get("legacy-v1-committed-transaction-reward");
     const treeRewardBefore = db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward");
     const associationRewardBefore = db.query("SELECT * FROM association_pool_rewards WHERE id=?").get("legacy-v1-association-reward");
     const associationTahawyBefore = db.query("SELECT * FROM association_reward_tahawy WHERE id=?").get("legacy-v1-association-tahawy");
@@ -996,6 +1001,11 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
     expect(db.query("SELECT * FROM commission_referral_settlements WHERE id=?").get("legacy-v1-settlement")).toEqual(settlementBefore);
     expect(db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-tree-reclassification")).toEqual(treeReclassificationBefore);
     expect(db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-transaction-reclassification")).toEqual(transactionReclassificationBefore);
+    expect(db.query("SELECT * FROM commission_referral_settlements WHERE id=?").get("legacy-v1-committed-settlement")).toEqual(committedSettlementBefore);
+    expect(db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-committed-tree-reclass")).toEqual(committedTreeReclassificationBefore);
+    expect(db.query("SELECT * FROM commission_reserve_reclassifications WHERE id=?").get("legacy-v1-committed-transaction-reclass")).toEqual(committedTransactionReclassificationBefore);
+    expect(db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-committed-tree-reward")).toEqual(committedTreeRewardBefore);
+    expect(db.query("SELECT * FROM transaction_referral_rewards WHERE id=?").get("legacy-v1-committed-transaction-reward")).toEqual(committedTransactionRewardBefore);
     expect(db.query("SELECT * FROM referral_tree_rewards WHERE id=?").get("legacy-v1-tree-reward")).toEqual(treeRewardBefore);
     expect(db.query("SELECT * FROM association_pool_rewards WHERE id=?").get("legacy-v1-association-reward")).toEqual(associationRewardBefore);
     expect(db.query("SELECT * FROM association_reward_tahawy WHERE id=?").get("legacy-v1-association-tahawy")).toEqual(associationTahawyBefore);
