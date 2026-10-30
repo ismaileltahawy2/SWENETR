@@ -6,13 +6,13 @@ import { join } from "node:path";
 
 function snapshotFor(allocationId: string, orderId: string, reserveId: string, currency: string) {
   return JSON.stringify({
-    schemaVersion: 1,
+    schemaVersion: 2,
     allocationId,
     orderId,
     reserveId,
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    transactionReferral: { merchantIds: [], routeIds: [] },
+    transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
   });
 }
 
@@ -121,7 +121,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       .toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
 
     const repeatedRuleVersionSnapshot = JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       allocationId: "allocation-x",
       orderId: "order-x",
       reserveId: "reserve-x",
@@ -131,7 +131,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
         edgeIds: ["edge-root", "edge-parent"],
         ruleVersions: ["tree-v1", "tree-v1"],
       },
-      transactionReferral: { merchantIds: [], routeIds: [] },
+      transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     expect(() => insertSettlement.run(
       "settlement-repeated-rule-version",
@@ -269,7 +269,7 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(0);
 
     const repeatedRuleVersionSnapshot = JSON.stringify({
-      schemaVersion: 1,
+      schemaVersion: 2,
       allocationId: "settlement-allocation",
       orderId: "settlement-order",
       reserveId: "settlement-reserve",
@@ -279,7 +279,7 @@ test("referral settlement cannot commit before both referral components are full
         edgeIds: ["edge-root", "edge-parent"],
         ruleVersions: ["tree-v1", "tree-v1"],
       },
-      transactionReferral: { merchantIds: [], routeIds: [] },
+      transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("settlement-record", "settlement-allocation", "settlement-order", "settlement-reserve", "settlement-idempotency", "EGP", repeatedRuleVersionSnapshot, "preparing", null);
