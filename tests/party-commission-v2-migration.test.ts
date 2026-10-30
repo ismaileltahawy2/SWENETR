@@ -117,7 +117,9 @@ test("auction event snapshots 10% total and does not permit standard internal al
       "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "auction-allocation", "fee-event-auction-fee-order", "auction-fee-order", "auction-allocation-key",
-      10_000, 1_000, 500, 200, 200, 400, 100, "12500000000", "5000000000", "5000000000", "2500000000", "50000000000", "20000000000", "20000000000", "10000000000", "12500000000", "5000000000", "5000000000", "2500000000", "EGP", "commission-split-v2-50-20-20-10",
+      10_000, 1_000, 500, 200, 200, 400, 100,
+      "50000000000", "20000000000", "20000000000", "10000000000",
+      "EGP", "commission-split-v2-50-20-20-10",
     )).toThrow(/matching held standard party fee event/);
   } finally {
     db.close();
@@ -130,15 +132,19 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
     seedActors(db);
     insertFeeEvent(db, "v2-allocation-order");
     const insert = db.query(
-      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     );
     insert.run(
       "v2-allocation", "fee-event-v2-allocation-order", "v2-allocation-order", "v2-allocation-key",
-      10_000, 250, 125, 50, 50, 100, 25, "EGP", "commission-split-v2-50-20-20-10",
+      10_000, 250, 125, 50, 50, 100, 25,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
     );
     expect(() => insert.run(
       "v2-allocation-invalid", "fee-event-v2-allocation-order", "v2-allocation-order", "v2-allocation-invalid-key",
-      10_000, 250, 124, 50, 50, 100, 26, "EGP", "commission-split-v2-50-20-20-10",
+      10_000, 250, 124, 50, 50, 100, 26,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
     )).toThrow(/fixed 50\/20\/20\/10 split/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations_v2").get()).toEqual({ count: 1 });
   } finally {
