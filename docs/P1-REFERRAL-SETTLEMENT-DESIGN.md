@@ -262,3 +262,13 @@ Fail-closed behavior covered by tests includes non-conserving source facts, unve
 CircleCI `verify` passed on exact commit `2369fae191618aa72ccb11ceddeb7bbf34153ec5` (job: https://app.circleci.com/workflow/8758a341-33b8-4d72-b2fa-f0ba1ccafa1c/job/00ba4d2a-4001-42cf-b583-140740866d46).
 
 Scope boundary: this is a read-only attribution resolver plus automated tests. It is not wired into a production request path, creates no settlement/reclassification/reward rows, and does not enable payout. The next gate is review of the evidence-chain assumptions and then a separate atomic D1 writer with rollback, same-key retry, concurrency, and audit-failure tests.
+
+### SQLite execution coverage for attribution SQL — 2026-10-30
+
+Added `tests/referral-settlement-attribution-sqlite.test.ts`. Unlike the isolated reader mocks, this test applies the complete migration chain to an in-memory SQLite database, creates verified customer ancestry, three real origin-product fulfilled sales, two notified stockout route attempts, pending-to-fulfilled route orders, their allocations and immutable fulfilled evidence, and the current full held v2 referral reserve. It then executes the actual resolver SQL through a SQLite-backed reader and asserts the exact ancestry chain and distinct route merchants.
+
+The integration fixture deliberately gives the earlier route order a v1 allocation and the current sale a v2 allocation. This verifies that the current reserve must be v2 while previously fulfilled route evidence remains usable to identify route participants.
+
+CircleCI `verify` passed on exact commit `5bbf5ff96277bbbfa0764e771b07193ea0b40fc0` (job: https://app.circleci.com/workflow/0f136961-7824-48a9-8aa4-71c970e64f80/job/849a5aa0-bddf-4150-8093-e9406104035f). The subsequent SQLite binding type cleanup also passed on `e4e289fcfe7a4ed90752376e10d521b873d8cc1a` (job: https://app.circleci.com/workflow/0d000f5b-8a87-44da-9c41-4073d03ada6c/job/86fa2a46-40ba-4bf3-a7e2-91689c9a5fa8).
+
+This proves the resolver SQL against the migrated SQLite schema and fixture, not against a deployed D1 binding or a production writer. No financial rows are created by the resolver.
