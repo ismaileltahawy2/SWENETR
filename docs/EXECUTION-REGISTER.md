@@ -1921,3 +1921,11 @@ The feature branch `fix/referral-settlement-calendar-timestamp-20261029` current
 
 
 Follow-up hardening to migration 0137: non-empty route evidence must include the settlement's exact source order/allocation, must be associated with that order's persisted route intent, and every included row must belong to the same original product/merchant, canonical identity, and manufacturing year, with no later attempt. A source order with no route intent must carry empty route evidence. Code commit: `9b8da1f32f41cf40c741ce49237d1494562f1380`. The CI result for the resulting branch head is pending at the time of this entry.
+
+
+## Beneficiary reassignment protection — 2026-10-30
+
+- Added migration `0139_referral_reward_beneficiary_immutable.sql`: v2 referral-tree and transaction-referral reward beneficiary IDs cannot be changed after insertion, regardless of reserve status.
+- Added a regression test proving both beneficiary update paths fail and persisted beneficiary IDs remain unchanged.
+- This complements migration 0138's insert-time snapshot-membership checks; identity is now guarded both when the reward is created and during later updates.
+- Code/test commits: `dcf226e923365d5f40b73d125b6c4fad63f0c788`, `6af0916dd33edfebb5fc706df6d6256659a63396`. CI for this new slice is pending.
