@@ -100,3 +100,18 @@ The passing suite exercises these cases through actual HTTP/RPC requests to the 
 - A membership suspension injected between candidate discovery and reward insertion causes fulfillment to fail closed and roll back without an incomplete Association ledger.
 
 **Boundaries:** This is local Worker/D1 integration evidence, not remote Cloudflare D1 verification, production acceptance, payout authorization, or permission to deploy. No production/preview database is used.
+
+## Commission policy Worker RPC verification — 2026-10-30
+
+**Exact code commit:** `46d7dc4f2d48fd854b16b50f92ff908a2b3985af`  
+**CircleCI:** [successful verify run](https://app.circleci.com/workflow/0462a9f4-f51f-40ec-ac16-14ee24153708/job/6b8e5f94-b270-42b6-8cfc-ccc5e34da838)
+
+The branch was added to the CircleCI Worker/RPC verification set. The passing job built the Cloudflare Worker and ran the actual Worker RPC suite against an isolated local D1 emulator. The routed checkout case now verifies:
+
+- The new order stores the 2.50% policy version and 250-basis-point rate.
+- On the 1,000-minor-unit fixture, total commission is 25; buyer contribution is 13, seller contribution is 12, buyer payable total is 1,013, and seller net estimate is 988. The one-minor-unit rounding remainder is assigned to the buyer.
+- The resulting 25-minor-unit commission is allocated 13 project / 5 referral tree / 5 transaction referral / 2 Association, conserving the total.
+- The routed checkout retry preserves one order, one route intent, and one stock reservation; fulfillment writes one allocation and one route evidence row.
+- Directly inserted legacy fixtures without a policy snapshot continue to exercise the legacy 1.00% path; they are not silently converted.
+
+This is evidence for the listed cases through the built Worker RPC and disposable **local D1 only**. It is not remote/preview/production D1 verification, payment collection, payout, or settlement acceptance.
