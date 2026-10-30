@@ -151,13 +151,13 @@ WHEN CASE
             OR edge.rule_version IS NOT v.value
             OR edge.child_user_id IS NOT CASE
               WHEN CAST(u.key AS INTEGER)+1 < json_array_length(NEW.attribution_snapshot,'$.ancestry.userIds')
-                THEN json_extract(NEW.attribution_snapshot,'$.ancestry.userIds','$[' || (CAST(u.key AS INTEGER)+1) || ']')
+                THEN json_extract(NEW.attribution_snapshot,'$.ancestry.userIds[' || (CAST(u.key AS INTEGER)+1) || ']')
               ELSE o.customer_user_id
             END
         )
         AND NOT EXISTS (
           SELECT 1 FROM referral_tree_edges extra
-          WHERE extra.child_user_id=json_extract(NEW.attribution_snapshot,'$.ancestry.userIds','$[0]')
+          WHERE extra.child_user_id=json_extract(NEW.attribution_snapshot,'$.ancestry.userIds[0]')
         )
       )
     )
