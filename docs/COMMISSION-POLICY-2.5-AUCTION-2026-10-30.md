@@ -42,3 +42,11 @@ This record is the latest authority for commission rates and payer responsibilit
 - Added a pure TypeScript integer-arithmetic calculator and focused tests for ordinary sales, auctions, payer split conservation, component conservation, invalid inputs, and safe-integer boundaries.
 - This PR does not change order placement, fulfillment, UI, migrations, financial ledgers, or payment flows.
 - No local Bun execution is claimed. CI must verify the exact resulting commit before this calculator is marked tested.
+
+## Schema foundation — order policy snapshots
+
+- Additive migration `0137_commission_policy_order_snapshots.sql` adds nullable, immutable order fields for transaction kind, policy version, rate basis points, total commission, buyer/seller shares, buyer payable total and seller net.
+- New-policy snapshot rows are checked for rate correctness, half-up total rounding, exact payer conservation, and buyer/seller total arithmetic.
+- Commission allocations can reference the exact saved order policy version and are rejected when their gross basis, total fee, currency, or ordinary-sale allocation version does not match.
+- Legacy orders and allocations remain nullable historical records; no backfill or repricing occurs.
+- **Status:** migration and focused SQLite migration tests are authored. Runtime order placement/fulfillment has not yet begun writing these fields; the new policy is not live.
