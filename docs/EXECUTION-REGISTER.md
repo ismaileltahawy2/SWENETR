@@ -1827,7 +1827,7 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - The Worker RPC rejects the route and the route/notification ledger counts remain unchanged.
 - CircleCI reports `ci/circleci: verify = success` for the exact code commit: [verification run](https://app.circleci.com/workflow/a92c26c8-1b2a-4721-8617-ca452abfdb8d/job/a0f4f49a-823e-49f4-abd5-055acf8a1cdc).
 - The earlier test revision `1b74fe0493fedb74aff7a303892df60862b24433` failed CI; it was corrected by using the real Worker fulfillment path rather than directly inserting fulfilled orders. Do not count the failed revision as verified.
-- True network-level response loss between D1 commit and delivery of the Worker response remains untested. The discarded-ack test only retries after the completed handler response is deliberately ignored by the harness.
+- At the time of this original entry, true Worker-to-client response loss was not yet covered. This gap was subsequently closed by the dedicated TCP proxy test recorded in **True Worker-to-client stockout response loss — verified** below; D1 batch-promise ambiguity remains open.
 
 
 ## Stockout retry reconciliation now uses a primary-backed D1 session — 2026-10-30
