@@ -268,6 +268,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     || !isNonEmptyTrimmed(rawCurrent.canonical_product_id)
     || !isNonEmptyTrimmed(rawCurrent.manufacturing_year)
     || !isPositiveSafeInteger(rawCurrent.attempt_no)
+    || rawCurrent.attempt_no > 3
   ) {
     return fail("invalid_route_evidence");
   }
@@ -336,6 +337,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       || !isNonEmptyTrimmed(raw.allocation_id)
       || !isNonEmptyTrimmed(raw.receiving_merchant_id)
       || !isPositiveSafeInteger(raw.attempt_no)
+      || raw.attempt_no > 3
       || raw.attempt_no > current.attempt_no
     ) {
       return fail("invalid_route_evidence");
