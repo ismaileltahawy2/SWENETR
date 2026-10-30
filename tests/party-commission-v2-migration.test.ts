@@ -189,7 +189,8 @@ test("v2 referral settlement atomically reclassifies a full held reserve into ex
     ).run(
       "legacy-fulfillment-gate", "v2-settlement-positive-order", "legacy-gate:v2-settlement-positive-order",
       "EGP", 10_000, 100, 50, 40, 10, 20, 20,
-      "commission-split-v2-50-20-20-10", "pending",
+      "10000000000", "5000000000", "2000000000", "2000000000", "1000000000",
+      "tahawy-100000000-per-minor-unit-v1", "commission-split-v2-50-20-20-10", "pending",
     );
     db.query(
       "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
@@ -829,7 +830,7 @@ test("legacy commission allocations and dependent reserve rows survive the forwa
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')",
     ).run("legacy-v1-order", "fee-product", "fee-seller", "Buyer", "01000000000", "Address", 1, 10_000, 10_000, 10_000, "EGP");
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "legacy-v1-allocation", "legacy-v1-order", "legacy-commission:legacy-v1-order", "EGP",
       10_000, 100, 50, 40, 10, 20, 20,
