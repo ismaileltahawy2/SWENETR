@@ -18,7 +18,7 @@ ALTER TABLE orders ADD COLUMN seller_net_minor INTEGER
   CHECK (seller_net_minor IS NULL OR seller_net_minor >= 0);
 
 ALTER TABLE commission_allocations ADD COLUMN commission_policy_version TEXT
-  CHECK (commission_policy_version IS NULL OR length(trim(commission_policy_version)) > 0);
+  CHECK (commission_policy_version IS NULL OR commission_policy_version = 'commission-policy-v3-ordinary-2.5-auction-10-2026-10-30');
 
 -- When a new policy snapshot is supplied, every related amount and rate must reconcile.
 -- Legacy rows remain untouched and are not backfilled or repriced.
