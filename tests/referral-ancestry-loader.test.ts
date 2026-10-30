@@ -102,7 +102,24 @@ test("fails closed when ancestry exceeds the 64-edge safety bound", async () => 
   const calls: string[] = [];
   const result = await loadVerifiedReferralAncestry(reader(edges, calls), "customer");
   expect(result).toMatchObject({ ok: false, reason: "invalid_ancestry", rootToLeafUserIds: [] });
-  expect(calls).toHaveLength(64);
+  expect(calls).toHaveLength(65);
+});
+
+test("accepts an exactly 64-edge verified ancestry after confirming the root has no parent", async () => {
+  const edges: Row[] = Array.from({ length: 64 }, (_, index) => row(
+    `edge-${index}`,
+    `user-${index + 1}`,
+    index === 0 ? "customer" : `user-${index}`,
+  ));
+  const calls: string[] = [];
+  const result = await loadVerifiedReferralAncestry(reader(edges, calls), "customer");
+  expect(result).toMatchObject({ ok: true });
+  if (result.ok) {
+    expect(result.rootToLeafUserIds).toHaveLength(64);
+    expect(result.edgeIdsRootToLeaf).toHaveLength(64);
+    expect(result.ruleVersions).toHaveLength(64);
+  }
+  expect(calls).toHaveLength(65);
 });
 
 
