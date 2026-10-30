@@ -272,3 +272,9 @@ The integration fixture deliberately gives the earlier route order a v1 allocati
 CircleCI `verify` passed on exact commit `5bbf5ff96277bbbfa0764e771b07193ea0b40fc0` (job: https://app.circleci.com/workflow/0f136961-7824-48a9-8aa4-71c970e64f80/job/849a5aa0-bddf-4150-8093-e9406104035f). The subsequent SQLite binding type cleanup also passed on `e4e289fcfe7a4ed90752376e10d521b873d8cc1a` (job: https://app.circleci.com/workflow/0d000f5b-8a87-44da-9c41-4073d03ada6c/job/86fa2a46-40ba-4bf3-a7e2-91689c9a5fa8).
 
 This proves the resolver SQL against the migrated SQLite schema and fixture, not against a deployed D1 binding or a production writer. No financial rows are created by the resolver.
+
+### Route-history attribution boundary — review required before any writer
+
+The current route schema keys attempts by `(original_product_id, attempt_no)`, requires contiguous attempts, and prevents reuse of a receiving merchant for the same origin product. It does not define a separate per-customer or per-order route-chain ID. Accordingly, the read-only resolver treats fulfilled evidence from all earlier notified attempts for that same origin product, canonical identity, original merchant, and manufacturing year as the route-participant set for the current sale, and deduplicates receiving merchants.
+
+This matches the persisted product-level route model but is still an attribution-policy boundary: before a settlement writer is implemented, confirm that the 20% transaction-referral pool is intended to be shared across all fulfilled merchants in that product-level route history, rather than only a narrower per-order subset. Until that policy is explicitly confirmed, the resolver output is candidate attribution evidence only and must not be used to create rewards or release reserves.
