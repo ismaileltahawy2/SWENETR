@@ -2802,6 +2802,56 @@ test("referral rewards cannot be followed by a reserve that double-counts the po
 });
 
 
+test("referral settlement headers enforce one settlement per allocation and globally unique idempotency keys", () => {
+  const db = createMigratedDatabase();
+  try {
+    const insertOrder = db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status) VALUES (?,?,?,?,?,?,?,?,?,?)");
+    insertOrder.run("order-referral-header-a", "product-reserve-test", "merchant-reserve-test", "Customer A", "0000000000", "Fixture A", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-header-a", "order-referral-header-a", "commission:referral-header-a", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-header-a'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-header-a", "allocation-referral-header-a", "referral", 4, "held_for_review");
+
+    const insertSettlement = db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,'preparing',NULL)");
+    insertSettlement.run("settlement-referral-header-a", "allocation-referral-header-a", "order-referral-header-a", "reserve-referral-header-a", "settlement-key-global", "EGP", "{}");
+
+    expect(() => insertSettlement.run(
+      "settlement-referral-header-a-replay",
+      "allocation-referral-header-a",
+      "order-referral-header-a",
+      "reserve-referral-header-a",
+      "settlement-key-replay",
+      "EGP",
+      "{}",
+    )).toThrow();
+
+    insertOrder.run("order-referral-header-b", "product-reserve-test", "merchant-reserve-test", "Customer B", "0000000000", "Fixture B", 1, 1000, 1000, "accepted");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,rule_version,referral_tree_share_minor,transaction_referral_share_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("allocation-referral-header-b", "order-referral-header-b", "commission:referral-header-b", "EGP", 1000, 10, 5, 4, 1, "commission-split-v2-50-20-20-10", 2, 2);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='order-referral-header-b'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("reserve-referral-header-b", "allocation-referral-header-b", "referral", 4, "held_for_review");
+
+    expect(() => insertSettlement.run(
+      "settlement-referral-header-b",
+      "allocation-referral-header-b",
+      "order-referral-header-b",
+      "reserve-referral-header-b",
+      "settlement-key-global",
+      "EGP",
+      "{}",
+    )).toThrow();
+
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT id,allocation_id,status FROM commission_referral_settlements").get())
+      .toEqual({ id: "settlement-referral-header-a", allocation_id: "allocation-referral-header-a", status: "preparing" });
+  } finally {
+    db.close();
+  }
+});
+
 test("held referral reserve reclassification requires a fulfilled v2 allocation and exact component caps", () => {
   const db = createMigratedDatabase();
   try {
