@@ -333,6 +333,10 @@ test("standard v2 allocation enforces exact 50/20/20/10 conservation", () => {
       "surplus-valid", "v2-allocation", "association", "2500000000", "EGP",
       "confirmed_unearned", "surplus:valid", "association-surplus-v2",
     );
+    expect(() => insertSurplus.run(
+      "surplus-duplicate-mirror", "v2-allocation", "association", "2500000000", "EGP",
+      "confirmed_unearned", "surplus:duplicate-mirror", "association-surplus-v2",
+    )).toThrow();
     expect(() => db.query(
       "UPDATE budget_surplus_tahawy_entries_v2 SET amount_tahawy='2' WHERE id='surplus-valid'",
     ).run()).toThrow(/entries are immutable/);
