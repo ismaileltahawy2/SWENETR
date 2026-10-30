@@ -577,6 +577,11 @@ function DashboardPage() {
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
                         </small>
+                        {o.seller_commission_minor != null && o.seller_net_minor != null && (
+                          <small>
+                            عمولة التاجر 1.25%: {money(o.seller_commission_minor, o.currency)} · صافي بعد العمولة: {money(o.seller_net_minor, o.currency)}
+                          </small>
+                        )}
                       </div>
                       <div className="sw-order-actions">
                         {o.status === "pending" && (
