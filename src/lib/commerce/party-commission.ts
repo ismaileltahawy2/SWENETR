@@ -69,3 +69,46 @@ export function calculatePartyCommission(
     roundingRule: "total-half-up-then-equal-split-buyer-remainder",
   };
 }
+
+
+export type PartyCommissionTahawy = {
+  transactionType: CommissionTransactionType;
+  grossMinor: bigint;
+  totalCommissionTahawy: bigint;
+  buyerFeeTahawy: bigint;
+  sellerFeeTahawy: bigint;
+  ruleVersion: typeof PARTY_COMMISSION_POLICY_VERSION;
+};
+
+/**
+ * Exact TAHAWY equivalent of the party commission. One minor currency unit
+ * equals 100,000,000 TAHAWY; no rounding or float conversion is used here.
+ */
+export function calculatePartyCommissionTahawy(
+  grossMinor: bigint,
+  transactionType: CommissionTransactionType = "standard",
+): PartyCommissionTahawy {
+  if (typeof grossMinor !== "bigint" || grossMinor <= 0n) {
+    throw new RangeError("grossMinor must be a positive bigint in minor units");
+  }
+  if (transactionType !== "standard" && transactionType !== "auction") {
+    throw new TypeError("transactionType must be standard or auction");
+  }
+
+  const totalRateTahawy = transactionType === "auction" ? 10_000_000n : 2_500_000n;
+  const totalCommissionTahawy = grossMinor * totalRateTahawy;
+  const sellerFeeTahawy = totalCommissionTahawy / 2n;
+  const buyerFeeTahawy = totalCommissionTahawy - sellerFeeTahawy;
+  if (buyerFeeTahawy + sellerFeeTahawy !== totalCommissionTahawy) {
+    throw new Error("TAHAWY party commission conservation invariant failed");
+  }
+
+  return {
+    transactionType,
+    grossMinor,
+    totalCommissionTahawy,
+    buyerFeeTahawy,
+    sellerFeeTahawy,
+    ruleVersion: PARTY_COMMISSION_POLICY_VERSION,
+  };
+}
