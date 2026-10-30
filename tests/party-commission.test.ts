@@ -1,0 +1,60 @@
+import { expect, test } from "bun:test";
+import { calculatePartyCommission } from "../src/lib/commerce/party-commission";
+
+test("standard sale charges 1.25% to each party and conserves one 2.5% pool", () => {
+  const result = calculatePartyCommission(100_000);
+  expect(result).toMatchObject({
+    transactionType: "standard",
+    grossMinor: 100_000,
+    totalRateBasisPoints: 250,
+    buyerRateBasisPoints: 125,
+    sellerRateBasisPoints: 125,
+    totalCommissionMinor: 2_500,
+    buyerFeeMinor: 1_250,
+    sellerFeeMinor: 1_250,
+  });
+  expect(result.buyerFeeMinor + result.sellerFeeMinor).toBe(result.totalCommissionMinor);
+});
+
+test("auction charges 5% to each party and replaces standard commission", () => {
+  const result = calculatePartyCommission(100_000, "auction");
+  expect(result).toMatchObject({
+    transactionType: "auction",
+    grossMinor: 100_000,
+    totalRateBasisPoints: 1_000,
+    buyerRateBasisPoints: 500,
+    sellerRateBasisPoints: 500,
+    totalCommissionMinor: 10_000,
+    buyerFeeMinor: 5_000,
+    sellerFeeMinor: 5_000,
+  });
+  expect(result.buyerFeeMinor + result.sellerFeeMinor).toBe(result.totalCommissionMinor);
+});
+
+test("rounds the total once and deterministically assigns an odd minor unit to buyer", () => {
+  const result = calculatePartyCommission(2, "standard");
+  expect(result.totalCommissionMinor).toBe(1);
+  expect(result.buyerFeeMinor).toBe(1);
+  expect(result.sellerFeeMinor).toBe(0);
+  expect(result.buyerFeeMinor + result.sellerFeeMinor).toBe(result.totalCommissionMinor);
+});
+
+test("rejects invalid gross amounts and transaction types", () => {
+  expect(() => calculatePartyCommission(0)).toThrow(RangeError);
+  expect(() => calculatePartyCommission(-1)).toThrow(RangeError);
+  expect(() => calculatePartyCommission(1.5)).toThrow(RangeError);
+  expect(() => calculatePartyCommission(Number.MAX_SAFE_INTEGER + 1)).toThrow(RangeError);
+  expect(() => calculatePartyCommission(100, "other" as never)).toThrow(TypeError);
+});
+
+test("conserves every minor unit over a broad standard and auction amount range", () => {
+  for (let grossMinor = 1; grossMinor <= 20_000; grossMinor += 1) {
+    for (const type of ["standard", "auction"] as const) {
+      const result = calculatePartyCommission(grossMinor, type);
+      expect(result.buyerFeeMinor + result.sellerFeeMinor).toBe(result.totalCommissionMinor);
+      expect(result.totalCommissionMinor).toBeGreaterThanOrEqual(0);
+      expect(result.buyerFeeMinor).toBeGreaterThanOrEqual(result.sellerFeeMinor);
+      expect(result.buyerFeeMinor - result.sellerFeeMinor).toBeLessThanOrEqual(1);
+    }
+  }
+});
