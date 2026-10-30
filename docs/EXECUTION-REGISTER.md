@@ -1761,3 +1761,27 @@ Re-queried GitHub's commit status for `580fec1e3e285fe6745035b9662ca514eff0699c`
 A deeper call-site trace of `src/lib/api/commerce.functions.ts` corrects the scope of the prior runtime-writer cross-check. The authenticated fulfillment path does create the `commission_allocations` row, writes four held `commission_component_accruals`, and inserts a `commission_reserves` row for the combined referral share (`bucket_key='referral'`, `reason='held_for_review'`) inside the same D1 batch as fulfillment. It also writes Association rewards and places unresolved Association remainder into reserve/surplus ledgers, with a postcondition guard checking pool conservation. Therefore it was inaccurate to say that *reserve creation* itself had not been located; reserve creation is present in this fulfillment path.
 
 The narrower unresolved gap is beneficiary-level referral settlement/reclassification after attribution verification: repository searches for `commission_referral_settlements` and `commission_reserve_reclassifications` found no application-source matches, and `buildReferralSettlementPlan` remains a pure calculator. The combined referral reserve is intentionally held; this audit does not find a runtime writer that converts its two referral sub-pools into verified beneficiary rewards and reconciled surplus/reclassification destinations. Do not describe referral settlement/payout as implemented. Static inspection only; no application code, migration, live ledger, or payout behavior changed.
+
+## Owner-approved commission rate change — 2026-10-30
+
+This decision supersedes the 1.00% total-rate statement in the 2026-10-25 pricing clarification for **new ordinary-sale transactions**. The earlier rate and allocations remain historical for orders created without a new policy snapshot.
+
+### Binding policy
+
+- **Ordinary sale:** 2.50% total of gross eligible sale value; 1.25% buyer contribution and 1.25% seller contribution.
+- Buyer fee is displayed separately before order confirmation; it is not hidden in the merchant-listed price. Seller fee is recorded separately and deducted from gross seller proceeds in the estimated net calculation.
+- The internal allocation of the total 2.50% remains 50% project / 20% registration-referral tree / 20% transaction referral / 10% Merchant Association.
+- **Auction:** 10.00% total, 5.00% buyer and 5.00% seller; 100% allocated to the project. It replaces ordinary commission and must never stack with it.
+- Calculate and round the total fee once in integer minor units; split as evenly as possible, with the buyer receiving a one-minor-unit remainder when the total is indivisible. Internal component allocation must conserve every unit.
+- Historical orders without a new policy snapshot retain their original legacy rate path. No retroactive repricing.
+
+### Implementation and evidence
+
+- [x] **PR #50 — policy calculator and canonical documentation:** [draft PR](https://github.com/ismaileltahawy2/SWENETR/pull/50); CircleCI passed exact head `6046c8487d7756eaff2cf89a7a5c49ae984df075` ([run](https://app.circleci.com/workflow/108533ab-51df-4894-a213-6b14a738bd6c/job/4026ea33-4a99-41a4-be92-48aa6855a82c)).
+- [x] **PR #51 — immutable order policy/payer snapshots and DB guards:** [draft PR](https://github.com/ismaileltahawy2/SWENETR/pull/51); CircleCI passed exact head `ba2128e262ca444c7dda0a0a21ebd414462519eb` ([run](https://app.circleci.com/workflow/61d7cc78-54b5-43fd-afda-2ed937891d3e/job/bb99fdc1-6e9c-4e6c-b316-1fabee267325)).
+- [x] **PR #52 — ordinary-sale runtime integration:** [draft PR](https://github.com/ismaileltahawy2/SWENETR/pull/52); CircleCI passed exact head `2651fe946fa5a164ab7c058ad87350403b55a554` ([run](https://app.circleci.com/workflow/5c5971b6-986b-4b33-8290-72cdf6091cae/job/bf226125-be76-4c3b-aced-c2eaeace609c)). This run included Cloudflare Worker build, server-transport check, Worker/RPC security/commerce suite against disposable local D1, full Bun test suite, local D1 migration smoke test, lint, typecheck and production bundle build.
+- [x] Worker/RPC test verifies a routed order with a 1,000-minor-unit gross basis stores 25 commission minor units, buyer 13, seller 12, buyer payable 1,013, seller net estimate 988, and internal allocation 13/5/5/2. It also verifies idempotent checkout replay and fulfillment evidence.
+- [ ] **Acceptance remains open:** all three PRs remain Draft and unmerged. No production migration, remote D1 verification, payment collection, seller payout, settlement, escrow or SWENETR issuance is enabled.
+- [ ] **Auction implementation remains queued:** policy calculator/schema groundwork exists, but auction lifecycle, separate project-only allocation/ledger, auction-specific integration tests and legal/payment review are not implemented.
+- [ ] Complete populated pre-migration compatibility review, accounting/legal review and owner authorization before merging or activating any financial collection/settlement path.
+
