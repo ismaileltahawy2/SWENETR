@@ -530,3 +530,12 @@ The current read-only resolver's `eligibleMerchantIds` field is populated from `
 - Before the settlement writer is built, revise the attribution snapshot to preserve the role-specific original/receiving merchant evidence and then apply only the owner-approved beneficiary rule to the pure distribution plan.
 
 This limitation is documented now so the existing read-only resolver cannot be mistaken for having closed the transaction-referral policy gate.
+
+
+### Role-specific route evidence snapshot v2 — 2026-10-30
+
+The read-only attribution resolver now retains every verified fulfilled route-evidence row with its immutable evidence ID, route/order/allocation IDs, original merchant ID, receiving merchant ID, and attempt number. It rejects duplicate evidence IDs, malformed identities, same-party original/receiving roles, and attempts outside 1–3. The receiving-merchant summary remains a candidate/evidence cohort only; original merchants are now preserved explicitly rather than silently omitted.
+
+The immutable settlement snapshot contract is version 2. Migration `0137_referral_settlement_role_evidence_snapshot_v2.sql` replaces the v1 trigger contract and requires role-specific participant records to be structurally valid, unique by evidence ID, consistent with the route/merchant summary arrays, and backed by the corresponding persisted fulfilled route evidence, intent, route, and fulfilled order. A fabricated participant reference fails closed. Empty route attribution is represented by three empty arrays (merchant IDs, route IDs, participant records).
+
+This is evidence preservation, not a beneficiary decision. No original or receiving merchant is entitled merely by appearing in the snapshot. The owner-approved transaction-referral beneficiary policy remains open; the runtime settlement writer must not be enabled until that decision is recorded and the writer's atomicity/idempotency tests are complete.
