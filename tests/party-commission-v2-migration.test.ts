@@ -320,6 +320,163 @@ test("v2 referral settlement commits a verified tree reward and reclassifies onl
   }
 });
 
+
+test("v2 stockout evidence resolves and settles an equal-share transaction referral from a fulfilled route", async () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("fee-route-merchant", "Route Merchant", "fee-route-positive@example.invalid", "hash", "salt", "merchant");
+    db.query(
+      "INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at) VALUES (?,?,?,?,?,?,datetime('now'))",
+    ).run("route-canonical", "SWENETR", "Verified Model", "new", "swenetr:verified-model", "verified");
+    db.query("UPDATE products SET canonical_product_id=?,stock=0 WHERE id='fee-product'")
+      .run("route-canonical");
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES (?,?,?,?,?,?,?,?)",
+    ).run("fee-route-product", "fee-route-merchant", "Route Product", 10_000, "EGP", 5, "active", "route-canonical");
+
+    for (let i = 1; i <= 3; i += 1) {
+      const orderId = "route-origin-sale-" + i;
+      db.query(
+        "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted',?,?)",
+      ).run(orderId, "fee-product", "fee-seller", "Buyer " + i, "0100000000" + i, "Origin address", 1, 10_000, 10_000, 10_000, "EGP", "route-canonical", "origin-key-" + i);
+      db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "origin-allocation-" + i, orderId, "origin-commission:" + i, "EGP",
+        10_000, 100, 50, 40, 10, 20, 20, "commission-split-v2-50-20-20-10", "pending",
+      );
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    }
+
+    db.query(
+      "INSERT INTO stockout_referral_routes_v2 (id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,confirmed_fulfilled_sales,identity_verified,original_stock_at_route,attempt_no,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "route-v2-positive", "fee-product", "fee-seller", "fee-route-product", "fee-route-merchant",
+      "route-canonical", "2025", 3, 1, 0, 1, "route-v2-positive-key",
+    );
+    db.query("UPDATE stockout_referral_routes_v2 SET route_status='restock_notified' WHERE id=?")
+      .run("route-v2-positive");
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,canonical_product_id,idempotency_key,customer_user_id,commission_policy_version,commission_transaction_type,buyer_fee_quote_minor,seller_fee_quote_minor,total_commission_quote_minor,buyer_payable_total_quote_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-routed-order", "fee-route-product", "fee-route-merchant", "Routed Buyer", "01011111111",
+      "Routed address", 1, 10_000, 10_000, 10_000, "EGP", "route-canonical",
+      "v2-routed-order-key", "fee-customer", POLICY, "standard", 125, 125, 250, 10_125,
+    );
+    db.query(
+      "INSERT INTO stockout_route_order_intents_v2 (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "route-v2-intent", "route-v2-positive", "v2-routed-order", "v2-routed-order-key",
+      "fee-product", "fee-seller", "fee-route-product", "fee-route-merchant", "route-canonical", "2025",
+    );
+    db.query("UPDATE orders SET status='accepted' WHERE id='v2-routed-order'").run();
+    const totalTahawy = "25000000000";
+    db.query(
+      "INSERT INTO commission_party_fee_events (id,order_id,idempotency_key,gross_minor,currency,transaction_type,policy_version,total_rate_basis_points,buyer_rate_basis_points,seller_rate_basis_points,total_commission_minor,buyer_fee_minor,seller_fee_minor,total_commission_tahawy,buyer_fee_tahawy,seller_fee_tahawy) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-routed-fee-event", "v2-routed-order", "party-fee:v2-routed-order", 10_000, "EGP",
+      "standard", POLICY, 250, 125, 125, 250, 125, 125, totalTahawy, "12500000000", "12500000000",
+    );
+    db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-routed-allocation", "v2-routed-fee-event", "v2-routed-order", "v2-routed-allocation-key",
+      10_000, 250, 125, 50, 50, 100, 25,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
+    );
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "legacy-fulfillment-gate-route", "v2-routed-order", "legacy-gate:route-order", "EGP",
+      10_000, 100, 50, 40, 10, 20, 20, "commission-split-v2-50-20-20-10", "pending",
+    );
+    db.query(
+      "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+    ).run("v2-routed-reserve", "v2-routed-allocation", "referral", 100, "EGP", "held_for_review");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='v2-routed-order'").run();
+    db.query(
+      "INSERT INTO stockout_route_fulfilled_evidence_v2 (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,receiving_product_id,receiving_merchant_id) VALUES (?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-route-fulfilled-evidence", "route-v2-positive", "v2-routed-order", "v2-routed-allocation",
+      "route-v2-intent", "route-canonical", "fee-route-product", "fee-route-merchant",
+    );
+
+    const reader = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...values) as T[] };
+              },
+            };
+          },
+        };
+      },
+    };
+    const { loadVerifiedReferralSettlementAttributionV2 } = await import("../src/lib/commerce/referral-settlement-attribution-v2");
+    const attribution = await loadVerifiedReferralSettlementAttributionV2(
+      reader as unknown as import("../src/lib/commerce/referral-settlement-attribution-v2").ReferralSettlementAttributionReader,
+      "v2-routed-allocation",
+    );
+    expect(attribution).toMatchObject({
+      ok: true,
+      allocationId: "v2-routed-allocation",
+      eligibleMerchantIds: ["fee-route-merchant"],
+      routeIds: ["route-v2-positive"],
+      hasTransactionAttribution: true,
+    });
+    if (!attribution.ok) throw new Error("expected verified v2 route attribution");
+
+    db.query(
+      "INSERT INTO commission_referral_settlements_v2 (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-routed-settlement", "v2-routed-allocation", "v2-routed-order", "v2-routed-reserve",
+      "v2-routed-settlement-key", "EGP", JSON.stringify(attribution),
+    );
+    const reclass = db.query(
+      "INSERT INTO commission_reserve_reclassifications_v2 (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    );
+    reclass.run(
+      "v2-routed-tree-surplus-reclass", "v2-routed-settlement", "v2-routed-allocation",
+      "v2-routed-reserve", "referral_tree", "budget_surplus", "v2-routed-tree-surplus",
+      50, "EGP", "v2-routed-tree-surplus-key",
+    );
+    reclass.run(
+      "v2-routed-transaction-reward-reclass", "v2-routed-settlement", "v2-routed-allocation",
+      "v2-routed-reserve", "transaction_referral", "transaction_referral_reward", "v2-routed-transaction-reward",
+      50, "EGP", "v2-routed-transaction-reward-key",
+    );
+    db.query(
+      "INSERT INTO transaction_referral_rewards_v2 (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,source_route_id) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-routed-transaction-reward", "v2-routed-allocation", "v2-routed-order",
+      "fee-route-merchant", "fee-seller", 50, "EGP",
+      "transaction-referral-v2-equal-route-merchants", JSON.stringify(attribution), "route-v2-positive",
+    );
+    db.query(
+      "INSERT INTO budget_surplus_entries_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-routed-tree-surplus", "v2-routed-allocation", "referral", 50, "EGP",
+      "no_referral_attribution", "v2-routed-tree-surplus-key",
+    );
+    db.query(
+      "UPDATE commission_referral_settlements_v2 SET status='committed',committed_at=datetime('now') WHERE id=?",
+    ).run("v2-routed-settlement");
+
+    expect(db.query("SELECT status FROM commission_referral_settlements_v2 WHERE id=?").get("v2-routed-settlement"))
+      .toEqual({ status: "committed" });
+    expect(db.query("SELECT amount_minor,source_route_id FROM transaction_referral_rewards_v2 WHERE id=?")
+      .get("v2-routed-transaction-reward")).toEqual({ amount_minor: 50, source_route_id: "route-v2-positive" });
+  } finally {
+    db.close();
+  }
+});
+
 test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
   const db = makeDb();
   try {
