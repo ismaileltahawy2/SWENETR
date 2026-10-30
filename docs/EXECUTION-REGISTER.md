@@ -1786,3 +1786,18 @@ GitHub's exact commit status now reports `ci/circleci: verify = success` for `6e
 - safe rejection after the terminal third attempt without additional route or notification rows.
 
 This is CI evidence for the local disposable Worker/D1 harness, not production behavior. Remaining gaps are concurrent duplicate route creation, ambiguous route-creation response-loss recovery, separate invalid/unverified identity and unavailable-receiver cases, and beneficiary-level referral settlement writer. No payout or deployment was enabled.
+
+
+## Concurrent stockout route idempotency verification — 2026-10-30
+
+Commit `cda5cf7209096ede2f0e36ac18765b196ca0d211` introduced two simultaneous same-key Worker RPC requests for one stockout route. Static review found that the RPC test wrapper exposes a serialized result envelope; it does not expose the inner `repeated` field as a direct property. The assertion was corrected to validate both successful responses and the durable D1 route/notification counts instead of reading an un-decoded field.
+
+Commit `44cbf12f18e31dfe9775e3d43cf1b70ddafe3cbe` also strengthened the reroute assertions to prove attempt 2 was assigned to `rpc-merchant-c` and attempt 3 to `rpc-merchant-d`, matching migration `0109`'s distinct-receiver requirement.
+
+GitHub reports `ci/circleci: verify = success` for exact commit `44cbf12f18e31dfe9775e3d43cf1b70ddafe3cbe` (CircleCI workflow/job: [open verification](https://app.circleci.com/workflow/552fadc0-faee-4910-9347-37016fc3a0db/job/0f09906d-0d6c-4792-a519-5de418977721)). The configured Worker/D1 integration suite therefore passed with:
+- exactly two concurrent same-key RPC requests reconciling to one durable route and two recipient notifications;
+- two-sale underqualification rejection;
+- all three sequential reroutes using three distinct receiving merchants;
+- third-attempt terminal hide and post-terminal fourth-request rejection.
+
+Different-key concurrent requests competing for the same next attempt and explicit response-loss-after-commit injection remain unverified. No payout, referral-beneficiary settlement writer, deployment, or public release was enabled.
