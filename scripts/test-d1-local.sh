@@ -44,7 +44,7 @@ done
 
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
-ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id');")"
+ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_policy_version','commission_transaction_kind','commission_rate_basis_points','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor');")"
 printf '%s\n' "$ORDER_COLUMNS"
 printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
   echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
@@ -55,6 +55,13 @@ printf '%s' "$ORDER_COLUMNS" | grep -Fq 'customer_user_id' || {
   echo "D1 smoke check failed: orders.customer_user_id is missing after migrations" >&2
   exit 1
 }
+
+for COLUMN in commission_policy_version commission_transaction_kind commission_rate_basis_points commission_total_minor buyer_commission_minor seller_commission_minor buyer_payable_total_minor seller_net_minor; do
+  printf '%s' "$ORDER_COLUMNS" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: orders.$COLUMN is missing after migrations" >&2
+    exit 1
+  }
+done
 
 GUARD_NAME="trg_commission_allocation_matches_accepted_order"
 GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
@@ -84,7 +91,7 @@ for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_ed
   }
 done
 
-for TRIGGER in trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_commission_component_accrual_matches_snapshot trg_budget_surplus_tahawy_currency_matches trg_budget_surplus_association_cap trg_association_reward_pool_cap_update trg_association_reserve_pool_cap_update trg_association_reward_tahawy_eligibility_guard trg_association_reward_eligibility_insert trg_association_reward_tahawy_no_payout_insert trg_user_referral_code_on_user_insert trg_stockout_route_insert_verified_state trg_stockout_route_receiver_must_be_merchant trg_stockout_route_status_requires_both_notifications trg_stockout_route_verified_year_guard; do
+for TRIGGER in trg_order_commission_policy_snapshot_valid_insert trg_order_commission_policy_snapshot_immutable trg_commission_allocation_policy_snapshot_matches trg_commission_allocation_policy_version_immutable trg_commission_allocation_split_rule trg_referral_tree_reward_no_payout_insert trg_transaction_referral_reward_no_payout_insert trg_referral_tree_reward_component_cap trg_transaction_referral_reward_component_cap trg_commission_component_accrual_matches_snapshot trg_budget_surplus_tahawy_currency_matches trg_budget_surplus_association_cap trg_association_reward_pool_cap_update trg_association_reserve_pool_cap_update trg_association_reward_tahawy_eligibility_guard trg_association_reward_eligibility_insert trg_association_reward_tahawy_no_payout_insert trg_user_referral_code_on_user_insert trg_stockout_route_insert_verified_state trg_stockout_route_receiver_must_be_merchant trg_stockout_route_status_requires_both_notifications trg_stockout_route_verified_year_guard; do
   TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$TRIGGER_CHECK"
   printf '%s' "$TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
