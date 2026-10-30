@@ -479,3 +479,18 @@ Implementation constraints:
 - The D1 documentation guarantees batch rollback on statement failure and sequential execution. It does not replace our own concurrency/replay integration tests; those must still prove exactly-one settlement under concurrent same-allocation requests and correct recovery after an ambiguous response.
 
 Official references: [D1 Database — batch() and withSession()](https://developers.cloudflare.com/d1/worker-api/d1-database/), [D1 read replication and sequential consistency](https://developers.cloudflare.com/d1/best-practices/read-replication/).
+
+
+### Pure attribution snapshot builder — 2026-10-30
+
+A server-side pure helper now exists at `src/lib/commerce/referral-settlement-snapshot.ts`:
+
+- Accepts only the successful/verified resolver result type; it does not accept caller-supplied beneficiary IDs.
+- Builds the exact versioned `0136` JSON shape with source allocation/order/reserve/currency identity and ancestry/transaction-referral evidence arrays.
+- Checks source component conservation, safe integer amounts, unique non-empty trimmed identities, equal ancestry array lengths, paired route/merchant evidence, and consistency between attribution flags and the evidence arrays.
+- Exposes stable JSON serialization for a future writer, but performs no database writes, reserve reclassification, reward creation, payout, or currency conversion.
+
+Regression coverage is in `tests/referral-settlement-snapshot.test.ts` (valid snapshot, empty attribution, malformed/mismatched arrays, inconsistent flags, duplicate/whitespace identities, and unsafe/non-conserving amounts). CircleCI reports `ci/circleci: verify = success` for exact commit `cd9f1f647e78e39d00ede7ae2951f4c09cf115d7`: [verification run](https://app.circleci.com/workflow/d6d81a1e-348e-4de1-aaa4-c6b172ea14d2/job/62090242-d167-42de-92bf-a3239f43e4ad).
+
+This closes only deterministic snapshot preparation. It does not resolve the owner-policy gate for transaction-referral beneficiaries and does not implement the settlement writer or enable any held reward/payout.
+
