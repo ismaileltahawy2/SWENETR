@@ -874,6 +874,51 @@ test("referral settlement cannot commit before both referral components are full
   }
 });
 
+test("referral reward beneficiaries must be present in the immutable attribution snapshot", () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("beneficiary-guard-merchant", "Beneficiary Guard Merchant", "beneficiary-guard@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+      .run("beneficiary-guard-product", "beneficiary-guard-merchant", "Beneficiary Guard Fixture", 100_000, 10);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+      .run("beneficiary-guard-order", "beneficiary-guard-product", "beneficiary-guard-merchant", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-guard-allocation", "beneficiary-guard-order", "commission:beneficiary-guard-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='beneficiary-guard-order'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("beneficiary-guard-reserve", "beneficiary-guard-allocation", "referral", 400, "held_for_review");
+
+    const snapshot = JSON.stringify({
+      schemaVersion: 2,
+      allocationId: "beneficiary-guard-allocation",
+      orderId: "beneficiary-guard-order",
+      reserveId: "beneficiary-guard-reserve",
+      currency: "EGP",
+      ancestry: { userIds: ["approved-ancestor"], edgeIds: ["approved-edge"], ruleVersions: ["tree-v1"] },
+      transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
+    });
+    db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-guard-settlement", "beneficiary-guard-allocation", "beneficiary-guard-order", "beneficiary-guard-reserve", "beneficiary-guard-key", "EGP", snapshot, "preparing", null);
+
+    db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-guard-tree-reclass", "beneficiary-guard-settlement", "beneficiary-guard-allocation", "beneficiary-guard-reserve", "referral_tree", "referral_tree_reward", "beneficiary-guard-tree-reward", 200, "EGP", "beneficiary-guard-tree-key");
+    db.query("INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("beneficiary-guard-transaction-reclass", "beneficiary-guard-settlement", "beneficiary-guard-allocation", "beneficiary-guard-reserve", "transaction_referral", "transaction_referral_reward", "beneficiary-guard-transaction-reward", 200, "EGP", "beneficiary-guard-transaction-key");
+
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("beneficiary-guard-tree-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
+      .toThrow(/beneficiary must exist in the verified settlement ancestry snapshot/);
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
+      .run("beneficiary-guard-transaction-reward", "beneficiary-guard-allocation", "beneficiary-guard-merchant", 200, "EGP"))
+      .toThrow(/beneficiary must exist in the verified settlement route evidence snapshot/);
+    expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='beneficiary-guard-allocation'").get() as { count: number }).count).toBe(0);
+    expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='beneficiary-guard-allocation'").get() as { count: number }).count).toBe(0);
+  } finally {
+    db.close();
+  }
+});
+
 test("referral settlement transaction rollback leaves no partial facts and permits same-key retry", () => {
   const db = createDatabase();
   try {
