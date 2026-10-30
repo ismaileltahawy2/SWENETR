@@ -49,7 +49,11 @@ export function classifyReferralSettlementRetryV2(input: {
   const byKey = input.existingByIdempotencyKey ?? null;
   const byAllocation = input.existingByAllocation ?? null;
 
-  if (byKey && byAllocation && byKey.id !== byAllocation.id) {
+  if (byKey && byAllocation && (
+    byKey.id !== byAllocation.id
+    || byKey.status !== byAllocation.status
+    || !sameIdentity(byKey, byAllocation)
+  )) {
     return { kind: "conflict", reason: "existing_records_disagree" };
   }
 
