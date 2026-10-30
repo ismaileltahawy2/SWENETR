@@ -833,10 +833,7 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "اختيار التحويل إلى المحفظة النقدية يتطلب سجل قرار مستقلًا عند بلوغ العتبة؛ لم يُسجل أي اختيار أو تحويل." };
     }
 
-    // Keep preflight reads, the atomic D1 batch, and ambiguous-outcome
-    // reconciliation on one primary-backed sequentially consistent session.
-    // A replica read here could miss a committed batch after a lost response.
-    const db = requireDb().withSession("first-primary");
+    const db = requireDb();
     const existing = await db.prepare(
       "SELECT id,account_user_id,route_choice,source_entitlement_type,source_entitlement_id,amount_tahawy,source_currency,source_minor_digits,idempotency_key FROM tahawy_aggregation_book_entries WHERE idempotency_key=? LIMIT 1"
     ).bind(data.idempotencyKey).first<{
@@ -943,7 +940,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "سجّل الدخول بحساب تاجر لإنشاء إحالة نفاد المخزون." };
     }
 
-    const db = requireDb();
+    // Keep preflight reads, the atomic D1 batch, and ambiguous-outcome
+    // reconciliation on one primary-backed sequentially consistent session.
+    // A replica read here could miss a committed batch after a lost response.
+    const db = requireDb().withSession("first-primary");
     const existing = await db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
               r.attempt_no,r.route_status,
