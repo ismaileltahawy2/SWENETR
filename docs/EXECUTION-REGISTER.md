@@ -1946,3 +1946,12 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Added regression assertions for both reward types: beneficiary reassignment, ID rewrite, and deletion all fail; the original IDs and rows remain persisted.
 - Rationale: reserve reclassification destinations reference reward IDs; changing/removing them could orphan immutable ledger facts after settlement.
 - Code/test commits: `280cf023a1b2bf101d71a986a883bb6fe085ad84`, `bbff56f8a2c55a08a045071464d9c2dbf6d698bf`. CircleCI reports **success** for integrated branch head `ec917056e77dabc6a0ea1ac29bdb6044c10171b1`: [verification run](https://app.circleci.com/workflow/7dc5595b-4fbf-4597-905c-6d4529162d6e/job/ef2b4666-3c79-4da8-a88d-efc467e02026).
+
+
+## D1 ambiguous batch promise reconciliation — 2026-10-30
+
+- Added `src/lib/commerce/d1-batch-readback.ts` with explicit outcomes: acknowledged batch, rejected batch with durable readback, or unavailable readback.
+- Refactored `createStockoutReferral` to use this primitive. The batch, preflight lookup, and post-rejection reconciliation share `withSession("first-primary")`; exact idempotency key + owner/product identity + route status + two recipient notifications + final listing-hidden evidence are checked before an ambiguous result can be returned as a repeated success.
+- Added unit tests for commit-then-ack-loss, normal acknowledgement, pre-commit failure, and readback failure.
+- Important evidence boundary: these tests simulate the D1 adapter contract; they do not yet inject a failure inside the real local Worker D1 `batch()` promise. The existing TCP proxy test still covers a separate client-response loss after handler completion.
+- Code/test commits: `7b8d9904cba14c6a5767204aef92b5f051139edd`, `5e3d00682a504395ef56aea179248b1f44795065`, `21c0a39899ae8d8cc79468222fe2eda468dde13f`. CI is pending for this new slice.
