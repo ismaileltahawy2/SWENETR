@@ -199,7 +199,7 @@ test("rejects a route chain that omits the current fulfilled order evidence", as
 test("fails closed if persisted route participants contain an attempt later than the current allocation", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
     participants: [
-      { route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", receiving_merchant_id: "merchant-a", attempt_no: 1 },
+      { evidence_id: "evidence-prior", route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-a", attempt_no: 1 },
       { evidence_id: "evidence-current", route_id: "route-2", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-b", attempt_no: 2 },
       { evidence_id: "evidence-later", route_id: "route-3", order_id: "later-order", allocation_id: "later-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-c", attempt_no: 3 },
     ],
