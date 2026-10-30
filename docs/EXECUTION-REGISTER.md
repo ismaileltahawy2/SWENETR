@@ -1872,7 +1872,7 @@ Both cases assert the route and notification ledgers are unchanged. CircleCI rep
 - Fixed the 64-edge boundary so an exactly 64-edge verified chain is accepted only after a final empty-parent read; a 65th edge remains rejected. Added exact-64 and 65-edge loader regression tests.
 - Fixed ancestry rule-version output to preserve one value per edge in root-to-leaf order. The previous Set-based deduplication conflicted with migration `0136` and the snapshot builder's equal-length ancestry arrays.
 - Added an integration-level pure test that feeds actual `resolveVerifiedReferralAncestry` output into `buildReferralSettlementAttributionSnapshot`. This exposed and now guards the positional alignment requirement.
-- Integrated source/test head: `0bb307e417df40ec49c9a8e22b6b65540dce72ee`. CircleCI status is **pending** for this exact SHA; do not mark verified until it becomes green.
+- Integrated code/test changes are included in branch head `63ed88a7b262b7d2d83168b703c21cf0db46ab0c`; CircleCI reports **success** for that exact head: [verification run](https://app.circleci.com/workflow/98160d4a-7b2b-4227-a1c4-b4164a726a09/job/afc7993a-db0d-4a1a-868a-9e76e7c8ea06). The ancestry-boundary, resolver/snapshot alignment, and migration regression slice is execution-verified.
 - No financial writer or payout path is enabled.
 
 
@@ -1885,4 +1885,4 @@ Source/test commits: `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830be
 
 ### Database-level regression for repeated ancestry rule versions — 2026-10-30
 
-Added a migration regression case that inserts a structurally valid version-1 attribution snapshot with two ancestry edges sharing the same rule version. It must pass the snapshot trigger and then fail only at the later source-record guard (the fixture intentionally has no source allocation). This confirms the SQL contract treats rule versions as positional metadata, not unique identities. Commit: `3d33416d87c19f03cc025684f2b0877756213228`. The combined branch head CI remains pending; this database test is not marked execution-verified until the full CI run completes.
+Added a migration regression case that inserts a structurally valid version-1 attribution snapshot with two ancestry edges sharing the same rule version. It must pass the snapshot trigger and then fail only at the later source-record guard (the fixture intentionally has no source allocation). This confirms the SQL contract treats rule versions as positional metadata, not unique identities. Commit: `3d33416d87c19f03cc025684f2b0877756213228`. CircleCI reports **success** for integrated branch head `63ed88a7b262b7d2d83168b703c21cf0db46ab0c`, which includes this database regression: [verification run](https://app.circleci.com/workflow/98160d4a-7b2b-4227-a1c4-b4164a726a09/job/afc7993a-db0d-4a1a-868a-9e76e7c8ea06). The test is execution-verified as part of that full suite.
