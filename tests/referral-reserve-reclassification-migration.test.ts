@@ -110,6 +110,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       JSON.stringify({ schemaVersion: 2 }),
       JSON.stringify({ schemaVersion: 1, allocationId: "wrong", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: [], edgeIds: [], ruleVersions: [] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
       JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["user-a"], edgeIds: [], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
+      JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["\\t"], edgeIds: ["edge-a"], ruleVersions: ["tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
       JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: ["user-a", "user-a"], edgeIds: ["edge-a", "edge-b"], ruleVersions: ["tree-v1", "tree-v1"] }, transactionReferral: { merchantIds: [], routeIds: [] } }),
       JSON.stringify({ schemaVersion: 1, allocationId: "allocation-x", orderId: "order-x", reserveId: "reserve-x", currency: "EGP", ancestry: { userIds: [], edgeIds: [], ruleVersions: [] }, transactionReferral: { merchantIds: ["merchant-a", "merchant-a"], routeIds: ["route-a"] } }),
     ]) {
