@@ -1,0 +1,102 @@
+import { expect, test } from "bun:test";
+import {
+  buildReferralSettlementAttributionSnapshot,
+  serializeReferralSettlementAttributionSnapshot,
+  type VerifiedReferralSettlementAttribution,
+} from "../src/lib/commerce/referral-settlement-snapshot";
+
+function attribution(
+  overrides: Partial<VerifiedReferralSettlementAttribution> = {},
+): VerifiedReferralSettlementAttribution {
+  return {
+    ok: true,
+    allocationId: "allocation-1",
+    orderId: "order-1",
+    reserveId: "reserve-1",
+    currency: "EGP",
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    rootToLeafUserIds: ["root-user", "customer-user"],
+    ancestryEdgeIdsRootToLeaf: ["edge-root", "edge-customer"],
+    ancestryRuleVersions: ["tree-v1", "tree-v1"],
+    eligibleMerchantIds: ["merchant-b", "merchant-c"],
+    routeIds: ["route-1", "route-2"],
+    hasRegistrationAttribution: true,
+    hasTransactionAttribution: true,
+    ...overrides,
+  };
+}
+
+test("builds the exact versioned attribution snapshot from resolver output", () => {
+  const source = attribution();
+  const snapshot = buildReferralSettlementAttributionSnapshot(source);
+
+  expect(snapshot).toEqual({
+    schemaVersion: 1,
+    allocationId: "allocation-1",
+    orderId: "order-1",
+    reserveId: "reserve-1",
+    currency: "EGP",
+    ancestry: {
+      userIds: ["root-user", "customer-user"],
+      edgeIds: ["edge-root", "edge-customer"],
+      ruleVersions: ["tree-v1", "tree-v1"],
+    },
+    transactionReferral: {
+      merchantIds: ["merchant-b", "merchant-c"],
+      routeIds: ["route-1", "route-2"],
+    },
+  });
+  expect(serializeReferralSettlementAttributionSnapshot(source)).toBe(JSON.stringify(snapshot));
+  expect(source.rootToLeafUserIds).toEqual(["root-user", "customer-user"]);
+});
+
+test("allows absent attribution as explicit empty arrays", () => {
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution({
+    rootToLeafUserIds: [],
+    ancestryEdgeIdsRootToLeaf: [],
+    ancestryRuleVersions: [],
+    eligibleMerchantIds: [],
+    routeIds: [],
+    hasRegistrationAttribution: false,
+    hasTransactionAttribution: false,
+  }));
+
+  expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
+  expect(snapshot.transactionReferral).toEqual({ merchantIds: [], routeIds: [] });
+});
+
+test("rejects mismatched ancestry array lengths and incomplete transaction evidence", () => {
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    ancestryEdgeIdsRootToLeaf: ["edge-root"],
+  }))).toThrow("ancestry snapshot arrays must have equal lengths");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeIds: [],
+  }))).toThrow("transaction-referral merchant and route evidence");
+});
+
+test("rejects duplicate, whitespace, and malformed identities", () => {
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    eligibleMerchantIds: ["merchant-b", "merchant-b"],
+  }))).toThrow("duplicate identities");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    routeIds: ["route-1", " route-2"],
+  }))).toThrow("non-empty trimmed string");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    reserveId: " ",
+  }))).toThrow("non-empty trimmed string");
+});
+
+test("rejects unsafe or non-conserving source component amounts", () => {
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    allocationReferralShareMinor: Number.MAX_SAFE_INTEGER + 1,
+  }))).toThrow("non-negative safe integer");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    transactionReferralShareMinor: 19,
+  }))).toThrow("must conserve the aggregate referral share");
+});
