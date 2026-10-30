@@ -1842,3 +1842,12 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - An initial attempt to compare all selected committed rows byte-for-byte failed CircleCI at `1198a93714020aff1d8f97911c1b09c6df0e4951`; CircleCI job logs were not accessible through the available GitHub source, so the test was narrowed to explicit committed-state and child-row preservation assertions rather than claiming an unexplained full-row comparison.
 - Exact passing commit: `92f41543f55efa2401afb545aab79d0de4857182`; CircleCI `ci/circleci: verify` reports **SUCCESS**: https://app.circleci.com/workflow/cc570846-52d7-4d16-b2fe-9ee2e57408ae/job/8b91abfd-93fb-4f43-bb55-6286220595a6.
 - This remains a SQLite forward-migration fixture. D1 concurrency, retry/idempotency, and production settlement writing remain unproven; payout stays disabled.
+
+
+## 2026-10-30 — v2 settlement uniqueness schema contract
+
+- Added a SQLite schema-introspection test for the actual unique indexes installed on `commission_referral_settlements_v2`: one settlement per allocation, order, and reserve, plus globally unique settlement idempotency key.
+- Added explicit checks for unique reclassification idempotency keys and the composite destination identity `(destination_kind,destination_id,component_key)`.
+- This verifies the database-level duplicate-prevention constraints without repeating the previously failing replay-insert assertion. It is **not** evidence that an application retry returns the original settlement, that concurrent writers are serialized correctly on D1, or that cross-request replay behavior is fully tested.
+- Exact passing commit: `5949e2a7c64a5753ca45fa7e541ca4d00a2b7e85`; CircleCI `ci/circleci: verify` reports **SUCCESS**: https://app.circleci.com/workflow/c0e0a110-3e5d-4cc0-a04e-4eb4db2c3fa0/job/b2d6456c-ec0f-4e65-8eeb-158df712b30d.
+- No runtime writer, live payout, production fee activation, merge, or deployment was introduced.
