@@ -505,3 +505,16 @@ The stockout route writer now provides a tested reference pattern for the future
 - The same session pattern should be used by the eventual referral settlement writer so its preflight lookup, batch, and read-after-write reconciliation do not depend on a lagging replica.
 - These are stockout-route integration proofs only. They do not prove the settlement writer's concurrent allocation behavior, statement-by-statement rollback, or D1 batch-promise ambiguous outcome; those remain required writer tests.
 
+
+
+### Ancestry boundary and snapshot positional alignment — 2026-10-30
+
+Two resolver/snapshot integration defects are corrected in the current branch:
+
+- The ancestry loader now permits exactly 64 verified edges by reading one final parent cursor to prove the root has no further parent; a 65th edge still fails closed. Regression tests cover both exact-boundary and over-boundary chains.
+- The pure ancestry resolver now preserves one rule-version value per edge in root-to-leaf order instead of deduplicating repeated versions. The snapshot schema requires positional alignment among user IDs, edge IDs, and rule versions; deduplicating a common rule version made a normal multi-level chain impossible to serialize.
+- The snapshot tests now pass actual output from `resolveVerifiedReferralAncestry` into `buildReferralSettlementAttributionSnapshot`, proving the two pure layers agree on the versioned contract.
+- Code/test commits: `7821ad482baf03b6b0ed4570440a09527f1a5e9e`, `520dd7bf287d5e7a7876f8ba145929a11db1c6f9`, `ed00fc2390fd841f4d09fd254ca74f97dbdd7ace`, `23b1e93d2830bef261687ddfc81a64832c0c9871`, `0bb307e417df40ec49c9a8e22b6b65540dce72ee`.
+- CircleCI for exact integrated code/test commit `0bb307e417df40ec49c9a8e22b6b65540dce72ee` is pending at the time of this entry. Treat these as source changes, not execution-verified, until the exact commit reports success.
+
+No settlement writer, reserve reclassification, reward release, payout, rate change, or deployment is part of this correction.
