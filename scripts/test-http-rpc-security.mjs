@@ -886,8 +886,8 @@ VALUES
       stockoutSecondAttempt.response.status + " " + stockoutSecondAttempt.body.slice(0, 800));
   }
   const stockoutSecondAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
-  if (!stockoutSecondAttemptState.includes("2|restock_notified|2")) {
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  if (!stockoutSecondAttemptState.includes("2|restock_notified|2|rpc-merchant-c")) {
     throw new Error("Second reroute did not persist attempt 2 and its two recipient notifications: " + stockoutSecondAttemptState);
   }
 
@@ -902,8 +902,8 @@ VALUES
       stockoutThirdAttempt.response.status + " " + stockoutThirdAttempt.body.slice(0, 800));
   }
   const stockoutThirdAttemptState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT p.status||'|'||CASE WHEN p.deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||p.stock FROM products p WHERE p.id=r.original_product_id) FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000030';"]);
-  if (!stockoutThirdAttemptState.includes("3|listing_hidden|2|paused|1|0")) {
+    "SELECT r.attempt_no||'|'||r.route_status||'|'||(SELECT COUNT(*) FROM user_notifications n WHERE n.route_id=r.id AND n.kind='stockout_referral' AND n.user_id IS NOT NULL)||'|'||(SELECT p.status||'|'||CASE WHEN p.deleted_at IS NOT NULL THEN 1 ELSE 0 END||'|'||p.stock FROM products p WHERE p.id=r.original_product_id)||'|'||r.receiving_merchant_id FROM stockout_referral_routes r WHERE r.idempotency_key='10000000-0000-4000-8000-000000000030';"]);
+  if (!stockoutThirdAttemptState.includes("3|listing_hidden|2|paused|1|0|rpc-merchant-d")) {
     throw new Error("Third reroute did not persist its terminal state, paired notifications, and hidden zero-stock origin listing: " + stockoutThirdAttemptState);
   }
   const stockoutOriginAttemptLedger = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
