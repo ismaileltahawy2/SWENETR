@@ -844,7 +844,7 @@ VALUES
     "SELECT (SELECT COUNT(*) FROM stockout_referral_routes)||'|'||(SELECT COUNT(*) FROM user_notifications WHERE kind='stockout_referral');"]);
   const unverifiedOriginResult = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-unverified-origin",
-    receivingProductId: "rpc-product-stockout-receiver-b",
+    receivingProductId: "rpc-product-stockout-receiver",
     idempotencyKey: "10000000-0000-4000-8000-000000000037",
   }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (unverifiedOriginResult.response.status >= 500 ||
