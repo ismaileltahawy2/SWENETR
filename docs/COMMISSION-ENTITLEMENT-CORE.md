@@ -237,3 +237,15 @@ This dated clarification governs over any earlier sentence in this document that
 - Calculate and retain fee basis by original source-currency partition. Any aggregate valuation must use an approved, timestamped FX basis; never sum unlike nominal currencies. Fee precision, rounding and any indivisible remainder must be explicit, deterministic, auditable and tested.
 - Record the 2.5% rate/policy version, gross basis, fee amount, net conversion result, source claim, currency/precision and valuation evidence, idempotency key, timestamps and linked compensating reversal. Keep the fee ledger separate from the project's commission entitlement, ordinary Budget Surplus, Association/referral ledgers and restricted SWENETR backing ledger.
 - This is an approved policy rule, **not activation authorization**. Because denomination and valuation remain unresolved, do not calculate or post a real fee, debit a user, credit project income, or enable the conversion until the denomination, valuation/FX, accounting, legal disclosure, rounding, reconciliation, security and explicit owner activation gates pass.
+
+## Latest owner-approved rate update — 2026-10-30
+
+This section supersedes the earlier 1.00% total commission rate for **new transactions**. Historical commission allocations and their immutable rule versions remain unchanged.
+
+- Ordinary sale: 2.50% total commission on gross eligible sale value; 1.25% buyer contribution and 1.25% seller contribution.
+- The internal allocation remains 50% project / 20% registration-referral tree / 20% transaction referral / 10% Merchant Association. These percentages apply to the full 2.50% commission.
+- Auction: 10.00% total commission; 5.00% buyer and 5.00% seller. The full auction commission is project revenue; referral and Association components are zero.
+- Auction commission replaces ordinary-sale commission and is never stacked on it.
+- Calculate and round the total fee once in integer minor units; split payer amounts as evenly as possible. If indivisible, the buyer receives the one-minor-unit remainder deterministically. Preserve exact conservation.
+- Store immutable transaction kind, policy version, gross basis, total commission and payer/component snapshots before any payment or fulfillment relies on them.
+- This update is a policy decision, not authorization to enable payment collection or settlement. Existing rows are not repriced. See `docs/COMMISSION-POLICY-2.5-AUCTION-2026-10-30.md` for the canonical detailed rule and implementation status.

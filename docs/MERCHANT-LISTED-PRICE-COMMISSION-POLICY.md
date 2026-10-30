@@ -28,3 +28,16 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 - Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 1% / 50-40-10 accounting helper.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
 - Do not change this rule or reinterpret legacy data without an explicit owner decision and a migration plan.
+
+## Latest owner-approved commission update — 2026-10-30
+
+The earlier 1.00% total rate in this document is historical and is superseded for new transactions by the owner-approved policy:
+
+- Ordinary sale: 2.50% total; 1.25% charged separately to the buyer and 1.25% charged to the seller.
+- Keep the merchant-listed product price unchanged. Show the buyer's 1.25% fee as a separate, explicit checkout line before confirmation; do not hide it in the listed price.
+- Record the seller's 1.25% contribution separately as a deduction from gross seller proceeds.
+- The total 2.50% commission retains the internal 50/20/20/10 allocation documented in `COMMISSION-ENTITLEMENT-CORE.md`.
+- Auction: 10.00% total, 5.00% buyer and 5.00% seller, with 100% project allocation. It replaces ordinary commission for that auction and is not cumulative.
+- Historical orders/allocations remain unchanged. No collection, payout, or settlement is enabled by this policy update.
+
+The new calculator is a pure foundation only. Order-level fee snapshots, checkout display, fulfillment allocation, schema guards, and D1/Worker verification remain required before the policy is operational. See `COMMISSION-POLICY-2.5-AUCTION-2026-10-30.md`.

@@ -760,3 +760,14 @@ Owner-approved requirements, in implementation priority order:
 - **Required tests:** mixed currencies and precision; ordinary-wallet vs SWENETR-wallet routing; idempotent claims; concurrency and reversal compensation; backing ledger no-double-counting; valid/stale FX; developer-only per-currency report; accurate USD aggregate; operational routes disabled until gates pass.
 
 This sequence is subordinate only to an active P0 security/migration/Worker-D1 regression, which must be fixed first. After the foundation is green, execute P0-A, P0-B, P0-C, P0-D in order, then resume the existing P1 commission/referral/Association invariants. Do not begin unrelated P2/P3 UI or integration work until these dependencies are accepted. The TAHAWY-per-live-currency-minor-unit scale does not establish a TAHAWY-to-SWENETR ratio. Preserve historical decisions and the 2026-10-01 project origin milestone.
+
+## Owner-approved commission policy update — 2026-10-30
+
+The latest approved financial policy for new transactions is recorded in `docs/COMMISSION-POLICY-2.5-AUCTION-2026-10-30.md`:
+
+- Ordinary sale commission: 2.50% of gross sale value, split 1.25% buyer / 1.25% seller.
+- Internal ordinary-sale allocation remains 50% project / 20% registration-referral tree / 20% transaction referral / 10% Association.
+- Auction commission: 10.00% total, split 5% buyer / 5% seller, entirely allocated to the project, replacing rather than stacking with ordinary commission.
+- Existing orders and allocations are immutable historical facts and must not be repriced.
+- New transactions require immutable policy/rate/payer/component snapshots and exact integer-minor-unit conservation before payment or fulfillment integration.
+- Current implementation status: a pure calculator and tests have been added on a draft branch; checkout/fulfillment wiring, auction workflows, database migrations, end-to-end verification and financial activation remain incomplete. No payment collection or payout is enabled.
