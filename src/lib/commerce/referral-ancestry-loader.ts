@@ -44,7 +44,10 @@ export async function loadVerifiedReferralAncestry(
   const visited = new Set<string>([saleCustomerUserId]);
   let cursor = saleCustomerUserId;
 
-  for (let depth = 0; depth < MAX_ANCESTRY_DEPTH; depth += 1) {
+  // Read one final parent cursor after the 64th accepted edge so an
+  // exactly-at-limit chain can prove that its root has no additional parent.
+  // A row at that cursor is a 65th edge and must fail closed.
+  for (let depth = 0; depth <= MAX_ANCESTRY_DEPTH; depth += 1) {
     let rows: ReferralEdgeRow[];
     try {
       const response = await db.prepare(
@@ -75,7 +78,7 @@ export async function loadVerifiedReferralAncestry(
     if (rows.length === 0) {
       return resolveVerifiedReferralAncestry(saleCustomerUserId, facts);
     }
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || depth === MAX_ANCESTRY_DEPTH) {
       return {
         ok: false,
         reason: "invalid_ancestry",
