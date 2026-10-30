@@ -126,6 +126,13 @@ test("rejects a malformed or non-conserving source allocation", async () => {
   expect(result).toEqual({ ok: false, reason: "invalid_source_facts" });
 });
 
+test("fails closed when persisted current route evidence exceeds the three-attempt policy", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    currentRows: [{ ...currentEvidence, attempt_no: 4 }],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
+});
+
 test("rejects a route chain that omits the current fulfilled order evidence", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
     participants: [
