@@ -697,3 +697,68 @@ test("referral settlement cannot commit before both referral components are full
     db.close();
   }
 });
+
+test("referral settlement transaction rollback leaves no partial facts and permits same-key retry", () => {
+  const db = createDatabase();
+  try {
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("rollback-merchant", "Rollback Merchant", "rollback-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
+      .run("rollback-product", "rollback-merchant", "Rollback Fixture", 100_000, 10);
+    db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+      .run("rollback-order", "rollback-product", "rollback-merchant", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("rollback-allocation", "rollback-order", "commission:rollback-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='rollback-order'").run();
+    db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+      .run("rollback-reserve", "rollback-allocation", "referral", 400, "held_for_review");
+
+    const settle = db.transaction(() => {
+      db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", "verified-rollback-snapshot", "preparing", null);
+      const insertReclassification = db.query(
+        "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      );
+      insertReclassification.run("rollback-tree-reclass", "rollback-settlement", "rollback-allocation", "rollback-reserve", "referral_tree", "budget_surplus", "rollback-surplus", 200, "EGP", "rollback-tree-key");
+      insertReclassification.run("rollback-transaction-reclass", "rollback-settlement", "rollback-allocation", "rollback-reserve", "transaction_referral", "budget_surplus", "rollback-surplus", 200, "EGP", "rollback-transaction-key");
+      db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+        .run("rollback-surplus", "rollback-allocation", "referral", 400, "EGP", "no_referral_attribution", "rollback-surplus-key");
+      throw new Error("injected failure after destination insert");
+    });
+
+    expect(() => settle()).toThrow("injected failure after destination insert");
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE idempotency_key='rollback-settlement-key'").get() as { count: number }).count)
+      .toBe(0);
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE id IN ('rollback-tree-reclass','rollback-transaction-reclass')").get() as { count: number }).count)
+      .toBe(0);
+    expect((db.query("SELECT COUNT(*) AS count FROM budget_surplus_entries WHERE id='rollback-surplus'").get() as { count: number }).count)
+      .toBe(0);
+    expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='rollback-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 0, pending_minor: 0 });
+
+    const retry = db.transaction(() => {
+      db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", "verified-rollback-snapshot", "preparing", null);
+      const insertReclassification = db.query(
+        "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      );
+      insertReclassification.run("rollback-tree-reclass", "rollback-settlement", "rollback-allocation", "rollback-reserve", "referral_tree", "budget_surplus", "rollback-surplus", 200, "EGP", "rollback-tree-key");
+      insertReclassification.run("rollback-transaction-reclass", "rollback-settlement", "rollback-allocation", "rollback-reserve", "transaction_referral", "budget_surplus", "rollback-surplus", 200, "EGP", "rollback-transaction-key");
+      db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
+        .run("rollback-surplus", "rollback-allocation", "referral", 400, "EGP", "no_referral_attribution", "rollback-surplus-key");
+      db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='rollback-settlement'").run();
+    });
+
+    expect(() => retry()).not.toThrow();
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='rollback-settlement'").get() as { status: string }).status)
+      .toBe("committed");
+    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications WHERE settlement_id='rollback-settlement'").get() as { count: number }).count)
+      .toBe(2);
+    expect((db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='rollback-surplus'").get() as { amount_minor: number }).amount_minor)
+      .toBe(400);
+    expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='rollback-reserve'").get())
+      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
