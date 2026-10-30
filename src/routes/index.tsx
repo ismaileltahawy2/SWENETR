@@ -1059,7 +1059,7 @@ function HomePage() {
                     min="1"
                     max={Math.min(100, selectedProduct.stock)}
                     value={orderQuantity}
-                    onChange={(event) => setOrderQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
+                    onChange={(event) => setOrderQuantity(Math.max(1, Math.min(Math.min(100, selectedProduct.stock), Number(event.target.value) || 1)))}
                   />
                 </label>
                 <label>
