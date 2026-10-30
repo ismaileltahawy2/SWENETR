@@ -239,3 +239,14 @@ Runtime architecture review found that the app uses Cloudflare D1 and already us
 Extended `scripts/test-d1-local.sh` to verify the migrated local D1 schema contains both settlement tables, the `commission_referral_reserve_balances` view, and all 20 triggers defined across migrations 0122, 0123, 0130, 0131, and 0134. The harness remains fail-closed to its named local-only database and placeholder ID; it never targets remote/preview D1. CircleCI `verify` succeeded on exact commit `ddd3118eb6ee5298ead5a2467ba77410828748ad` (job: https://app.circleci.com/workflow/14ec45d7-426d-4ccd-b6d5-5f7238b165e7/job/88820621-1320-491e-b28f-a179723bdbee).
 
 This is evidence that the local D1 migration harness and schema smoke checks passed on that commit. It does not prove a settlement writer, D1 transaction rollback/retry behavior for such a writer, concurrency safety, payout readiness, or production migration execution.
+
+### Runtime-wiring audit — 2026-10-30
+
+Reviewed the exact active-branch source after the local D1 schema smoke check:
+
+- `src/lib/commerce/referral-settlement-plan.ts` exports a deterministic pure planner. Its inputs are already-verified beneficiary IDs; it does not query D1 or write ledger rows.
+- `src/lib/commerce/referral-ancestry-loader.ts` exports a database reader for verified registration ancestry, but the active server entry point `src/lib/api/commerce.functions.ts` contains no import or call to this loader or to the settlement planner.
+- That server entry point also contains no references to `commission_referral_settlements` or `commission_reserve_reclassifications`.
+- The stockout fulfilled-evidence migration supplies a verified route/order/allocation/receiving-merchant link, but there is not yet a server-side resolver that turns the full eligible route history into the unique merchant beneficiary set required by the transaction-referral planner.
+
+Therefore the current branch has schema guards, pure calculation helpers, ancestry resolution, and evidence migrations, but **no wired referral settlement writer or production call path**. The next implementation slice must be a read-only D1 attribution resolver with tests first (verified customer ancestry plus route evidence and deterministic distinct eligible merchants), followed by a separate D1 batch writer with atomic rollback, same-key retry, concurrent-request and audit-failure tests. Keep all rewards held and payout disabled. This source review is not a runtime test and does not authorize beneficiary assumptions beyond the recorded business rules.
