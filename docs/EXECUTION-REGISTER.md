@@ -1909,3 +1909,12 @@ The feature branch `fix/referral-settlement-calendar-timestamp-20261029` current
 - These changes preserve facts only. They do not establish monetary entitlement, choose between original/receiving merchants, write settlements, release reserves, or pay rewards.
 - Code/test commits: `02394040f6f0291cd64b102258bacc9ab153f6a7`, `45baf838497cbfd5bcbcc296e85d58becefe1e5b`, `0aad87037f0f548bddb665b87f55b3f7b574d016`, `ed5d3052990e60d3e6f253637128736f65fb96c3`, `31b70390ebff402040666d1d3ba65fe801c9d641`, `78bd42ea0227bdc19fa6d849cf8d2601bf8447ee`.
 - CI status for the latest integrated head must be checked before marking this slice execution-verified.
+
+
+## Reward beneficiary snapshot guard — 2026-10-30
+
+- Review found the previous DB guards verified reserve amounts and destination rows but did not verify that reward beneficiary IDs belonged to the immutable attribution snapshot.
+- Migration `0138_referral_reward_beneficiary_snapshot_guard.sql` now rejects registration rewards for users absent from the ancestry snapshot and transaction-referral rewards for merchants absent from both original/receiving route evidence roles.
+- Added a migration test with a valid held allocation, settlement, and exact reclassification rows; unrelated beneficiary inserts for both reward types must fail and leave no reward rows.
+- This is an evidence-membership guard, not an entitlement policy. It does not decide whether the original merchant, receiving merchants, or a split is entitled to the 20% sale-referral component.
+- Code/test commits: `59bfc8ab260c92bbefbfd8d5f3f88c75bc875934`, `43d4cfa400c00d11e67a14a39dcf53b1472ed2ac`. CircleCI result for the latest combined branch head is pending.
