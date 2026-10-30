@@ -116,6 +116,48 @@ test("v2 referral tree and transaction rewards enforce verified attribution and 
   }
 });
 
+
+test("v2 referral settlement refuses an unfulfilled order and has append-only settlement ledgers", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    insertFeeEvent(db, "v2-settlement-order");
+    db.query(
+      "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement-allocation", "fee-event-v2-settlement-order", "v2-settlement-order", "v2-settlement-allocation-key",
+      10_000, 250, 125, 50, 50, 100, 25,
+      "12500000000", "5000000000", "5000000000", "2500000000",
+      "EGP", "commission-split-v2-50-20-20-10",
+    );
+    db.query(
+      "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+    ).run("v2-settlement-reserve", "v2-settlement-allocation", "referral", 100, "EGP", "held_for_review");
+
+    expect(() => db.query(
+      "INSERT INTO commission_referral_settlements_v2 (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)",
+    ).run(
+      "v2-settlement", "v2-settlement-allocation", "v2-settlement-order",
+      "v2-settlement-reserve", "v2-settlement-key", "EGP", "verified attribution snapshot",
+    )).toThrow(/fulfilled allocation and its full held referral reserve/);
+
+    expect(() => db.query(
+      "INSERT INTO commission_reserve_reclassifications_v2 (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "v2-reclass-without-settlement", "missing-settlement", "v2-settlement-allocation",
+      "v2-settlement-reserve", "referral_tree", "budget_surplus", "missing-surplus",
+      50, "EGP", "v2-reclass-without-settlement-key",
+    )).toThrow(/source, component cap, or destination identity is invalid/);
+
+    expect(db.query("SELECT name FROM sqlite_schema WHERE type='table' AND name='commission_referral_settlements_v2'").get())
+      .toEqual({ name: "commission_referral_settlements_v2" });
+    expect(db.query("SELECT name FROM sqlite_schema WHERE type='table' AND name='commission_reserve_reclassifications_v2'").get())
+      .toEqual({ name: "commission_reserve_reclassifications_v2" });
+  } finally {
+    db.close();
+  }
+});
+
 test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
   const db = makeDb();
   try {
