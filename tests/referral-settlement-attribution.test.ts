@@ -3,6 +3,7 @@ import {
   loadVerifiedReferralSettlementAttribution,
   type ReferralSettlementAttributionReader,
 } from "../src/lib/commerce/referral-settlement-attribution";
+import { buildReferralSettlementAttributionSnapshot } from "../src/lib/commerce/referral-settlement-snapshot";
 
 type Row = {
   id: string;
@@ -94,6 +95,18 @@ test("derives verified registration ancestry and distinct route merchants from p
     hasRegistrationAttribution: true,
     hasTransactionAttribution: true,
   });
+});
+
+test("feeds verified role-specific route evidence into the immutable snapshot builder", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
+  if (!result.ok) throw new Error("Expected verified settlement attribution.");
+  const snapshot = buildReferralSettlementAttributionSnapshot(result);
+  expect(snapshot.schemaVersion).toBe(2);
+  expect(snapshot.transactionReferral.routeParticipants).toEqual([
+    { evidenceId: "evidence-1", routeId: "route-1", orderId: "prior-order", allocationId: "prior-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-a", attemptNo: 1 },
+    { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
+    { evidenceId: "evidence-3", routeId: "route-2", orderId: "second-order", allocationId: "second-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
+  ]);
 });
 
 test("preserves original and receiving merchant roles for every fulfilled route evidence row", async () => {
