@@ -612,6 +612,63 @@ test("v2 referral settlement rolls back all ledger writes when a destination is 
   }
 });
 
+
+test("v2 referral settlement idempotency key cannot be replayed against another allocation", () => {
+  const db = makeDb();
+  try {
+    seedActors(db);
+    const prepare = (orderId: string, allocationId: string, reserveId: string) => {
+      insertFeeEvent(db, orderId);
+      db.query(
+        "INSERT INTO commission_allocations_v2 (id,fee_event_id,order_id,idempotency_key,gross_minor,commission_minor,project_share_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_share_minor,association_pool_minor,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,currency,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        allocationId, "fee-event-" + orderId, orderId, allocationId + "-key",
+        10_000, 250, 125, 50, 50, 100, 25,
+        "12500000000", "5000000000", "5000000000", "2500000000",
+        "EGP", "commission-split-v2-50-20-20-10",
+      );
+      db.query(
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        "legacy-" + allocationId, orderId, "legacy:" + allocationId, "EGP",
+        10_000, 100, 50, 40, 10, 20, 20,
+        "commission-split-v2-50-20-20-10", "pending",
+      );
+      db.query(
+        "INSERT INTO commission_reserves_v2 (id,allocation_id,bucket_key,amount_minor,currency,reason) VALUES (?,?,?,?,?,?)",
+      ).run(reserveId, allocationId, "referral", 100, "EGP", "held_for_review");
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+    };
+    prepare("v2-idempotency-order-one", "v2-idempotency-allocation-one", "v2-idempotency-reserve-one");
+    prepare("v2-idempotency-order-two", "v2-idempotency-allocation-two", "v2-idempotency-reserve-two");
+
+    const insertSettlement = db.query(
+      "INSERT INTO commission_referral_settlements_v2 (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot) VALUES (?,?,?,?,?,?,?)",
+    );
+    insertSettlement.run(
+      "v2-idempotency-settlement-one", "v2-idempotency-allocation-one",
+      "v2-idempotency-order-one", "v2-idempotency-reserve-one",
+      "same-request-idempotency-key", "EGP", '{"reason":"retry-contract-test"}',
+    );
+    expect(() => insertSettlement.run(
+      "v2-idempotency-settlement-two", "v2-idempotency-allocation-two",
+      "v2-idempotency-order-two", "v2-idempotency-reserve-two",
+      "same-request-idempotency-key", "EGP", '{"reason":"retry-contract-test"}',
+    )).toThrow();
+    expect(db.query("SELECT id,allocation_id FROM commission_referral_settlements_v2 WHERE idempotency_key=?")
+      .get("same-request-idempotency-key")).toEqual({
+        id: "v2-idempotency-settlement-one",
+        allocation_id: "v2-idempotency-allocation-one",
+      });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_referral_settlements_v2").get())
+      .toEqual({ count: 1 });
+    expect(db.query("SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances_v2 WHERE reserve_id=?")
+      .get("v2-idempotency-reserve-two")).toEqual({ gross_minor: 100, consumed_minor: 0, pending_minor: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("party-fee foundation installs versioned immutable quote and v2 ledger schema", () => {
   const db = makeDb();
   try {
