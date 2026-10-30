@@ -71,9 +71,8 @@ export type ReferralSettlementAttribution =
       ancestryEdgeIdsRootToLeaf: string[];
       ancestryRuleVersions: string[];
       /**
-       * Receiving merchants present in verified fulfilled-route evidence only.
-       * This is a candidate cohort, not an owner-approved payout beneficiary set.
-       * The original merchant role is not included by this resolver field.
+       * Distinct original and receiving merchants present in verified
+       * fulfilled-route evidence. Both roles are owner-approved beneficiaries.
        */
       eligibleMerchantIds: string[];
       routeIds: string[];
@@ -376,6 +375,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       && raw.original_merchant_id === current.original_merchant_id) {
       currentEvidenceIncluded = true;
     }
+    merchantIds.add(raw.original_merchant_id);
     merchantIds.add(raw.receiving_merchant_id);
     routeIds.add(raw.route_id);
     routeParticipants.push({
