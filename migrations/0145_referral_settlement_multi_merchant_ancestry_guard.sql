@@ -24,6 +24,8 @@ WHEN CASE WHEN json_valid(NEW.attribution_snapshot) THEN NOT (
       OR COALESCE(json_type(m.value,'$.ruleVersions'),'missing')<>'array'
       OR json_array_length(m.value,'$.userIds')<>json_array_length(m.value,'$.edgeIds')
       OR json_array_length(m.value,'$.userIds')<>json_array_length(m.value,'$.ruleVersions')
+      OR (SELECT COUNT(*) FROM json_each(m.value,'$.userIds'))<>(SELECT COUNT(DISTINCT value) FROM json_each(m.value,'$.userIds'))
+      OR (SELECT COUNT(*) FROM json_each(m.value,'$.edgeIds'))<>(SELECT COUNT(DISTINCT value) FROM json_each(m.value,'$.edgeIds'))
       OR EXISTS (
         SELECT 1 FROM json_each(m.value,'$.userIds') u
         JOIN json_each(m.value,'$.edgeIds') e ON e.key=u.key
