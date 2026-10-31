@@ -775,3 +775,5 @@ Keep this book separate from Budget Surplus, customer wallets, merchant balances
 - Updated `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md`, `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`, PR #60 body, and Issue #58 comment [6541505408](https://github.com/ismaileltahawy2/SWENETR/issues/58#issuecomment-6541505408).
 - Exact documentation commits: `952c4ffc6b607835c6da61df38d691f0a807c1e3` (route orchestration gate), `e90fb74ecd6969e42c2fe3b2d619e54becdbe680` (settlement gate).
 - This is a source/design audit, not a route implementation or passing integration test. No route migration or writer was added. PR #60 remains Draft/unmerged; latest head CI was pending at the time of this note.
+
+- Follow-up design commit `848849ce1d523d97a7bb17f9a35743d8ae6acc0a` records the proposed additive route-chain header, sequential hop ledger, order-specific path snapshot, and acceptance tests in `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md`. This is a design-only proposal; no route migration or runtime change was made. CircleCI on the new PR #60 head was pending at the time of this report update.
