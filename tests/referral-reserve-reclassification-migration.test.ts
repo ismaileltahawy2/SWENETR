@@ -12,6 +12,7 @@ function snapshotFor(allocationId: string, orderId: string, reserveId: string, c
     reserveId,
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
     transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
   });
 }
@@ -34,7 +35,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -49,6 +50,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
       "trg_commission_referral_settlement_attribution_snapshot_valid",
+      "trg_commission_referral_settlement_seller_ancestry_snapshot_valid",
       "trg_commission_referral_settlement_beneficiary_cohort_valid",
       "commission_referral_settlement_audit_events",
       "trg_commission_referral_settlement_audit_source_guard",
@@ -71,6 +73,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_referral_tree_reward_identity_immutable",
       "trg_transaction_referral_reward_identity_immutable",
       "trg_commission_referral_settlement_attribution_snapshot_valid",
+      "trg_commission_referral_settlement_seller_ancestry_snapshot_valid",
       "trg_commission_referral_settlement_beneficiary_cohort_valid",
       "commission_referral_settlement_audit_events",
       "trg_commission_referral_settlement_audit_source_guard",
@@ -78,7 +81,7 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_commission_referral_settlement_audit_no_update",
       "trg_commission_referral_settlement_audit_no_delete",
     ]));
-    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(15);
+    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(16);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
@@ -144,6 +147,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     expect(() => insertSettlement.run(
@@ -304,6 +308,7 @@ test("referral settlement cannot commit before both referral components are full
         edgeIds: ["edge-root", "edge-parent"],
         ruleVersions: ["tree-v1", "tree-v1"],
       },
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -1050,6 +1055,7 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     const wrongEmptyCohort = JSON.stringify({
@@ -1059,6 +1065,7 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: ["original-merchant"], routeIds: [], routeParticipants: [] },
     });
     for (const snapshot of [withoutBeneficiaries, wrongEmptyCohort]) {
