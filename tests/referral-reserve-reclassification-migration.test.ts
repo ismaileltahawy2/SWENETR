@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
 
-function snapshotFor(allocationId: string, orderId: string, reserveId: string, currency: string) {
+function snapshotFor(allocationId: string, orderId: string, reserveId: string, currency: string, sellerId = "settlement-merchant") {
   return JSON.stringify({
     schemaVersion: 2,
     allocationId,
