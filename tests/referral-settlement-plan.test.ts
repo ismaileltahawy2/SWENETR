@@ -214,3 +214,27 @@ test("odd vertical minor unit remains in surplus when both paths must receive eq
   ]);
   expect(plan.totalReclassifiedMinor).toBe(21);
 });
+
+
+test("seller-side 20% fallback is split equally across active merchant ancestries only", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 20,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 0,
+    verifiedCustomerRootToLeafUserIds: [],
+    verifiedMerchantAncestries: [
+      { merchantId: "merchant-a", rootToLeafUserIds: ["a-root", "a-parent"] },
+      { merchantId: "merchant-b", rootToLeafUserIds: [] },
+      { merchantId: "merchant-c", rootToLeafUserIds: ["c-root"] },
+    ],
+    verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+  });
+  expect(plan.merchantTreePaths.map((path) => [path.merchantId, path.shareMinor])).toEqual([
+    ["merchant-a", 10],
+    ["merchant-c", 10],
+  ]);
+  expect(plan.merchantTreePaths[0].rewards.map((share) => share.amountMinor)).toEqual([3, 7]);
+  expect(plan.merchantTreePaths[1].rewards.map((share) => share.amountMinor)).toEqual([10]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.totalReclassifiedMinor).toBe(20);
+});
