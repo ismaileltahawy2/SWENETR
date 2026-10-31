@@ -71,9 +71,13 @@ export type ReferralSettlementAttribution =
       rootToLeafUserIds: string[];
       ancestryEdgeIdsRootToLeaf: string[];
       ancestryRuleVersions: string[];
-      merchantRootToLeafUserIds: string[];
-      merchantAncestryEdgeIdsRootToLeaf: string[];
-      merchantAncestryRuleVersions: string[];
+      sellerMerchantId: string | null;
+      merchantAncestries: Array<{
+        merchantId: string;
+        rootToLeafUserIds: string[];
+        edgeIdsRootToLeaf: string[];
+        ruleVersions: string[];
+      }>;
       /**
        * Distinct original and receiving merchants present in verified
        * fulfilled-route evidence. Both roles are owner-approved beneficiaries.
@@ -118,6 +122,38 @@ function fail(
   reason: Extract<ReferralSettlementAttribution, { ok: false }>["reason"],
 ): ReferralSettlementAttribution {
   return { ok: false, reason };
+}
+
+
+async function resolveMerchantAncestries(
+  db: ReferralSettlementAttributionReader,
+  merchantIds: readonly string[],
+): Promise<
+  | { ok: true; ancestries: Array<{
+      merchantId: string;
+      rootToLeafUserIds: string[];
+      edgeIdsRootToLeaf: string[];
+      ruleVersions: string[];
+    }> }
+  | { ok: false; reason: "invalid_ancestry" | "unverified_ancestry" }
+> {
+  const ancestries = [];
+  for (const merchantId of merchantIds) {
+    const ancestry = await loadVerifiedReferralAncestry(db, merchantId);
+    if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
+      return {
+        ok: false,
+        reason: ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry",
+      };
+    }
+    ancestries.push({
+      merchantId,
+      rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
+      edgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
+      ruleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+    });
+  }
+  return { ok: true, ancestries };
 }
 
 /**
@@ -208,19 +244,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     return fail(ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
   }
 
-  let merchantAncestry: VerifiedReferralAncestry = {
-    ok: false,
-    reason: "no_referral_attribution",
-    rootToLeafUserIds: [],
-    edgeIdsRootToLeaf: [],
-    ruleVersions: [],
-  };
-  if (source.seller_user_id !== null) {
-    merchantAncestry = await loadVerifiedReferralAncestry(db, source.seller_user_id);
-  }
-  if (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution") {
-    return fail(merchantAncestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
-  }
+
 
   let currentEvidenceRows: RouteEvidenceRow[];
   try {
@@ -274,6 +298,9 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
   if (currentEvidenceRows.length > 1) return fail("invalid_route_evidence");
   if (currentEvidenceRows.length === 0) {
+    const merchantIds = source.seller_user_id === null ? [] : [source.seller_user_id];
+    const merchantAncestryResult = await resolveMerchantAncestries(db, merchantIds);
+    if (!merchantAncestryResult.ok) return fail(merchantAncestryResult.reason);
     return {
       ok: true,
       allocationId: source.allocation_id,
@@ -286,14 +313,13 @@ export async function loadVerifiedReferralSettlementAttribution(
       rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
       ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
       ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
-      merchantRootToLeafUserIds: merchantAncestry.ok ? merchantAncestry.rootToLeafUserIds : [],
-      merchantAncestryEdgeIdsRootToLeaf: merchantAncestry.ok ? merchantAncestry.edgeIdsRootToLeaf : [],
-      merchantAncestryRuleVersions: merchantAncestry.ok ? merchantAncestry.ruleVersions : [],
+      sellerMerchantId: source.seller_user_id,
+      merchantAncestries: merchantAncestryResult.ancestries,
       eligibleMerchantIds: [],
       routeIds: [],
       routeParticipants: [],
       hasRegistrationAttribution: ancestry.ok,
-      hasMerchantRegistrationAttribution: merchantAncestry.ok,
+      hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
       hasTransactionAttribution: false,
     };
   }
@@ -415,6 +441,9 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
   if (!currentEvidenceIncluded) return fail("incomplete_route_evidence");
 
+  const merchantAncestryResult = await resolveMerchantAncestries(db, [...merchantIds].sort());
+  if (!merchantAncestryResult.ok) return fail(merchantAncestryResult.reason);
+
   return {
     ok: true,
     allocationId: source.allocation_id,
@@ -427,14 +456,13 @@ export async function loadVerifiedReferralSettlementAttribution(
     rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
     ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
     ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
-    merchantRootToLeafUserIds: merchantAncestry.ok ? merchantAncestry.rootToLeafUserIds : [],
-    merchantAncestryEdgeIdsRootToLeaf: merchantAncestry.ok ? merchantAncestry.edgeIdsRootToLeaf : [],
-    merchantAncestryRuleVersions: merchantAncestry.ok ? merchantAncestry.ruleVersions : [],
+    sellerMerchantId: source.seller_user_id,
+    merchantAncestries: merchantAncestryResult.ancestries,
     eligibleMerchantIds: [...merchantIds].sort(),
     routeIds: [...routeIds].sort(),
     routeParticipants,
     hasRegistrationAttribution: ancestry.ok,
-    hasMerchantRegistrationAttribution: merchantAncestry.ok,
+    hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
     hasTransactionAttribution: merchantIds.size > 0,
   };
 }
