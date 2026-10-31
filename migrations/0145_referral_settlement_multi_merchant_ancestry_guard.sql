@@ -4,8 +4,8 @@ DROP TRIGGER IF EXISTS trg_commission_referral_settlement_seller_ancestry_snapsh
 CREATE TRIGGER trg_commission_referral_settlement_seller_ancestry_snapshot_valid
 BEFORE INSERT ON commission_referral_settlements
 WHEN CASE WHEN json_valid(NEW.attribution_snapshot) THEN NOT (
-  json_type(NEW.attribution_snapshot,'$.sellerMerchantId') IN ('text','null')
-  AND json_type(NEW.attribution_snapshot,'$.merchantAncestries')='array'
+  COALESCE(json_type(NEW.attribution_snapshot,'$.sellerMerchantId'),'missing') IN ('text','null')
+  AND COALESCE(json_type(NEW.attribution_snapshot,'$.merchantAncestries'),'missing')='array'
   AND (
     NOT EXISTS (SELECT 1 FROM orders WHERE id=NEW.order_id)
     OR EXISTS (
@@ -19,9 +19,9 @@ WHEN CASE WHEN json_valid(NEW.attribution_snapshot) THEN NOT (
     WHERE m.type<>'object'
       OR json_type(m.value,'$.merchantId')<>'text'
       OR length(trim(json_extract(m.value,'$.merchantId')))=0
-      OR json_type(m.value,'$.userIds')<>'array'
-      OR json_type(m.value,'$.edgeIds')<>'array'
-      OR json_type(m.value,'$.ruleVersions')<>'array'
+      OR COALESCE(json_type(m.value,'$.userIds'),'missing')<>'array'
+      OR COALESCE(json_type(m.value,'$.edgeIds'),'missing')<>'array'
+      OR COALESCE(json_type(m.value,'$.ruleVersions'),'missing')<>'array'
       OR json_array_length(m.value,'$.userIds')<>json_array_length(m.value,'$.edgeIds')
       OR json_array_length(m.value,'$.userIds')<>json_array_length(m.value,'$.ruleVersions')
       OR EXISTS (
