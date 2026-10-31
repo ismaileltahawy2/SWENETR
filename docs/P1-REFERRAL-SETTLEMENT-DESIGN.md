@@ -656,3 +656,9 @@ No migration is added in this checkpoint: the existing reward row's singular `ch
 The transaction reward schema has a separate unresolved semantic: `referred_to_merchant_id` is mandatory and immutable, but current resolver/planner/snapshot code does not define which route participant it names for each beneficiary when there are multiple attempts/receiving merchants. The horizontal beneficiary cohort is confirmed as the distinct original + receiving merchants and its split remains equal. However, that does not establish the per-row target merchant value. Until an explicit mapping is documented and tested against route evidence, the writer must not insert transaction reward rows.
 
 **Checkpoint outcome:** schema audit complete; no financial writer, payout, reserve release, or schema constraint change performed. The atomic writer remains blocked on (1) path-level reward persistence design and (2) an evidence-backed `referred_to_merchant_id` mapping.
+
+### Pure beneficiary aggregation with path preservation — 2026-10-31
+
+The planner now also emits `treeBeneficiaryAggregates[]`. It groups positive tree allocations into one aggregate amount per beneficiary while retaining a separate `pathContributions[]` entry for every customer or merchant ancestry path, including path kind, merchant subject where applicable, depth, weight, and amount. This is a pure calculation output; it does not write database rows or resolve the persistence ambiguity by itself.
+
+A regression assertion covers a shared referrer appearing in two merchant chains: the planner reports one aggregate beneficiary total while retaining both merchant-specific contributions. The path-level source amounts must sum to the aggregate amount. This prepares the accounting boundary for the future one-row reward destination plus append-only path-evidence ledger, but it is not a substitute for that ledger or its database guards.
