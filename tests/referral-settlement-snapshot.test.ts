@@ -59,6 +59,7 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
     },
     transactionReferral: {
       merchantIds: ["merchant-b", "merchant-c"],
+      beneficiaryMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
       routeIds: ["route-1", "route-2"],
       routeParticipants: [
         { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
