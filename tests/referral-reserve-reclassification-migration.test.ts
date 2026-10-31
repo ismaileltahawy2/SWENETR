@@ -147,7 +147,7 @@ test("referral settlement rejects malformed or mismatched attribution snapshot J
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     expect(() => insertSettlement.run(
@@ -308,7 +308,7 @@ test("referral settlement cannot commit before both referral components are full
         edgeIds: ["edge-root", "edge-parent"],
         ruleVersions: ["tree-v1", "tree-v1"],
       },
-      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -323,7 +323,7 @@ test("referral settlement cannot commit before both referral components are full
       reserveId: "settlement-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: {
         merchantIds: ["merchant-b"],
         beneficiaryMerchantIds: ["origin-merchant", "merchant-b"],
@@ -899,7 +899,7 @@ test("referral reward beneficiaries must be present in the immutable attribution
       reserveId: "beneficiary-guard-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
@@ -1057,7 +1057,7 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], routeIds: [], routeParticipants: [] },
     });
     const wrongEmptyCohort = JSON.stringify({
@@ -1067,7 +1067,7 @@ test("referral settlement beneficiary cohort must exactly match verified origina
       reserveId: "reserve-x",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: ["original-merchant"], routeIds: [], routeParticipants: [] },
     });
     for (const snapshot of [withoutBeneficiaries, wrongEmptyCohort]) {
