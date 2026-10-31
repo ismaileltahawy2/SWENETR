@@ -2049,3 +2049,12 @@ This entry supersedes earlier interpretations in this register that the reward I
 - PR #57 head `d5088d9fc7c6e24b69bc821de9dc2278533a0d94` reports CircleCI `ci/circleci: verify` **success**. This still does not replace the exact job log/test-discovery evidence needed to reconcile the source-level discrepancy.
 - Issue #59 was updated with these findings and remains open: https://github.com/ismaileltahawy2/SWENETR/issues/59.
 - No application logic, settlement writer, payout, reserve release, reversal writer, production migration, merge, or deployment was changed or enabled by this review.
+
+
+## Additional v2 fixture contradictions — 2026-10-31
+
+- Further review of the same settlement test found that the tree-component Budget Surplus row uses `no_referral_attribution` while the immutable settlement snapshot contains two ancestry users (`root-user`, `parent-user`). Migration 0142 permits that reason for `referral_tree` only when the ancestry user array is empty; the test later expects commit success. This is an additional commit-guard conflict.
+- Confirmed a distinct unhandled duplicate at test lines 791 onward: `second-transaction-reward-target` reuses the same allocation and beneficiary as the earlier `transaction-reward-update-target`, while migration 0064 retains `UNIQUE (allocation_id, beneficiary_merchant_id)`. This is separate from the duplicate attempt at lines 754–756, which is correctly wrapped in an expected UNIQUE-failure assertion.
+- Issue #59 now records the required-column mismatch, beneficiary/snapshot mismatch, tree-surplus reason mismatch, and the later unhandled duplicate. It remains open pending exact CircleCI job logs and a semantically valid fixture.
+- The documentation-only execution-register commit `17fbc387de2721c2fef9cab11365c22e64085f23` now reports CircleCI `ci/circleci: verify` **success**. PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` remains **failure**.
+- No production code or schema was changed; no settlement writer, reserve release, payout, reversal writer, merge, or deployment was performed.
