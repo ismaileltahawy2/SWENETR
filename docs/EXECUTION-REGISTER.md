@@ -2058,3 +2058,12 @@ This entry supersedes earlier interpretations in this register that the reward I
 - Issue #59 now records the required-column mismatch, beneficiary/snapshot mismatch, tree-surplus reason mismatch, and the later unhandled duplicate. It remains open pending exact CircleCI job logs and a semantically valid fixture.
 - The documentation-only execution-register commit `17fbc387de2721c2fef9cab11365c22e64085f23` now reports CircleCI `ci/circleci: verify` **success**. PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` remains **failure**.
 - No production code or schema was changed; no settlement writer, reserve release, payout, reversal writer, merge, or deployment was performed.
+
+
+## Settlement fixture repair guidance from planner review — 2026-10-31
+
+- The pure planner's tree distribution uses BigInt largest-remainder apportionment and fully conserves the tree pool whenever verified ancestry exists; its undistributed amount is zero in that case. With the fixture's two verified ancestry users and a 200-minor-unit tree pool, the correct distribution is 67 and 133, not one 100-unit reward plus 100 units of no-attribution surplus.
+- The transaction-referral planner sends the full component to no-attribution surplus only when the verified merchant cohort is empty. With a real verified original-plus-receiving cohort, it splits equally and only the legitimate division remainder can go to surplus.
+- Issue #59 now includes a recommended fixture split: (a) valid ancestry/tree rewards, (b) no ancestry/no route with both components in matching no-attribution surplus, and (c) real fulfilled route evidence with the verified merchant cohort and equal transaction rewards.
+- Latest execution-register documentation commit `7b7b56ee7a1fbc88d511ceb58340b5937f7e5bfb` reports CircleCI `ci/circleci: verify` **success**. This is documentation-only verification; it does not prove the disputed settlement test's source/runtime discrepancy has been resolved.
+- No test fixture code or production code was changed. Issue #59 remains open; settlement implementation in #58 remains downstream of that evidence gate.
