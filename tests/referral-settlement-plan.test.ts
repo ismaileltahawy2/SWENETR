@@ -238,3 +238,51 @@ test("seller-side 20% fallback is split equally across active merchant ancestrie
   expect(plan.treeSurplusMinor).toBe(0);
   expect(plan.totalReclassifiedMinor).toBe(20);
 });
+
+test("the same referrer remains independently attributable across multiple merchant ancestry paths", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 20,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 0,
+    verifiedCustomerRootToLeafUserIds: [],
+    verifiedMerchantAncestries: [
+      { merchantId: "merchant-a", rootToLeafUserIds: ["shared-referrer", "a-parent"] },
+      { merchantId: "merchant-b", rootToLeafUserIds: ["shared-referrer", "b-parent"] },
+    ],
+    verifiedEligibleMerchantIds: [],
+  });
+
+  expect(plan.merchantTreePaths).toEqual([
+    {
+      merchantId: "merchant-a",
+      shareMinor: 10,
+      rewards: [
+        { userId: "shared-referrer", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
+        { userId: "a-parent", depthFromRoot: 1, weight: 2n, amountMinor: 7 },
+      ],
+    },
+    {
+      merchantId: "merchant-b",
+      shareMinor: 10,
+      rewards: [
+        { userId: "shared-referrer", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
+        { userId: "b-parent", depthFromRoot: 1, weight: 2n, amountMinor: 7 },
+      ],
+    },
+  ]);
+
+  const sharedReferrerAllocations = plan.merchantTreePaths.flatMap((path) =>
+    path.rewards
+      .filter((reward) => reward.userId === "shared-referrer")
+      .map((reward) => ({ merchantId: path.merchantId, amountMinor: reward.amountMinor })),
+  );
+  expect(sharedReferrerAllocations).toEqual([
+    { merchantId: "merchant-a", amountMinor: 3 },
+    { merchantId: "merchant-b", amountMinor: 3 },
+  ]);
+  expect(plan.merchantTreePaths.reduce(
+    (sum, path) => sum + path.rewards.reduce((pathSum, reward) => pathSum + reward.amountMinor, 0),
+    0,
+  ) + plan.treeSurplusMinor).toBe(20);
+  expect(plan.totalReclassifiedMinor).toBe(20);
+});
