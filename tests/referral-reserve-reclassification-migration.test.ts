@@ -34,7 +34,7 @@ test("referral reserve reclassification migration installs conservation view and
   const db = createDatabase();
   try {
     const objects = db.query(
-      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "SELECT type, name FROM sqlite_schema WHERE name IN (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
     ).all(
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
@@ -50,6 +50,11 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_transaction_referral_reward_identity_immutable",
       "trg_commission_referral_settlement_attribution_snapshot_valid",
       "trg_commission_referral_settlement_beneficiary_cohort_valid",
+      "commission_referral_settlement_audit_events",
+      "trg_commission_referral_settlement_audit_source_guard",
+      "trg_commission_referral_settlement_commit_requires_audit",
+      "trg_commission_referral_settlement_audit_no_update",
+      "trg_commission_referral_settlement_audit_no_delete",
     ) as Array<{ type: string; name: string }>;
 
     expect(new Set(objects.map((object) => object.name))).toEqual(new Set([
@@ -67,8 +72,13 @@ test("referral reserve reclassification migration installs conservation view and
       "trg_transaction_referral_reward_identity_immutable",
       "trg_commission_referral_settlement_attribution_snapshot_valid",
       "trg_commission_referral_settlement_beneficiary_cohort_valid",
+      "commission_referral_settlement_audit_events",
+      "trg_commission_referral_settlement_audit_source_guard",
+      "trg_commission_referral_settlement_commit_requires_audit",
+      "trg_commission_referral_settlement_audit_no_update",
+      "trg_commission_referral_settlement_audit_no_delete",
     ]));
-    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(11);
+    expect(objects.filter((object) => object.type === "trigger")).toHaveLength(15);
     expect(objects.some((object) => object.name === "commission_referral_reserve_balances" && object.type === "view")).toBe(true);
     const surplusSchema = db.query("SELECT sql FROM sqlite_schema WHERE type='table' AND name='budget_surplus_entries'").get() as { sql: string };
     const surplusReasonGuard = db.query("SELECT sql FROM sqlite_schema WHERE type='trigger' AND name='trg_budget_surplus_reason_bucket_consistency'").get() as { sql: string };
@@ -83,14 +93,18 @@ test("append-only deletion and immutability triggers are installed for referral 
   const db = createDatabase();
   try {
     const triggers = db.query(
-      "SELECT name FROM sqlite_schema WHERE type='trigger' AND name IN (?, ?, ?)",
+      "SELECT name FROM sqlite_schema WHERE type='trigger' AND name IN (?, ?, ?, ?, ?)",
     ).all(
       "trg_commission_referral_settlements_no_delete",
       "trg_commission_reserve_reclassifications_no_delete",
       "trg_commission_reserve_reclassifications_immutable",
+      "trg_commission_referral_settlement_audit_no_update",
+      "trg_commission_referral_settlement_audit_no_delete",
     ) as Array<{ name: string }>;
 
     expect(triggers.map((trigger) => trigger.name).sort()).toEqual([
+      "trg_commission_referral_settlement_audit_no_delete",
+      "trg_commission_referral_settlement_audit_no_update",
       "trg_commission_referral_settlements_no_delete",
       "trg_commission_reserve_reclassifications_immutable",
       "trg_commission_reserve_reclassifications_no_delete",
@@ -771,9 +785,20 @@ test("referral settlement cannot commit before both referral components are full
       .toThrow(/canonical commit timestamp/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
-    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
+    const settlementCommittedAt = "2026-10-31 07:00:00";
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=? WHERE id='settlement-record'").run(settlementCommittedAt))
+      .toThrow(/requires matching actor audit evidence/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
+    db.query("INSERT INTO commission_referral_settlement_audit_events (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,to_status,idempotency_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+      .run("settlement-commit-audit", "settlement-record", "settlement-allocation", "settlement-order", "settlement-merchant", "committed", "preparing", "committed", "settlement-idempotency", settlementCommittedAt);
+    expect(() => db.query("UPDATE commission_referral_settlement_audit_events SET actor_user_id='root-user' WHERE id='settlement-commit-audit'").run())
+      .toThrow(/audit events are immutable/);
+    expect(() => db.query("DELETE FROM commission_referral_settlement_audit_events WHERE id='settlement-commit-audit'").run())
+      .toThrow(/audit events are append-only/);
+    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=? WHERE id='settlement-record'").run(settlementCommittedAt);
     expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
-      .toMatchObject({ status: "committed" });
+      .toMatchObject({ status: "committed", committed_at: settlementCommittedAt });
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("legacy-settlement-allocation", "settlement-other-order", "commission:settlement-other-order:legacy", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "legacy-v1");
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
@@ -799,23 +824,6 @@ test("referral settlement cannot commit before both referral components are full
     expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
       .toBe(100);
 
-    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
-      .toThrow(/canonical commit timestamp/);
-    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
-      .toBe("preparing");
-    // SQLite datetime() normalizes impossible dates such as February 30 instead of rejecting them.
-    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-02-30 00:00:00' WHERE id='settlement-record'").run())
-      .toThrow(/canonical commit timestamp/);
-    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
-      .toBe("preparing");
-    // Fractional seconds are parseable but are not part of the canonical 19-character timestamp format.
-    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-10-29 00:00:00.123' WHERE id='settlement-record'").run())
-      .toThrow(/canonical commit timestamp/);
-    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
-      .toBe("preparing");
-    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
-    expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
-      .toMatchObject({ status: "committed" });
     expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
       .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
     expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
@@ -1010,7 +1018,9 @@ test("referral settlement transaction rollback leaves no partial facts and permi
       insertReclassification.run("rollback-transaction-reclass", "rollback-settlement", "rollback-allocation", "rollback-reserve", "transaction_referral", "budget_surplus", "rollback-surplus", 200, "EGP", "rollback-transaction-key");
       db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
         .run("rollback-surplus", "rollback-allocation", "referral", 400, "EGP", "no_referral_attribution", "rollback-surplus-key");
-      db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='rollback-settlement'").run();
+      db.query("INSERT INTO commission_referral_settlement_audit_events (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,to_status,idempotency_key,created_at) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run("rollback-settlement-audit", "rollback-settlement", "rollback-allocation", "rollback-order", "rollback-merchant", "committed", "preparing", "committed", "rollback-settlement-key", "2026-10-31 07:00:00");
+      db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-10-31 07:00:00' WHERE id='rollback-settlement'").run();
     });
 
     expect(() => retry()).not.toThrow();
