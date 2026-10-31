@@ -1991,3 +1991,11 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Created Issue #59 for a static inconsistency in the settlement migration test: the same test appears to insert a second transaction-referral reward for an already-used `(allocation_id, beneficiary_merchant_id)`, despite asserting that pair is unique. This is recorded as a source-level discrepancy, not as a claim that the green CI result failed: https://github.com/ismaileltahawy2/SWENETR/issues/59. Resolve test discovery/execution and the fixture before treating the test as independently trustworthy.
 - PR #56 remains independently failing on its standalone head `29041228bc21fca78a07773ffa456c44e87147a8`; the green stacked PR #57 result must not be generalized to PR #56 alone.
 - No local Bun execution, D1 handler-level settlement writer test, reversal writer, payout, merge, or deployment was performed.
+
+
+## Partial-reversal and test-fixture follow-up — 2026-10-31
+
+- Expanded Issue #16 with the exact implementation contract for the owner-approved multiple-partial-reversal policy: arbitrary-precision decimal-string/BigInt cumulative validation, immutable linked compensating entries, per-original-earning serialization, durable idempotency, primary readback, and D1 concurrency/rollback coverage. The active branch still has fail-closed protections only; no reversal writer is claimed.
+- Expanded Issue #59 after confirming that the test's `createDatabase()` helper executes all ordered migrations in one in-memory SQLite database and that the inspected migration chain retains the original unique key `(allocation_id, beneficiary_merchant_id)`. The later second reward insert for the same pair remains a source-level contradiction. PR #57's current head `ee7854d08261735a867d6e1f543834f6b64600ee` nevertheless reports green CircleCI, so the exact test discovery/runtime evidence must be reconciled; do not claim the CI job failed and do not weaken the production uniqueness constraint.
+- Current PR #57 head remains `ee7854d08261735a867d6e1f543834f6b64600ee`, open/draft/unmerged, with CircleCI `ci/circleci: verify` success. No local Bun test or isolated D1 handler-level test was run in this session.
+- No settlement writer, reversal writer, reserve release, payout, merge, production migration, or deployment was activated.
