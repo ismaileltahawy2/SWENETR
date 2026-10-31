@@ -899,7 +899,7 @@ test("referral reward beneficiaries must be present in the immutable attribution
       reserveId: "beneficiary-guard-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-      sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
+      sellerMerchantId: "beneficiary-guard-merchant", merchantAncestries: [{ merchantId: "beneficiary-guard-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
       transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
     });
     db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
