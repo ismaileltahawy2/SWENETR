@@ -77,5 +77,5 @@ WHEN CASE
   ELSE 1
 END
 BEGIN
-  SELECT RAISE(ABORT, 'referral settlement seller ancestry snapshot must match the fulfilled order merchant registration chain');
+  SELECT RAISE(ABORT, 'referral settlement attribution snapshot must be valid versioned JSON with seller ancestry matching the fulfilled order merchant');
 END;
