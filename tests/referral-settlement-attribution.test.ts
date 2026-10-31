@@ -22,6 +22,7 @@ const source = {
   referral_tree_share_minor: 20,
   transaction_referral_share_minor: 20,
   customer_user_id: "customer-1",
+  seller_user_id: "merchant-b",
   has_route_intent: 1,
 };
 
@@ -46,6 +47,8 @@ function dbReader(options: {
   const ancestryRows = options.ancestryRows ?? [
     { id: "edge-1", parent_user_id: "root", child_user_id: "customer-1", status: "verified", rule_version: "tree-v1" },
     { id: "edge-2", parent_user_id: "middle", child_user_id: "root", status: "verified", rule_version: "tree-v1" },
+    { id: "seller-edge-1", parent_user_id: "seller-root", child_user_id: "merchant-b", status: "verified", rule_version: "tree-v1" },
+    { id: "seller-edge-2", parent_user_id: "seller-middle", child_user_id: "seller-root", status: "verified", rule_version: "tree-v1" },
   ];
   return {
     prepare(sql: string) {
@@ -85,6 +88,9 @@ test("derives verified registration ancestry and distinct route merchants from p
     allocationId: "allocation-1",
     rootToLeafUserIds: ["middle", "root"],
     ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
+    merchantRootToLeafUserIds: ["seller-middle", "seller-root"],
+    merchantAncestryEdgeIdsRootToLeaf: ["seller-edge-2", "seller-edge-1"],
+    hasMerchantRegistrationAttribution: true,
     eligibleMerchantIds: ["merchant-a", "merchant-b", "origin-merchant"],
     routeIds: ["route-1", "route-2"],
     routeParticipants: [
@@ -93,6 +99,7 @@ test("derives verified registration ancestry and distinct route merchants from p
       { evidenceId: "evidence-3", routeId: "route-2", orderId: "second-order", allocationId: "second-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
     ],
     hasRegistrationAttribution: true,
+    hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: true,
   });
 });
@@ -102,6 +109,11 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   if (!result.ok) throw new Error("Expected verified settlement attribution.");
   const snapshot = buildReferralSettlementAttributionSnapshot(result);
   expect(snapshot.schemaVersion).toBe(2);
+  expect(snapshot.merchantAncestry).toEqual({
+    userIds: ["seller-middle", "seller-root"],
+    edgeIds: ["seller-edge-2", "seller-edge-1"],
+    ruleVersions: ["tree-v1", "tree-v1"],
+  });
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-a", "merchant-b"]);
   expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "origin-merchant"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
@@ -162,7 +174,7 @@ test("a route intent without its fulfilled evidence cannot be reclassified as su
 
 test("no customer account and no stockout route produce empty attribution, not invented beneficiaries", async () => {
   const result = await loadVerifiedReferralSettlementAttribution(dbReader({
-    sourceRows: [{ ...source, customer_user_id: null, has_route_intent: 0 }],
+    sourceRows: [{ ...source, customer_user_id: null, seller_user_id: null, has_route_intent: 0 }],
     currentRows: [],
   }), "allocation-1");
   expect(result).toMatchObject({
@@ -171,6 +183,7 @@ test("no customer account and no stockout route produce empty attribution, not i
     eligibleMerchantIds: [],
     routeParticipants: [],
     hasRegistrationAttribution: false,
+    hasMerchantRegistrationAttribution: false,
     hasTransactionAttribution: false,
   });
 });
