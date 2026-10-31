@@ -210,6 +210,10 @@ export function buildReferralSettlementPlan(
       pathContributions,
     }))
     .sort((a, b) => a.userId.localeCompare(b.userId));
+  const treeBeneficiaryAggregateTotal = treeBeneficiaryAggregates.reduce(
+    (sum, beneficiary) => sum + beneficiary.totalAmountMinor,
+    0,
+  );
   const merchantDistributedMinor = merchantTreePaths.reduce(
     (sum, path) => sum + path.rewards.reduce((pathSum, share) => pathSum + share.amountMinor, 0),
     0,
@@ -270,6 +274,8 @@ export function buildReferralSettlementPlan(
       !== merchantTreeShareMinor
     || customerTreeShareMinor + merchantTreeShareMinor + sideRemainderMinor !== referralTreeShareMinor
     || transactionAccounted !== transactionReferralShareMinor
+    || treeBeneficiaryAggregateTotal !== customerRewardTotal + merchantDistributedMinor
+    || !Number.isSafeInteger(treeBeneficiaryAggregateTotal)
     || totalReclassifiedMinor !== allocationReferralShareMinor
     || !Number.isSafeInteger(totalReclassifiedMinor)
   ) {
