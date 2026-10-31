@@ -82,6 +82,7 @@ test("settlement plan rejects mismatched components, unsafe amounts, and duplica
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
     verifiedCustomerRootToLeafUserIds: ["root-user"],
+    verifiedMerchantRootToLeafUserIds: [],
     verifiedEligibleMerchantIds: ["merchant-a"],
   };
 
