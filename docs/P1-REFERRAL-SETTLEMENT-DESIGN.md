@@ -609,3 +609,24 @@ Before a settlement writer is implemented, the schema must support one combined 
 ### Verification update — 2026-10-31
 
 GitHub reports `ci/circleci: verify = success` for the current PR #60 branch head `fdd98df9928a41e117d6c4832400c51f0c70f77f`. This is the first successful status observed on the head containing the dual customer/seller ancestry planner, seller ancestry resolver, version-2 snapshot extension, migration 0144, and corresponding regression fixture updates. This CI status is evidence for that exact commit only; it does not authorize merging, deployment, reserve release, or payout. PR #60 remains Draft and unmerged.
+
+
+### Owner-confirmed ancestry subject exclusion and multi-merchant vertical allocation — 2026-10-31
+
+The owner confirmed both outstanding rules:
+
+1. The subject account whose ancestry is being resolved is **not** a beneficiary in its own chain. For A → B → C → D → E, where E is the customer or seller account on the order, only upstream referrers A/B/C/D receive weights 1/2/4/8. E is excluded. The chain contains verified upstream accounts only; do not weaken the database self-beneficiary guard.
+2. The seller-side vertical component is allocated across the separate registration ancestries of every distinct merchant in the verified horizontal route cohort (the original and receiving merchants evidenced by the fulfilled route). Each merchant with a non-empty verified ancestry contributes one active chain. Split the seller-side vertical budget equally among active chains, then distribute each chain's budget independently using root-to-leaf weights 1:2:4:8... . A merchant without verified ancestry does not dilute the active chains.
+
+The two vertical sides remain:
+- Customer side: 10% when both customer and seller sides have active ancestry.
+- Seller side: 10%, split equally among the active merchant ancestry chains.
+- If only one side has any active ancestry, that side receives the full vertical 20%; the seller-side full share is then split equally among its active merchant chains.
+- If neither side has active ancestry, the vertical 20% goes to `no_referral_attribution` Budget Surplus.
+- Any indivisible minor-unit remainder from equal splitting between customer/seller sides or among seller ancestry chains goes to `referral_minor_unit_remainder` Budget Surplus. Never favor one chain with an extra unit.
+
+The horizontal 20% remains an independent equal distribution among the distinct merchants in the verified route evidence. No route cohort is inferred from customer data or registration ancestry.
+
+Implementation requirements: resolve and snapshot each merchant's ancestry independently, including explicit empty ancestry for merchants with no referral parent; bind every chain to its exact merchant ID and verified edge sequence; retain separate path allocations when a user appears in more than one chain. Existing reward storage cannot represent multiple child/depth paths for one beneficiary under one allocation; before a settlement writer is allowed, add append-only path-level reward evidence and aggregate the beneficiary's held reward exactly once. Fail closed on overlapping paths until that evidence schema and its conservation/immutability constraints exist.
+
+The customer/seller account exclusion is distinct from the earlier decision about multiple merchant chains: each chain excludes its own subject merchant, but an upstream referrer can legitimately appear in several merchant chains and must retain each path entitlement separately.
