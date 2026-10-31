@@ -89,8 +89,8 @@ export function buildReferralSettlementPlan(
   let customerTreeShareMinor = 0;
   let merchantTreeShareMinor = 0;
   if (hasCustomerPath && hasMerchantPath) {
-    customerTreeShareMinor = Math.ceil(referralTreeShareMinor / 2);
-    merchantTreeShareMinor = referralTreeShareMinor - customerTreeShareMinor;
+    customerTreeShareMinor = Math.floor(referralTreeShareMinor / 2);
+    merchantTreeShareMinor = customerTreeShareMinor;
   } else if (hasCustomerPath) {
     customerTreeShareMinor = referralTreeShareMinor;
   } else if (hasMerchantPath) {
@@ -123,7 +123,9 @@ export function buildReferralSettlementPlan(
   if (treeSurplusMinor > 0) {
     surplusReclassifications.push({
       componentKey: "referral_tree",
-      reason: "no_referral_attribution",
+      reason: hasCustomerPath || hasMerchantPath
+        ? "referral_minor_unit_remainder"
+        : "no_referral_attribution",
       amountMinor: treeSurplusMinor,
     });
   }
