@@ -110,9 +110,9 @@ export function buildReferralSettlementPlan(
   if (new Set(merchantIds).size !== merchantIds.length) {
     throw new TypeError("merchant ancestry ids must be distinct");
   }
-  const activeMerchantAncestries = [...verifiedMerchantAncestries].filter(
-    (item) => item.rootToLeafUserIds.length > 0,
-  );
+  const activeMerchantAncestries = [...verifiedMerchantAncestries]
+    .filter((item) => item.rootToLeafUserIds.length > 0)
+    .sort((a, b) => a.merchantId.localeCompare(b.merchantId));
 
   const hasCustomerPath = verifiedCustomerRootToLeafUserIds.length > 0;
   const hasMerchantPath = activeMerchantAncestries.length > 0;
