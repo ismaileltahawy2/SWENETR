@@ -74,7 +74,7 @@ WHEN CASE WHEN json_valid(NEW.attribution_snapshot) THEN NOT (
       WHERE json_extract(m.value,'$.merchantId')=expected.merchant_id
     )
   )
-) THEN 1 ELSE 0 END
+) ELSE 1 END
 BEGIN
   SELECT RAISE(ABORT, 'referral settlement merchant ancestry snapshots must match verified route merchants and upstream chains');
 END;
