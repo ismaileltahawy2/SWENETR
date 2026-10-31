@@ -21,6 +21,21 @@ export type MerchantTreePathAllocation = {
   rewards: TreeReferralShare[];
 };
 
+export type TreeBeneficiaryPathContribution = {
+  pathKind: "customer" | "merchant";
+  merchantId: string | null;
+  depthFromRoot: number;
+  weight: bigint;
+  amountMinor: number;
+};
+
+export type TreeBeneficiaryAggregate = {
+  userId: string;
+  totalAmountMinor: number;
+  /** Independent path contributions are retained; never deduplicate by user alone. */
+  pathContributions: TreeBeneficiaryPathContribution[];
+};
+
 export type ReferralSettlementPlanInput = {
   allocationReferralShareMinor: number;
   /** Combined vertical registration-code share (20% of platform commission). */
