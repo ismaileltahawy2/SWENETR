@@ -47,6 +47,8 @@ export type ReferralSettlementPlan = {
   customerTreeRewards: TreeReferralShare[];
   /** Path-preserving allocations; do not collapse duplicate users across chains here. */
   merchantTreePaths: MerchantTreePathAllocation[];
+  /** One aggregate amount per beneficiary plus every source path contribution. */
+  treeBeneficiaryAggregates: TreeBeneficiaryAggregate[];
   transactionRewards: EqualReferralShare[];
   treeSurplusMinor: number;
   transactionSurplusMinor: number;
@@ -159,6 +161,40 @@ export function buildReferralSettlementPlan(
 
   const customerTreeRewards = customerTreeDistribution.shares.filter((share) => share.amountMinor > 0);
   const transactionRewards = transactionDistribution.shares.filter((share) => share.amountMinor > 0);
+
+  const beneficiaryContributions = new Map<string, TreeBeneficiaryPathContribution[]>();
+  const addBeneficiaryContribution = (userId: string, contribution: TreeBeneficiaryPathContribution) => {
+    const current = beneficiaryContributions.get(userId) ?? [];
+    current.push(contribution);
+    beneficiaryContributions.set(userId, current);
+  };
+  for (const reward of customerTreeRewards) {
+    addBeneficiaryContribution(reward.userId, {
+      pathKind: "customer",
+      merchantId: null,
+      depthFromRoot: reward.depthFromRoot,
+      weight: reward.weight,
+      amountMinor: reward.amountMinor,
+    });
+  }
+  for (const path of merchantTreePaths) {
+    for (const reward of path.rewards) {
+      addBeneficiaryContribution(reward.userId, {
+        pathKind: "merchant",
+        merchantId: path.merchantId,
+        depthFromRoot: reward.depthFromRoot,
+        weight: reward.weight,
+        amountMinor: reward.amountMinor,
+      });
+    }
+  }
+  const treeBeneficiaryAggregates: TreeBeneficiaryAggregate[] = [...beneficiaryContributions.entries()]
+    .map(([userId, pathContributions]) => ({
+      userId,
+      totalAmountMinor: pathContributions.reduce((sum, contribution) => sum + contribution.amountMinor, 0),
+      pathContributions,
+    }))
+    .sort((a, b) => a.userId.localeCompare(b.userId));
   const merchantDistributedMinor = merchantTreePaths.reduce(
     (sum, path) => sum + path.rewards.reduce((pathSum, share) => pathSum + share.amountMinor, 0),
     0,
@@ -233,6 +269,7 @@ export function buildReferralSettlementPlan(
     merchantTreeShareMinor,
     customerTreeRewards,
     merchantTreePaths,
+    treeBeneficiaryAggregates,
     transactionRewards,
     treeSurplusMinor,
     transactionSurplusMinor,
