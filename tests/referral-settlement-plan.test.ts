@@ -295,3 +295,27 @@ test("the same referrer remains independently attributable across multiple merch
   ) + plan.treeSurplusMinor).toBe(20);
   expect(plan.totalReclassifiedMinor).toBe(20);
 });
+
+test("a referrer shared by customer and merchant registration paths is aggregated without losing either path", () => {
+  const plan = buildReferralSettlementPlan({
+    allocationReferralShareMinor: 20,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 0,
+    verifiedCustomerRootToLeafUserIds: ["shared-referrer", "customer-parent"],
+    verifiedMerchantAncestries: [
+      { merchantId: "merchant-a", rootToLeafUserIds: ["shared-referrer", "merchant-parent"] },
+    ],
+    verifiedEligibleMerchantIds: [],
+  });
+
+  expect(plan.treeBeneficiaryAggregates).toContainEqual({
+    userId: "shared-referrer",
+    totalAmountMinor: 6,
+    pathContributions: [
+      { pathKind: "customer", merchantId: null, depthFromRoot: 0, weight: 1n, amountMinor: 3 },
+      { pathKind: "merchant", merchantId: "merchant-a", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
+    ],
+  });
+  expect(plan.treeBeneficiaryAggregates.reduce((sum, item) => sum + item.totalAmountMinor, 0)).toBe(20);
+  expect(plan.totalReclassifiedMinor).toBe(20);
+});
