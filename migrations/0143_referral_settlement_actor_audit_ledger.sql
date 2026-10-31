@@ -45,7 +45,7 @@ END;
 -- Invalid timestamps deliberately fall through to migration 0134's more
 -- specific canonical-timestamp guard.
 CREATE TRIGGER trg_commission_referral_settlement_commit_requires_audit
-BEFORE UPDATE OF status ON commission_referral_settlements
+AFTER UPDATE OF status ON commission_referral_settlements
 WHEN OLD.status='preparing'
   AND NEW.status='committed'
   AND NEW.committed_at IS NOT NULL
