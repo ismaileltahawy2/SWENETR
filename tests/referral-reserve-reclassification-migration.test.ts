@@ -707,7 +707,7 @@ test("referral settlement cannot commit before both referral components are full
       "tab-key-invalid-destination",
       1,
       "EGP",
-      "\\t",
+      "\t",
     )).toThrow(/idempotency key must be canonical/);
     expect(() => insertReclassification.run(
       "newline-idempotency-reclassification",
@@ -719,7 +719,7 @@ test("referral settlement cannot commit before both referral components are full
       "newline-key-invalid-destination",
       1,
       "EGP",
-      "\\n",
+      "\n",
     )).toThrow(/idempotency key must be canonical/);
 
     expect(() => insertReclassification.run(
