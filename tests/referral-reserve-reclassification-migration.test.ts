@@ -12,7 +12,7 @@ function snapshotFor(allocationId: string, orderId: string, reserveId: string, c
     reserveId,
     currency,
     ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
-    merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+    sellerMerchantId: "settlement-merchant", merchantAncestries: [{ merchantId: "settlement-merchant", userIds: [], edgeIds: [], ruleVersions: [] }],
     transactionReferral: { merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] },
   });
 }
