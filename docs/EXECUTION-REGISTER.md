@@ -1999,3 +1999,12 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Expanded Issue #59 after confirming that the test's `createDatabase()` helper executes all ordered migrations in one in-memory SQLite database and that the inspected migration chain retains the original unique key `(allocation_id, beneficiary_merchant_id)`. The later second reward insert for the same pair remains a source-level contradiction. PR #57's current head `ee7854d08261735a867d6e1f543834f6b64600ee` nevertheless reports green CircleCI, so the exact test discovery/runtime evidence must be reconciled; do not claim the CI job failed and do not weaken the production uniqueness constraint.
 - Current PR #57 head remains `ee7854d08261735a867d6e1f543834f6b64600ee`, open/draft/unmerged, with CircleCI `ci/circleci: verify` success. No local Bun test or isolated D1 handler-level test was run in this session.
 - No settlement writer, reversal writer, reserve release, payout, merge, production migration, or deployment was activated.
+
+
+## CI status correction and fixture discrepancy — 2026-10-31
+
+- Rechecked the exact PR #57 head `4467b7e15dd5a947429dcb7b966feed6d6f96b8c`: GitHub's latest combined status for `ci/circleci: verify` is **success**, target [CircleCI run](https://app.circleci.com/workflow/5a5271c2-6416-4f36-a360-3996eac11ebc/job/5729a91e-32e4-4ddf-8a4c-3a90ed7da699). This supersedes the earlier failure observation for the same SHA; why the status changed is not established.
+- PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` still reports `ci/circleci: verify` **failure** (build 3044). The green stacked PR #57 result is not evidence that PR #56 passes independently.
+- Issue #59 was corrected and expanded after direct comparison of test fixture `snapshotFor()`, migration 0064 reward table definitions, and migrations 0138/0141 beneficiary guards. The source test appears to insert reward rows without required evidence/columns and later repeats a unique allocation/beneficiary pair. This is a static source discrepancy, not a confirmed CI failure; exact CircleCI test output/discovery still needs reconciliation.
+- The CircleCI config explicitly runs `bun run test` with script `bun test tests/*.test.ts`, after its smarter-testing step. This is the configured full-suite command; no local Bun run was performed here.
+- PR #57 remains draft/unmerged. No settlement writer, reversal writer, reserve release, payout, production migration, merge, or deployment was performed.
