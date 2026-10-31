@@ -7,7 +7,7 @@ test("settlement plan conserves tree and transaction pools and books equal-share
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
     verifiedCustomerRootToLeafUserIds: ["root-user", "leaf-user"],
-    verifiedMerchantRootToLeafUserIds: ["seller-root"],
+    verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ["seller-root"] }],
     verifiedEligibleMerchantIds: ["merchant-c", "merchant-a", "merchant-b"],
   });
 
