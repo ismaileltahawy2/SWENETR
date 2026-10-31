@@ -302,7 +302,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       rootToLeafUserIds: ["root-user", "middle-user"],
       ancestryEdgeIdsRootToLeaf: ["edge-root-middle", "edge-middle-customer"],
       sellerMerchantId: "merchant-c",
-      merchantAncestries: [{ merchantId: "merchant-c", rootToLeafUserIds: ["seller-root", "seller-middle"], edgeIdsRootToLeaf: ["edge-seller-root", "edge-seller-middle"], ruleVersions: ["tree-v1", "tree-v1"] }],
+      merchantAncestries: [{ merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }, { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root", "seller-middle"], edgeIdsRootToLeaf: ["edge-seller-root", "edge-seller-middle"], ruleVersions: ["tree-v1", "tree-v1"] }, { merchantId: "origin-merchant", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }],
       hasMerchantRegistrationAttribution: true,
       eligibleMerchantIds: ["merchant-b", "merchant-c"],
       routeIds: ["route-1", "route-2"],
