@@ -2035,3 +2035,17 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - PR #57 documentation correction commit `6891114e084ae19a4863372e67a0be165223d108` reports `ci/circleci: verify` **success** at the latest status check.
 - PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` remains **failure** at the latest status check. Do not treat stacked PR #57 success as standalone PR #56 verification.
 - Issues #58 (atomic/idempotent settlement writer) and #16 (partial reversals) remain open. Their implementation work remains downstream of resolving #59's fixture/schema and CI evidence gate.
+
+
+## Correction: v2 settlement fixture attribution and required row shape — 2026-10-31
+
+This entry supersedes earlier interpretations in this register that the reward INSERTs occur only after settlement commit, or that the later duplicate-beneficiary INSERTs are unhandled.
+
+- Exact test lines 723 and 754 are v2 success-path reward INSERTs. They supply only the short five-column shape, while migration 0064 requires additional NOT NULL/no-default fields for both reward tables. Migration 0071 adds only `amount_tahawy`; it does not supply defaults for those required fields.
+- In the same test, the settlement remains `preparing` when the corresponding destination reclassification and reward INSERTs are issued. Therefore migration 0138's preparing-settlement beneficiary snapshot guards apply.
+- The snapshot used by this scenario contains verified ancestry users `root-user` and `parent-user`, but the tree reward beneficiary is `settlement-merchant`, which is not in that ancestry. Its transaction-referral evidence arrays are all empty, yet the test inserts a transaction-referral reward for `settlement-merchant`. This does not satisfy migration 0138's evidence requirements; migrations 0139 and 0141 further validate the ancestry chain and original/receiving merchant cohort.
+- The duplicate-beneficiary attempts immediately following the first tree/transaction reward INSERTs are correctly wrapped in expected UNIQUE-constraint assertions. Do not describe those particular duplicate attempts as unhandled.
+- A semantically valid fixture must either provide real verified ancestry/route evidence and complete immutable row fields for each reward, or direct unattributed amounts to Budget Surplus. Do not weaken schema, attribution, uniqueness, or conservation guards to make the test pass.
+- PR #57 head `d5088d9fc7c6e24b69bc821de9dc2278533a0d94` reports CircleCI `ci/circleci: verify` **success**. This still does not replace the exact job log/test-discovery evidence needed to reconcile the source-level discrepancy.
+- Issue #59 was updated with these findings and remains open: https://github.com/ismaileltahawy2/SWENETR/issues/59.
+- No application logic, settlement writer, payout, reserve release, reversal writer, production migration, merge, or deployment was changed or enabled by this review.
