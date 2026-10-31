@@ -149,3 +149,39 @@ The route workflow needs an explicit chain and hop model, rather than inferring 
 5. Enforce the maximum three reroutes, no repeated receiving merchant, contiguous hop order, authorized system/merchant actor, and immutable source/destination facts at the database boundary.
 
 The existing product-level attempt history and UI options may remain useful for candidate discovery, but they are not sufficient financial evidence for a sequential per-sale route. Do not wire transaction-referral reward writes until the chain/hop model and order-specific snapshot exist and tests prove both positive A → B → C attribution and exclusion of unrelated orders, unrelated chains, and later hops. No commission percentage or approved beneficiary rule changes here; the confirmed horizontal rule remains equal shares across distinct merchants actually present in that sale's verified route.
+
+### Proposed additive data model for sequential, sale-specific routing — design only
+
+The following is the recommended architecture to close the lineage gap. It is a design proposal, not an implemented migration:
+
+**A. Route chain header**
+- `stockout_route_chains`: immutable chain ID, root/original product and merchant, canonical product identity, manufacturing year, lifecycle status, creation actor/source, and timestamps.
+- A new chain represents one stockout-routing episode. It is not inferred from product attributes or reused across unrelated stockout episodes.
+
+**B. Sequential hop ledger**
+- `stockout_route_hops`: immutable hop ID, chain ID, hop number, nullable parent hop ID, source product/merchant, receiving product/merchant, canonical identity, manufacturing year, idempotency key, and route status.
+- Hop 1 source must equal the chain root product/merchant.
+- Hop N source must exactly equal hop N-1's receiving product/merchant. This is the database proof for A → B → C.
+- Enforce contiguous hop numbers, maximum three reroutes, no repeated receiving merchant within the chain, and exact canonical identity/specification continuity.
+- The original merchant cannot rewrite or cancel a committed hop. Only an authorized system workflow or an explicitly permitted source-side action may append the next hop.
+
+**C. Order-specific path snapshot**
+- At checkout, persist one immutable order-route snapshot containing the selected chain, selected terminal hop, and the ordered hop IDs from root through that terminal hop.
+- A child relation such as `stockout_order_route_hops(order_id, hop_id, sequence_no)` preserves each hop independently and prevents one order from borrowing another order's route history.
+- Both manually selected routes and system-recommended routes must resolve to the same chain/hop IDs and use the same server-side snapshot writer.
+
+**D. Fulfillment evidence and financial read model**
+- Fulfillment writes evidence tied to the exact order snapshot and exact ordered hop set in the same fulfillment transaction as the commission allocation.
+- Settlement attribution reads only the current order's snapshot/evidence. It must not query other orders to infer this sale's participants.
+- The horizontal cohort is the distinct source/receiving merchants in that order's verified hop list. The original merchant and each actual receiving merchant appear once; equal distribution and the full ordered path evidence are retained.
+- Legacy route rows without parent-hop and order-snapshot proof remain non-attributable for this new settlement rule until an explicit, reviewed compatibility/backfill policy exists. Never synthesize historical hop links from attempt numbers alone.
+
+**Acceptance tests**
+1. A → B → C order snapshot includes exactly A, B, C in hop order; horizontal equal shares conserve the full component.
+2. An order terminating at B includes A, B only, even if C is later added to the chain.
+3. Another order using the same product or chain does not contribute its order evidence to this order's cohort.
+4. A different chain with identical canonical product/year does not contribute any hop.
+5. Missing parent hop, wrong source merchant/product, skipped sequence, repeated receiver, later hop, altered snapshot, or unverified system recommendation fails closed.
+6. A system-selected hop creates the same immutable order snapshot and fulfilled evidence as a manually selected hop.
+
+Implementation remains a separate P1 route-orchestration branch/PR. Do not fold this migration into PR #60's settlement-audit branch; PR #60 remains focused on referral settlement planning/audit and must stay blocked from writer integration until the route PR is merged/rebased and verified.
