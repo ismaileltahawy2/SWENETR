@@ -22,6 +22,7 @@ type SourceRow = {
   referral_tree_share_minor: number;
   transaction_referral_share_minor: number;
   customer_user_id: string | null;
+  seller_user_id: string | null;
   has_route_intent: number;
 };
 
@@ -70,6 +71,9 @@ export type ReferralSettlementAttribution =
       rootToLeafUserIds: string[];
       ancestryEdgeIdsRootToLeaf: string[];
       ancestryRuleVersions: string[];
+      merchantRootToLeafUserIds: string[];
+      merchantAncestryEdgeIdsRootToLeaf: string[];
+      merchantAncestryRuleVersions: string[];
       /**
        * Distinct original and receiving merchants present in verified
        * fulfilled-route evidence. Both roles are owner-approved beneficiaries.
@@ -79,6 +83,7 @@ export type ReferralSettlementAttribution =
       /** Immutable role-specific evidence; these identities are not entitlement decisions. */
       routeParticipants: VerifiedRouteParticipantEvidence[];
       hasRegistrationAttribution: boolean;
+      hasMerchantRegistrationAttribution: boolean;
       hasTransactionAttribution: boolean;
     }
   | {
@@ -142,6 +147,7 @@ export async function loadVerifiedReferralSettlementAttribution(
          a.referral_tree_share_minor AS referral_tree_share_minor,
          a.transaction_referral_share_minor AS transaction_referral_share_minor,
          o.customer_user_id AS customer_user_id,
+         o.merchant_id AS seller_user_id,
          EXISTS (
            SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id
          ) AS has_route_intent
@@ -180,6 +186,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       !== rawSource.referral_share_minor
     || !Number.isSafeInteger(rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor)
     || (rawSource.customer_user_id !== null && !isNonEmptyTrimmed(rawSource.customer_user_id))
+    || (rawSource.seller_user_id !== null && !isNonEmptyTrimmed(rawSource.seller_user_id))
     || (rawSource.has_route_intent !== 0 && rawSource.has_route_intent !== 1)
   ) {
     return fail("invalid_source_facts");
@@ -199,6 +206,20 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
   if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
     return fail(ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
+  }
+
+  let merchantAncestry: VerifiedReferralAncestry = {
+    ok: false,
+    reason: "no_referral_attribution",
+    rootToLeafUserIds: [],
+    edgeIdsRootToLeaf: [],
+    ruleVersions: [],
+  };
+  if (source.seller_user_id !== null) {
+    merchantAncestry = await loadVerifiedReferralAncestry(db, source.seller_user_id);
+  }
+  if (!merchantAncestry.ok && merchantAncestry.reason !== "no_referral_attribution") {
+    return fail(merchantAncestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
   }
 
   let currentEvidenceRows: RouteEvidenceRow[];
@@ -265,10 +286,14 @@ export async function loadVerifiedReferralSettlementAttribution(
       rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
       ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
       ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+      merchantRootToLeafUserIds: merchantAncestry.ok ? merchantAncestry.rootToLeafUserIds : [],
+      merchantAncestryEdgeIdsRootToLeaf: merchantAncestry.ok ? merchantAncestry.edgeIdsRootToLeaf : [],
+      merchantAncestryRuleVersions: merchantAncestry.ok ? merchantAncestry.ruleVersions : [],
       eligibleMerchantIds: [],
       routeIds: [],
       routeParticipants: [],
       hasRegistrationAttribution: ancestry.ok,
+      hasMerchantRegistrationAttribution: merchantAncestry.ok,
       hasTransactionAttribution: false,
     };
   }
@@ -402,10 +427,14 @@ export async function loadVerifiedReferralSettlementAttribution(
     rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
     ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
     ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+    merchantRootToLeafUserIds: merchantAncestry.ok ? merchantAncestry.rootToLeafUserIds : [],
+    merchantAncestryEdgeIdsRootToLeaf: merchantAncestry.ok ? merchantAncestry.edgeIdsRootToLeaf : [],
+    merchantAncestryRuleVersions: merchantAncestry.ok ? merchantAncestry.ruleVersions : [],
     eligibleMerchantIds: [...merchantIds].sort(),
     routeIds: [...routeIds].sort(),
     routeParticipants,
     hasRegistrationAttribution: ancestry.ok,
+    hasMerchantRegistrationAttribution: merchantAncestry.ok,
     hasTransactionAttribution: merchantIds.size > 0,
   };
 }
