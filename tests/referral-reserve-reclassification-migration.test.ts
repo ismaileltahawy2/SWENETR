@@ -323,6 +323,7 @@ test("referral settlement cannot commit before both referral components are full
       reserveId: "settlement-reserve",
       currency: "EGP",
       ancestry: { userIds: [], edgeIds: [], ruleVersions: [] },
+      merchantAncestry: { userIds: [], edgeIds: [], ruleVersions: [] },
       transactionReferral: {
         merchantIds: ["merchant-b"],
         beneficiaryMerchantIds: ["origin-merchant", "merchant-b"],
