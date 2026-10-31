@@ -113,8 +113,10 @@ export function buildReferralSettlementPlan(
   const customerTreeRewards = customerTreeDistribution.shares.filter((share) => share.amountMinor > 0);
   const merchantTreeRewards = merchantTreeDistribution.shares.filter((share) => share.amountMinor > 0);
   const transactionRewards = transactionDistribution.shares.filter((share) => share.amountMinor > 0);
+  const unassignedTreeMinor = referralTreeShareMinor - customerTreeShareMinor - merchantTreeShareMinor;
   const treeSurplusMinor = customerTreeDistribution.undistributedMinor
-    + merchantTreeDistribution.undistributedMinor;
+    + merchantTreeDistribution.undistributedMinor
+    + unassignedTreeMinor;
   const transactionSurplusMinor = transactionDistribution.undistributedMinor;
 
   const surplusReclassifications: ReferralSettlementPlan["surplusReclassifications"] = [];
@@ -150,7 +152,8 @@ export function buildReferralSettlementPlan(
   const customerAccounted = customerRewardTotal + customerTreeDistribution.undistributedMinor;
   const merchantAccounted = merchantRewardTotal + merchantTreeDistribution.undistributedMinor;
   const transactionAccounted = transactionRewardTotal + transactionSurplusMinor;
-  const totalReclassifiedMinor = customerAccounted + merchantAccounted + transactionAccounted;
+  const totalReclassifiedMinor = customerAccounted + merchantAccounted
+    + unassignedTreeMinor + transactionAccounted;
 
   if (
     customerAccounted !== customerTreeShareMinor
