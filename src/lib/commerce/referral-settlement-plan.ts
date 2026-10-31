@@ -15,9 +15,9 @@ export type ReferralSettlementPlanInput = {
   transactionReferralShareMinor: number;
   verifiedRootToLeafUserIds: readonly string[];
   /**
-   * Must be selected by the owner-approved transaction-referral beneficiary
-   * policy. Do not pass the resolver's receiving-only candidate cohort here
-   * until that policy is explicit and role-specific evidence is preserved.
+   * Must be the resolver-produced, verified owner-approved cohort: the
+   * original merchant plus each distinct receiving merchant represented in
+   * the fulfilled product-level route chain. Do not accept caller-supplied IDs.
    */
   verifiedEligibleMerchantIds: readonly string[];
 };

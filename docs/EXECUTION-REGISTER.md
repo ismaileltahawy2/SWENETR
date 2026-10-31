@@ -1955,3 +1955,115 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Added unit tests for commit-then-ack-loss, normal acknowledgement, pre-commit failure, and readback failure.
 - Important evidence boundary: these tests simulate the D1 adapter contract; they do not yet inject a failure inside the real local Worker D1 `batch()` promise. The existing TCP proxy test still covers a separate client-response loss after handler completion.
 - Code/test commits: `7b8d9904cba14c6a5767204aef92b5f051139edd`, `5e3d00682a504395ef56aea179248b1f44795065`, `21c0a39899ae8d8cc79468222fe2eda468dde13f`. CircleCI reports **success** for the integrated code/test commit `21c0a39899ae8d8cc79468222fe2eda468dde13f`: [verification run](https://app.circleci.com/workflow/c4d61d2e-9ce8-404f-a318-b2fd0633ec22/job/8f452de2-2a53-4390-ba58-8edb1e3f979b). The subsequent documentation head `504e5dd3d62a843b4b2a1dde32c3cbce0403d87b` also reports **success**: [verification run](https://app.circleci.com/workflow/e75c1a18-f6a6-47d0-9ef0-180b0fe8563b/job/5b2f0439-796a-4787-bfb5-484a90a5843a).
+
+
+## Owner-approved stockout referral beneficiary cohort and surplus reason guard — 2026-10-30
+
+- Owner decision: the transaction-referral pool is shared equally across the original merchant and every distinct receiving merchant supported by verified fulfilled-route evidence. Repeated appearances of the same merchant across route attempts count once.
+- Draft PR #56 adds the resolver cohort and immutable snapshot field `beneficiaryMerchantIds`; the existing `merchantIds` field remains the receiving-role evidence summary for schema-v2 compatibility.
+- Draft stacked PR #57 adds migration `0142_referral_surplus_reason_component_guard.sql`: tree surplus must be `no_referral_attribution` with empty verified ancestry; transaction-referral surplus may use `no_referral_attribution` only with an empty beneficiary cohort, or `referral_minor_unit_remainder` only with a non-empty verified cohort.
+- Migration tests cover mismatched tree/transaction reasons, empty/non-empty attribution, and verified ancestry. CircleCI `ci/circleci: verify` reports **success** for the exact stacked PR #57 head `0ed2efd364ae2c19f8fa1ff439254b091386b396`: [verification run](https://app.circleci.com/workflow/5f1245a7-fd14-4700-bd51-6dab90f2a21d/job/48103670-ed25-4043-808a-b34165e55003).
+- Both PRs remain draft and unmerged. No settlement writer, reserve release, or payout was enabled. PR #57's green result validates the stacked changes; the earlier standalone PR #56 head still has a failed status and should not be represented as independently green.
+
+## D1 integration boundary — 2026-10-30
+
+- `scripts/test-d1-local.sh` is explicitly local-only: it asserts the test-only Wrangler config, requires the all-zero placeholder database ID, rejects remote/preview flags, applies migrations twice locally, and inspects the local migration ledger and schema.
+- CircleCI invokes `bun run test:d1:local`, but this is a local Wrangler D1 emulator migration smoke test, not an isolated remote Cloudflare D1 integration test of the real server handlers, concurrency, batch rollback, or Association eligibility races.
+- `wrangler.d1-test.jsonc` retains the all-zero placeholder ID and must not be used for remote execution. Issue #14 remains open until a genuinely isolated D1 environment and handler-level integration tests are proven. Do not replace the local-only guard with a remote target as a shortcut.
+
+
+## Referral settlement lifecycle audit — 2026-10-31
+
+- Re-fetched PR #57 and PR #56 metadata and checked their exact commit statuses. PR #57 remains open/draft/unmerged on head `97a92ddadf587217d78a3aa6b87cb45f8805caed`; CircleCI `ci/circleci: verify` is **success** for that exact head. PR #56 remains open/draft/unmerged on head `29041228bc21fca78a07773ffa456c44e87147a8`; its standalone CircleCI status is **failure**. The green PR #57 result is for the integrated stacked branch, not evidence that PR #56 passes independently.
+- Re-read migrations `0108_stockout_referral_routes.sql` and `0120_stockout_route_order_evidence.sql`: route attempts are uniquely keyed by `(original_product_id, attempt_no)`; each fulfilled evidence row is uniquely bound to one route intent, order, and allocation. The read-only resolver gathers fulfilled evidence for the same original product, original merchant, canonical identity, and manufacturing year, limited to attempts at or before the current sale's attempt.
+- The resolver and its tests now preserve the owner-approved equal-share cohort as the original merchant plus all distinct receiving merchants represented in that verified product-level route chain. The migrated-SQLite fixture intentionally includes fulfilled orders from prior and current route attempts; duplicate merchant identities are collapsed. This matches the recorded 2026-10-30 owner decision. The planner input comment was corrected to describe this full verified cohort rather than the superseded receiving-only candidate warning.
+- The latest source review confirms the attribution resolver is read-only and the settlement planner is pure. Neither writes `commission_referral_settlements`, `commission_reserve_reclassifications`, reward rows, or Budget Surplus entries; neither is wired as a settlement writer in the commerce request path. Migration `0142` constrains surplus-reason/attribution consistency at commit, but does not itself implement the full settlement lifecycle.
+- The next finance implementation gate remains a separately reviewed idempotent D1 writer that atomically creates the settlement header, component reclassifications, held reward/surplus destinations, audit evidence, and committed state; it must prove zero-row conditional-write detection, rollback, same-key retry, competing-key concurrency, and exact reserve/reward/surplus conservation. No writer, reserve release, payout, production migration, merge, or deployment was enabled by this audit.
+- Reversal remains a separate blocker: Issue #16 is open. The active branch has fail-closed reserve reversal protection and TAHAWY compensation guards, but no integrated arbitrary-precision cumulative partial-reversal validator/writer or end-to-end D1 tests for duplicate retry, concurrent reversals, and rollback. Keep reversals, monthly close, and payouts blocked.
+- No separate local Bun run was performed in this environment. The CI claim above is limited to the exact PR #57 head and its CircleCI status; it is not a claim of production D1 or payout readiness.
+
+
+### Follow-up status after the 2026-10-31 audit edits
+
+- Corrected the stale input-contract comment in `src/lib/commerce/referral-settlement-plan.ts` in commit `340697481d49730e49599a9450ae74d9830817f5`.
+- Added the lifecycle audit entry above in commit `13f5f467315adad978e099d62d8c9fd24edaaac1`. CircleCI `ci/circleci: verify` reports **success** for that exact PR #57 head. PR #57 remains open, draft, and unmerged.
+- Created Issue #58 for the missing atomic/idempotent D1 settlement writer: https://github.com/ismaileltahawy2/SWENETR/issues/58.
+- Created Issue #59 for a static inconsistency in the settlement migration test: the same test appears to insert a second transaction-referral reward for an already-used `(allocation_id, beneficiary_merchant_id)`, despite asserting that pair is unique. This is recorded as a source-level discrepancy, not as a claim that the green CI result failed: https://github.com/ismaileltahawy2/SWENETR/issues/59. Resolve test discovery/execution and the fixture before treating the test as independently trustworthy.
+- PR #56 remains independently failing on its standalone head `29041228bc21fca78a07773ffa456c44e87147a8`; the green stacked PR #57 result must not be generalized to PR #56 alone.
+- No local Bun execution, D1 handler-level settlement writer test, reversal writer, payout, merge, or deployment was performed.
+
+
+## Partial-reversal and test-fixture follow-up — 2026-10-31
+
+- Expanded Issue #16 with the exact implementation contract for the owner-approved multiple-partial-reversal policy: arbitrary-precision decimal-string/BigInt cumulative validation, immutable linked compensating entries, per-original-earning serialization, durable idempotency, primary readback, and D1 concurrency/rollback coverage. The active branch still has fail-closed protections only; no reversal writer is claimed.
+- Expanded Issue #59 after confirming that the test's `createDatabase()` helper executes all ordered migrations in one in-memory SQLite database and that the inspected migration chain retains the original unique key `(allocation_id, beneficiary_merchant_id)`. The later second reward insert for the same pair remains a source-level contradiction. PR #57's current head `ee7854d08261735a867d6e1f543834f6b64600ee` nevertheless reports green CircleCI, so the exact test discovery/runtime evidence must be reconciled; do not claim the CI job failed and do not weaken the production uniqueness constraint.
+- Current PR #57 head remains `ee7854d08261735a867d6e1f543834f6b64600ee`, open/draft/unmerged, with CircleCI `ci/circleci: verify` success. No local Bun test or isolated D1 handler-level test was run in this session.
+- No settlement writer, reversal writer, reserve release, payout, merge, production migration, or deployment was activated.
+
+
+## CI status correction and fixture discrepancy — 2026-10-31
+
+- Rechecked the exact PR #57 head `4467b7e15dd5a947429dcb7b966feed6d6f96b8c`: GitHub's latest combined status for `ci/circleci: verify` is **success**, target [CircleCI run](https://app.circleci.com/workflow/5a5271c2-6416-4f36-a360-3996eac11ebc/job/5729a91e-32e4-4ddf-8a4c-3a90ed7da699). This supersedes the earlier failure observation for the same SHA; why the status changed is not established.
+- PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` still reports `ci/circleci: verify` **failure** (build 3044). The green stacked PR #57 result is not evidence that PR #56 passes independently.
+- Issue #59 was corrected and expanded after direct comparison of test fixture `snapshotFor()`, migration 0064 reward table definitions, and migrations 0138/0141 beneficiary guards. The source test appears to insert reward rows without required evidence/columns and later repeats a unique allocation/beneficiary pair. This is a static source discrepancy, not a confirmed CI failure; exact CircleCI test output/discovery still needs reconciliation.
+- The CircleCI config explicitly runs `bun run test` with script `bun test tests/*.test.ts`, after its smarter-testing step. This is the configured full-suite command; no local Bun run was performed here.
+- PR #57 remains draft/unmerged. No settlement writer, reversal writer, reserve release, payout, production migration, merge, or deployment was performed.
+
+
+## Test-fixture and CI artifact audit — 2026-10-31 (follow-up)
+
+- Re-read the exact CircleCI config and package scripts on the PR #57 branch. The configured full-suite command is `bun run test`, resolving to `bun test tests/*.test.ts`; this glob includes `tests/referral-reserve-reclassification-migration.test.ts`. No explicit skip is configured in this script.
+- The CircleCI job runs the smarter-testing command first and executes `store_test_results: test-results` **before** the later `bun run test` full-suite step. Therefore the stored test-results directory is not, by its placement alone, proof of the later full-suite execution. The job's final green status would ordinarily imply the later command exited successfully, but the exact job log is still required to reconcile the source/runtime contradiction.
+- Direct source inspection confirms the settlement test's `snapshotFor()` fixture contains empty ancestry and transaction-referral beneficiary/route arrays. In the same test, after a transaction-referral destination reclassification is inserted, the test inserts a v2 transaction reward for `settlement-merchant`; migration `0138_referral_reward_beneficiary_snapshot_guard.sql` requires that beneficiary to appear in the settlement's verified ancestry/route evidence. The shown fixture does not provide that evidence. This is a static conflict to verify against the complete migration chain and runtime logs, not a claim that CircleCI failed.
+- The same test later inserts `second-transaction-reward-target` using the same `(allocation_id, beneficiary_merchant_id)` pair already used by `transaction-reward-update-target`, without an expected-failure assertion. Migration 0064 defines `UNIQUE (allocation_id, beneficiary_merchant_id)`; the apparent second success path is therefore contradictory unless a later migration rebuilds or relaxes the table. A complete migration-chain rebuild/index audit remains outstanding.
+- Migration 0064 also defines required reward columns beyond the short INSERT lists used in this test (`order_id`, `referred_to_merchant_id`, `rule_version`, `eligibility_snapshot`, and tree-reward ancestry/evidence fields). Verify the entire later migration chain for a table rebuild before treating this as a runtime failure.
+- Next action remains evidence retrieval: exact CircleCI job log for the successful PR #57 head, confirmation of test discovery/execution, and complete migration-chain schema/index audit. Then repair only the fixture/test intent with complete verified evidence and full required row shapes. Do not weaken production attribution or uniqueness guards.
+- No code behavior, settlement writer, payout, reserve release, reversal writer, merge, or deployment was changed or enabled by this audit.
+
+
+## Correction to settlement test discrepancy audit — 2026-10-31
+
+- Re-read the exact first settlement test and migration 0064. The test's later duplicate-beneficiary INSERTs for tree and transaction rewards are correctly wrapped in expected UNIQUE-constraint failure assertions; the earlier register/Issue #59 wording that described these as unhandled duplicate inserts was inaccurate and has been corrected.
+- The stronger static fixture/schema discrepancy is the first success-path reward INSERTs: migration 0064 creates reward tables with required no-default fields (`order_id`, `child_user_id`, `depth_from_root`, `rule_version`, `ancestry_snapshot`, `attribution_evidence` for tree rewards; `order_id`, `referred_to_merchant_id`, `rule_version`, `eligibility_snapshot` for transaction rewards), while the test's INSERT lists only id, allocation, beneficiary, amount, and currency. Unless a later migration rebuilds these tables or supplies defaults, these statements conflict with the table schema.
+- The earlier empty-snapshot concern also needs qualification: migration 0138's beneficiary guard requires a preparing settlement; the test transitions its settlement to committed before these reward INSERTs. Do not treat empty snapshot alone as a confirmed failing assertion without checking the complete trigger lifecycle.
+- PR #57 head `649684424a26415a816803ca1eb5fe132982e5b3` now reports CircleCI `ci/circleci: verify` **success**. Exact CircleCI logs are still required to reconcile why the source-level required-column discrepancy does not fail the configured full-suite run.
+- Issue #59 has been corrected to track the required-column fixture mismatch and the evidence needed to resolve it. No production constraints were weakened and no code behavior was changed.
+
+
+## Latest verification checkpoint — 2026-10-31
+
+- PR #57 documentation correction commit `6891114e084ae19a4863372e67a0be165223d108` reports `ci/circleci: verify` **success** at the latest status check.
+- PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` remains **failure** at the latest status check. Do not treat stacked PR #57 success as standalone PR #56 verification.
+- Issues #58 (atomic/idempotent settlement writer) and #16 (partial reversals) remain open. Their implementation work remains downstream of resolving #59's fixture/schema and CI evidence gate.
+
+
+## Correction: v2 settlement fixture attribution and required row shape — 2026-10-31
+
+This entry supersedes earlier interpretations in this register that the reward INSERTs occur only after settlement commit, or that the later duplicate-beneficiary INSERTs are unhandled.
+
+- Exact test lines 723 and 754 are v2 success-path reward INSERTs. They supply only the short five-column shape, while migration 0064 requires additional NOT NULL/no-default fields for both reward tables. Migration 0071 adds only `amount_tahawy`; it does not supply defaults for those required fields.
+- In the same test, the settlement remains `preparing` when the corresponding destination reclassification and reward INSERTs are issued. Therefore migration 0138's preparing-settlement beneficiary snapshot guards apply.
+- The snapshot used by this scenario contains verified ancestry users `root-user` and `parent-user`, but the tree reward beneficiary is `settlement-merchant`, which is not in that ancestry. Its transaction-referral evidence arrays are all empty, yet the test inserts a transaction-referral reward for `settlement-merchant`. This does not satisfy migration 0138's evidence requirements; migrations 0139 and 0141 further validate the ancestry chain and original/receiving merchant cohort.
+- The duplicate-beneficiary attempts immediately following the first tree/transaction reward INSERTs are correctly wrapped in expected UNIQUE-constraint assertions. Do not describe those particular duplicate attempts as unhandled.
+- A semantically valid fixture must either provide real verified ancestry/route evidence and complete immutable row fields for each reward, or direct unattributed amounts to Budget Surplus. Do not weaken schema, attribution, uniqueness, or conservation guards to make the test pass.
+- PR #57 head `d5088d9fc7c6e24b69bc821de9dc2278533a0d94` reports CircleCI `ci/circleci: verify` **success**. This still does not replace the exact job log/test-discovery evidence needed to reconcile the source-level discrepancy.
+- Issue #59 was updated with these findings and remains open: https://github.com/ismaileltahawy2/SWENETR/issues/59.
+- No application logic, settlement writer, payout, reserve release, reversal writer, production migration, merge, or deployment was changed or enabled by this review.
+
+
+## Additional v2 fixture contradictions — 2026-10-31
+
+- Further review of the same settlement test found that the tree-component Budget Surplus row uses `no_referral_attribution` while the immutable settlement snapshot contains two ancestry users (`root-user`, `parent-user`). Migration 0142 permits that reason for `referral_tree` only when the ancestry user array is empty; the test later expects commit success. This is an additional commit-guard conflict.
+- Confirmed a distinct unhandled duplicate at test lines 791 onward: `second-transaction-reward-target` reuses the same allocation and beneficiary as the earlier `transaction-reward-update-target`, while migration 0064 retains `UNIQUE (allocation_id, beneficiary_merchant_id)`. This is separate from the duplicate attempt at lines 754–756, which is correctly wrapped in an expected UNIQUE-failure assertion.
+- Issue #59 now records the required-column mismatch, beneficiary/snapshot mismatch, tree-surplus reason mismatch, and the later unhandled duplicate. It remains open pending exact CircleCI job logs and a semantically valid fixture.
+- The documentation-only execution-register commit `17fbc387de2721c2fef9cab11365c22e64085f23` now reports CircleCI `ci/circleci: verify` **success**. PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` remains **failure**.
+- No production code or schema was changed; no settlement writer, reserve release, payout, reversal writer, merge, or deployment was performed.
+
+
+## Settlement fixture repair guidance from planner review — 2026-10-31
+
+- The pure planner's tree distribution uses BigInt largest-remainder apportionment and fully conserves the tree pool whenever verified ancestry exists; its undistributed amount is zero in that case. With the fixture's two verified ancestry users and a 200-minor-unit tree pool, the correct distribution is 67 and 133, not one 100-unit reward plus 100 units of no-attribution surplus.
+- The transaction-referral planner sends the full component to no-attribution surplus only when the verified merchant cohort is empty. With a real verified original-plus-receiving cohort, it splits equally and only the legitimate division remainder can go to surplus.
+- Issue #59 now includes a recommended fixture split: (a) valid ancestry/tree rewards, (b) no ancestry/no route with both components in matching no-attribution surplus, and (c) real fulfilled route evidence with the verified merchant cohort and equal transaction rewards.
+- Latest execution-register documentation commit `7b7b56ee7a1fbc88d511ceb58340b5937f7e5bfb` reports CircleCI `ci/circleci: verify` **success**. This is documentation-only verification; it does not prove the disputed settlement test's source/runtime discrepancy has been resolved.
+- No test fixture code or production code was changed. Issue #59 remains open; settlement implementation in #58 remains downstream of that evidence gate.
