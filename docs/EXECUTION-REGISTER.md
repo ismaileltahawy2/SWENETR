@@ -2028,3 +2028,10 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - The earlier empty-snapshot concern also needs qualification: migration 0138's beneficiary guard requires a preparing settlement; the test transitions its settlement to committed before these reward INSERTs. Do not treat empty snapshot alone as a confirmed failing assertion without checking the complete trigger lifecycle.
 - PR #57 head `649684424a26415a816803ca1eb5fe132982e5b3` now reports CircleCI `ci/circleci: verify` **success**. Exact CircleCI logs are still required to reconcile why the source-level required-column discrepancy does not fail the configured full-suite run.
 - Issue #59 has been corrected to track the required-column fixture mismatch and the evidence needed to resolve it. No production constraints were weakened and no code behavior was changed.
+
+
+## Latest verification checkpoint — 2026-10-31
+
+- PR #57 documentation correction commit `6891114e084ae19a4863372e67a0be165223d108` reports `ci/circleci: verify` **success** at the latest status check.
+- PR #56 standalone head `29041228bc21fca78a07773ffa456c44e87147a8` remains **failure** at the latest status check. Do not treat stacked PR #57 success as standalone PR #56 verification.
+- Issues #58 (atomic/idempotent settlement writer) and #16 (partial reversals) remain open. Their implementation work remains downstream of resolving #59's fixture/schema and CI evidence gate.
