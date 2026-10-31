@@ -193,7 +193,7 @@ test("both absent ancestries send the entire vertical 20% to no-attribution surp
   expect(plan.totalReclassifiedMinor).toBe(20);
 });
 
-test("odd vertical minor unit is assigned to customer path deterministically when both exist", () => {
+test("odd vertical minor unit remains in surplus when both paths must receive equal halves", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 21,
     referralTreeShareMinor: 21,
@@ -202,9 +202,13 @@ test("odd vertical minor unit is assigned to customer path deterministically whe
     verifiedMerchantRootToLeafUserIds: ["seller"],
     verifiedEligibleMerchantIds: [],
   });
-  expect(plan.customerTreeShareMinor).toBe(11);
+  expect(plan.customerTreeShareMinor).toBe(10);
   expect(plan.merchantTreeShareMinor).toBe(10);
-  expect(plan.customerTreeRewards[0].amountMinor).toBe(11);
+  expect(plan.customerTreeRewards[0].amountMinor).toBe(10);
   expect(plan.merchantTreeRewards[0].amountMinor).toBe(10);
+  expect(plan.treeSurplusMinor).toBe(1);
+  expect(plan.surplusReclassifications).toEqual([
+    { componentKey: "referral_tree", reason: "referral_minor_unit_remainder", amountMinor: 1 },
+  ]);
   expect(plan.totalReclassifiedMinor).toBe(21);
 });
