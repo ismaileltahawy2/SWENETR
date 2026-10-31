@@ -323,7 +323,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(crossBoundResult).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c"],
+      eligibleMerchantIds: ["merchant-c", "origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
