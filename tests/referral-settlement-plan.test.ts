@@ -280,6 +280,15 @@ test("the same referrer remains independently attributable across multiple merch
     { merchantId: "merchant-a", amountMinor: 3 },
     { merchantId: "merchant-b", amountMinor: 3 },
   ]);
+  expect(plan.treeBeneficiaryAggregates).toContainEqual({
+    userId: "shared-referrer",
+    totalAmountMinor: 6,
+    pathContributions: [
+      { pathKind: "merchant", merchantId: "merchant-a", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
+      { pathKind: "merchant", merchantId: "merchant-b", depthFromRoot: 0, weight: 1n, amountMinor: 3 },
+    ],
+  });
+  expect(plan.treeBeneficiaryAggregates.reduce((sum, item) => sum + item.totalAmountMinor, 0)).toBe(20);
   expect(plan.merchantTreePaths.reduce(
     (sum, path) => sum + path.rewards.reduce((pathSum, reward) => pathSum + reward.amountMinor, 0),
     0,
