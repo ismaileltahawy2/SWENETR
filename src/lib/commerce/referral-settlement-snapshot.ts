@@ -16,6 +16,11 @@ export type ReferralSettlementAttributionSnapshot = {
     edgeIds: string[];
     ruleVersions: string[];
   };
+  merchantAncestry: {
+    userIds: string[];
+    edgeIds: string[];
+    ruleVersions: string[];
+  };
   transactionReferral: {
     /** Receiving-role summary retained for compatibility with schema v2 evidence. */
     merchantIds: string[];
@@ -93,6 +98,9 @@ export function buildReferralSettlementAttributionSnapshot(
   const userIds = copyDistinctIdentities(attribution.rootToLeafUserIds, "ancestry.userIds");
   const edgeIds = copyDistinctIdentities(attribution.ancestryEdgeIdsRootToLeaf, "ancestry.edgeIds");
   const ruleVersions = copyRuleVersions(attribution.ancestryRuleVersions);
+  const merchantUserIds = copyDistinctIdentities(attribution.merchantRootToLeafUserIds, "merchantAncestry.userIds");
+  const merchantEdgeIds = copyDistinctIdentities(attribution.merchantAncestryEdgeIdsRootToLeaf, "merchantAncestry.edgeIds");
+  const merchantRuleVersions = copyRuleVersions(attribution.merchantAncestryRuleVersions);
   const routeIds = copyDistinctIdentities(attribution.routeIds, "transactionReferral.routeIds");
   if (!Array.isArray(attribution.routeParticipants)) {
     throw new TypeError("transactionReferral.routeParticipants must be an array");
@@ -130,7 +138,14 @@ export function buildReferralSettlementAttributionSnapshot(
     throw new RangeError("ancestry snapshot arrays must have equal lengths");
   }
   if (attribution.hasRegistrationAttribution !== (userIds.length > 0)) {
-    throw new RangeError("registration-attribution flag must match the verified ancestry snapshot");
+    throw new RangeError("customer registration-attribution flag must match the verified ancestry snapshot");
+  }
+  if (merchantUserIds.length !== merchantEdgeIds.length
+    || merchantUserIds.length !== merchantRuleVersions.length) {
+    throw new RangeError("merchant ancestry snapshot arrays must have equal lengths");
+  }
+  if (attribution.hasMerchantRegistrationAttribution !== (merchantUserIds.length > 0)) {
+    throw new RangeError("merchant registration-attribution flag must match the verified ancestry snapshot");
   }
   const merchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
   const beneficiaryMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
@@ -169,6 +184,11 @@ export function buildReferralSettlementAttributionSnapshot(
     reserveId: attribution.reserveId,
     currency: attribution.currency,
     ancestry: { userIds, edgeIds, ruleVersions },
+    merchantAncestry: {
+      userIds: merchantUserIds,
+      edgeIds: merchantEdgeIds,
+      ruleVersions: merchantRuleVersions,
+    },
     transactionReferral: { merchantIds, beneficiaryMerchantIds, routeIds, routeParticipants },
   };
 }
