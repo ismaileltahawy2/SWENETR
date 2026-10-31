@@ -11,14 +11,15 @@ export type ReferralSurplusReason =
 
 export type ReferralSettlementPlanInput = {
   allocationReferralShareMinor: number;
+  /** Combined vertical registration-code share (20% of platform commission). */
   referralTreeShareMinor: number;
+  /** Horizontal sale-route share (20% of platform commission). */
   transactionReferralShareMinor: number;
-  verifiedRootToLeafUserIds: readonly string[];
+  verifiedCustomerRootToLeafUserIds: readonly string[];
+  verifiedMerchantRootToLeafUserIds: readonly string[];
   /**
    * Distinct merchant beneficiaries derived only from server-verified sale-route
-   * evidence. The owner-approved horizontal rule includes the original merchant
-   * and every receiving merchant that actually participated in this order's
-   * route. Never derive this list from registration-code ancestry.
+   * evidence. Never derive this cohort from either registration-code ancestry.
    */
   verifiedEligibleMerchantIds: readonly string[];
 };
@@ -27,7 +28,10 @@ export type ReferralSettlementPlan = {
   allocationReferralShareMinor: number;
   referralTreeShareMinor: number;
   transactionReferralShareMinor: number;
-  treeRewards: TreeReferralShare[];
+  customerTreeShareMinor: number;
+  merchantTreeShareMinor: number;
+  customerTreeRewards: TreeReferralShare[];
+  merchantTreeRewards: TreeReferralShare[];
   transactionRewards: EqualReferralShare[];
   treeSurplusMinor: number;
   transactionSurplusMinor: number;
@@ -43,6 +47,12 @@ export type ReferralSettlementPlan = {
 /**
  * Build a pure, deterministic plan for a fully held referral pool.
  *
+ * The vertical 20% is split into two independently verified paths:
+ * customer ancestry and selling-merchant ancestry. If both exist, each gets
+ * half; an odd minor unit is assigned to the customer path deterministically.
+ * If only one exists, it receives the full vertical pool. If neither exists,
+ * the full vertical pool is classified as no-attribution surplus.
+ *
  * Inputs must already be resolved and verified by the server. This function
  * performs no database writes, does not resolve beneficiary eligibility, and
  * does not enable settlement or payout.
@@ -54,7 +64,8 @@ export function buildReferralSettlementPlan(
     allocationReferralShareMinor,
     referralTreeShareMinor,
     transactionReferralShareMinor,
-    verifiedRootToLeafUserIds,
+    verifiedCustomerRootToLeafUserIds,
+    verifiedMerchantRootToLeafUserIds,
     verifiedEligibleMerchantIds,
   } = input;
 
@@ -73,18 +84,37 @@ export function buildReferralSettlementPlan(
     throw new RangeError("referral subcomponents must exactly equal the aggregate referral share");
   }
 
-  const treeDistribution = distributeReferralTreePool(
-    referralTreeShareMinor,
-    verifiedRootToLeafUserIds,
+  const hasCustomerPath = verifiedCustomerRootToLeafUserIds.length > 0;
+  const hasMerchantPath = verifiedMerchantRootToLeafUserIds.length > 0;
+  let customerTreeShareMinor = 0;
+  let merchantTreeShareMinor = 0;
+  if (hasCustomerPath && hasMerchantPath) {
+    customerTreeShareMinor = Math.ceil(referralTreeShareMinor / 2);
+    merchantTreeShareMinor = referralTreeShareMinor - customerTreeShareMinor;
+  } else if (hasCustomerPath) {
+    customerTreeShareMinor = referralTreeShareMinor;
+  } else if (hasMerchantPath) {
+    merchantTreeShareMinor = referralTreeShareMinor;
+  }
+
+  const customerTreeDistribution = distributeReferralTreePool(
+    customerTreeShareMinor,
+    verifiedCustomerRootToLeafUserIds,
+  );
+  const merchantTreeDistribution = distributeReferralTreePool(
+    merchantTreeShareMinor,
+    verifiedMerchantRootToLeafUserIds,
   );
   const transactionDistribution = distributeTransactionReferralPool(
     transactionReferralShareMinor,
     verifiedEligibleMerchantIds,
   );
 
-  const treeRewards = treeDistribution.shares.filter((share) => share.amountMinor > 0);
+  const customerTreeRewards = customerTreeDistribution.shares.filter((share) => share.amountMinor > 0);
+  const merchantTreeRewards = merchantTreeDistribution.shares.filter((share) => share.amountMinor > 0);
   const transactionRewards = transactionDistribution.shares.filter((share) => share.amountMinor > 0);
-  const treeSurplusMinor = treeDistribution.undistributedMinor;
+  const treeSurplusMinor = customerTreeDistribution.undistributedMinor
+    + merchantTreeDistribution.undistributedMinor;
   const transactionSurplusMinor = transactionDistribution.undistributedMinor;
 
   const surplusReclassifications: ReferralSettlementPlan["surplusReclassifications"] = [];
@@ -114,14 +144,18 @@ export function buildReferralSettlementPlan(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([reason, amountMinor]) => ({ reason, amountMinor }));
 
-  const treeRewardTotal = treeRewards.reduce((sum, share) => sum + share.amountMinor, 0);
+  const customerRewardTotal = customerTreeRewards.reduce((sum, share) => sum + share.amountMinor, 0);
+  const merchantRewardTotal = merchantTreeRewards.reduce((sum, share) => sum + share.amountMinor, 0);
   const transactionRewardTotal = transactionRewards.reduce((sum, share) => sum + share.amountMinor, 0);
-  const treeAccounted = treeRewardTotal + treeSurplusMinor;
+  const customerAccounted = customerRewardTotal + customerTreeDistribution.undistributedMinor;
+  const merchantAccounted = merchantRewardTotal + merchantTreeDistribution.undistributedMinor;
   const transactionAccounted = transactionRewardTotal + transactionSurplusMinor;
-  const totalReclassifiedMinor = treeAccounted + transactionAccounted;
+  const totalReclassifiedMinor = customerAccounted + merchantAccounted + transactionAccounted;
 
   if (
-    treeAccounted !== referralTreeShareMinor
+    customerAccounted !== customerTreeShareMinor
+    || merchantAccounted !== merchantTreeShareMinor
+    || customerTreeShareMinor + merchantTreeShareMinor !== referralTreeShareMinor
     || transactionAccounted !== transactionReferralShareMinor
     || totalReclassifiedMinor !== allocationReferralShareMinor
     || !Number.isSafeInteger(totalReclassifiedMinor)
@@ -133,7 +167,10 @@ export function buildReferralSettlementPlan(
     allocationReferralShareMinor,
     referralTreeShareMinor,
     transactionReferralShareMinor,
-    treeRewards,
+    customerTreeShareMinor,
+    merchantTreeShareMinor,
+    customerTreeRewards,
+    merchantTreeRewards,
     transactionRewards,
     treeSurplusMinor,
     transactionSurplusMinor,
