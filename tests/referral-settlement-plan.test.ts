@@ -7,7 +7,7 @@ test("settlement plan conserves tree and transaction pools and books equal-share
     referralTreeShareMinor: 20,
     transactionReferralShareMinor: 20,
     verifiedCustomerRootToLeafUserIds: ["root-user", "leaf-user"],
-    verifiedMerchantAncestries: [{ merchantId: "seller-merchant", rootToLeafUserIds: ["seller-root"] }],
+    verifiedMerchantAncestries: [{ merchantId: "merchant-b", rootToLeafUserIds: ["seller-root"] }],
     verifiedEligibleMerchantIds: ["merchant-c", "merchant-a", "merchant-b"],
   });
 
@@ -18,7 +18,7 @@ test("settlement plan conserves tree and transaction pools and books equal-share
     ["leaf-user", 7],
   ]);
   expect(plan.merchantTreePaths).toEqual([{
-    merchantId: "seller-merchant",
+    merchantId: "merchant-b",
     shareMinor: 10,
     rewards: [{ userId: "seller-root", depthFromRoot: 0, weight: 1n, amountMinor: 10 }],
   }]);
