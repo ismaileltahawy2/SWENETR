@@ -17,7 +17,10 @@ export type ReferralSettlementAttributionSnapshot = {
     ruleVersions: string[];
   };
   transactionReferral: {
+    /** Receiving-role summary retained for compatibility with schema v2 evidence. */
     merchantIds: string[];
+    /** Owner-approved equal-share cohort: distinct original + receiving merchants. */
+    beneficiaryMerchantIds: string[];
     routeIds: string[];
     routeParticipants: Array<{
       evidenceId: string;
@@ -90,7 +93,6 @@ export function buildReferralSettlementAttributionSnapshot(
   const userIds = copyDistinctIdentities(attribution.rootToLeafUserIds, "ancestry.userIds");
   const edgeIds = copyDistinctIdentities(attribution.ancestryEdgeIdsRootToLeaf, "ancestry.edgeIds");
   const ruleVersions = copyRuleVersions(attribution.ancestryRuleVersions);
-  const merchantIds = copyDistinctIdentities(attribution.eligibleMerchantIds, "transactionReferral.merchantIds");
   const routeIds = copyDistinctIdentities(attribution.routeIds, "transactionReferral.routeIds");
   if (!Array.isArray(attribution.routeParticipants)) {
     throw new TypeError("transactionReferral.routeParticipants must be an array");
@@ -130,8 +132,20 @@ export function buildReferralSettlementAttributionSnapshot(
   if (attribution.hasRegistrationAttribution !== (userIds.length > 0)) {
     throw new RangeError("registration-attribution flag must match the verified ancestry snapshot");
   }
-  if (attribution.hasTransactionAttribution !== (merchantIds.length > 0)) {
-    throw new RangeError("transaction-attribution flag must match the verified route snapshot");
+  const merchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
+  const beneficiaryMerchantIds = [...new Set(routeParticipants.flatMap((participant) => [
+    participant.originalMerchantId,
+    participant.receivingMerchantId,
+  ]))].sort();
+  const eligibleMerchantIds = copyDistinctIdentities(
+    attribution.eligibleMerchantIds,
+    "transactionReferral.beneficiaryMerchantIds",
+  ).sort();
+  if (JSON.stringify(eligibleMerchantIds) !== JSON.stringify(beneficiaryMerchantIds)) {
+    throw new RangeError("transaction-referral beneficiaries must equal the distinct original and receiving merchants in verified route evidence");
+  }
+  if (attribution.hasTransactionAttribution !== (beneficiaryMerchantIds.length > 0)) {
+    throw new RangeError("transaction-attribution flag must match the verified route beneficiary snapshot");
   }
   if ((merchantIds.length === 0) !== (routeIds.length === 0)
     || (routeIds.length === 0) !== (routeParticipants.length === 0)) {
@@ -155,7 +169,7 @@ export function buildReferralSettlementAttributionSnapshot(
     reserveId: attribution.reserveId,
     currency: attribution.currency,
     ancestry: { userIds, edgeIds, ruleVersions },
-    transactionReferral: { merchantIds, routeIds, routeParticipants },
+    transactionReferral: { merchantIds, beneficiaryMerchantIds, routeIds, routeParticipants },
   };
 }
 
