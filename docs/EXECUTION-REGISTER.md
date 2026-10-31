@@ -1981,3 +1981,13 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - The next finance implementation gate remains a separately reviewed idempotent D1 writer that atomically creates the settlement header, component reclassifications, held reward/surplus destinations, audit evidence, and committed state; it must prove zero-row conditional-write detection, rollback, same-key retry, competing-key concurrency, and exact reserve/reward/surplus conservation. No writer, reserve release, payout, production migration, merge, or deployment was enabled by this audit.
 - Reversal remains a separate blocker: Issue #16 is open. The active branch has fail-closed reserve reversal protection and TAHAWY compensation guards, but no integrated arbitrary-precision cumulative partial-reversal validator/writer or end-to-end D1 tests for duplicate retry, concurrent reversals, and rollback. Keep reversals, monthly close, and payouts blocked.
 - No separate local Bun run was performed in this environment. The CI claim above is limited to the exact PR #57 head and its CircleCI status; it is not a claim of production D1 or payout readiness.
+
+
+### Follow-up status after the 2026-10-31 audit edits
+
+- Corrected the stale input-contract comment in `src/lib/commerce/referral-settlement-plan.ts` in commit `340697481d49730e49599a9450ae74d9830817f5`.
+- Added the lifecycle audit entry above in commit `13f5f467315adad978e099d62d8c9fd24edaaac1`. CircleCI `ci/circleci: verify` reports **success** for that exact PR #57 head. PR #57 remains open, draft, and unmerged.
+- Created Issue #58 for the missing atomic/idempotent D1 settlement writer: https://github.com/ismaileltahawy2/SWENETR/issues/58.
+- Created Issue #59 for a static inconsistency in the settlement migration test: the same test appears to insert a second transaction-referral reward for an already-used `(allocation_id, beneficiary_merchant_id)`, despite asserting that pair is unique. This is recorded as a source-level discrepancy, not as a claim that the green CI result failed: https://github.com/ismaileltahawy2/SWENETR/issues/59. Resolve test discovery/execution and the fixture before treating the test as independently trustworthy.
+- PR #56 remains independently failing on its standalone head `29041228bc21fca78a07773ffa456c44e87147a8`; the green stacked PR #57 result must not be generalized to PR #56 alone.
+- No local Bun execution, D1 handler-level settlement writer test, reversal writer, payout, merge, or deployment was performed.
