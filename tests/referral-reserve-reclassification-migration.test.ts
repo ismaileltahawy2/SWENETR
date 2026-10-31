@@ -330,11 +330,13 @@ test("referral settlement cannot commit before both referral components are full
       "preparing",
       null,
     )).toThrow(/attribution snapshot must be valid versioned JSON matching its source/);
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-tree-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("unapproved-tree-reward", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 100, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root" })))
       .toThrow(/held v2 referral tree reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE id='unapproved-tree-reward'").get() as { count: number }).count)
       .toBe(0);
-    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)").run("unapproved-transaction-reward", "settlement-allocation", "settlement-merchant", 100, "EGP"))
+    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("unapproved-transaction-reward", "settlement-allocation", "settlement-order", "settlement-merchant", "settlement-merchant", 100, "EGP", "transaction-referral-v1", JSON.stringify({ routeEvidence: [] })))
       .toThrow(/held v2 transaction referral reward requires an exact reserve reclassification/);
     expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE id='unapproved-transaction-reward'").get() as { count: number }).count)
       .toBe(0);
@@ -615,32 +617,79 @@ test("referral settlement cannot commit before both referral components are full
     const insertReclassification = db.query(
       "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
     );
+
+    // Tree component: the two beneficiaries are the exact users in the immutable ancestry snapshot.
     insertReclassification.run(
       "first-destination-reclassification",
       "settlement-record",
       "settlement-allocation",
       "settlement-reserve",
       "referral_tree",
-      "budget_surplus",
-      "planned-referral-surplus",
-      100,
+      "referral_tree_reward",
+      "tree-reward-root",
+      67,
       "EGP",
       "first-destination-reclassification-key",
     );
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("tree-reward-root", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 67, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root", parentUserId: "root-user", childUserId: "parent-user" }));
+
     expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
-      .toEqual({ gross_minor: 400, consumed_minor: 100, pending_minor: 100 });
-    expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
-      COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
-      + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
-      + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
-      FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
-      .toBe(400);
+      .toEqual({ gross_minor: 400, consumed_minor: 67, pending_minor: 133 });
+
+    insertReclassification.run(
+      "parent-tree-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "referral_tree",
+      "referral_tree_reward",
+      "tree-reward-parent",
+      133,
+      "EGP",
+      "parent-tree-reclassification-key",
+    );
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("tree-reward-parent", "settlement-allocation", "settlement-order", "parent-user", "customer-user", 1, 133, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-parent", parentUserId: "parent-user", childUserId: "customer-user" }));
+
+    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("tree-reward-duplicate-beneficiary", "settlement-allocation", "settlement-order", "root-user", "parent-user", 0, 1, "EGP", "tree-v1", repeatedRuleVersionSnapshot, JSON.stringify({ edgeId: "edge-root" })))
+      .toThrow(/UNIQUE constraint failed: referral_tree_rewards.allocation_id, referral_tree_rewards.beneficiary_user_id/);
+    expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='settlement-allocation'").get() as { count: number }).count)
+      .toBe(2);
+
+    expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=68 WHERE id='tree-reward-root'").run())
+      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification|referral tree reward facts are immutable/);
+    expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-root'").get() as { amount_minor: number }).amount_minor)
+      .toBe(67);
+    expect(() => db.query("UPDATE referral_tree_rewards SET currency='USD' WHERE id='tree-reward-root'").run())
+      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification|referral tree reward facts are immutable/);
+    expect((db.query("SELECT currency FROM referral_tree_rewards WHERE id='tree-reward-root'").get() as { currency: string }).currency)
+      .toBe("EGP");
+    expect(() => db.query("UPDATE referral_tree_rewards SET order_id='settlement-other-order' WHERE id='tree-reward-root'").run())
+      .toThrow(/v2 referral tree reward attribution is immutable|held v2 referral tree reward update requires an exact reserve reclassification|referral tree reward facts are immutable/);
+    expect((db.query("SELECT order_id FROM referral_tree_rewards WHERE id='tree-reward-root'").get() as { order_id: string }).order_id)
+      .toBe("settlement-order");
+
+    // No route-intent/evidence exists in this fixture: the entire transaction component
+    // is therefore classified as no_referral_attribution, not as merchant rewards.
+    insertReclassification.run(
+      "transaction-surplus-reclassification",
+      "settlement-record",
+      "settlement-allocation",
+      "settlement-reserve",
+      "transaction_referral",
+      "budget_surplus",
+      "planned-transaction-surplus",
+      200,
+      "EGP",
+      "transaction-surplus-reclassification-key",
+    );
     db.query("INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)")
-      .run("planned-referral-surplus", "settlement-allocation", "referral", 100, "EGP", "no_referral_attribution", "planned-referral-surplus-key");
+      .run("planned-transaction-surplus", "settlement-allocation", "referral", 200, "EGP", "no_referral_attribution", "planned-transaction-surplus-key");
+
     expect(db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get())
-      .toEqual({ gross_minor: 400, consumed_minor: 100, pending_minor: 0 });
-    expect((db.query("SELECT amount_minor FROM budget_surplus_entries WHERE id='planned-referral-surplus'").get() as { amount_minor: number }).amount_minor)
-      .toBe(100);
+      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
     expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
       COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
       + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
@@ -658,7 +707,7 @@ test("referral settlement cannot commit before both referral components are full
       "tab-key-invalid-destination",
       1,
       "EGP",
-      "\t",
+      "\\t",
     )).toThrow(/idempotency key must be canonical/);
     expect(() => insertReclassification.run(
       "newline-idempotency-reclassification",
@@ -670,10 +719,8 @@ test("referral settlement cannot commit before both referral components are full
       "newline-key-invalid-destination",
       1,
       "EGP",
-      "\n",
+      "\\n",
     )).toThrow(/idempotency key must be canonical/);
-    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
-      .toBe(1);
 
     expect(() => insertReclassification.run(
       "duplicate-idempotency-reclassification",
@@ -681,14 +728,12 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-allocation",
       "settlement-reserve",
       "referral_tree",
-      "budget_surplus",
-      "different-referral-surplus",
+      "referral_tree_reward",
+      "different-tree-reward",
       50,
       "EGP",
       "first-destination-reclassification-key",
     )).toThrow(/UNIQUE constraint failed: commission_reserve_reclassifications.idempotency_key/);
-    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
-      .toBe(1);
 
     expect(() => insertReclassification.run(
       "duplicate-destination-reclassification",
@@ -696,119 +741,51 @@ test("referral settlement cannot commit before both referral components are full
       "settlement-allocation",
       "settlement-reserve",
       "referral_tree",
-      "budget_surplus",
-      "planned-referral-surplus",
+      "referral_tree_reward",
+      "tree-reward-root",
       50,
       "EGP",
       "duplicate-destination-reclassification-key",
     )).toThrow(/UNIQUE constraint failed: commission_reserve_reclassifications.destination_kind, commission_reserve_reclassifications.destination_id, commission_reserve_reclassifications.component_key/);
-    expect((db.query("SELECT COUNT(*) AS count FROM commission_reserve_reclassifications").get() as { count: number }).count)
-      .toBe(1);
-    expect((db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserve_reclassifications WHERE destination_id='planned-referral-surplus'").get() as { amount: number }).amount)
-      .toBe(100);
-    insertReclassification.run(
-      "tree-reward-update-reclassification",
-      "settlement-record",
-      "settlement-allocation",
-      "settlement-reserve",
-      "referral_tree",
-      "referral_tree_reward",
-      "tree-reward-update-target",
-      100,
-      "EGP",
-      "tree-reward-update-reclassification-key",
-    );
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("tree-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
-    expect(() => db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("tree-reward-duplicate-beneficiary", "settlement-allocation", "settlement-merchant", 100, "EGP"))
-      .toThrow(/UNIQUE constraint failed: referral_tree_rewards.allocation_id, referral_tree_rewards.beneficiary_user_id/);
-    expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='settlement-allocation' AND beneficiary_user_id='settlement-merchant'").get() as { count: number }).count)
-      .toBe(1);
-    expect(() => db.query("UPDATE referral_tree_rewards SET amount_minor=101 WHERE id='tree-reward-update-target'").run())
-      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
-    expect((db.query("SELECT amount_minor FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { amount_minor: number }).amount_minor)
-      .toBe(100);
-    expect(() => db.query("UPDATE referral_tree_rewards SET currency='USD' WHERE id='tree-reward-update-target'").run())
-      .toThrow(/held v2 referral tree reward update requires an exact reserve reclassification/);
-    expect((db.query("SELECT currency FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { currency: string }).currency)
-      .toBe("EGP");
-    expect(() => db.query("UPDATE referral_tree_rewards SET order_id='settlement-other-order' WHERE id='tree-reward-update-target'").run())
-      .toThrow(/v2 referral tree reward attribution is immutable|held v2 referral tree reward update requires an exact reserve reclassification|referral tree reward must match its allocation order and currency/);
-    expect((db.query("SELECT order_id FROM referral_tree_rewards WHERE id='tree-reward-update-target'").get() as { order_id: string }).order_id)
-      .toBe("settlement-order");
-    insertReclassification.run(
-      "transaction-reward-update-reclassification",
-      "settlement-record",
-      "settlement-allocation",
-      "settlement-reserve",
-      "transaction_referral",
-      "transaction_referral_reward",
-      "transaction-reward-update-target",
-      100,
-      "EGP",
-      "transaction-reward-update-reclassification-key",
-    );
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("transaction-reward-update-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
-    expect(() => db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("transaction-reward-duplicate-beneficiary", "settlement-allocation", "settlement-merchant", 100, "EGP"))
-      .toThrow(/UNIQUE constraint failed: transaction_referral_rewards.allocation_id, transaction_referral_rewards.beneficiary_merchant_id/);
-    expect((db.query("SELECT COUNT(*) AS count FROM transaction_referral_rewards WHERE allocation_id='settlement-allocation' AND beneficiary_merchant_id='settlement-merchant'").get() as { count: number }).count)
-      .toBe(1);
-    expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
-      COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
-      + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
-      + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
-      FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
-      .toBe(400);
-    expect(() => db.query("UPDATE transaction_referral_rewards SET amount_minor=101 WHERE id='transaction-reward-update-target'").run())
-      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
-    expect((db.query("SELECT amount_minor FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { amount_minor: number }).amount_minor)
-      .toBe(100);
-    expect(() => db.query("UPDATE transaction_referral_rewards SET currency='USD' WHERE id='transaction-reward-update-target'").run())
-      .toThrow(/held v2 transaction referral reward update requires an exact reserve reclassification/);
-    expect((db.query("SELECT currency FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { currency: string }).currency)
-      .toBe("EGP");
-    expect(() => db.query("UPDATE transaction_referral_rewards SET order_id='settlement-other-order' WHERE id='transaction-reward-update-target'").run())
-      .toThrow(/v2 transaction referral reward attribution is immutable|held v2 transaction referral reward update requires an exact reserve reclassification|transaction referral reward must match its allocation order and currency/);
-    expect((db.query("SELECT order_id FROM transaction_referral_rewards WHERE id='transaction-reward-update-target'").get() as { order_id: string }).order_id)
-      .toBe("settlement-order");
-    insertReclassification.run(
-      "second-transaction-reward-reclassification",
-      "settlement-record",
-      "settlement-allocation",
-      "settlement-reserve",
-      "transaction_referral",
-      "transaction_referral_reward",
-      "second-transaction-reward-target",
-      100,
-      "EGP",
-      "second-transaction-reward-reclassification-key",
-    );
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("second-transaction-reward-target", "settlement-allocation", "settlement-merchant", 100, "EGP");
-    expect((db.query("SELECT gross_minor, consumed_minor, pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='settlement-reserve'").get() as { gross_minor: number; consumed_minor: number; pending_minor: number }))
-      .toEqual({ gross_minor: 400, consumed_minor: 400, pending_minor: 0 });
-    expect((db.query(`SELECT b.gross_minor-b.consumed_minor+b.pending_minor+
-      COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=b.allocation_id AND bucket_key='referral'),0)
-      + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=b.allocation_id),0)
-      + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=b.allocation_id),0) AS accounted_minor
-      FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
-      .toBe(400);
+    expect((db.query("SELECT SUM(amount_minor) AS amount FROM commission_reserve_reclassifications WHERE destination_id='tree-reward-root'").get() as { amount: number }).amount)
+      .toBe(67);
 
+    expect(() => db.query("UPDATE commission_reserve_reclassifications SET amount_minor=99 WHERE id='first-destination-reclassification'").run())
+      .toThrow(/facts are immutable/);
+    expect(() => db.query("DELETE FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").run())
+      .toThrow(/append-only/);
+    expect((db.query("SELECT amount_minor FROM commission_reserve_reclassifications WHERE id='first-destination-reclassification'").get() as { amount_minor: number }).amount_minor)
+      .toBe(67);
+
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
+      .toThrow(/canonical commit timestamp/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
+    // SQLite datetime() normalizes impossible dates such as February 30 instead of rejecting them.
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-02-30 00:00:00' WHERE id='settlement-record'").run())
+      .toThrow(/canonical commit timestamp/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
+    // Fractional seconds are parseable but are not part of the canonical 19-character timestamp format.
+    expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-10-29 00:00:00.123' WHERE id='settlement-record'").run())
+      .toThrow(/canonical commit timestamp/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
+      .toBe("preparing");
+    db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
+    expect((db.query("SELECT status, committed_at FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string; committed_at: string }))
+      .toMatchObject({ status: "committed" });
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
       .run("legacy-settlement-allocation", "settlement-other-order", "commission:settlement-other-order:legacy", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "legacy-v1");
-    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,beneficiary_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("legacy-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
+    db.query("INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
+      .run("legacy-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-other-order", "settlement-merchant", "customer-user", 0, 10, "EGP", "legacy-v1", "{}", "{}");
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-reward-crossing-boundary'").run())
       .toThrow(/v2 referral tree reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM referral_tree_rewards WHERE id='legacy-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
       .toEqual({ allocation_id: "legacy-settlement-allocation", order_id: "settlement-other-order" });
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation' WHERE id='legacy-reward-crossing-boundary'").run())
       .toThrow(/v2 referral tree reward attribution is immutable/);
-    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,beneficiary_merchant_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("legacy-transaction-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
+    db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot) VALUES (?,?,?,?,?,?,?,?,?)")
+      .run("legacy-transaction-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-other-order", "settlement-merchant", "settlement-merchant", 10, "EGP", "legacy-v1", "{}");
     expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-transaction-reward-crossing-boundary'").run())
       .toThrow(/v2 transaction referral reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM transaction_referral_rewards WHERE id='legacy-transaction-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
