@@ -577,3 +577,23 @@ Migration `0140_referral_reward_identity_append_only.sql` prevents changing the 
 Added `executeD1BatchWithReadback`, a small fail-closed primitive that distinguishes an acknowledged batch, a rejected batch followed by a successful durable readback, and a state where readback itself is unavailable. `createStockoutReferral` now uses it with its existing `first-primary` D1 session and exact idempotency-key lookup. If the batch promise rejects after commit, the handler reconciles the persisted route and both notifications before returning an idempotent replay; if readback is absent/incomplete or unavailable, it does not blindly retry or claim success.
 
 Unit tests simulate (1) durable commit followed by lost batch acknowledgement, (2) normal acknowledgement without extra read, (3) failure before commit, and (4) failure of both batch and readback. This is an adapter-level simulation, not yet a fault injected into the actual D1 `batch()` transport. The Worker TCP response-drop test remains separate and already verifies client acknowledgement loss after handler completion.
+
+
+### Owner-approved dual vertical registration paths — 2026-10-31
+
+The prior single registration-ancestry model is superseded by this owner decision. The platform's vertical registration-code component remains 20% of total platform commission, but it is split into two independent paths:
+
+- **Customer path: 10%** — ancestry loaded from the fulfilled order's authenticated `orders.customer_user_id`.
+- **Selling-merchant path: 10%** — ancestry loaded independently from the fulfilled order's `orders.merchant_id`. In the current schema this field references `users.id`; it is the merchant account that fulfilled the order, not the original merchant guessed from a stockout route.
+- Each path uses the approved root-to-leaf geometric weights `1:2:4:8:16...`; each lower level receives twice the immediately higher level's weight.
+- If both paths exist, each receives an equal half of the vertical pool. If only one path exists, that path receives the full 20% vertical pool. If neither path exists, the full vertical component is classified as `no_referral_attribution` Budget Surplus.
+- If both paths exist but the vertical pool contains an indivisible odd minor unit, each path receives the same integer half and the one-unit remainder is classified as `referral_minor_unit_remainder`; it is not silently favored to either side.
+- The horizontal sale-route component remains a separate 20% pool shared equally among distinct merchants with verified participation in the actual recorded route. It is not derived from either registration ancestry.
+
+Implementation checkpoint on `feat/referral-settlement-audit-ledger-20261031`:
+- The pure settlement planner now accepts separate verified customer and seller root-to-leaf ancestry lists and applies the two-path/fallback/remainder rules without mixing the horizontal route pool.
+- The read-only attribution resolver now loads the customer's ancestry and the fulfilled order merchant's ancestry independently from persisted referral edges.
+- The immutable snapshot now carries a separate `merchantAncestry` object; migration `0144_referral_settlement_seller_ancestry_snapshot_guard.sql` binds that chain to `orders.merchant_id`, in parallel with migration `0139` binding customer ancestry to `orders.customer_user_id`.
+- Pure planner, attribution, snapshot, SQLite migration-fixture tests were updated. They have **not** been executed in this environment. CI status must be checked on the final branch head before describing this slice as verified.
+
+This change does not alter the overall 1% platform commission or the 50% project / 40% referral / 10% Association split. It does not implement the settlement writer, release held reserves, enable payout, or authorize deployment. The existing horizontal route evidence scope and transaction reward `referred_to_merchant_id` semantics remain separate review gates.
