@@ -597,3 +597,10 @@ Implementation checkpoint on `feat/referral-settlement-audit-ledger-20261031`:
 - Pure planner, attribution, snapshot, SQLite migration-fixture tests were updated. They have **not** been executed in this environment. CI status must be checked on the final branch head before describing this slice as verified.
 
 This change does not alter the overall 1% platform commission or the 50% project / 40% referral / 10% Association split. It does not implement the settlement writer, release held reserves, enable payout, or authorize deployment. The existing horizontal route evidence scope and transaction reward `referred_to_merchant_id` semantics remain separate review gates.
+
+
+### Dual-path shared-ancestor persistence constraint — 2026-10-31
+
+The planner intentionally keeps customer-path and seller-path allocations separate. The existing `referral_tree_rewards` table has `UNIQUE(allocation_id, beneficiary_user_id)` and only one `child_user_id` / `depth_from_root` pair per reward. A referrer could theoretically appear in both the customer's and seller's verified ancestry chains. In that case, creating two reward rows would violate the unique constraint, while silently dropping one path or choosing one child identity would lose attribution evidence.
+
+Before a settlement writer is implemented, the schema must support one combined beneficiary reward with two path-specific evidence allocations (customer path and seller path), including each path's child account, depth, edge IDs, rule versions, and amount. A dedicated append-only reward-path evidence table is the preferred additive direction. The writer must aggregate the beneficiary's total held amount once while preserving both underlying path entitlements and their separate 10% pool accounting. Until that schema and its conservation/immutability guards exist, the writer must fail closed for an overlapping beneficiary; never create duplicate reward rows or discard one side.
