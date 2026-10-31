@@ -994,7 +994,7 @@ test("referral settlement transaction rollback leaves no partial facts and permi
 
     const settle = db.transaction(() => {
       db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", snapshotFor("rollback-allocation", "rollback-order", "rollback-reserve", "EGP"), "preparing", null);
+        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", snapshotFor("rollback-allocation", "rollback-order", "rollback-reserve", "EGP", "rollback-merchant"), "preparing", null);
       const insertReclassification = db.query(
         "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
       );
@@ -1017,7 +1017,7 @@ test("referral settlement transaction rollback leaves no partial facts and permi
 
     const retry = db.transaction(() => {
       db.query("INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", snapshotFor("rollback-allocation", "rollback-order", "rollback-reserve", "EGP"), "preparing", null);
+        .run("rollback-settlement", "rollback-allocation", "rollback-order", "rollback-reserve", "rollback-settlement-key", "EGP", snapshotFor("rollback-allocation", "rollback-order", "rollback-reserve", "EGP", "rollback-merchant"), "preparing", null);
       const insertReclassification = db.query(
         "INSERT INTO commission_reserve_reclassifications (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key) VALUES (?,?,?,?,?,?,?,?,?,?)",
       );
