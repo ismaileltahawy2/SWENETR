@@ -301,7 +301,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       transactionReferralShareMinor: 20,
       rootToLeafUserIds: ["root-user", "middle-user"],
       ancestryEdgeIdsRootToLeaf: ["edge-root-middle", "edge-middle-customer"],
-      merchantRootToLeafUserIds: ["seller-root", "seller-middle"],
+      sellerMerchantId: "merchant-c",
       merchantAncestryEdgeIdsRootToLeaf: ["edge-seller-root", "edge-seller-middle"],
       hasMerchantRegistrationAttribution: true,
       eligibleMerchantIds: ["merchant-b", "merchant-c"],
