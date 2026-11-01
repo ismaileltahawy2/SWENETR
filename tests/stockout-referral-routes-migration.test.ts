@@ -197,6 +197,27 @@ function insertRoute(
   );
 }
 
+function insertFulfilledSales(db: Database, merchantId: string, productId: string, prefix: string) {
+  for (let index = 1; index <= 3; index += 1) {
+    const orderId = `${prefix}-order-${index}`;
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES (?,?,?,'Test Customer','01000000000','Test Address',
+              1,10000,10000,10000,'EGP','canonical-1',?,'accepted')
+    `).run(orderId,productId,merchantId,`${prefix}-order-key-${index}`);
+    db.query(`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor)
+      VALUES (?,?,?,'EGP',10000,100,50,40,10)
+    `).run(`${prefix}-allocation-${index}`,orderId,`${prefix}-allocation-key-${index}`);
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(orderId);
+  }
+}
+
 function markRouteNotified(db: Database, routeId: string) {
   const route = db.query(
     `SELECT original_merchant_id, receiving_merchant_id
@@ -2102,6 +2123,108 @@ test("legacy route compatibility link binds only the exact verified sequential h
       INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
       VALUES ('legacy-route-mismatch','chain-legacy-link','legacy-link-hop')
     `).run()).toThrow(/exact sequential hop/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("third sequential chain hop hides the original root listing even when each legacy source attempt is one", () => {
+  const db = createDatabase();
+  try {
+    insertFulfilledSales(db,"merchant-b","receiver-product","merchant-b-sales");
+    insertFulfilledSales(db,"merchant-c","receiver-product-c","merchant-c-sales");
+
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-three-hop','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-three-hop-key')
+    `).run();
+
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('three-hop-1','chain-three-hop',1,NULL,'origin-product','merchant-a',
+              'receiver-product','merchant-b','canonical-1','2025',
+              'merchant-a','manual','three-hop-1-key')
+    `).run();
+    insertRoute(db,{id:"three-hop-route-1",idempotencyKey:"three-hop-route-1-key"});
+    markRouteNotified(db,"three-hop-route-1");
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('three-hop-route-1','chain-three-hop','three-hop-1')
+    `).run();
+
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('three-hop-2','chain-three-hop',2,'three-hop-1',
+              'receiver-product','merchant-b','receiver-product-c','merchant-c',
+              'canonical-1','2025','merchant-b','manual','three-hop-2-key')
+    `).run();
+    insertRoute(db,{
+      id:"three-hop-route-2",
+      originalProductId:"receiver-product",
+      originalMerchantId:"merchant-b",
+      receivingProductId:"receiver-product-c",
+      receivingMerchantId:"merchant-c",
+      attemptNo:1,
+      idempotencyKey:"three-hop-route-2-key",
+    });
+    markRouteNotified(db,"three-hop-route-2");
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('three-hop-route-2','chain-three-hop','three-hop-2')
+    `).run();
+
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('three-hop-3','chain-three-hop',3,'three-hop-2',
+              'receiver-product-c','merchant-c','receiver-product-d','merchant-d',
+              'canonical-1','2025','merchant-c','system_recommended','three-hop-3-key')
+    `).run();
+    insertRoute(db,{
+      id:"three-hop-route-3",
+      originalProductId:"receiver-product-c",
+      originalMerchantId:"merchant-c",
+      receivingProductId:"receiver-product-d",
+      receivingMerchantId:"merchant-d",
+      attemptNo:1,
+      idempotencyKey:"three-hop-route-3-key",
+    });
+    markRouteNotified(db,"three-hop-route-3");
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('three-hop-route-3','chain-three-hop','three-hop-3')
+    `).run();
+
+    expect(() => db.query(`
+      UPDATE stockout_referral_routes
+      SET route_status='listing_hidden'
+      WHERE id='three-hop-route-3' AND route_status='restock_notified'
+    `).run()).not.toThrow();
+
+    expect(db.query(`
+      SELECT route_status,attempt_no FROM stockout_referral_routes
+      WHERE id='three-hop-route-3'
+    `).get()).toEqual({ route_status:"listing_hidden",attempt_no:1 });
+    expect(db.query(`
+      SELECT status,deleted_at,stock FROM products WHERE id='origin-product'
+    `).get()).toMatchObject({ status:"paused",stock:0 });
+    expect(db.query(`
+      SELECT status FROM products WHERE id='receiver-product-c'
+    `).get()).toEqual({ status:"active" });
   } finally {
     db.close();
   }
