@@ -457,7 +457,7 @@ function DashboardPage() {
                   <ul className="sw-notification-list">
                     {routeHistory.map((route) => (
                       <li key={route.id}>
-                        <strong>المسار {route.chain_sequence_no ?? route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : "إحالة واردة"}</strong>
+                        <strong>المسار {route.chain_sequence_no ?? route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : route.direction === "recipient" ? "إحالة واردة" : "متابعة سلسلة متجرك"}</strong>
                         <p>{route.original_product_title} ← {route.receiving_product_title}</p>
                         <p>{route.original_merchant_name} ← {route.receiving_merchant_name}</p>
                         <small>الحالة: {stockoutRouteStatusLabel(route.route_status)} · {new Date(route.created_at).toLocaleString("ar-EG")}</small>
