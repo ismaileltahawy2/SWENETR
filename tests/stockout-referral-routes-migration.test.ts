@@ -1857,6 +1857,43 @@ test("sequential route chain preserves order-specific terminal snapshot when a l
       WHERE order_id='order-terminal-b' ORDER BY sequence_no
     `).all()).toEqual([{ sequence_no: 1, hop_id: "hop-a-b" }]);
 
+    // A later order may terminate at C without changing the earlier order's B snapshot.
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,
+         canonical_product_id,idempotency_key,status)
+      VALUES ('order-terminal-c','receiver-product-c','merchant-c','Second Customer',
+              '01000000001','Second Address',1,10000,10000,10000,'EGP',
+              'canonical-1','order-terminal-c-key','pending')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-c','order-terminal-c','chain-a','hop-b-c',2,
+              'origin-product','merchant-a','canonical-1','2025','snapshot-c-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-terminal-c',1,'snapshot-c','chain-a','hop-a-b')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-terminal-c',2,'snapshot-c','chain-a','hop-b-c')
+    `).run();
+
+    expect(db.query(`
+      SELECT COUNT(*) AS count FROM stockout_route_order_snapshot_hops
+      WHERE order_id='order-terminal-b'
+    `).get()).toEqual({ count: 1 });
+    expect(db.query(`
+      SELECT COUNT(*) AS count FROM stockout_route_order_snapshot_hops
+      WHERE order_id='order-terminal-c'
+    `).get()).toEqual({ count: 2 });
+
     db.query("UPDATE orders SET status='fulfilled' WHERE id='order-terminal-b'").run();
     db.query(`
       INSERT INTO commission_allocations
