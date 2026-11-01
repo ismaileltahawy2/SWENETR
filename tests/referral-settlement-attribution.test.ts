@@ -22,17 +22,19 @@ const source = {
   referral_tree_share_minor: 20,
   transaction_referral_share_minor: 20,
   customer_user_id: "customer-1",
-  seller_user_id: "merchant-b",
+  seller_user_id: "merchant-c",
   has_route_intent: 1,
 };
 
 const currentEvidence = {
-  route_id: "route-2",
+  snapshot_id: "snapshot-order-1",
+  route_id: "hop-b-c",
   order_id: "order-1",
   allocation_id: "allocation-1",
+  chain_id: "chain-a-b-c",
   original_product_id: "origin-product",
-  original_merchant_id: "origin-merchant",
-  receiving_merchant_id: "merchant-b",
+  original_merchant_id: "merchant-a",
+  receiving_merchant_id: "merchant-c",
   canonical_product_id: "canonical-1",
   manufacturing_year: "2025",
   attempt_no: 2,
@@ -47,10 +49,8 @@ function dbReader(options: {
   const ancestryRows = options.ancestryRows ?? [
     { id: "edge-1", parent_user_id: "root", child_user_id: "customer-1", status: "verified", rule_version: "tree-v1" },
     { id: "edge-2", parent_user_id: "middle", child_user_id: "root", status: "verified", rule_version: "tree-v1" },
-    { id: "seller-edge-1", parent_user_id: "seller-root", child_user_id: "merchant-b", status: "verified", rule_version: "tree-v1" },
-    { id: "seller-edge-2", parent_user_id: "seller-middle", child_user_id: "seller-root", status: "verified", rule_version: "tree-v1" },
-    { id: "origin-edge-1", parent_user_id: "origin-root", child_user_id: "origin-merchant", status: "verified", rule_version: "tree-v1" },
-    { id: "origin-edge-2", parent_user_id: "origin-elder", child_user_id: "origin-root", status: "verified", rule_version: "tree-v1" },
+    { id: "merchant-b-edge", parent_user_id: "b-root", child_user_id: "merchant-b", status: "verified", rule_version: "tree-v1" },
+    { id: "merchant-c-edge", parent_user_id: "c-root", child_user_id: "merchant-c", status: "verified", rule_version: "tree-v1" },
   ];
   return {
     prepare(sql: string) {
@@ -64,14 +64,13 @@ function dbReader(options: {
               if (sql.includes("FROM referral_tree_edges WHERE child_user_id=?")) {
                 return { results: ancestryRows.filter((row) => row.child_user_id === values[0]).slice(0, 2) as T[] };
               }
-              if (sql.includes("FROM stockout_route_fulfilled_evidence e") && sql.includes("WHERE e.allocation_id=?")) {
+              if (sql.includes("FROM stockout_route_order_fulfillment_evidence e") && sql.includes("WHERE e.allocation_id=?") && !sql.includes("s.id=?")) {
                 return { results: (options.currentRows ?? [currentEvidence]) as T[] };
               }
-              if (sql.includes("FROM stockout_route_fulfilled_evidence e") && sql.includes("WHERE r.original_product_id=?")) {
+              if (sql.includes("FROM stockout_route_order_fulfillment_evidence e") && sql.includes("s.id=?")) {
                 return { results: (options.participants ?? [
-                  { evidence_id: "evidence-1", route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-a", attempt_no: 1 },
-                  { evidence_id: "evidence-2", route_id: "route-2", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-b", attempt_no: 2 },
-                  { evidence_id: "evidence-3", route_id: "route-2", order_id: "second-order", allocation_id: "second-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-b", attempt_no: 2 },
+                  { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
+                  { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
                 ]) as T[] };
               }
               throw new Error("Unexpected query in attribution test");
@@ -93,16 +92,15 @@ test("derives verified registration ancestry and distinct route merchants from p
     sellerMerchantId: "merchant-b",
     merchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
-      { merchantId: "merchant-b", rootToLeafUserIds: ["seller-middle", "seller-root"], edgeIdsRootToLeaf: ["seller-edge-2", "seller-edge-1"], ruleVersions: ["tree-v1", "tree-v1"] },
-      { merchantId: "origin-merchant", rootToLeafUserIds: ["origin-elder", "origin-root"], edgeIdsRootToLeaf: ["origin-edge-2", "origin-edge-1"], ruleVersions: ["tree-v1", "tree-v1"] },
+      { merchantId: "merchant-b", rootToLeafUserIds: ["b-root"], edgeIdsRootToLeaf: ["merchant-b-edge"], ruleVersions: ["tree-v1"] },
+      { merchantId: "merchant-c", rootToLeafUserIds: ["c-root"], edgeIdsRootToLeaf: ["merchant-c-edge"], ruleVersions: ["tree-v1"] },
     ],
     hasMerchantRegistrationAttribution: true,
-    eligibleMerchantIds: ["merchant-a", "merchant-b", "origin-merchant"],
-    routeIds: ["route-1", "route-2"],
+    eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+    routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
-      { evidenceId: "evidence-1", routeId: "route-1", orderId: "prior-order", allocationId: "prior-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-a", attemptNo: 1 },
-      { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
-      { evidenceId: "evidence-3", routeId: "route-2", orderId: "second-order", allocationId: "second-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
+      { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+      { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
     hasRegistrationAttribution: true,
     hasMerchantRegistrationAttribution: true,
@@ -120,12 +118,11 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
     { merchantId: "merchant-b", userIds: ["seller-middle", "seller-root"], edgeIds: ["seller-edge-2", "seller-edge-1"], ruleVersions: ["tree-v1", "tree-v1"] },
     { merchantId: "origin-merchant", userIds: ["origin-elder", "origin-root"], edgeIds: ["origin-edge-2", "origin-edge-1"], ruleVersions: ["tree-v1", "tree-v1"] },
   ]);
-  expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-a", "merchant-b"]);
-  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "origin-merchant"]);
+  expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
+  expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
-    { evidenceId: "evidence-1", routeId: "route-1", orderId: "prior-order", allocationId: "prior-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-a", attemptNo: 1 },
-    { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
-    { evidenceId: "evidence-3", routeId: "route-2", orderId: "second-order", allocationId: "second-allocation", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 2 },
+    { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+    { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
   ]);
 });
 
@@ -135,19 +132,19 @@ test("preserves original and receiving merchant roles for every fulfilled route 
     ok: true,
     routeParticipants: [
       {
-        evidenceId: "evidence-1",
-        routeId: "route-1",
-        orderId: "prior-order",
-        originalMerchantId: "origin-merchant",
-        receivingMerchantId: "merchant-a",
+        evidenceId: "fulfillment-1:hop-a-b",
+        routeId: "hop-a-b",
+        orderId: "order-1",
+        originalMerchantId: "merchant-a",
+        receivingMerchantId: "merchant-b",
         attemptNo: 1,
       },
       {
-        evidenceId: "evidence-2",
-        routeId: "route-2",
+        evidenceId: "fulfillment-1:hop-b-c",
+        routeId: "hop-b-c",
         orderId: "order-1",
-        originalMerchantId: "origin-merchant",
-        receivingMerchantId: "merchant-b",
+        originalMerchantId: "merchant-b",
+        receivingMerchantId: "merchant-c",
         attemptNo: 2,
       },
     ],
