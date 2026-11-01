@@ -1309,7 +1309,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
 /** Return only eligible matching receiver products for an authenticated merchant. */
 export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
-  .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
+  .validator(z.object({
+    originalProductId: z.string().trim().min(1).max(120),
+    routeChainId: z.string().trim().min(1).max(120).optional(),
+  }))
   .handler(async ({ data }) => {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
@@ -1339,6 +1342,41 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
     }
+    if (data.routeChainId) {
+      const chain = await db.prepare(
+        `SELECT ch.canonical_product_id,ch.manufacturing_year,COUNT(h.id) AS hop_count,
+                (SELECT last_h.receiving_product_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_product_id,
+                (SELECT last_h.receiving_merchant_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_merchant_id
+         FROM stockout_route_chains ch
+         LEFT JOIN stockout_route_hops h ON h.chain_id=ch.id
+         WHERE ch.id=? GROUP BY ch.id LIMIT 1`,
+      ).bind(data.routeChainId).first<{
+        canonical_product_id:string; manufacturing_year:string; hop_count:number;
+        last_receiving_product_id:string|null; last_receiving_merchant_id:string|null;
+      }>();
+      if (!chain || chain.hop_count < 1 || chain.hop_count >= 3
+        || chain.last_receiving_product_id !== origin.id
+        || chain.last_receiving_merchant_id !== actor.id
+        || chain.canonical_product_id !== origin.canonical_product_id
+        || chain.manufacturing_year !== origin.manufacturing_year) {
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      }
+    } else {
+      const existingLineage = await db.prepare(
+        `SELECT ch.id FROM stockout_route_chains ch
+         WHERE ch.root_product_id=?
+            OR EXISTS (SELECT 1 FROM stockout_route_hops h
+                       WHERE h.chain_id=ch.id
+                         AND (h.source_product_id=? OR h.receiving_product_id=?))
+         LIMIT 1`,
+      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      if (existingLineage) {
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      }
+    }
+
     const rows = await db.prepare(
       `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
        FROM products p
@@ -1350,8 +1388,13 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
            SELECT 1 FROM stockout_referral_routes r
            WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
          )
+         AND (? IS NULL OR NOT EXISTS (
+           SELECT 1 FROM stockout_route_hops h
+           WHERE h.chain_id=?
+             AND (h.source_merchant_id=p.owner_id OR h.receiving_merchant_id=p.owner_id)
+         ))
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
-    ).bind(origin.canonical_product_id,actor.id,origin.id).all<{
+    ).bind(origin.canonical_product_id,actor.id,origin.id,data.routeChainId ?? null,data.routeChainId ?? null).all<{
       id:string;title:string;price_minor:number;currency:string;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
