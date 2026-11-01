@@ -1955,3 +1955,71 @@ Follow-up hardening to migration 0137: non-empty route evidence must include the
 - Added unit tests for commit-then-ack-loss, normal acknowledgement, pre-commit failure, and readback failure.
 - Important evidence boundary: these tests simulate the D1 adapter contract; they do not yet inject a failure inside the real local Worker D1 `batch()` promise. The existing TCP proxy test still covers a separate client-response loss after handler completion.
 - Code/test commits: `7b8d9904cba14c6a5767204aef92b5f051139edd`, `5e3d00682a504395ef56aea179248b1f44795065`, `21c0a39899ae8d8cc79468222fe2eda468dde13f`. CircleCI reports **success** for the integrated code/test commit `21c0a39899ae8d8cc79468222fe2eda468dde13f`: [verification run](https://app.circleci.com/workflow/c4d61d2e-9ce8-404f-a318-b2fd0633ec22/job/8f452de2-2a53-4390-ba58-8edb1e3f979b). The subsequent documentation head `504e5dd3d62a843b4b2a1dde32c3cbce0403d87b` also reports **success**: [verification run](https://app.circleci.com/workflow/e75c1a18-f6a6-47d0-9ef0-180b0fe8563b/job/5b2f0439-796a-4787-bfb5-484a90a5843a).
+
+
+## Referral settlement stop-gate reconciliation — 2026-11-01
+
+This checkpoint reconciles the latest Issue #58 comments and the current draft PR dependency graph. It supersedes any earlier wording that implied the settlement writer was ready to implement immediately after the planner.
+
+### Current code/CI facts observed
+- PR #56 (merchant beneficiary cohort) remains draft/open; head `0b843d9229530942fc029f43acee995e96d61b16` currently reports CircleCI verify **failure** (build 3063).
+- PR #60 (append-only actor audit / dual customer-and-merchant ancestry work) remains draft/open; head `74e77d4fc8fd9eb5eb8dbd0f8ec0cab881fed2c6` reports CircleCI verify **success** on that exact SHA.
+- PR #57 (surplus reason guard) remains draft/open and targets the older PR #60 base SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`; it is stale relative to PR #60's newer head and must not be treated as integrated. Its currently reported green status does not resolve the failed PR #56 head or establish an integrated stack.
+- These are CI metadata observations only. No local Bun, local SQLite, or real Worker/D1 settlement test was run in this work session. No merge or deployment occurred.
+
+### Mandatory blockers before the Issue #58 writer
+1. **Sale-specific route lineage:** current route attempts and fulfilled evidence do not prove a sequential A → B → C path for one sale. Build the separate route-chain/hop model and immutable order-specific ordered route snapshot. Settlement must read only that order's snapshot; never infer participants from other orders sharing product identity or attempt history.
+2. **Tree reward path persistence:** `referral_tree_rewards` permits one row per (allocation, beneficiary), while one referrer may occur in multiple merchant ancestry chains. Add an append-only path-contribution ledger and database conservation/immutability guards, then create one aggregate held reward per beneficiary. Preserve each path's subject merchant, child, depth, edge IDs, rule versions, and amount. Fail closed on overlap until this is proven.
+3. **Transaction reward target semantics:** `transaction_referral_rewards.referred_to_merchant_id` is required and immutable, but the current resolver/planner does not establish which route participant is the target for each beneficiary row. Specify and test the mapping against exact hop evidence before writing transaction reward rows.
+4. **Integrated migration and branch evidence:** reconcile PR #56's failed exact-head check, rebase/reconcile PR #57 against the current PR #60 branch, and verify the complete migration chain and test fixtures on one integrated candidate before writer implementation.
+
+### Owner-approved policy remains unchanged
+- The transaction-referral horizontal component is distributed equally across distinct merchants actually present in the fulfilled order's verified route (original merchant plus each receiving merchant), each counted once.
+- Seller-side vertical referral is resolved independently for each distinct merchant in that verified horizontal cohort. Active merchant ancestry chains share the seller-side vertical pool equally; each active chain distributes root-to-leaf using the approved geometric weights. Merchants with no verified ancestry do not dilute active chains.
+- Customer-side vertical referral remains a separate ancestry path. If only one of customer or seller-side ancestry exists, that path receives the full vertical component; if neither exists, the component is no-attribution surplus. Integer minor-unit remainders go to the explicit remainder surplus bucket.
+- Each customer/merchant subject is excluded from its own registration ancestry; only upstream referrers receive the geometric levels. Preserve separate path evidence when one beneficiary appears in multiple chains.
+- The horizontal 20% pool remains separate from the vertical 20% pool. Total platform commission remains 1%, split 50/20/20/10.
+
+### Ordered next actions
+1. Resolve the exact PR #56 CircleCI failure from build 3063 logs/evidence; do not infer its cause.
+2. Create/complete the separate P1 stockout route-chain/hop and order-snapshot design/implementation branch with acceptance tests for A→B→C, terminal-at-B, unrelated orders/chains, later hops, and manual/system route parity.
+3. Design the additive path-contribution persistence schema and database guards; separately define the immutable transaction reward target mapping.
+4. Reconcile/rebase the settlement audit and surplus-guard PR stack only after the upstream evidence model is stable.
+5. Implement Issue #58's atomic, idempotent D1 writer only after blockers 1–4 pass. Keep all destinations held; no payout, reserve release, production migration, deployment, or financial activation.
+
+**Status:** writer implementation remains blocked by evidence/schema prerequisites. This is an intentional fail-closed stop, not an implementation completion.
+
+
+### Route-lineage work item opened — 2026-11-01
+
+- Created Issue #61, `[P1][Commerce] Add sequential stockout route chains and order-specific snapshots`: https://github.com/ismaileltahawy2/SWENETR/issues/61
+- This is a separate prerequisite branch of work, not a settlement-writer implementation. It captures chain/hop identity, exact source→destination continuity, order-specific immutable snapshots, manual/system route parity, D1 atomicity, and exclusion of unrelated orders/chains.
+- Issue #58 remains blocked until Issue #61, append-only tree path-contribution persistence, and the immutable `referred_to_merchant_id` mapping are implemented and verified.
+- Latest exact-head CI observations at this checkpoint: PR #56 head `0b843d9229530942fc029f43acee995e96d61b16` = **failure** (CircleCI build 3063); PR #60 branch head after this documentation commit `0be49ee7345ad7c1e4a8125b2b86ab98004f2ba5` = **success**; PR #57 head `544007f6395d16471a7c0da2dbfad73a8e94b102` = **success** but remains based on stale PR #60 SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`.
+- The exact CircleCI step-level failure for PR #56 remains unavailable through the current authenticated status endpoint. Issue #59 documents confirmed source-level fixture issues and the correction committed on PR #56, but does not prove the current failed job's root cause. Do not modify production guards to force a green result.
+- No local Bun, local SQLite migration suite, or real Worker/D1 integration test was run in this checkpoint. No PR merged, no deployment, no reserve release, and no payout.
+
+
+### Referral-tree persistence and transaction target gates — 2026-11-01
+
+- Created Issue #62, `[P1][Finance] Persist referral tree path contributions under aggregate rewards`: https://github.com/ismaileltahawy2/SWENETR/issues/62
+  - The pure planner already groups multiple customer/merchant path amounts into one beneficiary aggregate and retains each path contribution.
+  - The database still has one aggregate reward row with singular path fields; no append-only path-contribution child ledger or aggregate-equality commit guard has been implemented.
+  - Required outcome: one financial reward destination per (allocation, beneficiary), with immutable customer/merchant path contributions whose sum equals the aggregate amount, validated against exact snapshot ancestry.
+- Created Issue #63, `[P1][Finance] Define immutable transaction referral reward target semantics`: https://github.com/ismaileltahawy2/SWENETR/issues/63
+  - Migration 0064 requires immutable `beneficiary_merchant_id` and `referred_to_merchant_id` on each transaction reward.
+  - The verified horizontal cohort and equal allocation are defined, but the exact row-level target mapping for `referred_to_merchant_id` is not yet established. Do not guess or write transaction reward rows until this is specified and tested against order-specific route evidence.
+- Dependency gates before Issue #58 writer: Issue #61 (sequential route chain + order-specific snapshot), Issue #62 (tree path persistence), and Issue #63 (transaction reward target semantics). Issue #58 remains blocked until these are implemented and verified.
+- Current PR branch check: PR #60 head `2d702e1148f511d165356302341e739a6f014b03` reports CircleCI verify **success**. This verifies the configured CI job for that exact head only; it is not D1 handler-level writer evidence.
+- PR #57 remains on head `544007f6395d16471a7c0da2dbfad73a8e94b102` and still targets the older PR #60 base SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`; reconcile/rebase it before treating the three-PR stack as integrated.
+- PR #56 head `0b843d9229530942fc029f43acee995e96d61b16` still reports CircleCI failure (build 3063), despite Issue #59 recording the fixture correction and a previous success observation. The current failed status remains unresolved; no exact step-level log was obtained.
+- No local Bun or Worker/D1 settlement writer integration test was run. No PR merged, no payout, no reserve release, no production migration, and no deployment.
+
+
+### CI recheck after dependency-gate documentation — 2026-11-01 09:08Z
+
+- Rechecked exact commit `f05add9f5ccee6e26edf8c70e8a1853c25b4c554` (PR #60 branch): CircleCI `ci/circleci: verify` is now **success**. This includes the documentation update recording Issues #62 and #63; it is not evidence that either issue's implementation exists.
+- Rechecked PR #56 exact head `0b843d9229530942fc029f43acee995e96d61b16`: standalone CircleCI remains **failure** at build 3063. The integrated PR #60 head is green on top of that base, so the stack has a successful integrated CI result while the isolated PR #56 check remains unresolved. Do not describe the standalone PR #56 check as green.
+- PR #57 remains stale relative to the current PR #60 branch head; its base SHA still points to `4f612b058dc0d4509a5beb22a411dc6ca2af367c`, not `f05add9f5ccee6e26edf8c70e8a1853c25b4c554`. No rebase or branch rewrite was performed.
+- Attempt to open CircleCI build 3063 through the available public page reader was unsuccessful; exact failing job-step logs remain unavailable. No cause is inferred from the combined status alone.
+- Next safe action: obtain the failing CircleCI step output through an authenticated CircleCI session or a permitted CI rerun path; separately reconcile PR #57 onto the current PR #60 head and require a fresh exact-head check. Do not merge or start Issue #58.

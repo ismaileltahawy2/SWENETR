@@ -188,6 +188,8 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       ["merchant-b", "merchant"],
       ["merchant-c", "merchant"],
       ["merchant-d", "merchant"],
+      ["seller-root", "merchant"],
+      ["seller-middle", "merchant"],
       ["root-user", "customer"],
       ["middle-user", "customer"],
       ["customer-1", "customer"],
@@ -227,7 +229,9 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       `INSERT INTO referral_tree_edges
         (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
        VALUES ('edge-root-middle','root-user','middle-user','root-code','verified','tree-v1'),
-              ('edge-middle-customer','middle-user','customer-1','middle-code','verified','tree-v1')`,
+              ('edge-middle-customer','middle-user','customer-1','middle-code','verified','tree-v1'),
+              ('edge-seller-root','seller-root','seller-middle','seller-root-code','verified','tree-v1'),
+              ('edge-seller-middle','seller-middle','merchant-c','seller-middle-code','verified','tree-v1')`,
     ).run();
 
     insertRoute(db, {
@@ -297,7 +301,10 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       transactionReferralShareMinor: 20,
       rootToLeafUserIds: ["root-user", "middle-user"],
       ancestryEdgeIdsRootToLeaf: ["edge-root-middle", "edge-middle-customer"],
-      eligibleMerchantIds: ["merchant-b", "merchant-c"],
+      sellerMerchantId: "merchant-c",
+      merchantAncestries: [{ merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }, { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root", "seller-middle"], edgeIdsRootToLeaf: ["edge-seller-root", "edge-seller-middle"], ruleVersions: ["tree-v1", "tree-v1"] }, { merchantId: "origin-merchant", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] }],
+      hasMerchantRegistrationAttribution: true,
+      eligibleMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
       routeIds: ["route-1", "route-2"],
       hasRegistrationAttribution: true,
       hasTransactionAttribution: true,
@@ -316,7 +323,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(crossBoundResult).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c"],
+      eligibleMerchantIds: ["merchant-c", "origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
@@ -330,7 +337,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
     );
     expect(receivingMerchantMismatch).toMatchObject({
       ok: true,
-      eligibleMerchantIds: ["merchant-c"],
+      eligibleMerchantIds: ["merchant-c", "merchant-d", "origin-merchant"],
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });

@@ -99,3 +99,16 @@ describe("referral distribution conservation regression", () => {
     }
   });
 });
+
+
+describe("owner-approved vertical registration-code referral weights", () => {
+  test("five root-to-leaf levels receive 1:2:4:8:16 and conserve the exact pool", () => {
+    const result = distributeReferralTreePool(31, ["A", "B", "C", "D", "E"]);
+    expect(result.shares.map((share) => share.userId)).toEqual(["A", "B", "C", "D", "E"]);
+    expect(result.shares.map((share) => share.depthFromRoot)).toEqual([0, 1, 2, 3, 4]);
+    expect(result.shares.map((share) => share.weight)).toEqual([1n, 2n, 4n, 8n, 16n]);
+    expect(result.shares.map((share) => share.amountMinor)).toEqual([1, 2, 4, 8, 16]);
+    expect(result.shares.reduce((sum, share) => sum + share.amountMinor, 0)).toBe(31);
+    expect(result.undistributedMinor).toBe(0);
+  });
+});

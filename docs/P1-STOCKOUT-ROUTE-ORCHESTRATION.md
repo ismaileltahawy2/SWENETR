@@ -128,3 +128,60 @@ This document records source review, not runtime proof. The current branch has r
 - Static review found that the idempotency replay and conflict-reconciliation queries counted notification rows, not distinct recipients. A corrupted/legacy state with two matching notifications for only one merchant could therefore satisfy the count check despite the other merchant having no notification.
 - Updated both replay queries in `createStockoutReferral` to count distinct `user_id` values among the original and receiving merchants. Because the handler rejects same-merchant receivers, the required count of two now represents both distinct recipients.
 - This is source-level hardening only. No local tests, lint, typecheck, or CI run are claimed; API-level replay, failure-atomicity, and concurrency tests remain the next verification work.
+
+## Route-lineage gap before referral settlement — 2026-10-31
+
+A focused trace of migrations 0108/0109/0120/0123 and `commerce.functions.ts` found that the current stockout data model does not yet prove the owner's sequential per-sale route semantics:
+
+- `stockout_referral_routes` stores each attempt with the same `original_product_id` and `original_merchant_id`; attempt numbers are unique per origin product. Each new attempt is another origin-to-receiver row. There is no `parent_route_id` or previous-receiver source identity linking hop N to hop N+1.
+- `stockout_route_order_intents.order_id` is unique and stores one `route_id` per order. A sale can therefore reference one selected route row, not a persisted ordered list of all hops in a sequential chain.
+- The settlement attribution query currently reconstructs participants by reading fulfilled evidence for every route row with the same original product, original merchant, canonical identity, manufacturing year, and attempt number up to the current attempt. It consequently includes evidence from other orders on earlier attempts. The current unit test explicitly expects `prior-order` and `second-order` evidence to enter the same cohort.
+- This is not equivalent to proving that a specific sale traversed A → B → C. The current route rows model alternative origin-to-receiver attempts; they do not record B becoming the source merchant/product for the next hop. Product identity equality and attempt ordering alone are not proof of a sale-specific path.
+
+### Required architecture before financial attribution
+
+The route workflow needs an explicit chain and hop model, rather than inferring the path from all fulfilled orders sharing an origin product:
+
+1. A durable route-chain identity bound to the original product, original merchant, canonical identity, and manufacturing year.
+2. Each hop records its exact source product/merchant and destination product/merchant, its sequence number, and its parent/previous hop. For a sequential A → B → C path, hop 2 must prove B is the source of the handoff to C.
+3. A sale-specific immutable route snapshot records the ordered hops selected for that order. It must be created from server-verified chain state for both manually selected and system-recommended routes.
+4. Fulfilled route evidence is tied to that order snapshot and its exact hop IDs. Settlement attribution reads only the current order's snapshot; it must not import participants from another order merely because they share a product or route-chain history.
+5. Enforce the maximum three reroutes, no repeated receiving merchant, contiguous hop order, authorized system/merchant actor, and immutable source/destination facts at the database boundary.
+
+The existing product-level attempt history and UI options may remain useful for candidate discovery, but they are not sufficient financial evidence for a sequential per-sale route. Do not wire transaction-referral reward writes until the chain/hop model and order-specific snapshot exist and tests prove both positive A → B → C attribution and exclusion of unrelated orders, unrelated chains, and later hops. No commission percentage or approved beneficiary rule changes here; the confirmed horizontal rule remains equal shares across distinct merchants actually present in that sale's verified route.
+
+### Proposed additive data model for sequential, sale-specific routing — design only
+
+The following is the recommended architecture to close the lineage gap. It is a design proposal, not an implemented migration:
+
+**A. Route chain header**
+- `stockout_route_chains`: immutable chain ID, root/original product and merchant, canonical product identity, manufacturing year, lifecycle status, creation actor/source, and timestamps.
+- A new chain represents one stockout-routing episode. It is not inferred from product attributes or reused across unrelated stockout episodes.
+
+**B. Sequential hop ledger**
+- `stockout_route_hops`: immutable hop ID, chain ID, hop number, nullable parent hop ID, source product/merchant, receiving product/merchant, canonical identity, manufacturing year, idempotency key, and route status.
+- Hop 1 source must equal the chain root product/merchant.
+- Hop N source must exactly equal hop N-1's receiving product/merchant. This is the database proof for A → B → C.
+- Enforce contiguous hop numbers, maximum three reroutes, no repeated receiving merchant within the chain, and exact canonical identity/specification continuity.
+- The original merchant cannot rewrite or cancel a committed hop. Only an authorized system workflow or an explicitly permitted source-side action may append the next hop.
+
+**C. Order-specific path snapshot**
+- At checkout, persist one immutable order-route snapshot containing the selected chain, selected terminal hop, and the ordered hop IDs from root through that terminal hop.
+- A child relation such as `stockout_order_route_hops(order_id, hop_id, sequence_no)` preserves each hop independently and prevents one order from borrowing another order's route history.
+- Both manually selected routes and system-recommended routes must resolve to the same chain/hop IDs and use the same server-side snapshot writer.
+
+**D. Fulfillment evidence and financial read model**
+- Fulfillment writes evidence tied to the exact order snapshot and exact ordered hop set in the same fulfillment transaction as the commission allocation.
+- Settlement attribution reads only the current order's snapshot/evidence. It must not query other orders to infer this sale's participants.
+- The horizontal cohort is the distinct source/receiving merchants in that order's verified hop list. The original merchant and each actual receiving merchant appear once; equal distribution and the full ordered path evidence are retained.
+- Legacy route rows without parent-hop and order-snapshot proof remain non-attributable for this new settlement rule until an explicit, reviewed compatibility/backfill policy exists. Never synthesize historical hop links from attempt numbers alone.
+
+**Acceptance tests**
+1. A → B → C order snapshot includes exactly A, B, C in hop order; horizontal equal shares conserve the full component.
+2. An order terminating at B includes A, B only, even if C is later added to the chain.
+3. Another order using the same product or chain does not contribute its order evidence to this order's cohort.
+4. A different chain with identical canonical product/year does not contribute any hop.
+5. Missing parent hop, wrong source merchant/product, skipped sequence, repeated receiver, later hop, altered snapshot, or unverified system recommendation fails closed.
+6. A system-selected hop creates the same immutable order snapshot and fulfilled evidence as a manually selected hop.
+
+Implementation remains a separate P1 route-orchestration branch/PR. Do not fold this migration into PR #60's settlement-audit branch; PR #60 remains focused on referral settlement planning/audit and must stay blocked from writer integration until the route PR is merged/rebased and verified.

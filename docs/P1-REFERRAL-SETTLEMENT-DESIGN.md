@@ -188,7 +188,7 @@ Added `src/lib/commerce/referral-settlement-plan.ts` with `buildReferralSettleme
 
 ### Human policy gate before transaction-referral reward writes
 
-The verified order evidence currently binds one order to one selected route and snapshots both `original_merchant_id` and `receiving_merchant_id`. The reward table separately stores `beneficiary_merchant_id` and `referred_to_merchant_id`, but no existing implementation defines which side of a stockout reroute is the 20% transaction-referral beneficiary. Do not infer the answer from column names or route history: it changes merchant entitlements. Before enabling the runtime writer, the owner must confirm whether the beneficiary is (a) the original merchant who initiated the reroute, (b) the receiving merchant who fulfilled the sale, or (c) an explicitly defined equal split across both/other order-evidenced route participants. Until that decision is recorded, the pure planner can be tested with verified IDs, but production attribution and reward writes must remain disabled. Registration-tree attribution remains independently resolvable from the fulfilled customer's `customer_user_id` and verified `referral_tree_edges`; absent/invalid ancestry routes that component to the truthful referral-surplus reason rather than a partial reward.
+The verified order evidence binds each fulfilled order to its selected route and snapshots both `original_merchant_id` and `receiving_merchant_id`. The owner subsequently resolved the horizontal beneficiary policy: every distinct original and receiving merchant evidenced in the route cohort participates equally in the 20% transaction-referral pool. This supersedes the earlier undecided alternatives in this section; do not revert to a single original-only or receiving-only beneficiary. A separate storage semantic remains unresolved: `transaction_referral_rewards` requires one immutable `referred_to_merchant_id` for each beneficiary row, but no existing implementation defines which route merchant that field should reference when a route contains multiple attempts/receiving merchants. Do not infer this relation from column names or choose a target arbitrarily. The equal-share beneficiary cohort is approved; the per-row target-reference mapping is not. Until that mapping is defined from route evidence and tested, production transaction-reward writes must remain disabled. Registration-tree attribution remains independently resolvable from the fulfilled customer's `customer_user_id` and verified `referral_tree_edges`; absent/invalid ancestry routes that component to the truthful referral-surplus reason rather than a partial reward.
 
 ## Evidence status correction — 2026-10-28
 
@@ -577,3 +577,96 @@ Migration `0140_referral_reward_identity_append_only.sql` prevents changing the 
 Added `executeD1BatchWithReadback`, a small fail-closed primitive that distinguishes an acknowledged batch, a rejected batch followed by a successful durable readback, and a state where readback itself is unavailable. `createStockoutReferral` now uses it with its existing `first-primary` D1 session and exact idempotency-key lookup. If the batch promise rejects after commit, the handler reconciles the persisted route and both notifications before returning an idempotent replay; if readback is absent/incomplete or unavailable, it does not blindly retry or claim success.
 
 Unit tests simulate (1) durable commit followed by lost batch acknowledgement, (2) normal acknowledgement without extra read, (3) failure before commit, and (4) failure of both batch and readback. This is an adapter-level simulation, not yet a fault injected into the actual D1 `batch()` transport. The Worker TCP response-drop test remains separate and already verifies client acknowledgement loss after handler completion.
+
+
+### Owner-approved dual vertical registration paths — 2026-10-31
+
+The prior single registration-ancestry model is superseded by this owner decision. The platform's vertical registration-code component remains 20% of total platform commission, but it is split into two independent paths:
+
+- **Customer path: 10%** — ancestry loaded from the fulfilled order's authenticated `orders.customer_user_id`.
+- **Selling-merchant path: 10%** — ancestry loaded independently from the fulfilled order's `orders.merchant_id`. In the current schema this field references `users.id`; it is the merchant account that fulfilled the order, not the original merchant guessed from a stockout route.
+- Each path uses the approved root-to-leaf geometric weights `1:2:4:8:16...`; each lower level receives twice the immediately higher level's weight.
+- If both paths exist, each receives an equal half of the vertical pool. If only one path exists, that path receives the full 20% vertical pool. If neither path exists, the full vertical component is classified as `no_referral_attribution` Budget Surplus.
+- If both paths exist but the vertical pool contains an indivisible odd minor unit, each path receives the same integer half and the one-unit remainder is classified as `referral_minor_unit_remainder`; it is not silently favored to either side.
+- The horizontal sale-route component remains a separate 20% pool shared equally among distinct merchants with verified participation in the actual recorded route. It is not derived from either registration ancestry.
+
+Implementation checkpoint on `feat/referral-settlement-audit-ledger-20261031`:
+- The pure settlement planner now accepts separate verified customer and seller root-to-leaf ancestry lists and applies the two-path/fallback/remainder rules without mixing the horizontal route pool.
+- The read-only attribution resolver now loads the customer's ancestry and the fulfilled order merchant's ancestry independently from persisted referral edges.
+- The immutable snapshot now carries a separate `merchantAncestry` object; migration `0144_referral_settlement_seller_ancestry_snapshot_guard.sql` binds that chain to `orders.merchant_id`, in parallel with migration `0139` binding customer ancestry to `orders.customer_user_id`.
+- Pure planner, attribution, snapshot, SQLite migration-fixture tests were updated. They have **not** been executed in this environment. CI status must be checked on the final branch head before describing this slice as verified.
+
+This change does not alter the overall 1% platform commission or the 50% project / 40% referral / 10% Association split. It does not implement the settlement writer, release held reserves, enable payout, or authorize deployment. The existing horizontal route evidence scope and transaction reward `referred_to_merchant_id` semantics remain separate review gates.
+
+
+### Dual-path shared-ancestor persistence constraint — 2026-10-31
+
+The planner intentionally keeps customer-path and seller-path allocations separate. The existing `referral_tree_rewards` table has `UNIQUE(allocation_id, beneficiary_user_id)` and only one `child_user_id` / `depth_from_root` pair per reward. A referrer could theoretically appear in both the customer's and seller's verified ancestry chains. In that case, creating two reward rows would violate the unique constraint, while silently dropping one path or choosing one child identity would lose attribution evidence.
+
+Before a settlement writer is implemented, the schema must support one combined beneficiary reward with two path-specific evidence allocations (customer path and seller path), including each path's child account, depth, edge IDs, rule versions, and amount. A dedicated append-only reward-path evidence table is the preferred additive direction. The writer must aggregate the beneficiary's total held amount once while preserving both underlying path entitlements and their separate 10% pool accounting. Until that schema and its conservation/immutability guards exist, the writer must fail closed for an overlapping beneficiary; never create duplicate reward rows or discard one side.
+
+
+### Verification update — 2026-10-31
+
+GitHub reports `ci/circleci: verify = success` for the current PR #60 branch head `fdd98df9928a41e117d6c4832400c51f0c70f77f`. This is the first successful status observed on the head containing the dual customer/seller ancestry planner, seller ancestry resolver, version-2 snapshot extension, migration 0144, and corresponding regression fixture updates. This CI status is evidence for that exact commit only; it does not authorize merging, deployment, reserve release, or payout. PR #60 remains Draft and unmerged.
+
+
+### Owner-confirmed ancestry subject exclusion and multi-merchant vertical allocation — 2026-10-31
+
+The owner confirmed both outstanding rules:
+
+1. The subject account whose ancestry is being resolved is **not** a beneficiary in its own chain. For A → B → C → D → E, where E is the customer or seller account on the order, only upstream referrers A/B/C/D receive weights 1/2/4/8. E is excluded. The chain contains verified upstream accounts only; do not weaken the database self-beneficiary guard.
+2. The seller-side vertical component is allocated across the separate registration ancestries of every distinct merchant in the verified horizontal route cohort (the original and receiving merchants evidenced by the fulfilled route). Each merchant with a non-empty verified ancestry contributes one active chain. Split the seller-side vertical budget equally among active chains, then distribute each chain's budget independently using root-to-leaf weights 1:2:4:8... . A merchant without verified ancestry does not dilute the active chains.
+
+The two vertical sides remain:
+- Customer side: 10% when both customer and seller sides have active ancestry.
+- Seller side: 10%, split equally among the active merchant ancestry chains.
+- If only one side has any active ancestry, that side receives the full vertical 20%; the seller-side full share is then split equally among its active merchant chains.
+- If neither side has active ancestry, the vertical 20% goes to `no_referral_attribution` Budget Surplus.
+- Any indivisible minor-unit remainder from equal splitting between customer/seller sides or among seller ancestry chains goes to `referral_minor_unit_remainder` Budget Surplus. Never favor one chain with an extra unit.
+
+The horizontal 20% remains an independent equal distribution among the distinct merchants in the verified route evidence. No route cohort is inferred from customer data or registration ancestry.
+
+Implementation requirements: resolve and snapshot each merchant's ancestry independently, including explicit empty ancestry for merchants with no referral parent; bind every chain to its exact merchant ID and verified edge sequence; retain separate path allocations when a user appears in more than one chain. Existing reward storage cannot represent multiple child/depth paths for one beneficiary under one allocation; before a settlement writer is allowed, add append-only path-level reward evidence and aggregate the beneficiary's held reward exactly once. Fail closed on overlapping paths until that evidence schema and its conservation/immutability constraints exist.
+
+The customer/seller account exclusion is distinct from the earlier decision about multiple merchant chains: each chain excludes its own subject merchant, but an upstream referrer can legitimately appear in several merchant chains and must retain each path entitlement separately.
+
+
+### Implementation refinement: seller ancestry is a cohort, not only the fulfilled seller — 2026-10-31
+
+The earlier implementation checkpoint that loaded only `orders.merchant_id` as the seller-side vertical chain is superseded. The owner-confirmed rule requires one independent ancestry snapshot for every distinct merchant in the verified horizontal route cohort (original + receiving merchants). The current resolver now derives that cohort only from persisted fulfilled route-participant evidence, then loads each merchant's upstream registration ancestry independently. For a sale without a stockout route, the cohort is the fulfilled order's seller only.
+
+The planner now receives `verifiedMerchantAncestries[]`, ignores empty chains when dividing the seller-side vertical amount, splits the active seller-side amount equally among active chains, and applies 1:2:4:8... independently within each chain. A chain without a verified referrer does not dilute other active chains. The snapshot stores `sellerMerchantId` plus a `merchantAncestries[]` entry for every expected route merchant (including explicit empty ancestry arrays). Migration 0145 replaces the earlier single-seller guard and checks exact route-cohort coverage plus edge-chain binding.
+
+The subject account is excluded from its own ancestry: each list contains only upstream referrers. Path allocations remain separate even if the same user appears in multiple chains; the future writer still requires append-only path-level reward evidence before it can aggregate one beneficiary's total held reward safely. The horizontal 20% remains its own equal-share pool and is not reused as the vertical cohort.
+
+### Schema audit: reward uniqueness and unresolved route target — 2026-10-31
+
+A direct review of migration 0064 and the later guards confirms the exact persistence constraints:
+
+- `referral_tree_rewards` has `UNIQUE (allocation_id, beneficiary_user_id)`. It also stores one `child_user_id`, one `depth_from_root`, one `ancestry_snapshot`, and one `attribution_evidence` value per reward row.
+- `transaction_referral_rewards` has `UNIQUE (allocation_id, beneficiary_merchant_id)`. It stores one required `referred_to_merchant_id` per beneficiary row.
+- Migration 0122's reclassification table additionally has `UNIQUE (destination_kind, destination_id, component_key)`, and the settlement commit guard requires every held reward destination to match its reclassification exactly.
+- Migration 0138 checks tree beneficiaries against the customer ancestry snapshot and transaction beneficiaries against the route merchant evidence. Migration 0145 separately validates each merchant ancestry chain in the settlement snapshot. These guards do not themselves provide a persistence key for multiple tree paths belonging to one beneficiary.
+
+Therefore, the newly added planner regression case (same referrer in two merchant chains) is intentionally a planning-level case, not proof that the current reward schema can persist it. The existing unique constraint prevents one reward row per path. A safe future schema must keep one aggregate reward destination per (allocation, beneficiary) while persisting every path contribution in an append-only child ledger, including path kind, merchant subject (nullable only for the customer path), child account, depth, edge IDs, rule versions, path amount, and immutable evidence. The aggregate reward amount must equal the sum of its path rows; the settlement commit guard must verify this equality and ensure no untracked path rows exist. The path ledger and aggregate destination must be written in the same atomic D1 batch.
+
+No migration is added in this checkpoint: the existing reward row's singular `child_user_id` and the exact aggregate/path relationship need a complete schema rebuild or a rigorously additive compatibility design, including all existing triggers and foreign keys. Do not drop or weaken the current uniqueness or immutability guards as a shortcut.
+
+The transaction reward schema has a separate unresolved semantic: `referred_to_merchant_id` is mandatory and immutable, but current resolver/planner/snapshot code does not define which route participant it names for each beneficiary when there are multiple attempts/receiving merchants. The horizontal beneficiary cohort is confirmed as the distinct original + receiving merchants and its split remains equal. However, that does not establish the per-row target merchant value. Until an explicit mapping is documented and tested against route evidence, the writer must not insert transaction reward rows.
+
+**Checkpoint outcome:** schema audit complete; no financial writer, payout, reserve release, or schema constraint change performed. The atomic writer remains blocked on (1) path-level reward persistence design and (2) an evidence-backed `referred_to_merchant_id` mapping.
+
+### Pure beneficiary aggregation with path preservation — 2026-10-31
+
+The planner now also emits `treeBeneficiaryAggregates[]`. It groups positive tree allocations into one aggregate amount per beneficiary while retaining a separate `pathContributions[]` entry for every customer or merchant ancestry path, including path kind, merchant subject where applicable, depth, weight, and amount. This is a pure calculation output; it does not write database rows or resolve the persistence ambiguity by itself.
+
+A regression assertion covers a shared referrer appearing in two merchant chains: the planner reports one aggregate beneficiary total while retaining both merchant-specific contributions. The path-level source amounts must sum to the aggregate amount. This prepares the accounting boundary for the future one-row reward destination plus append-only path-evidence ledger, but it is not a substitute for that ledger or its database guards.
+
+### Additional blocker: route cohort is not yet sale-specific — 2026-10-31
+
+The route-attribution review in `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` supersedes any assumption that the current route evidence query proves a sequential A → B → C path for one sale. Current route rows are origin-product attempts, each linked directly to the same original merchant/product; each order intent references one route row. The resolver builds the cohort by collecting fulfilled evidence from earlier attempts, including other orders. The existing test fixture explicitly includes those other orders. This may describe product-level alternative route history, but it does not prove that those merchants participated in this order's actual sequential route.
+
+The horizontal beneficiary policy itself is settled: equal shares among distinct original/receiving merchants actually evidenced in the sale's route. The missing prerequisite is the evidence model: explicit chain/hop lineage and an immutable order-specific ordered route snapshot, with each hop recording source and destination merchant/product. The settlement resolver must read only that order-specific snapshot. The writer remains blocked until route orchestration and migration tests prove A → B → C attribution while excluding other orders, unrelated chains, and later hops. System-recommended routes must create the same authenticated chain/hop and order-snapshot evidence as manually selected routes.
+
+This route-lineage gate is independent of the tree reward path-persistence gate and the unresolved `referred_to_merchant_id` row semantics. All three must be resolved before transaction reward persistence is enabled.

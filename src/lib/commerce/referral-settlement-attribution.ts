@@ -22,6 +22,7 @@ type SourceRow = {
   referral_tree_share_minor: number;
   transaction_referral_share_minor: number;
   customer_user_id: string | null;
+  seller_user_id: string | null;
   has_route_intent: number;
 };
 
@@ -70,6 +71,13 @@ export type ReferralSettlementAttribution =
       rootToLeafUserIds: string[];
       ancestryEdgeIdsRootToLeaf: string[];
       ancestryRuleVersions: string[];
+      sellerMerchantId: string | null;
+      merchantAncestries: Array<{
+        merchantId: string;
+        rootToLeafUserIds: string[];
+        edgeIdsRootToLeaf: string[];
+        ruleVersions: string[];
+      }>;
       /**
        * Distinct original and receiving merchants present in verified
        * fulfilled-route evidence. Both roles are owner-approved beneficiaries.
@@ -79,6 +87,7 @@ export type ReferralSettlementAttribution =
       /** Immutable role-specific evidence; these identities are not entitlement decisions. */
       routeParticipants: VerifiedRouteParticipantEvidence[];
       hasRegistrationAttribution: boolean;
+      hasMerchantRegistrationAttribution: boolean;
       hasTransactionAttribution: boolean;
     }
   | {
@@ -115,6 +124,38 @@ function fail(
   return { ok: false, reason };
 }
 
+
+async function resolveMerchantAncestries(
+  db: ReferralSettlementAttributionReader,
+  merchantIds: readonly string[],
+): Promise<
+  | { ok: true; ancestries: Array<{
+      merchantId: string;
+      rootToLeafUserIds: string[];
+      edgeIdsRootToLeaf: string[];
+      ruleVersions: string[];
+    }> }
+  | { ok: false; reason: "invalid_ancestry" | "unverified_ancestry" }
+> {
+  const ancestries = [];
+  for (const merchantId of merchantIds) {
+    const ancestry = await loadVerifiedReferralAncestry(db, merchantId);
+    if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
+      return {
+        ok: false,
+        reason: ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry",
+      };
+    }
+    ancestries.push({
+      merchantId,
+      rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
+      edgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
+      ruleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+    });
+  }
+  return { ok: true, ancestries };
+}
+
 /**
  * Read-only server-side attribution resolver for one held v2 referral reserve.
  *
@@ -142,6 +183,7 @@ export async function loadVerifiedReferralSettlementAttribution(
          a.referral_tree_share_minor AS referral_tree_share_minor,
          a.transaction_referral_share_minor AS transaction_referral_share_minor,
          o.customer_user_id AS customer_user_id,
+         o.merchant_id AS seller_user_id,
          EXISTS (
            SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id
          ) AS has_route_intent
@@ -180,6 +222,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       !== rawSource.referral_share_minor
     || !Number.isSafeInteger(rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor)
     || (rawSource.customer_user_id !== null && !isNonEmptyTrimmed(rawSource.customer_user_id))
+    || (rawSource.seller_user_id !== null && !isNonEmptyTrimmed(rawSource.seller_user_id))
     || (rawSource.has_route_intent !== 0 && rawSource.has_route_intent !== 1)
   ) {
     return fail("invalid_source_facts");
@@ -200,6 +243,8 @@ export async function loadVerifiedReferralSettlementAttribution(
   if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
     return fail(ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
   }
+
+
 
   let currentEvidenceRows: RouteEvidenceRow[];
   try {
@@ -253,6 +298,9 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
   if (currentEvidenceRows.length > 1) return fail("invalid_route_evidence");
   if (currentEvidenceRows.length === 0) {
+    const merchantIds = source.seller_user_id === null ? [] : [source.seller_user_id];
+    const merchantAncestryResult = await resolveMerchantAncestries(db, merchantIds);
+    if (!merchantAncestryResult.ok) return fail(merchantAncestryResult.reason);
     return {
       ok: true,
       allocationId: source.allocation_id,
@@ -265,10 +313,13 @@ export async function loadVerifiedReferralSettlementAttribution(
       rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
       ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
       ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+      sellerMerchantId: source.seller_user_id,
+      merchantAncestries: merchantAncestryResult.ancestries,
       eligibleMerchantIds: [],
       routeIds: [],
       routeParticipants: [],
       hasRegistrationAttribution: ancestry.ok,
+      hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
       hasTransactionAttribution: false,
     };
   }
@@ -390,6 +441,9 @@ export async function loadVerifiedReferralSettlementAttribution(
   }
   if (!currentEvidenceIncluded) return fail("incomplete_route_evidence");
 
+  const merchantAncestryResult = await resolveMerchantAncestries(db, [...merchantIds].sort());
+  if (!merchantAncestryResult.ok) return fail(merchantAncestryResult.reason);
+
   return {
     ok: true,
     allocationId: source.allocation_id,
@@ -402,10 +456,13 @@ export async function loadVerifiedReferralSettlementAttribution(
     rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
     ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
     ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
+    sellerMerchantId: source.seller_user_id,
+    merchantAncestries: merchantAncestryResult.ancestries,
     eligibleMerchantIds: [...merchantIds].sort(),
     routeIds: [...routeIds].sort(),
     routeParticipants,
     hasRegistrationAttribution: ancestry.ok,
+    hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
     hasTransactionAttribution: merchantIds.size > 0,
   };
 }

@@ -21,13 +21,20 @@ function attribution(
     rootToLeafUserIds: ["root-user", "customer-user"],
     ancestryEdgeIdsRootToLeaf: ["edge-root", "edge-customer"],
     ancestryRuleVersions: ["tree-v1", "tree-v1"],
-    eligibleMerchantIds: ["merchant-b", "merchant-c"],
+    sellerMerchantId: "merchant-c",
+    merchantAncestries: [
+      { merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+      { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root"], edgeIdsRootToLeaf: ["edge-seller"], ruleVersions: ["tree-v1"] },
+      { merchantId: "origin-merchant", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+    ],
+    eligibleMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
     routeIds: ["route-1", "route-2"],
     routeParticipants: [
       { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
       { evidenceId: "evidence-2", routeId: "route-2", orderId: "order-b", allocationId: "allocation-b", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
     hasRegistrationAttribution: true,
+    hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: true,
     ...overrides,
   };
@@ -48,8 +55,15 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
       edgeIds: ["edge-root", "edge-customer"],
       ruleVersions: ["tree-v1", "tree-v1"],
     },
+    sellerMerchantId: "merchant-c",
+    merchantAncestries: [
+      { merchantId: "merchant-b", userIds: [], edgeIds: [], ruleVersions: [] },
+      { merchantId: "merchant-c", userIds: ["seller-root"], edgeIds: ["edge-seller"], ruleVersions: ["tree-v1"] },
+      { merchantId: "origin-merchant", userIds: [], edgeIds: [], ruleVersions: [] },
+    ],
     transactionReferral: {
       merchantIds: ["merchant-b", "merchant-c"],
+      beneficiaryMerchantIds: ["merchant-b", "merchant-c", "origin-merchant"],
       routeIds: ["route-1", "route-2"],
       routeParticipants: [
         { evidenceId: "evidence-1", routeId: "route-1", orderId: "order-a", allocationId: "allocation-a", originalMerchantId: "origin-merchant", receivingMerchantId: "merchant-b", attemptNo: 1 },
@@ -102,11 +116,15 @@ test("allows absent attribution as explicit empty arrays", () => {
     routeIds: [],
     routeParticipants: [],
     hasRegistrationAttribution: false,
+    sellerMerchantId: null,
+    merchantAncestries: [],
+    hasMerchantRegistrationAttribution: false,
     hasTransactionAttribution: false,
   }));
 
   expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
-  expect(snapshot.transactionReferral).toEqual({ merchantIds: [], routeIds: [], routeParticipants: [] });
+  expect(snapshot.merchantAncestries).toEqual([]);
+  expect(snapshot.transactionReferral).toEqual({ merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] });
 });
 
 test("rejects mismatched ancestry array lengths and incomplete transaction evidence", () => {
@@ -123,6 +141,10 @@ test("rejects attribution flags that disagree with the resolver evidence arrays"
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     hasRegistrationAttribution: false,
   }))).toThrow("registration-attribution flag");
+
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    hasMerchantRegistrationAttribution: false,
+  }))).toThrow("merchant registration-attribution flag");
 
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     hasTransactionAttribution: false,
@@ -182,4 +204,14 @@ test("rejects unsafe or non-conserving source component amounts", () => {
   expect(() => buildReferralSettlementAttributionSnapshot(attribution({
     transactionReferralShareMinor: 19,
   }))).toThrow("must conserve the aggregate referral share");
+});
+
+
+test("rejects merchant ancestry snapshots whose arrays or attribution flag disagree", () => {
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    merchantAncestries: [{ merchantId: "merchant-c", rootToLeafUserIds: ["seller-root"], edgeIdsRootToLeaf: [], ruleVersions: ["tree-v1"] }],
+  }))).toThrow("each merchant ancestry snapshot must have aligned user, edge, and rule-version arrays");
+  expect(() => buildReferralSettlementAttributionSnapshot(attribution({
+    hasMerchantRegistrationAttribution: false,
+  }))).toThrow("merchant registration-attribution flag");
 });
