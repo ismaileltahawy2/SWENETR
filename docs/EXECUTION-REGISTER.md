@@ -2023,3 +2023,17 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - PR #57 remains stale relative to the current PR #60 branch head; its base SHA still points to `4f612b058dc0d4509a5beb22a411dc6ca2af367c`, not `f05add9f5ccee6e26edf8c70e8a1853c25b4c554`. No rebase or branch rewrite was performed.
 - Attempt to open CircleCI build 3063 through the available public page reader was unsuccessful; exact failing job-step logs remain unavailable. No cause is inferred from the combined status alone.
 - Next safe action: obtain the failing CircleCI step output through an authenticated CircleCI session or a permitted CI rerun path; separately reconcile PR #57 onto the current PR #60 head and require a fresh exact-head check. Do not merge or start Issue #58.
+
+
+## Stockout sequential-route implementation gate — 2026-11-01 09:14 UTC
+
+- [x] Re-inspected the integrated PR #60 candidate at base SHA `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` and confirmed the existing schema/handler mismatch: product-level attempt rows, one route ID per order, one fulfilled route evidence row, and a resolver that currently imports fulfilled evidence from other orders sharing the origin product/identity/year.
+- [x] Expanded `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` with the ordered chain → hop → immutable order snapshot → fulfillment evidence → current-order-only attribution implementation contract.
+- [ ] **#61 implementation NOT STARTED:** add chain/hop and order-snapshot schema. Migration prefix `0146` is next unused on this branch as inspected, but must be re-confirmed immediately before migration creation.
+- [ ] Update `placeOrder` so both manually selected and system-recommended routes use the same authenticated chain/hop snapshot writer; keep stock reservation, order, created event, and snapshot atomic.
+- [ ] Update fulfillment so snapshot validation, exact ordered-hop evidence, commission allocation, and fulfilled state are atomic.
+- [ ] Replace cross-order attribution query and tests. The existing fixture's `prior-order` and `second-order` rows must no longer be counted in the current order.
+- [ ] Add migration, concurrency, idempotency, failure-atomicity, snapshot immutability, and actual Worker/D1 handler-level acceptance tests.
+- [ ] Obtain green CI on the exact integrated candidate and review the exact run output before marking tested.
+- **Safety:** legacy route attempts without sequential hop and order-snapshot proof remain non-attributable. #58 writer stays blocked. No reward rows, reserve release, payout, production migration, deployment, or public activation.
+- **Evidence boundary:** this checkpoint is source review and documentation only. No code or migration was implemented and no test was run in this step.
