@@ -268,16 +268,8 @@ export async function loadVerifiedReferralSettlementAttribution(
        FROM stockout_route_order_fulfillment_evidence e
        JOIN stockout_route_order_snapshots s
          ON s.id=e.snapshot_id AND s.order_id=e.order_id
-       JOIN stockout_route_chains ch
-         ON ch.id=s.chain_id
-        AND ch.root_product_id=s.root_product_id
-        AND ch.root_merchant_id=s.root_merchant_id
-        AND ch.canonical_product_id=s.canonical_product_id
-        AND ch.manufacturing_year=s.manufacturing_year
        JOIN stockout_route_hops terminal
          ON terminal.id=s.terminal_hop_id AND terminal.chain_id=s.chain_id
-        AND terminal.canonical_product_id=s.canonical_product_id
-        AND terminal.manufacturing_year=s.manufacturing_year
        JOIN orders o ON o.id=e.order_id
        JOIN commission_allocations a ON a.id=e.allocation_id
        JOIN canonical_product_identities c ON c.id=s.canonical_product_id
@@ -376,20 +368,12 @@ export async function loadVerifiedReferralSettlementAttribution(
        FROM stockout_route_order_fulfillment_evidence e
        JOIN stockout_route_order_snapshots s
          ON s.id=e.snapshot_id AND s.order_id=e.order_id
-       JOIN stockout_route_chains ch
-         ON ch.id=s.chain_id
-        AND ch.root_product_id=s.root_product_id
-        AND ch.root_merchant_id=s.root_merchant_id
-        AND ch.canonical_product_id=s.canonical_product_id
-        AND ch.manufacturing_year=s.manufacturing_year
        JOIN stockout_route_order_snapshot_hops sh
          ON sh.snapshot_id=s.id AND sh.order_id=s.order_id
             AND sh.chain_id=s.chain_id
        JOIN stockout_route_hops h
          ON h.id=sh.hop_id AND h.chain_id=sh.chain_id
             AND h.sequence_no=sh.sequence_no
-            AND h.canonical_product_id=s.canonical_product_id
-            AND h.manufacturing_year=s.manufacturing_year
        JOIN orders o ON o.id=e.order_id
        JOIN commission_allocations a ON a.id=e.allocation_id
        WHERE e.allocation_id=? AND e.order_id=?
@@ -411,11 +395,6 @@ export async function loadVerifiedReferralSettlementAttribution(
     participantRows = response.results;
   } catch {
     return fail("invalid_route_evidence");
-  }
-
-  if (participantRows.length !== current.attempt_no
-    || participantRows.some((row, index) => row.attempt_no !== index + 1)) {
-    return fail("incomplete_route_evidence");
   }
 
   const merchantIds = new Set<string>();
