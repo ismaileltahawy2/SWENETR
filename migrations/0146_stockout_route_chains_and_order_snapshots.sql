@@ -146,6 +146,48 @@ BEGIN
   SELECT RAISE(ABORT, 'stockout route hops are append-only');
 END;
 
+-- Explicit compatibility link: each legacy route row maps to exactly one
+-- authenticated chain hop. This does not infer links for pre-migration rows.
+CREATE TABLE IF NOT EXISTS stockout_route_legacy_hop_links (
+  route_id TEXT PRIMARY KEY REFERENCES stockout_referral_routes(id),
+  chain_id TEXT NOT NULL,
+  hop_id TEXT NOT NULL UNIQUE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  FOREIGN KEY (chain_id, hop_id)
+    REFERENCES stockout_route_hops(chain_id, id)
+);
+
+CREATE TRIGGER IF NOT EXISTS trg_stockout_route_legacy_hop_link_valid
+BEFORE INSERT ON stockout_route_legacy_hop_links
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM stockout_referral_routes r
+  JOIN stockout_route_hops h
+    ON h.id=NEW.hop_id AND h.chain_id=NEW.chain_id
+  WHERE r.id=NEW.route_id
+    AND r.original_product_id=h.source_product_id
+    AND r.original_merchant_id=h.source_merchant_id
+    AND r.receiving_product_id=h.receiving_product_id
+    AND r.receiving_merchant_id=h.receiving_merchant_id
+    AND r.canonical_product_id=h.canonical_product_id
+    AND r.manufacturing_year=h.manufacturing_year
+)
+BEGIN
+  SELECT RAISE(ABORT, 'legacy route compatibility link must match its exact sequential hop');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_stockout_route_legacy_hop_link_immutable
+BEFORE UPDATE ON stockout_route_legacy_hop_links
+BEGIN
+  SELECT RAISE(ABORT, 'legacy route hop link is immutable');
+END;
+
+CREATE TRIGGER IF NOT EXISTS trg_stockout_route_legacy_hop_link_no_delete
+BEFORE DELETE ON stockout_route_legacy_hop_links
+BEGIN
+  SELECT RAISE(ABORT, 'legacy route hop links are append-only');
+END;
+
 -- One immutable snapshot per order. Child rows persist the exact ordered hop IDs.
 CREATE TABLE IF NOT EXISTS stockout_route_order_snapshots (
   id TEXT PRIMARY KEY,
