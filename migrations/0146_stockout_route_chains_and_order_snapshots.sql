@@ -126,8 +126,7 @@ WHEN NOT EXISTS (
     AND NOT EXISTS (
       SELECT 1 FROM stockout_route_hops prior
       WHERE prior.chain_id = NEW.chain_id
-        AND (prior.receiving_merchant_id = NEW.source_merchant_id
-          OR prior.source_merchant_id = NEW.receiving_merchant_id
+        AND (prior.source_merchant_id = NEW.receiving_merchant_id
           OR prior.receiving_product_id = NEW.receiving_product_id)
     )
 )
