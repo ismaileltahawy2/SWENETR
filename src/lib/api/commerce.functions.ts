@@ -1411,7 +1411,7 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
       original_product_title:string; original_merchant_name:string;
       receiving_product_title:string; receiving_merchant_name:string;
       attempt_no:number; chain_id:string|null; chain_sequence_no:number|null;
-      route_status:string; created_at:string; direction:"origin"|"recipient";
+      route_status:string; created_at:string; direction:"origin"|"recipient"|"chain_owner";
     }> };
   }
   const rows = await requireDb().prepare(
@@ -1422,7 +1422,9 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
             receiving_merchant.full_name AS receiving_merchant_name,
             r.attempt_no,l.chain_id,h.sequence_no AS chain_sequence_no,
             r.route_status,r.created_at,
-            CASE WHEN r.original_merchant_id=? THEN 'origin' ELSE 'recipient' END AS direction
+            CASE WHEN r.original_merchant_id=? THEN 'origin'
+                 WHEN r.receiving_merchant_id=? THEN 'recipient'
+                 ELSE 'chain_owner' END AS direction
      FROM stockout_referral_routes r
      JOIN products origin ON origin.id=r.original_product_id
      JOIN users original_merchant ON original_merchant.id=r.original_merchant_id
@@ -1431,13 +1433,18 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
      LEFT JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
      LEFT JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
      WHERE r.original_merchant_id=? OR r.receiving_merchant_id=?
+        OR EXISTS (
+          SELECT 1 FROM stockout_route_legacy_hop_links owner_link
+          JOIN stockout_route_chains owner_chain ON owner_chain.id=owner_link.chain_id
+          WHERE owner_link.route_id=r.id AND owner_chain.root_merchant_id=?
+        )
      ORDER BY COALESCE(h.sequence_no,r.attempt_no) DESC,r.created_at DESC LIMIT 100`,
-  ).bind(actor.id,actor.id,actor.id).all<{
+  ).bind(actor.id,actor.id,actor.id,actor.id,actor.id).all<{
     id:string; original_product_id:string; receiving_product_id:string;
     original_product_title:string; original_merchant_name:string;
     receiving_product_title:string; receiving_merchant_name:string;
     attempt_no:number; chain_id:string|null; chain_sequence_no:number|null;
-    route_status:string; created_at:string; direction:"origin"|"recipient";
+    route_status:string; created_at:string; direction:"origin"|"recipient"|"chain_owner";
   }>();
   return { routes: rows.results ?? [] };
 });
