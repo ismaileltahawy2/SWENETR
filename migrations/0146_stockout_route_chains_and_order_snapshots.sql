@@ -188,6 +188,78 @@ BEGIN
   SELECT RAISE(ABORT, 'legacy route hop links are append-only');
 END;
 
+-- Route-chain sequence, not the legacy per-source-product attempt counter,
+-- determines when the original chain listing is hidden. Preserve old behavior for
+-- pre-migration route rows that have no explicit hop link.
+DROP TRIGGER IF EXISTS trg_stockout_route_hide_requires_final_notified_attempt;
+CREATE TRIGGER trg_stockout_route_hide_requires_final_notified_attempt
+BEFORE UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status = 'listing_hidden'
+  AND NOT (
+    OLD.route_status = 'restock_notified'
+    AND (
+      EXISTS (
+        SELECT 1
+        FROM stockout_route_legacy_hop_links l
+        JOIN stockout_route_hops h
+          ON h.id=l.hop_id AND h.chain_id=l.chain_id
+        WHERE l.route_id=NEW.id AND h.sequence_no=3
+      )
+      OR (
+        NEW.attempt_no=3
+        AND NOT EXISTS (
+          SELECT 1 FROM stockout_route_legacy_hop_links l WHERE l.route_id=NEW.id
+        )
+      )
+    )
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'stockout listing can be hidden only after notification on the third sequential chain hop');
+END;
+
+DROP TRIGGER IF EXISTS trg_stockout_final_route_hides_origin_product;
+CREATE TRIGGER trg_stockout_final_route_hides_origin_product
+AFTER UPDATE OF route_status ON stockout_referral_routes
+WHEN NEW.route_status = 'listing_hidden'
+  AND OLD.route_status <> 'listing_hidden'
+  AND (
+    EXISTS (
+      SELECT 1
+      FROM stockout_route_legacy_hop_links l
+      JOIN stockout_route_hops h
+        ON h.id=l.hop_id AND h.chain_id=l.chain_id
+      WHERE l.route_id=NEW.id AND h.sequence_no=3
+    )
+    OR (
+      NEW.attempt_no=3
+      AND NOT EXISTS (
+        SELECT 1 FROM stockout_route_legacy_hop_links l WHERE l.route_id=NEW.id
+      )
+    )
+  )
+BEGIN
+  UPDATE products
+  SET status='paused',
+      deleted_at=COALESCE(deleted_at,datetime('now'))
+  WHERE id=COALESCE(
+      (SELECT ch.root_product_id
+       FROM stockout_route_legacy_hop_links l
+       JOIN stockout_route_chains ch ON ch.id=l.chain_id
+       WHERE l.route_id=NEW.id),
+      NEW.original_product_id
+    )
+    AND owner_id=COALESCE(
+      (SELECT ch.root_merchant_id
+       FROM stockout_route_legacy_hop_links l
+       JOIN stockout_route_chains ch ON ch.id=l.chain_id
+       WHERE l.route_id=NEW.id),
+      NEW.original_merchant_id
+    )
+    AND stock=0
+    AND status='active'
+    AND deleted_at IS NULL;
+END;
+
 -- One immutable snapshot per order. Child rows persist the exact ordered hop IDs.
 CREATE TABLE IF NOT EXISTS stockout_route_order_snapshots (
   id TEXT PRIMARY KEY,
