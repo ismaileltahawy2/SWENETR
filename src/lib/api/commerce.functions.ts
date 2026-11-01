@@ -1346,36 +1346,41 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
   const actor = await currentUser();
   if (!actor || actor.role !== "merchant") {
     return { routes: [] as Array<{
-      id:string; original_product_title:string; original_merchant_name:string;
+      id:string; original_product_id:string; receiving_product_id:string;
+      original_product_title:string; original_merchant_name:string;
       receiving_product_title:string; receiving_merchant_name:string;
-      attempt_no:number; route_status:string; created_at:string;
-      direction:"origin"|"recipient";
+      attempt_no:number; chain_id:string|null; chain_sequence_no:number|null;
+      route_status:string; created_at:string; direction:"origin"|"recipient";
     }> };
   }
   const rows = await requireDb().prepare(
-    `SELECT r.id,origin.title AS original_product_title,
+    `SELECT r.id,r.original_product_id,r.receiving_product_id,
+            origin.title AS original_product_title,
             original_merchant.full_name AS original_merchant_name,
             receiver.title AS receiving_product_title,
             receiving_merchant.full_name AS receiving_merchant_name,
-            r.attempt_no,r.route_status,r.created_at,
+            r.attempt_no,l.chain_id,h.sequence_no AS chain_sequence_no,
+            r.route_status,r.created_at,
             CASE WHEN r.original_merchant_id=? THEN 'origin' ELSE 'recipient' END AS direction
      FROM stockout_referral_routes r
      JOIN products origin ON origin.id=r.original_product_id
      JOIN users original_merchant ON original_merchant.id=r.original_merchant_id
      JOIN products receiver ON receiver.id=r.receiving_product_id
      JOIN users receiving_merchant ON receiving_merchant.id=r.receiving_merchant_id
+     LEFT JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+     LEFT JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
      WHERE r.original_merchant_id=? OR r.receiving_merchant_id=?
-     ORDER BY r.created_at DESC,r.attempt_no DESC LIMIT 50`,
+     ORDER BY COALESCE(h.sequence_no,r.attempt_no) DESC,r.created_at DESC LIMIT 100`,
   ).bind(actor.id,actor.id,actor.id).all<{
-    id:string; original_product_title:string; original_merchant_name:string;
+    id:string; original_product_id:string; receiving_product_id:string;
+    original_product_title:string; original_merchant_name:string;
     receiving_product_title:string; receiving_merchant_name:string;
-    attempt_no:number; route_status:string; created_at:string;
-    direction:"origin"|"recipient";
+    attempt_no:number; chain_id:string|null; chain_sequence_no:number|null;
+    route_status:string; created_at:string; direction:"origin"|"recipient";
   }>();
   return { routes: rows.results ?? [] };
 });
 
-/** Read only the signed-in merchant's own durable notifications. */
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
   const actor = await currentUser();
   if (!actor) return { notifications: [] as Array<{
