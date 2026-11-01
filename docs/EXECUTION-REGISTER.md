@@ -1998,3 +1998,19 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Latest exact-head CI observations at this checkpoint: PR #56 head `0b843d9229530942fc029f43acee995e96d61b16` = **failure** (CircleCI build 3063); PR #60 branch head after this documentation commit `0be49ee7345ad7c1e4a8125b2b86ab98004f2ba5` = **success**; PR #57 head `544007f6395d16471a7c0da2dbfad73a8e94b102` = **success** but remains based on stale PR #60 SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`.
 - The exact CircleCI step-level failure for PR #56 remains unavailable through the current authenticated status endpoint. Issue #59 documents confirmed source-level fixture issues and the correction committed on PR #56, but does not prove the current failed job's root cause. Do not modify production guards to force a green result.
 - No local Bun, local SQLite migration suite, or real Worker/D1 integration test was run in this checkpoint. No PR merged, no deployment, no reserve release, and no payout.
+
+
+### Referral-tree persistence and transaction target gates — 2026-11-01
+
+- Created Issue #62, `[P1][Finance] Persist referral tree path contributions under aggregate rewards`: https://github.com/ismaileltahawy2/SWENETR/issues/62
+  - The pure planner already groups multiple customer/merchant path amounts into one beneficiary aggregate and retains each path contribution.
+  - The database still has one aggregate reward row with singular path fields; no append-only path-contribution child ledger or aggregate-equality commit guard has been implemented.
+  - Required outcome: one financial reward destination per (allocation, beneficiary), with immutable customer/merchant path contributions whose sum equals the aggregate amount, validated against exact snapshot ancestry.
+- Created Issue #63, `[P1][Finance] Define immutable transaction referral reward target semantics`: https://github.com/ismaileltahawy2/SWENETR/issues/63
+  - Migration 0064 requires immutable `beneficiary_merchant_id` and `referred_to_merchant_id` on each transaction reward.
+  - The verified horizontal cohort and equal allocation are defined, but the exact row-level target mapping for `referred_to_merchant_id` is not yet established. Do not guess or write transaction reward rows until this is specified and tested against order-specific route evidence.
+- Dependency gates before Issue #58 writer: Issue #61 (sequential route chain + order-specific snapshot), Issue #62 (tree path persistence), and Issue #63 (transaction reward target semantics). Issue #58 remains blocked until these are implemented and verified.
+- Current PR branch check: PR #60 head `2d702e1148f511d165356302341e739a6f014b03` reports CircleCI verify **success**. This verifies the configured CI job for that exact head only; it is not D1 handler-level writer evidence.
+- PR #57 remains on head `544007f6395d16471a7c0da2dbfad73a8e94b102` and still targets the older PR #60 base SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`; reconcile/rebase it before treating the three-PR stack as integrated.
+- PR #56 head `0b843d9229530942fc029f43acee995e96d61b16` still reports CircleCI failure (build 3063), despite Issue #59 recording the fixture correction and a previous success observation. The current failed status remains unresolved; no exact step-level log was obtained.
+- No local Bun or Worker/D1 settlement writer integration test was run. No PR merged, no payout, no reserve release, no production migration, and no deployment.
