@@ -235,7 +235,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
   if (prior) {
     const sameRequest = matchesOrderPlacementRequest(prior, {
       productId: data.productId,
@@ -248,7 +248,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
-    if (!prior.merchant_id || prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    if (!prior.merchant_id || prior.has_created_event !== 1
+      || (prior.stockout_route_id !== null && prior.has_route_snapshot !== 1)) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
@@ -262,9 +263,30 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
-  let routeIntent: { id: string; original_product_id: string; original_merchant_id: string; receiving_product_id: string; receiving_merchant_id: string; canonical_product_id: string; manufacturing_year: string; route_status: string } | null = null;
+  let routeIntent: {
+    id: string; original_product_id: string; original_merchant_id: string;
+    receiving_product_id: string; receiving_merchant_id: string;
+    canonical_product_id: string; manufacturing_year: string; route_status: string;
+    chain_id: string; hop_id: string; sequence_no: number;
+    root_product_id: string; root_merchant_id: string;
+  } | null = null;
   if (data.stockoutRouteId) {
-    routeIntent = await db.prepare("SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=?").bind(data.stockoutRouteId).first<{id:string;original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;route_status:string}>();
+    routeIntent = await db.prepare(
+      `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
+              r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,
+              h.chain_id,h.id AS hop_id,h.sequence_no,ch.root_product_id,ch.root_merchant_id
+       FROM stockout_referral_routes r
+       JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+       JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
+       JOIN stockout_route_chains ch ON ch.id=h.chain_id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(data.stockoutRouteId).first<{
+      id:string;original_product_id:string;original_merchant_id:string;
+      receiving_product_id:string;receiving_merchant_id:string;
+      canonical_product_id:string;manufacturing_year:string;route_status:string;
+      chain_id:string;hop_id:string;sequence_no:number;
+      root_product_id:string;root_merchant_id:string;
+    }>();
     if (!routeIntent || !["restock_notified","listing_hidden"].includes(routeIntent.route_status)
       || routeIntent.receiving_product_id !== product.id
       || routeIntent.receiving_merchant_id !== product.owner_id
@@ -297,15 +319,45 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   const orderId = uuid();
   const creationEventId = uuid();
+  const routeSnapshotId = routeIntent ? uuid() : null;
   try {
     await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
-    ...(routeIntent ? [db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id)] : []),
+    ...(routeIntent && routeSnapshotId ? [
+      db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id),
+      db.prepare(`INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,root_merchant_id,
+         canonical_product_id,manufacturing_year,idempotency_key)
+       SELECT ?,o.id,?,?,?,?,?,?,?,?
+       FROM orders o
+       WHERE o.id=? AND o.status='pending' AND o.product_id=?
+         AND o.merchant_id=? AND o.canonical_product_id=?`).bind(
+        routeSnapshotId,orderId,routeIntent.chain_id,routeIntent.hop_id,routeIntent.sequence_no,
+        routeIntent.root_product_id,routeIntent.root_merchant_id,routeIntent.canonical_product_id,
+        routeIntent.manufacturing_year,"order-route-snapshot:"+data.idempotencyKey,
+        orderId,product.id,product.owner_id,product.canonical_product_id),
+      db.prepare(`INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+       SELECT ?,h.sequence_no,?,h.chain_id,h.id
+       FROM stockout_route_hops h
+       WHERE h.chain_id=? AND h.sequence_no<=?
+       ORDER BY h.sequence_no`).bind(
+        orderId,routeSnapshotId,routeIntent.chain_id,routeIntent.sequence_no),
+    ] : []),
     // Conditional INSERT ... SELECT statements can affect zero rows without failing a D1 batch.
     // This NOT NULL sentinel forces the entire stock/order/event batch to roll back unless all three exist.
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))").bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null)
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))").bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null),
+    db.prepare(`INSERT INTO order_events (id,order_id,event_type,note)
+      SELECT ?,NULL,'route_snapshot_guard',''
+      WHERE ? IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM stockout_route_order_snapshots s
+        WHERE s.id=? AND s.order_id=?
+          AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops h
+               WHERE h.snapshot_id=s.id AND h.order_id=s.order_id
+                 AND h.chain_id=s.chain_id)=s.hop_count
+      )`).bind(uuid(),routeSnapshotId,routeSnapshotId,orderId)
     ]);
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
@@ -327,7 +379,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // back. Reconcile by the stable client key and verify the full request payload.
   let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_created_event: number } | null;
   try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
