@@ -236,3 +236,13 @@ test("snapshot rejects a beneficiary cohort that omits the original merchant", a
     eligibleMerchantIds: ["merchant-a", "merchant-b"],
   })).toThrow(/must equal the distinct original and receiving merchants/);
 });
+
+
+test("fails closed when an order snapshot participant list omits an intermediate or terminal hop", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    participants: [
+      { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
+    ],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "incomplete_route_evidence" });
+});
