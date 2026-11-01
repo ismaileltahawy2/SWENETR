@@ -2063,3 +2063,46 @@ test("order route snapshots reject mutation and fulfillment without the complete
     db.close();
   }
 });
+
+
+test("legacy route compatibility link binds only the exact verified sequential hop", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-legacy-link','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-legacy-link-key')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('legacy-link-hop','chain-legacy-link',1,NULL,
+              'origin-product','merchant-a','receiver-product','merchant-b',
+              'canonical-1','2025','merchant-a','manual','legacy-link-hop-key')
+    `).run();
+
+    insertRoute(db, { id: "legacy-route-match", idempotencyKey: "legacy-route-match-key" });
+    db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('legacy-route-match','chain-legacy-link','legacy-link-hop')
+    `).run();
+
+    insertRoute(db, {
+      id: "legacy-route-mismatch",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 2,
+      idempotencyKey: "legacy-route-mismatch-key",
+    });
+    expect(() => db.query(`
+      INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id)
+      VALUES ('legacy-route-mismatch','chain-legacy-link','legacy-link-hop')
+    `).run()).toThrow(/exact sequential hop/);
+  } finally {
+    db.close();
+  }
+});
