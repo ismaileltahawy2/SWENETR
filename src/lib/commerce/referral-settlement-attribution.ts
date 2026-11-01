@@ -409,6 +409,8 @@ export async function loadVerifiedReferralSettlementAttribution(
       || !isNonEmptyTrimmed(raw.route_id)
       || !isNonEmptyTrimmed(raw.order_id)
       || !isNonEmptyTrimmed(raw.allocation_id)
+      || raw.order_id !== source.order_id
+      || raw.allocation_id !== source.allocation_id
       || !isNonEmptyTrimmed(raw.original_merchant_id)
       || !isNonEmptyTrimmed(raw.receiving_merchant_id)
       || raw.original_merchant_id === raw.receiving_merchant_id
