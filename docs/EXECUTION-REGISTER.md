@@ -2014,3 +2014,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - PR #57 remains on head `544007f6395d16471a7c0da2dbfad73a8e94b102` and still targets the older PR #60 base SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`; reconcile/rebase it before treating the three-PR stack as integrated.
 - PR #56 head `0b843d9229530942fc029f43acee995e96d61b16` still reports CircleCI failure (build 3063), despite Issue #59 recording the fixture correction and a previous success observation. The current failed status remains unresolved; no exact step-level log was obtained.
 - No local Bun or Worker/D1 settlement writer integration test was run. No PR merged, no payout, no reserve release, no production migration, and no deployment.
+
+
+### CI recheck after dependency-gate documentation — 2026-11-01 09:08Z
+
+- Rechecked exact commit `f05add9f5ccee6e26edf8c70e8a1853c25b4c554` (PR #60 branch): CircleCI `ci/circleci: verify` is now **success**. This includes the documentation update recording Issues #62 and #63; it is not evidence that either issue's implementation exists.
+- Rechecked PR #56 exact head `0b843d9229530942fc029f43acee995e96d61b16`: standalone CircleCI remains **failure** at build 3063. The integrated PR #60 head is green on top of that base, so the stack has a successful integrated CI result while the isolated PR #56 check remains unresolved. Do not describe the standalone PR #56 check as green.
+- PR #57 remains stale relative to the current PR #60 branch head; its base SHA still points to `4f612b058dc0d4509a5beb22a411dc6ca2af367c`, not `f05add9f5ccee6e26edf8c70e8a1853c25b4c554`. No rebase or branch rewrite was performed.
+- Attempt to open CircleCI build 3063 through the available public page reader was unsuccessful; exact failing job-step logs remain unavailable. No cause is inferred from the combined status alone.
+- Next safe action: obtain the failing CircleCI step output through an authenticated CircleCI session or a permitted CI rerun path; separately reconcile PR #57 onto the current PR #60 head and require a fresh exact-head check. Do not merge or start Issue #58.
