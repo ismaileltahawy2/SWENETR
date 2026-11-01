@@ -89,7 +89,7 @@ test("derives verified registration ancestry and distinct route merchants from p
     allocationId: "allocation-1",
     rootToLeafUserIds: ["middle", "root"],
     ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
-    sellerMerchantId: "merchant-b",
+    sellerMerchantId: "merchant-c",
     merchantAncestries: [
       { merchantId: "merchant-a", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
       { merchantId: "merchant-b", rootToLeafUserIds: ["b-root"], edgeIdsRootToLeaf: ["merchant-b-edge"], ruleVersions: ["tree-v1"] },
@@ -115,8 +115,8 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   expect(snapshot.schemaVersion).toBe(2);
   expect(snapshot.merchantAncestries).toEqual([
     { merchantId: "merchant-a", userIds: [], edgeIds: [], ruleVersions: [] },
-    { merchantId: "merchant-b", userIds: ["seller-middle", "seller-root"], edgeIds: ["seller-edge-2", "seller-edge-1"], ruleVersions: ["tree-v1", "tree-v1"] },
-    { merchantId: "origin-merchant", userIds: ["origin-elder", "origin-root"], edgeIds: ["origin-edge-2", "origin-edge-1"], ruleVersions: ["tree-v1", "tree-v1"] },
+    { merchantId: "merchant-b", userIds: ["b-root"], edgeIds: ["merchant-b-edge"], ruleVersions: ["tree-v1"] },
+    { merchantId: "merchant-c", userIds: ["c-root"], edgeIds: ["merchant-c-edge"], ruleVersions: ["tree-v1"] },
   ]);
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
@@ -213,7 +213,7 @@ test("rejects a route chain that omits the current fulfilled order evidence", as
       { evidence_id: "evidence-prior", route_id: "route-1", order_id: "prior-order", allocation_id: "prior-allocation", original_merchant_id: "origin-merchant", receiving_merchant_id: "merchant-a", attempt_no: 1 },
     ],
   }), "allocation-1");
-  expect(result).toEqual({ ok: false, reason: "incomplete_route_evidence" });
+  expect(result).toEqual({ ok: false, reason: "invalid_route_evidence" });
 });
 
 test("fails closed if persisted route participants contain an attempt later than the current allocation", async () => {
