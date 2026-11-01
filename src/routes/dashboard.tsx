@@ -183,8 +183,15 @@ function DashboardPage() {
       )
     );
     const activeChainIds = [...new Set(activeIncoming.map((route) => route.chain_id).filter((id): id is string => Boolean(id)))];
+    const productAlreadyInChain = routeHistory.some((route) =>
+      route.original_product_id === routeOriginId || route.receiving_product_id === routeOriginId
+    );
     if (activeChainIds.length > 1) {
       setMessage("يوجد أكثر من مسار إحالة نشط لهذا المنتج. لم ننشئ إحالة لتجنب ربطها بسلسلة خاطئة؛ يلزم تحديد المسار المقصود.");
+      return;
+    }
+    if (productAlreadyInChain && activeChainIds.length === 0) {
+      setMessage("هذا المنتج مرتبط بسلسلة إحالة سابقة لا يمكن تغييرها أو بدء مسار بديل منها. راجع آخر حالة في سجل الإحالات.");
       return;
     }
     const routeChainId = activeChainIds[0];
