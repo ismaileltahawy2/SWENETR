@@ -293,6 +293,14 @@ WHEN NOT EXISTS (
          WHERE sh.snapshot_id = s.id
            AND sh.order_id = s.order_id
            AND sh.chain_id = s.chain_id) = s.hop_count
+    AND EXISTS (
+      SELECT 1 FROM stockout_route_order_snapshot_hops terminal_snapshot_hop
+      WHERE terminal_snapshot_hop.snapshot_id = s.id
+        AND terminal_snapshot_hop.order_id = s.order_id
+        AND terminal_snapshot_hop.chain_id = s.chain_id
+        AND terminal_snapshot_hop.sequence_no = s.hop_count
+        AND terminal_snapshot_hop.hop_id = s.terminal_hop_id
+    )
     AND NOT EXISTS (
       SELECT 1
       FROM stockout_route_order_snapshot_hops sh
