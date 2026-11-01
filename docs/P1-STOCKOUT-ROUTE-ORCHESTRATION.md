@@ -185,3 +185,49 @@ The following is the recommended architecture to close the lineage gap. It is a 
 6. A system-selected hop creates the same immutable order snapshot and fulfilled evidence as a manually selected hop.
 
 Implementation remains a separate P1 route-orchestration branch/PR. Do not fold this migration into PR #60's settlement-audit branch; PR #60 remains focused on referral settlement planning/audit and must stay blocked from writer integration until the route PR is merged/rebased and verified.
+
+
+## Implementation checkpoint — 2026-11-01 09:14 UTC
+
+**Integrated base inspected:** `feat/stockout-route-chain-snapshots-prstack-20261101` at `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7`. This is the current PR #60 stack candidate, not a green CI head. No route-chain code or migration has been written in this checkpoint.
+
+### Exact source findings
+
+1. Migration `0108_stockout_referral_routes.sql` defines one route row with the same original product/merchant and a receiving product/merchant. It has no chain ID or parent-hop/source-product identity for a later hop.
+2. Migration `0109_stockout_route_sequence_guard.sql` enforces contiguous attempt numbers and no repeated receiver per original product. It does not prove that hop N's source is hop N-1's receiver.
+3. Migration `0120_stockout_route_order_evidence.sql` binds one route ID to one order intent and one fulfilled evidence row. It does not persist an ordered per-order hop list.
+4. `placeOrder` accepts one optional `stockoutRouteId`, resolves one legacy route row, and inserts one route intent in the order batch.
+5. The current attribution resolver's participant query scopes by original product, original merchant, canonical identity, manufacturing year, and `attempt_no <= current.attempt_no`; it does not scope the participants to the current order. The existing test fixture deliberately returns `prior-order` and `second-order` evidence, and the test expects both in the current allocation's cohort. That expectation is incompatible with sale-specific attribution.
+6. Fulfillment inserts one legacy `stockout_route_fulfilled_evidence` row for the order's one route intent. It cannot prove multiple sequential hops for that sale.
+
+### Migration numbering and compatibility
+
+The integrated branch contains migrations through `0145_referral_settlement_multi_merchant_ancestry_guard.sql`; `0146` is the next unused numeric prefix on this branch. Confirm the directory again immediately before creating it. Do not edit or backfill legacy route rows into invented chain lineage. Existing rows lacking explicit parent-hop and order-snapshot proof remain non-attributable to the new sequential-route settlement rule.
+
+### Ordered implementation contract
+
+**Step 1 — additive chain and hop facts (`0146`, subject to final schema review).**
+- Add immutable `stockout_route_chains` header bound to root product, root merchant, canonical product identity, manufacturing year, creation actor/source, idempotency identity, and creation timestamp.
+- Add append-only `stockout_route_hops` rows with chain ID, sequence 1–3, nullable parent hop only for sequence 1, exact source product/merchant, exact receiving product/merchant, canonical identity, manufacturing year, idempotency key, actor/source, and creation timestamp.
+- Database guards: sequence 1 source equals chain root; sequence N source product/merchant equals the previous hop's receiving product/merchant; no skipped/duplicate sequence; at most three reroutes; no repeated receiving merchant; no self-hop; source and receiver are active verified merchant-owned products at the required write boundary; canonical identity and manufacturing year remain unchanged; hop identity is immutable and append-only.
+- Chain/hop creation must be authenticated server-side. A recommendation is not evidence until the same writer persists its selected chain/hops.
+
+**Step 2 — immutable order-specific snapshot.**
+- Add one immutable order snapshot header keyed uniquely by order and chain, with selected terminal hop, exact root identity, canonical identity, manufacturing year, snapshot version, and idempotency identity.
+- Add child rows keyed by order + sequence and unique hop ID, containing the exact ordered hop IDs. The database must prove the list is contiguous from hop 1 through the selected terminal hop, all rows belong to the same chain, and the terminal hop matches the header.
+- Order creation must persist the snapshot and its ordered children in the same atomic D1 batch as order creation, inventory reservation, order-created event, and any legacy intent compatibility row. Retry with the same order idempotency key must read back the exact same snapshot; a different route payload with the same key must fail.
+- Manual and system-recommended routing must call the same authenticated server-side chain/hop/snapshot writer. Client-supplied hop lists are never authoritative.
+
+**Step 3 — fulfillment evidence.**
+- Fulfillment must verify the order snapshot and every referenced hop, then insert immutable fulfillment evidence tied to the exact order, allocation, snapshot, and ordered hop set in the same atomic fulfillment batch as the commission allocation and order state transition.
+- A missing, altered, incomplete, or mismatched snapshot aborts fulfillment evidence creation; legacy route intent evidence alone is insufficient for the new sequential rule.
+
+**Step 4 — attribution resolver and tests.**
+- Resolve participants only by joining the current allocation's order to its immutable order snapshot and fulfillment evidence. Never query other orders by origin product, attempt number, canonical identity, or year to infer this sale's path.
+- The horizontal beneficiary set is the distinct original/source/receiving merchants actually present in the current order's verified ordered hops, each counted once. Preserve ordered role evidence separately from the deduplicated beneficiary set.
+- Replace the fixture that currently imports `prior-order` and `second-order` into `allocation-1`. Add positive A→B→C coverage and negative unrelated-order, unrelated-chain, later-hop-after-snapshot, wrong-parent, wrong-source, skipped-sequence, duplicate receiver, fourth-reroute, identity/year mismatch, snapshot mutation, and legacy-row non-attribution cases.
+- Add concurrent next-hop and duplicate-idempotency tests, plus handler-level Worker/D1 tests proving order snapshot + inventory reservation + creation event atomicity and fulfillment snapshot + evidence + allocation atomicity.
+
+### Execution guard
+
+Do not begin the settlement writer (#58), create transaction reward rows, release reserves, pay beneficiaries, or enable any financial state transition based on legacy route attempts. #61 must be implemented and its exact Worker/D1 acceptance evidence reviewed first. This checkpoint is a source/design review only; no tests were run and no code/migration is claimed implemented.
