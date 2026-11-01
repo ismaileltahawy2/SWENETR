@@ -1274,6 +1274,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         || !results[originNotificationIndex]?.meta?.changes
         || !results[receiverNotificationIndex]?.meta?.changes
         || !results[routeStatusIndex]?.meta?.changes
+        || (finalAttempt && !results[routeStatusIndex + 1]?.meta?.changes)
         ) {
         return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
       }
