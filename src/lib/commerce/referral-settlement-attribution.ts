@@ -27,9 +27,11 @@ type SourceRow = {
 };
 
 type RouteEvidenceRow = {
+  snapshot_id: string;
   route_id: string;
   order_id: string;
   allocation_id: string;
+  chain_id: string;
   original_product_id: string;
   original_merchant_id: string;
   receiving_merchant_id: string;
@@ -184,9 +186,11 @@ export async function loadVerifiedReferralSettlementAttribution(
          a.transaction_referral_share_minor AS transaction_referral_share_minor,
          o.customer_user_id AS customer_user_id,
          o.merchant_id AS seller_user_id,
-         EXISTS (
+         (EXISTS (
            SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id
-         ) AS has_route_intent
+         ) OR EXISTS (
+           SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id
+         )) AS has_route_intent
        FROM commission_allocations a
        JOIN orders o ON o.id=a.order_id
        JOIN commission_reserves r
@@ -250,41 +254,44 @@ export async function loadVerifiedReferralSettlementAttribution(
   try {
     const response = await db.prepare(
       `SELECT
-         e.route_id AS route_id,
-         e.order_id AS order_id,
+         s.id AS snapshot_id,
+         s.terminal_hop_id AS route_id,
+         s.order_id AS order_id,
          e.allocation_id AS allocation_id,
-         r.original_product_id AS original_product_id,
-         r.original_merchant_id AS original_merchant_id,
-         e.receiving_merchant_id AS receiving_merchant_id,
-         e.canonical_product_id AS canonical_product_id,
-         r.manufacturing_year AS manufacturing_year,
-         r.attempt_no AS attempt_no
-       FROM stockout_route_fulfilled_evidence e
-       JOIN stockout_route_order_intents i ON i.id=e.route_intent_id
-       JOIN stockout_referral_routes r ON r.id=e.route_id
+         s.chain_id AS chain_id,
+         s.root_product_id AS original_product_id,
+         s.root_merchant_id AS original_merchant_id,
+         terminal.receiving_merchant_id AS receiving_merchant_id,
+         s.canonical_product_id AS canonical_product_id,
+         s.manufacturing_year AS manufacturing_year,
+         s.hop_count AS attempt_no
+       FROM stockout_route_order_fulfillment_evidence e
+       JOIN stockout_route_order_snapshots s
+         ON s.id=e.snapshot_id AND s.order_id=e.order_id
+       JOIN stockout_route_hops terminal
+         ON terminal.id=s.terminal_hop_id AND terminal.chain_id=s.chain_id
        JOIN orders o ON o.id=e.order_id
        JOIN commission_allocations a ON a.id=e.allocation_id
-       JOIN canonical_product_identities c ON c.id=e.canonical_product_id
+       JOIN canonical_product_identities c ON c.id=s.canonical_product_id
        WHERE e.allocation_id=? AND e.order_id=?
          AND o.status='fulfilled'
          AND a.order_id=o.id
          AND a.rule_version='commission-split-v2-50-20-20-10'
-         AND i.order_id=o.id
-         AND i.route_id=r.id
-         AND i.original_product_id=r.original_product_id
-         AND i.original_merchant_id=r.original_merchant_id
-         AND i.receiving_product_id=r.receiving_product_id
-         AND i.receiving_merchant_id=r.receiving_merchant_id
-         AND i.canonical_product_id=r.canonical_product_id
-         AND i.manufacturing_year=r.manufacturing_year
-         AND e.canonical_product_id=i.canonical_product_id
-         AND e.receiving_product_id=i.receiving_product_id
-         AND e.receiving_merchant_id=i.receiving_merchant_id
-         AND o.product_id=i.receiving_product_id
-         AND o.merchant_id=i.receiving_merchant_id
-         AND o.canonical_product_id=i.canonical_product_id
-         AND r.route_status IN ('restock_notified','listing_hidden')
+         AND s.hop_count BETWEEN 1 AND 3
+         AND terminal.sequence_no=s.hop_count
+         AND o.product_id=terminal.receiving_product_id
+         AND o.merchant_id=terminal.receiving_merchant_id
+         AND o.canonical_product_id=s.canonical_product_id
          AND c.verification_status='verified'
+         AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+              WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+                AND sh.chain_id=s.chain_id)=s.hop_count
+         AND EXISTS (
+           SELECT 1 FROM stockout_route_order_snapshot_hops last_hop
+           WHERE last_hop.snapshot_id=s.id AND last_hop.order_id=s.order_id
+             AND last_hop.sequence_no=s.hop_count
+             AND last_hop.hop_id=s.terminal_hop_id
+         )
        LIMIT 2`,
     ).bind(source.allocation_id, source.order_id).all<RouteEvidenceRow>();
     if (!Array.isArray(response.results)) return fail("invalid_route_evidence");
@@ -327,11 +334,13 @@ export async function loadVerifiedReferralSettlementAttribution(
   const rawCurrent: unknown = currentEvidenceRows[0];
   if (
     !isRecord(rawCurrent)
+    || !isNonEmptyTrimmed(rawCurrent.snapshot_id)
     || !isNonEmptyTrimmed(rawCurrent.route_id)
     || !isNonEmptyTrimmed(rawCurrent.order_id)
     || rawCurrent.order_id !== source.order_id
     || !isNonEmptyTrimmed(rawCurrent.allocation_id)
     || rawCurrent.allocation_id !== source.allocation_id
+    || !isNonEmptyTrimmed(rawCurrent.chain_id)
     || !isNonEmptyTrimmed(rawCurrent.original_product_id)
     || !isNonEmptyTrimmed(rawCurrent.original_merchant_id)
     || !isNonEmptyTrimmed(rawCurrent.receiving_merchant_id)
@@ -349,47 +358,37 @@ export async function loadVerifiedReferralSettlementAttribution(
   try {
     const response = await db.prepare(
       `SELECT
-         e.id AS evidence_id,
-         e.route_id AS route_id,
+         e.id || ':' || h.id AS evidence_id,
+         h.id AS route_id,
          e.order_id AS order_id,
          e.allocation_id AS allocation_id,
-         r.original_merchant_id AS original_merchant_id,
-         e.receiving_merchant_id AS receiving_merchant_id,
-         r.attempt_no AS attempt_no
-       FROM stockout_route_fulfilled_evidence e
-       JOIN stockout_route_order_intents i ON i.id=e.route_intent_id
-       JOIN stockout_referral_routes r ON r.id=e.route_id
+         h.source_merchant_id AS original_merchant_id,
+         h.receiving_merchant_id AS receiving_merchant_id,
+         h.sequence_no AS attempt_no
+       FROM stockout_route_order_fulfillment_evidence e
+       JOIN stockout_route_order_snapshots s
+         ON s.id=e.snapshot_id AND s.order_id=e.order_id
+       JOIN stockout_route_order_snapshot_hops sh
+         ON sh.snapshot_id=s.id AND sh.order_id=s.order_id
+            AND sh.chain_id=s.chain_id
+       JOIN stockout_route_hops h
+         ON h.id=sh.hop_id AND h.chain_id=sh.chain_id
+            AND h.sequence_no=sh.sequence_no
        JOIN orders o ON o.id=e.order_id
        JOIN commission_allocations a ON a.id=e.allocation_id
-       JOIN canonical_product_identities c ON c.id=e.canonical_product_id
-       WHERE r.original_product_id=?
-         AND r.original_merchant_id=?
-         AND r.canonical_product_id=?
-         AND r.manufacturing_year=?
-         AND r.attempt_no<=?
-         AND r.route_status IN ('restock_notified','listing_hidden')
+       WHERE e.allocation_id=? AND e.order_id=?
+         AND s.id=?
+         AND s.chain_id=?
+         AND s.hop_count=?
          AND o.status='fulfilled'
          AND a.order_id=o.id
-         AND i.route_id=r.id AND i.order_id=o.id
-         AND i.original_product_id=r.original_product_id
-         AND i.original_merchant_id=r.original_merchant_id
-         AND i.receiving_product_id=r.receiving_product_id
-         AND i.receiving_merchant_id=r.receiving_merchant_id
-         AND i.canonical_product_id=r.canonical_product_id
-         AND i.manufacturing_year=r.manufacturing_year
-         AND e.canonical_product_id=i.canonical_product_id
-         AND e.receiving_product_id=i.receiving_product_id
-         AND e.receiving_merchant_id=i.receiving_merchant_id
-         AND o.product_id=i.receiving_product_id
-         AND o.merchant_id=i.receiving_merchant_id
-         AND o.canonical_product_id=i.canonical_product_id
-         AND c.verification_status='verified'
-       ORDER BY r.attempt_no ASC, e.receiving_merchant_id ASC, e.order_id ASC`,
+         AND a.rule_version='commission-split-v2-50-20-20-10'
+       ORDER BY sh.sequence_no ASC`,
     ).bind(
-      current.original_product_id,
-      current.original_merchant_id,
-      current.canonical_product_id,
-      current.manufacturing_year,
+      source.allocation_id,
+      source.order_id,
+      current.snapshot_id,
+      current.chain_id,
       current.attempt_no,
     ).all<RouteParticipantRow>();
     if (!Array.isArray(response.results)) return fail("invalid_route_evidence");
@@ -422,8 +421,8 @@ export async function loadVerifiedReferralSettlementAttribution(
     if (evidenceIds.has(raw.evidence_id)) return fail("invalid_route_evidence");
     evidenceIds.add(raw.evidence_id);
     if (raw.order_id === source.order_id && raw.allocation_id === source.allocation_id
-      && raw.route_id === current.route_id && raw.receiving_merchant_id === current.receiving_merchant_id
-      && raw.original_merchant_id === current.original_merchant_id) {
+      && raw.route_id === current.route_id
+      && raw.receiving_merchant_id === current.receiving_merchant_id) {
       currentEvidenceIncluded = true;
     }
     merchantIds.add(raw.original_merchant_id);
