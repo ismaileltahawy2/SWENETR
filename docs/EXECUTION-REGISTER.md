@@ -2037,3 +2037,19 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Obtain green CI on the exact integrated candidate and review the exact run output before marking tested.
 - **Safety:** legacy route attempts without sequential hop and order-snapshot proof remain non-attributable. #58 writer stays blocked. No reward rows, reserve release, payout, production migration, deployment, or public activation.
 - **Evidence boundary:** this checkpoint is source review and documentation only. No code or migration was implemented and no test was run in this step.
+
+
+## #61 schema implementation checkpoint — 2026-11-01 09:16 UTC
+
+- [x] Added additive migration `0146_stockout_route_chains_and_order_snapshots.sql`.
+- [x] Added immutable route-chain headers with root product/merchant, canonical identity/year, authenticated root actor, creation source, and unique idempotency identity.
+- [x] Added append-only hop facts with sequence 1–3, parent hop, exact source and receiving product/merchant, canonical identity/year, actor/source, and idempotency identity.
+- [x] Added database checks for source-to-previous-receiver continuity, contiguous sequence, maximum three hops, no repeated receiving merchant/product, same verified canonical identity/year, source stockout, and available receiver.
+- [x] Added immutable per-order snapshot header and ordered hop child rows; the snapshot is tied to the exact pending order and selected terminal hop.
+- [x] Added fulfillment evidence guard requiring fulfilled order, its commission allocation, and the complete ordered snapshot child set.
+- [x] Added migration regression tests for A→B→C, order terminal at B before a later C hop, invalid parent/sequence/receiver/fourth-hop cases, snapshot immutability, and incomplete fulfillment evidence.
+- [ ] CircleCI result for exact test commit `086501e7dcd1c0abb6272060ddb8f60cdb5c07f5` is pending/not yet returned at this checkpoint; do not mark tests passed until exact status is success and job evidence is inspected.
+- [ ] No Worker/API handler has yet been changed to write these new chain/hop/snapshot tables. Existing `createStockoutReferral` still writes legacy origin-product attempt rows; order placement still accepts one legacy route ID. The migration is not live behavior until those handlers are integrated.
+- [ ] Fulfillment handler, current-order-only attribution resolver, and actual Worker/D1 concurrency/failure-atomicity tests remain outstanding.
+- **Safety:** legacy route records are not backfilled or promoted into chain lineage. #58 settlement writer remains blocked; no financial rewards, reserve release, payout, production migration, deployment, or public activation.
+- **Evidence boundary:** migration and test source are committed, but no local Bun execution occurred. CI verification is pending.
