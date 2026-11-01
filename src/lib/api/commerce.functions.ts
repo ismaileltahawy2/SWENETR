@@ -334,7 +334,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
        FROM orders o
        WHERE o.id=? AND o.status='pending' AND o.product_id=?
          AND o.merchant_id=? AND o.canonical_product_id=?`).bind(
-        routeSnapshotId,orderId,routeIntent.chain_id,routeIntent.hop_id,routeIntent.sequence_no,
+        routeSnapshotId,routeIntent.chain_id,routeIntent.hop_id,routeIntent.sequence_no,
         routeIntent.root_product_id,routeIntent.root_merchant_id,routeIntent.canonical_product_id,
         routeIntent.manufacturing_year,"order-route-snapshot:"+data.idempotencyKey,
         orderId,product.id,product.owner_id,product.canonical_product_id),
