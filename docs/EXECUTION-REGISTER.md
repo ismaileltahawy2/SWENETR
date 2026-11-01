@@ -1988,3 +1988,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 5. Implement Issue #58's atomic, idempotent D1 writer only after blockers 1–4 pass. Keep all destinations held; no payout, reserve release, production migration, deployment, or financial activation.
 
 **Status:** writer implementation remains blocked by evidence/schema prerequisites. This is an intentional fail-closed stop, not an implementation completion.
+
+
+### Route-lineage work item opened — 2026-11-01
+
+- Created Issue #61, `[P1][Commerce] Add sequential stockout route chains and order-specific snapshots`: https://github.com/ismaileltahawy2/SWENETR/issues/61
+- This is a separate prerequisite branch of work, not a settlement-writer implementation. It captures chain/hop identity, exact source→destination continuity, order-specific immutable snapshots, manual/system route parity, D1 atomicity, and exclusion of unrelated orders/chains.
+- Issue #58 remains blocked until Issue #61, append-only tree path-contribution persistence, and the immutable `referred_to_merchant_id` mapping are implemented and verified.
+- Latest exact-head CI observations at this checkpoint: PR #56 head `0b843d9229530942fc029f43acee995e96d61b16` = **failure** (CircleCI build 3063); PR #60 branch head after this documentation commit `0be49ee7345ad7c1e4a8125b2b86ab98004f2ba5` = **success**; PR #57 head `544007f6395d16471a7c0da2dbfad73a8e94b102` = **success** but remains based on stale PR #60 SHA `4f612b058dc0d4509a5beb22a411dc6ca2af367c`.
+- The exact CircleCI step-level failure for PR #56 remains unavailable through the current authenticated status endpoint. Issue #59 documents confirmed source-level fixture issues and the correction committed on PR #56, but does not prove the current failed job's root cause. Do not modify production guards to force a green result.
+- No local Bun, local SQLite migration suite, or real Worker/D1 integration test was run in this checkpoint. No PR merged, no deployment, no reserve release, and no payout.
