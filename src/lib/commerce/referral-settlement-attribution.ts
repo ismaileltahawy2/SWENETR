@@ -456,6 +456,10 @@ export async function loadVerifiedReferralSettlementAttribution(
       attemptNo: raw.attempt_no,
     });
   }
+  if (routeParticipants.length !== current.attempt_no
+    || routeParticipants.some((participant, index) => participant.attemptNo !== index + 1)) {
+    return fail("incomplete_route_evidence");
+  }
   if (!currentEvidenceIncluded) return fail("incomplete_route_evidence");
 
   const merchantAncestryResult = await resolveMerchantAncestries(db, [...merchantIds].sort());
