@@ -169,6 +169,25 @@ function DashboardPage() {
       setMessage("اختر المنتج النافد والمنتج المطابق المتوفر أولًا.");
       return;
     }
+    const incoming = routeHistory.filter((route) =>
+      route.receiving_product_id === routeOriginId
+      && route.chain_id !== null
+      && route.chain_sequence_no !== null
+      && route.chain_sequence_no < 3
+      && route.route_status !== "listing_hidden"
+    );
+    const activeIncoming = incoming.filter((route) =>
+      !routeHistory.some((later) =>
+        later.chain_id === route.chain_id
+        && (later.chain_sequence_no ?? 0) > (route.chain_sequence_no ?? 0)
+      )
+    );
+    const activeChainIds = [...new Set(activeIncoming.map((route) => route.chain_id).filter((id): id is string => Boolean(id)))];
+    if (activeChainIds.length > 1) {
+      setMessage("يوجد أكثر من مسار إحالة نشط لهذا المنتج. لم ننشئ إحالة لتجنب ربطها بسلسلة خاطئة؛ يلزم تحديد المسار المقصود.");
+      return;
+    }
+    const routeChainId = activeChainIds[0];
     setBusy(true);
     setMessage("");
     try {
@@ -176,6 +195,7 @@ function DashboardPage() {
         data: {
           originalProductId: routeOriginId,
           receivingProductId: routeReceiverId,
+          ...(routeChainId ? { routeChainId } : {}),
           idempotencyKey: crypto.randomUUID(),
         },
       });
@@ -410,7 +430,7 @@ function DashboardPage() {
                   <ul className="sw-notification-list">
                     {routeHistory.map((route) => (
                       <li key={route.id}>
-                        <strong>المحاولة {route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : "إحالة واردة"}</strong>
+                        <strong>المسار {route.chain_sequence_no ?? route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : "إحالة واردة"}</strong>
                         <p>{route.original_product_title} ← {route.receiving_product_title}</p>
                         <p>{route.original_merchant_name} ← {route.receiving_merchant_name}</p>
                         <small>الحالة: {stockoutRouteStatusLabel(route.route_status)} · {new Date(route.created_at).toLocaleString("ar-EG")}</small>
