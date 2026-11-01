@@ -27,6 +27,7 @@ type StockoutReferralReadback = {
   receiving_product_id: string;
   attempt_no: number;
   route_status: string;
+  chain_id: string | null;
   notification_count: number;
   origin_listing_hidden: number | null;
 };
@@ -943,6 +944,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
   .validator(z.object({
     originalProductId: z.string().trim().min(1).max(120),
     receivingProductId: z.string().trim().min(1).max(120),
+    routeChainId: z.string().trim().min(1).max(120).optional(),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
@@ -957,14 +959,17 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const db = requireDb().withSession("first-primary");
     const readExistingRoute = () => db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
-              r.attempt_no,r.route_status,
+              r.attempt_no,r.route_status,l.chain_id,
               (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                WHERE n.route_id=r.id AND n.kind='stockout_referral'
                  AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
               (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
                            THEN 1 ELSE 0 END
-               FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
-       FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
+               FROM products p WHERE p.id=ch.root_product_id) AS origin_listing_hidden
+       FROM stockout_referral_routes r
+       LEFT JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+       LEFT JOIN stockout_route_chains ch ON ch.id=l.chain_id
+       WHERE r.idempotency_key=? LIMIT 1`,
     ).bind(data.idempotencyKey).first<StockoutReferralReadback>();
 
     const existing = await readExistingRoute();
@@ -974,7 +979,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         return { ok: false as const, message: "لا تملك صلاحية الاطلاع على نتيجة هذه الإحالة." };
       }
       if (existing.original_product_id !== data.originalProductId
-        || existing.receiving_product_id !== data.receivingProductId) {
+        || existing.receiving_product_id !== data.receivingProductId
+        || !existing.chain_id
+        || (data.routeChainId !== undefined && existing.chain_id !== data.routeChainId)) {
         return { ok: false as const, message: "مفتاح العملية مستخدم لإحالة مختلفة؛ استخدم مفتاحًا جديدًا." };
       }
       const expectedStatus = existing.attempt_no === 3 ? "listing_hidden" : "restock_notified";
@@ -983,7 +990,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         return { ok: false as const, message: "يوجد سجل سابق غير مكتمل لهذه الإحالة؛ لم نعتبره نجاحًا، ويلزم مراجعة سجل الإحالة قبل أي إعادة محاولة." };
       }
       return { ok: true as const, repeated: true as const, routeId: existing.id,
-        attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden",
+        routeChainId: existing.chain_id, attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden",
         message: "الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها." };
     }
 
@@ -1008,6 +1015,46 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       || origin.verification_status !== "verified"
       || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون تابعًا لك، نافد المخزون، موثق الهوية، وله 3 مبيعات مكتملة على الأقل." };
+    }
+
+    let routeChainId = data.routeChainId ?? uuid();
+    let chainSequenceNo = 1;
+    let parentHopId: string | null = null;
+    let rootProductId = origin.id;
+    let rootMerchantId = actor.id;
+
+    if (data.routeChainId) {
+      const chain = await db.prepare(
+        `SELECT ch.root_product_id,ch.root_merchant_id,ch.canonical_product_id,
+                ch.manufacturing_year,COUNT(h.id) AS hop_count,
+                (SELECT last_h.id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_hop_id,
+                (SELECT last_h.receiving_product_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_product_id,
+                (SELECT last_h.receiving_merchant_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_merchant_id
+         FROM stockout_route_chains ch
+         LEFT JOIN stockout_route_hops h ON h.chain_id=ch.id
+         WHERE ch.id=? GROUP BY ch.id LIMIT 1`,
+      ).bind(data.routeChainId).first<{
+        root_product_id:string; root_merchant_id:string; canonical_product_id:string;
+        manufacturing_year:string; hop_count:number; last_hop_id:string|null;
+        last_receiving_product_id:string|null; last_receiving_merchant_id:string|null;
+      }>();
+
+      if (!chain || chain.hop_count < 1 || chain.hop_count >= 3
+        || !chain.last_hop_id
+        || chain.last_receiving_product_id !== origin.id
+        || chain.last_receiving_merchant_id !== actor.id
+        || chain.canonical_product_id !== origin.canonical_product_id
+        || chain.manufacturing_year !== origin.manufacturing_year) {
+        return { ok: false as const, message: "سلسلة الإحالة غير صالحة أو لم يعد المنتج الحالي هو آخر مستقبِل موثق فيها؛ لم يتم إنشاء إحالة جديدة." };
+      }
+      chainSequenceNo = chain.hop_count + 1;
+      parentHopId = chain.last_hop_id;
+      rootProductId = chain.root_product_id;
+      rootMerchantId = chain.root_merchant_id;
+      routeChainId = data.routeChainId;
     }
 
     const receiver = await db.prepare(
@@ -1038,14 +1085,37 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const routeId = uuid();
     const originNotificationId = uuid();
     const receiverNotificationId = uuid();
-    const finalAttempt = attemptNo === 3;
+    const finalAttempt = chainSequenceNo === 3;
+    const hopId = uuid();
     const title = finalAttempt ? "إحالة نفاد المخزون — الإحالة الأخيرة" : "إحالة منتج نافد المخزون";
     const originMessage = finalAttempt
       ? "تم إنشاء الإحالة الثالثة لهذا المنتج. تم إخفاء عرضه من لوحة التاجر وفق حد الإحالات."
       : "تم توجيه طلبات هذا المنتج إلى تاجر آخر موثوق بسبب نفاد المخزون. يمكنك متابعة سجل الإحالة.";
     const receiverMessage = "تم توجيه العملاء إليك لمنتج مطابق لهوية المنتج الموثقة. راجع المخزون والطلبات من لوحة التاجر.";
 
+    const chainCreateOffset = data.routeChainId ? 0 : 1;
+    const routeInsertIndex = chainCreateOffset + 1;
+    const linkInsertIndex = routeInsertIndex + 1;
+    const originNotificationIndex = linkInsertIndex + 1;
+    const receiverNotificationIndex = linkInsertIndex + 2;
+    const routeStatusIndex = linkInsertIndex + 3;
     const statements = [
+      ...(data.routeChainId ? [] : [db.prepare(
+        `INSERT INTO stockout_route_chains
+          (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+           created_by_user_id,creation_source,idempotency_key)
+         VALUES (?,?,?,?,?,?,'manual',?)`,
+      ).bind(routeChainId,rootProductId,rootMerchantId,origin.canonical_product_id,
+        origin.manufacturing_year,actor.id,"route-chain:"+data.idempotencyKey)]),
+      db.prepare(
+        `INSERT INTO stockout_route_hops
+          (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+           receiving_product_id,receiving_merchant_id,canonical_product_id,
+           manufacturing_year,actor_user_id,creation_source,idempotency_key)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?)`,
+      ).bind(hopId,routeChainId,chainSequenceNo,parentHopId,origin.id,actor.id,
+        receiver.id,receiver.owner_id,origin.canonical_product_id,origin.manufacturing_year,
+        actor.id,"route-hop:"+data.idempotencyKey),
       db.prepare(
         `INSERT INTO stockout_referral_routes
           (id,original_product_id,original_merchant_id,receiving_product_id,
@@ -1056,6 +1126,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
         origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
         attemptNo,data.idempotencyKey),
+      db.prepare(
+        "INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id) VALUES (?,?,?)",
+      ).bind(routeId,routeChainId,hopId),
       db.prepare(
         "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
       ).bind(originNotificationId,actor.id,routeId,title,originMessage),
@@ -1070,8 +1143,11 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     if (finalAttempt) {
       statements.push(
         db.prepare(
-          "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
-        ).bind(routeId),
+          "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=?",
+        ).bind(routeId,attemptNo),
+        db.prepare(
+          "UPDATE products SET status='paused',deleted_at=COALESCE(deleted_at,datetime('now')) WHERE id=? AND stock=0 AND status='active' AND deleted_at IS NULL",
+        ).bind(rootProductId),
       );
     }
 
@@ -1090,8 +1166,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                   WHERE n.route_id=r.id AND n.kind='stockout_referral'
                     AND n.user_id IN (?,?))=2
              AND (?=0 OR EXISTS (
-               SELECT 1 FROM products p
-               WHERE p.id=r.original_product_id AND p.status='paused'
+               SELECT 1 FROM stockout_route_legacy_hop_links l
+               JOIN stockout_route_chains ch ON ch.id=l.chain_id
+               JOIN products p ON p.id=ch.root_product_id
+               WHERE l.route_id=r.id AND p.status='paused'
                  AND p.deleted_at IS NOT NULL AND p.stock=0
              ))
          )`,
@@ -1106,9 +1184,14 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
     if (batchOutcome.kind === "batch") {
       const results = batchOutcome.value;
-      if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
-        || !results[2]?.meta?.changes || !results[3]?.meta?.changes
-        || (finalAttempt && !results[4]?.meta?.changes)) {
+      if ((data.routeChainId === undefined && !results[0]?.meta?.changes)
+        || !results[chainCreateOffset]?.meta?.changes
+        || !results[routeInsertIndex]?.meta?.changes
+        || !results[linkInsertIndex]?.meta?.changes
+        || !results[originNotificationIndex]?.meta?.changes
+        || !results[receiverNotificationIndex]?.meta?.changes
+        || !results[routeStatusIndex]?.meta?.changes
+        || (finalAttempt && !results[routeStatusIndex + 1]?.meta?.changes)) {
         return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
       }
     } else if (batchOutcome.kind === "readback") {
@@ -1122,7 +1205,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
           return { ok: false as const, message: "يوجد سجل سابق غير مكتمل لهذه الإحالة؛ لم نعتبره نجاحًا، ويلزم مراجعة سجل الإحالة قبل أي إعادة محاولة." };
         }
         return { ok: true as const, repeated: true as const, routeId: retry.id,
-          attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden",
+          routeChainId: retry.chain_id, attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden",
           message: "الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها." };
       }
       return { ok: false as const, message: "رفضت قاعدة البيانات إنشاء الإحالة؛ تحقق من أهلية المنتج وتسلسل الإحالات قبل إعادة المحاولة." };
@@ -1130,8 +1213,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تعذر التحقق من نتيجة الإحالة بعد انقطاع الاتصال؛ لم نكرر العملية تلقائيًا حتى لا ننشئ إحالة مزدوجة." };
     }
 
-    return { ok: true as const, repeated: false as const, routeId, attemptNo,
-      listingHidden: finalAttempt,
+    return { ok: true as const, repeated: false as const, routeId, routeChainId, hopId,
+      chainSequenceNo, attemptNo, listingHidden: finalAttempt,
       message: finalAttempt
         ? "تم إنشاء الإحالة الثالثة، وإخطار الطرفين، وإخفاء عرض المنتج من لوحة التاجر."
         : "تم إنشاء الإحالة وإخطار التاجرين بنجاح." };
