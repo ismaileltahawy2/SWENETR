@@ -1085,6 +1085,23 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون تابعًا لك، نافد المخزون، موثق الهوية، وله 3 مبيعات مكتملة على الأقل." };
     }
 
+    if (!data.routeChainId) {
+      const existingLineage = await db.prepare(
+        `SELECT ch.id
+         FROM stockout_route_chains ch
+         WHERE ch.root_product_id=?
+            OR EXISTS (
+              SELECT 1 FROM stockout_route_hops h
+              WHERE h.chain_id=ch.id
+                AND (h.source_product_id=? OR h.receiving_product_id=?)
+            )
+         LIMIT 1`,
+      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      if (existingLineage) {
+        return { ok: false as const, message: "هذا المنتج مرتبط بالفعل بسلسلة إحالة موثقة. يجب متابعة السلسلة نفسها من آخر تاجر مستقبِل؛ لا يمكن بدء مسار بديل أو تغيير المسار الأصلي." };
+      }
+    }
+
     let routeChainId = data.routeChainId ?? uuid();
     let chainSequenceNo = 1;
     let parentHopId: string | null = null;
