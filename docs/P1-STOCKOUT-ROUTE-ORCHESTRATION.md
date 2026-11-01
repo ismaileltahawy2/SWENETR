@@ -231,3 +231,12 @@ The integrated branch contains migrations through `0145_referral_settlement_mult
 ### Execution guard
 
 Do not begin the settlement writer (#58), create transaction reward rows, release reserves, pay beneficiaries, or enable any financial state transition based on legacy route attempts. #61 must be implemented and its exact Worker/D1 acceptance evidence reviewed first. This checkpoint is a source/design review only; no tests were run and no code/migration is claimed implemented.
+
+
+## Schema implementation status — 2026-11-01 09:16 UTC
+
+Migration `0146_stockout_route_chains_and_order_snapshots.sql` and migration-level regression cases are now committed on the integrated candidate branch.
+
+The schema deliberately keeps the legacy `stockout_referral_routes`, `stockout_route_order_intents`, and `stockout_route_fulfilled_evidence` relations intact. It does not synthesize chain/hop evidence from their product-level attempt numbers. New financial attribution must use only `stockout_route_order_snapshots`, its ordered `stockout_route_order_snapshot_hops`, and `stockout_route_order_fulfillment_evidence`.
+
+The new migration test coverage is source code only until CI runs successfully on the exact commit. No local Bun test has been run. The API integration, fulfillment integration, current-order-only attribution rewrite, and Worker/D1 concurrency/atomicity tests are still not implemented.
