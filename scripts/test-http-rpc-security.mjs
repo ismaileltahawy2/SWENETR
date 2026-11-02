@@ -566,15 +566,73 @@ VALUES
   if (orderBPlaced.response.status >= 500 || orderBPlaced.okValue?.s !== 2) {
     throw new Error("Order terminating at hop B did not persist its route snapshot: " + orderBPlaced.body.slice(0, 900));
   }
-  for (const status of ["accepted", "fulfilled"]) {
-    const result = await postServerFunction(id, {
-      orderId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-        "SELECT id FROM orders WHERE idempotency_key='20000000-0000-4000-8000-000000000004';"])).match(/[0-9a-f-]{36}/i)?.[0],
-      status,
-    }, { cookie: "swenetr_session=rpc-session-merchant-b" });
-    if (result.response.status >= 500 || result.okValue?.s !== 2) {
-      throw new Error("Order terminating at hop B failed " + status + ": " + result.body.slice(0, 900));
-    }
+  const orderBIdForFulfillment = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id FROM orders WHERE idempotency_key='20000000-0000-4000-8000-000000000004';"]).match(/[0-9a-f-]{36}/i)?.[0];
+  if (!orderBIdForFulfillment) throw new Error("Could not read the order terminating at hop 1 before fulfillment.");
+  const orderBAccepted = await postServerFunction(id, {
+    orderId: orderBIdForFulfillment,
+    status: "accepted",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (orderBAccepted.response.status >= 500 || orderBAccepted.okValue?.s !== 2) {
+    throw new Error("Order terminating at hop B could not be accepted: " + orderBAccepted.body.slice(0, 900));
+  }
+
+  // Drop the caller-facing response after the Worker has committed fulfillment.
+  // The next request must verify the existing ledger and return idempotent success.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  const fulfillmentDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const fulfillmentProxyAddress = responseDropProxy.address();
+  if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") {
+    throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
+  }
+  let fulfillmentResponseWasDropped = false;
+  try {
+    await postServerFunction(id, {
+      orderId: orderBIdForFulfillment,
+      status: "fulfilled",
+    }, {
+      endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
+      cookie: "swenetr_session=rpc-session-merchant-b",
+    });
+  } catch {
+    fulfillmentResponseWasDropped = true;
+  }
+  if (!fulfillmentResponseWasDropped) {
+    throw new Error("Fulfillment response-drop proxy unexpectedly delivered the Worker response.");
+  }
+  await fulfillmentDropProxyClosed;
+  responseDropProxy = undefined;
+  const fulfillmentReplay = await postServerFunction(id, {
+    orderId: orderBIdForFulfillment,
+    status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (fulfillmentReplay.response.status >= 500 || fulfillmentReplay.okValue?.s !== 2) {
+    throw new Error("Fulfillment replay after a dropped post-commit response did not verify the existing ledger: " + fulfillmentReplay.body.slice(0, 900));
+  }
+  const fulfillmentReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM orders WHERE id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='" + orderBIdForFulfillment + "' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM stockout_route_order_fulfillment_evidence WHERE order_id='" + orderBIdForFulfillment + "') AS state;"]);
+  if (!fulfillmentReplayState.includes("fulfilled|1|1|1")) {
+    throw new Error("Fulfillment replay duplicated or failed to preserve the exact commission and route evidence: " + fulfillmentReplayState);
   }
 
   const competingNextHops = [
