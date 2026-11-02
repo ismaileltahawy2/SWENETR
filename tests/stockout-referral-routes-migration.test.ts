@@ -2076,7 +2076,7 @@ test("order route snapshots reject mutation and fulfillment without the complete
       VALUES ('snapshot-guard-wrong-root-header','snapshot-guard-wrong-root-order',
               'chain-snapshot-guard','snapshot-guard-hop',1,'receiver-product','merchant-a',
               'canonical-1','2025','snapshot-guard-wrong-root-header-key')
-    `).run()).toThrow(/verified route chain/);
+    `).run()).toThrow(/complete verified route terminal/);
 
         db.query("UPDATE orders SET status='fulfilled' WHERE id='snapshot-guard-order'").run();
     db.query(`
