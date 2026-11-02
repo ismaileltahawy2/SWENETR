@@ -2149,3 +2149,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] No local Bun run is claimed. Real Worker/D1 atomic writer, retry, concurrency, rollback, and populated-database migration acceptance remain open.
 - **Owner decision remains open:** do not modify `referred_to_merchant_id` or create transaction-referral reward rows until Issue #63 is explicitly approved.
 - **Safety:** no settlement writer, reserve release, payout, production migration, deployment, or public financial activation.
+
+## Fixture integrity correction — 2026-11-02 22:20 UTC
+
+- [x] Corrected the secondary-chain fixtures in the referral settlement integration test to use distinct root products. Migration 0147 enforces one chain per root product; reusing the A→B→C root product for an unrelated chain would violate that invariant.
+- [x] The separate wrong-chain fixture remains a real, valid chain/hop with the same root merchant and canonical product identity, but now uses its own distinct root product as required by the schema.
+- [x] The terminal-at-B fixture likewise has its own root product, so it tests the terminal boundary without violating cross-chain product exclusivity.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact test head `5a862082c45b18960d87349d8d4d7b8cee57f303`.
+- [ ] No local Bun run is claimed. Real Worker/D1 writer acceptance remains outstanding.
