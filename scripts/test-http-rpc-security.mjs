@@ -496,8 +496,175 @@ VALUES
   }
   console.log("[http-rpc-security] different-key concurrent stockout requests preserved a contiguous attempt sequence, unique receivers, and exactly two notifications per committed route.");
 
+  // Real Worker/D1 chain tests: first-hop race, same-key replay, concurrent
+  // competing next hops, order-specific snapshots, fulfillment evidence, and
+  // third-hop root listing closure.
+  const forkRequests = [
+    {
+      originalProductId: "rpc-chain-fork-root",
+      receivingProductId: "rpc-chain-fork-receiver-c",
+      idempotencyKey: "20000000-0000-4000-8000-000000000001",
+    },
+    {
+      originalProductId: "rpc-chain-fork-root",
+      receivingProductId: "rpc-chain-fork-receiver-d",
+      idempotencyKey: "20000000-0000-4000-8000-000000000002",
+    },
+  ];
+  const forkResults = await Promise.all(forkRequests.map((data) =>
+    postServerFunction(createStockoutReferralId, data, { cookie: "swenetr_session=rpc-session-merchant-a" })
+  ));
+  if (forkResults.some((result) => result.response.status >= 500)) {
+    throw new Error("Concurrent first-hop chain creation returned a Worker error: " +
+      JSON.stringify(forkResults.map((result) => result.body.slice(0, 800))));
+  }
+  if (forkResults.filter((result) => result.okValue?.s === 2).length !== 1) {
+    throw new Error("Concurrent first-hop requests must commit exactly one chain for the same root product: " +
+      JSON.stringify(forkResults.map((result) => ({ status: result.response.status, ok: result.okValue }))));
+  }
+  const forkState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chains WHERE root_product_id='rpc-chain-fork-root')||'|'||(SELECT COUNT(*) FROM stockout_route_hops h JOIN stockout_route_chains c ON c.id=h.chain_id WHERE c.root_product_id='rpc-chain-fork-root')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-chain-fork-root')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-chain-fork-root' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) AS state;"]);
+  if (!forkState.includes("1|1|1|2")) {
+    throw new Error("First-hop concurrent requests created a fork or incomplete notification set: " + forkState);
+  }
 
+  const routeOnePayload = {
+    originalProductId: "rpc-chain-root-a",
+    receivingProductId: "rpc-chain-receiver-b",
+    idempotencyKey: "20000000-0000-4000-8000-000000000003",
+  };
+  const routeOne = await postServerFunction(createStockoutReferralId, routeOnePayload, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (routeOne.response.status >= 500 || routeOne.okValue?.s !== 2) {
+    throw new Error("First sequential route hop A→B failed through the Worker: " + routeOne.body.slice(0, 900));
+  }
+  const routeOneReplay = await postServerFunction(createStockoutReferralId, routeOnePayload, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (routeOneReplay.response.status >= 500 || routeOneReplay.okValue?.s !== 2) {
+    throw new Error("Same-key first-hop retry did not reconcile the committed route: " + routeOneReplay.body.slice(0, 900));
+  }
+  const routeOneLookup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.id||'|'||l.chain_id||'|'||l.hop_id AS state FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id WHERE r.idempotency_key='20000000-0000-4000-8000-000000000003';"]);
+  const routeOneMatch = routeOneLookup.match(/([0-9a-f-]{36})\|([0-9a-f-]{36})\|([0-9a-f-]{36})/i);
+  if (!routeOneMatch) throw new Error("Could not read the exact A→B route chain identifiers: " + routeOneLookup);
+  const [, routeOneId, routeChainId] = routeOneMatch;
 
+  const orderBKey = "20000000-0000-4000-8000-000000000004";
+  const orderBPayload = {
+    productId: "rpc-chain-receiver-b",
+    stockoutRouteId: routeOneId,
+    customerName: "Route chain terminal B customer",
+    phone: "01000000201",
+    address: "Local Worker integration test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: orderBKey,
+  };
+  const orderBPlaced = await postServerFunction(placeOrderId, orderBPayload);
+  if (orderBPlaced.response.status >= 500 || orderBPlaced.okValue?.s !== 2) {
+    throw new Error("Order terminating at hop B did not persist its route snapshot: " + orderBPlaced.body.slice(0, 900));
+  }
+  for (const status of ["accepted", "fulfilled"]) {
+    const result = await postServerFunction(id, {
+      orderId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+        "SELECT id FROM orders WHERE idempotency_key='20000000-0000-4000-8000-000000000004';"])).match(/[0-9a-f-]{36}/i)?.[0],
+      status,
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+    if (result.response.status >= 500 || result.okValue?.s !== 2) {
+      throw new Error("Order terminating at hop B failed " + status + ": " + result.body.slice(0, 900));
+    }
+  }
+
+  const competingNextHops = [
+    {
+      productId: "rpc-chain-receiver-c",
+      merchantId: "rpc-merchant-c",
+      cookie: "swenetr_session=rpc-session-merchant-c",
+      idempotencyKey: "20000000-0000-4000-8000-000000000005",
+    },
+    {
+      productId: "rpc-chain-receiver-d",
+      merchantId: "rpc-merchant-d",
+      cookie: "swenetr_session=rpc-session-merchant-d",
+      idempotencyKey: "20000000-0000-4000-8000-000000000006",
+    },
+  ];
+  const nextHopResults = await Promise.all(competingNextHops.map((candidate) =>
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-chain-receiver-b",
+      receivingProductId: candidate.productId,
+      routeChainId,
+      idempotencyKey: candidate.idempotencyKey,
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" })
+  ));
+  if (nextHopResults.some((result) => result.response.status >= 500) ||
+      nextHopResults.filter((result) => result.okValue?.s === 2).length !== 1) {
+    throw new Error("Concurrent competing next hops must commit exactly one sequential hop: " +
+      JSON.stringify(nextHopResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
+  }
+  const winningIndex = nextHopResults.findIndex((result) => result.okValue?.s === 2);
+  const winningHop = competingNextHops[winningIndex];
+  const losingHop = competingNextHops[1 - winningIndex];
+  const routeTwoLookup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.id||'|'||l.chain_id||'|'||h.sequence_no||'|'||r.receiving_product_id AS state FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id JOIN stockout_route_hops h ON h.id=l.hop_id WHERE r.idempotency_key='" + winningHop.idempotencyKey + "';"]);
+  const routeTwoMatch = routeTwoLookup.match(/([0-9a-f-]{36})\|([0-9a-f-]{36})\|2\|([a-z0-9-]+)/i);
+  if (!routeTwoMatch || routeTwoMatch[2] !== routeChainId || routeTwoMatch[3] !== winningHop.productId) {
+    throw new Error("Winning next hop was not persisted as sequence 2 on the original chain: " + routeTwoLookup);
+  }
+  const [, routeTwoId] = routeTwoMatch;
+
+  const orderWinnerKey = "20000000-0000-4000-8000-000000000007";
+  const orderWinnerPayload = {
+    productId: winningHop.productId,
+    stockoutRouteId: routeTwoId,
+    customerName: "Route chain terminal hop 2 customer",
+    phone: "01000000202",
+    address: "Local Worker integration test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: orderWinnerKey,
+  };
+  const orderWinnerPlaced = await postServerFunction(placeOrderId, orderWinnerPayload);
+  if (orderWinnerPlaced.response.status >= 500 || orderWinnerPlaced.okValue?.s !== 2) {
+    throw new Error("Order terminating at hop 2 did not persist its exact route snapshot: " + orderWinnerPlaced.body.slice(0, 900));
+  }
+  const orderWinnerId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id FROM orders WHERE idempotency_key='" + orderWinnerKey + "';"]).match(/[0-9a-f-]{36}/i)?.[0];
+  if (!orderWinnerId) throw new Error("Could not read the order terminating at hop 2.");
+  for (const status of ["accepted", "fulfilled"]) {
+    const result = await postServerFunction(id, { orderId: orderWinnerId, status }, {
+      cookie: winningHop.cookie,
+    });
+    if (result.response.status >= 500 || result.okValue?.s !== 2) {
+      throw new Error("Order terminating at hop 2 failed " + status + ": " + result.body.slice(0, 900));
+    }
+  }
+
+  const thirdHop = await postServerFunction(createStockoutReferralId, {
+    originalProductId: winningHop.productId,
+    receivingProductId: losingHop.productId,
+    routeChainId,
+    idempotencyKey: "20000000-0000-4000-8000-000000000008",
+  }, { cookie: winningHop.cookie });
+  if (thirdHop.response.status >= 500 || thirdHop.okValue?.s !== 2) {
+    throw new Error("Third sequential route hop did not complete and hide the root listing: " + thirdHop.body.slice(0, 900));
+  }
+
+  const orderBId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id FROM orders WHERE idempotency_key='" + orderBKey + "';"]).match(/[0-9a-f-]{36}/i)?.[0];
+  if (!orderBId) throw new Error("Could not read the order terminating at hop 1.");
+  const routeSnapshotState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_hops WHERE chain_id='" + routeChainId + "')||'|'||(SELECT hop_count FROM stockout_route_order_snapshots WHERE order_id='" + orderBId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_snapshot_hops WHERE order_id='" + orderBId + "')||'|'||(SELECT hop_count FROM stockout_route_order_snapshots WHERE order_id='" + orderWinnerId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_snapshot_hops WHERE order_id='" + orderWinnerId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_fulfillment_evidence WHERE order_id IN ('" + orderBId + "','" + orderWinnerId + "'))||'|'||(SELECT status FROM products WHERE id='rpc-chain-root-a')||'|'||(SELECT route_status FROM stockout_referral_routes WHERE idempotency_key='20000000-0000-4000-8000-000000000008') AS state;"]);
+  if (!routeSnapshotState.includes("3|1|1|2|2|2|paused|listing_hidden")) {
+    throw new Error("Per-order snapshots changed after later hops or fulfillment evidence/root closure is incomplete: " + routeSnapshotState);
+  }
+  const orderBReplay = await postServerFunction(placeOrderId, orderBPayload);
+  if (orderBReplay.response.status >= 500 || orderBReplay.okValue?.s !== 2) {
+    throw new Error("Same-key order retry stopped reconciling after the route chain advanced: " + orderBReplay.body.slice(0, 900));
+  }
+  console.log("[http-rpc-security] Worker/D1 verified first-hop fork prevention, same-key route replay, competing sequential hops, hop-1/hop-2 immutable order snapshots, fulfillment evidence, and third-hop root listing closure.");
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
