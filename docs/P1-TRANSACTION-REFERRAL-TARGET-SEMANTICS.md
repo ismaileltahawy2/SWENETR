@@ -102,3 +102,18 @@ The trace confirms that no active TypeScript payout/reporting reader currently f
 Do not infer “next hop” or “previous hop” solely from the distinct-merchant trigger. It only establishes inequality. Keep the scalar unpopulated by any writer until the owner-approved target meaning is explicitly selected. The normalized route-participation evidence relation remains the safe way to preserve every participant and hop without changing the one-aggregate-reward-per-beneficiary financial cardinality.
 
 No migration, runtime writer, reward insert, reserve reclassification, payout or production data change was made by this trace.
+
+## 8. Existing owner-approval candidate and remaining evidence gap
+
+The earlier settlement design document already records a **recommended interpretation for owner approval**; it is not an approved policy decision:
+
+- Set `referred_to_merchant_id` to the direct receiving merchant on the first ordered hop where the beneficiary is the source merchant.
+- For a beneficiary who appears only as a receiver and has no outgoing hop in the order snapshot, store `NULL`; never self-reference or invent a target.
+- Preserve every source/receiver role in a separate append-only `transaction_referral_reward_route_participants` child ledger. The aggregate reward remains the only financial destination and the equal horizontal amount is unchanged.
+- Extend each immutable route participant snapshot with the exact `chainId`, `hopId`, and `sequenceNo` so the child ledger can be checked against the order's exact ordered snapshot.
+
+This candidate is coherent with the distinct-merchant insert guard and handles the terminal receiver without a synthetic target. However, it requires changing `referred_to_merchant_id` from NOT NULL to nullable through a reviewed table rebuild/additive compatibility migration, adding the child evidence table, extending snapshot validation, and testing the deterministic first-outgoing-hop projection. It must not be implemented until the owner explicitly approves this interpretation.
+
+### Newly confirmed snapshot gap
+
+The current resolver does query each exact ordered hop from `stockout_route_order_snapshot_hops` and the matching `stockout_route_hops`; it currently serializes the hop ID in the legacy `routeId` field and the sequence in `attemptNo`, but does not expose explicit `chainId`, `hopId`, or `sequenceNo` fields in the typed immutable snapshot. The source database does contain those identities. Before the participant child ledger is implemented, the snapshot contract should carry these explicit values and the database insertion guard should independently verify them against the exact order snapshot. Do not infer hop lineage from `routeId` or `attemptNo` in a future writer without first versioning and testing the contract.
