@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { loadVerifiedReferralSettlementAttribution } from "../src/lib/commerce/referral-settlement-attribution";
+import { buildReferralSettlementAttributionSnapshot } from "../src/lib/commerce/referral-settlement-snapshot";
 
 function createDatabase() {
   const db = new Database(":memory:");
@@ -341,6 +342,144 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       routeIds: ["route-2"],
       hasTransactionAttribution: true,
     });
+  } finally {
+    db.close();
+  }
+});
+
+test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement database guard", async () => {
+  const db = createDatabase();
+  try {
+    for (const id of ["merchant-a", "merchant-b", "merchant-c"]) insertUser(db, id, "merchant");
+    db.query(
+      `INSERT INTO canonical_product_identities
+        (id,brand,model,condition,canonical_key,verification_status,verified_at)
+       VALUES ('canonical-1','Fixture','Model','new',
+         '[\\"fixture\\",\\"model\\",\\"2025\\",\\"\\",\\"\\",\\"\\",\\"\\",\\"new\\",\\"\\",\\"\\"]',
+         'verified','2026-11-03T00:00:00Z')`,
+    ).run();
+
+    for (const [id, ownerId, stock] of [
+      ["origin-product", "merchant-a", 0],
+      ["receiver-product-b", "merchant-b", 5],
+      ["receiver-product-c", "merchant-c", 5],
+    ] as const) {
+      db.query(
+        `INSERT INTO products
+          (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+         VALUES (?,?,?,10000,?,'active','canonical-1')`,
+      ).run(id, ownerId, id, stock);
+    }
+
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-a-b-c','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-key-a-b-c')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-a-b','chain-a-b-c',1,NULL,'origin-product','merchant-a',
+              'receiver-product-b','merchant-b','canonical-1','2025',
+              'merchant-a','manual','hop-key-a-b')
+    `).run();
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-b'").run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-b-c','chain-a-b-c',2,'hop-a-b','receiver-product-b','merchant-b',
+              'receiver-product-c','merchant-c','canonical-1','2025',
+              'merchant-b','system_recommended','hop-key-b-c')
+    `).run();
+
+    insertOrder(db, {
+      id: "order-a-b-c",
+      productId: "receiver-product-c",
+      merchantId: "merchant-c",
+      status: "pending",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-a-b-c','order-a-b-c','chain-a-b-c','hop-b-c',2,
+              'origin-product','merchant-a','canonical-1','2025','snapshot-key-a-b-c')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-c',1,'snapshot-a-b-c','chain-a-b-c','hop-a-b')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-c',2,'snapshot-a-b-c','chain-a-b-c','hop-b-c')
+    `).run();
+
+    fulfillOrder(db, "order-a-b-c");
+    insertAllocation(db, {
+      id: "allocation-a-b-c",
+      orderId: "order-a-b-c",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-a-b-c','snapshot-a-b-c','order-a-b-c',
+              'allocation-a-b-c','chain-a-b-c','hop-b-c',2)
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-a-b-c','allocation-a-b-c','referral',40,'held_for_review')
+    `).run();
+
+    const attribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-a-b-c",
+    );
+    expect(attribution).toMatchObject({
+      ok: true,
+      orderId: "order-a-b-c",
+      eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
+      routeIds: ["hop-a-b", "hop-b-c"],
+      routeParticipants: [
+        { evidenceId: "fulfillment-a-b-c:hop-a-b", routeId: "hop-a-b", attemptNo: 1 },
+        { evidenceId: "fulfillment-a-b-c:hop-b-c", routeId: "hop-b-c", attemptNo: 2 },
+      ],
+    });
+    if (!attribution.ok) throw new Error("Expected verified v2 route attribution.");
+
+    const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
+    expect(snapshot.transactionReferral.beneficiaryMerchantIds)
+      .toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c",
+      "EGP",
+      JSON.stringify(snapshot),
+      "preparing",
+      null,
+    )).not.toThrow();
+
+    const stored = db.query(
+      "SELECT attribution_snapshot FROM commission_referral_settlements WHERE id='settlement-a-b-c'",
+    ).get() as { attribution_snapshot: string };
+    expect(JSON.parse(stored.attribution_snapshot)).toEqual(snapshot);
   } finally {
     db.close();
   }
