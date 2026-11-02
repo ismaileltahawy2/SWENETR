@@ -350,9 +350,99 @@ VALUES
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
+  // Dedicated immutable-chain fixtures: each source merchant has three completed
+  // sales for the exact canonical identity before it can originate a route hop.
+  const routeChainSeedPath = join(tempDir, "route-chain-seed.sql");
+  writeFileSync(routeChainSeedPath, `
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-route-chain','SWENETR Test Brand','RPC Sequential Route Chain','new','["SWENETR Test Brand","RPC Sequential Route Chain","2024","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-route-fork','SWENETR Test Brand','RPC Route Fork Race','new','["SWENETR Test Brand","RPC Route Fork Race","2023","new"]','verified',datetime('now'));
+INSERT INTO sessions (id,user_id,expires_at) VALUES ('rpc-session-merchant-c','rpc-merchant-c',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at) VALUES ('rpc-session-merchant-d','rpc-merchant-d',datetime('now','+1 day'));
+
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES
+ ('rpc-chain-root-a','rpc-merchant-a','Route chain root A',1000,'EGP',0,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-receiver-b','rpc-merchant-b','Route chain receiver B',1000,'EGP',1,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-receiver-c','rpc-merchant-c','Route chain receiver C',1000,'EGP',1,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-receiver-d','rpc-merchant-d','Route chain receiver D',1000,'EGP',1,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-a','rpc-merchant-a','Route chain A history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b','rpc-merchant-b','Route chain B history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c','rpc-merchant-c','Route chain C history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d','rpc-merchant-d','Route chain D history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-fork-root','rpc-merchant-a','Route chain concurrent root',1000,'EGP',0,'active','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-receiver-c','rpc-merchant-c','Route fork receiver C',1000,'EGP',5,'active','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-receiver-d','rpc-merchant-d','Route fork receiver D',1000,'EGP',5,'active','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-history-a','rpc-merchant-a','Route fork A history',1000,'EGP',5,'active','rpc-canonical-route-fork');
+
+INSERT INTO orders
+ (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+  unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+ ('rpc-chain-history-a-1','rpc-chain-history-a','rpc-merchant-a','Chain A customer 1','01000000101','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-a-2','rpc-chain-history-a','rpc-merchant-a','Chain A customer 2','01000000102','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-a-3','rpc-chain-history-a','rpc-merchant-a','Chain A customer 3','01000000103','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b-1','rpc-chain-history-b','rpc-merchant-b','Chain B customer 1','01000000104','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b-2','rpc-chain-history-b','rpc-merchant-b','Chain B customer 2','01000000105','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b-3','rpc-chain-history-b','rpc-merchant-b','Chain B customer 3','01000000106','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c-1','rpc-chain-history-c','rpc-merchant-c','Chain C customer 1','01000000107','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c-2','rpc-chain-history-c','rpc-merchant-c','Chain C customer 2','01000000108','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c-3','rpc-chain-history-c','rpc-merchant-c','Chain C customer 3','01000000109','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d-1','rpc-chain-history-d','rpc-merchant-d','Chain D customer 1','01000000110','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d-2','rpc-chain-history-d','rpc-merchant-d','Chain D customer 2','01000000111','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d-3','rpc-chain-history-d','rpc-merchant-d','Chain D customer 3','01000000112','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-fork-history-a-1','rpc-chain-fork-history-a','rpc-merchant-a','Fork A customer 1','01000000113','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-history-a-2','rpc-chain-fork-history-a','rpc-merchant-a','Fork A customer 2','01000000114','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-history-a-3','rpc-chain-fork-history-a','rpc-merchant-a','Fork A customer 3','01000000115','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-fork');
+`);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", routeChainSeedPath]);
+
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+    cwd: root,
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const logStream = [];
+  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
+  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
+  const startedAt = Date.now();
+  let ready = false;
+  while (Date.now() - startedAt < 45000) {
+    if (worker.exitCode !== null) break;
+    try {
+      const response = await fetch(baseUrl + "/");
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
+  for (const [prefix, cookie] of [
+    ["rpc-chain-history-a", "swenetr_session=rpc-session-merchant-a"],
+    ["rpc-chain-history-b", "swenetr_session=rpc-session-merchant-b"],
+    ["rpc-chain-history-c", "swenetr_session=rpc-session-merchant-c"],
+    ["rpc-chain-history-d", "swenetr_session=rpc-session-merchant-d"],
+    ["rpc-chain-fork-history-a", "swenetr_session=rpc-session-merchant-a"],
+  ]) {
+    for (let index = 1; index <= 3; index += 1) {
+      const sale = await postServerFunction(id, {
+        orderId: prefix + "-" + index,
+        status: "fulfilled",
+      }, { cookie });
+      if (sale.response.status >= 500 || sale.okValue?.s !== 2) {
+        throw new Error("Route-chain source eligibility history could not be fulfilled through the Worker: " + prefix + "-" + index + " " + sale.body.slice(0, 800));
+      }
+    }
+  }
+  const routeChainHistoryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-b' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-c' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-d' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-route-fork' AND status='fulfilled') AS state;"]);
+  if (!routeChainHistoryState.includes("3|3|3|3|3")) {
+    throw new Error("Sequential route-chain eligibility histories were not completed through the Worker: " + routeChainHistoryState);
+  }
+
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3", "rpc-stockout-unverified-sale-1", "rpc-stockout-unverified-sale-2", "rpc-stockout-unverified-sale-3", "rpc-stockout-response-loss-sale-1", "rpc-stockout-response-loss-sale-2", "rpc-stockout-response-loss-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
@@ -406,8 +496,233 @@ VALUES
   }
   console.log("[http-rpc-security] different-key concurrent stockout requests preserved a contiguous attempt sequence, unique receivers, and exactly two notifications per committed route.");
 
+  // Real Worker/D1 chain tests: first-hop race, same-key replay, concurrent
+  // competing next hops, order-specific snapshots, fulfillment evidence, and
+  // third-hop root listing closure.
+  const forkRequests = [
+    {
+      originalProductId: "rpc-chain-fork-root",
+      receivingProductId: "rpc-chain-fork-receiver-c",
+      idempotencyKey: "20000000-0000-4000-8000-000000000001",
+    },
+    {
+      originalProductId: "rpc-chain-fork-root",
+      receivingProductId: "rpc-chain-fork-receiver-d",
+      idempotencyKey: "20000000-0000-4000-8000-000000000002",
+    },
+  ];
+  const forkResults = await Promise.all(forkRequests.map((data) =>
+    postServerFunction(createStockoutReferralId, data, { cookie: "swenetr_session=rpc-session-merchant-a" })
+  ));
+  if (forkResults.some((result) => result.response.status >= 500)) {
+    throw new Error("Concurrent first-hop chain creation returned a Worker error: " +
+      JSON.stringify(forkResults.map((result) => result.body.slice(0, 800))));
+  }
+  if (forkResults.filter((result) => result.okValue?.s === 2).length !== 1) {
+    throw new Error("Concurrent first-hop requests must commit exactly one chain for the same root product: " +
+      JSON.stringify(forkResults.map((result) => ({ status: result.response.status, ok: result.okValue }))));
+  }
+  const forkState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chains WHERE root_product_id='rpc-chain-fork-root')||'|'||(SELECT COUNT(*) FROM stockout_route_hops h JOIN stockout_route_chains c ON c.id=h.chain_id WHERE c.root_product_id='rpc-chain-fork-root')||'|'||(SELECT COUNT(*) FROM stockout_referral_routes WHERE original_product_id='rpc-chain-fork-root')||'|'||(SELECT COUNT(*) FROM user_notifications n JOIN stockout_referral_routes r ON r.id=n.route_id WHERE r.original_product_id='rpc-chain-fork-root' AND n.kind='stockout_referral' AND n.user_id IS NOT NULL) AS state;"]);
+  if (!forkState.includes("1|1|1|2")) {
+    throw new Error("First-hop concurrent requests created a fork or incomplete notification set: " + forkState);
+  }
 
+  const routeOnePayload = {
+    originalProductId: "rpc-chain-root-a",
+    receivingProductId: "rpc-chain-receiver-b",
+    idempotencyKey: "20000000-0000-4000-8000-000000000003",
+  };
+  const routeOne = await postServerFunction(createStockoutReferralId, routeOnePayload, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (routeOne.response.status >= 500 || routeOne.okValue?.s !== 2) {
+    throw new Error("First sequential route hop A→B failed through the Worker: " + routeOne.body.slice(0, 900));
+  }
+  const routeOneReplay = await postServerFunction(createStockoutReferralId, routeOnePayload, {
+    cookie: "swenetr_session=rpc-session-merchant-a",
+  });
+  if (routeOneReplay.response.status >= 500 || routeOneReplay.okValue?.s !== 2) {
+    throw new Error("Same-key first-hop retry did not reconcile the committed route: " + routeOneReplay.body.slice(0, 900));
+  }
+  const routeOneLookup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.id||'|'||l.chain_id||'|'||l.hop_id AS state FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id WHERE r.idempotency_key='20000000-0000-4000-8000-000000000003';"]);
+  const routeOneMatch = routeOneLookup.match(/([0-9a-f-]{36})\|([0-9a-f-]{36})\|([0-9a-f-]{36})/i);
+  if (!routeOneMatch) throw new Error("Could not read the exact A→B route chain identifiers: " + routeOneLookup);
+  const [, routeOneId, routeChainId] = routeOneMatch;
 
+  const orderBKey = "20000000-0000-4000-8000-000000000004";
+  const orderBPayload = {
+    productId: "rpc-chain-receiver-b",
+    stockoutRouteId: routeOneId,
+    customerName: "Route chain terminal B customer",
+    phone: "01000000201",
+    address: "Local Worker integration test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: orderBKey,
+  };
+  const orderBPlaced = await postServerFunction(placeOrderId, orderBPayload);
+  if (orderBPlaced.response.status >= 500 || orderBPlaced.okValue?.s !== 2) {
+    throw new Error("Order terminating at hop B did not persist its route snapshot: " + orderBPlaced.body.slice(0, 900));
+  }
+  const orderBIdForFulfillment = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id FROM orders WHERE idempotency_key='20000000-0000-4000-8000-000000000004';"]).match(/[0-9a-f-]{36}/i)?.[0];
+  if (!orderBIdForFulfillment) throw new Error("Could not read the order terminating at hop 1 before fulfillment.");
+  const orderBAccepted = await postServerFunction(id, {
+    orderId: orderBIdForFulfillment,
+    status: "accepted",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (orderBAccepted.response.status >= 500 || orderBAccepted.okValue?.s !== 2) {
+    throw new Error("Order terminating at hop B could not be accepted: " + orderBAccepted.body.slice(0, 900));
+  }
+
+  // Drop the caller-facing response after the Worker has committed fulfillment.
+  // The next request must verify the existing ledger and return idempotent success.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  const fulfillmentDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const fulfillmentProxyAddress = responseDropProxy.address();
+  if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") {
+    throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
+  }
+  let fulfillmentResponseWasDropped = false;
+  try {
+    await postServerFunction(id, {
+      orderId: orderBIdForFulfillment,
+      status: "fulfilled",
+    }, {
+      endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
+      cookie: "swenetr_session=rpc-session-merchant-b",
+    });
+  } catch {
+    fulfillmentResponseWasDropped = true;
+  }
+  if (!fulfillmentResponseWasDropped) {
+    throw new Error("Fulfillment response-drop proxy unexpectedly delivered the Worker response.");
+  }
+  await fulfillmentDropProxyClosed;
+  responseDropProxy = undefined;
+  const fulfillmentReplay = await postServerFunction(id, {
+    orderId: orderBIdForFulfillment,
+    status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (fulfillmentReplay.response.status >= 500 || fulfillmentReplay.okValue?.s !== 2) {
+    throw new Error("Fulfillment replay after a dropped post-commit response did not verify the existing ledger: " + fulfillmentReplay.body.slice(0, 900));
+  }
+  const fulfillmentReplayState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM orders WHERE id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='" + orderBIdForFulfillment + "' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM stockout_route_order_fulfillment_evidence WHERE order_id='" + orderBIdForFulfillment + "') AS state;"]);
+  if (!fulfillmentReplayState.includes("fulfilled|1|1|1")) {
+    throw new Error("Fulfillment replay duplicated or failed to preserve the exact commission and route evidence: " + fulfillmentReplayState);
+  }
+
+  const competingNextHops = [
+    {
+      productId: "rpc-chain-receiver-c",
+      merchantId: "rpc-merchant-c",
+      cookie: "swenetr_session=rpc-session-merchant-c",
+      idempotencyKey: "20000000-0000-4000-8000-000000000005",
+    },
+    {
+      productId: "rpc-chain-receiver-d",
+      merchantId: "rpc-merchant-d",
+      cookie: "swenetr_session=rpc-session-merchant-d",
+      idempotencyKey: "20000000-0000-4000-8000-000000000006",
+    },
+  ];
+  const nextHopResults = await Promise.all(competingNextHops.map((candidate) =>
+    postServerFunction(createStockoutReferralId, {
+      originalProductId: "rpc-chain-receiver-b",
+      receivingProductId: candidate.productId,
+      routeChainId,
+      idempotencyKey: candidate.idempotencyKey,
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" })
+  ));
+  if (nextHopResults.some((result) => result.response.status >= 500) ||
+      nextHopResults.filter((result) => result.okValue?.s === 2).length !== 1) {
+    throw new Error("Concurrent competing next hops must commit exactly one sequential hop: " +
+      JSON.stringify(nextHopResults.map((result) => ({ status: result.response.status, body: result.body.slice(0, 500), ok: result.okValue }))));
+  }
+  const winningIndex = nextHopResults.findIndex((result) => result.okValue?.s === 2);
+  const winningHop = competingNextHops[winningIndex];
+  const losingHop = competingNextHops[1 - winningIndex];
+  const routeTwoLookup = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT r.id||'|'||l.chain_id||'|'||h.sequence_no||'|'||r.receiving_product_id AS state FROM stockout_referral_routes r JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id JOIN stockout_route_hops h ON h.id=l.hop_id WHERE r.idempotency_key='" + winningHop.idempotencyKey + "';"]);
+  const routeTwoMatch = routeTwoLookup.match(/([0-9a-f-]{36})\|([0-9a-f-]{36})\|2\|([a-z0-9-]+)/i);
+  if (!routeTwoMatch || routeTwoMatch[2] !== routeChainId || routeTwoMatch[3] !== winningHop.productId) {
+    throw new Error("Winning next hop was not persisted as sequence 2 on the original chain: " + routeTwoLookup);
+  }
+  const [, routeTwoId] = routeTwoMatch;
+
+  const orderWinnerKey = "20000000-0000-4000-8000-000000000007";
+  const orderWinnerPayload = {
+    productId: winningHop.productId,
+    stockoutRouteId: routeTwoId,
+    customerName: "Route chain terminal hop 2 customer",
+    phone: "01000000202",
+    address: "Local Worker integration test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: orderWinnerKey,
+  };
+  const orderWinnerPlaced = await postServerFunction(placeOrderId, orderWinnerPayload);
+  if (orderWinnerPlaced.response.status >= 500 || orderWinnerPlaced.okValue?.s !== 2) {
+    throw new Error("Order terminating at hop 2 did not persist its exact route snapshot: " + orderWinnerPlaced.body.slice(0, 900));
+  }
+  const orderWinnerId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id FROM orders WHERE idempotency_key='" + orderWinnerKey + "';"]).match(/[0-9a-f-]{36}/i)?.[0];
+  if (!orderWinnerId) throw new Error("Could not read the order terminating at hop 2.");
+  for (const status of ["accepted", "fulfilled"]) {
+    const result = await postServerFunction(id, { orderId: orderWinnerId, status }, {
+      cookie: winningHop.cookie,
+    });
+    if (result.response.status >= 500 || result.okValue?.s !== 2) {
+      throw new Error("Order terminating at hop 2 failed " + status + ": " + result.body.slice(0, 900));
+    }
+  }
+
+  const thirdHop = await postServerFunction(createStockoutReferralId, {
+    originalProductId: winningHop.productId,
+    receivingProductId: losingHop.productId,
+    routeChainId,
+    idempotencyKey: "20000000-0000-4000-8000-000000000008",
+  }, { cookie: winningHop.cookie });
+  if (thirdHop.response.status >= 500 || thirdHop.okValue?.s !== 2) {
+    throw new Error("Third sequential route hop did not complete and hide the root listing: " + thirdHop.body.slice(0, 900));
+  }
+
+  const orderBId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT id FROM orders WHERE idempotency_key='" + orderBKey + "';"]).match(/[0-9a-f-]{36}/i)?.[0];
+  if (!orderBId) throw new Error("Could not read the order terminating at hop 1.");
+  const routeSnapshotState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_hops WHERE chain_id='" + routeChainId + "')||'|'||(SELECT hop_count FROM stockout_route_order_snapshots WHERE order_id='" + orderBId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_snapshot_hops WHERE order_id='" + orderBId + "')||'|'||(SELECT hop_count FROM stockout_route_order_snapshots WHERE order_id='" + orderWinnerId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_snapshot_hops WHERE order_id='" + orderWinnerId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_fulfillment_evidence WHERE order_id IN ('" + orderBId + "','" + orderWinnerId + "'))||'|'||(SELECT status FROM products WHERE id='rpc-chain-root-a')||'|'||(SELECT route_status FROM stockout_referral_routes WHERE idempotency_key='20000000-0000-4000-8000-000000000008') AS state;"]);
+  if (!routeSnapshotState.includes("3|1|1|2|2|2|paused|listing_hidden")) {
+    throw new Error("Per-order snapshots changed after later hops or fulfillment evidence/root closure is incomplete: " + routeSnapshotState);
+  }
+  const orderBReplay = await postServerFunction(placeOrderId, orderBPayload);
+  if (orderBReplay.response.status >= 500 || orderBReplay.okValue?.s !== 2) {
+    throw new Error("Same-key order retry stopped reconciling after the route chain advanced: " + orderBReplay.body.slice(0, 900));
+  }
+  console.log("[http-rpc-security] Worker/D1 verified first-hop fork prevention, same-key route replay, competing sequential hops, hop-1/hop-2 immutable order snapshots, fulfillment evidence, and third-hop root listing closure.");
 
   const listStockoutReferralCandidatesId = findRpcId("listStockoutReferralCandidates");
   const registerId = findRpcId("registerAccount");
@@ -415,25 +730,7 @@ VALUES
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
-    cwd: root,
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const logStream = [];
-  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
-  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
-  const startedAt = Date.now();
-  let ready = false;
-  while (Date.now() - startedAt < 45000) {
-    if (worker.exitCode !== null) break;
-    try {
-      const response = await fetch(baseUrl + "/");
-      if (response.status === 200) { ready = true; break; }
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
 
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });

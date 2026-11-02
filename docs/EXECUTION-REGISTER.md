@@ -2023,3 +2023,82 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - PR #57 remains stale relative to the current PR #60 branch head; its base SHA still points to `4f612b058dc0d4509a5beb22a411dc6ca2af367c`, not `f05add9f5ccee6e26edf8c70e8a1853c25b4c554`. No rebase or branch rewrite was performed.
 - Attempt to open CircleCI build 3063 through the available public page reader was unsuccessful; exact failing job-step logs remain unavailable. No cause is inferred from the combined status alone.
 - Next safe action: obtain the failing CircleCI step output through an authenticated CircleCI session or a permitted CI rerun path; separately reconcile PR #57 onto the current PR #60 head and require a fresh exact-head check. Do not merge or start Issue #58.
+
+
+## Stockout sequential-route implementation gate — 2026-11-01 09:14 UTC
+
+- [x] Re-inspected the integrated PR #60 candidate at base SHA `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` and confirmed the existing schema/handler mismatch: product-level attempt rows, one route ID per order, one fulfilled route evidence row, and a resolver that currently imports fulfilled evidence from other orders sharing the origin product/identity/year.
+- [x] Expanded `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md` with the ordered chain → hop → immutable order snapshot → fulfillment evidence → current-order-only attribution implementation contract.
+- [ ] **#61 implementation NOT STARTED:** add chain/hop and order-snapshot schema. Migration prefix `0146` is next unused on this branch as inspected, but must be re-confirmed immediately before migration creation.
+- [ ] Update `placeOrder` so both manually selected and system-recommended routes use the same authenticated chain/hop snapshot writer; keep stock reservation, order, created event, and snapshot atomic.
+- [ ] Update fulfillment so snapshot validation, exact ordered-hop evidence, commission allocation, and fulfilled state are atomic.
+- [ ] Replace cross-order attribution query and tests. The existing fixture's `prior-order` and `second-order` rows must no longer be counted in the current order.
+- [ ] Add migration, concurrency, idempotency, failure-atomicity, snapshot immutability, and actual Worker/D1 handler-level acceptance tests.
+- [ ] Obtain green CI on the exact integrated candidate and review the exact run output before marking tested.
+- **Safety:** legacy route attempts without sequential hop and order-snapshot proof remain non-attributable. #58 writer stays blocked. No reward rows, reserve release, payout, production migration, deployment, or public activation.
+- **Evidence boundary:** this checkpoint is source review and documentation only. No code or migration was implemented and no test was run in this step.
+
+
+## #61 schema implementation checkpoint — 2026-11-01 09:16 UTC
+
+- [x] Added additive migration `0146_stockout_route_chains_and_order_snapshots.sql`.
+- [x] Added immutable route-chain headers with root product/merchant, canonical identity/year, authenticated root actor, creation source, and unique idempotency identity.
+- [x] Added append-only hop facts with sequence 1–3, parent hop, exact source and receiving product/merchant, canonical identity/year, actor/source, and idempotency identity.
+- [x] Added database checks for source-to-previous-receiver continuity, contiguous sequence, maximum three hops, no repeated receiving merchant/product, same verified canonical identity/year, source stockout, and available receiver.
+- [x] Added immutable per-order snapshot header and ordered hop child rows; the snapshot is tied to the exact pending order and selected terminal hop.
+- [x] Added fulfillment evidence guard requiring fulfilled order, its commission allocation, and the complete ordered snapshot child set.
+- [x] Added migration regression tests for A→B→C, order terminal at B before a later C hop, invalid parent/sequence/receiver/fourth-hop cases, snapshot immutability, and incomplete fulfillment evidence.
+- [ ] CircleCI result for exact test commit `086501e7dcd1c0abb6272060ddb8f60cdb5c07f5` is pending/not yet returned at this checkpoint; do not mark tests passed until exact status is success and job evidence is inspected.
+- [ ] No Worker/API handler has yet been changed to write these new chain/hop/snapshot tables. Existing `createStockoutReferral` still writes legacy origin-product attempt rows; order placement still accepts one legacy route ID. The migration is not live behavior until those handlers are integrated.
+- [ ] Fulfillment handler, current-order-only attribution resolver, and actual Worker/D1 concurrency/failure-atomicity tests remain outstanding.
+- **Safety:** legacy route records are not backfilled or promoted into chain lineage. #58 settlement writer remains blocked; no financial rewards, reserve release, payout, production migration, deployment, or public activation.
+- **Evidence boundary:** migration and test source are committed, but no local Bun execution occurred. CI verification is pending.
+
+
+## #61 product-chain exclusivity race checkpoint — 2026-11-02 21:50 UTC
+
+- [x] Revalidated PR #64 head `40b591bb2b49ef4dea09bfd03f1e90895e18c5ef`, draft/open, based on PR #60 branch SHA `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7`; CircleCI `ci/circleci: verify` was success on that exact head. No GitHub Actions workflow run exists for that SHA.
+- [x] Identified a concurrent first-hop race: two requests could both pass the application preflight for a root product before either commits, creating parallel route chains because the database had no cross-chain product-membership guard.
+- [x] Added migration `0147_stockout_route_product_chain_exclusivity.sql`: unique root-product index; root-chain insertion guard against products already used by a hop; hop insertion guard against source/receiver products already participating in another chain or a return to the chain root.
+- [x] Added migration regression test proving a receiving product cannot become another chain root and cannot be reused as the receiver in a second chain.
+- [x] Extended the local D1 migration smoke harness to assert the five route snapshot tables and both new exclusivity triggers exist after migration.
+- [ ] Exact CI for current branch head `c487d8d12626a108fd3daad64de5e2ff5ac630f2` is pending at this checkpoint. No local Bun or local D1 execution is claimed.
+- [ ] Handler-level Worker/D1 tests for concurrent first-hop creation, same-key replay, conflicting-key race, injected batch failure, and ambiguous readback remain outstanding. Existing SQLite migration tests exercise database guards, not the deployed Worker handler under concurrent requests.
+- **Safety:** no merge, production migration, deployment, settlement writer, reserve release, payout, or public financial activation.
+
+
+### Verification result — 2026-11-02 21:54 UTC
+
+- CircleCI `ci/circleci: verify` returned `success` for exact integrated head `a26b1bda8d542167bb6d1dcf82a88ea757c1f93b`, including migration 0147, its regression test, and the D1 smoke-harness additions.
+- GitHub Actions workflow runs for this SHA: none.
+- The isolated SQLite check of migration 0147's SQL syntax and cross-chain rejection behavior passed; it is supplementary only and does not replace the repository's Bun test suite.
+- This CI success does not close the outstanding Worker/D1 handler-level concurrency and idempotency test requirements. Keep #61 open and PR #64 draft until those tests and review are complete.
+
+
+## #61 primary-session order/fulfillment reconciliation checkpoint — 2026-11-02 22:03 UTC
+
+- [x] Changed `placeOrder` to use a D1 `first-primary` session for the initial idempotency lookup, batch, and exact post-batch readback.
+- [x] Changed `updateOrderStatus` to use the same primary-backed session for fulfillment and state transition reads.
+- [x] On a rejected fulfillment batch acknowledgement, the handler now reconciles the exact allocation ID, commission event/actor, four held component accruals, referral and Association conservation totals, legacy route fulfillment evidence, and new snapshot-bound fulfillment evidence before returning success.
+- [x] If primary readback itself fails, the handler returns an explicit unknown-outcome response rather than suggesting a blind retry.
+- [x] Added source-contract regression assertions for primary sessions and the complete fulfillment reconciliation criteria.
+- [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `bbc5d76ae035fa7179d783867f0b51e44274cd0c`. The configured workflow includes `bun run test` and `bun run test:d1:local`; no local Bun run is claimed.
+- [ ] Direct Worker/D1 handler tests that force a committed-but-unacknowledged fulfillment batch and verify the live handler readback branch remain outstanding. Existing CI green status does not prove that injected transport-failure path.
+- **Safety:** PR #64 remains draft/open and unmerged. No production migration, deploy, settlement writer, reserve release, payout, or public financial activation.
+
+
+## #61 Worker/D1 acceptance checkpoint — 2026-11-02 22:20 UTC
+
+- [x] Repaired the HTTP RPC integration harness ordering: it now starts and waits for the local Wrangler Worker before making any server-function requests. Previously the route RPC calls appeared before the Worker startup block.
+- [x] Seeded disposable D1 fixtures for exact canonical source-sale histories and route-chain actors A/B/C/D.
+- [x] Added actual Worker/D1 concurrent first-hop race: two requests attempt to create different receivers from the same root product; exactly one chain/hop/route and its two notifications must persist.
+- [x] Added same-key route creation replay and competing concurrent next-hop requests; exactly one sequence-2 hop may commit.
+- [x] Added end-to-end A→B→(C or D)→(remaining receiver) flow. Orders terminate at hop 1 and hop 2; after the third hop, the root listing must be paused/hidden.
+- [x] Added assertions that the first order retains a one-hop snapshot and the second order retains a two-hop snapshot after the chain advances to three hops, with exact snapshot-bound fulfillment evidence for both.
+- [x] Added a caller-facing response-drop test after the Worker commits fulfillment; replaying `updateOrderStatus(fulfilled)` must verify the existing allocation/evidence and return idempotent success without duplicating financial rows.
+- [x] Added fulfilled-order replay behavior to `updateOrderStatus`: already-fulfilled orders are successful only if the primary confirms the commission event, four component accruals, referral/Association conservation, and route evidence.
+- [x] Added this branch to the CircleCI Worker integration matrix, so it executes Cloudflare Worker build, server transport verification, and `test:http-rpc-security` in addition to full Bun tests and local D1 migration smoke.
+- [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `708c57fc4615d0be4df13b191dc2507ee76e4b5b`. No GitHub Actions run exists; no local Bun execution is claimed.
+- [ ] A live Worker test for a D1 batch that commits but loses its internal acknowledgement is still outstanding; the generic batch/readback helper has isolated unit tests for commit-then-ack-loss.
+- [ ] PR #60 base candidate `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` still reports CircleCI failure. PR #64 remains draft/open/unmerged pending base-stack diagnosis and review.
+- **Safety:** #58 settlement writer remains blocked. No release, payout, production migration, deployment, or public financial activation.

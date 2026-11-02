@@ -27,6 +27,8 @@ type StockoutReferralReadback = {
   receiving_product_id: string;
   attempt_no: number;
   route_status: string;
+  chain_id: string | null;
+  chain_sequence_no: number | null;
   notification_count: number;
   origin_listing_hidden: number | null;
 };
@@ -227,13 +229,13 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
   if (prior) {
     const sameRequest = matchesOrderPlacementRequest(prior, {
       productId: data.productId,
@@ -246,7 +248,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
-    if (!prior.merchant_id || prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
+    if (!prior.merchant_id || prior.has_created_event !== 1
+      || (prior.stockout_route_id !== null && prior.has_route_snapshot !== 1)) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق أو لقطة مسار الإحالة؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
     return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
@@ -260,9 +263,30 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!product || product.status !== "active" || product.deleted_at !== null || !product.owner_id) {
     return { ok: false as const, message: "المنتج غير متاح للطلب حاليًا؛ يجب أن يكون تابعًا لتاجر مسجل." };
   }
-  let routeIntent: { id: string; original_product_id: string; original_merchant_id: string; receiving_product_id: string; receiving_merchant_id: string; canonical_product_id: string; manufacturing_year: string; route_status: string } | null = null;
+  let routeIntent: {
+    id: string; original_product_id: string; original_merchant_id: string;
+    receiving_product_id: string; receiving_merchant_id: string;
+    canonical_product_id: string; manufacturing_year: string; route_status: string;
+    chain_id: string; hop_id: string; sequence_no: number;
+    root_product_id: string; root_merchant_id: string;
+  } | null = null;
   if (data.stockoutRouteId) {
-    routeIntent = await db.prepare("SELECT id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status FROM stockout_referral_routes WHERE id=?").bind(data.stockoutRouteId).first<{id:string;original_product_id:string;original_merchant_id:string;receiving_product_id:string;receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;route_status:string}>();
+    routeIntent = await db.prepare(
+      `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
+              r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,
+              h.chain_id,h.id AS hop_id,h.sequence_no,ch.root_product_id,ch.root_merchant_id
+       FROM stockout_referral_routes r
+       JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+       JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
+       JOIN stockout_route_chains ch ON ch.id=h.chain_id
+       WHERE r.id=? LIMIT 1`,
+    ).bind(data.stockoutRouteId).first<{
+      id:string;original_product_id:string;original_merchant_id:string;
+      receiving_product_id:string;receiving_merchant_id:string;
+      canonical_product_id:string;manufacturing_year:string;route_status:string;
+      chain_id:string;hop_id:string;sequence_no:number;
+      root_product_id:string;root_merchant_id:string;
+    }>();
     if (!routeIntent || !["restock_notified","listing_hidden"].includes(routeIntent.route_status)
       || routeIntent.receiving_product_id !== product.id
       || routeIntent.receiving_merchant_id !== product.owner_id
@@ -295,15 +319,45 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   const orderId = uuid();
   const creationEventId = uuid();
+  const routeSnapshotId = routeIntent ? uuid() : null;
   try {
     await db.batch([
     db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
     db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
     db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
-    ...(routeIntent ? [db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id)] : []),
+    ...(routeIntent && routeSnapshotId ? [
+      db.prepare("INSERT INTO stockout_route_order_intents (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND status='pending' AND product_id=? AND merchant_id=? AND canonical_product_id=?)").bind(uuid(),routeIntent.id,orderId,data.idempotencyKey,routeIntent.original_product_id,routeIntent.original_merchant_id,routeIntent.receiving_product_id,routeIntent.receiving_merchant_id,routeIntent.canonical_product_id,routeIntent.manufacturing_year,orderId,product.id,product.owner_id,product.canonical_product_id),
+      db.prepare(`INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,root_merchant_id,
+         canonical_product_id,manufacturing_year,idempotency_key)
+       SELECT ?,o.id,?,?,?,?,?,?,?,?
+       FROM orders o
+       WHERE o.id=? AND o.status='pending' AND o.product_id=?
+         AND o.merchant_id=? AND o.canonical_product_id=?`).bind(
+        routeSnapshotId,routeIntent.chain_id,routeIntent.hop_id,routeIntent.sequence_no,
+        routeIntent.root_product_id,routeIntent.root_merchant_id,routeIntent.canonical_product_id,
+        routeIntent.manufacturing_year,"order-route-snapshot:"+data.idempotencyKey,
+        orderId,product.id,product.owner_id,product.canonical_product_id),
+      db.prepare(`INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+       SELECT ?,h.sequence_no,?,h.chain_id,h.id
+       FROM stockout_route_hops h
+       WHERE h.chain_id=? AND h.sequence_no<=?
+       ORDER BY h.sequence_no`).bind(
+        orderId,routeSnapshotId,routeIntent.chain_id,routeIntent.sequence_no),
+    ] : []),
     // Conditional INSERT ... SELECT statements can affect zero rows without failing a D1 batch.
     // This NOT NULL sentinel forces the entire stock/order/event batch to roll back unless all three exist.
-    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))").bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null)
+    db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,NULL,'order_creation_guard','' WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=? AND (? IS NULL OR EXISTS (SELECT 1 FROM stockout_route_order_intents i JOIN stockout_referral_routes r ON r.id=i.route_id WHERE i.order_id=o.id AND i.route_id=? AND r.route_status IN ('restock_notified','listing_hidden') AND r.receiving_product_id=o.product_id AND r.receiving_merchant_id=o.merchant_id AND r.canonical_product_id IS o.canonical_product_id)))").bind(uuid(),creationEventId,orderId,product.owner_id,data.stockoutRouteId ?? null,data.stockoutRouteId ?? null),
+    db.prepare(`INSERT INTO order_events (id,order_id,event_type,note)
+      SELECT ?,NULL,'route_snapshot_guard',''
+      WHERE ? IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM stockout_route_order_snapshots s
+        WHERE s.id=? AND s.order_id=?
+          AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops h
+               WHERE h.snapshot_id=s.id AND h.order_id=s.order_id
+                 AND h.chain_id=s.chain_id)=s.hop_count
+      )`).bind(uuid(),routeSnapshotId,routeSnapshotId,orderId)
     ]);
   } catch {
     // Reconcile by this request’s unique order ID below instead of assuming the batch outcome.
@@ -323,9 +377,9 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_created_event: number } | null;
+  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_route_snapshot: number; has_created_event: number } | null;
   try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) AS has_route_snapshot,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_route_snapshot:number;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
@@ -340,7 +394,8 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       customerUserId,
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
-    if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
+    if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1
+      && (concurrent.stockout_route_id === null || concurrent.has_route_snapshot === 1)) {
       return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
@@ -365,7 +420,7 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
@@ -389,6 +444,52 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
       const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
+      if (order?.status === "fulfilled") {
+        // A caller may lose the successful HTTP response after the Worker committed.
+        // Treat a replay as success only when the complete immutable financial and
+        // route evidence for this exact fulfilled order can be read from the primary.
+        try {
+          const committed = await db.prepare(`SELECT CASE WHEN
+            EXISTS (SELECT 1 FROM order_events e
+                    WHERE e.order_id=o.id AND e.event_type='commission_allocated'
+                      AND e.actor_user_id=?)
+            AND (SELECT COUNT(*) FROM commission_component_accruals ca
+                 WHERE ca.allocation_id=a.id)=4
+            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
+                = a.referral_share_minor
+            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar
+                          WHERE ar.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                            WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
+                = a.association_pool_minor
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i
+                                                      WHERE i.order_id=o.id)))
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe
+                            JOIN stockout_route_order_snapshots s
+                              ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+            THEN 1 ELSE 0 END AS complete
+            FROM orders o JOIN commission_allocations a ON a.order_id=o.id
+            WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
+            .bind(user.id,data.orderId,user.id).first<{complete:number}>();
+          if (committed?.complete === 1) {
+            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل؛ لم يتم تكرار أي تخصيص." };
+          }
+        } catch {
+          return { ok: false as const, message: "تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
+        }
+        return { ok: false as const, message: "الطلب مسجل كمكتمل، لكن تعذر إثبات اكتمال دفتر العمولة وأدلة الإحالة؛ لم نعتبر إعادة المحاولة نجاحًا." };
+      }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
       // Keep the legacy rounded minor-unit total required by existing order constraints,
@@ -414,6 +515,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)").bind(data.orderId,user.id,allocationId),
         db.prepare("INSERT INTO stockout_route_fulfilled_evidence (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,receiving_product_id,receiving_merchant_id) SELECT ?,i.route_id,o.id,?,i.id,i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id WHERE o.id=? AND o.status='fulfilled' AND o.merchant_id=i.receiving_merchant_id AND o.product_id=i.receiving_product_id AND o.canonical_product_id=i.canonical_product_id AND EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=? AND a.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)").bind(uuid(),allocationId,order.id,allocationId),
+        db.prepare(`INSERT INTO stockout_route_order_fulfillment_evidence
+          (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+         SELECT ?,s.id,o.id,?,s.chain_id,s.terminal_hop_id,s.hop_count
+         FROM orders o
+         JOIN stockout_route_order_snapshots s ON s.order_id=o.id
+         WHERE o.id=? AND o.status='fulfilled'
+           AND EXISTS (SELECT 1 FROM commission_allocations a
+                       WHERE a.id=? AND a.order_id=o.id)
+           AND NOT EXISTS (
+             SELECT 1 FROM stockout_route_order_fulfillment_evidence e
+             WHERE e.order_id=o.id
+           )`).bind(uuid(),allocationId,order.id,allocationId),
       ];
       const componentAccrualStatements = [
         ["project", tahawyAllocation.projectTahawy],
@@ -484,12 +597,57 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // D1 batch is atomic on SQL errors, but a conditional statement may affect zero rows without throwing.
       // Require the exact commission event as well as the allocation and fulfilled transition;
       // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
-      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId));
+      statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe JOIN stockout_route_order_snapshots s ON s.id=fe.snapshot_id AND s.order_id=fe.order_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count)) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId));
       let results;
       try {
         results = await db.batch(statements);
       } catch {
-        return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ تم رفض العملية. راجع حالة الطلب قبل إعادة المحاولة." };
+        // A lost D1 acknowledgement does not prove rollback. Reconcile the exact
+        // allocation and every required ledger/evidence destination on the primary.
+        try {
+          const committed = await db.prepare(`SELECT CASE WHEN
+            o.status='fulfilled'
+            AND EXISTS (SELECT 1 FROM order_events e
+                        WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
+                          AND e.actor_user_id=?)
+            AND (SELECT COUNT(*) FROM commission_component_accruals ca
+                 WHERE ca.allocation_id=a.id)=4
+            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
+                = a.referral_share_minor
+            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar
+                          WHERE ar.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                            WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
+                = a.association_pool_minor
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i
+                                                      WHERE i.order_id=o.id)))
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe
+                            JOIN stockout_route_order_snapshots s
+                              ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+            THEN 1 ELSE 0 END AS complete
+            FROM orders o JOIN commission_allocations a
+              ON a.order_id=o.id AND a.id=?
+            WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
+            .bind(commissionEventId,user.id,allocationId,order.id,user.id)
+            .first<{complete:number}>();
+          if (committed?.complete === 1) {
+            return { ok: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة بعد إعادة قراءة السجل الأساسي؛ لم يتم تكرار التخصيص." };
+          }
+        } catch {
+          return { ok: false as const, message: "انقطع تأكيد نتيجة إتمام الطلب وتعذر التحقق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
+        }
+        return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ لم يُثبت اكتمال التسوية. راجع حالة الطلب قبل إعادة المحاولة." };
       }
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
       if (!results[fulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
@@ -943,6 +1101,7 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
   .validator(z.object({
     originalProductId: z.string().trim().min(1).max(120),
     receivingProductId: z.string().trim().min(1).max(120),
+    routeChainId: z.string().trim().min(1).max(120).optional(),
     idempotencyKey: z.string().uuid(),
   }))
   .handler(async ({ data }) => {
@@ -957,14 +1116,18 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const db = requireDb().withSession("first-primary");
     const readExistingRoute = () => db.prepare(
       `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
-              r.attempt_no,r.route_status,
+              r.attempt_no,r.route_status,l.chain_id,h.sequence_no AS chain_sequence_no,
               (SELECT COUNT(DISTINCT n.user_id) FROM user_notifications n
                WHERE n.route_id=r.id AND n.kind='stockout_referral'
                  AND n.user_id IN (r.original_merchant_id,r.receiving_merchant_id)) AS notification_count,
               (SELECT CASE WHEN p.status='paused' AND p.deleted_at IS NOT NULL AND p.stock=0
                            THEN 1 ELSE 0 END
-               FROM products p WHERE p.id=r.original_product_id) AS origin_listing_hidden
-       FROM stockout_referral_routes r WHERE r.idempotency_key=? LIMIT 1`,
+               FROM products p WHERE p.id=ch.root_product_id) AS origin_listing_hidden
+       FROM stockout_referral_routes r
+       LEFT JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+       LEFT JOIN stockout_route_chains ch ON ch.id=l.chain_id
+       LEFT JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
+       WHERE r.idempotency_key=? LIMIT 1`,
     ).bind(data.idempotencyKey).first<StockoutReferralReadback>();
 
     const existing = await readExistingRoute();
@@ -974,15 +1137,18 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
         return { ok: false as const, message: "لا تملك صلاحية الاطلاع على نتيجة هذه الإحالة." };
       }
       if (existing.original_product_id !== data.originalProductId
-        || existing.receiving_product_id !== data.receivingProductId) {
+        || existing.receiving_product_id !== data.receivingProductId
+        || !existing.chain_id
+        || (data.routeChainId !== undefined && existing.chain_id !== data.routeChainId)) {
         return { ok: false as const, message: "مفتاح العملية مستخدم لإحالة مختلفة؛ استخدم مفتاحًا جديدًا." };
       }
-      const expectedStatus = existing.attempt_no === 3 ? "listing_hidden" : "restock_notified";
+      const expectedStatus = existing.chain_sequence_no === 3 ? "listing_hidden" : "restock_notified";
       if (existing.route_status !== expectedStatus || existing.notification_count !== 2
-        || (existing.attempt_no === 3 && existing.origin_listing_hidden !== 1)) {
+        || (existing.chain_sequence_no === 3 && existing.origin_listing_hidden !== 1)) {
         return { ok: false as const, message: "يوجد سجل سابق غير مكتمل لهذه الإحالة؛ لم نعتبره نجاحًا، ويلزم مراجعة سجل الإحالة قبل أي إعادة محاولة." };
       }
       return { ok: true as const, repeated: true as const, routeId: existing.id,
+        routeChainId: existing.chain_id, chainSequenceNo: existing.chain_sequence_no,
         attemptNo: existing.attempt_no, listingHidden: existing.route_status === "listing_hidden",
         message: "الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها." };
     }
@@ -1008,6 +1174,63 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       || origin.verification_status !== "verified"
       || !origin.manufacturing_year || origin.fulfilled_sales < 3) {
       return { ok: false as const, message: "المنتج الأصلي لا يستوفي شروط الإحالة: يجب أن يكون تابعًا لك، نافد المخزون، موثق الهوية، وله 3 مبيعات مكتملة على الأقل." };
+    }
+
+    if (!data.routeChainId) {
+      const existingLineage = await db.prepare(
+        `SELECT ch.id
+         FROM stockout_route_chains ch
+         WHERE ch.root_product_id=?
+            OR EXISTS (
+              SELECT 1 FROM stockout_route_hops h
+              WHERE h.chain_id=ch.id
+                AND (h.source_product_id=? OR h.receiving_product_id=?)
+            )
+         LIMIT 1`,
+      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      if (existingLineage) {
+        return { ok: false as const, message: "هذا المنتج مرتبط بالفعل بسلسلة إحالة موثقة. يجب متابعة السلسلة نفسها من آخر تاجر مستقبِل؛ لا يمكن بدء مسار بديل أو تغيير المسار الأصلي." };
+      }
+    }
+
+    let routeChainId = data.routeChainId ?? uuid();
+    let chainSequenceNo = 1;
+    let parentHopId: string | null = null;
+    let rootProductId = origin.id;
+    let rootMerchantId = actor.id;
+
+    if (data.routeChainId) {
+      const chain = await db.prepare(
+        `SELECT ch.root_product_id,ch.root_merchant_id,ch.canonical_product_id,
+                ch.manufacturing_year,COUNT(h.id) AS hop_count,
+                (SELECT last_h.id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_hop_id,
+                (SELECT last_h.receiving_product_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_product_id,
+                (SELECT last_h.receiving_merchant_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_merchant_id
+         FROM stockout_route_chains ch
+         LEFT JOIN stockout_route_hops h ON h.chain_id=ch.id
+         WHERE ch.id=? GROUP BY ch.id LIMIT 1`,
+      ).bind(data.routeChainId).first<{
+        root_product_id:string; root_merchant_id:string; canonical_product_id:string;
+        manufacturing_year:string; hop_count:number; last_hop_id:string|null;
+        last_receiving_product_id:string|null; last_receiving_merchant_id:string|null;
+      }>();
+
+      if (!chain || chain.hop_count < 1 || chain.hop_count >= 3
+        || !chain.last_hop_id
+        || chain.last_receiving_product_id !== origin.id
+        || chain.last_receiving_merchant_id !== actor.id
+        || chain.canonical_product_id !== origin.canonical_product_id
+        || chain.manufacturing_year !== origin.manufacturing_year) {
+        return { ok: false as const, message: "سلسلة الإحالة غير صالحة أو لم يعد المنتج الحالي هو آخر مستقبِل موثق فيها؛ لم يتم إنشاء إحالة جديدة." };
+      }
+      chainSequenceNo = chain.hop_count + 1;
+      parentHopId = chain.last_hop_id;
+      rootProductId = chain.root_product_id;
+      rootMerchantId = chain.root_merchant_id;
+      routeChainId = data.routeChainId;
     }
 
     const receiver = await db.prepare(
@@ -1038,14 +1261,37 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     const routeId = uuid();
     const originNotificationId = uuid();
     const receiverNotificationId = uuid();
-    const finalAttempt = attemptNo === 3;
+    const finalAttempt = chainSequenceNo === 3;
+    const hopId = uuid();
     const title = finalAttempt ? "إحالة نفاد المخزون — الإحالة الأخيرة" : "إحالة منتج نافد المخزون";
     const originMessage = finalAttempt
       ? "تم إنشاء الإحالة الثالثة لهذا المنتج. تم إخفاء عرضه من لوحة التاجر وفق حد الإحالات."
       : "تم توجيه طلبات هذا المنتج إلى تاجر آخر موثوق بسبب نفاد المخزون. يمكنك متابعة سجل الإحالة.";
     const receiverMessage = "تم توجيه العملاء إليك لمنتج مطابق لهوية المنتج الموثقة. راجع المخزون والطلبات من لوحة التاجر.";
 
+    const chainCreateOffset = data.routeChainId ? 0 : 1;
+    const routeInsertIndex = chainCreateOffset + 1;
+    const linkInsertIndex = routeInsertIndex + 1;
+    const originNotificationIndex = linkInsertIndex + 1;
+    const receiverNotificationIndex = linkInsertIndex + 2;
+    const routeStatusIndex = linkInsertIndex + 3;
     const statements = [
+      ...(data.routeChainId ? [] : [db.prepare(
+        `INSERT INTO stockout_route_chains
+          (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+           created_by_user_id,creation_source,idempotency_key)
+         VALUES (?,?,?,?,?,?,'manual',?)`,
+      ).bind(routeChainId,rootProductId,rootMerchantId,origin.canonical_product_id,
+        origin.manufacturing_year,actor.id,"route-chain:"+data.idempotencyKey)]),
+      db.prepare(
+        `INSERT INTO stockout_route_hops
+          (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+           receiving_product_id,receiving_merchant_id,canonical_product_id,
+           manufacturing_year,actor_user_id,creation_source,idempotency_key)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,'manual',?)`,
+      ).bind(hopId,routeChainId,chainSequenceNo,parentHopId,origin.id,actor.id,
+        receiver.id,receiver.owner_id,origin.canonical_product_id,origin.manufacturing_year,
+        actor.id,"route-hop:"+data.idempotencyKey),
       db.prepare(
         `INSERT INTO stockout_referral_routes
           (id,original_product_id,original_merchant_id,receiving_product_id,
@@ -1056,6 +1302,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       ).bind(routeId,origin.id,actor.id,receiver.id,receiver.owner_id,
         origin.canonical_product_id,origin.manufacturing_year,origin.fulfilled_sales,
         attemptNo,data.idempotencyKey),
+      db.prepare(
+        "INSERT INTO stockout_route_legacy_hop_links (route_id,chain_id,hop_id) VALUES (?,?,?)",
+      ).bind(routeId,routeChainId,hopId),
       db.prepare(
         "INSERT INTO user_notifications (id,user_id,kind,route_id,title,message) VALUES (?,?,'stockout_referral',?,?,?)",
       ).bind(originNotificationId,actor.id,routeId,title,originMessage),
@@ -1070,8 +1319,9 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
     if (finalAttempt) {
       statements.push(
         db.prepare(
-          "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=3",
-        ).bind(routeId),
+          "UPDATE stockout_referral_routes SET route_status='listing_hidden' WHERE id=? AND route_status='restock_notified' AND attempt_no=?",
+        ).bind(routeId,attemptNo),
+
       );
     }
 
@@ -1090,8 +1340,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
                   WHERE n.route_id=r.id AND n.kind='stockout_referral'
                     AND n.user_id IN (?,?))=2
              AND (?=0 OR EXISTS (
-               SELECT 1 FROM products p
-               WHERE p.id=r.original_product_id AND p.status='paused'
+               SELECT 1 FROM stockout_route_legacy_hop_links l
+               JOIN stockout_route_chains ch ON ch.id=l.chain_id
+               JOIN products p ON p.id=ch.root_product_id
+               WHERE l.route_id=r.id AND p.status='paused'
                  AND p.deleted_at IS NOT NULL AND p.stock=0
              ))
          )`,
@@ -1106,9 +1358,15 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
     if (batchOutcome.kind === "batch") {
       const results = batchOutcome.value;
-      if (!results[0]?.meta?.changes || !results[1]?.meta?.changes
-        || !results[2]?.meta?.changes || !results[3]?.meta?.changes
-        || (finalAttempt && !results[4]?.meta?.changes)) {
+      if ((data.routeChainId === undefined && !results[0]?.meta?.changes)
+        || !results[chainCreateOffset]?.meta?.changes
+        || !results[routeInsertIndex]?.meta?.changes
+        || !results[linkInsertIndex]?.meta?.changes
+        || !results[originNotificationIndex]?.meta?.changes
+        || !results[receiverNotificationIndex]?.meta?.changes
+        || !results[routeStatusIndex]?.meta?.changes
+        || (finalAttempt && !results[routeStatusIndex + 1]?.meta?.changes)
+        ) {
         return { ok: false as const, message: "لم تكتمل الإحالة والإشعارات وتحديث حالة العرض معًا؛ راجع سجل الإحالة قبل إعادة المحاولة." };
       }
     } else if (batchOutcome.kind === "readback") {
@@ -1116,12 +1374,13 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       if (retry && retry.original_merchant_id === actor.id
         && retry.original_product_id === data.originalProductId
         && retry.receiving_product_id === data.receivingProductId) {
-        const expectedStatus = retry.attempt_no === 3 ? "listing_hidden" : "restock_notified";
+        const expectedStatus = retry.chain_sequence_no === 3 ? "listing_hidden" : "restock_notified";
         if (retry.route_status !== expectedStatus || retry.notification_count !== 2
-          || (retry.attempt_no === 3 && retry.origin_listing_hidden !== 1)) {
+          || (retry.chain_sequence_no === 3 && retry.origin_listing_hidden !== 1)) {
           return { ok: false as const, message: "يوجد سجل سابق غير مكتمل لهذه الإحالة؛ لم نعتبره نجاحًا، ويلزم مراجعة سجل الإحالة قبل أي إعادة محاولة." };
         }
         return { ok: true as const, repeated: true as const, routeId: retry.id,
+          routeChainId: retry.chain_id, chainSequenceNo: retry.chain_sequence_no,
           attemptNo: retry.attempt_no, listingHidden: retry.route_status === "listing_hidden",
           message: "الإحالة مكتملة ومسجلة بالفعل؛ لم يتم تكرارها." };
       }
@@ -1130,8 +1389,8 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
       return { ok: false as const, message: "تعذر التحقق من نتيجة الإحالة بعد انقطاع الاتصال؛ لم نكرر العملية تلقائيًا حتى لا ننشئ إحالة مزدوجة." };
     }
 
-    return { ok: true as const, repeated: false as const, routeId, attemptNo,
-      listingHidden: finalAttempt,
+    return { ok: true as const, repeated: false as const, routeId, routeChainId, hopId,
+      chainSequenceNo, attemptNo, listingHidden: finalAttempt,
       message: finalAttempt
         ? "تم إنشاء الإحالة الثالثة، وإخطار الطرفين، وإخفاء عرض المنتج من لوحة التاجر."
         : "تم إنشاء الإحالة وإخطار التاجرين بنجاح." };
@@ -1141,7 +1400,10 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
 /** Return only eligible matching receiver products for an authenticated merchant. */
 export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
-  .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
+  .validator(z.object({
+    originalProductId: z.string().trim().min(1).max(120),
+    routeChainId: z.string().trim().min(1).max(120).optional(),
+  }))
   .handler(async ({ data }) => {
     const actor = await currentUser();
     if (!actor || actor.role !== "merchant") {
@@ -1171,6 +1433,41 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
       || origin.fulfilled_sales < 3 || origin.route_count >= 3) {
       return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
     }
+    if (data.routeChainId) {
+      const chain = await db.prepare(
+        `SELECT ch.canonical_product_id,ch.manufacturing_year,COUNT(h.id) AS hop_count,
+                (SELECT last_h.receiving_product_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_product_id,
+                (SELECT last_h.receiving_merchant_id FROM stockout_route_hops last_h
+                 WHERE last_h.chain_id=ch.id ORDER BY last_h.sequence_no DESC LIMIT 1) AS last_receiving_merchant_id
+         FROM stockout_route_chains ch
+         LEFT JOIN stockout_route_hops h ON h.chain_id=ch.id
+         WHERE ch.id=? GROUP BY ch.id LIMIT 1`,
+      ).bind(data.routeChainId).first<{
+        canonical_product_id:string; manufacturing_year:string; hop_count:number;
+        last_receiving_product_id:string|null; last_receiving_merchant_id:string|null;
+      }>();
+      if (!chain || chain.hop_count < 1 || chain.hop_count >= 3
+        || chain.last_receiving_product_id !== origin.id
+        || chain.last_receiving_merchant_id !== actor.id
+        || chain.canonical_product_id !== origin.canonical_product_id
+        || chain.manufacturing_year !== origin.manufacturing_year) {
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      }
+    } else {
+      const existingLineage = await db.prepare(
+        `SELECT ch.id FROM stockout_route_chains ch
+         WHERE ch.root_product_id=?
+            OR EXISTS (SELECT 1 FROM stockout_route_hops h
+                       WHERE h.chain_id=ch.id
+                         AND (h.source_product_id=? OR h.receiving_product_id=?))
+         LIMIT 1`,
+      ).bind(origin.id,origin.id,origin.id).first<{id:string}>();
+      if (existingLineage) {
+        return { candidates: [] as Array<{id:string;title:string;price_minor:number;currency:string;stock:number}> };
+      }
+    }
+
     const rows = await db.prepare(
       `SELECT p.id,p.title,p.price_minor,p.currency,p.stock
        FROM products p
@@ -1182,8 +1479,13 @@ export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
            SELECT 1 FROM stockout_referral_routes r
            WHERE r.original_product_id=? AND r.receiving_merchant_id=p.owner_id
          )
+         AND (? IS NULL OR NOT EXISTS (
+           SELECT 1 FROM stockout_route_hops h
+           WHERE h.chain_id=?
+             AND (h.source_merchant_id=p.owner_id OR h.receiving_merchant_id=p.owner_id)
+         ))
        ORDER BY p.owner_id,p.created_at DESC LIMIT 100`,
-    ).bind(origin.canonical_product_id,actor.id,origin.id).all<{
+    ).bind(origin.canonical_product_id,actor.id,origin.id,data.routeChainId ?? null,data.routeChainId ?? null).all<{
       id:string;title:string;price_minor:number;currency:string;stock:number;
     }>();
     return { candidates: rows.results ?? [] };
@@ -1196,36 +1498,48 @@ export const listMyStockoutReferrals = createServerFn({ method: "GET" }).handler
   const actor = await currentUser();
   if (!actor || actor.role !== "merchant") {
     return { routes: [] as Array<{
-      id:string; original_product_title:string; original_merchant_name:string;
+      id:string; original_product_id:string; receiving_product_id:string;
+      original_product_title:string; original_merchant_name:string;
       receiving_product_title:string; receiving_merchant_name:string;
-      attempt_no:number; route_status:string; created_at:string;
-      direction:"origin"|"recipient";
+      attempt_no:number; chain_id:string|null; chain_sequence_no:number|null;
+      route_status:string; created_at:string; direction:"origin"|"recipient"|"chain_owner";
     }> };
   }
   const rows = await requireDb().prepare(
-    `SELECT r.id,origin.title AS original_product_title,
+    `SELECT r.id,r.original_product_id,r.receiving_product_id,
+            origin.title AS original_product_title,
             original_merchant.full_name AS original_merchant_name,
             receiver.title AS receiving_product_title,
             receiving_merchant.full_name AS receiving_merchant_name,
-            r.attempt_no,r.route_status,r.created_at,
-            CASE WHEN r.original_merchant_id=? THEN 'origin' ELSE 'recipient' END AS direction
+            r.attempt_no,l.chain_id,h.sequence_no AS chain_sequence_no,
+            r.route_status,r.created_at,
+            CASE WHEN r.original_merchant_id=? THEN 'origin'
+                 WHEN r.receiving_merchant_id=? THEN 'recipient'
+                 ELSE 'chain_owner' END AS direction
      FROM stockout_referral_routes r
      JOIN products origin ON origin.id=r.original_product_id
      JOIN users original_merchant ON original_merchant.id=r.original_merchant_id
      JOIN products receiver ON receiver.id=r.receiving_product_id
      JOIN users receiving_merchant ON receiving_merchant.id=r.receiving_merchant_id
+     LEFT JOIN stockout_route_legacy_hop_links l ON l.route_id=r.id
+     LEFT JOIN stockout_route_hops h ON h.id=l.hop_id AND h.chain_id=l.chain_id
      WHERE r.original_merchant_id=? OR r.receiving_merchant_id=?
-     ORDER BY r.created_at DESC,r.attempt_no DESC LIMIT 50`,
-  ).bind(actor.id,actor.id,actor.id).all<{
-    id:string; original_product_title:string; original_merchant_name:string;
+        OR EXISTS (
+          SELECT 1 FROM stockout_route_legacy_hop_links owner_link
+          JOIN stockout_route_chains owner_chain ON owner_chain.id=owner_link.chain_id
+          WHERE owner_link.route_id=r.id AND owner_chain.root_merchant_id=?
+        )
+     ORDER BY COALESCE(h.sequence_no,r.attempt_no) DESC,r.created_at DESC LIMIT 100`,
+  ).bind(actor.id,actor.id,actor.id,actor.id,actor.id).all<{
+    id:string; original_product_id:string; receiving_product_id:string;
+    original_product_title:string; original_merchant_name:string;
     receiving_product_title:string; receiving_merchant_name:string;
-    attempt_no:number; route_status:string; created_at:string;
-    direction:"origin"|"recipient";
+    attempt_no:number; chain_id:string|null; chain_sequence_no:number|null;
+    route_status:string; created_at:string; direction:"origin"|"recipient"|"chain_owner";
   }>();
   return { routes: rows.results ?? [] };
 });
 
-/** Read only the signed-in merchant's own durable notifications. */
 export const listMyNotifications = createServerFn({ method: "GET" }).handler(async () => {
   const actor = await currentUser();
   if (!actor) return { notifications: [] as Array<{

@@ -30,6 +30,25 @@ function stockoutRouteStatusLabel(status: string) {
   if (status === "restock_notified") return "تم إرسال الإشعار";
   return "تم تسجيل الإحالة";
 }
+
+type StockoutRouteHistory = Awaited<ReturnType<typeof listMyStockoutReferrals>>["routes"];
+
+function activeRouteChainIds(routes: StockoutRouteHistory, sourceProductId: string): string[] {
+  const incoming = routes.filter((route) =>
+    route.receiving_product_id === sourceProductId
+    && route.chain_id !== null
+    && route.chain_sequence_no !== null
+    && route.chain_sequence_no < 3
+    && route.route_status !== "listing_hidden"
+  );
+  return [...new Set(incoming
+    .filter((route) => !routes.some((later) =>
+      later.chain_id === route.chain_id
+      && (later.chain_sequence_no ?? 0) > (route.chain_sequence_no ?? 0)
+    ))
+    .map((route) => route.chain_id)
+    .filter((id): id is string => Boolean(id)))];
+}
 function DashboardPage() {
   const [data, setData] = useState<Awaited<ReturnType<typeof getMerchantDashboard>> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -155,8 +174,22 @@ function DashboardPage() {
   async function loadReferralCandidates(originalProductId: string) {
     setCandidateProducts([]);
     if (!originalProductId) return;
+    const chainIds = activeRouteChainIds(routeHistory, originalProductId);
+    if (chainIds.length > 1) {
+      setMessage("يوجد أكثر من مسار إحالة نشط لهذا المنتج. لم نعرض مستقبِلين حتى يتم تحديد السلسلة الصحيحة.");
+      return;
+    }
+    const alreadyInChain = routeHistory.some((route) =>
+      route.original_product_id === originalProductId || route.receiving_product_id === originalProductId
+    );
+    if (alreadyInChain && chainIds.length === 0) {
+      setMessage("هذا المنتج مرتبط بسلسلة إحالة سابقة لا يمكن تغييرها أو بدء مسار بديل منها.");
+      return;
+    }
     try {
-      const result = await listStockoutReferralCandidates({ data: { originalProductId } });
+      const result = await listStockoutReferralCandidates({
+        data: { originalProductId, ...(chainIds[0] ? { routeChainId: chainIds[0] } : {}) },
+      });
       setCandidateProducts(result.candidates);
     } catch {
       setCandidateProducts([]);
@@ -169,6 +202,19 @@ function DashboardPage() {
       setMessage("اختر المنتج النافد والمنتج المطابق المتوفر أولًا.");
       return;
     }
+    const activeChainIds = activeRouteChainIds(routeHistory, routeOriginId);
+    const productAlreadyInChain = routeHistory.some((route) =>
+      route.original_product_id === routeOriginId || route.receiving_product_id === routeOriginId
+    );
+    if (activeChainIds.length > 1) {
+      setMessage("يوجد أكثر من مسار إحالة نشط لهذا المنتج. لم ننشئ إحالة لتجنب ربطها بسلسلة خاطئة؛ يلزم تحديد المسار المقصود.");
+      return;
+    }
+    if (productAlreadyInChain && activeChainIds.length === 0) {
+      setMessage("هذا المنتج مرتبط بسلسلة إحالة سابقة لا يمكن تغييرها أو بدء مسار بديل منها. راجع آخر حالة في سجل الإحالات.");
+      return;
+    }
+    const routeChainId = activeChainIds[0];
     setBusy(true);
     setMessage("");
     try {
@@ -176,6 +222,7 @@ function DashboardPage() {
         data: {
           originalProductId: routeOriginId,
           receivingProductId: routeReceiverId,
+          ...(routeChainId ? { routeChainId } : {}),
           idempotencyKey: crypto.randomUUID(),
         },
       });
@@ -410,7 +457,7 @@ function DashboardPage() {
                   <ul className="sw-notification-list">
                     {routeHistory.map((route) => (
                       <li key={route.id}>
-                        <strong>المحاولة {route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : "إحالة واردة"}</strong>
+                        <strong>المسار {route.chain_sequence_no ?? route.attempt_no} من 3 · {route.direction === "origin" ? "إحالة من متجرك" : route.direction === "recipient" ? "إحالة واردة" : "متابعة سلسلة متجرك"}</strong>
                         <p>{route.original_product_title} ← {route.receiving_product_title}</p>
                         <p>{route.original_merchant_name} ← {route.receiving_merchant_name}</p>
                         <small>الحالة: {stockoutRouteStatusLabel(route.route_status)} · {new Date(route.created_at).toLocaleString("ar-EG")}</small>
