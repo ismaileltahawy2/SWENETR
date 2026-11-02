@@ -1633,6 +1633,102 @@ VALUES
     throw new Error("Eligible Association reward failed seller exclusion/pool conservation: " + associationValidState);
   }
   console.log("[http-rpc-security] verified Association identity/membership/listing eligibility, seller exclusion, duplicate-listing deduplication, and exact pool conservation.");
+
+  // Exercise the new settlement endpoint through the actual local Worker and D1 binding.
+  // First force the final audit insert to fail: the D1 batch must roll back every row.
+  const associationAllocationId = allocationIdFor("rpc-order-association-valid");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "CREATE TRIGGER rpc_force_referral_settlement_audit_failure BEFORE INSERT ON commission_referral_settlement_audit_events WHEN NEW.order_id='rpc-order-association-valid' BEGIN SELECT RAISE(ABORT,'forced settlement audit failure'); END;"]);
+  const rolledBackSettlement = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (rolledBackSettlement.response.status >= 500 || rolledBackSettlement.okValue?.s !== 3) {
+    throw new Error("Injected settlement audit failure was not rejected by the Worker RPC: HTTP " + rolledBackSettlement.response.status + " " + rolledBackSettlement.body.slice(0, 900));
+  }
+  const rollbackSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events WHERE allocation_id='" + associationAllocationId + "');"]);
+  if (!rollbackSettlementState.includes("0|0|0|0")) {
+    throw new Error("D1 settlement batch left partial facts after injected audit failure: " + rollbackSettlementState);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "DROP TRIGGER rpc_force_referral_settlement_audit_failure;"]);
+
+  // Commit through a one-shot proxy that discards the Worker response. A direct retry
+  // must resolve the already committed state from first-primary D1 readback.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (response) => {
+      response.resume();
+      response.on("end", () => {
+        outgoing.writeHead(502, { "content-type": "text/plain" });
+        outgoing.end("simulated lost settlement response");
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", (error) => {
+      outgoing.writeHead(502, { "content-type": "text/plain" });
+      outgoing.end(String(error));
+      responseDropProxy.close();
+    });
+    incoming.pipe(upstream);
+  });
+  const settlementProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const settlementProxyAddress = responseDropProxy.address();
+  if (!settlementProxyAddress || typeof settlementProxyAddress === "string") {
+    throw new Error("Could not bind the one-shot settlement response-loss proxy.");
+  }
+  const lostSettlementResponse = await postServerFunction(
+    settleReferralReserveId,
+    { allocationId: associationAllocationId },
+    { endpoint: "http://127.0.0.1:" + settlementProxyAddress.port, cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  await settlementProxyClosed;
+  responseDropProxy = undefined;
+  if (lostSettlementResponse.response.status !== 502) {
+    throw new Error("Settlement response-loss proxy did not discard the first Worker response: HTTP " + lostSettlementResponse.response.status);
+  }
+  const retriedSettlement = await postServerFunction(
+    settleReferralReserveId,
+    { allocationId: associationAllocationId },
+    { cookie: "swenetr_session=rpc-session-merchant-a" },
+  );
+  if (retriedSettlement.response.status >= 500 || !(retriedSettlement.okValue?.t === 2 && retriedSettlement.okValue?.s === 2)) {
+    throw new Error("Same-allocation settlement retry failed after the response was lost: HTTP " + retriedSettlement.response.status + " " + retriedSettlement.body.slice(0, 900));
+  }
+  const committedSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT status FROM commission_referral_settlements WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT status FROM commission_reserves WHERE allocation_id='" + associationAllocationId + "' AND bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events WHERE allocation_id='" + associationAllocationId + "')||'|'||(SELECT COALESCE(SUM(consumed_minor),0)||'/'||COALESCE(SUM(pending_minor),0) FROM commission_referral_reserve_balances WHERE allocation_id='" + associationAllocationId + "');"]);
+  if (!committedSettlementState.includes("committed|2|1|4|reserved|1|4/0")) {
+    throw new Error("Worker/D1 referral settlement did not conserve the full held pool or preserve held reserve state: " + committedSettlementState);
+  }
+
+  const unauthenticatedSettlement = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId });
+  const customerSettlement = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId }, { cookie: "swenetr_session=rpc-session-customer-a" });
+  const crossMerchantSettlement = await postServerFunction(settleReferralReserveId, { allocationId: associationAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (unauthenticatedSettlement.okValue?.s !== 3 || customerSettlement.okValue?.s !== 3 || crossMerchantSettlement.okValue?.s !== 3) {
+    throw new Error("Settlement RPC accepted an unauthenticated, customer, or non-owning merchant actor.");
+  }
+
+  const concurrentAllocationId = allocationIdFor("rpc-order-fulfill-concurrent");
+  const concurrentSettlements = await Promise.all([
+    postServerFunction(settleReferralReserveId, { allocationId: concurrentAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+    postServerFunction(settleReferralReserveId, { allocationId: concurrentAllocationId }, { cookie: "swenetr_session=rpc-session-merchant-a" }),
+  ]);
+  if (concurrentSettlements.some((result) => result.response.status >= 500 || !(result.okValue?.t === 2 && result.okValue?.s === 2))) {
+    throw new Error("Concurrent same-allocation settlement calls did not resolve through exact idempotent readback: " + JSON.stringify(concurrentSettlements.map((result) => ({ status: result.response.status, ok: result.okValue, body: result.body.slice(0, 600) }))));
+  }
+  const concurrentSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id='" + concurrentAllocationId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id='" + concurrentAllocationId + "')||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id='" + concurrentAllocationId + "' AND bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_referral_settlement_audit_events WHERE allocation_id='" + concurrentAllocationId + "');"]);
+  if (!concurrentSettlementState.includes("1|2|1|1")) {
+    throw new Error("Concurrent D1 settlement retries created duplicate settlement destinations: " + concurrentSettlementState);
+  }
+  console.log("[http-rpc-security] real Worker/D1 referral settlement verified atomic rollback, response-loss retry, same-key concurrency, actor authorization, full reserve conservation, and held-only destination state.");
   const associationSourceOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT r.id||'|'||r.amount_tahawy||'|'||(SELECT CAST(p.amount_minor AS TEXT) FROM association_pool_rewards p WHERE p.order_id=r.order_id AND p.allocation_id=r.allocation_id AND p.merchant_id=r.merchant_id AND p.currency=r.currency LIMIT 1) FROM association_reward_tahawy r WHERE r.order_id='rpc-order-association-valid' AND r.merchant_id='rpc-merchant-b' LIMIT 1;"]);
   const associationSourceMatch = associationSourceOutput.match(/([0-9a-f-]{36})\|([1-9][0-9]*)\|(0|[1-9][0-9]*)/i);
   if (!associationSourceMatch) throw new Error("Could not locate the generated Association TAHAWY source entitlement: " + associationSourceOutput);
