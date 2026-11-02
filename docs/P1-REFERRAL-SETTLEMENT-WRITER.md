@@ -1,6 +1,6 @@
 # P1 Referral Settlement Writer — Atomic Held-Ledger Contract
 
-**Status:** Implemented and CircleCI-verified on exact head `e874e6002771bfdba7a6e7259f420d12859661df`. No remote D1 deployment, reserve release, payout, or public financial activation.
+**Status:** Implemented and CircleCI-verified on exact head `109a6ad6e58f4a96b3193823f54dfc5494f14650`, including real local Worker/D1 handler tests. No remote D1 deployment, reserve release, payout, or public financial activation.
 
 ## Authority and input boundary
 
@@ -40,5 +40,6 @@ A same-key retry succeeds only if the complete committed state matches the deter
 - SQLite-backed tests cover an unattributed full-reserve settlement, same-key retry, injected audit failure rollback, lost acknowledgement after commit, and actor ownership.
 - The separate A→B→C SQLite integration test covers the verified resolver, snapshot, target projection, all source/receiver role rows, and append-only behavior.
 - CircleCI `ci/circleci: verify` passed on the exact head above, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport check, and HTTP RPC security tests.
-- The writer-specific failure/retry tests use a SQLite-backed D1 adapter, not a real Worker/D1 handler harness. The writer is therefore code/CI verified, but real Worker/D1 transactional acceptance remains open.
-- Still required before Issue #58 closes: real Worker/D1 handler-level rollback, concurrent same-key calls, retry after uncertain acknowledgement, populated remote D1 migration rehearsal, and review of the authenticated endpoint's invocation point.
+- The HTTP RPC security harness now drives the actual built Worker against local Wrangler D1 and verifies injected audit-failure rollback, response-loss retry, concurrent same-allocation calls, unauthenticated/customer/cross-merchant denial, exact reserve conservation, and held-only state.
+- A separate SQLite-backed writer suite also verifies same-key retry, simulated D1 batch acknowledgement loss, and atomic rollback. These are local CI tests, not a populated remote D1 rehearsal.
+- Still required before Issue #58 closes: populated remote D1 migration rehearsal, production-grade concurrency/retry observation against the deployed D1 environment, and review/approval of the authenticated endpoint's invocation point. The local Worker/D1 rollback, concurrency, and response-loss retry gates now pass.
