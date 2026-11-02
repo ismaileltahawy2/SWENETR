@@ -350,7 +350,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
 test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement database guard", async () => {
   const db = createDatabase();
   try {
-    for (const id of ["merchant-a", "merchant-b", "merchant-c"]) insertUser(db, id, "merchant");
+    for (const id of ["merchant-a", "merchant-b", "merchant-c", "merchant-d"]) insertUser(db, id, "merchant");
     db.query(
       `INSERT INTO canonical_product_identities
         (id,brand,model,condition,canonical_key,verification_status,verified_at)
@@ -363,6 +363,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       ["origin-product", "merchant-a", 0],
       ["receiver-product-b", "merchant-b", 5],
       ["receiver-product-c", "merchant-c", 5],
+      ["receiver-product-d", "merchant-d", 5],
     ] as const) {
       db.query(
         `INSERT INTO products
@@ -386,6 +387,23 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       VALUES ('hop-a-b','chain-a-b-c',1,NULL,'origin-product','merchant-a',
               'receiver-product-b','merchant-b','canonical-1','2025',
               'merchant-a','manual','hop-key-a-b')
+    `).run();
+
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-a-d-other','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-key-a-d-other')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-a-d-other','chain-a-d-other',1,NULL,'origin-product','merchant-a',
+              'receiver-product-d','merchant-d','canonical-1','2025',
+              'merchant-a','manual','hop-key-a-d-other')
     `).run();
     db.query("UPDATE products SET stock=0 WHERE id='receiver-product-b'").run();
     db.query(`
@@ -538,15 +556,22 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     };
     insertRejectedSnapshot(wrongAllocationSnapshot, "wrong-allocation");
 
-    const wrongHopSnapshot = {
+    const wrongChainSnapshot = {
       ...snapshot,
       transactionReferral: {
         ...snapshot.transactionReferral,
         routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
-          index === 0 ? { ...participant, routeId: "hop-from-another-chain" } : participant),
+          index === 0
+            ? {
+                ...participant,
+                evidenceId: "fulfillment-a-b-c:hop-a-d-other",
+                routeId: "hop-a-d-other",
+                receivingMerchantId: "merchant-d",
+              }
+            : participant),
       },
     };
-    insertRejectedSnapshot(wrongHopSnapshot, "wrong-chain-hop");
+    insertRejectedSnapshot(wrongChainSnapshot, "wrong-chain-hop");
   } finally {
     db.close();
   }
