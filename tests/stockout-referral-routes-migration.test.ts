@@ -2229,3 +2229,61 @@ test("third sequential chain hop hides the original root listing even when each 
     db.close();
   }
 });
+
+
+test("a product cannot start or join a second route chain", () => {
+  const db = createDatabase();
+  try {
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('exclusive-chain-a','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','exclusive-chain-a-key')
+    `).run();
+
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('exclusive-hop-a-b','exclusive-chain-a',1,NULL,
+              'origin-product','merchant-a','receiver-product','merchant-b',
+              'canonical-1','2025','merchant-a','manual','exclusive-hop-a-b-key')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('exclusive-chain-b','receiver-product','merchant-b','canonical-1','2025',
+              'merchant-b','manual','exclusive-chain-b-key')
+    `).run()).toThrow(/already belongs to another chain/);
+
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('exclusive-chain-c','receiver-product-c','merchant-c','canonical-1','2025',
+              'merchant-c','manual','exclusive-chain-c-key')
+    `).run();
+
+    expect(() => db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('exclusive-hop-c-b','exclusive-chain-c',1,NULL,
+              'receiver-product-c','merchant-c','receiver-product','merchant-b',
+              'canonical-1','2025','merchant-c','manual','exclusive-hop-c-b-key')
+    `).run()).toThrow(/cannot fork across chains/);
+
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_chains").get())
+      .toEqual({ count: 2 });
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_hops").get())
+      .toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
