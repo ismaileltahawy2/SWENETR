@@ -79,6 +79,8 @@ async function buildExpectedSettlement(
     currency: string; referral_share_minor: number;
   }>();
   if (!order || order.status !== "fulfilled" || order.merchant_id !== actor.id
+    || order.currency !== attribution.currency
+    || order.referral_share_minor !== attribution.allocationReferralShareMinor
     || !Number.isSafeInteger(order.referral_share_minor) || order.referral_share_minor < 0) {
     return null;
   }
