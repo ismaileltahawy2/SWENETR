@@ -197,6 +197,18 @@ test("path ledger retains customer and merchant contributions under one aggregat
       edgeRuleVersion: "forged-tree-v9",
     })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
 
+    expect(() => insertPath(db, {
+      id: "path-invalid-subject",
+      pathKind: "customer",
+      subjectMerchantId: null,
+      subjectPathKey: "",
+      childUserId: "customer-user",
+      edgeId: "edge-customer",
+      subjectId: "subject-merchant",
+      amountMinor: 100,
+      pathIdentity: customerIdentity,
+    })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
+
     insertPath(db, {
       id: "path-customer",
       pathKind: "customer",
