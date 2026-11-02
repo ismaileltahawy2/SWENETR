@@ -50,15 +50,27 @@ function createDatabase() {
     "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
   ).run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
   sqlite.query(
-    "INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')",
-  ).run("settlement-product", "settlement-merchant", "Settlement Fixture", 100_000, 5);
+    `INSERT INTO canonical_product_identities
+      (id,brand,model,condition,canonical_key,verification_status,verified_at)
+     VALUES ('settlement-canonical','Fixture','Model','new',
+       '[\"fixture\",\"model\",\"2025\",\"\",\"\",\"\",\"\",\"new\",\"\",\"\"]',
+       'verified','2026-10-30T00:00:00Z')`,
+  ).run();
+  sqlite.query(
+    `INSERT INTO products
+      (id,owner_id,title,price_minor,stock,status,canonical_product_id)
+     VALUES ('settlement-product','settlement-merchant','Settlement Fixture',100000,5,'active','settlement-canonical')`,
+  ).run();
   sqlite.query(
     `INSERT INTO orders
       (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
-       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status)
+       quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+       referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
      VALUES ('settlement-order','settlement-product','settlement-merchant','Customer',
-       '01000000000','Fixture address',1,100000,100000,100000,'EGP','accepted')`,
+       '01000000000','Fixture address',1,100000,100000,100000,'EGP','pending',
+       NULL,'not_applicable','settlement-canonical','settlement-order-key',NULL)`,
   ).run();
+  sqlite.query("UPDATE orders SET status='accepted' WHERE id='settlement-order'").run();
   sqlite.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
   sqlite.query(
     `INSERT INTO commission_allocations
