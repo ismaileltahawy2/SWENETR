@@ -1,6 +1,6 @@
 # P1 Transaction Referral Target Semantics — Evidence Gate
 
-**Status:** Unresolved design gate; no settlement writer is authorized.  
+**Status:** Owner decision approved on 2026-11-03; schema/evidence implementation is under review. The authenticated settlement writer remains unauthorized.  
 **Policy boundary:** This document does not change the approved 1% platform commission or the 50/20/20/10 split. The horizontal 20% remains equally allocated among the distinct original merchant and receiving merchants actually present in the fulfilled order's verified immutable route snapshot.
 
 ## 1. Schema facts confirmed
@@ -184,7 +184,7 @@ CircleCI `ci/circleci: verify` passed on implementation/test head `56a27b70aa2c3
 
 This closes the SQLite migration-level route-snapshot validation gap identified in section 9 for the tested cases. It does **not** close real Worker/D1 batch rollback, retry, concurrency, populated-database migration, or route-handler acceptance requirements. No local Bun run is claimed.
 
-The target-column owner decision in section 8 remains unresolved. No change to `referred_to_merchant_id`, no transaction-referral reward writer, no reserve release, and no payout is authorized by this checkpoint.
+The target-column owner decision was resolved by the owner on 2026-11-03; see section 15 for the approved mapping and implementation checkpoint. No change to `referred_to_merchant_id`, no transaction-referral reward writer, no reserve release, and no payout is authorized by this checkpoint.
 
 ## 12. Terminal-at-first-receiver acceptance case — 2026-11-02 22:18 UTC
 
