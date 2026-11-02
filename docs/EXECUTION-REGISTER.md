@@ -2217,3 +2217,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Exact-head CircleCI verification is pending; no local Bun run is claimed.
 - [ ] Review migration behavior on a populated D1 database and verify historical row preservation before merge/deployment.
 - [ ] Implement authenticated atomic settlement writer, insert aggregate rewards plus route-role evidence in one batch, verify D1 readback/retry/rollback/concurrency, and keep payout gates closed until separately approved.
+
+
+### Transaction-referral implementation follow-up — 2026-11-03
+
+- [x] Corrected the rebuilt transaction reward insert/update aggregate-share guards to preserve migration 0123's net reserve accounting, including pending reclassification subtraction.
+- [x] Reinstalled the held-reserve insert reclassification guard after the table rebuild.
+- [x] Added a populated-predecessor SQLite migration test: insert a pre-0150 reward with a historical non-NULL target, run 0150, and assert the exact historical target/snapshot/amount remain unchanged.
+- [x] Added an A→B→C SQLite integration case that runs the production resolver and snapshot builder, rejects a forged scalar target, accepts A→B, B→C, and C→NULL aggregate targets, inserts all four exact source/receiver role rows, and rejects deletion of role evidence.
+- [x] Added explicit resolver/snapshot assertions for fulfillment evidence ID, order snapshot ID, chain ID, hop ID, and sequence number.
+- [ ] Latest CircleCI run is pending on the current branch head; do not mark this follow-up tested until its exact SHA reports success.
+- [ ] Real Cloudflare Worker/D1 handler batch, populated remote migration, retry, concurrency, and rollback remain separate acceptance gates.
