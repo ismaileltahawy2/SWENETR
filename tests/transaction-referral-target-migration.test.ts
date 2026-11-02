@@ -70,6 +70,7 @@ test("all prior transaction reward financial and payout guards survive the table
       "trg_transaction_referral_reward_allocation_consistency_update",
       "trg_transaction_referral_reward_aggregate_share_cap_insert",
       "trg_transaction_referral_reward_aggregate_share_cap_update",
+      "trg_transaction_referral_reward_requires_reclassification",
       "trg_transaction_referral_reward_update_requires_reclassification",
       "trg_transaction_referral_reward_identity_immutable",
       "trg_transaction_referral_reward_id_immutable",
