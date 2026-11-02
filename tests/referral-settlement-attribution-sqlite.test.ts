@@ -209,6 +209,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       ["receiver-product-b", "merchant-b", 5],
       ["receiver-product-c", "merchant-c", 5],
       ["receiver-product-d", "merchant-d", 5],
+      ["receiver-product-b-terminal", "merchant-b", 5],
     ] as const) {
       db.query(
         `INSERT INTO products
@@ -572,6 +573,97 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       },
     };
     insertRejectedSnapshot(wrongChainSnapshot, "wrong-chain-hop");
+
+    // A separate order whose route ends at B must be accepted as a one-hop chain.
+    db.query(`
+      INSERT INTO stockout_route_chains
+        (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
+         created_by_user_id,creation_source,idempotency_key)
+      VALUES ('chain-a-b-terminal','origin-product','merchant-a','canonical-1','2025',
+              'merchant-a','manual','chain-key-a-b-terminal')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_hops
+        (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,
+         manufacturing_year,actor_user_id,creation_source,idempotency_key)
+      VALUES ('hop-a-b-terminal','chain-a-b-terminal',1,NULL,'origin-product','merchant-a',
+              'receiver-product-b-terminal','merchant-b','canonical-1','2025',
+              'merchant-a','manual','hop-key-a-b-terminal')
+    `).run();
+    insertOrder(db, {
+      id: "order-a-b-terminal",
+      productId: "receiver-product-b-terminal",
+      merchantId: "merchant-b",
+      status: "pending",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_snapshots
+        (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
+         root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
+      VALUES ('snapshot-a-b-terminal','order-a-b-terminal','chain-a-b-terminal',
+              'hop-a-b-terminal',1,'origin-product','merchant-a','canonical-1',
+              '2025','snapshot-key-a-b-terminal')
+    `).run();
+    db.query(`
+      INSERT INTO stockout_route_order_snapshot_hops
+        (order_id,sequence_no,snapshot_id,chain_id,hop_id)
+      VALUES ('order-a-b-terminal',1,'snapshot-a-b-terminal',
+              'chain-a-b-terminal','hop-a-b-terminal')
+    `).run();
+    fulfillOrder(db, "order-a-b-terminal");
+    insertAllocation(db, {
+      id: "allocation-a-b-terminal",
+      orderId: "order-a-b-terminal",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO stockout_route_order_fulfillment_evidence
+        (id,snapshot_id,order_id,allocation_id,chain_id,terminal_hop_id,hop_count)
+      VALUES ('fulfillment-a-b-terminal','snapshot-a-b-terminal',
+              'order-a-b-terminal','allocation-a-b-terminal',
+              'chain-a-b-terminal','hop-a-b-terminal',1)
+    `).run();
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-a-b-terminal','allocation-a-b-terminal','referral',40,'held_for_review')
+    `).run();
+
+    const terminalBAttribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-a-b-terminal",
+    );
+    expect(terminalBAttribution).toMatchObject({
+      ok: true,
+      orderId: "order-a-b-terminal",
+      eligibleMerchantIds: ["merchant-a", "merchant-b"],
+      routeIds: ["hop-a-b-terminal"],
+      routeParticipants: [{
+        evidenceId: "fulfillment-a-b-terminal:hop-a-b-terminal",
+        routeId: "hop-a-b-terminal",
+        originalMerchantId: "merchant-a",
+        receivingMerchantId: "merchant-b",
+        attemptNo: 1,
+      }],
+    });
+    if (!terminalBAttribution.ok) throw new Error("Expected terminal-B route attribution.");
+    const terminalBSnapshot = buildReferralSettlementAttributionSnapshot(terminalBAttribution);
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-terminal",
+      "allocation-a-b-terminal",
+      "order-a-b-terminal",
+      "reserve-a-b-terminal",
+      "settlement-key-a-b-terminal",
+      "EGP",
+      JSON.stringify(terminalBSnapshot),
+      "preparing",
+      null,
+    )).not.toThrow();
   } finally {
     db.close();
   }
