@@ -485,21 +485,68 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     forgedSnapshot.transactionReferral.routeParticipants =
       forgedSnapshot.transactionReferral.routeParticipants.map((participant, index) =>
         index === 0 ? { ...participant, evidenceId: "unrelated-fulfillment:hop-a-b" } : participant);
-    expect(() => db.query(
-      `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-    ).run(
-      "settlement-a-b-c-forged",
-      "allocation-a-b-c",
-      "order-a-b-c",
-      "reserve-a-b-c",
-      "settlement-key-a-b-c-forged",
-      "EGP",
-      JSON.stringify(forgedSnapshot),
-      "preparing",
-      null,
-    )).toThrow(/referral settlement attribution snapshot must be valid versioned JSON matching its source/);
+    const insertRejectedSnapshot = (candidate: typeof snapshot, suffix: string) => {
+      expect(() => db.query(
+        `INSERT INTO commission_referral_settlements
+          (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+         VALUES (?,?,?,?,?,?,?,?,?)`,
+      ).run(
+        `settlement-a-b-c-rejected-${suffix}`,
+        "allocation-a-b-c",
+        "order-a-b-c",
+        "reserve-a-b-c",
+        `settlement-key-a-b-c-rejected-${suffix}`,
+        "EGP",
+        JSON.stringify(candidate),
+        "preparing",
+        null,
+      )).toThrow(/referral settlement attribution snapshot must be valid versioned JSON matching its source/);
+    };
+
+    insertRejectedSnapshot(forgedSnapshot, "forged-evidence");
+
+    const missingHopSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.slice(0, 1),
+      },
+    };
+    insertRejectedSnapshot(missingHopSnapshot, "missing-hop");
+
+    const unrelatedOrderSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant) => ({
+          ...participant,
+          orderId: "unrelated-order",
+        })),
+      },
+    };
+    insertRejectedSnapshot(unrelatedOrderSnapshot, "unrelated-order");
+
+    const wrongAllocationSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant) => ({
+          ...participant,
+          allocationId: "unrelated-allocation",
+        })),
+      },
+    };
+    insertRejectedSnapshot(wrongAllocationSnapshot, "wrong-allocation");
+
+    const wrongHopSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, routeId: "hop-from-another-chain" } : participant),
+      },
+    };
+    insertRejectedSnapshot(wrongHopSnapshot, "wrong-chain-hop");
   } finally {
     db.close();
   }
