@@ -116,6 +116,14 @@ WHEN CASE
             AND e.chain_id=s.chain_id
             AND e.terminal_hop_id=s.terminal_hop_id
             AND e.hop_count=s.hop_count
+            AND EXISTS (
+              SELECT 1 FROM stockout_route_hops terminal
+              WHERE terminal.id=s.terminal_hop_id
+                AND terminal.chain_id=s.chain_id
+                AND terminal.sequence_no=s.hop_count
+                AND o.product_id=terminal.receiving_product_id
+                AND o.merchant_id=terminal.receiving_merchant_id
+            )
             AND o.product_id=(SELECT terminal.receiving_product_id FROM stockout_route_hops terminal WHERE terminal.id=s.terminal_hop_id AND terminal.chain_id=s.chain_id)
             AND o.merchant_id=(SELECT terminal.receiving_merchant_id FROM stockout_route_hops terminal WHERE terminal.id=s.terminal_hop_id AND terminal.chain_id=s.chain_id)
         )
@@ -185,6 +193,14 @@ WHEN CASE
               AND e.chain_id=s.chain_id
               AND e.terminal_hop_id=s.terminal_hop_id
               AND e.hop_count=s.hop_count
+            AND EXISTS (
+              SELECT 1 FROM stockout_route_hops terminal
+              WHERE terminal.id=s.terminal_hop_id
+                AND terminal.chain_id=s.chain_id
+                AND terminal.sequence_no=s.hop_count
+                AND o.product_id=terminal.receiving_product_id
+                AND o.merchant_id=terminal.receiving_merchant_id
+            )
               AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
                    WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
                      AND sh.chain_id=s.chain_id)=s.hop_count
