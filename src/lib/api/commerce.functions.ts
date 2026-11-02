@@ -229,7 +229,7 @@ export const listPublicMerchants = createServerFn({ method: "GET" }).handler(asy
   return { merchants: rows.results ?? [] };
 });
 export const placeOrder = createServerFn({ method: "POST" }).validator(z.object({ productId: z.string().min(1), stockoutRouteId: z.string().trim().min(1).max(120).optional(), customerName: z.string().trim().min(2).max(90), phone: z.string().trim().min(7).max(30), address: z.string().trim().min(5).max(400), quantity: z.number().int().min(1).max(100), referralCode: z.string().trim().max(80).optional().default(""), idempotencyKey: z.string().uuid() })).handler(async ({ data }) => {
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   const actor = await currentUser();
   const customerUserId = actor?.role === "customer" ? actor.id : null;
   // A retry reuses the client-generated key. Resolve an already committed order
@@ -420,7 +420,7 @@ export const getMerchantDashboard = createServerFn({ method: "GET" }).handler(as
 export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.object({ orderId: z.string().min(1), status: z.enum(["accepted","fulfilled","cancelled"]) })).handler(async ({ data }) => {
   const user = await currentUser();
   if (!user || user.role !== "merchant") return { ok: false as const, message: "سجّل الدخول بحساب تاجر أولًا." };
-  const db = requireDb();
+  const db = requireDb().withSession("first-primary");
   let result;
   const eventNote = data.status === "cancelled" ? "تم إلغاء الطلب وإعادة الكمية إلى المخزون" : "تم تحديث الحالة إلى " + data.status;
   if (data.status === "cancelled") {
@@ -556,7 +556,52 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       try {
         results = await db.batch(statements);
       } catch {
-        return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ تم رفض العملية. راجع حالة الطلب قبل إعادة المحاولة." };
+        // A lost D1 acknowledgement does not prove rollback. Reconcile the exact
+        // allocation and every required ledger/evidence destination on the primary.
+        try {
+          const committed = await db.prepare(`SELECT CASE WHEN
+            o.status='fulfilled'
+            AND EXISTS (SELECT 1 FROM order_events e
+                        WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
+                          AND e.actor_user_id=?)
+            AND (SELECT COUNT(*) FROM commission_component_accruals ca
+                 WHERE ca.allocation_id=a.id)=4
+            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
+                = a.referral_share_minor
+            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar
+                          WHERE ar.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                            WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
+                = a.association_pool_minor
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i
+                                                      WHERE i.order_id=o.id)))
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe
+                            JOIN stockout_route_order_snapshots s
+                              ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+            THEN 1 ELSE 0 END AS complete
+            FROM orders o JOIN commission_allocations a
+              ON a.order_id=o.id AND a.id=?
+            WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
+            .bind(commissionEventId,user.id,allocationId,order.id,user.id)
+            .first<{complete:number}>();
+          if (committed?.complete === 1) {
+            return { ok: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة بعد إعادة قراءة السجل الأساسي؛ لم يتم تكرار التخصيص." };
+          }
+        } catch {
+          return { ok: false as const, message: "انقطع تأكيد نتيجة إتمام الطلب وتعذر التحقق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
+        }
+        return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ لم يُثبت اكتمال التسوية. راجع حالة الطلب قبل إعادة المحاولة." };
       }
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
       if (!results[fulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
