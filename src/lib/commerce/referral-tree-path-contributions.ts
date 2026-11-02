@@ -168,6 +168,7 @@ export function materializeReferralTreePathContributions(
     for (const contribution of contributions) {
       if (!Number.isSafeInteger(contribution.depthFromRoot)
         || contribution.depthFromRoot < 0
+        || contribution.depthFromRoot > 52
         || typeof contribution.weight !== "bigint"
         || contribution.weight !== (1n << BigInt(contribution.depthFromRoot))
         || contribution.weight > BigInt(Number.MAX_SAFE_INTEGER)
