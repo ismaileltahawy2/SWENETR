@@ -28,11 +28,11 @@ type ExpectedSettlement = {
     idempotency_key: string; currency: string; attribution_snapshot: string;
   };
   treeRewards: Array<Record<string, string | number | null>>;
-  treePaths: Array<Record<string, unknown>>;
-  transactionRewards: Array<Record<string, unknown>>;
-  routeRoles: Array<Record<string, unknown>>;
-  surplusEntries: Array<Record<string, unknown>>;
-  reclassifications: Array<Record<string, unknown>>;
+  treePaths: Array<Record<string, string | number | null>>;
+  transactionRewards: Array<Record<string, string | number | null>>;
+  routeRoles: Array<Record<string, string | number | null>>;
+  surplusEntries: Array<Record<string, string | number | null>>;
+  reclassifications: Array<Record<string, string | number | null>>;
   audit: {
     id: string; settlement_id: string; allocation_id: string; order_id: string;
     actor_user_id: string; action: "committed"; from_status: "preparing";
