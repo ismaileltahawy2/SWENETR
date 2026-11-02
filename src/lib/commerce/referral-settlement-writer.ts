@@ -453,102 +453,77 @@ async function exactReadback(
 }
 
 function makeStatements(db: Database, expected: ExpectedSettlement) {
-  const statements = [
-    db.prepare(
-      `INSERT INTO commission_referral_settlements
-        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
-       VALUES (?,?,?,?,?,?,?,'preparing',NULL)`,
-    ).bind(
-      expected.settlement.id,
-      expected.settlement.allocation_id,
-      expected.settlement.order_id,
-      expected.settlement.reserve_id,
-      expected.settlement.idempotency_key,
-      expected.settlement.currency,
-      expected.settlement.attribution_snapshot,
-    ),
-  ];
+  const statements = [];
+  const expectedChanges: number[] = [];
+  const add = (statement: ReturnType<Database["prepare"]>, changes: number) => {
+    statements.push(statement);
+    expectedChanges.push(changes);
+  };
+  const addBulk = (
+    table: string,
+    columns: readonly string[],
+    rows: Array<Record<string, any>>,
+  ) => {
+    if (rows.length === 0) return;
+    const payload = JSON.stringify(rows);
+    if (new TextEncoder().encode(payload).byteLength > 1_800_000) {
+      throw new RangeError("settlement evidence payload exceeds the safe D1 bound-value budget");
+    }
+    const selected = columns.map((column) => `json_extract(value,'$.${column}')`).join(",");
+    add(
+      db.prepare(`INSERT INTO ${table} (${columns.join(",")}) SELECT ${selected} FROM json_each(?)`).bind(payload),
+      rows.length,
+    );
+  };
 
-  for (const row of expected.reclassifications) {
-    statements.push(db.prepare(
-      `INSERT INTO commission_reserve_reclassifications
-        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
-         destination_id,amount_minor,currency,idempotency_key)
-       VALUES (?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(
-      row.id,row.settlement_id,row.allocation_id,row.reserve_id,row.component_key,
-      row.destination_kind,row.destination_id,row.amount_minor,row.currency,row.idempotency_key,
-    ));
-  }
+  add(db.prepare(
+    `INSERT INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+     VALUES (?,?,?,?,?,?,?,'preparing',NULL)`,
+  ).bind(
+    expected.settlement.id,
+    expected.settlement.allocation_id,
+    expected.settlement.order_id,
+    expected.settlement.reserve_id,
+    expected.settlement.idempotency_key,
+    expected.settlement.currency,
+    expected.settlement.attribution_snapshot,
+  ), 1);
 
-  for (const row of expected.surplusEntries) {
-    statements.push(db.prepare(
-      `INSERT INTO budget_surplus_entries
-        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-       VALUES (?,?,?,?,?,?,?)`,
-    ).bind(row.id,row.allocation_id,row.bucket_key,row.amount_minor,row.currency,row.reason,row.idempotency_key));
-  }
+  addBulk("commission_reserve_reclassifications", [
+    "id","settlement_id","allocation_id","reserve_id","component_key",
+    "destination_kind","destination_id","amount_minor","currency","idempotency_key",
+  ], expected.reclassifications);
 
-  for (const row of expected.treeRewards) {
-    statements.push(db.prepare(
-      `INSERT INTO referral_tree_rewards
-        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
-         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,'held')`,
-    ).bind(
-      row.id,row.allocation_id,row.order_id,row.beneficiary_user_id,row.child_user_id,
-      row.depth_from_root,row.amount_minor,row.currency,row.rule_version,row.ancestry_snapshot,
-      row.attribution_evidence,
-    ));
-  }
+  addBulk("budget_surplus_entries", [
+    "id","allocation_id","bucket_key","amount_minor","currency","reason","idempotency_key",
+  ], expected.surplusEntries);
 
-  for (const row of expected.transactionRewards) {
-    statements.push(db.prepare(
-      `INSERT INTO transaction_referral_rewards
-        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
-         amount_minor,currency,rule_version,eligibility_snapshot,status)
-       VALUES (?,?,?,?,?,?,?,?,?,'held')`,
-    ).bind(
-      row.id,row.allocation_id,row.order_id,row.beneficiary_merchant_id,row.referred_to_merchant_id,
-      row.amount_minor,row.currency,row.rule_version,row.eligibility_snapshot,
-    ));
-  }
+  addBulk("referral_tree_rewards", [
+    "id","allocation_id","order_id","beneficiary_user_id","child_user_id","depth_from_root",
+    "amount_minor","currency","rule_version","ancestry_snapshot","attribution_evidence","status",
+  ], expected.treeRewards);
 
-  for (const row of expected.treePaths) {
-    statements.push(db.prepare(
-      `INSERT INTO referral_tree_reward_path_contributions
-        (id,settlement_id,allocation_id,order_id,aggregate_reward_id,beneficiary_user_id,
-         path_kind,subject_merchant_id,subject_path_key,child_user_id,depth_from_root,
-         weight_numerator,amount_minor,currency,rule_version,ordered_edge_ids_json,
-         ordered_rule_versions_json,path_snapshot_json,path_identity,idempotency_key)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(
-      row.id,row.settlement_id,row.allocation_id,row.order_id,row.aggregate_reward_id,
-      row.beneficiary_user_id,row.path_kind,row.subject_merchant_id,row.subject_path_key,
-      row.child_user_id,row.depth_from_root,row.weight_numerator,row.amount_minor,row.currency,
-      row.rule_version,row.ordered_edge_ids_json,row.ordered_rule_versions_json,
-      row.path_snapshot_json,row.path_identity,row.idempotency_key,
-    ));
-  }
+  addBulk("transaction_referral_rewards", [
+    "id","allocation_id","order_id","beneficiary_merchant_id","referred_to_merchant_id",
+    "amount_minor","currency","rule_version","eligibility_snapshot","status",
+  ], expected.transactionRewards);
 
-  for (const row of expected.routeRoles) {
-    statements.push(db.prepare(
-      `INSERT INTO transaction_referral_reward_route_participants
-        (id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
-         order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
-         participant_role,source_merchant_id,receiving_merchant_id,rule_version,
-         evidence_snapshot_json,path_identity,idempotency_key)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-    ).bind(
-      row.id,row.reward_id,row.settlement_id,row.allocation_id,row.order_id,
-      row.beneficiary_merchant_id,row.order_snapshot_id,row.chain_id,row.fulfillment_evidence_id,
-      row.hop_id,row.sequence_no,row.participant_role,row.source_merchant_id,
-      row.receiving_merchant_id,row.rule_version,row.evidence_snapshot_json,
-      row.path_identity,row.idempotency_key,
-    ));
-  }
+  addBulk("referral_tree_reward_path_contributions", [
+    "id","settlement_id","allocation_id","order_id","aggregate_reward_id","beneficiary_user_id",
+    "path_kind","subject_merchant_id","subject_path_key","child_user_id","depth_from_root",
+    "weight_numerator","amount_minor","currency","rule_version","ordered_edge_ids_json",
+    "ordered_rule_versions_json","path_snapshot_json","path_identity","idempotency_key",
+  ], expected.treePaths);
 
-  statements.push(db.prepare(
+  addBulk("transaction_referral_reward_route_participants", [
+    "id","reward_id","settlement_id","allocation_id","order_id","beneficiary_merchant_id",
+    "order_snapshot_id","chain_id","fulfillment_evidence_id","hop_id","sequence_no",
+    "participant_role","source_merchant_id","receiving_merchant_id","rule_version",
+    "evidence_snapshot_json","path_identity","idempotency_key",
+  ], expected.routeRoles);
+
+  add(db.prepare(
     `INSERT INTO commission_referral_settlement_audit_events
       (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,
        to_status,idempotency_key)
@@ -556,16 +531,16 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
   ).bind(
     expected.audit.id,expected.audit.settlement_id,expected.audit.allocation_id,
     expected.audit.order_id,expected.audit.actor_user_id,expected.audit.idempotency_key,
-  ));
+  ), 1);
 
-  statements.push(db.prepare(
+  add(db.prepare(
     `UPDATE commission_referral_settlements
      SET status='committed',
          committed_at=(SELECT created_at FROM commission_referral_settlement_audit_events WHERE settlement_id=?)
      WHERE id=? AND status='preparing'`,
-  ).bind(expected.settlement.id,expected.settlement.id));
+  ).bind(expected.settlement.id,expected.settlement.id), 1);
 
-  return statements;
+  return { statements, expectedChanges };
 }
 
 /**
@@ -611,9 +586,14 @@ export async function settleHeldReferralReserve(
     };
   }
 
-  const statements = makeStatements(db, expected);
+  let batchPlan: ReturnType<typeof makeStatements>;
+  try {
+    batchPlan = makeStatements(db, expected);
+  } catch {
+    return { ok: false, reason: "settlement_unverified" };
+  }
   const outcome = await executeD1BatchWithReadback(
-    () => db.batch(statements),
+    () => db.batch(batchPlan.statements),
     async () => exactReadback(db, expected),
   );
 
@@ -632,8 +612,8 @@ export async function settleHeldReferralReserve(
   }
 
   const results = outcome.value as Array<{ meta?: { changes?: number } }>;
-  const allStatementsChanged = results.length === statements.length
-    && results.every((result) => result.meta?.changes === 1);
+  const allStatementsChanged = results.length === batchPlan.expectedChanges.length
+    && results.every((result, index) => result.meta?.changes === batchPlan.expectedChanges[index]);
   if (!(await exactReadback(db, expected))) {
     return { ok: false, reason: "settlement_unverified" };
   }
