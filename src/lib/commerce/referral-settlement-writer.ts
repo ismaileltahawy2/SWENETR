@@ -155,6 +155,12 @@ async function buildExpectedSettlement(
           || Number(a.depth_from_root) - Number(b.depth_from_root);
       })[0];
     if (!rewardId || !primary) return null;
+    const primaryPathSnapshot = JSON.parse(String(primary.path_snapshot_json)) as {
+      subjectId?: string;
+      userIds?: string[];
+      edgeIds?: string[];
+      ruleVersions?: string[];
+    };
     treeRewards.push({
       id: rewardId,
       allocation_id: allocationId,
@@ -168,7 +174,9 @@ async function buildExpectedSettlement(
       ancestry_snapshot: JSON.stringify({
         schemaVersion: 1,
         pathKind: primary.path_kind,
+        subjectId: primaryPathSnapshot.subjectId ?? null,
         subjectPathKey: primary.subject_path_key,
+        userIds: primaryPathSnapshot.userIds ?? [],
         childUserId: primary.child_user_id,
         depthFromRoot: primary.depth_from_root,
         edgeIds: JSON.parse(String(primary.ordered_edge_ids_json)),
@@ -198,6 +206,10 @@ async function buildExpectedSettlement(
       rule_version: COMMISSION_RULE_VERSION,
       eligibility_snapshot: JSON.stringify({
         schemaVersion: 1,
+        allocationId,
+        orderId: attribution.orderId,
+        currency: attribution.currency,
+        ruleVersion: COMMISSION_RULE_VERSION,
         targetSemantics: "first-outgoing-hop-or-null-terminal-v1",
         beneficiaryMerchantId: share.merchantId,
         referredToMerchantId: target,
