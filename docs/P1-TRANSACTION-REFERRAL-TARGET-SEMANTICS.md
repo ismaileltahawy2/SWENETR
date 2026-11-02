@@ -76,3 +76,29 @@ Before runtime integration, inspect all readers, reports, payout authorization a
 - No transaction-referral settlement writer, target mapping, payout, reserve release, production migration, deployment or public financial activation is implemented by this document.
 
 **Decision:** The existing scalar target field is insufficient as the sole authoritative representation for the approved multi-hop equal-cohort policy. Preserve the field and its guards; add normalized route-participation evidence only after all active consumers are traced and the legacy compatibility meaning is explicitly approved. Keep Issue #63 and the atomic writer Issue #58 open.
+
+## 7. Consumer and constraint trace — 2026-11-03
+
+A targeted trace was performed on the PR #65 head across the commerce API, referral attribution resolver, planner, snapshot builder, budget-surplus access module, developer route, relevant migrations, and referral settlement migration tests.
+
+### Application read/write consumers
+
+- No occurrence of `referred_to_merchant_id`, `beneficiary_merchant_id`, or `transaction_referral_rewards` was found in the inspected application TypeScript files: `src/lib/api/commerce.functions.ts`, `src/lib/commerce/referral-settlement-attribution.ts`, `src/lib/commerce/referral-settlement-plan.ts`, `src/lib/commerce/referral-settlement-snapshot.ts`, `src/lib/commerce/budget-surplus-access.ts`, or `src/routes/developer.tsx`.
+- The current commerce API therefore has no demonstrated runtime reader or writer of this scalar reward row. The existing settlement planner/resolver does not consume it.
+- This is a scoped trace of the listed active application modules, not a claim that every possible generated query, external analytics consumer, or deployed database client has been audited. Before production use, repeat a repository-wide search on the exact merge candidate and inspect any external reporting/export consumers.
+
+### Database constraints and historical semantics
+
+- Migration 0064 creates the row with both merchant IDs required, a unique key on (allocation_id, beneficiary_merchant_id), and immutable financial/identity fields.
+- Migration 0067 adds `trg_transaction_referral_reward_distinct_merchants`: for inserts subject to that trigger, beneficiary and referred-to merchant must differ. Its error text is “transaction referral requires two distinct merchants”. This proves the database intends two distinct merchant identities for new rows; it does **not** identify which route hop or participant the target represents.
+- Migration 0067 independently caps the transaction-referral ledger at the allocation's transaction component.
+- Migrations 0084, 0095, 0099, 0100, 0103, 0104, 0122, 0130, 0131 and 0132 use the table for safe-integer, positive amount, component-cap, allocation/currency/order consistency, pool conservation, reserve reclassification and immutable attribution controls. These are financial integrity consumers, not business-semantic readers of the target field.
+- Migration tests exercise row insertion, cross-allocation mutation rejection, amount caps, beneficiary identity immutability, and append-only behavior. The inspected legacy-v1 fixture deliberately inserts a row with the same merchant ID in both columns, then verifies attribution immutability. That is historical fixture coverage, not permission to use self-target rows for new v2 rewards.
+
+### Decision refinement
+
+The trace confirms that no active TypeScript payout/reporting reader currently forces a scalar compatibility projection in the inspected application path. The field is nevertheless a NOT NULL, immutable schema requirement and the v2 distinct-merchant trigger applies to new reward inserts. The remaining decision is therefore a data-contract decision, not an active UI/API compatibility blocker.
+
+Do not infer “next hop” or “previous hop” solely from the distinct-merchant trigger. It only establishes inequality. Keep the scalar unpopulated by any writer until the owner-approved target meaning is explicitly selected. The normalized route-participation evidence relation remains the safe way to preserve every participant and hop without changing the one-aggregate-reward-per-beneficiary financial cardinality.
+
+No migration, runtime writer, reward insert, reserve reclassification, payout or production data change was made by this trace.
