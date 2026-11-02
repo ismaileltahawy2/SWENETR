@@ -420,6 +420,29 @@ VALUES
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
+  for (const [prefix, cookie] of [
+    ["rpc-chain-history-a", "swenetr_session=rpc-session-merchant-a"],
+    ["rpc-chain-history-b", "swenetr_session=rpc-session-merchant-b"],
+    ["rpc-chain-history-c", "swenetr_session=rpc-session-merchant-c"],
+    ["rpc-chain-history-d", "swenetr_session=rpc-session-merchant-d"],
+    ["rpc-chain-fork-history-a", "swenetr_session=rpc-session-merchant-a"],
+  ]) {
+    for (let index = 1; index <= 3; index += 1) {
+      const sale = await postServerFunction(id, {
+        orderId: prefix + "-" + index,
+        status: "fulfilled",
+      }, { cookie });
+      if (sale.response.status >= 500 || sale.okValue?.s !== 2) {
+        throw new Error("Route-chain source eligibility history could not be fulfilled through the Worker: " + prefix + "-" + index + " " + sale.body.slice(0, 800));
+      }
+    }
+  }
+  const routeChainHistoryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-b' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-c' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-d' AND canonical_product_id='rpc-canonical-route-chain' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM orders WHERE merchant_id='rpc-merchant-a' AND canonical_product_id='rpc-canonical-route-fork' AND status='fulfilled') AS state;"]);
+  if (!routeChainHistoryState.includes("3|3|3|3|3")) {
+    throw new Error("Sequential route-chain eligibility histories were not completed through the Worker: " + routeChainHistoryState);
+  }
+
   for (const stockoutSaleId of ["rpc-stockout-sale-1", "rpc-stockout-sale-2", "rpc-stockout-sale-3", "rpc-stockout-unverified-sale-1", "rpc-stockout-unverified-sale-2", "rpc-stockout-unverified-sale-3", "rpc-stockout-response-loss-sale-1", "rpc-stockout-response-loss-sale-2", "rpc-stockout-response-loss-sale-3"]) {
     const stockoutSale = await postServerFunction(id, { orderId: stockoutSaleId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (stockoutSale.response.status >= 500 || !(stockoutSale.okValue?.t === 2 && stockoutSale.okValue?.s === 2)) {
