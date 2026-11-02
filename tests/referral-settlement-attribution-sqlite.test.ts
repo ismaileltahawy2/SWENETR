@@ -355,7 +355,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       `INSERT INTO canonical_product_identities
         (id,brand,model,condition,canonical_key,verification_status,verified_at)
        VALUES ('canonical-1','Fixture','Model','new',
-         '[\\"fixture\\",\\"model\\",\\"2025\\",\\"\\",\\"\\",\\"\\",\\"\\",\\"new\\",\\"\\",\\"\\"]',
+         '[\"fixture\",\"model\",\"2025\",\"\",\"\",\"\",\"\",\"new\",\"\",\"\"]',
          'verified','2026-11-03T00:00:00Z')`,
     ).run();
 
