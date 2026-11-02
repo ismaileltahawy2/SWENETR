@@ -2073,3 +2073,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - GitHub Actions workflow runs for this SHA: none.
 - The isolated SQLite check of migration 0147's SQL syntax and cross-chain rejection behavior passed; it is supplementary only and does not replace the repository's Bun test suite.
 - This CI success does not close the outstanding Worker/D1 handler-level concurrency and idempotency test requirements. Keep #61 open and PR #64 draft until those tests and review are complete.
+
+
+## #61 primary-session order/fulfillment reconciliation checkpoint — 2026-11-02 22:03 UTC
+
+- [x] Changed `placeOrder` to use a D1 `first-primary` session for the initial idempotency lookup, batch, and exact post-batch readback.
+- [x] Changed `updateOrderStatus` to use the same primary-backed session for fulfillment and state transition reads.
+- [x] On a rejected fulfillment batch acknowledgement, the handler now reconciles the exact allocation ID, commission event/actor, four held component accruals, referral and Association conservation totals, legacy route fulfillment evidence, and new snapshot-bound fulfillment evidence before returning success.
+- [x] If primary readback itself fails, the handler returns an explicit unknown-outcome response rather than suggesting a blind retry.
+- [x] Added source-contract regression assertions for primary sessions and the complete fulfillment reconciliation criteria.
+- [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `bbc5d76ae035fa7179d783867f0b51e44274cd0c`. The configured workflow includes `bun run test` and `bun run test:d1:local`; no local Bun run is claimed.
+- [ ] Direct Worker/D1 handler tests that force a committed-but-unacknowledged fulfillment batch and verify the live handler readback branch remain outstanding. Existing CI green status does not prove that injected transport-failure path.
+- **Safety:** PR #64 remains draft/open and unmerged. No production migration, deploy, settlement writer, reserve release, payout, or public financial activation.
