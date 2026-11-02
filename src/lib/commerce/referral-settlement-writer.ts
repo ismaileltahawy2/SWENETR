@@ -24,7 +24,7 @@ type ExpectedSettlement = {
     id: string; allocation_id: string; order_id: string; reserve_id: string;
     idempotency_key: string; currency: string; attribution_snapshot: string;
   };
-  treeRewards: Array<Record<string, unknown>>;
+  treeRewards: Array<Record<string, any>>;
   treePaths: Array<Record<string, unknown>>;
   transactionRewards: Array<Record<string, unknown>>;
   routeRoles: Array<Record<string, unknown>>;
@@ -319,7 +319,7 @@ async function buildExpectedSettlement(
       action: "committed",
       from_status: "preparing",
       to_status: "committed",
-      idempotency_key: `referral-settlement-audit:v1:${allocationId}`,
+      idempotency_key: settlementKey,
     },
     referralShareMinor: attribution.allocationReferralShareMinor,
   };
@@ -607,10 +607,13 @@ export async function settleHeldReferralReserve(
     };
   }
 
+  const statements = makeStatements(db, expected);
   const outcome = await executeD1BatchWithReadback(
-    () => db.batch(makeStatements(db, expected)),
+    () => db.batch(statements),
     async () => exactReadback(db, expected),
   );
+
+  if (outcome.kind === "unavailable") return { ok: false, reason: "settlement_unverified" };
 
   if (outcome.kind === "readback") {
     if (!outcome.value) return { ok: false, reason: "settlement_unverified" };
@@ -625,7 +628,7 @@ export async function settleHeldReferralReserve(
   }
 
   const results = outcome.value as Array<{ meta?: { changes?: number } }>;
-  const allStatementsChanged = results.length === makeStatements(db, expected).length
+  const allStatementsChanged = results.length === statements.length
     && results.every((result) => result.meta?.changes === 1);
   if (!allStatementsChanged || !(await exactReadback(db, expected))) {
     return { ok: false, reason: "settlement_unverified" };
