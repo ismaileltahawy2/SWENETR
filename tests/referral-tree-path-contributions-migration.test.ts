@@ -220,6 +220,19 @@ test("path ledger retains customer and merchant contributions under one aggregat
       amountMinor: 100,
       pathIdentity: customerIdentity,
     });
+    expect(() => insertPath(db, {
+      id: "path-invalid-merchant-rule-version",
+      pathKind: "merchant",
+      subjectMerchantId: "subject-merchant",
+      subjectPathKey: "subject-merchant",
+      childUserId: "subject-merchant",
+      edgeId: "edge-merchant",
+      subjectId: "subject-merchant",
+      amountMinor: 100,
+      pathIdentity: merchantIdentity,
+      edgeRuleVersion: "forged-merchant-tree-v9",
+    })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
+
     insertPath(db, {
       id: "path-merchant",
       pathKind: "merchant",
