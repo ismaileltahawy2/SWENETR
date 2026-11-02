@@ -68,10 +68,22 @@ function dbReader(options: {
                 return { results: (options.currentRows ?? [currentEvidence]) as T[] };
               }
               if (sql.includes("FROM stockout_route_order_fulfillment_evidence e") && sql.includes("s.id=?")) {
-                return { results: (options.participants ?? [
+                const participantRows = options.participants ?? [
                   { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
                   { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
-                ]) as T[] };
+                ];
+                return { results: participantRows.map((row) => {
+                  const participant = row as Record<string, unknown>;
+                  const evidenceId = String(participant.evidence_id ?? "");
+                  return {
+                    ...participant,
+                    fulfillment_evidence_id: evidenceId.split(":")[0],
+                    snapshot_id: "snapshot-order-1",
+                    chain_id: "chain-a-b-c",
+                    hop_id: participant.route_id,
+                    sequence_no: participant.attempt_no,
+                  };
+                }) as T[] };
               }
               throw new Error("Unexpected query in attribution test");
             },
@@ -121,8 +133,8 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
-    { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
-    { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    { evidenceId: "fulfillment-1:hop-a-b", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+    { evidenceId: "fulfillment-1:hop-b-c", fulfillmentEvidenceId: "fulfillment-1", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
   ]);
 });
 
