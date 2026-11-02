@@ -253,7 +253,7 @@ AND NOT EXISTS (
       WHERE b.type='text' AND b.value=NEW.beneficiary_merchant_id
     )
 )
-BEGIN SELECT RAISE(ABORT, 'transaction referral reward beneficiary must exist in the verified horizontal beneficiary cohort'); END;
+BEGIN SELECT RAISE(ABORT, 'transaction referral reward beneficiary must exist in the verified settlement route evidence snapshot and horizontal beneficiary cohort'); END;
 
 -- The scalar compatibility projection is deterministic: first outgoing hop
 -- in this exact order snapshot, or NULL for a terminal/receiver-only merchant.
