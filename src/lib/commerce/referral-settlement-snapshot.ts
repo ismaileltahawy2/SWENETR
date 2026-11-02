@@ -31,6 +31,11 @@ export type ReferralSettlementAttributionSnapshot = {
     routeIds: string[];
     routeParticipants: Array<{
       evidenceId: string;
+      fulfillmentEvidenceId: string;
+      orderSnapshotId: string;
+      chainId: string;
+      hopId: string;
+      sequenceNo: number;
       routeId: string;
       orderId: string;
       allocationId: string;
@@ -128,6 +133,11 @@ export function buildReferralSettlementAttributionSnapshot(
     }
     for (const [key, value] of Object.entries({
       evidenceId: participant.evidenceId,
+      fulfillmentEvidenceId: participant.fulfillmentEvidenceId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
+      sequenceNo: participant.sequenceNo,
       routeId: participant.routeId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
@@ -142,6 +152,11 @@ export function buildReferralSettlementAttributionSnapshot(
     }
     return {
       evidenceId: participant.evidenceId,
+      fulfillmentEvidenceId: participant.fulfillmentEvidenceId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
+      sequenceNo: participant.sequenceNo,
       routeId: participant.routeId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
