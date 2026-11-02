@@ -263,3 +263,39 @@ test("merchant-only ancestry beneficiaries are accepted and retained as explicit
     db.close();
   }
 });
+
+
+test("settlement commit rejects path rows whose total differs from the aggregate reward", () => {
+  const db = fixture();
+  try {
+    insertPath(db, {
+      id: "path-customer-underpaid",
+      pathKind: "customer",
+      subjectMerchantId: null,
+      subjectPathKey: "",
+      childUserId: "customer-user",
+      edgeId: "edge-customer",
+      subjectId: "customer-user",
+      amountMinor: 100,
+      pathIdentity: JSON.stringify(["path-allocation", "customer", "", "beneficiary"]),
+    });
+    insertPath(db, {
+      id: "path-merchant-underpaid",
+      pathKind: "merchant",
+      subjectMerchantId: "subject-merchant",
+      subjectPathKey: "subject-merchant",
+      childUserId: "subject-merchant",
+      edgeId: "edge-merchant",
+      subjectId: "subject-merchant",
+      amountMinor: 99,
+      pathIdentity: JSON.stringify(["path-allocation", "merchant", "subject-merchant", "beneficiary"]),
+    });
+    expect(() => db.query(`UPDATE commission_referral_settlements
+      SET status='committed',committed_at='2026-11-02 22:30:00' WHERE id='path-settlement'`).run())
+      .toThrow(/requires exact aggregate-to-path contribution equality/);
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='path-settlement'").get() as {status:string}).status)
+      .toBe("preparing");
+  } finally {
+    db.close();
+  }
+});
