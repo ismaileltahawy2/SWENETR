@@ -22,7 +22,7 @@ function insertUser(db: Database, id: string, role: "merchant" | "customer") {
   ).run(id, id, id + "@example.invalid", "hash", "salt", role);
 }
 
-function fixture() {
+function fixture(includeCustomerPath = true) {
   const db = createDatabase();
   insertUser(db, "subject-merchant", "merchant");
   insertUser(db, "beneficiary", "merchant");
@@ -33,7 +33,7 @@ function fixture() {
     (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
      quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,customer_user_id)
     VALUES ('path-order','path-product','subject-merchant','Customer','01000000000',
-            'Fixture address',1,10000,10000,10000,'EGP','accepted','customer-user')`).run();
+            'Fixture address',1,10000,10000,10000,'EGP','accepted',?)`).run(includeCustomerPath ? 'customer-user' : null);
   db.query(`INSERT INTO commission_allocations
     (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
      project_share_minor,referral_share_minor,association_pool_minor,
@@ -44,9 +44,11 @@ function fixture() {
   db.query(`INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason)
     VALUES ('path-reserve','path-allocation','referral',400,'held_for_review')`).run();
 
-  db.query(`INSERT INTO referral_tree_edges
+  if (includeCustomerPath) {
+      db.query(`INSERT INTO referral_tree_edges
     (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,verified_at)
     VALUES ('edge-customer','beneficiary','customer-user','customer-code','verified','tree-v1',datetime('now'))`).run();
+  }
   db.query(`INSERT INTO referral_tree_edges
     (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version,verified_at)
     VALUES ('edge-merchant','beneficiary','subject-merchant','merchant-code','verified','tree-v1',datetime('now'))`).run();
@@ -57,11 +59,11 @@ function fixture() {
     orderId: "path-order",
     reserveId: "path-reserve",
     currency: "EGP",
-    ancestry: {
+    ancestry: includeCustomerPath ? {
       userIds: ["beneficiary"],
       edgeIds: ["edge-customer"],
       ruleVersions: ["tree-v1"],
-    },
+    } : { userIds: [], edgeIds: [], ruleVersions: [] },
     sellerMerchantId: "subject-merchant",
     merchantAncestries: [{
       merchantId: "subject-merchant",
@@ -99,8 +101,11 @@ function fixture() {
     (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
      amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
     VALUES ('path-aggregate-reward','path-allocation','path-order','beneficiary',
-            'customer-user',0,200,'EGP','referral-tree-geometric-v1',
-            '{"primaryPath":"customer"}','{"evidence":"verified"}','held')`).run();
+            ?,0,200,'EGP','referral-tree-geometric-v1',
+            ?, '{"evidence":"verified"}','held')`).run(
+    includeCustomerPath ? "customer-user" : "subject-merchant",
+    includeCustomerPath ? '{"primaryPath":"customer"}' : '{"primaryPath":"merchant"}',
+  );
 
   db.query(`INSERT INTO commission_referral_settlement_audit_events
     (id,settlement_id,allocation_id,order_id,actor_user_id,action,from_status,to_status,idempotency_key,created_at)
@@ -227,6 +232,33 @@ test("path ledger retains customer and merchant contributions under one aggregat
       .toThrow(/facts are immutable/);
     expect(() => db.query("DELETE FROM referral_tree_reward_path_contributions WHERE id='path-customer'").run())
       .toThrow(/append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("merchant-only ancestry beneficiaries are accepted and retained as explicit merchant path rows", () => {
+  const db = fixture(false);
+  try {
+    expect((db.query("SELECT COUNT(*) AS count FROM referral_tree_rewards WHERE allocation_id='path-allocation'").get() as {count:number}).count)
+      .toBe(1);
+    const merchantIdentity = JSON.stringify(["path-allocation", "merchant", "subject-merchant", "beneficiary"]);
+    insertPath(db, {
+      id: "path-merchant-only",
+      pathKind: "merchant",
+      subjectMerchantId: "subject-merchant",
+      subjectPathKey: "subject-merchant",
+      childUserId: "subject-merchant",
+      edgeId: "edge-merchant",
+      subjectId: "subject-merchant",
+      amountMinor: 200,
+      pathIdentity: merchantIdentity,
+    });
+    db.query(`UPDATE commission_referral_settlements
+      SET status='committed',committed_at='2026-11-02 22:30:00' WHERE id='path-settlement'`).run();
+    expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='path-settlement'").get() as {status:string}).status)
+      .toBe("committed");
   } finally {
     db.close();
   }
