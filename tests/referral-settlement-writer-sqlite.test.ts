@@ -6,7 +6,7 @@ import type { D1Database } from "@cloudflare/workers-types";
 import { settleHeldReferralReserve } from "../src/lib/commerce/referral-settlement-writer";
 
 type BoundStatement = {
-  bind(...values: unknown[]): BoundStatement;
+  bind(...values: Array<string | number | null>): BoundStatement;
   first<T>(): Promise<T | null>;
   all<T>(): Promise<{ results: T[] }>;
   runSync(): { changes: number };
@@ -16,12 +16,12 @@ function createD1Adapter(sqlite: Database, options: { throwAfterCommitOnce?: boo
   let throwAfterCommitOnce = options.throwAfterCommitOnce ?? false;
   const adapter = {
     prepare(sql: string): BoundStatement {
-      let values: unknown[] = [];
+      let values: Array<string | number | null> = [];
       return {
-        bind(...next: unknown[]) { values = next; return this; },
-        async first<T>() { return (sqlite.query(sql).get(...values as any[]) as T | undefined) ?? null; },
-        async all<T>() { return { results: sqlite.query(sql).all(...values as any[]) as T[] }; },
-        runSync() { return sqlite.query(sql).run(...values as any[]); },
+        bind(...next: Array<string | number | null>) { values = next; return this; },
+        async first<T>() { return (sqlite.query(sql).get(...values) as T | undefined) ?? null; },
+        async all<T>() { return { results: sqlite.query(sql).all(...values) as T[] }; },
+        runSync() { return sqlite.query(sql).run(...values); },
       };
     },
     async batch(statements: BoundStatement[]) {
