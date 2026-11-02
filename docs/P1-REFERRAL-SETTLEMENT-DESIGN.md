@@ -687,3 +687,23 @@ The earlier statement that no migration had been added is superseded by this add
 - Pure helper `materializeReferralTreePathContributions` derives deterministic rows from planner aggregates plus the resolver-produced schema-v2 attribution snapshot. Tests cover one beneficiary shared across customer and multiple merchant paths, merchant-only ancestry, mismatched amounts, missing snapshot paths, invalid weights, and deterministic identities.
 
 **Current boundary:** schema and pure row materialization are implemented on the #62 branch; the atomic settlement writer is still not implemented. No reserve reclassification, settlement commit, release, payout, production migration, or financial activation is enabled by this work. Issue #63's immutable `referred_to_merchant_id` semantics remain a separate blocker for transaction-referral reward rows.
+
+
+## Transaction-referral target semantics audit — 2026-11-02
+
+Issue #63 remains a policy/schema decision gate; no migration or writer change is made for it in this checkpoint.
+
+Source findings:
+- Migration 0064 defines one aggregate `transaction_referral_rewards` row per `(allocation_id, beneficiary_merchant_id)`, but requires `referred_to_merchant_id NOT NULL`.
+- The same migration makes `referred_to_merchant_id` immutable. The settlement writer is still not implemented, and no application consumer was found in the reviewed branch that currently reads this field.
+- Snapshot v2 stores role-specific route evidence (`routeId`, `originalMerchantId`, `receivingMerchantId`, local `attemptNo`) and the distinct horizontal cohort. It does not retain the chain/hop ID or chain sequence in each route participant entry.
+- Under the approved equal-share horizontal cohort, one merchant can be both a receiver on hop N and the source on hop N+1. The aggregate reward row is intentionally unique per merchant, so a single mandatory target field cannot preserve all participant roles. A terminal receiver also has no outgoing merchant to target.
+
+Recommended semantics for owner approval:
+- Define `referred_to_merchant_id` as the direct receiving merchant for the first ordered hop in which this beneficiary is the source merchant.
+- Make this field nullable. If the beneficiary is only a receiver and has no outgoing hop in this order's immutable snapshot, its value is `NULL`; do not use a self-reference or synthetic merchant.
+- Add an append-only `transaction_referral_reward_route_participants` child ledger with one row per exact beneficiary/hop/role, storing route/chain/hop IDs, sequence, source and receiving merchants, role (`source` or `receiver`), and deterministic idempotency identity. This child ledger preserves all roles while the aggregate reward remains the only financial destination.
+- Extend the order-specific settlement snapshot evidence to include chain ID, hop ID, and chain sequence for every route participant. Validate the child rows only against the exact immutable order snapshot; never infer from product/year/attempt cohorts.
+- Keep the 20% transaction-referral pool equally divided among distinct original and receiving merchants, each merchant once. The participant child rows explain eligibility; they do not multiply or change the equal-share amount.
+
+This is the recommended interpretation because it gives the existing column a precise direct-next-hop meaning, handles terminal receivers without inventing a target, and retains every source/receiver role in an append-only relation. It requires a SQLite table rebuild or equivalent additive compatibility migration to permit NULL, plus schema/snapshot/commit guards. Do not implement until the owner approves this meaning or supplies an alternative.
