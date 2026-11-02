@@ -2228,3 +2228,16 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added explicit resolver/snapshot assertions for fulfillment evidence ID, order snapshot ID, chain ID, hop ID, and sequence number.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca`, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport, and HTTP RPC security checks. A later docs-only commit follows this verified code/test head.
 - [ ] Real Cloudflare Worker/D1 handler batch, populated remote migration, retry, concurrency, and rollback remain separate acceptance gates.
+
+
+## P1 atomic held referral settlement writer — 2026-11-03
+
+- [x] Added authenticated `settleMyFulfilledReferralReserve` server function; accepts allocation ID only and requires the signed-in merchant to own the fulfilled order.
+- [x] Source amounts, beneficiaries, currency, reserve, ancestry, route, targets, and snapshot are derived from first-primary D1 reads and existing verified planners/resolvers.
+- [x] Added stable allocation-derived settlement/reward/reclassification/audit IDs and idempotency keys.
+- [x] Added one-batch persistence for settlement header, component reclassifications, Budget Surplus, aggregate rewards, tree path evidence, transaction route-role evidence, audit event, and final commit.
+- [x] Added exact first-primary readback of header, snapshot, all destination/evidence rows, actor audit, reserve balance, and pool conservation after normal or ambiguous batch outcomes.
+- [x] Kept all reward states held and the reserve reserved; no payout/release transition was added.
+- [x] Added SQLite-backed tests for no-attribution surplus settlement, same-key retry, injected atomic rollback, acknowledgement loss after commit, and seller ownership.
+- [ ] Exact-head CircleCI verification pending.
+- [ ] Real Worker/D1 handler-level rollback, concurrency, retry, populated remote D1 migration rehearsal, and invocation-point review remain mandatory before Issue #58 closes.
