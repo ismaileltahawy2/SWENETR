@@ -210,6 +210,7 @@ test("read-only attribution resolver executes against the full migrated SQLite s
       ["receiver-product-c", "merchant-c", 5],
       ["receiver-product-d", "merchant-d", 5],
       ["receiver-product-b-terminal", "merchant-b", 5],
+      ["product-without-route", "merchant-a", 5],
     ] as const) {
       db.query(
         `INSERT INTO products
@@ -661,6 +662,61 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       "settlement-key-a-b-terminal",
       "EGP",
       JSON.stringify(terminalBSnapshot),
+      "preparing",
+      null,
+    )).not.toThrow();
+
+    // A fulfilled ordinary sale without route evidence must produce explicit empty route attribution.
+    insertOrder(db, {
+      id: "order-without-route",
+      productId: "product-without-route",
+      merchantId: "merchant-a",
+      status: "pending",
+    });
+    fulfillOrder(db, "order-without-route");
+    insertAllocation(db, {
+      id: "allocation-without-route",
+      orderId: "order-without-route",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+    });
+    db.query(`
+      INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+      VALUES ('reserve-without-route','allocation-without-route','referral',40,'held_for_review')
+    `).run();
+
+    const noRouteAttribution = await loadVerifiedReferralSettlementAttribution(
+      sqliteReader(db),
+      "allocation-without-route",
+    );
+    expect(noRouteAttribution).toMatchObject({
+      ok: true,
+      orderId: "order-without-route",
+      eligibleMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+      hasTransactionAttribution: false,
+    });
+    if (!noRouteAttribution.ok) throw new Error("Expected explicit empty route attribution.");
+    const noRouteSnapshot = buildReferralSettlementAttributionSnapshot(noRouteAttribution);
+    expect(noRouteSnapshot.transactionReferral).toMatchObject({
+      merchantIds: [],
+      beneficiaryMerchantIds: [],
+      routeIds: [],
+      routeParticipants: [],
+    });
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-without-route",
+      "allocation-without-route",
+      "order-without-route",
+      "reserve-without-route",
+      "settlement-key-without-route",
+      "EGP",
+      JSON.stringify(noRouteSnapshot),
       "preparing",
       null,
     )).not.toThrow();
