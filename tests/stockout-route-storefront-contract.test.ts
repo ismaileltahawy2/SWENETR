@@ -41,3 +41,23 @@ test("merchant reroutes continue the exact incoming chain and reject ambiguous h
   expect(dashboard).toContain("activeChainIds.length > 1");
   expect(dashboard).toContain("routeChainId");
 });
+
+
+test("order placement and fulfillment reconcile ambiguous outcomes on the first-primary D1 session", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const placementStart = api.indexOf("export const placeOrder");
+  const placementEnd = api.indexOf("export const ", placementStart + 20);
+  const fulfillmentStart = api.indexOf("export const updateOrderStatus");
+  const fulfillmentEnd = api.indexOf("export const createOrderReportingConversion", fulfillmentStart);
+  const placement = api.slice(placementStart, placementEnd);
+  const fulfillment = api.slice(fulfillmentStart, fulfillmentEnd);
+
+  expect(placement).toContain('const db = requireDb().withSession("first-primary")');
+  expect(placement).toContain("const created = await db.prepare");
+  expect(fulfillment).toContain('const db = requireDb().withSession("first-primary")');
+  expect(fulfillment).toContain("Reconcile the exact allocation and every required ledger/evidence destination on the primary");
+  expect(fulfillment).toContain("commissionEventId,user.id,allocationId,order.id,user.id");
+  expect(fulfillment).toContain("stockout_route_order_fulfillment_evidence");
+  expect(fulfillment).toContain("stockout_route_fulfilled_evidence");
+  expect(fulfillment).toContain("تعذر التحقق من السجل الأساسي");
+});
