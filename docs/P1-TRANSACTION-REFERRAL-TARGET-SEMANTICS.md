@@ -240,3 +240,22 @@ Open design questions that still require owner confirmation:
 3. Is one aggregate row per beneficiary plus append-only per-hop role rows the desired representation for all route roles?
 
 No schema migration, nullability change, target writer, or payout behavior is implemented by this proposal.
+
+
+## 15. Owner decision and implementation checkpoint — 2026-11-03
+
+**Owner approval recorded in the active conversation:** the scalar target means the direct receiving merchant on the beneficiary's first outgoing hop in the exact fulfilled order snapshot. A beneficiary with no outgoing hop in that snapshot (including the terminal receiver) has `referred_to_merchant_id = NULL`. One aggregate financial reward remains per (allocation, beneficiary); a separate append-only child ledger records every source/receiver role for every exact hop.
+
+### Implementation added on stacked branch `feat/transaction-referral-target-next-hop-20261103`
+
+- Migration `0150_transaction_referral_target_and_route_roles.sql` rebuilds `transaction_referral_rewards` to make the target nullable while copying every historical value unchanged. It does not synthesize or backfill historical targets.
+- The migration reinstalls the transaction reward's financial caps, safe-integer, allocation/currency, reserve-reclassification, immutable identity/facts, terminal-state, held-only payout, and beneficiary-snapshot controls.
+- New append-only table `transaction_referral_reward_route_participants` records reward, settlement, allocation, order, snapshot, chain, fulfillment evidence, hop, sequence, beneficiary, and source/receiver role. Its insert guard binds each row to the exact immutable v2 order snapshot and matching persisted hop.
+- The scalar projection guard enforces the first outgoing receiver or NULL. The settlement commit guard requires the exact per-beneficiary role evidence set and the same scalar projection.
+- The read-only attribution resolver and immutable snapshot builder now expose explicit `fulfillmentEvidenceId`, `orderSnapshotId`, `chainId`, `hopId`, and `sequenceNo`; legacy `routeId` and `attemptNo` remain for compatibility and are checked against the explicit values.
+- A pure target/role materializer and focused A→B→C tests cover A→B, B→C, C→NULL and B's receiver-plus-source roles.
+- A migration test checks target nullability, preservation of the transaction reward guard set, append-only role controls, and foreign-key integrity.
+
+### Verification boundary
+
+**Implemented on the branch; not yet verified by CI or a local Bun run.** The migration is not merged or deployed. No settlement writer, reserve release, payout, or public financial activation is enabled. The new route-role table is evidence only and must never become a second financial destination. Exact-head CI and migration execution remain required before this checkpoint can be marked tested.
