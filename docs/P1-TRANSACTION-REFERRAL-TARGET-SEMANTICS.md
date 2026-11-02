@@ -117,3 +117,41 @@ This candidate is coherent with the distinct-merchant insert guard and handles t
 ### Newly confirmed snapshot gap
 
 The current resolver does query each exact ordered hop from `stockout_route_order_snapshot_hops` and the matching `stockout_route_hops`; it currently serializes the hop ID in the legacy `routeId` field and the sequence in `attemptNo`, but does not expose explicit `chainId`, `hopId`, or `sequenceNo` fields in the typed immutable snapshot. The source database does contain those identities. Before the participant child ledger is implemented, the snapshot contract should carry these explicit values and the database insertion guard should independently verify them against the exact order snapshot. Do not infer hop lineage from `routeId` or `attemptNo` in a future writer without first versioning and testing the contract.
+
+## 9. Critical integration mismatch: v2 resolver evidence vs snapshot INSERT trigger
+
+A further source-level trace found a concrete integration blocker between the v2 stockout route-chain tables and the settlement snapshot guard.
+
+### Resolver source
+
+`src/lib/commerce/referral-settlement-attribution.ts` builds the ordered participant list from:
+
+- `stockout_route_order_fulfillment_evidence`
+- `stockout_route_order_snapshots`
+- `stockout_route_order_snapshot_hops`
+- `stockout_route_hops`
+
+It emits `evidenceId` as the composite `e.id || ':' || h.id`, with `routeId=h.id` (the hop ID), and uses `h.sequence_no` as `attemptNo`.
+
+### Existing database snapshot guard
+
+Migration `0137_referral_settlement_role_evidence_snapshot_v2.sql` validates each `routeParticipants` entry only against the legacy tables:
+
+- `stockout_route_fulfilled_evidence`
+- `stockout_route_order_intents`
+- `stockout_referral_routes`
+
+It compares `stockout_route_fulfilled_evidence.id` directly to snapshot `evidenceId`, and interprets `routeId`/ `attemptNo` as legacy route ID/attempt number. It does not join or validate against the v2 order snapshot, chain, ordered hop, or v2 fulfillment evidence tables introduced in migration 0146.
+
+### Test coverage gap
+
+The inspected `tests/referral-settlement-attribution-sqlite.test.ts` fixture inserts legacy `stockout_route_order_intents` and `stockout_route_fulfilled_evidence` rows. It does not build the v2 `stockout_route_order_snapshots` + ordered hop rows + `stockout_route_order_fulfillment_evidence` path and then attempt to insert a settlement header using the resolver's composite evidence IDs.
+
+### Required correction before settlement writer
+
+- Add a forward migration after 0148 (0149 only after confirming the complete stack order) that replaces the snapshot INSERT guard to validate the v2 schema against the exact order's immutable v2 snapshot and all contiguous ordered hops.
+- Validate the exact composite evidence identity deterministically, or version the snapshot contract to carry separate `fulfillmentEvidenceId`, `chainId`, `hopId`, and `sequenceNo` fields. Do not overload legacy `routeId` and `attemptNo` with incompatible meanings.
+- Preserve legacy-v1 acceptance only through an explicit compatibility branch for historical records; do not allow a v2 snapshot to pass by matching unrelated legacy evidence.
+- Add SQLite integration tests that build A→B→C v2 chain data, run the actual resolver, insert the resulting settlement snapshot, and prove acceptance; also prove rejection for unrelated order, wrong chain, missing hop, non-contiguous hop, wrong allocation, and forged/composite evidence IDs.
+
+This mismatch is now a hard blocker for route-based settlement snapshot creation. It is not fixed by the path-contribution migration 0148. No runtime writer or payout may be enabled until the forward guard and end-to-end tests pass.
