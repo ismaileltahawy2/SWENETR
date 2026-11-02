@@ -2226,5 +2226,5 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added a populated-predecessor SQLite migration test: insert a pre-0150 reward with a historical non-NULL target, run 0150, and assert the exact historical target/snapshot/amount remain unchanged.
 - [x] Added an A→B→C SQLite integration case that runs the production resolver and snapshot builder, rejects a forged scalar target, accepts A→B, B→C, and C→NULL aggregate targets, inserts all four exact source/receiver role rows, and rejects deletion of role evidence.
 - [x] Added explicit resolver/snapshot assertions for fulfillment evidence ID, order snapshot ID, chain ID, hop ID, and sequence number.
-- [ ] Latest CircleCI run is pending on the current branch head; do not mark this follow-up tested until its exact SHA reports success.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca`, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport, and HTTP RPC security checks. A later docs-only commit follows this verified code/test head.
 - [ ] Real Cloudflare Worker/D1 handler batch, populated remote migration, retry, concurrency, and rollback remain separate acceptance gates.
