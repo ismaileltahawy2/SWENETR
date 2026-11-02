@@ -125,6 +125,7 @@ function insertPath(db: Database, input: {
   subjectId: string;
   amountMinor: number;
   pathIdentity: string;
+  edgeRuleVersion?: string;
 }) {
   const pathSnapshot = JSON.stringify({
     schemaVersion: 1,
@@ -136,7 +137,7 @@ function insertPath(db: Database, input: {
     weightNumerator: "1",
     userIds: ["beneficiary"],
     edgeIds: [input.edgeId],
-    ruleVersions: ["tree-v1"],
+    ruleVersions: [input.edgeRuleVersion ?? "tree-v1"],
   });
   db.query(`INSERT INTO referral_tree_reward_path_contributions
     (id,settlement_id,allocation_id,order_id,aggregate_reward_id,beneficiary_user_id,
@@ -152,7 +153,7 @@ function insertPath(db: Database, input: {
     input.childUserId,
     input.amountMinor,
     JSON.stringify([input.edgeId]),
-    JSON.stringify(["tree-v1"]),
+    JSON.stringify([input.edgeRuleVersion ?? "tree-v1"]),
     pathSnapshot,
     input.pathIdentity,
     input.pathIdentity,
@@ -181,6 +182,19 @@ test("path ledger retains customer and merchant contributions under one aggregat
       subjectId: "customer-user",
       amountMinor: 100,
       pathIdentity: customerIdentity,
+    })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
+
+    expect(() => insertPath(db, {
+      id: "path-invalid-rule-version",
+      pathKind: "customer",
+      subjectMerchantId: null,
+      subjectPathKey: "",
+      childUserId: "customer-user",
+      edgeId: "edge-customer",
+      subjectId: "customer-user",
+      amountMinor: 100,
+      pathIdentity: customerIdentity,
+      edgeRuleVersion: "forged-tree-v9",
     })).toThrow(/must match its exact held aggregate and verified ancestry snapshot/);
 
     insertPath(db, {
