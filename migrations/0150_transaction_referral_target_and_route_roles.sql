@@ -222,8 +222,14 @@ BEGIN SELECT RAISE(ABORT, 'transaction referral reward beneficiary must exist in
 CREATE TRIGGER trg_transaction_referral_reward_target_projection_guard
 BEFORE INSERT ON transaction_referral_rewards
 WHEN EXISTS (
-  SELECT 1 FROM commission_allocations a WHERE a.id=NEW.allocation_id
+  SELECT 1
+  FROM commission_allocations a
+  JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral'
+  WHERE a.id=NEW.allocation_id
     AND a.rule_version='commission-split-v2-50-20-20-10'
+    AND cr.status='reserved'
+    AND cr.reason='held_for_review'
+    AND cr.amount_minor=a.referral_share_minor
 )
 AND NOT EXISTS (
   SELECT 1
