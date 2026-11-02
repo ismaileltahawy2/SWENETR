@@ -2065,3 +2065,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Exact CI for current branch head `c487d8d12626a108fd3daad64de5e2ff5ac630f2` is pending at this checkpoint. No local Bun or local D1 execution is claimed.
 - [ ] Handler-level Worker/D1 tests for concurrent first-hop creation, same-key replay, conflicting-key race, injected batch failure, and ambiguous readback remain outstanding. Existing SQLite migration tests exercise database guards, not the deployed Worker handler under concurrent requests.
 - **Safety:** no merge, production migration, deployment, settlement writer, reserve release, payout, or public financial activation.
+
+
+### Verification result — 2026-11-02 21:54 UTC
+
+- CircleCI `ci/circleci: verify` returned `success` for exact integrated head `a26b1bda8d542167bb6d1dcf82a88ea757c1f93b`, including migration 0147, its regression test, and the D1 smoke-harness additions.
+- GitHub Actions workflow runs for this SHA: none.
+- The isolated SQLite check of migration 0147's SQL syntax and cross-chain rejection behavior passed; it is supplementary only and does not replace the repository's Bun test suite.
+- This CI success does not close the outstanding Worker/D1 handler-level concurrency and idempotency test requirements. Keep #61 open and PR #64 draft until those tests and review are complete.
