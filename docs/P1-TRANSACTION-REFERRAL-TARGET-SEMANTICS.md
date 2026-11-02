@@ -169,3 +169,19 @@ A forward migration and an end-to-end SQLite regression test have now been added
 ### Verification state
 
 The code and test commits have been pushed to the PR branch. CircleCI has not yet published a check for the latest head at the time of this note. Until the exact head passes, this is **implemented but unverified**. No local Bun run is claimed. The new migration is not deployed or merged, and no settlement writer, reserve release, or payout is active.
+
+## 11. V2 settlement guard negative-test expansion — 2026-11-02
+
+The v2 route snapshot integration test was extended beyond a forged composite ID:
+
+- A missing ordered hop is rejected.
+- A participant whose order ID is unrelated to the settlement order is rejected.
+- A participant whose allocation ID differs from the settlement allocation is rejected.
+- A participant referencing a **real, valid hop from a separate route chain** is rejected. The fixture uses the same root product/merchant and canonical identity but a different receiver, proving that canonical-product similarity and a valid hop ID are not enough to authorize cross-chain evidence.
+- The original forged `fulfillmentEvidenceId:hopId` rejection remains.
+
+CircleCI `ci/circleci: verify` passed on implementation/test head `56a27b70aa2c3b7ab57fa36c331fa274b84c6a27` and on the subsequent execution-register documentation head `f7fd3cf60dc573baa8abe5b259277afe4e05af2f`.
+
+This closes the SQLite migration-level route-snapshot validation gap identified in section 9 for the tested cases. It does **not** close real Worker/D1 batch rollback, retry, concurrency, populated-database migration, or route-handler acceptance requirements. No local Bun run is claimed.
+
+The target-column owner decision in section 8 remains unresolved. No change to `referred_to_merchant_id`, no transaction-referral reward writer, no reserve release, and no payout is authorized by this checkpoint.
