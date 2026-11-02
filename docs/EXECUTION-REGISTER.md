@@ -2053,3 +2053,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Fulfillment handler, current-order-only attribution resolver, and actual Worker/D1 concurrency/failure-atomicity tests remain outstanding.
 - **Safety:** legacy route records are not backfilled or promoted into chain lineage. #58 settlement writer remains blocked; no financial rewards, reserve release, payout, production migration, deployment, or public activation.
 - **Evidence boundary:** migration and test source are committed, but no local Bun execution occurred. CI verification is pending.
+
+
+## #61 product-chain exclusivity race checkpoint — 2026-11-02 21:50 UTC
+
+- [x] Revalidated PR #64 head `40b591bb2b49ef4dea09bfd03f1e90895e18c5ef`, draft/open, based on PR #60 branch SHA `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7`; CircleCI `ci/circleci: verify` was success on that exact head. No GitHub Actions workflow run exists for that SHA.
+- [x] Identified a concurrent first-hop race: two requests could both pass the application preflight for a root product before either commits, creating parallel route chains because the database had no cross-chain product-membership guard.
+- [x] Added migration `0147_stockout_route_product_chain_exclusivity.sql`: unique root-product index; root-chain insertion guard against products already used by a hop; hop insertion guard against source/receiver products already participating in another chain or a return to the chain root.
+- [x] Added migration regression test proving a receiving product cannot become another chain root and cannot be reused as the receiver in a second chain.
+- [x] Extended the local D1 migration smoke harness to assert the five route snapshot tables and both new exclusivity triggers exist after migration.
+- [ ] Exact CI for current branch head `c487d8d12626a108fd3daad64de5e2ff5ac630f2` is pending at this checkpoint. No local Bun or local D1 execution is claimed.
+- [ ] Handler-level Worker/D1 tests for concurrent first-hop creation, same-key replay, conflicting-key race, injected batch failure, and ambiguous readback remain outstanding. Existing SQLite migration tests exercise database guards, not the deployed Worker handler under concurrent requests.
+- **Safety:** no merge, production migration, deployment, settlement writer, reserve release, payout, or public financial activation.
