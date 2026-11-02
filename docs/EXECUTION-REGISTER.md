@@ -2102,3 +2102,18 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] A live Worker test for a D1 batch that commits but loses its internal acknowledgement is still outstanding; the generic batch/readback helper has isolated unit tests for commit-then-ack-loss.
 - [ ] PR #60 base candidate `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` still reports CircleCI failure. PR #64 remains draft/open/unmerged pending base-stack diagnosis and review.
 - **Safety:** #58 settlement writer remains blocked. No release, payout, production migration, deployment, or public financial activation.
+
+
+## #62 append-only tree path contribution ledger checkpoint — 2026-11-02 22:40 UTC
+
+- [x] Added migration `0148_referral_tree_path_contributions.sql` with one append-only child row per customer/merchant ancestry path, linked to the single aggregate financial reward.
+- [x] Preserved `UNIQUE(allocation_id, beneficiary_user_id)` on aggregate rewards. Path rows are evidence only, not additional financial destinations.
+- [x] Added deterministic path identity/idempotency key, path kind, merchant subject, immediate child/path endpoint, depth, exact geometric weight, amount, currency, reward rule version, ordered edge/rule arrays, and versioned path snapshot.
+- [x] Replaced the customer-only beneficiary guard so a merchant-ancestry-only beneficiary can be inserted only when present in the exact verified settlement snapshot.
+- [x] Added path-row source validation against the preparing settlement, held aggregate reward, reserve reclassification, and exact customer/merchant ancestry snapshot.
+- [x] Added append-only update/delete guards and a settlement commit gate requiring every aggregate reward's path amounts to sum exactly to its amount, with no orphan/extra path rows and a deterministic primary-path projection for legacy child/depth columns.
+- [x] Added pure helper `materializeReferralTreePathContributions` to derive deterministic child rows from planner aggregates plus resolver-produced schema-v2 snapshot evidence.
+- [x] Added unit and SQLite migration tests for a shared beneficiary across customer/merchant paths, merchant-only ancestry, exact path/aggregate conservation, missing path commit rejection, duplicate identity, wrong child rejection, unsafe weights, snapshot mismatch, and append-only behavior.
+- [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `6d4b278b7e44bda07644e0e5b90457ceeedce62d`. The branch is included in the Worker/D1 CI matrix. No GitHub Actions run exists and no local Bun run is claimed.
+- [ ] No settlement writer has been implemented; materialized path rows are not yet written by a live finance workflow. The atomic writer #58 remains blocked until #63's transaction-referral target semantics are resolved and the full stack is reviewed.
+- **Safety:** no reserve reclassification, settlement commit in production, release, payout, production migration, deployment, or public financial activation.
