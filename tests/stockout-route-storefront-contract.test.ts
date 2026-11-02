@@ -53,7 +53,7 @@ test("order placement and fulfillment reconcile ambiguous outcomes on the first-
   const fulfillment = api.slice(fulfillmentStart, fulfillmentEnd);
 
   expect(placement).toContain('const db = requireDb().withSession("first-primary")');
-  expect(placement).toContain("const created = await db.prepare");
+  expect(placement).toContain("created = await db.prepare");
   expect(fulfillment).toContain('const db = requireDb().withSession("first-primary")');
   expect(fulfillment).toContain("Reconcile the exact allocation and every required ledger/evidence destination on the primary");
   expect(fulfillment).toContain("commissionEventId,user.id,allocationId,order.id,user.id");
