@@ -2240,4 +2240,6 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Kept all reward states held and the reserve reserved; no payout/release transition was added.
 - [x] Added SQLite-backed tests for no-attribution surplus settlement, same-key retry, injected atomic rollback, acknowledgement loss after commit, and seller ownership.
 - [x] CircleCI `ci/circleci: verify` passed on exact writer implementation head `e874e6002771bfdba7a6e7259f420d12859661df`, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport check, and HTTP RPC security tests.
-- [ ] Real Worker/D1 handler-level rollback, concurrency, retry, populated remote D1 migration rehearsal, and invocation-point review remain mandatory before Issue #58 closes.
+- [x] Extended `scripts/test-http-rpc-security.mjs` to exercise the actual built Worker against local Wrangler D1: injected audit failure rolls back every settlement fact; a dropped HTTP response is recovered by same-key retry; concurrent same-allocation calls produce exactly one settlement; unauthenticated/customer/cross-merchant callers are denied; and reserve conservation/held-only state are asserted.
+- [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 integration head `109a6ad6e58f4a96b3193823f54dfc5494f14650`.
+- [ ] Populated remote D1 migration rehearsal, production-environment concurrency/retry observation, and review of the endpoint's automatic invocation point remain mandatory before Issue #58 closes.
