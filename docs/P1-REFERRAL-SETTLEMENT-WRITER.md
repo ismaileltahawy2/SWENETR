@@ -1,6 +1,6 @@
 # P1 Referral Settlement Writer — Atomic Held-Ledger Contract
 
-**Status:** Implemented on stacked branch; CI verification pending. No remote D1 deployment, reserve release, payout, or public financial activation.
+**Status:** Implemented and CircleCI-verified on exact head `e874e6002771bfdba7a6e7259f420d12859661df`. No remote D1 deployment, reserve release, payout, or public financial activation.
 
 ## Authority and input boundary
 
@@ -39,5 +39,6 @@ A same-key retry succeeds only if the complete committed state matches the deter
 
 - SQLite-backed tests cover an unattributed full-reserve settlement, same-key retry, injected audit failure rollback, lost acknowledgement after commit, and actor ownership.
 - The separate A→B→C SQLite integration test covers the verified resolver, snapshot, target projection, all source/receiver role rows, and append-only behavior.
-- These tests are not real Worker/D1 handler tests. Exact-head CircleCI must pass before the writer is called tested.
+- CircleCI `ci/circleci: verify` passed on the exact head above, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport check, and HTTP RPC security tests.
+- The writer-specific failure/retry tests use a SQLite-backed D1 adapter, not a real Worker/D1 handler harness. The writer is therefore code/CI verified, but real Worker/D1 transactional acceptance remains open.
 - Still required before Issue #58 closes: real Worker/D1 handler-level rollback, concurrent same-key calls, retry after uncertain acknowledgement, populated remote D1 migration rehearsal, and review of the authenticated endpoint's invocation point.
