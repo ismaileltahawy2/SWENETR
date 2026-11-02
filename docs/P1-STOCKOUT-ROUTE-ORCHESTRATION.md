@@ -240,3 +240,17 @@ Migration `0146_stockout_route_chains_and_order_snapshots.sql` and migration-lev
 The schema deliberately keeps the legacy `stockout_referral_routes`, `stockout_route_order_intents`, and `stockout_route_fulfilled_evidence` relations intact. It does not synthesize chain/hop evidence from their product-level attempt numbers. New financial attribution must use only `stockout_route_order_snapshots`, its ordered `stockout_route_order_snapshot_hops`, and `stockout_route_order_fulfillment_evidence`.
 
 The new migration test coverage is source code only until CI runs successfully on the exact commit. No local Bun test has been run. The API integration, fulfillment integration, current-order-only attribution rewrite, and Worker/D1 concurrency/atomicity tests are still not implemented.
+
+
+## Integrated implementation and Worker verification — 2026-11-02
+
+The earlier 2026-11-01 source/design-only checkpoint is superseded by the implementation below.
+
+- Migrations `0146_stockout_route_chains_and_order_snapshots.sql` and `0147_stockout_route_product_chain_exclusivity.sql` now define immutable chain/hop facts, explicit legacy-route links, per-order immutable snapshots, snapshot-bound fulfillment evidence, and database-level product-chain exclusivity.
+- `createStockoutReferral` now creates the first chain hop or appends only the next hop from the exact last receiver, with route notifications and compatibility evidence in one D1 batch.
+- `placeOrder` now writes the selected route intent, immutable snapshot header, ordered hop IDs, inventory reservation, order, and creation event in one batch. The resolver reads only the exact order's snapshot and fulfillment evidence.
+- `updateOrderStatus` writes the snapshot-bound fulfillment evidence with the allocation and fulfilled transition. Order placement and fulfillment use a `first-primary` D1 session. Fulfillment retries after a dropped caller response are idempotent only when the existing allocation, four component accruals, conservation totals, commission event, and route evidence are all confirmed.
+- The CircleCI branch matrix now runs the Cloudflare Worker bundle build, server-function transport check, and `test:http-rpc-security` on this branch. The Worker/D1 RPC suite covers concurrent first-hop chain creation, same-key replay, competing next-hop requests, orders terminating at hops 1 and 2, immutable snapshots after later hops, snapshot-bound fulfillment evidence, third-hop root listing closure, and fulfillment replay after a dropped HTTP response.
+- CircleCI `ci/circleci: verify` is success on exact head `708c57fc4615d0be4df13b191dc2507ee76e4b5b`. This includes the full Bun suite, local Wrangler D1 migration smoke test, Cloudflare Worker build, transport verification, and Worker/D1 RPC integration script. No local Bun run is claimed.
+- A live Worker transport fault that causes D1 itself to commit and then lose its internal batch acknowledgement is not injected by the RPC suite; the shared `executeD1BatchWithReadback` helper has isolated unit coverage for that case.
+- PR #64 remains draft/open and unmerged. Its base PR #60 remains draft/open with CircleCI failure on head `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7`. Keep the settlement writer #58 blocked until the base stack failure is diagnosed, the remaining finance dependencies #62/#63 are closed, and the complete stack receives review.
