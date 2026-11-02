@@ -2173,3 +2173,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] This keeps the test faithful to migration 0146's chain/snapshot root-identity guard and migration 0149's settlement-header chain join. The previous fixture mixed the two roots and could not serve as a valid terminal-chain acceptance case.
 - [ ] CircleCI result for exact correction head `e03f6f51b1420757ffadff83136d36de7cfd11ed` is pending.
 - [ ] No local Bun run is claimed; the test remains subject to the exact-head CircleCI result.
+
+## Route-chain root identity rejection test — 2026-11-02 22:26 UTC
+
+- [x] Added a dedicated migration integration case proving an order snapshot is rejected when its claimed `root_product_id` differs from the immutable route chain's root product, even when the terminal hop/order otherwise match.
+- [x] Corrected the terminal-at-B positive fixture's snapshot root product to match its own chain.
+- [x] CircleCI `ci/circleci: verify` passed on exact code/test head `c3ad3b5c4a3b7f4dee1dd3e43c0c0504a6f59751`.
+- [ ] No local Bun run is claimed; no remote D1 migration or runtime settlement writer was run.
