@@ -514,10 +514,138 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       null,
     )).not.toThrow();
 
+
     const stored = db.query(
       "SELECT attribution_snapshot FROM commission_referral_settlements WHERE id='settlement-a-b-c'",
     ).get() as { attribution_snapshot: string };
     expect(JSON.parse(stored.attribution_snapshot)).toEqual(snapshot);
+
+    const insertReclassification = db.query(
+      `INSERT INTO commission_reserve_reclassifications
+        (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,
+         destination_id,amount_minor,currency,idempotency_key)
+       VALUES (?,?,?,?,?,?,?,?,?,?)`,
+    );
+    const insertReward = db.query(
+      `INSERT INTO transaction_referral_rewards
+        (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,
+         amount_minor,currency,rule_version,eligibility_snapshot,status)
+       VALUES (?,?,?,?,?,?,?,?,?,'held')`,
+    );
+    const rewards = [
+      { id: "reward-a", beneficiary: "merchant-a", target: "merchant-b", amount: 7 },
+      { id: "reward-b", beneficiary: "merchant-b", target: "merchant-c", amount: 7 },
+      { id: "reward-c", beneficiary: "merchant-c", target: null, amount: 6 },
+    ];
+    for (const reward of rewards) {
+      insertReclassification.run(
+        `reclass-${reward.id}`,
+        "settlement-a-b-c",
+        "allocation-a-b-c",
+        "reserve-a-b-c",
+        "transaction_referral",
+        "transaction_referral_reward",
+        reward.id,
+        reward.amount,
+        "EGP",
+        `reclass-key-${reward.id}`,
+      );
+    }
+    const eligibilitySnapshot = JSON.stringify(snapshot);
+    expect(() => insertReward.run(
+      "reward-a", "allocation-a-b-c", "order-a-b-c", "merchant-a",
+      "merchant-c", 7, "EGP", "commission-split-v2-50-20-20-10", eligibilitySnapshot,
+    )).toThrow(/first outgoing receiver/);
+    for (const reward of rewards) {
+      expect(() => insertReward.run(
+        reward.id,
+        "allocation-a-b-c",
+        "order-a-b-c",
+        reward.beneficiary,
+        reward.target,
+        reward.amount,
+        "EGP",
+        "commission-split-v2-50-20-20-10",
+        eligibilitySnapshot,
+      )).not.toThrow();
+    }
+
+    const insertRouteRole = db.query(
+      `INSERT INTO transaction_referral_reward_route_participants
+        (id,reward_id,settlement_id,allocation_id,order_id,beneficiary_merchant_id,
+         order_snapshot_id,chain_id,fulfillment_evidence_id,hop_id,sequence_no,
+         participant_role,source_merchant_id,receiving_merchant_id,rule_version,
+         evidence_snapshot_json,path_identity,idempotency_key)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    );
+    const addRole = (
+      id: string,
+      rewardId: string,
+      beneficiaryMerchantId: string,
+      participant: (typeof snapshot.transactionReferral.routeParticipants)[number],
+      participantRole: "source" | "receiver",
+    ) => {
+      const pathIdentity = JSON.stringify([
+        rewardId,
+        participant.orderSnapshotId,
+        participant.hopId,
+        participantRole,
+        beneficiaryMerchantId,
+      ]);
+      const evidenceSnapshot = JSON.stringify({
+        schemaVersion: 1,
+        orderSnapshotId: participant.orderSnapshotId,
+        chainId: participant.chainId,
+        fulfillmentEvidenceId: participant.fulfillmentEvidenceId,
+        hopId: participant.hopId,
+        sequenceNo: participant.sequenceNo,
+        participantRole,
+        beneficiaryMerchantId,
+        orderId: participant.orderId,
+        allocationId: participant.allocationId,
+        sourceMerchantId: participant.originalMerchantId,
+        receivingMerchantId: participant.receivingMerchantId,
+      });
+      insertRouteRole.run(
+        id,
+        rewardId,
+        "settlement-a-b-c",
+        "allocation-a-b-c",
+        "order-a-b-c",
+        beneficiaryMerchantId,
+        participant.orderSnapshotId,
+        participant.chainId,
+        participant.fulfillmentEvidenceId,
+        participant.hopId,
+        participant.sequenceNo,
+        participantRole,
+        participant.originalMerchantId,
+        participant.receivingMerchantId,
+        "commission-split-v2-50-20-20-10",
+        evidenceSnapshot,
+        pathIdentity,
+        pathIdentity,
+      );
+    };
+    const [hopAB, hopBC] = snapshot.transactionReferral.routeParticipants;
+    addRole("role-a-source", "reward-a", "merchant-a", hopAB, "source");
+    addRole("role-b-receiver", "reward-b", "merchant-b", hopAB, "receiver");
+    addRole("role-b-source", "reward-b", "merchant-b", hopBC, "source");
+    addRole("role-c-receiver", "reward-c", "merchant-c", hopBC, "receiver");
+    expect(db.query(
+      `SELECT beneficiary_merchant_id,participant_role,hop_id
+       FROM transaction_referral_reward_route_participants
+       ORDER BY beneficiary_merchant_id,sequence_no`,
+    ).all()).toEqual([
+      { beneficiary_merchant_id: "merchant-a", participant_role: "source", hop_id: "hop-a-b" },
+      { beneficiary_merchant_id: "merchant-b", participant_role: "receiver", hop_id: "hop-a-b" },
+      { beneficiary_merchant_id: "merchant-b", participant_role: "source", hop_id: "hop-b-c" },
+      { beneficiary_merchant_id: "merchant-c", participant_role: "receiver", hop_id: "hop-b-c" },
+    ]);
+    expect(() => db.query(
+      "DELETE FROM transaction_referral_reward_route_participants WHERE id='role-b-source'",
+    ).run()).toThrow(/append-only/);
+
 
     const forgedSnapshot = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot;
     forgedSnapshot.transactionReferral.routeParticipants =
