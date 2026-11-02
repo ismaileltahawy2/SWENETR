@@ -15,6 +15,7 @@ import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
+import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -72,10 +73,9 @@ function requireDb() {
   if (!DB) throw new Error("قاعدة البيانات غير مفعّلة بعد. أعد النشر بعد تفعيل إعداد قاعدة البيانات.");
   return DB;
 }
-async function currentUser(): Promise<PublicUser | null> {
+async function currentUser(db = requireDb()): Promise<PublicUser | null> {
   const token = cookieValue();
   if (!token) return null;
-  const db = requireDb();
   const row = await db.prepare(`SELECT users.id, users.full_name, users.email, users.role FROM sessions JOIN users ON users.id=sessions.user_id WHERE sessions.id=? AND sessions.expires_at > datetime('now')`).bind(token).first<PublicUser>();
   return row ?? null;
 }
@@ -1566,4 +1566,19 @@ export const markMyNotificationRead = createServerFn({ method: "POST" })
     ).bind(data.notificationId,actor.id).run();
     if (!result.meta.changes) return { ok: false as const, message: "الإشعار غير موجود أو لا يتبع حسابك." };
     return { ok: true as const };
+  });
+
+/**
+ * Merchant-triggered, server-derived settlement for one of their fulfilled orders.
+ * Only the allocation ID is accepted; every amount, beneficiary, route, currency,
+ * snapshot, and destination is resolved from the first-primary D1 database.
+ */
+export const settleMyFulfilledReferralReserve = createServerFn({ method: "POST" })
+  .validator(z.object({ allocationId: z.string().trim().min(1).max(160) }))
+  .handler(async ({ data }) => {
+    const db = requireDb().withSession("first-primary");
+    const actor = await currentUser(db);
+    if (!actor) return { ok: false as const, reason: "unauthenticated" as const };
+    if (actor.role !== "merchant") return { ok: false as const, reason: "forbidden" as const };
+    return settleHeldReferralReserve(db, actor, data.allocationId);
   });
