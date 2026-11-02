@@ -142,6 +142,15 @@ WHEN COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocat
  + NEW.amount_minor > COALESCE((SELECT referral_share_minor FROM commission_allocations WHERE id=NEW.allocation_id),-1)
 BEGIN SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share'); END;
 
+CREATE TRIGGER trg_transaction_referral_reward_aggregate_share_cap_update
+BEFORE UPDATE OF allocation_id,amount_minor ON transaction_referral_rewards
+WHEN COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards WHERE allocation_id=NEW.allocation_id),0)
+ + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards WHERE allocation_id=NEW.allocation_id AND id<>OLD.id),0)
+ + COALESCE((SELECT SUM(amount_minor) FROM commission_reserves WHERE allocation_id=NEW.allocation_id AND bucket_key='referral'),0)
+ + COALESCE((SELECT SUM(amount_minor) FROM budget_surplus_entries WHERE allocation_id=NEW.allocation_id AND bucket_key='referral'),0)
+ + NEW.amount_minor > COALESCE((SELECT referral_share_minor FROM commission_allocations WHERE id=NEW.allocation_id),-1)
+BEGIN SELECT RAISE(ABORT, 'referral rewards and reserves exceed the aggregate referral share'); END;
+
 CREATE TRIGGER trg_transaction_referral_reward_update_requires_reclassification
 BEFORE UPDATE OF allocation_id,order_id,amount_minor,currency ON transaction_referral_rewards
 WHEN EXISTS (
@@ -360,12 +369,12 @@ AND (
         (SELECT COUNT(*) FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
          WHERE json_extract(p.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
             OR json_extract(p.value,'$.receivingMerchantId')=reward.beneficiary_merchant_id)
-        OR reward.referred_to_merchant_id IS (
+        OR reward.referred_to_merchant_id IS NOT (
           SELECT json_extract(p.value,'$.receivingMerchantId')
           FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
           WHERE json_extract(p.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
           ORDER BY json_extract(p.value,'$.sequenceNo') ASC LIMIT 1
-        ) IS NOT 1
+        )
       )
   )
   OR EXISTS (
