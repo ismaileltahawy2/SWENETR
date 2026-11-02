@@ -536,6 +536,16 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     };
     insertRejectedSnapshot(missingHopSnapshot, "missing-hop");
 
+    const reorderedRouteSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeIds: [...snapshot.transactionReferral.routeIds].reverse(),
+        routeParticipants: [...snapshot.transactionReferral.routeParticipants].reverse(),
+      },
+    };
+    insertRejectedSnapshot(reorderedRouteSnapshot, "reordered-route-chain");
+
     const unrelatedOrderSnapshot = {
       ...snapshot,
       transactionReferral: {
