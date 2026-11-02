@@ -2157,3 +2157,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] The terminal-at-B fixture likewise has its own root product, so it tests the terminal boundary without violating cross-chain product exclusivity.
 - [x] CircleCI `ci/circleci: verify` reports **success** on exact test head `5a862082c45b18960d87349d8d4d7b8cee57f303`.
 - [ ] No local Bun run is claimed. Real Worker/D1 writer acceptance remains outstanding.
+
+## Local D1 migration smoke coverage — 2026-11-02 22:22 UTC
+
+- [x] Extended `scripts/test-d1-local.sh` to require the migration-created `referral_tree_reward_path_contributions` table.
+- [x] Added explicit schema-column checks for settlement/allocation/order/reward/beneficiary identity, path kind and subject, child/depth/weight/amount, currency/rule version, ordered edge/rule JSON, path snapshot, path identity, and idempotency key.
+- [x] Added required-trigger checks for the v2 settlement snapshot validator, path source guard, append-only update/delete guards, and aggregate-to-path commit guard.
+- [x] CircleCI `ci/circleci: verify` passed on exact script implementation head `d006b4433461811a1c6bb520d1b22c0f53b8ec31`, including the configured local-only Wrangler D1 migration smoke step.
+- [ ] This validates local D1 migration/schema presence, not the unimplemented authenticated settlement writer's atomic batch, ambiguous-ack readback, concurrent retry, or rollback semantics.
+- [ ] No local Bun run is claimed; no production/remote D1 migration was executed.
