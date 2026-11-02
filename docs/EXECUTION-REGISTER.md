@@ -2195,3 +2195,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Earlier customer forged-rule-version negative test remains covered.
 - [x] CircleCI `ci/circleci: verify` passed on exact combined test head `ddfa19214cf526d60996a3b8f83bf8f05d55f287`.
 - [ ] No local Bun run is claimed. These are SQLite migration/source-guard tests; authenticated runtime writer, atomic D1 batch, readback, concurrency, rollback, remote migration, and payout remain unimplemented/unverified.
+
+## Sequential route snapshot ordering guard — 2026-11-02 22:32 UTC
+
+- [x] Strengthened migration 0149 so v2 settlement snapshot validation binds each JSON `routeParticipants` array index to the corresponding immutable snapshot hop's `sequence_no - 1`.
+- [x] The same guard now requires `transactionReferral.routeIds[index]` to equal that exact hop ID; a set-equivalent but reordered route list is rejected.
+- [x] Added negative integration tests for both a reversed participant list with reversed route IDs and route-ID-only order drift.
+- [x] CircleCI `ci/circleci: verify` passed on migration implementation head `55891bfdd5153c5bf195a41b6831ff2e90e2d343`, participant-order test head `885ebffc41b958eedce1c10703ab25472d134d7a`, and route-ID-order test head `0d67c3c1360b8c1ccd6096078b11ad7cdcaae75b`.
+- [ ] No local Bun run is claimed. This validates immutable SQLite snapshot ordering only; it does not implement or verify the authenticated runtime writer, atomic D1 batch, retries, concurrency, rollback, or payout.
