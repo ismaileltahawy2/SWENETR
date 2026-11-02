@@ -2187,3 +2187,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] The database source guard rejects the contribution because ordered edge-rule versions and path snapshot must exactly match the settlement's immutable verified ancestry.
 - [x] CircleCI `ci/circleci: verify` passed on exact test head `77ac9f4ecdbb93d30b85acbdba52b55ea61dce26`.
 - [ ] No local Bun run is claimed. No authenticated runtime writer, remote D1 migration, reserve release, or payout was executed.
+
+## Path-source identity and merchant rule-version rejection tests — 2026-11-02 22:30 UTC
+
+- [x] Added a negative SQLite migration test rejecting a customer path whose snapshot `subjectId` is changed from the fulfilled order's actual customer to a merchant identity.
+- [x] Added a negative SQLite migration test rejecting a merchant ancestry path whose ordered rule version and path snapshot claim a forged `forged-merchant-tree-v9` instead of the exact verified edge rule version.
+- [x] Earlier customer forged-rule-version negative test remains covered.
+- [x] CircleCI `ci/circleci: verify` passed on exact combined test head `ddfa19214cf526d60996a3b8f83bf8f05d55f287`.
+- [ ] No local Bun run is claimed. These are SQLite migration/source-guard tests; authenticated runtime writer, atomic D1 batch, readback, concurrency, rollback, remote migration, and payout remain unimplemented/unverified.
