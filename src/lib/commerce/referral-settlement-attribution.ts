@@ -377,6 +377,11 @@ export async function loadVerifiedReferralSettlementAttribution(
     const response = await db.prepare(
       `SELECT
          e.id || ':' || h.id AS evidence_id,
+         e.id AS fulfillment_evidence_id,
+         s.id AS snapshot_id,
+         s.chain_id AS chain_id,
+         h.id AS hop_id,
+         sh.sequence_no AS sequence_no,
          h.id AS route_id,
          e.order_id AS order_id,
          e.allocation_id AS allocation_id,
