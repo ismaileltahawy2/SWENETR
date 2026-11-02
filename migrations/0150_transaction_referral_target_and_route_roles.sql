@@ -316,6 +316,7 @@ WHEN NOT EXISTS (
     AND reward.allocation_id=NEW.allocation_id AND reward.order_id=NEW.order_id
     AND reward.beneficiary_merchant_id=NEW.beneficiary_merchant_id
     AND reward.currency=a.currency AND reward.rule_version=NEW.rule_version
+    AND a.rule_version=NEW.rule_version
     AND reward.status='held'
     AND h.source_merchant_id=NEW.source_merchant_id
     AND h.receiving_merchant_id=NEW.receiving_merchant_id
@@ -369,6 +370,27 @@ AND (
         (SELECT COUNT(*) FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
          WHERE json_extract(p.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
             OR json_extract(p.value,'$.receivingMerchantId')=reward.beneficiary_merchant_id)
+        OR EXISTS (
+          SELECT 1
+          FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
+          WHERE (json_extract(p.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
+                 OR json_extract(p.value,'$.receivingMerchantId')=reward.beneficiary_merchant_id)
+            AND NOT EXISTS (
+              SELECT 1
+              FROM transaction_referral_reward_route_participants part
+              WHERE part.settlement_id=NEW.id
+                AND part.reward_id=reward.id
+                AND part.order_snapshot_id=json_extract(p.value,'$.orderSnapshotId')
+                AND part.chain_id=json_extract(p.value,'$.chainId')
+                AND part.hop_id=json_extract(p.value,'$.hopId')
+                AND part.sequence_no=json_extract(p.value,'$.sequenceNo')
+                AND part.fulfillment_evidence_id=json_extract(p.value,'$.fulfillmentEvidenceId')
+                AND part.beneficiary_merchant_id=reward.beneficiary_merchant_id
+                AND part.participant_role=CASE
+                  WHEN json_extract(p.value,'$.originalMerchantId')=reward.beneficiary_merchant_id
+                    THEN 'source' ELSE 'receiver' END
+            )
+        )
         OR reward.referred_to_merchant_id IS NOT (
           SELECT json_extract(p.value,'$.receivingMerchantId')
           FROM json_each(NEW.attribution_snapshot,'$.transactionReferral.routeParticipants') p
