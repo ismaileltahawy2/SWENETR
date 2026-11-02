@@ -155,3 +155,17 @@ The inspected `tests/referral-settlement-attribution-sqlite.test.ts` fixture ins
 - Add SQLite integration tests that build A→B→C v2 chain data, run the actual resolver, insert the resulting settlement snapshot, and prove acceptance; also prove rejection for unrelated order, wrong chain, missing hop, non-contiguous hop, wrong allocation, and forged/composite evidence IDs.
 
 This mismatch is now a hard blocker for route-based settlement snapshot creation. It is not fixed by the path-contribution migration 0148. No runtime writer or payout may be enabled until the forward guard and end-to-end tests pass.
+
+## 10. Forward guard implementation checkpoint — 2026-11-03
+
+A forward migration and an end-to-end SQLite regression test have now been added on the PR #65 stack:
+
+- Migration `0149_referral_settlement_v2_route_snapshot_guard.sql` replaces the active settlement snapshot INSERT guard after 0148. It retains the legacy evidence validation branch and adds a v2 branch that validates the resolver's composite `fulfillmentEvidenceId:hopId` identity against the exact order snapshot, ordered snapshot-hop row, route hop, chain, allocation, fulfilled order, and terminal receiving product/merchant.
+- The v2 branch requires the JSON participant count to equal the snapshot hop count and every immutable snapshot hop to have a corresponding participant entry. This prevents omitted, substituted, unrelated-order, wrong-chain, or extra legacy participants from being accepted as a v2 chain snapshot.
+- The empty-route case now rejects an order that already has a v2 route snapshot, even if no legacy intent exists.
+- `tests/referral-settlement-attribution-sqlite.test.ts` now builds an actual A→B→C chain, fulfills the C order, runs the production attribution resolver, serializes its snapshot, and attempts the actual settlement-header INSERT. It also asserts rejection after forging the composite fulfillment evidence ID.
+- The guard intentionally keeps the current schema-v2 JSON field contract: `routeId` carries the hop ID and `attemptNo` carries the hop sequence for v2 participants; the composite evidence ID disambiguates the v2 representation from legacy route evidence. A future schema-versioned explicit-field contract remains a maintainability improvement, but is not required for this validator because it joins and proves those identities against the database source rows.
+
+### Verification state
+
+The code and test commits have been pushed to the PR branch. CircleCI has not yet published a check for the latest head at the time of this note. Until the exact head passes, this is **implemented but unverified**. No local Bun run is claimed. The new migration is not deployed or merged, and no settlement writer, reserve release, or payout is active.
