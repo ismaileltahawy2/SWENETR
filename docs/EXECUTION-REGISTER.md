@@ -2180,3 +2180,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Corrected the terminal-at-B positive fixture's snapshot root product to match its own chain.
 - [x] CircleCI `ci/circleci: verify` passed on exact code/test head `c3ad3b5c4a3b7f4dee1dd3e43c0c0504a6f59751`.
 - [ ] No local Bun run is claimed; no remote D1 migration or runtime settlement writer was run.
+
+## Referral path rule-version integrity test — 2026-11-02 22:29 UTC
+
+- [x] Added a negative SQLite migration test that attempts to insert an otherwise correctly shaped customer path contribution with a forged edge rule version (`forged-tree-v9`) instead of the immutable ancestry snapshot's verified `tree-v1`.
+- [x] The database source guard rejects the contribution because ordered edge-rule versions and path snapshot must exactly match the settlement's immutable verified ancestry.
+- [x] CircleCI `ci/circleci: verify` passed on exact test head `77ac9f4ecdbb93d30b85acbdba52b55ea61dce26`.
+- [ ] No local Bun run is claimed. No authenticated runtime writer, remote D1 migration, reserve release, or payout was executed.
