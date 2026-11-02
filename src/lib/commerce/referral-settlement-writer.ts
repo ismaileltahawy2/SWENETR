@@ -27,7 +27,7 @@ type ExpectedSettlement = {
     id: string; allocation_id: string; order_id: string; reserve_id: string;
     idempotency_key: string; currency: string; attribution_snapshot: string;
   };
-  treeRewards: Array<Record<string, any>>;
+  treeRewards: Array<Record<string, string | number | null>>;
   treePaths: Array<Record<string, unknown>>;
   transactionRewards: Array<Record<string, unknown>>;
   routeRoles: Array<Record<string, unknown>>;
@@ -143,7 +143,7 @@ async function buildExpectedSettlement(
   }));
   const resolvedTreePaths = await Promise.all(treePaths);
 
-  const treeRewards: Array<Record<string, unknown>> = [];
+  const treeRewards: Array<Record<string, string | number | null>> = [];
   for (const aggregate of plan.treeBeneficiaryAggregates) {
     const rewardId = aggregateRewardIds.get(aggregate.userId);
     const primary = resolvedTreePaths
@@ -179,8 +179,8 @@ async function buildExpectedSettlement(
     });
   }
 
-  const transactionRewards: Array<Record<string, unknown>> = [];
-  const routeRoles: Array<Record<string, unknown>> = [];
+  const transactionRewards: Array<Record<string, string | number | null>> = [];
+  const routeRoles: Array<Record<string, string | number | null>> = [];
   for (const share of plan.transactionRewards) {
     const rewardId = await stableId("transaction-reward", JSON.stringify([allocationId, share.merchantId]));
     const target = resolveTransactionReferralTarget(
@@ -250,7 +250,7 @@ async function buildExpectedSettlement(
   }
 
   const surplusIds = new Map<string, string>();
-  const surplusEntries: Array<Record<string, unknown>> = [];
+  const surplusEntries: Array<Record<string, string | number | null>> = [];
   for (const item of plan.surplusByReason) {
     const id = await stableId("referral-surplus", JSON.stringify([allocationId, item.reason]));
     surplusIds.set(item.reason, id);
@@ -265,7 +265,7 @@ async function buildExpectedSettlement(
     });
   }
 
-  const reclassifications: Array<Record<string, unknown>> = [];
+  const reclassifications: Array<Record<string, string | number | null>> = [];
   const appendReclassification = async (
     componentKey: "referral_tree" | "transaction_referral",
     destinationKind: "referral_tree_reward" | "transaction_referral_reward" | "budget_surplus",
@@ -464,7 +464,7 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
   const addBulk = (
     table: string,
     columns: readonly string[],
-    rows: Array<Record<string, any>>,
+    rows: Array<Record<string, string | number | null>>,
   ) => {
     if (rows.length === 0) return;
     const payload = JSON.stringify(rows);
