@@ -482,8 +482,9 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     expect(JSON.parse(stored.attribution_snapshot)).toEqual(snapshot);
 
     const forgedSnapshot = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot;
-    forgedSnapshot.transactionReferral.routeParticipants[0].evidenceId =
-      "unrelated-fulfillment:hop-a-b";
+    forgedSnapshot.transactionReferral.routeParticipants =
+      forgedSnapshot.transactionReferral.routeParticipants.map((participant, index) =>
+        index === 0 ? { ...participant, evidenceId: "unrelated-fulfillment:hop-a-b" } : participant);
     expect(() => db.query(
       `INSERT INTO commission_referral_settlements
         (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
