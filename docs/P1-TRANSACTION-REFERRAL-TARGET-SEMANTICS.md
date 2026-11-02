@@ -218,3 +218,25 @@ A fresh branch-scoped read of the following application files found **no** refer
 This confirms that the current resolver, planner, snapshot builder, path materializer, commerce API handler, and developer route do not presently consume the legacy scalar target field in the inspected branch. It does **not** establish that no external SQL/reporting consumer or uninspected application file exists. The writer remains absent; the field's historical business meaning cannot be recovered from a nonexistent current reader.
 
 No schema or runtime change follows from this trace. The owner decision remains necessary before changing nullability or writing transaction-referral reward rows.
+
+## 14. Candidate target mapping matrix for owner review — 2026-11-02 22:23 UTC
+
+The following matrix makes the proposed scalar mapping concrete. It is a **candidate only**, not an approved policy or implemented schema:
+
+| Order-specific route role | Aggregate beneficiary row | Candidate `referred_to_merchant_id` | Required normalized role evidence |
+|---|---|---|---|
+| A is original/source on A→B | A, once | B (first outgoing hop receiver) | A as source on hop 1 |
+| B receives A→B and sources B→C | B, once | C (first outgoing hop receiver for B) | B as receiver on hop 1 and source on hop 2 |
+| C receives B→C and is terminal | C, once | NULL (no outgoing hop) | C as receiver on hop 2 |
+| One merchant appears in multiple source/receiver roles | One row due existing unique key | First outgoing receiver in sequence, if any; otherwise NULL | One immutable row per exact hop/role |
+| No verified route and no route intent/snapshot | No horizontal beneficiary rows | No target row | Empty route-participant set; transaction component follows the approved no-attribution surplus path |
+| Route intent/snapshot exists but fulfillment evidence is incomplete | No settlement | No target row | Fail closed; do not convert missing evidence into no-attribution |
+
+The proposal preserves the approved horizontal pool: one equal share per distinct merchant in the union of the original merchant and all receiving merchants evidenced in the fulfilled order's immutable route. The child role ledger is explanatory evidence, not an additional financial destination; it must not duplicate the equal-share amount.
+
+Open design questions that still require owner confirmation:
+1. Is the direct receiving merchant of the beneficiary's first outgoing hop the intended meaning of the legacy scalar field?
+2. Is NULL acceptable for a terminal/receiver-only beneficiary, requiring the forward table rebuild or compatibility migration?
+3. Is one aggregate row per beneficiary plus append-only per-hop role rows the desired representation for all route roles?
+
+No schema migration, nullability change, target writer, or payout behavior is implemented by this proposal.
