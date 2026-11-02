@@ -125,6 +125,16 @@ for TABLE in stockout_route_chains stockout_route_hops stockout_route_order_snap
   }
 done
 
+# Verify the append-only tree-path evidence schema exposes every persisted attribution fact.
+for COLUMN in settlement_id allocation_id order_id aggregate_reward_id beneficiary_user_id path_kind subject_merchant_id subject_path_key child_user_id depth_from_root weight_numerator amount_minor currency rule_version ordered_edge_ids_json ordered_rule_versions_json path_snapshot_json path_identity idempotency_key; do
+  PATH_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('referral_tree_reward_path_contributions') WHERE name='$COLUMN';")"
+  printf '%s\\n' "$PATH_COLUMN_CHECK"
+  printf '%s' "$PATH_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: referral_tree_reward_path_contributions.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
 SETTLEMENT_VIEW="commission_referral_reserve_balances"
 SETTLEMENT_VIEW_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='$SETTLEMENT_VIEW';")"
 printf '%s\n' "$SETTLEMENT_VIEW_CHECK"
