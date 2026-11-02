@@ -1,6 +1,9 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { executeD1BatchWithReadback } from "./d1-batch-readback";
-import { loadVerifiedReferralSettlementAttribution } from "./referral-settlement-attribution";
+import {
+  loadVerifiedReferralSettlementAttribution,
+  type ReferralSettlementAttributionReader,
+} from "./referral-settlement-attribution";
 import { buildReferralSettlementAttributionSnapshot } from "./referral-settlement-snapshot";
 import { buildReferralSettlementPlan } from "./referral-settlement-plan";
 import { materializeReferralTreePathContributions } from "./referral-tree-path-contributions";
@@ -64,7 +67,7 @@ async function buildExpectedSettlement(
   actor: ReferralSettlementActor,
   allocationId: string,
 ): Promise<ExpectedSettlement | null> {
-  const attribution = await loadVerifiedReferralSettlementAttribution(db, allocationId);
+  const attribution = await loadVerifiedReferralSettlementAttribution(db as unknown as ReferralSettlementAttributionReader, allocationId);
   if (!attribution.ok) return null;
 
   const order = await db.prepare(
@@ -576,7 +579,8 @@ export async function settleHeldReferralReserve(
   actor: ReferralSettlementActor,
   allocationId: string,
 ): Promise<ReferralSettlementWriterResult> {
-  if (!actor || !actor.id || actor.role !== "merchant") return { ok: false, reason: "unauthenticated" };
+  if (!actor || !actor.id) return { ok: false, reason: "unauthenticated" };
+  if (actor.role !== "merchant") return { ok: false, reason: "forbidden" };
   if (typeof allocationId !== "string" || !allocationId.trim() || allocationId !== allocationId.trim()) {
     return { ok: false, reason: "source_not_eligible" };
   }
@@ -630,13 +634,13 @@ export async function settleHeldReferralReserve(
   const results = outcome.value as Array<{ meta?: { changes?: number } }>;
   const allStatementsChanged = results.length === statements.length
     && results.every((result) => result.meta?.changes === 1);
-  if (!allStatementsChanged || !(await exactReadback(db, expected))) {
+  if (!(await exactReadback(db, expected))) {
     return { ok: false, reason: "settlement_unverified" };
   }
 
   return {
     ok: true,
-    repeated: false,
+    repeated: !allStatementsChanged,
     settlementId: expected.settlement.id,
     treeRewardCount: expected.treeRewards.length,
     transactionRewardCount: expected.transactionRewards.length,
