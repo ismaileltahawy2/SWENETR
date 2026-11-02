@@ -222,6 +222,11 @@ WHEN CASE
                       AND json_extract(p.value,'$.originalMerchantId')=h.source_merchant_id
                       AND json_extract(p.value,'$.receivingMerchantId')=h.receiving_merchant_id
                       AND json_extract(p.value,'$.attemptNo')=h.sequence_no
+                      AND CAST(p.key AS INTEGER)=sh.sequence_no-1
+                      AND json_extract(
+                        NEW.attribution_snapshot,
+                        '$.transactionReferral.routeIds[' || (sh.sequence_no-1) || ']'
+                      )=h.id
                   )
               )
           )
