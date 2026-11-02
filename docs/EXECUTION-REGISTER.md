@@ -2239,5 +2239,5 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added exact first-primary readback of header, snapshot, all destination/evidence rows, actor audit, reserve balance, and pool conservation after normal or ambiguous batch outcomes.
 - [x] Kept all reward states held and the reserve reserved; no payout/release transition was added.
 - [x] Added SQLite-backed tests for no-attribution surplus settlement, same-key retry, injected atomic rollback, acknowledgement loss after commit, and seller ownership.
-- [ ] Exact-head CircleCI verification pending.
+- [x] CircleCI `ci/circleci: verify` passed on exact writer implementation head `e874e6002771bfdba7a6e7259f420d12859661df`, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport check, and HTTP RPC security tests.
 - [ ] Real Worker/D1 handler-level rollback, concurrency, retry, populated remote D1 migration rehearsal, and invocation-point review remain mandatory before Issue #58 closes.
