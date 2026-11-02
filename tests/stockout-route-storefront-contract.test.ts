@@ -61,3 +61,19 @@ test("order placement and fulfillment reconcile ambiguous outcomes on the first-
   expect(fulfillment).toContain("stockout_route_fulfilled_evidence");
   expect(fulfillment).toContain("تعذر التحقق من السجل الأساسي");
 });
+
+
+test("fulfillment retries after a lost Worker response verify the already-committed ledger", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const createOrderReportingConversion", start);
+  const fulfillment = api.slice(start, end);
+
+  expect(fulfillment).toContain('if (order?.status === "fulfilled")');
+  expect(fulfillment).toContain("repeated: true as const");
+  expect(fulfillment).toContain("commission_allocated");
+  expect(fulfillment).toContain("commission_component_accruals ca");
+  expect(fulfillment).toContain("stockout_route_order_fulfillment_evidence");
+  expect(fulfillment).toContain("الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل");
+  expect(fulfillment).toContain("تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي");
+});
