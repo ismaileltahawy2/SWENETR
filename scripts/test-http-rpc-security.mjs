@@ -350,6 +350,53 @@ VALUES
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
+  // Dedicated immutable-chain fixtures: each source merchant has three completed
+  // sales for the exact canonical identity before it can originate a route hop.
+  const routeChainSeedPath = join(tempDir, "route-chain-seed.sql");
+  writeFileSync(routeChainSeedPath, `
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-route-chain','SWENETR Test Brand','RPC Sequential Route Chain','new','["SWENETR Test Brand","RPC Sequential Route Chain","2024","new"]','verified',datetime('now'));
+INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
+VALUES ('rpc-canonical-route-fork','SWENETR Test Brand','RPC Route Fork Race','new','["SWENETR Test Brand","RPC Route Fork Race","2023","new"]','verified',datetime('now'));
+INSERT INTO sessions (id,user_id,expires_at) VALUES ('rpc-session-merchant-c','rpc-merchant-c',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at) VALUES ('rpc-session-merchant-d','rpc-merchant-d',datetime('now','+1 day'));
+
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id) VALUES
+ ('rpc-chain-root-a','rpc-merchant-a','Route chain root A',1000,'EGP',0,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-receiver-b','rpc-merchant-b','Route chain receiver B',1000,'EGP',1,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-receiver-c','rpc-merchant-c','Route chain receiver C',1000,'EGP',1,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-receiver-d','rpc-merchant-d','Route chain receiver D',1000,'EGP',1,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-a','rpc-merchant-a','Route chain A history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b','rpc-merchant-b','Route chain B history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c','rpc-merchant-c','Route chain C history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d','rpc-merchant-d','Route chain D history',1000,'EGP',5,'active','rpc-canonical-route-chain'),
+ ('rpc-chain-fork-root','rpc-merchant-a','Route chain concurrent root',1000,'EGP',0,'active','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-receiver-c','rpc-merchant-c','Route fork receiver C',1000,'EGP',5,'active','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-receiver-d','rpc-merchant-d','Route fork receiver D',1000,'EGP',5,'active','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-history-a','rpc-merchant-a','Route fork A history',1000,'EGP',5,'active','rpc-canonical-route-fork');
+
+INSERT INTO orders
+ (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+  unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id)
+VALUES
+ ('rpc-chain-history-a-1','rpc-chain-history-a','rpc-merchant-a','Chain A customer 1','01000000101','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-a-2','rpc-chain-history-a','rpc-merchant-a','Chain A customer 2','01000000102','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-a-3','rpc-chain-history-a','rpc-merchant-a','Chain A customer 3','01000000103','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b-1','rpc-chain-history-b','rpc-merchant-b','Chain B customer 1','01000000104','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b-2','rpc-chain-history-b','rpc-merchant-b','Chain B customer 2','01000000105','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-b-3','rpc-chain-history-b','rpc-merchant-b','Chain B customer 3','01000000106','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c-1','rpc-chain-history-c','rpc-merchant-c','Chain C customer 1','01000000107','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c-2','rpc-chain-history-c','rpc-merchant-c','Chain C customer 2','01000000108','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-c-3','rpc-chain-history-c','rpc-merchant-c','Chain C customer 3','01000000109','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d-1','rpc-chain-history-d','rpc-merchant-d','Chain D customer 1','01000000110','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d-2','rpc-chain-history-d','rpc-merchant-d','Chain D customer 2','01000000111','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-history-d-3','rpc-chain-history-d','rpc-merchant-d','Chain D customer 3','01000000112','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-chain'),
+ ('rpc-chain-fork-history-a-1','rpc-chain-fork-history-a','rpc-merchant-a','Fork A customer 1','01000000113','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-history-a-2','rpc-chain-fork-history-a','rpc-merchant-a','Fork A customer 2','01000000114','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-fork'),
+ ('rpc-chain-fork-history-a-3','rpc-chain-fork-history-a','rpc-merchant-a','Fork A customer 3','01000000115','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-route-fork');
+`);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", routeChainSeedPath]);
+
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
