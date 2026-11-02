@@ -2085,3 +2085,20 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `bbc5d76ae035fa7179d783867f0b51e44274cd0c`. The configured workflow includes `bun run test` and `bun run test:d1:local`; no local Bun run is claimed.
 - [ ] Direct Worker/D1 handler tests that force a committed-but-unacknowledged fulfillment batch and verify the live handler readback branch remain outstanding. Existing CI green status does not prove that injected transport-failure path.
 - **Safety:** PR #64 remains draft/open and unmerged. No production migration, deploy, settlement writer, reserve release, payout, or public financial activation.
+
+
+## #61 Worker/D1 acceptance checkpoint — 2026-11-02 22:20 UTC
+
+- [x] Repaired the HTTP RPC integration harness ordering: it now starts and waits for the local Wrangler Worker before making any server-function requests. Previously the route RPC calls appeared before the Worker startup block.
+- [x] Seeded disposable D1 fixtures for exact canonical source-sale histories and route-chain actors A/B/C/D.
+- [x] Added actual Worker/D1 concurrent first-hop race: two requests attempt to create different receivers from the same root product; exactly one chain/hop/route and its two notifications must persist.
+- [x] Added same-key route creation replay and competing concurrent next-hop requests; exactly one sequence-2 hop may commit.
+- [x] Added end-to-end A→B→(C or D)→(remaining receiver) flow. Orders terminate at hop 1 and hop 2; after the third hop, the root listing must be paused/hidden.
+- [x] Added assertions that the first order retains a one-hop snapshot and the second order retains a two-hop snapshot after the chain advances to three hops, with exact snapshot-bound fulfillment evidence for both.
+- [x] Added a caller-facing response-drop test after the Worker commits fulfillment; replaying `updateOrderStatus(fulfilled)` must verify the existing allocation/evidence and return idempotent success without duplicating financial rows.
+- [x] Added fulfilled-order replay behavior to `updateOrderStatus`: already-fulfilled orders are successful only if the primary confirms the commission event, four component accruals, referral/Association conservation, and route evidence.
+- [x] Added this branch to the CircleCI Worker integration matrix, so it executes Cloudflare Worker build, server transport verification, and `test:http-rpc-security` in addition to full Bun tests and local D1 migration smoke.
+- [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `708c57fc4615d0be4df13b191dc2507ee76e4b5b`. No GitHub Actions run exists; no local Bun execution is claimed.
+- [ ] A live Worker test for a D1 batch that commits but loses its internal acknowledgement is still outstanding; the generic batch/readback helper has isolated unit tests for commit-then-ack-loss.
+- [ ] PR #60 base candidate `a18af8313ca6e75a5c61a44f13bb92d7c6dbe5a7` still reports CircleCI failure. PR #64 remains draft/open/unmerged pending base-stack diagnosis and review.
+- **Safety:** #58 settlement writer remains blocked. No release, payout, production migration, deployment, or public financial activation.
