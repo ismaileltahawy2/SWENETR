@@ -2166,3 +2166,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` passed on exact script implementation head `d006b4433461811a1c6bb520d1b22c0f53b8ec31`, including the configured local-only Wrangler D1 migration smoke step.
 - [ ] This validates local D1 migration/schema presence, not the unimplemented authenticated settlement writer's atomic batch, ambiguous-ack readback, concurrent retry, or rollback semantics.
 - [ ] No local Bun run is claimed; no production/remote D1 migration was executed.
+
+## Terminal-chain fixture metadata alignment — 2026-11-02 22:25 UTC
+
+- [x] Corrected the terminal-at-B integration fixture so the immutable order snapshot's `root_product_id` exactly matches its route chain's root product (`origin-product-terminal`), rather than the unrelated A→B→C fixture root.
+- [x] This keeps the test faithful to migration 0146's chain/snapshot root-identity guard and migration 0149's settlement-header chain join. The previous fixture mixed the two roots and could not serve as a valid terminal-chain acceptance case.
+- [ ] CircleCI result for exact correction head `e03f6f51b1420757ffadff83136d36de7cfd11ed` is pending.
+- [ ] No local Bun run is claimed; the test remains subject to the exact-head CircleCI result.
