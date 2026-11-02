@@ -350,6 +350,26 @@ VALUES
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", stockoutSalesSeedPath]);
 
+  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
+    cwd: root,
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  const logStream = [];
+  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
+  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
+  const startedAt = Date.now();
+  let ready = false;
+  while (Date.now() - startedAt < 45000) {
+    if (worker.exitCode !== null) break;
+    try {
+      const response = await fetch(baseUrl + "/");
+      if (response.status === 200) { ready = true; break; }
+    } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
   const id = findRpcId("updateOrderStatus");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
@@ -415,25 +435,7 @@ VALUES
   const aggregationChoiceId = findRpcId("recordMyTahawyAggregationChoice");
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
-  worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
-    cwd: root,
-    env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  const logStream = [];
-  worker.stdout.on("data", (chunk) => logStream.push(chunk.toString()));
-  worker.stderr.on("data", (chunk) => logStream.push(chunk.toString()));
-  const startedAt = Date.now();
-  let ready = false;
-  while (Date.now() - startedAt < 45000) {
-    if (worker.exitCode !== null) break;
-    try {
-      const response = await fetch(baseUrl + "/");
-      if (response.status === 200) { ready = true; break; }
-    } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
+
 
   const ownerLedgerReadStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT (SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
   const nonOwnerLedgerRead = await getServerFunction(ownerLedgerId, { cookie: "swenetr_session=rpc-session-merchant-a" });
