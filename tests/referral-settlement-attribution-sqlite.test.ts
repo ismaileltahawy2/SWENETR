@@ -363,6 +363,8 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
 
     for (const [id, ownerId, stock] of [
       ["origin-product", "merchant-a", 0],
+      ["origin-product-other", "merchant-a", 0],
+      ["origin-product-terminal", "merchant-a", 0],
       ["receiver-product-b", "merchant-b", 5],
       ["receiver-product-c", "merchant-c", 5],
       ["receiver-product-d", "merchant-d", 5],
@@ -395,7 +397,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       INSERT INTO stockout_route_chains
         (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
          created_by_user_id,creation_source,idempotency_key)
-      VALUES ('chain-a-d-other','origin-product','merchant-a','canonical-1','2025',
+      VALUES ('chain-a-d-other','origin-product-other','merchant-a','canonical-1','2025',
               'merchant-a','manual','chain-key-a-d-other')
     `).run();
     db.query(`
@@ -403,7 +405,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
         (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
          manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-a-d-other','chain-a-d-other',1,NULL,'origin-product','merchant-a',
+      VALUES ('hop-a-d-other','chain-a-d-other',1,NULL,'origin-product-other','merchant-a',
               'receiver-product-d','merchant-d','canonical-1','2025',
               'merchant-a','manual','hop-key-a-d-other')
     `).run();
@@ -580,7 +582,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       INSERT INTO stockout_route_chains
         (id,root_product_id,root_merchant_id,canonical_product_id,manufacturing_year,
          created_by_user_id,creation_source,idempotency_key)
-      VALUES ('chain-a-b-terminal','origin-product','merchant-a','canonical-1','2025',
+      VALUES ('chain-a-b-terminal','origin-product-terminal','merchant-a','canonical-1','2025',
               'merchant-a','manual','chain-key-a-b-terminal')
     `).run();
     db.query(`
@@ -588,7 +590,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
         (id,chain_id,sequence_no,parent_hop_id,source_product_id,source_merchant_id,
          receiving_product_id,receiving_merchant_id,canonical_product_id,
          manufacturing_year,actor_user_id,creation_source,idempotency_key)
-      VALUES ('hop-a-b-terminal','chain-a-b-terminal',1,NULL,'origin-product','merchant-a',
+      VALUES ('hop-a-b-terminal','chain-a-b-terminal',1,NULL,'origin-product-terminal','merchant-a',
               'receiver-product-b-terminal','merchant-b','canonical-1','2025',
               'merchant-a','manual','hop-key-a-b-terminal')
     `).run();
