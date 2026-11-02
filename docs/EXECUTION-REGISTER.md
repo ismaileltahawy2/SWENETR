@@ -2127,3 +2127,17 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Documented recommended direct-next-hop semantics and a normalized append-only participant child ledger in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`.
 - [ ] Await owner approval before any schema change: make `referred_to_merchant_id` nullable, set it to the direct receiving merchant for the beneficiary's first ordered source hop, and use NULL for a terminal receiver with no outgoing hop. Preserve all source/receiver roles in a child ledger linked to exact chain/hop snapshot evidence.
 - **Safety:** no #63 migration or transaction-referral writer change made. #58 remains blocked pending this decision and full stack review.
+
+## #61 v2 settlement-snapshot guard integration checkpoint — 2026-11-02 22:16 UTC
+
+- [x] Added forward migration `0149_referral_settlement_v2_route_snapshot_guard.sql` after migration 0148. It replaces the active settlement-header INSERT validation while retaining the legacy route-evidence compatibility branch.
+- [x] Added v2 validation against the exact order snapshot, chain identity, ordered snapshot-hop rows, route-hop source/receiver facts, allocation, fulfilled order, and terminal product/merchant. Composite `fulfillmentEvidenceId:hopId` is matched to the resolver output.
+- [x] Requires the v2 participant count to equal the immutable snapshot hop count and requires each ordered hop to have a corresponding participant; empty route participants are rejected when a v2 route snapshot exists.
+- [x] Added SQLite end-to-end A→B→C coverage that runs the production attribution resolver, builds the immutable settlement snapshot, and inserts the actual settlement header.
+- [x] Added negative assertions for forged composite evidence, omitted hop, unrelated order ID, unrelated allocation ID, and a **real valid hop belonging to a separate route chain** (same root product/merchant and canonical identity, different receiver).
+- [x] CircleCI `ci/circleci: verify` returned **success** on exact latest PR #65 head `56a27b70aa2c3b7ab57fa36c331fa274b84c6a27`. A same-context failure status was posted immediately before the CircleCI bot's completed success record; the bot's later record for this SHA is success.
+- [ ] No local Bun run is claimed. No GitHub Actions workflow run exists for this SHA.
+- [ ] Actual Worker/D1 settlement-writer atomicity, retry, concurrency, rollback and populated-database migration acceptance remain outstanding. SQLite tests are supplementary for this gate.
+- **Owner decision remains open:** do not change `referred_to_merchant_id` or write transaction-referral rewards until #63 is explicitly approved.
+- **Safety:** PR #65 remains Draft/unmerged. No settlement writer, reserve release, payout, production migration, deployment, or public financial activation.
+
