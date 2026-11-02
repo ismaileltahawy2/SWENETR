@@ -185,3 +185,14 @@ CircleCI `ci/circleci: verify` passed on implementation/test head `56a27b70aa2c3
 This closes the SQLite migration-level route-snapshot validation gap identified in section 9 for the tested cases. It does **not** close real Worker/D1 batch rollback, retry, concurrency, populated-database migration, or route-handler acceptance requirements. No local Bun run is claimed.
 
 The target-column owner decision in section 8 remains unresolved. No change to `referred_to_merchant_id`, no transaction-referral reward writer, no reserve release, and no payout is authorized by this checkpoint.
+
+## 12. Terminal-at-first-receiver acceptance case — 2026-11-02 22:18 UTC
+
+Added a second independent route fixture to the v2 SQLite integration test:
+
+- Chain A→B has exactly one immutable hop and its fulfilled order terminates at merchant B.
+- The production resolver must return only the two evidenced merchants (A and B), one route participant, and the exact composite fulfillment-evidence/hop identity.
+- The generated schema-v2 settlement snapshot must be accepted by the actual settlement-header INSERT guard.
+- This is intentionally separate from A→B→C: it verifies that a terminal receiver is a valid beneficiary even though it has no outgoing hop in this order. It does not assign a synthetic `referred_to_merchant_id` value or change the equal-share policy.
+
+**Verification:** new test committed at `5af9a70c29622357ad3fed8ced25469196486fde`. CircleCI was pending at the time of this documentation update; do not call this new test verified until a completed success is reported for that exact SHA. No local Bun run is claimed.
