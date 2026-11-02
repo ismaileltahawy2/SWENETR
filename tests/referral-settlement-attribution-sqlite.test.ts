@@ -480,6 +480,25 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
       "SELECT attribution_snapshot FROM commission_referral_settlements WHERE id='settlement-a-b-c'",
     ).get() as { attribution_snapshot: string };
     expect(JSON.parse(stored.attribution_snapshot)).toEqual(snapshot);
+
+    const forgedSnapshot = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot;
+    forgedSnapshot.transactionReferral.routeParticipants[0].evidenceId =
+      "unrelated-fulfillment:hop-a-b";
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+       VALUES (?,?,?,?,?,?,?,?,?)`,
+    ).run(
+      "settlement-a-b-c-forged",
+      "allocation-a-b-c",
+      "order-a-b-c",
+      "reserve-a-b-c",
+      "settlement-key-a-b-c-forged",
+      "EGP",
+      JSON.stringify(forgedSnapshot),
+      "preparing",
+      null,
+    )).toThrow(/referral settlement attribution snapshot must be valid versioned JSON matching its source/);
   } finally {
     db.close();
   }
