@@ -2141,3 +2141,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - **Owner decision remains open:** do not change `referred_to_merchant_id` or write transaction-referral rewards until #63 is explicitly approved.
 - **Safety:** PR #65 remains Draft/unmerged. No settlement writer, reserve release, payout, production migration, deployment, or public financial activation.
 
+## #61 route-snapshot boundary acceptance expansion — 2026-11-02 22:19 UTC
+
+- [x] Added a one-hop A→B order that terminates at B. The production resolver returns A and B only, and the generated immutable snapshot is accepted by the actual settlement-header INSERT guard.
+- [x] Added an ordinary fulfilled no-route order. The resolver and snapshot preserve empty transaction-referral merchant/route/participant arrays rather than inventing horizontal beneficiaries; the settlement-header INSERT is accepted only with no legacy route intent and no v2 order-route snapshot.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact implementation/test head `7cf0e63932b336873be306a970a7606086f1f018` (combined status success).
+- [ ] No local Bun run is claimed. Real Worker/D1 atomic writer, retry, concurrency, rollback, and populated-database migration acceptance remain open.
+- **Owner decision remains open:** do not modify `referred_to_merchant_id` or create transaction-referral reward rows until Issue #63 is explicitly approved.
+- **Safety:** no settlement writer, reserve release, payout, production migration, deployment, or public financial activation.
