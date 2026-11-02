@@ -2117,3 +2117,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` returned `success` on exact code/test head `6d4b278b7e44bda07644e0e5b90457ceeedce62d`. The branch is included in the Worker/D1 CI matrix. No GitHub Actions run exists and no local Bun run is claimed.
 - [ ] No settlement writer has been implemented; materialized path rows are not yet written by a live finance workflow. The atomic writer #58 remains blocked until #63's transaction-referral target semantics are resolved and the full stack is reviewed.
 - **Safety:** no reserve reclassification, settlement commit in production, release, payout, production migration, deployment, or public financial activation.
+
+
+## #63 transaction-referral target semantics — owner decision required
+
+- [x] Audited migration 0064: `transaction_referral_rewards` has one aggregate row per allocation/beneficiary and requires immutable `referred_to_merchant_id NOT NULL`.
+- [x] Audited schema-v2 route participant snapshot: it records route ID, original/receiving merchant IDs, local attempt number, and distinct horizontal cohort, but not chain ID/hop ID/chain sequence.
+- [x] Confirmed a single mandatory target cannot express a terminal receiver with no outgoing hop, or preserve all roles when a merchant is both receiver on hop N and source on hop N+1.
+- [x] Documented recommended direct-next-hop semantics and a normalized append-only participant child ledger in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`.
+- [ ] Await owner approval before any schema change: make `referred_to_merchant_id` nullable, set it to the direct receiving merchant for the beneficiary's first ordered source hop, and use NULL for a terminal receiver with no outgoing hop. Preserve all source/receiver roles in a child ledger linked to exact chain/hop snapshot evidence.
+- **Safety:** no #63 migration or transaction-referral writer change made. #58 remains blocked pending this decision and full stack review.
