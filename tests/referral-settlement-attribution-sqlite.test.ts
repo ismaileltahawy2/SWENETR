@@ -605,7 +605,7 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
         (id,order_id,chain_id,terminal_hop_id,hop_count,root_product_id,
          root_merchant_id,canonical_product_id,manufacturing_year,idempotency_key)
       VALUES ('snapshot-a-b-terminal','order-a-b-terminal','chain-a-b-terminal',
-              'hop-a-b-terminal',1,'origin-product','merchant-a','canonical-1',
+              'hop-a-b-terminal',1,'origin-product-terminal','merchant-a','canonical-1',
               '2025','snapshot-key-a-b-terminal')
     `).run();
     db.query(`
