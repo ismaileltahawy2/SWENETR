@@ -481,6 +481,22 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     const snapshot = buildReferralSettlementAttributionSnapshot(attribution);
     expect(snapshot.transactionReferral.beneficiaryMerchantIds)
       .toEqual(["merchant-a", "merchant-b", "merchant-c"]);
+    expect(snapshot.transactionReferral.routeParticipants).toMatchObject([
+      {
+        fulfillmentEvidenceId: "fulfillment-a-b-c",
+        orderSnapshotId: "snapshot-a-b-c",
+        chainId: "chain-a-b-c",
+        hopId: "hop-a-b",
+        sequenceNo: 1,
+      },
+      {
+        fulfillmentEvidenceId: "fulfillment-a-b-c",
+        orderSnapshotId: "snapshot-a-b-c",
+        chainId: "chain-a-b-c",
+        hopId: "hop-b-c",
+        sequenceNo: 2,
+      },
+    ]);
 
     expect(() => db.query(
       `INSERT INTO commission_referral_settlements
