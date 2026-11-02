@@ -196,3 +196,25 @@ Added a second independent route fixture to the v2 SQLite integration test:
 - This is intentionally separate from A→B→C: it verifies that a terminal receiver is a valid beneficiary even though it has no outgoing hop in this order. It does not assign a synthetic `referred_to_merchant_id` value or change the equal-share policy.
 
 **Verification:** new test committed at `5af9a70c29622357ad3fed8ced25469196486fde`. CircleCI was pending at the time of this documentation update; do not call this new test verified until a completed success is reported for that exact SHA. No local Bun run is claimed.
+
+## 13. Expanded application consumer trace — 2026-11-02 22:21 UTC
+
+A fresh branch-scoped read of the following application files found **no** reference to `referred_to_merchant_id`, `beneficiary_merchant_id`, or `transaction_referral_rewards`:
+
+- `src/lib/api/commerce.functions.ts`
+- `src/lib/commerce/budget-surplus-access.ts`
+- `src/lib/commerce/commission-allocation.ts`
+- `src/lib/commerce/d1-batch-readback.ts`
+- `src/lib/commerce/referral-ancestry-loader.ts`
+- `src/lib/commerce/referral-ancestry-resolver.ts`
+- `src/lib/commerce/referral-ancestry.ts`
+- `src/lib/commerce/referral-distribution.ts`
+- `src/lib/commerce/referral-settlement-attribution.ts`
+- `src/lib/commerce/referral-settlement-plan.ts`
+- `src/lib/commerce/referral-settlement-snapshot.ts`
+- `src/lib/commerce/referral-tree-path-contributions.ts`
+- `src/routes/developer.tsx`
+
+This confirms that the current resolver, planner, snapshot builder, path materializer, commerce API handler, and developer route do not presently consume the legacy scalar target field in the inspected branch. It does **not** establish that no external SQL/reporting consumer or uninspected application file exists. The writer remains absent; the field's historical business meaning cannot be recovered from a nonexistent current reader.
+
+No schema or runtime change follows from this trace. The owner decision remains necessary before changing nullability or writing transaction-referral reward rows.
