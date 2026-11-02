@@ -25,6 +25,14 @@ function runWrangler(args) {
   });
 }
 
+function allocationIdFor(orderId) {
+  const output = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ALLOCATION_ID='||id FROM commission_allocations WHERE order_id='" + orderId + "' LIMIT 1;"]);
+  const match = output.match(/ALLOCATION_ID=([0-9a-f-]{36})/i);
+  if (!match) throw new Error("Could not find commission allocation for fulfilled order " + orderId + ": " + output);
+  return match[1];
+}
+
 function findRpcId(functionName) {
   const files = [];
   function walk(dir) {
@@ -418,6 +426,7 @@ VALUES
   if (!ready) throw new Error("Local Worker did not become ready. Logs: " + logStream.join("").slice(-12000));
 
   const id = findRpcId("updateOrderStatus");
+  const settleReferralReserveId = findRpcId("settleMyFulfilledReferralReserve");
   const placeOrderId = findRpcId("placeOrder");
   const createStockoutReferralId = findRpcId("createStockoutReferral");
   for (const [prefix, cookie] of [
