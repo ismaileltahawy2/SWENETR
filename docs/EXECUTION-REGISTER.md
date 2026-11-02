@@ -2203,3 +2203,17 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added negative integration tests for both a reversed participant list with reversed route IDs and route-ID-only order drift.
 - [x] CircleCI `ci/circleci: verify` passed on migration implementation head `55891bfdd5153c5bf195a41b6831ff2e90e2d343`, participant-order test head `885ebffc41b958eedce1c10703ab25472d134d7a`, and route-ID-order test head `0d67c3c1360b8c1ccd6096078b11ad7cdcaae75b`.
 - [ ] No local Bun run is claimed. This validates immutable SQLite snapshot ordering only; it does not implement or verify the authenticated runtime writer, atomic D1 batch, retries, concurrency, rollback, or payout.
+
+
+## Owner-approved transaction-referral target semantics — 2026-11-03
+
+- [x] Owner approved `referred_to_merchant_id` = first direct receiving merchant on the beneficiary's outgoing hop in the exact order snapshot; terminal/receiver-only beneficiary = `NULL`.
+- [x] Preserve one aggregate transaction-referral reward per distinct merchant beneficiary; child route-participant rows are evidence only, not payout destinations.
+- [x] Added migration 0150 to make the scalar nullable without rewriting historical values and to create the append-only per-hop/per-role evidence ledger.
+- [x] Reinstalled transaction reward financial integrity and payout-hold guards after the SQLite table rebuild.
+- [x] Extended the read-only resolver and immutable attribution snapshot with explicit fulfillment evidence, order snapshot, chain, hop, and sequence identities.
+- [x] Added pure target/role derivation tests for A→B→C, including B as receiver then source and C as terminal NULL.
+- [x] Added migration schema/guard-preservation and foreign-key integrity tests.
+- [ ] Exact-head CircleCI verification is pending; no local Bun run is claimed.
+- [ ] Review migration behavior on a populated D1 database and verify historical row preservation before merge/deployment.
+- [ ] Implement authenticated atomic settlement writer, insert aggregate rewards plus route-role evidence in one batch, verify D1 readback/retry/rollback/concurrency, and keep payout gates closed until separately approved.
