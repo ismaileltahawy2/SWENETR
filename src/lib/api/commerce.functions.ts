@@ -444,6 +444,52 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
       const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
+      if (order?.status === "fulfilled") {
+        // A caller may lose the successful HTTP response after the Worker committed.
+        // Treat a replay as success only when the complete immutable financial and
+        // route evidence for this exact fulfilled order can be read from the primary.
+        try {
+          const committed = await db.prepare(`SELECT CASE WHEN
+            EXISTS (SELECT 1 FROM order_events e
+                    WHERE e.order_id=o.id AND e.event_type='commission_allocated'
+                      AND e.actor_user_id=?)
+            AND (SELECT COUNT(*) FROM commission_component_accruals ca
+                 WHERE ca.allocation_id=a.id)=4
+            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
+                = a.referral_share_minor
+            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar
+                          WHERE ar.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                            WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                            WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
+                = a.association_pool_minor
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i
+                                                      WHERE i.order_id=o.id)))
+            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id)
+                 OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe
+                            JOIN stockout_route_order_snapshots s
+                              ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
+                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+            THEN 1 ELSE 0 END AS complete
+            FROM orders o JOIN commission_allocations a ON a.order_id=o.id
+            WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
+            .bind(user.id,data.orderId,user.id).first<{complete:number}>();
+          if (committed?.complete === 1) {
+            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل؛ لم يتم تكرار أي تخصيص." };
+          }
+        } catch {
+          return { ok: false as const, message: "تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
+        }
+        return { ok: false as const, message: "الطلب مسجل كمكتمل، لكن تعذر إثبات اكتمال دفتر العمولة وأدلة الإحالة؛ لم نعتبر إعادة المحاولة نجاحًا." };
+      }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
       // Keep the legacy rounded minor-unit total required by existing order constraints,
