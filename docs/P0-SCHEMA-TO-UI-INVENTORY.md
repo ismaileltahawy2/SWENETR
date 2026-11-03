@@ -253,3 +253,14 @@ The additive migration needs a versioned server-controlled currency definition a
 ### CI checkpoint
 
 The latest preceding PR #71 commit `05b416b20911771d55e23b290cc98bf6f860e26c` passed `ci/circleci: verify`. This is evidence for that exact SHA only. The next documentation commit will need its own status check; PR #70 remains the failing base dependency.
+
+
+### UI/read-format consumers added to P0-A inventory
+
+- `src/routes/developer.tsx` formats Budget Surplus minor-unit values using `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits` at display time. That is current-runtime metadata, not a persisted source snapshot. Once precision/version snapshots are introduced, the API should return the stored precision and the owner ledger should format by that value; totals should group by currency + precision + definition version.
+- `getOwnerBudgetSurplusLedger` currently groups minor-unit totals by currency and bucket only. This is safe only while one immutable definition exists per currency; make the grouping explicit over precision/version before supporting definition changes or multiple definitions for one currency.
+- `src/routes/dashboard.tsx` formats listed product prices and order totals through a shared `money` helper using runtime currency formatting. For historical order totals, pass the order's stored precision/version to formatting rather than assuming the current currency registry. Product price formatting may use the product's own snapshot.
+- `getMyTahawyAggregationBook` plus `summarizeTahawyAggregationByCurrencyContext` already keeps TAHAWY balances separated by `source_currency:source_minor_digits`. Preserve this behavior and add the definition version to the context key once it is persisted, so changed definitions cannot merge into one threshold.
+- The current owner-facing route shows Budget Surplus minor-unit rows and TAHAWY rows separately; keep them separate. The TAHAWY display must remain exact integer text, not converted to JavaScript Number.
+
+The remaining UI impact is formatting/projection propagation, not a reason to delay the first additive schema slice. It must be included in the implementation and tests before declaring currency precision fully propagated.
