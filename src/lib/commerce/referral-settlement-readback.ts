@@ -69,6 +69,16 @@ export function createReferralSettlementReadbackVerifier(
         currency: expectedCurrency(expected.attributionSnapshotJson),
       })) return false;
 
+      const reserveBalance = await firstRow(session,
+        "SELECT reserve_id,gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id=?",
+        expectedReserveId(expected.attributionSnapshotJson));
+      if (!matches(reserveBalance, {
+        reserve_id: expectedReserveId(expected.attributionSnapshotJson),
+        gross_minor: expected.referralPoolMinor,
+        consumed_minor: expected.referralPoolMinor,
+        pending_minor: 0,
+      })) return false;
+
       const order = await firstRow(session,
         "SELECT id,status,merchant_id FROM orders WHERE id=?",
         identity.orderId);
