@@ -24,6 +24,9 @@ function makeDatabase(input: {
         async all<T>() { return { results: [] as T[] }; },
       };
     },
+    async batch() {
+      throw new Error("orchestrator gate test must not execute a settlement batch");
+    },
     withSession() {
       return {
         prepare(sql: string) {
