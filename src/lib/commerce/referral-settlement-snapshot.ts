@@ -136,14 +136,10 @@ export function buildReferralSettlementAttributionSnapshot(
       orderSnapshotId: participant.orderSnapshotId,
       chainId: participant.chainId,
       hopId: participant.hopId,
-      sequenceNo: participant.sequenceNo,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
       receivingMerchantId: participant.receivingMerchantId,
-      orderSnapshotId: participant.orderSnapshotId,
-      chainId: participant.chainId,
-      hopId: participant.hopId,
     })) assertIdentity(value, `transactionReferral.routeParticipants.${key}`);
     if (participant.originalMerchantId === participant.receivingMerchantId) {
       throw new RangeError("route participant original and receiving merchants must differ");
@@ -158,6 +154,9 @@ export function buildReferralSettlementAttributionSnapshot(
     return {
       evidenceId: participant.evidenceId,
       routeId: participant.routeId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
