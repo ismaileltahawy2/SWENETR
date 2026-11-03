@@ -78,7 +78,7 @@ AND (
       AND e.order_id=NEW.order_id
       AND s.hop_count BETWEEN 1 AND 3
   )
-  OR NEW.referred_to_merchant_id IS (
+  OR NOT (NEW.referred_to_merchant_id IS (
     SELECT h.receiving_merchant_id
     FROM stockout_route_order_fulfillment_evidence e
     JOIN stockout_route_order_snapshots s
@@ -92,7 +92,7 @@ AND (
       AND h.source_merchant_id=NEW.beneficiary_merchant_id
     ORDER BY sh.sequence_no ASC
     LIMIT 1
-  ) = 0
+  ))
 )
 BEGIN
   SELECT RAISE(ABORT, 'transaction referral target must be the first direct outgoing receiver or NULL for a terminal receiver');
@@ -174,7 +174,7 @@ WHEN NOT EXISTS (
     AND reward.order_id=NEW.order_id
     AND reward.beneficiary_merchant_id=NEW.beneficiary_merchant_id
     AND reward.currency=a.currency
-    AND reward.rule_version='transaction-referral-route-v2'
+    AND reward.status='held'
     AND a.rule_version='commission-split-v2-50-20-20-10'
     AND o.status='fulfilled'
     AND s.id=NEW.order_snapshot_id
@@ -217,7 +217,7 @@ AND EXISTS (
   WHERE reward.allocation_id=NEW.allocation_id
     AND reward.order_id=NEW.order_id
     AND (
-      reward.referred_to_merchant_id IS (
+      NOT (reward.referred_to_merchant_id IS (
         SELECT h.receiving_merchant_id
         FROM stockout_route_order_fulfillment_evidence e
         JOIN stockout_route_order_snapshots s
@@ -231,7 +231,7 @@ AND EXISTS (
           AND h.source_merchant_id=reward.beneficiary_merchant_id
         ORDER BY sh.sequence_no ASC
         LIMIT 1
-      ) = 0
+      ))
       OR NOT EXISTS (
         SELECT 1
         FROM stockout_route_order_fulfillment_evidence e
