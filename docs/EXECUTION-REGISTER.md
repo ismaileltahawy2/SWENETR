@@ -2390,3 +2390,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` with the source-of-truth, propagation, legacy fail-closed, migration, and test sequence.
 - [ ] No schema or writer changes yet. Next code slice must implement the product → order snapshot first, then allocation and each source family with all writers and fixtures updated.
 - [ ] Partial-reversal persistence remains blocked behind P0-B. No financial state transition or live settlement enabled.
+
+
+## P0-A/B expanded downstream writer scan — 2026-11-03
+
+- [x] Identified `src/lib/commerce/referral-settlement-writer.ts` as the separate atomic D1 settlement writer; its `addBulk` helper writes settlement destinations/evidence from trusted server-built JSON payloads.
+- [x] Expanded the precision propagation inventory to include `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`; previous downstream list was not exhaustive.
+- [x] Classified settlement header and route-role rows as currency/identity or role evidence without independent amount columns.
+- [ ] Update all affected schema families and writers together only after final writer inventory and tests are complete.
