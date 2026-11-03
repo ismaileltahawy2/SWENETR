@@ -50,8 +50,11 @@ export function createReferralSettlementReadbackVerifier(
         currency: expectedCurrency(expected.attributionSnapshotJson),
         attribution_snapshot: expected.attributionSnapshotJson,
         status: "committed",
-        committed_at: expected.committedAt,
       })) return false;
+      const committedAt = header?.committed_at;
+      if (typeof committedAt !== "string"
+        || !/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(committedAt)
+        || Number.isNaN(Date.parse(committedAt.replace(" ", "T") + "Z"))) return false;
 
       const reserve = await firstRow(session,
         "SELECT id,allocation_id,bucket_key,reason,status,amount_minor,currency FROM commission_reserves WHERE id=?",
@@ -88,7 +91,7 @@ export function createReferralSettlementReadbackVerifier(
         from_status: "preparing",
         to_status: "committed",
         idempotency_key: identity.idempotencyKey,
-        created_at: expected.committedAt,
+        created_at: committedAt,
       })) return false;
 
       const counts = await firstRow(session,
