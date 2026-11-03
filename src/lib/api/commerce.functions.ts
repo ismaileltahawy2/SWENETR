@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { calculateCommissionAllocation, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
-import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION, CURRENT_TAHAWY_COMMISSION_RATE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
@@ -492,11 +492,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
-      // Keep the legacy rounded minor-unit total required by existing order constraints,
-      // but snapshot the exact 1% commission and its fixed 50/20/20/10 components in TAHAWY.
-      const roundedCommission = calculateCommissionAllocation(order.commission_basis_minor);
-      const allocation = calculateFixedCommissionComponents(roundedCommission.commissionMinor);
-      const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+      // The customer-facing merchant-listed total is unchanged. Snapshot the
+      // owner-approved 2.5% fee separately, with exact minor-unit and TAHAWY arithmetic.
+      const commissionFee = calculateCurrentCommissionFee(order.commission_basis_minor);
+      const allocation = calculateFixedCommissionComponents(commissionFee.commissionMinor);
+      const tahawyAllocation = splitCommissionTahawy(calculateCurrentCommissionTahawy(BigInt(order.commission_basis_minor)));
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
@@ -512,7 +512,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const statements = [
         // Create the unique ledger entry while the order is still accepted.
         // The database trigger then prevents fulfillment unless this entry exists.
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,commission_rate_basis_points,commission_rate_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,commissionFee.rateBasisPoints,commissionFee.rateVersion,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)").bind(data.orderId,user.id,allocationId),
         db.prepare("INSERT INTO stockout_route_fulfilled_evidence (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,receiving_product_id,receiving_merchant_id) SELECT ?,i.route_id,o.id,?,i.id,i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id WHERE o.id=? AND o.status='fulfilled' AND o.merchant_id=i.receiving_merchant_id AND o.product_id=i.receiving_product_id AND o.canonical_product_id=i.canonical_product_id AND EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=? AND a.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)").bind(uuid(),allocationId,order.id,allocationId),
         db.prepare(`INSERT INTO stockout_route_order_fulfillment_evidence
