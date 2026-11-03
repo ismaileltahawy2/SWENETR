@@ -209,6 +209,28 @@ export function buildReferralSettlementAttributionSnapshot(
   if (new Set(evidenceIds).size !== evidenceIds.length) {
     throw new TypeError("transaction-referral route participant evidence IDs must be unique");
   }
+  const sequenceNumbers = routeParticipants.map((participant) => participant.sequenceNo);
+  if (new Set(sequenceNumbers).size !== sequenceNumbers.length
+    || sequenceNumbers.some((sequenceNo, index) => sequenceNo !== index + 1)) {
+    throw new RangeError("transaction-referral hop evidence must be contiguous and ordered from sequence one");
+  }
+  if (routeParticipants.some((participant) =>
+    participant.orderId !== attribution.orderId
+    || participant.allocationId !== attribution.allocationId
+    || participant.hopId !== participant.routeId
+    || participant.sequenceNo !== participant.attemptNo
+  )) {
+    throw new RangeError("transaction-referral participant identities must match the settlement source and explicit hop contract");
+  }
+  if (routeParticipants.length > 0) {
+    const snapshotId = routeParticipants[0].orderSnapshotId;
+    const chainId = routeParticipants[0].chainId;
+    if (routeParticipants.some((participant) =>
+      participant.orderSnapshotId !== snapshotId || participant.chainId !== chainId
+    )) {
+      throw new RangeError("transaction-referral participants must belong to one immutable order snapshot and route chain");
+    }
+  }
   const participantRouteIds = [...new Set(routeParticipants.map((participant) => participant.routeId))].sort();
   const participantMerchantIds = [...new Set(routeParticipants.map((participant) => participant.receivingMerchantId))].sort();
   if (JSON.stringify(participantRouteIds) !== JSON.stringify([...routeIds].sort())
