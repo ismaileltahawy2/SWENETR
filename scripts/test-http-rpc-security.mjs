@@ -1563,7 +1563,7 @@ VALUES
   }
   const fulfilledRetry = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (fulfilledRetry.response.status >= 500 || !(fulfilledRetry.okValue?.t === 2 && fulfilledRetry.okValue?.s === 2)) {
-    throw new Error("Repeated fulfillment was not rejected: HTTP " + fulfilledRetry.response.status + " " + fulfilledRetry.body.slice(0, 800));
+    throw new Error("Repeated fulfillment replay did not return the verified state: HTTP " + fulfilledRetry.response.status + " " + fulfilledRetry.body.slice(0, 800));
   }
   const fulfilledRetryState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT status||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill')||'|'||(SELECT stock FROM products WHERE id='rpc-product-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill') AS state FROM orders WHERE id='rpc-order-fulfill';"]);
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
@@ -1814,8 +1814,8 @@ VALUES
     throw new Error("Association remainder accounting diverged from the separate TAHAWY entitlement ledger: " + associationRemainderState);
   }
   const repeatedAssociationRemainder = await postServerFunction(id, { orderId: "rpc-order-association-remainder", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (repeatedAssociationRemainder.response.status >= 500 || repeatedAssociationRemainder.okValue?.s !== 3) {
-    throw new Error("Repeated Association remainder fulfillment was not rejected as a terminal-state replay: HTTP " + repeatedAssociationRemainder.response.status + " " + repeatedAssociationRemainder.body.slice(0, 1000));
+  if (repeatedAssociationRemainder.response.status >= 500 || repeatedAssociationRemainder.okValue?.s !== 2) {
+    throw new Error("Repeated Association remainder fulfillment did not return the verified state: HTTP " + repeatedAssociationRemainder.response.status + " " + repeatedAssociationRemainder.body.slice(0, 1000));
   }
   const associationRemainderStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT idempotency_key FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COALESCE(SUM(r.amount_minor),0) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-remainder';"]);
   const remainderState = (output) => output.match(/fulfilled\|1\|0\|1\|1\|fractional_minor_unit_remainder\|budget-surplus:[^|]+\|0\|2/)?.[0];
@@ -1834,8 +1834,8 @@ VALUES
     throw new Error("Association pool without eligible merchants was not transferred to Budget Surplus exactly once: " + noEligibleAssociationState);
   }
   const repeatedNoEligibleAssociation = await postServerFunction(id, { orderId: "rpc-order-association-no-eligible", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
-  if (repeatedNoEligibleAssociation.response.status >= 500 || !(repeatedNoEligibleAssociation.okValue?.t === 2 && repeatedNoEligibleAssociation.okValue?.s === 3)) {
-    throw new Error("Terminal replay of no-eligible Association order was not safely rejected: HTTP " + repeatedNoEligibleAssociation.response.status + " " + repeatedNoEligibleAssociation.body.slice(0, 1000));
+  if (repeatedNoEligibleAssociation.response.status >= 500 || !(repeatedNoEligibleAssociation.okValue?.t === 2 && repeatedNoEligibleAssociation.okValue?.s === 2)) {
+    throw new Error("Terminal replay of no-eligible Association order did not return the verified state: HTTP " + repeatedNoEligibleAssociation.response.status + " " + repeatedNoEligibleAssociation.body.slice(0, 1000));
   }
   const noEligibleAssociationStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_allocations a WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM association_pool_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='association' LIMIT 1)||'|'||(SELECT COUNT(*) FROM association_reward_tahawy r WHERE r.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-association-no-eligible';"]);
   if (noEligibleAssociationStateAfterRetry !== noEligibleAssociationState) {
