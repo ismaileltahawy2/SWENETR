@@ -71,3 +71,41 @@ This corrects/clarifies the scope of the earlier referral gap note after tracing
 - **Confirmed settlement integration blocker:** current fulfillment inserts a single held `commission_reserves` row for the combined 40% referral amount. The aggregate conservation triggers in `0103_referral_rewards_share_pool_conservation.sql` and `0104_budget_surplus_referral_share_conservation.sql` sum referral reward rows, reserves, and surplus together without filtering reserve status. Therefore simply adding reward rows while the full 40% reserve remains would double-count the pool and be rejected. Existing release/reversal controls intentionally block reserve disposition until reviewed controls exist.
 - Do not weaken the conservation triggers or bypass the reserve guards. The next financial design must introduce a reviewed, atomic reclassification/consumption contract so every minor unit is represented exactly once across active reserve, held beneficiary rewards, and Budget Surplus, with compensating/reversal evidence. Test both component-level 20% caps and aggregate 40% conservation under insertion order, duplicate requests, and rollback before connecting this resolver to fulfillment.
 - Stockout route creation/notification remains a separate server-orchestration gap. The helper does not claim to solve it.
+
+
+## P0-A refresh — current financial source and UI trace (2026-11-03)
+
+**Reviewed branch:** `feat/immutable-partial-ledger-reversals-20261103`  
+**Reviewed head before this documentation commit:** `ba1688de388c9cc1b79c33fe182c5f92335df147`  
+**Method:** GitHub source inspection of the current branch; no local runtime or database was executed in this pass.
+
+### Confirmed current server-side write/read paths
+
+- `src/lib/api/commerce.functions.ts` contains the fulfillment path that inserts the immutable `commission_allocations` row using the order's currency and commission basis, then inserts four `commission_component_accruals` rows from the allocation's TAHAWY component snapshot.
+- The same fulfillment path writes `association_pool_rewards` (minor-unit held rewards), `association_reward_tahawy` (exact TAHAWY rewards), and association reserve / Budget Surplus remainder rows. The SQL schema guards verify allocation/product/membership identity and keep reward status held.
+- When referral attribution is not yet settled, fulfillment writes the combined referral component to `commission_reserves` with reason `held_for_review`. The separate `commission_referral_settlements` and `commission_reserve_reclassifications` schema in migration `0122` is the append-only accounting boundary; PR #70 adds the server settlement writer and post-fulfillment invocation, with all destinations held.
+- The current API file contains the authenticated `recordMyTahawyAggregationChoice` handler. It derives entitlement facts server-side and writes `tahawy_aggregation_book_entries`; the book schema snapshots source currency, source minor digits, source amount and optional FX context. This is a claim/evidence ledger only, not proof of live-currency settlement or SWENETR issuance.
+- The API file contains authenticated stockout referral creation/candidate handlers; `src/routes/dashboard.tsx` calls them and exposes merchant product/order and reroute interactions. This supersedes the earlier inventory note that no route-creation handler was found at the earlier source checkpoint. Durable notifications and route constraints remain subject to the existing migration/test gates.
+- `getOwnerBudgetSurplusLedger` is owner-authorized in the API and consumed by `src/routes/developer.tsx`; the UI is an owner-only read surface, not evidence of a disposition/payout path.
+
+### Schema facts relevant to P0-B / reversal ordering
+
+- Migration `0064` defines `referral_tree_rewards` and `transaction_referral_rewards` with amount, currency and attribution snapshots, but neither source row has immutable `source_minor_digits`.
+- The source-schema audit in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` confirms the same missing precision snapshot on `commission_reserves` and `association_pool_rewards`. `association_reward_tahawy` stores exact TAHAWY integer strings and currency but does not itself snapshot source minor digits.
+- Migration `0072` does snapshot `source_minor_digits`, source amount and FX context on TAHAWY aggregation-book claims. Its existing reversal is one exact full compensation per claim, enforced by a unique index and equality trigger; this cannot be weakened to simulate partial reversals.
+- `src/lib/commerce/commission-allocation.ts` still exports the deprecated historical 1% / 50-40-10 helper alongside the current 250-basis-point fee and fixed 50/20/20/10 allocator. Keep the historical helper for persisted compatibility until all consumers and migrations are reconciled; do not treat it as the current policy.
+- `src/lib/commerce/tahawy-aggregation.ts` labels the 100,000,000-per-planned-unit ratio and 100-unit threshold as provisional planning constants, not a canonical denomination or activation rule.
+
+### UI trace and unresolved gaps
+
+- Confirmed visible routes in this branch include `/dashboard` and `/developer`; the route tree has no dedicated wallet route. The dashboard contains merchant products/orders and stockout-referral controls. The developer route contains the owner-only Budget Surplus read and project-share policy metadata control.
+- No end-to-end user wallet / TAHAWY source-context UI was identified in the current route tree. Treat wallet choice, mixed-currency balances, SWENETR threshold status and any payout controls as **not exposed / not accepted**, even though server-side evidence tables and helper functions exist.
+- The current source audit is not yet a complete schema → every writer → read model → every UI consumer map. In particular, all historical writers/consumers for each source family and all currency-precision origins still need exhaustive enumeration before adding precision columns.
+- No new reversal persistence, schema migration, status transition, payout, production database change, or money movement was performed in this refresh.
+
+### Next dependency-ordered work
+
+1. Finish the P0-A inventory for each source family: exact migration/table, every insert/update/read call site, trusted source of currency precision, API authorization, UI consumer and test coverage.
+2. Resolve the source precision origin at the immutable order/deal snapshot layer. Do not accept caller-supplied precision or infer legacy precision from mutable currency metadata.
+3. Only after the inventory and P0-B source-context contract are accepted, add precision snapshots to new source facts and update every writer/test. Legacy rows without authoritative evidence remain fail-closed.
+4. Resume the P1 partial-reversal schema/writer only after those P0 dependencies are satisfied. PR #71 remains Draft and no financial activation is implied.
