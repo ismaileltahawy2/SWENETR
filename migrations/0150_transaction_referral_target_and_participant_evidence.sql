@@ -179,7 +179,7 @@ CREATE TABLE transaction_referral_reward_route_participants (
 );
 
 CREATE INDEX idx_transaction_referral_route_participants_reward
-  ON transaction_referral_reward_route_participants(reward_id,sequence_no);
+  ON transaction_referral_reward_route_participants(settlement_id,reward_id,sequence_no);
 CREATE INDEX idx_transaction_referral_route_participants_order
   ON transaction_referral_reward_route_participants(allocation_id,order_id,chain_id,sequence_no);
 
