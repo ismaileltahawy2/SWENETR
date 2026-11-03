@@ -121,8 +121,8 @@ test("feeds verified role-specific route evidence into the immutable snapshot bu
   expect(snapshot.transactionReferral.merchantIds).toEqual(["merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.beneficiaryMerchantIds).toEqual(["merchant-a", "merchant-b", "merchant-c"]);
   expect(snapshot.transactionReferral.routeParticipants).toEqual([
-    { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
-    { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+    { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+    { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
   ]);
 });
 
@@ -245,4 +245,20 @@ test("fails closed when an order snapshot participant list omits an intermediate
     ],
   }), "allocation-1");
   expect(result).toEqual({ ok: false, reason: "incomplete_route_evidence" });
+});
+
+test("snapshot builder rejects explicit hop identities that drift from the ordered chain", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader(), "allocation-1");
+  if (!result.ok) throw new Error("Expected verified settlement attribution.");
+  expect(() => buildReferralSettlementAttributionSnapshot({
+    ...result,
+    routeParticipants: result.routeParticipants.map((participant, index) =>
+      index === 0 ? { ...participant, sequenceNo: 2 } : participant),
+  })).toThrow(/explicit hop identity must match the legacy routeId\/attemptNo projection/);
+
+  expect(() => buildReferralSettlementAttributionSnapshot({
+    ...result,
+    routeParticipants: result.routeParticipants.map((participant, index) =>
+      index === 1 ? { ...participant, chainId: "another-chain" } : participant),
+  })).toThrow(/one immutable order snapshot and route chain/);
 });
