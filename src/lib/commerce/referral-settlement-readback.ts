@@ -19,10 +19,6 @@ function matches(row: Row | null, expected: Record<string, unknown>): boolean {
   return row !== null && Object.entries(expected).every(([key, value]) => row[key] === value);
 }
 
-function stableIdentity(...parts: string[]): string {
-  return JSON.stringify(parts);
-}
-
 /**
  * Build the concrete first-primary verifier for every immutable row in one
  * pre-materialized settlement. It proves the reserve remains reserved and all
