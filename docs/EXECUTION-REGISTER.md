@@ -2243,3 +2243,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Current PR #66 head is `50f13bf21c88e009dfa5cc2b902955c9b8e644cb`; its status is green. The exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca` is also green.
 - The intermediate failed head remains recorded for audit. No source/migration/test changes were made after the green implementation/test head; only documentation changes followed.
 - Remote/populated Cloudflare D1 migration, authenticated settlement handler batch, retry/concurrency/rollback, and payout remain unverified and blocked.
+
+## Automatic referral settlement trigger — owner decision 2026-11-03
+
+- [x] Owner selected automatic initiation: after the seller's authenticated request successfully fulfills the order and the existing fulfillment batch has committed, the server initiates referral settlement as a system step.
+- [x] The seller's authenticated request is the initiating context only; the seller does not supply allocation beneficiaries, amounts, currency, attribution snapshots, reserve status, or settlement identifiers.
+- [ ] Implement the settlement writer as a separate atomic D1 batch after fulfillment commits. Resolve allocation and held reserve from the first-primary session; derive all attribution and amounts from the existing verified resolver, immutable snapshot, and pure planner.
+- [ ] Persist one aggregate reward per beneficiary plus all child path/route-role evidence and matching reserve reclassifications in the same batch; commit only after exact conservation and complete evidence guards pass.
+- [ ] On a writer failure after fulfillment, keep the order fulfilled and the referral reserve fully held; surface a retryable settlement-pending result and retry with the same deterministic idempotency key. Never reverse or re-run the fulfillment transition merely to retry settlement.
+- [ ] Treat an ambiguous D1 batch acknowledgement as unknown until first-primary readback proves the exact committed header, immutable snapshot, all reclassifications, held destinations, child evidence, and conserved totals. Same-key replay may succeed only after that proof; a different key for the same allocation must fail.
+- [ ] No public settlement endpoint, owner/admin manual trigger, reserve release, reward eligibility transition, payout, production migration, or deployment is authorized by this decision.
+- [ ] Audit policy remains a separate design review: do not invent a settlement actor/audit table. First inspect existing immutable financial audit records and document whether a distinct actor/action audit record is required.
