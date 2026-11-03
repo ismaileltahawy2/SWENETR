@@ -2379,3 +2379,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] P0-A remains in progress: enumerate every writer/read consumer and resolve the authoritative currency-precision origin at immutable order/deal snapshot level before schema changes.
 - [ ] P0-B source-context contract and precision snapshots must precede P1 reversal persistence. PR #71 stays Draft; no migration, payout, reserve release, deployment, or real-money movement.
 - [ ] No tests were run by this documentation-only refresh. The cited CircleCI success applies only to the pre-refresh PR #71 head above, not the documentation commit created here.
+
+
+## P0-B currency precision origin and propagation — 2026-11-03
+
+- [x] Verified product creation currently uses `majorToMinorUnits(price, 2)` and hard-codes `EGP`; precision is implicit, not persisted.
+- [x] Verified `placeOrder` copies product currency into the immutable order commercial snapshot but does not copy an exponent/version.
+- [x] Verified migration `0062` does not freeze precision metadata because no such order columns exist.
+- [x] Verified fulfillment allocation and minor-unit reserve/reward source families currently lack an order-derived precision snapshot; FX conversion precision fields are not a substitute.
+- [x] Added `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` with the source-of-truth, propagation, legacy fail-closed, migration, and test sequence.
+- [ ] No schema or writer changes yet. Next code slice must implement the product → order snapshot first, then allocation and each source family with all writers and fixtures updated.
+- [ ] Partial-reversal persistence remains blocked behind P0-B. No financial state transition or live settlement enabled.
