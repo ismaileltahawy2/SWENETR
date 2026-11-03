@@ -1718,7 +1718,7 @@ VALUES
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
     "--command", "DROP TRIGGER rpc_force_referral_settlement_audit_failure;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "DROP TRIGGER rpc_force_referral_settlement_audit_failure; CREATE TRIGGER rpc_fail_tree_reward_destination BEFORE INSERT ON referral_tree_rewards WHEN NEW.allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' BEGIN SELECT RAISE(ABORT,'forced tree reward destination failure'); END;"]);
+    "--command", "CREATE TRIGGER rpc_fail_tree_reward_destination BEFORE INSERT ON referral_tree_rewards WHEN NEW.allocation_id='" + allocationIdFor("rpc-order-fulfill") + "' BEGIN SELECT RAISE(ABORT,'forced tree reward destination failure'); END;"]);
   const treeRewardFailure = await postServerFunction(settleReferralReserveId, { allocationId: allocationIdFor("rpc-order-fulfill") }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (treeRewardFailure.response.status >= 500 || treeRewardFailure.okValue?.s !== 3) throw new Error("Injected tree reward destination failure was not safely rejected: " + treeRewardFailure.body.slice(0, 900));
   const treeRewardRollbackState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
