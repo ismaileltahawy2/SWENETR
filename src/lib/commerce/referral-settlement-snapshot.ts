@@ -32,6 +32,10 @@ export type ReferralSettlementAttributionSnapshot = {
     routeParticipants: Array<{
       evidenceId: string;
       routeId: string;
+      orderSnapshotId: string;
+      chainId: string;
+      hopId: string;
+      sequenceNo: number;
       orderId: string;
       allocationId: string;
       originalMerchantId: string;
@@ -129,16 +133,27 @@ export function buildReferralSettlementAttributionSnapshot(
     for (const [key, value] of Object.entries({
       evidenceId: participant.evidenceId,
       routeId: participant.routeId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
+      sequenceNo: participant.sequenceNo,
       orderId: participant.orderId,
       allocationId: participant.allocationId,
       originalMerchantId: participant.originalMerchantId,
       receivingMerchantId: participant.receivingMerchantId,
+      orderSnapshotId: participant.orderSnapshotId,
+      chainId: participant.chainId,
+      hopId: participant.hopId,
     })) assertIdentity(value, `transactionReferral.routeParticipants.${key}`);
     if (participant.originalMerchantId === participant.receivingMerchantId) {
       throw new RangeError("route participant original and receiving merchants must differ");
     }
     if (!Number.isSafeInteger(participant.attemptNo) || participant.attemptNo < 1 || participant.attemptNo > 3) {
       throw new RangeError("route participant attemptNo must be an integer from 1 through 3");
+    }
+    if (!Number.isSafeInteger(participant.sequenceNo) || participant.sequenceNo < 1 || participant.sequenceNo > 3
+      || participant.sequenceNo !== participant.attemptNo || participant.hopId !== participant.routeId) {
+      throw new RangeError("route participant explicit hop identity must match the legacy routeId/attemptNo projection");
     }
     return {
       evidenceId: participant.evidenceId,
@@ -148,6 +163,7 @@ export function buildReferralSettlementAttributionSnapshot(
       originalMerchantId: participant.originalMerchantId,
       receivingMerchantId: participant.receivingMerchantId,
       attemptNo: participant.attemptNo,
+      sequenceNo: participant.sequenceNo,
     };
   });
 
