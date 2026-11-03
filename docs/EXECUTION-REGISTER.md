@@ -2350,3 +2350,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Next implementation slice: design source-specific append-only reversal evidence and unique idempotency contracts for commission reserves, referral/Association rewards, and TAHAWY claims; preserve source-to-reversal links and exact source contexts. Do not reuse one ledger's reversal row as proof for another.
 - [ ] Add an atomic server writer with primary-read validation, per-source cumulative bound, same-key exact replay, conflict on key/payload mismatch, affected-row checks, and authoritative readback after ambiguous acknowledgement.
 - [ ] Add D1 concurrency/fault-injection tests for within-cap partial reversals, over-cap races, duplicate same-key replay, distinct-key duplicate attempts, every write boundary, and required TAHAWY compensation. Keep all money movement and payout disabled.
+
+
+### Exact reversal input hardening — 2026-11-03
+
+- [x] Bounded canonical integer input to 256 digits before BigInt construction, while retaining exact values well above JavaScript's safe-integer limit.
+- [x] Added explicit runtime validation for a missing/non-array prior-reversal collection.
+- [x] Added unit tests for oversized integer input and malformed request shape.
+- [ ] The next schema/writer step remains deliberately source-specific: minor-unit reserve/reward ledgers use bounded integer minor units, while TAHAWY ledgers use arbitrary-precision integer strings and their own compensation book. Do not aggregate these with SQLite numeric SUM or reuse one ledger's reversal row as proof for another.
