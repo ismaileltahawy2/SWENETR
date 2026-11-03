@@ -3,7 +3,7 @@ import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/serve
 import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
-import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION, CURRENT_TAHAWY_COMMISSION_RATE_VERSION } from "../commerce/commission-tahawy";
+import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
