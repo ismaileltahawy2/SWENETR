@@ -2301,3 +2301,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` passed on PR #70's exact latest head `91e3af03cd7ef5969f4ffa126226dd02941654a5` (2026-11-03 20:26 UTC). This confirms the configured pipeline on that SHA; it is not a production deployment or real-money settlement test.
 - [x] Source review confirms the next-hop compatibility target is derived from the first outgoing hop, terminal receiver is `NULL`, and source/receiver roles are separately materialized for each aggregate beneficiary. Existing unit tests cover A→B, B→C, C terminal and the middle merchant's two roles.
 - [ ] Independent review of the PR stack and remaining financial invariants is still required before moving PR #70 out of Draft. No merge, production migration, deployment, reserve release, or payout is authorized.
+
+
+## Referral route continuity guard — 2026-11-03
+
+- [x] Source review found that the next-hop resolver enforced unique sequential hop numbers and shared snapshot/chain identity, but did not independently require each hop's receiving merchant to equal the next hop's original merchant.
+- [x] Added the missing continuity invariant in `transaction-referral-target.ts`: for every hop after the first, `originalMerchantId` must equal the preceding hop's `receivingMerchantId`. The shared validator is used by both next-hop target derivation and participant-role evidence materialization, so the settlement writer now fails closed on a disconnected route.
+- [x] Added pure tests for the maximum three-hop chain A→B→C→D, direct next-hop targets (A→B, B→C, C→D), terminal D→NULL, the middle/third merchant's receiver+source roles, and rejection of a numerically sequential but disconnected A→B then X→C route.
+- [x] CircleCI `ci/circleci: verify` passed on exact source/test head `047028b96a218be25602c66b6b90f9ee6c7f6dbe` (2026-11-03 20:28 UTC).
+- [ ] Confirm CI on the follow-up documentation head before treating the documentation update as verified. No local Bun run is claimed.
