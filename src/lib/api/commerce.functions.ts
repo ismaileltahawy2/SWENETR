@@ -498,7 +498,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 return { ok: true as const, repeated: true as const, settlementPending: true as const, message: "الطلب مكتمل بالفعل. تسوية الإحالات ما زالت قيد المعالجة والاحتياطي يظل محجوزًا؛ لم تتم إعادة تنفيذ إتمام الطلب." };
               }
             }
-            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة مؤكد؛ لم تتم إعادة تنفيذ الإتمام، وتم التحقق من تسوية الإحالات." };
+            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة مؤكد؛ لم تتم إعادة تنفيذ الإتمام أو تكرار أي تخصيص." };
           }
         } catch {
           return { ok: false as const, message: "تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
