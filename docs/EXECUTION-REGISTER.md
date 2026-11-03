@@ -2264,3 +2264,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` passed for PR #68 head `004ecc0de1d0e4ac17b3cb10f31e2d82267a3c0c`.
 - [ ] Still required before this is a settlement writer: materialize every held destination and reclassification from the verified attribution + pure plan; calculate exact aggregate TAHAWY and surplus; materialize all tree-path and route-role rows; implement a concrete readback verifier for every immutable fact and exact conservation; integrate after seller fulfillment commit with retryable pending semantics; add populated-D1 migration/integration and concurrency tests.
 - [ ] PR #68 remains DRAFT. No settlement trigger integration, payout, reserve release, merge, or deployment.
+
+### Issue #58 implementation increment — exact component preparation (2026-11-03)
+- [x] Added `referral-settlement-tahawy.ts` to distribute the immutable exact referral-tree TAHAWY component independently of rounded minor-unit rewards. It mirrors customer/merchant side allocation and geometric parent-half-child weights; exact remainders and fully unearned pools are separated from beneficiary amounts.
+- [x] Added TAHAWY tests for two-sided splits, one-sided fallback, no-attribution surplus, and rejection of a positive minor-unit entitlement with zero TAHAWY.
+- [x] Added `transaction-referral-route-roles.ts` to materialize each aggregate merchant beneficiary's source/receiver hop evidence, including the middle merchant's two roles, while reusing the shared contiguous-route validator and next-hop role resolver.
+- [x] Added route-role tests for A→B, B→C, C terminal, and zero-minor-unit beneficiaries with no financial destination.
+- [ ] These are pure preparation helpers only. SQL destination statement materialization, concrete full-state readback, atomic writer orchestration, and post-fulfillment integration remain outstanding.
