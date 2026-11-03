@@ -258,3 +258,16 @@ The commission **distribution split** and the commission **rate charged on a tra
 - Before activation, specify and approve the rate by transaction type, payer split, gross calculation basis, rounding rule, refund/reversal behavior, historical-order treatment, policy versioning, and Arabic/English checkout disclosure. Then update the calculation helper, server call sites, database constraints/snapshots, UI copy, and regression tests as one ordered change.
 
 This gate preserves the pending rate decision without silently changing a financial policy.
+
+
+## Owner-approved commission-rate activation clarification — 2026-11-03
+
+This dated decision supersedes the 2026-10-30 "Commission-rate activation gate" above wherever that historical section says the 2.5% rate or buyer-pays policy is unapproved/pending. Preserve the older section as decision history; do not apply its obsolete pending status.
+
+- New eligible ordinary sales use a commission rate of **2.5% (250 basis points)** of the immutable eligible gross merchant-listed sale basis. This is the total commission rate, not 2.5% per payer and not a percentage of merchant profit.
+- **The buyer bears the commission.** Keep the merchant-listed product price unchanged and disclose the commission as a separate checkout line item; do not silently alter the merchant's listed price or hide the fee in it.
+- Allocate the resulting commission using the fixed **50% project / 20% registration-referral tree / 20% transaction-referral / 10% Merchant Association** split. The project's 50% remains protected from automated or delegated changes.
+- New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their historical snapshots; never retroactively recalculate them.
+- Minor-unit commission calculation uses exact integer arithmetic and the approved half-up rounding rule. TAHAWY accrual uses its exact integer precision path and preserves source-currency context.
+- This approval does not authorize payout, reserve release, live-money movement, production migration, or deployment. All beneficiary amounts remain held until attribution, settlement, reversals, reconciliation, legal/accounting and operational acceptance gates pass.
+- Implementation evidence currently present on the 2026-11-03 atomic-writer branch: `calculateCurrentCommissionFee`, `calculateFixedCommissionComponents`, `commission_rate_basis_points`, `commission_rate_version`, migration `0151_commission_rate_250bp_versioned.sql`, and the fulfillment allocation call site. This is source-level evidence only; verify exact-head CI and runtime/database acceptance separately before declaring the rate fully released.
