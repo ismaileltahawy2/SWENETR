@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   TAHAWY_PER_MINOR_UNIT,
   calculateCommissionTahawy,
+  calculateCurrentCommissionTahawy,
   minorUnitsToTahawy,
   settleTahawy,
   splitCommissionTahawy,
@@ -24,6 +25,18 @@ describe("TAHAWY commission arithmetic", () => {
       referralTreeTahawy: 20_000_000_000n,
       transactionReferralTahawy: 20_000_000_000n,
       associationTahawy: 10_000_000_000n,
+    });
+  });
+
+  test("calculates the owner-approved 2.5% rate exactly in TAHAWY", () => {
+    const commission = calculateCurrentCommissionTahawy(100_000n);
+    expect(commission).toBe(2_500n * TAHAWY_PER_MINOR_UNIT);
+    expect(splitCommissionTahawy(commission)).toMatchObject({
+      commissionTahawy: 250_000_000_000n,
+      projectTahawy: 125_000_000_000n,
+      referralTreeTahawy: 50_000_000_000n,
+      transactionReferralTahawy: 50_000_000_000n,
+      associationTahawy: 25_000_000_000n,
     });
   });
 
