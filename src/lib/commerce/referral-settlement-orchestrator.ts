@@ -24,6 +24,7 @@ type SettlementSession = {
 
 export type ReferralSettlementDatabase = {
   prepare(sql: string): SettlementStatement;
+  batch(statements: SettlementStatement[]): Promise<Array<{ success: boolean; error?: string }>>;
   withSession(consistency: "first-primary"): SettlementSession;
 };
 
