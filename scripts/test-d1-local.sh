@@ -135,6 +135,16 @@ for COLUMN in settlement_id allocation_id order_id aggregate_reward_id beneficia
   }
 done
 
+# Verify normalized horizontal route-role evidence columns and the historical target archive.
+for COLUMN in settlement_id reward_id allocation_id order_id beneficiary_merchant_id chain_id order_snapshot_id hop_id sequence_no participant_role source_merchant_id receiving_merchant_id evidence_id rule_version participant_snapshot_json participant_identity idempotency_key; do
+  ROUTE_ROLE_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('transaction_referral_reward_route_participants') WHERE name='$COLUMN';")"
+  printf '%s\n' "$ROUTE_ROLE_COLUMN_CHECK"
+  printf '%s' "$ROUTE_ROLE_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: transaction_referral_reward_route_participants.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
 SETTLEMENT_VIEW="commission_referral_reserve_balances"
 SETTLEMENT_VIEW_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='$SETTLEMENT_VIEW';")"
 printf '%s\n' "$SETTLEMENT_VIEW_CHECK"
