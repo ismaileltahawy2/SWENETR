@@ -2339,3 +2339,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` passed on exact Worker/D1 test head `2a8707d9dcbec99a19559dc1ddfd0a6d21c1516e` (2026-11-03 20:40 UTC). This pipeline includes the Worker bundle build, `test:http-rpc-security`, full Bun suite, local D1 migration smoke test, lint, and typecheck as configured on this branch.
 - [ ] Independent finance review and legal/payment-provider review remain required. Partial/full reversals, refunds/chargebacks, payout authorization, production migration/deployment, and real-money movement remain out of scope and unapproved.
 - [ ] Keep PR #70 Draft and Issue #58 open until those independent gates are completed. All reward destinations remain held and the source reserve remains reserved.
+
+
+## Partial ledger reversal foundation — 2026-11-03
+
+- [x] Opened a separate work branch from the latest referral-settlement stack so reversal work does not get mixed into PR #70's automatic held-settlement scope.
+- [x] Added a pure exact-arithmetic validator in `src/lib/commerce/partial-ledger-reversal.ts`. It parses canonical decimal strings into BigInt coefficients, requires matching currency and source precision context, rejects unsupported scale changes/malformed values, sums all prior partial reversals exactly, and rejects cumulative reversal above the original earning.
+- [x] Added unit cases for multiple partial reversals, cumulative over-reversal, already-invalid source history, currency mismatch, source-precision mismatch, amount-scale mismatch, malformed/zero/negative/exponent forms, and values beyond `Number.MAX_SAFE_INTEGER`.
+- [ ] This is only the pure arithmetic foundation. It does not create a ledger table, authorize a reversal, persist a compensating fact, enforce same-key replay, serialize concurrent requests, or prove D1 rollback/readback.
+- [ ] Next implementation slice: design source-specific append-only reversal evidence and unique idempotency contracts for commission reserves, referral/Association rewards, and TAHAWY claims; preserve source-to-reversal links and exact source contexts. Do not reuse one ledger's reversal row as proof for another.
+- [ ] Add an atomic server writer with primary-read validation, per-source cumulative bound, same-key exact replay, conflict on key/payload mismatch, affected-row checks, and authoritative readback after ambiguous acknowledgement.
+- [ ] Add D1 concurrency/fault-injection tests for within-cap partial reversals, over-cap races, duplicate same-key replay, distinct-key duplicate attempts, every write boundary, and required TAHAWY compensation. Keep all money movement and payout disabled.
