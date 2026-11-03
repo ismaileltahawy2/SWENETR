@@ -2420,3 +2420,16 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] P0-B remains design-only. Next implementation slice is the product → order immutable precision snapshot, including versioned server-side EGP definition and migration/trigger/fixture tests; do not start reversal persistence until the full P0-B chain is complete.
 - [ ] PR #70 remains Draft with CircleCI failure on its exact head; PR #71 remains Draft. No merge, deployment, production migration, payout, reserve release, or real-money movement.
 - No local Bun tests or migration execution were performed in this documentation checkpoint.
+
+
+## P0-A migration/fixture audit — 2026-11-03 21:25 UTC
+
+- [x] Enumerated 155 SQL migrations and confirmed the schema harness applies unique full filenames in lexical order.
+- [x] Confirmed duplicate numeric prefixes are historical and explicitly asserted by `tests/schema.test.ts`; preserve all historical names and do not treat the duplicates alone as a defect.
+- [x] Identified existing currency-code, safe-integer, order-immutability, conversion-snapshot, and commission-rate-version migration contracts that the new precision snapshot must extend additively.
+- [x] Identified high-impact fixture/test suites: `schema.test.ts`, `commission-basis-invariants.test.ts`, `order-fulfillment-idempotency.test.ts`, `referral-settlement-writer-sqlite.test.ts`, `tahawy-aggregation-book.test.ts`, `tahawy-aggregation-context-integrity.test.ts`, `order-placement-stock-claim.test.ts`, and `merchant-dashboard-attribution.test.ts`.
+- [x] Documented migration/fixture findings and clarified legacy nullable compatibility in `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `faa4ebe3d88aafbb8db09a140a94e689b98c4efc`).
+- [ ] P0-A remains open: complete downstream table-by-table fixture and read-model consumer enumeration, including every referral/Association/Budget Surplus writer readback and all TAHAWY source types.
+- [ ] P0-B remains design-only. No migration or runtime writer has been changed. Keep new product support EGP-only, with explicit server-owned exponent/version; do not infer legacy values.
+- [ ] PR #70 still blocks the stack while its exact head CI is failing. PR #71 remains Draft; the latest documentation commits must receive exact-SHA CI verification.
+- No local tests, migration execution, production migration, merge, deployment, payout, or reserve release were performed.
