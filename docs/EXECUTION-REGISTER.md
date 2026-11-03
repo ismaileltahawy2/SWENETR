@@ -2211,3 +2211,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added negative tests proving both customer and merchant ancestry paths deeper than 52 are rejected before a settlement plan can be materialized.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation head `c8083b084259145e0743c28525d2b47f8ba95be6`, boundary-test head `f1b7f1c8aa356a075b63076d7633ecfbfa954268`, and latest compatibility-adjusted test head `d754cc09bd5f18c78f2c9e77c5f8db3a93f6a381`.
 - [ ] No local Bun run is claimed. This validates planner/persistence compatibility only; it does not implement or verify authenticated settlement writes, D1 atomic batch/readback, retries, concurrency, rollback, reserve release, or payout.
+
+## Referral path over-allocation conservation regression — 2026-11-04
+
+- [x] Added a negative SQLite migration test with individually valid customer and merchant path rows whose combined amount (201 minor units) exceeds their single aggregate reward (200).
+- [x] Verified the settlement commit guard rejects the over-allocated aggregate and leaves the settlement in `preparing`.
+- [x] CircleCI `ci/circleci: verify` passed on exact test head `6b2c65456055c07747b4dca23eac92dfa3bcd8e2`.
+- [ ] No local Bun run is claimed. This is SQLite migration/commit-guard coverage only; no authenticated runtime writer, remote D1 migration, reserve release, or payout was executed.
