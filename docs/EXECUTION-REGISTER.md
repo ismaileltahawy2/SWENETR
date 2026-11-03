@@ -42,6 +42,14 @@
 
 - [ ] **P0 / runtime denomination audit remains open:** the wallet and execution documents now explicitly supersede the old 100,000,000-TAHAWY-per-SWENETR ratio and state that the canonical SWENETR denomination is unresolved. However, `src/lib/commerce/tahawy-aggregation.ts` still contains that ratio for provisional arithmetic, so audit every consumer, schema, migration, UI label, and test to prove it cannot be treated as a live balance or operational threshold. Keep the API choice flag false and issuance/mining/conversion/redemption/settlement disabled; preserve original currency context and never infer a live-currency value.
 
+## Owner-approved commission rate supersession — 2026-10-30
+
+- [x] The earlier 1% gross-sale rate recorded in the 2026-10-25 pricing checkpoint is historical and superseded for new eligible sales by the owner's 2.5% (250 basis-point) decision.
+- [x] Preserve existing allocation rows as immutable historical facts. New allocations snapshot the rate basis points and version independently from the 50/20/20/10 split.
+- [x] Add exact minor-unit 2.5% calculation, exact TAHAWY accrual, database rate/version guards, and regression coverage on the active referral-settlement branch.
+- [ ] Verify all order/fulfillment paths use the current rate and that no stale 1% consumer remains outside explicitly historical compatibility paths.
+- [ ] Run the full CircleCI suite on the final commit and review migration compatibility against populated D1 data before merging or enabling any settlement.
+
 ## Current error triage
 
 Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup index. Keep this register cumulative; do not create duplicate per-error trackers or mark work complete without evidence.
