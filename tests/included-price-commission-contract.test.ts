@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
-import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
-test("merchant-listed price remains unchanged while commission basis is recorded separately", () => {
+test("merchant-listed price remains unchanged while current 2.5% commission is recorded separately", () => {
   const order = calculateMerchantListedOrderPrice(50_000, 1);
   expect(order).toEqual({
     baseUnitMinor: 50_000,
@@ -12,11 +12,18 @@ test("merchant-listed price remains unchanged while commission basis is recorded
     payableTotalMinor: 50_000,
   });
 
-  const allocation = calculateCommissionAllocation(order.commissionBasisMinor);
-  expect(allocation.commissionMinor).toBe(500);
-  expect(allocation.projectShareMinor).toBe(250);
-  expect(allocation.referralShareMinor).toBe(200);
-  expect(allocation.associationPoolMinor).toBe(50);
+  const fee = calculateCurrentCommissionFee(order.commissionBasisMinor);
+  const allocation = calculateFixedCommissionComponents(fee.commissionMinor);
+  expect(fee).toEqual({
+    grossMinor: 50_000,
+    commissionMinor: 1_250,
+    rateBasisPoints: 250,
+    rateVersion: "commission-rate-v2-250bp",
+  });
+  expect(allocation.projectShareMinor).toBe(625);
+  expect(allocation.referralTreeShareMinor).toBe(250);
+  expect(allocation.transactionReferralShareMinor).toBe(250);
+  expect(allocation.associationPoolMinor).toBe(125);
 });
 
 test("quantity multiplies the merchant-listed price without adding commission to checkout", () => {
@@ -29,10 +36,12 @@ test("quantity multiplies the merchant-listed price without adding commission to
     payableTotalMinor: 150_000,
   });
 
-  const allocation = calculateCommissionAllocation(order.commissionBasisMinor);
-  expect(allocation.commissionMinor).toBe(1_500);
-  expect(allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor)
-    .toBe(allocation.commissionMinor);
+  const fee = calculateCurrentCommissionFee(order.commissionBasisMinor);
+  const allocation = calculateFixedCommissionComponents(fee.commissionMinor);
+  expect(fee.commissionMinor).toBe(3_750);
+  expect(allocation.projectShareMinor + allocation.referralTreeShareMinor +
+    allocation.transactionReferralShareMinor + allocation.associationPoolMinor)
+    .toBe(fee.commissionMinor);
 });
 
 test("merchant-listed pricing rejects invalid quantities, amounts, and overflow", () => {
@@ -41,7 +50,6 @@ test("merchant-listed pricing rejects invalid quantities, amounts, and overflow"
   expect(() => calculateMerchantListedOrderPrice(50_000, 1.5)).toThrow(RangeError);
   expect(() => calculateMerchantListedOrderPrice(Number.MAX_SAFE_INTEGER, 2)).toThrow(RangeError);
 });
-
 
 test("merchant-listed pricing accepts the exact safe-integer ceiling without changing the listed price", () => {
   const maxSafeInteger = Number.MAX_SAFE_INTEGER;
@@ -57,22 +65,9 @@ test("merchant-listed pricing accepts the exact safe-integer ceiling without cha
   expect(() => calculateMerchantListedOrderPrice(maxSafeInteger, 2)).toThrow(RangeError);
 });
 
-test("one-percent commission uses half-up rounding at minor-unit boundaries", () => {
-  expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
-  expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
-  expect(calculateCommissionAllocation(149).commissionMinor).toBe(1);
-  expect(calculateCommissionAllocation(150).commissionMinor).toBe(2);
-
-  const oneUnitFee = calculateCommissionAllocation(50);
-  expect(oneUnitFee.projectShareMinor).toBe(1);
-  expect(oneUnitFee.referralShareMinor).toBe(0);
-  expect(oneUnitFee.associationPoolMinor).toBe(0);
-
-  const twoUnitFee = calculateCommissionAllocation(150);
-  expect(twoUnitFee.projectShareMinor).toBe(1);
-  expect(twoUnitFee.referralShareMinor).toBe(1);
-  expect(twoUnitFee.associationPoolMinor).toBe(0);
-  expect(twoUnitFee.projectShareMinor + twoUnitFee.referralShareMinor + twoUnitFee.associationPoolMinor)
-    .toBe(twoUnitFee.commissionMinor);
+test("current 2.5% commission uses half-up rounding at minor-unit boundaries", () => {
+  expect(calculateCurrentCommissionFee(19).commissionMinor).toBe(0);
+  expect(calculateCurrentCommissionFee(20).commissionMinor).toBe(1);
+  expect(calculateCurrentCommissionFee(59).commissionMinor).toBe(1);
+  expect(calculateCurrentCommissionFee(60).commissionMinor).toBe(2);
 });
-

@@ -42,6 +42,14 @@
 
 - [ ] **P0 / runtime denomination audit remains open:** the wallet and execution documents now explicitly supersede the old 100,000,000-TAHAWY-per-SWENETR ratio and state that the canonical SWENETR denomination is unresolved. However, `src/lib/commerce/tahawy-aggregation.ts` still contains that ratio for provisional arithmetic, so audit every consumer, schema, migration, UI label, and test to prove it cannot be treated as a live balance or operational threshold. Keep the API choice flag false and issuance/mining/conversion/redemption/settlement disabled; preserve original currency context and never infer a live-currency value.
 
+## Owner-approved commission rate supersession — 2026-10-30
+
+- [x] The earlier 1% gross-sale rate recorded in the 2026-10-25 pricing checkpoint is historical and superseded for new eligible sales by the owner's 2.5% (250 basis-point) decision.
+- [x] Preserve existing allocation rows as immutable historical facts. New allocations snapshot the rate basis points and version independently from the 50/20/20/10 split.
+- [x] Add exact minor-unit 2.5% calculation, exact TAHAWY accrual, database rate/version guards, and regression coverage on the active referral-settlement branch.
+- [ ] Verify all order/fulfillment paths use the current rate and that no stale 1% consumer remains outside explicitly historical compatibility paths.
+- [ ] Run the full CircleCI suite on the final commit and review migration compatibility against populated D1 data before merging or enabling any settlement.
+
 ## Current error triage
 
 Use [docs/ERROR-TRIAGE.md](ERROR-TRIAGE.md) as the single active error/cleanup index. Keep this register cumulative; do not create duplicate per-error trackers or mark work complete without evidence.
@@ -2256,3 +2264,47 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Audit review completed: migration 0143 already provides the immutable `commission_referral_settlement_audit_events` actor/action ledger and commit guard. Reuse it; do not add a duplicate audit table. For the automatic system step, record the authenticated seller who initiated fulfillment as `actor_user_id`; keep the writer server-only and insert the audit event in the same atomic batch as all settlement facts and the commit transition.
 - [ ] TAHAWY writer invariant: derive `referral_tree_rewards.amount_tahawy` from the immutable `referral_tree_share_tahawy` allocation snapshot using `distributeReferralTreePoolTahawy`; preserve customer/merchant-side and merchant-chain integer remainders in the separate `budget_surplus_tahawy_entries` ledger using the existing `fractional_settlement_remainder` reason. Aggregate exact path TAHAWY amounts by beneficiary onto the one aggregate tree reward. Never infer TAHAWY from rounded minor-unit shares or accept the legacy default `'0'` for a newly settled positive entitlement.
 - [ ] Transaction referral currently has no per-merchant TAHAWY reward column. Keep its exact component accrual held; do not invent a merchant-level TAHAWY payout row as part of this writer.
+
+## Issue #58 — atomic settlement execution boundary (2026-11-03)
+- [x] Opened stacked draft PR #68 on top of PR #66; it is not merged.
+- [x] Added `src/lib/commerce/referral-settlement-atomic-batch.ts`: allocation-scoped stable idempotency key, first-primary D1 session, strict statement phase ordering, one D1 batch, committed replay gate, and ambiguous-acknowledgement resolution through a mandatory full-readback callback.
+- [x] Added unit tests for batch ordering, first-primary use, same-key replay, conflicting identity, preparing-header fail-closed behavior, ambiguous acknowledgement, unproven batch failure, and request-key substitution.
+- [x] CircleCI `ci/circleci: verify` passed for PR #68 head `004ecc0de1d0e4ac17b3cb10f31e2d82267a3c0c`.
+- [ ] Still required before this is a settlement writer: materialize every held destination and reclassification from the verified attribution + pure plan; calculate exact aggregate TAHAWY and surplus; materialize all tree-path and route-role rows; implement a concrete readback verifier for every immutable fact and exact conservation; integrate after seller fulfillment commit with retryable pending semantics; add populated-D1 migration/integration and concurrency tests.
+- [ ] PR #68 remains DRAFT. No settlement trigger integration, payout, reserve release, merge, or deployment.
+
+### Issue #58 implementation increment — exact component preparation (2026-11-03)
+- [x] Added `referral-settlement-tahawy.ts` to distribute the immutable exact referral-tree TAHAWY component independently of rounded minor-unit rewards. It mirrors customer/merchant side allocation and geometric parent-half-child weights; exact remainders and fully unearned pools are separated from beneficiary amounts.
+- [x] Added TAHAWY tests for two-sided splits, one-sided fallback, no-attribution surplus, and rejection of a positive minor-unit entitlement with zero TAHAWY.
+- [x] Added `transaction-referral-route-roles.ts` to materialize each aggregate merchant beneficiary's source/receiver hop evidence, including the middle merchant's two roles, while reusing the shared contiguous-route validator and next-hop role resolver.
+- [x] Added route-role tests for A→B, B→C, C terminal, and zero-minor-unit beneficiaries with no financial destination.
+- [ ] These are pure preparation helpers only. SQL destination statement materialization, concrete full-state readback, atomic writer orchestration, and post-fulfillment integration remain outstanding.
+
+
+## Finance policy/source reconciliation — 2026-11-03
+
+- [x] Reconciled the obsolete 2026-10-30 commission-rate pending wording by adding a dated 2026-11-03 owner-approved clarification to `docs/COMMISSION-ENTITLEMENT-CORE.md`. The 2.5% total gross-sale rate, buyer-pays policy, unchanged merchant-listed price, and 50/20/20/10 split now have explicit precedence over the historical pending gate.
+- [x] Source inspection on `feat/referral-settlement-atomic-writer-20261103` confirmed the fulfillment allocation call site invokes `calculateCurrentCommissionFee` and `calculateFixedCommissionComponents`, and persists `commission_rate_basis_points` plus `commission_rate_version` under migration 0151. The merchant-listed price remains the gross basis.
+- [x] Confirmed CI success for inspected source head `96aac20438ada56cb03f7fb4b5d1e6815e2c0307` (`ci/circleci: verify`). This does not verify the documentation commits just created or remote/populated D1 behavior.
+- [ ] Verify CI on the new documentation head and re-check the latest branch/PR status before treating it as green.
+- [x] Added `referral-settlement-materializer.ts`: deterministic settlement/reclassification/reward/surplus IDs, held-only reward destinations, exact tree TAHAWY, path and route-role evidence, immutable actor audit, and ordered commit statement are prepared as one batch without performing writes.
+- [x] Added `referral-settlement-readback.ts`: first-primary verifier checks the committed snapshot/header, fulfilled order actor, still-reserved referral pool, exact reclassifications, held destinations, TAHAWY surplus, path contributions, route-role evidence, and expected row counts.
+- [x] Added materializer and readback tests, including pool conservation and fail-closed reserve-state verification.
+- [ ] CircleCI is pending for the newest materializer/readback test head; no pass is claimed until that exact head reports success.
+- [x] Added `referral-settlement-orchestrator.ts`: uses first-primary reads, derives customer identity only from the exact fulfilled order, builds the verified snapshot/plan and exact TAHAWY distribution, then executes the allocation-scoped atomic batch with the complete readback verifier. Existing committed settlements reuse their original committed timestamp for replay verification; an existing preparing header fails closed.
+- [x] Wired the orchestration call after a successful fulfillment batch and into both the ambiguous-fulfillment readback and repeated-fulfillment paths. A settlement failure returns the already-fulfilled order as successful with `settlementPending`; the referral reserve remains reserved and no payout/release is attempted.
+- [x] Added orchestrator gate tests for actor ownership, non-fulfilled orders, and fail-closed handling of a preparing settlement.
+- [ ] CircleCI is pending for the newest fulfillment integration head; no pass is claimed until that exact head reports success.
+- [ ] Remaining acceptance work: scheduled retry/reconciliation for pending settlements, populated-D1 integration and concurrency tests, plus full readback verification on the deployed D1 engine. Keep all rewards held; no payout, reserve release, production migration, merge or deployment is authorized by this checkpoint.
+
+
+## Current verified checkpoint — 2026-11-04
+
+- [x] New eligible-sale allocations now use the owner-approved 2.5% (250 bp) gross-sale rate and the 50/20/20/10 split. Migration 0151 versions rate separately from split and preserves pre-existing rows as 100 bp historical snapshots.
+- [x] Minor-unit and TAHAWY calculation paths use exact integer arithmetic; the SQL rate guard avoids multiplication overflow and is covered at the maximum safe gross amount.
+- [x] Current merchant-listed and Worker RPC fixtures now assert 2.5%; explicit historical migration fixtures retain 1% compatibility.
+- [x] PR #68 includes deterministic held-only destination/reclassification materialization, complete first-primary readback, trusted post-fulfillment orchestration, and invocation after successful fulfillment plus ambiguous/repeated fulfillment replay.
+- [x] Repeated fulfillment conservation now accounts for reserve net balance plus committed tree rewards, transaction rewards, and referral Budget Surplus; it does not double-count the original gross reserve after reclassification.
+- [x] CircleCI `ci/circleci: verify` passed on PR #68 head `43e76325de0e173eb23784701b805cdfc5c1552c`.
+- [ ] Still required: scheduled/background retry for pending settlements (current retry is through a safe repeated fulfillment request), populated remote D1 migration/integration, concurrent settlement tests, and full deployed-D1 verification.
+- [ ] PR #68 remains DRAFT and unmerged. Rewards stay held and the referral reserve stays reserved. No eligibility transition, payout, reserve release, production deployment, or public activation is included.

@@ -2,8 +2,8 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeader, setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { bindings } from "../bindings.server";
-import { calculateCommissionAllocation, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
-import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { calculateCurrentCommissionFee, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
+import { calculateCurrentCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
@@ -15,6 +15,7 @@ import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
+import { settleFulfilledReferralAllocation, type ReferralSettlementDatabase } from "../commerce/referral-settlement-orchestrator";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -449,14 +450,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // Treat a replay as success only when the complete immutable financial and
         // route evidence for this exact fulfilled order can be read from the primary.
         try {
-          const committed = await db.prepare(`SELECT CASE WHEN
+          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor AS referral_share_minor,a.rule_version AS rule_version,CASE WHEN
             EXISTS (SELECT 1 FROM order_events e
                     WHERE e.order_id=o.id AND e.event_type='commission_allocated'
                       AND e.actor_user_id=?)
             AND (SELECT COUNT(*) FROM commission_component_accruals ca
                  WHERE ca.allocation_id=a.id)=4
-            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
-                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+            AND COALESCE((SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+                          FROM commission_referral_reserve_balances b WHERE b.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
+                            WHERE r.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
+                            WHERE r.allocation_id=a.id),0)
                 + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
                             WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
                 = a.referral_share_minor
@@ -481,9 +486,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             THEN 1 ELSE 0 END AS complete
             FROM orders o JOIN commission_allocations a ON a.order_id=o.id
             WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
-            .bind(user.id,data.orderId,user.id).first<{complete:number}>();
+            .bind(user.id,data.orderId,user.id).first<{complete:number;allocation_id:string;referral_share_minor:number;rule_version:string}>();
           if (committed?.complete === 1) {
-            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل؛ لم يتم تكرار أي تخصيص." };
+            if (committed.referral_share_minor > 0 && committed.rule_version === "commission-split-v2-50-20-20-10") {
+              const settlement = await settleFulfilledReferralAllocation({
+                db: db as unknown as ReferralSettlementDatabase,
+                allocationId: committed.allocation_id,
+                actorUserId: user.id,
+              });
+              if (settlement.status !== "committed") {
+                return { ok: true as const, repeated: true as const, settlementPending: true as const, message: "الطلب مكتمل بالفعل. تسوية الإحالات ما زالت قيد المعالجة والاحتياطي يظل محجوزًا؛ لم تتم إعادة تنفيذ إتمام الطلب." };
+              }
+            }
+            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة مؤكد؛ لم تتم إعادة تنفيذ الإتمام أو تكرار أي تخصيص." };
           }
         } catch {
           return { ok: false as const, message: "تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
@@ -492,11 +507,11 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
-      // Keep the legacy rounded minor-unit total required by existing order constraints,
-      // but snapshot the exact 1% commission and its fixed 50/20/20/10 components in TAHAWY.
-      const roundedCommission = calculateCommissionAllocation(order.commission_basis_minor);
-      const allocation = calculateFixedCommissionComponents(roundedCommission.commissionMinor);
-      const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+      // The customer-facing merchant-listed total is unchanged. Snapshot the
+      // owner-approved 2.5% fee separately, with exact minor-unit and TAHAWY arithmetic.
+      const commissionFee = calculateCurrentCommissionFee(order.commission_basis_minor);
+      const allocation = calculateFixedCommissionComponents(commissionFee.commissionMinor);
+      const tahawyAllocation = splitCommissionTahawy(calculateCurrentCommissionTahawy(BigInt(order.commission_basis_minor)));
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
@@ -512,7 +527,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const statements = [
         // Create the unique ledger entry while the order is still accepted.
         // The database trigger then prevents fulfillment unless this entry exists.
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,commission_rate_basis_points,commission_rate_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,commissionFee.rateBasisPoints,commissionFee.rateVersion,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)").bind(data.orderId,user.id,allocationId),
         db.prepare("INSERT INTO stockout_route_fulfilled_evidence (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,receiving_product_id,receiving_merchant_id) SELECT ?,i.route_id,o.id,?,i.id,i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id WHERE o.id=? AND o.status='fulfilled' AND o.merchant_id=i.receiving_merchant_id AND o.product_id=i.receiving_product_id AND o.canonical_product_id=i.canonical_product_id AND EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=? AND a.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)").bind(uuid(),allocationId,order.id,allocationId),
         db.prepare(`INSERT INTO stockout_route_order_fulfillment_evidence
@@ -605,7 +620,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // A lost D1 acknowledgement does not prove rollback. Reconcile the exact
         // allocation and every required ledger/evidence destination on the primary.
         try {
-          const committed = await db.prepare(`SELECT CASE WHEN
+          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor AS referral_share_minor,CASE WHEN
             o.status='fulfilled'
             AND EXISTS (SELECT 1 FROM order_events e
                         WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
@@ -640,9 +655,19 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               ON a.order_id=o.id AND a.id=?
             WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
             .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-            .first<{complete:number}>();
+            .first<{complete:number;allocation_id:string;referral_share_minor:number}>();
           if (committed?.complete === 1) {
-            return { ok: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة بعد إعادة قراءة السجل الأساسي؛ لم يتم تكرار التخصيص." };
+            if (committed.referral_share_minor > 0) {
+              const settlement = await settleFulfilledReferralAllocation({
+                db: db as unknown as ReferralSettlementDatabase,
+                allocationId: committed.allocation_id,
+                actorUserId: user.id,
+              });
+              if (settlement.status !== "committed") {
+                return { ok: true as const, settlementPending: true as const, message: "تم تأكيد إتمام الطلب من السجل الأساسي. تسوية الإحالات ما زالت قيد المعالجة والاحتياطي يظل محجوزًا؛ لم تتم إعادة تنفيذ الإتمام." };
+              }
+            }
+            return { ok: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة بعد إعادة قراءة السجل الأساسي؛ وتم التحقق من تسوية الإحالات دون تكرار الإتمام." };
           }
         } catch {
           return { ok: false as const, message: "انقطع تأكيد نتيجة إتمام الطلب وتعذر التحقق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
@@ -651,7 +676,17 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
       if (!results[fulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      return { ok: true as const, message: "تم إتمام الطلب وتسجيل تقسيم العمولة الثابت 50% للمشروع و20% لشجرة الإحالات و20% لإحالة الصفقة و10% للجمعية. حصص الإحالة والجمعية تظل محجوزة حتى التحقق والتسوية." };
+      if (referralShareMinor > 0) {
+        const settlement = await settleFulfilledReferralAllocation({
+          db: db as unknown as ReferralSettlementDatabase,
+          allocationId,
+          actorUserId: user.id,
+        });
+        if (settlement.status !== "committed") {
+          return { ok: true as const, settlementPending: true as const, message: "تم إتمام الطلب بنجاح. تسوية الإحالات لم تكتمل بعد، والاحتياطي يظل محجوزًا بالكامل؛ لم يتم صرف أي مستحق أو إعادة تنفيذ الإتمام." };
+        }
+      }
+      return { ok: true as const, message: "تم إتمام الطلب وتسجيل تقسيم العمولة 50/20/20/10. بدأت تسوية الإحالات تلقائيًا بعد تأكيد الإتمام، مع بقاء جميع المستحقات محجوزة دون صرف." };
     }
     const acceptanceEventId = uuid();
     let results;

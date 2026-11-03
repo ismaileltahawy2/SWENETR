@@ -5,6 +5,15 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 
 > **Policy precedence (2026-10-27):** The final “Owner decision clarification — 2026-10-27: denomination, threshold choice, and no trading” section controls over all conflicting earlier wallet/denomination wording. Earlier 100,000,000-TAHAWY-per-SWENETR statements are retained as history only, not active rules.
 
+## Current commission rate — owner-approved 2026-10-30
+
+- The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
+- The fee is calculated separately from the merchant-listed sale price. It is not added automatically to the buyer's displayed checkout price and is not calculated from merchant profit.
+- The buyer bears the commission under the approved checkout policy; the merchant-listed price remains unchanged.
+- The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`; historical allocations retain their original rate/version and are never recalculated.
+- Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
+- The 50/20/20/10 distribution below applies to the resulting commission amount, not to gross sale value.
+
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
 - 20% referral-code registration/login tree.
@@ -249,3 +258,16 @@ The commission **distribution split** and the commission **rate charged on a tra
 - Before activation, specify and approve the rate by transaction type, payer split, gross calculation basis, rounding rule, refund/reversal behavior, historical-order treatment, policy versioning, and Arabic/English checkout disclosure. Then update the calculation helper, server call sites, database constraints/snapshots, UI copy, and regression tests as one ordered change.
 
 This gate preserves the pending rate decision without silently changing a financial policy.
+
+
+## Owner-approved commission-rate activation clarification — 2026-11-03
+
+This dated decision supersedes the 2026-10-30 "Commission-rate activation gate" above wherever that historical section says the 2.5% rate or buyer-pays policy is unapproved/pending. Preserve the older section as decision history; do not apply its obsolete pending status.
+
+- New eligible ordinary sales use a commission rate of **2.5% (250 basis points)** of the immutable eligible gross merchant-listed sale basis. This is the total commission rate, not 2.5% per payer and not a percentage of merchant profit.
+- **The buyer bears the commission.** Keep the merchant-listed product price unchanged and disclose the commission as a separate checkout line item; do not silently alter the merchant's listed price or hide the fee in it.
+- Allocate the resulting commission using the fixed **50% project / 20% registration-referral tree / 20% transaction-referral / 10% Merchant Association** split. The project's 50% remains protected from automated or delegated changes.
+- New allocations snapshot the rate basis points and rate version independently from the component-split version. Existing allocations and orders retain their historical snapshots; never retroactively recalculate them.
+- Minor-unit commission calculation uses exact integer arithmetic and the approved half-up rounding rule. TAHAWY accrual uses its exact integer precision path and preserves source-currency context.
+- This approval does not authorize payout, reserve release, live-money movement, production migration, or deployment. All beneficiary amounts remain held until attribution, settlement, reversals, reconciliation, legal/accounting and operational acceptance gates pass.
+- Implementation evidence currently present on the 2026-11-03 atomic-writer branch: `calculateCurrentCommissionFee`, `calculateFixedCommissionComponents`, `commission_rate_basis_points`, `commission_rate_version`, migration `0151_commission_rate_250bp_versioned.sql`, and the fulfillment allocation call site. This is source-level evidence only; verify exact-head CI and runtime/database acceptance separately before declaring the rate fully released.

@@ -21,6 +21,8 @@ type SourceRow = {
   referral_share_minor: number;
   referral_tree_share_minor: number;
   transaction_referral_share_minor: number;
+  referral_tree_share_tahawy: string;
+  transaction_referral_share_tahawy: string;
   customer_user_id: string | null;
   seller_user_id: string | null;
   has_route_intent: number;
@@ -80,6 +82,8 @@ export type ReferralSettlementAttribution =
       allocationReferralShareMinor: number;
       referralTreeShareMinor: number;
       transactionReferralShareMinor: number;
+      referralTreeShareTahawy: string;
+      transactionReferralShareTahawy: string;
       rootToLeafUserIds: string[];
       ancestryEdgeIdsRootToLeaf: string[];
       ancestryRuleVersions: string[];
@@ -194,6 +198,8 @@ export async function loadVerifiedReferralSettlementAttribution(
          a.referral_share_minor AS referral_share_minor,
          a.referral_tree_share_minor AS referral_tree_share_minor,
          a.transaction_referral_share_minor AS transaction_referral_share_minor,
+         a.referral_tree_share_tahawy AS referral_tree_share_tahawy,
+         a.transaction_referral_share_tahawy AS transaction_referral_share_tahawy,
          o.customer_user_id AS customer_user_id,
          o.merchant_id AS seller_user_id,
          (EXISTS (
@@ -232,6 +238,10 @@ export async function loadVerifiedReferralSettlementAttribution(
     || !isSafeMinor(rawSource.referral_share_minor)
     || !isSafeMinor(rawSource.referral_tree_share_minor)
     || !isSafeMinor(rawSource.transaction_referral_share_minor)
+    || typeof rawSource.referral_tree_share_tahawy !== "string"
+    || !/^(0|[1-9][0-9]*)$/.test(rawSource.referral_tree_share_tahawy)
+    || typeof rawSource.transaction_referral_share_tahawy !== "string"
+    || !/^(0|[1-9][0-9]*)$/.test(rawSource.transaction_referral_share_tahawy)
     || rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor
       !== rawSource.referral_share_minor
     || !Number.isSafeInteger(rawSource.referral_tree_share_minor + rawSource.transaction_referral_share_minor)
@@ -335,6 +345,8 @@ export async function loadVerifiedReferralSettlementAttribution(
       allocationReferralShareMinor: source.referral_share_minor,
       referralTreeShareMinor: source.referral_tree_share_minor,
       transactionReferralShareMinor: source.transaction_referral_share_minor,
+      referralTreeShareTahawy: source.referral_tree_share_tahawy,
+      transactionReferralShareTahawy: source.transaction_referral_share_tahawy,
       rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
       ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
       ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],
@@ -499,6 +511,8 @@ export async function loadVerifiedReferralSettlementAttribution(
     allocationReferralShareMinor: source.referral_share_minor,
     referralTreeShareMinor: source.referral_tree_share_minor,
     transactionReferralShareMinor: source.transaction_referral_share_minor,
+    referralTreeShareTahawy: source.referral_tree_share_tahawy,
+    transactionReferralShareTahawy: source.transaction_referral_share_tahawy,
     rootToLeafUserIds: ancestry.ok ? ancestry.rootToLeafUserIds : [],
     ancestryEdgeIdsRootToLeaf: ancestry.ok ? ancestry.edgeIdsRootToLeaf : [],
     ancestryRuleVersions: ancestry.ok ? ancestry.ruleVersions : [],

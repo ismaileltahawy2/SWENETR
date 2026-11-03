@@ -6,6 +6,16 @@
  */
 export const TAHAWY_PER_MINOR_UNIT = 100_000_000n;
 export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n; // 1% * 100,000,000
+
+/** Current owner-approved 2.5% rate represented exactly in TAHAWY per minor unit. */
+export const CURRENT_COMMISSION_RATE_BASIS_POINTS_TAHAWY = 2_500_000n;
+export const CURRENT_TAHAWY_COMMISSION_RATE_VERSION = "commission-tahawy-v2-250bp" as const;
+
+/** Calculate 2.5% of the eligible gross sale in exact TAHAWY precision. */
+export function calculateCurrentCommissionTahawy(grossMinor: bigint): bigint {
+  assertNonNegativeBigInt(grossMinor, "grossMinor");
+  return grossMinor * CURRENT_COMMISSION_RATE_BASIS_POINTS_TAHAWY;
+}
 export const TAHAWY_COMMISSION_RULE_VERSION = "commission-tahawy-v1-50-20-20-10" as const;
 
 export type TahawyCommissionComponents = {
