@@ -120,3 +120,11 @@ This corrects/clarifies the scope of the earlier referral gap note after tracing
 - Minor-unit reserve/reward families inherit allocation currency without source precision: `commission_reserves`, `referral_tree_rewards`, `transaction_referral_rewards`, and `association_pool_rewards`.
 - FX `currency_conversions` rows have source/target minor digits, but that is conversion-specific context and cannot replace the order's original precision snapshot.
 - The full contract and dependency sequence are now recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. It keeps historical rows nullable/fail-closed, prohibits reconstructing precision from mutable metadata, and retains EGP-only product creation until broader currency support is explicitly approved.
+
+
+## P0-A/B downstream referral settlement writer trace — 2026-11-03
+
+- Exact-branch inspection confirms `src/lib/commerce/referral-settlement-writer.ts` is the referral reserve settlement writer. It builds one atomic D1 batch; `addBulk` inserts `commission_reserve_reclassifications`, `budget_surplus_entries`, `referral_tree_rewards`, `transaction_referral_rewards`, `referral_tree_reward_path_contributions`, and `transaction_referral_reward_route_participants` from server-built JSON payloads.
+- The first P0-B list was incomplete. Additional amount-bearing tables now explicitly included in the propagation matrix: `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. The latter is child evidence, not a payout destination.
+- `commission_referral_settlements` is a currency-bearing header with no amount; `transaction_referral_reward_route_participants` is role evidence with no amount. They still require identity/currency linkage but do not need an independent minor-unit exponent column.
+- This additional scan is captured in section 5 of `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. No runtime writer or migration was changed.
