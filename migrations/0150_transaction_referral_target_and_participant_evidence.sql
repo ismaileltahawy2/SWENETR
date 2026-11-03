@@ -100,6 +100,7 @@ END;
 
 CREATE TABLE transaction_referral_reward_route_participants (
   id TEXT PRIMARY KEY,
+  settlement_id TEXT NOT NULL REFERENCES commission_referral_settlements(id),
   reward_id TEXT NOT NULL REFERENCES transaction_referral_rewards(id),
   allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
   order_id TEXT NOT NULL REFERENCES orders(id),
@@ -112,7 +113,7 @@ CREATE TABLE transaction_referral_reward_route_participants (
   source_merchant_id TEXT NOT NULL REFERENCES users(id),
   receiving_merchant_id TEXT NOT NULL REFERENCES users(id),
   evidence_id TEXT NOT NULL,
-  rule_version TEXT NOT NULL,
+  rule_version TEXT NOT NULL CHECK (rule_version='transaction-referral-direct-next-hop-v1'),
   participant_snapshot_json TEXT NOT NULL CHECK (
     json_valid(participant_snapshot_json)
     AND json_type(participant_snapshot_json)='object'
@@ -126,6 +127,7 @@ CREATE TABLE transaction_referral_reward_route_participants (
     AND json_extract(participant_snapshot_json,'$.sourceMerchantId')=source_merchant_id
     AND json_extract(participant_snapshot_json,'$.receivingMerchantId')=receiving_merchant_id
     AND json_extract(participant_snapshot_json,'$.evidenceId')=evidence_id
+    AND json_extract(participant_snapshot_json,'$.ruleVersion')=rule_version
   ),
   participant_identity TEXT NOT NULL UNIQUE,
   idempotency_key TEXT NOT NULL UNIQUE,
@@ -138,7 +140,7 @@ CREATE TABLE transaction_referral_reward_route_participants (
   ),
   CHECK (
     participant_identity=json_array(
-      allocation_id,beneficiary_merchant_id,chain_id,order_snapshot_id,hop_id,participant_role
+      settlement_id,allocation_id,beneficiary_merchant_id,chain_id,order_snapshot_id,hop_id,participant_role
     )
     AND idempotency_key=participant_identity
   ),
@@ -158,7 +160,8 @@ WHEN NOT EXISTS (
   JOIN commission_allocations a ON a.id=reward.allocation_id
   JOIN orders o ON o.id=reward.order_id
   JOIN commission_referral_settlements settlement
-    ON settlement.allocation_id=a.id
+    ON settlement.id=NEW.settlement_id
+   AND settlement.allocation_id=a.id
    AND settlement.order_id=o.id
    AND settlement.status='preparing'
   JOIN stockout_route_order_fulfillment_evidence e
@@ -174,6 +177,7 @@ WHEN NOT EXISTS (
     AND reward.order_id=NEW.order_id
     AND reward.beneficiary_merchant_id=NEW.beneficiary_merchant_id
     AND reward.currency=a.currency
+    AND NEW.rule_version='transaction-referral-direct-next-hop-v1'
     AND reward.status='held'
     AND a.rule_version='commission-split-v2-50-20-20-10'
     AND o.status='fulfilled'
@@ -262,6 +266,7 @@ AND EXISTS (
           AND NOT EXISTS (
             SELECT 1 FROM transaction_referral_reward_route_participants p
             WHERE p.reward_id=reward.id
+              AND p.settlement_id=NEW.id
               AND p.allocation_id=reward.allocation_id
               AND p.order_id=reward.order_id
               AND p.chain_id=s.chain_id
@@ -282,6 +287,7 @@ AND EXISTS (
         SELECT 1
         FROM transaction_referral_reward_route_participants p
         WHERE p.reward_id=reward.id
+          AND p.settlement_id=NEW.id
           AND NOT EXISTS (
             SELECT 1
             FROM stockout_route_order_fulfillment_evidence e
