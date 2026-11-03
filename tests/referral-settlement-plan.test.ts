@@ -332,7 +332,7 @@ test("settlement planner caps ancestry at the deepest SQLite-persistable geometr
     verifiedEligibleMerchantIds: [],
   });
 
-  expect(boundary.customerTreeRewards.at(-1)).toEqual({
+  expect(boundary.customerTreeRewards[boundary.customerTreeRewards.length - 1]).toEqual({
     userId: "customer-ancestor-52",
     depthFromRoot: 52,
     weight: 1n << 52n,
