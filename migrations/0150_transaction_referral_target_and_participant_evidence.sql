@@ -74,21 +74,52 @@ AND (
     FROM stockout_route_order_fulfillment_evidence e
     JOIN stockout_route_order_snapshots s
       ON s.id=e.snapshot_id AND s.order_id=e.order_id
+    JOIN stockout_route_chains ch
+      ON ch.id=s.chain_id
+     AND ch.root_product_id=s.root_product_id
+     AND ch.root_merchant_id=s.root_merchant_id
+     AND ch.canonical_product_id=s.canonical_product_id
+     AND ch.manufacturing_year=s.manufacturing_year
+    JOIN orders o ON o.id=e.order_id
+    JOIN commission_referral_settlements settlement
+      ON settlement.allocation_id=e.allocation_id
+     AND settlement.order_id=e.order_id
+     AND settlement.status='preparing'
     WHERE e.allocation_id=NEW.allocation_id
       AND e.order_id=NEW.order_id
+      AND o.status='fulfilled'
       AND s.hop_count BETWEEN 1 AND 3
+      AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops sh
+           WHERE sh.snapshot_id=s.id AND sh.order_id=s.order_id
+             AND sh.chain_id=s.chain_id)=s.hop_count
   )
   OR NOT (NEW.referred_to_merchant_id IS (
     SELECT h.receiving_merchant_id
     FROM stockout_route_order_fulfillment_evidence e
     JOIN stockout_route_order_snapshots s
       ON s.id=e.snapshot_id AND s.order_id=e.order_id
+    JOIN stockout_route_chains ch
+      ON ch.id=s.chain_id
+     AND ch.root_product_id=s.root_product_id
+     AND ch.root_merchant_id=s.root_merchant_id
+     AND ch.canonical_product_id=s.canonical_product_id
+     AND ch.manufacturing_year=s.manufacturing_year
+    JOIN orders o ON o.id=e.order_id
+    JOIN commission_referral_settlements settlement
+      ON settlement.allocation_id=e.allocation_id
+     AND settlement.order_id=e.order_id
+     AND settlement.status='preparing'
     JOIN stockout_route_order_snapshot_hops sh
       ON sh.snapshot_id=s.id AND sh.order_id=s.order_id AND sh.chain_id=s.chain_id
     JOIN stockout_route_hops h
       ON h.id=sh.hop_id AND h.chain_id=sh.chain_id AND h.sequence_no=sh.sequence_no
     WHERE e.allocation_id=NEW.allocation_id
       AND e.order_id=NEW.order_id
+      AND o.status='fulfilled'
+      AND s.hop_count BETWEEN 1 AND 3
+      AND (SELECT COUNT(*) FROM stockout_route_order_snapshot_hops all_hops
+           WHERE all_hops.snapshot_id=s.id AND all_hops.order_id=s.order_id
+             AND all_hops.chain_id=s.chain_id)=s.hop_count
       AND h.source_merchant_id=NEW.beneficiary_merchant_id
     ORDER BY sh.sequence_no ASC
     LIMIT 1
