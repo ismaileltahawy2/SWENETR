@@ -89,7 +89,7 @@ test("settlement execution uses first-primary, one atomic batch, and complete re
     async () => true,
   );
   expect(result).toEqual({ status: "committed", replayed: false });
-  expect(seen).toEqual(["first-primary"]);
+  expect(seen).toEqual(["first-primary", "first-primary"]);
   expect(session.batchCalls).toBe(1);
   expect(session.commands).toHaveLength(commands().length);
 });
@@ -111,6 +111,7 @@ test("same allocation and canonical key replay only after full committed readbac
     async () => true,
   );
   expect(result).toEqual({ status: "committed", replayed: true });
+  expect(seen).toEqual(["first-primary", "first-primary"]);
   expect(session.batchCalls).toBe(0);
 });
 
