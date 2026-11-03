@@ -95,7 +95,7 @@ function makeSession(materialization: ReturnType<typeof makeMaterialization>, re
                   merchant_id: expected.actorUserId,
                 } as T;
               }
-              if (sql.includes("FROM commission_referral_settlement_audit_events WHERE settlement_id")) {
+              if (sql.startsWith("SELECT id,settlement_id,allocation_id,order_id,actor_user_id")) {
                 return {
                   id: expected.auditId,
                   settlement_id: materialization.identity.settlementId,
