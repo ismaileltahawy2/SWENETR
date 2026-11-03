@@ -100,3 +100,11 @@ test("keeps the immediate next-hop target across the maximum three-hop route and
   expect(buildTransactionReferralRouteRoleEvidence("reward-d", "merchant-d", threeHopRoute))
     .toMatchObject([{ hopId: "hop-c-d", sequenceNo: 3, participantRole: "receiver" }]);
 });
+
+
+test("rejects a numerically contiguous route whose merchant handoff is disconnected", () => {
+  expect(() => resolveTransactionReferralTarget("merchant-a", [
+    participants[0],
+    { ...participants[1], originalMerchantId: "merchant-x" },
+  ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
+});
