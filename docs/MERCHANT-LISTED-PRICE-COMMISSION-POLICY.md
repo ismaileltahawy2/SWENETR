@@ -11,8 +11,8 @@
 
 ## Commission accounting
 
-- The SWENETR commission is calculated separately from the merchant-listed sale basis at the currently approved rate of 1% of eligible gross sale value.
-- The approved allocation of the calculated commission is 50% SWENETR, 40% referral systems, and 10% Association (جمعية التجار).
+- The SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value.
+- The approved allocation of the calculated commission is 50% SWENETR, 20% referral-code tree, 20% transaction referral, and 10% Association (جمعية التجار).
 - All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
 - Allocation shares must conserve the commission amount exactly. Any rounding remainder is assigned deterministically using the documented largest-remainder rule in the accounting helper.
@@ -25,6 +25,6 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 ## Implementation guardrails
 
 - Keep `src/lib/commerce/merchant-listed-price.ts` as the single price/commission-basis helper for new orders.
-- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 1% / 50-40-10 accounting helper.
+- Use `calculateCurrentCommissionFee` for the current 2.5% fee and `calculateFixedCommissionComponents` for the 50/20/20/10 split. The legacy `calculateCommissionAllocation` helper remains for historical 1% / 50-40-10 compatibility only.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
 - Do not change this rule or reinterpret legacy data without an explicit owner decision and a migration plan.
