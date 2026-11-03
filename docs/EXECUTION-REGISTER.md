@@ -2407,3 +2407,16 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Recheck of PR #70's standalone exact head now reports CircleCI `ci/circleci: verify = failure`, despite the earlier recorded success. Workflow-run API returned no GitHub Actions runs; the CircleCI status target is external.
 - Interpretation: PR #71's stacked branch currently passes its own exact-head verification, but the dependency PR #70 standalone head is currently red. Keep both PRs Draft; inspect the external CircleCI failure before treating the stack as merge-ready.
 - No merge, deployment, migration, payout, reserve release, or money movement.
+
+
+## P0-A/B exact writer-path checkpoint — 2026-11-03 21:23 UTC
+
+- [x] Enumerated the primary product, order, fulfillment/allocation, TAHAWY accrual/claim, and referral-settlement writer paths from the current PR #71 branch source.
+- [x] Confirmed product precision is implicit (EGP + exponent 2), order and allocation do not persist the exponent/definition version, and fulfillment descendants inherit currency without a precision snapshot.
+- [x] Expanded the mandatory P0-B propagation set to include reserve reclassifications, Budget Surplus entries, and referral-tree path contribution evidence, in addition to reserve/reward destinations and TAHAWY source-context links.
+- [x] Found an additional precision provenance defect: the TAHAWY aggregation-choice handler resolves minor digits from the current currency registry at claim time. It must instead validate the immutable source allocation/order snapshot once introduced; legacy missing precision must fail closed.
+- [x] Recorded exact source-path findings and implementation constraints in `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `c9e1e66aa51a1cb524b78e71a4d024d12779260d`).
+- [ ] P0-A is not complete: still enumerate every migration/fixture/test and every historical insert/update/read consumer for the affected table families before changing schema.
+- [ ] P0-B remains design-only. Next implementation slice is the product → order immutable precision snapshot, including versioned server-side EGP definition and migration/trigger/fixture tests; do not start reversal persistence until the full P0-B chain is complete.
+- [ ] PR #70 remains Draft with CircleCI failure on its exact head; PR #71 remains Draft. No merge, deployment, production migration, payout, reserve release, or real-money movement.
+- No local Bun tests or migration execution were performed in this documentation checkpoint.
