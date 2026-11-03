@@ -456,8 +456,12 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                       AND e.actor_user_id=?)
             AND (SELECT COUNT(*) FROM commission_component_accruals ca
                  WHERE ca.allocation_id=a.id)=4
-            AND COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
-                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+            AND COALESCE((SELECT SUM(b.gross_minor-b.consumed_minor+b.pending_minor)
+                          FROM commission_referral_reserve_balances b WHERE b.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM referral_tree_rewards r
+                            WHERE r.allocation_id=a.id),0)
+                + COALESCE((SELECT SUM(r.amount_minor) FROM transaction_referral_rewards r
+                            WHERE r.allocation_id=a.id),0)
                 + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
                             WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
                 = a.referral_share_minor
