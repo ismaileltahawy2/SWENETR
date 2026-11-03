@@ -135,6 +135,8 @@ VALUES ('rpc-merchant-d','RPC Test Merchant D','rpc-merchant-d@example.invalid',
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-customer-a','RPC Test Customer','rpc-customer-a@example.invalid','unused','unused','customer');
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-customer-b','RPC Test Combined Customer','rpc-customer-b@example.invalid','unused','unused','customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-owner-policy','RPC Test Configured Owner','rpc-owner-policy@example.invalid','unused','unused','merchant');
 INSERT INTO canonical_product_identities (id,brand,model,condition,canonical_key,verification_status,verified_at)
 VALUES ('rpc-canonical-association','SWENETR Test Brand','RPC Model','new','rpc-association-canonical-key','verified',datetime('now'));
@@ -1417,6 +1419,45 @@ VALUES
   if (!stockoutSecondAttemptState.includes("1|2|2|restock_notified|rpc-merchant-c")) {
     throw new Error("Retry after discarded acknowledgement duplicated or changed the committed second reroute: " + stockoutSecondAttemptState);
   }
+  // Use the second hop for a combined registration + transaction-referral D1 case.
+  const secondRouteIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  const secondRouteId = secondRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!secondRouteId) throw new Error("Could not recover the persisted second-hop route ID: " + secondRouteIdOutput);
+  const combinedCheckout = await postServerFunction(placeOrderId, {
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: secondRouteId,
+    customerName: "Combined Referral Customer",
+    phone: "01000000032",
+    address: "Local combined-attribution test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000032",
+  });
+  if (combinedCheckout.response.status >= 500 || !(combinedCheckout.okValue?.t === 2 && combinedCheckout.okValue?.s === 2)) {
+    throw new Error("Combined-attribution routed checkout failed: HTTP " + combinedCheckout.response.status + " " + combinedCheckout.body.slice(0, 900));
+  }
+  const combinedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000032';"]);
+  const combinedOrderId = combinedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!combinedOrderId) throw new Error("Could not recover combined-attribution order ID: " + combinedOrderIdOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "UPDATE orders SET customer_user_id='rpc-customer-b' WHERE id='" + combinedOrderId + "'; INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,verification_evidence,rule_version,verified_at) SELECT 'rpc-referral-edge-combined','rpc-merchant-d','rpc-customer-b',referral_code,'verified','rpc-test-combined-attribution','referral-tree-v1-parent-half-child',datetime('now') FROM user_referral_codes WHERE user_id='rpc-merchant-d';"]);
+  const combinedAccepted = await postServerFunction(id, { orderId: combinedOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (combinedAccepted.response.status >= 500 || !(combinedAccepted.okValue?.t === 2 && combinedAccepted.okValue?.s === 2)) {
+    throw new Error("Receiving merchant C could not accept combined-attribution order: HTTP " + combinedAccepted.response.status + " " + combinedAccepted.body.slice(0, 900));
+  }
+  const combinedFulfilled = await postServerFunction(id, { orderId: combinedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (combinedFulfilled.response.status >= 500 || !(combinedFulfilled.okValue?.t === 2 && combinedFulfilled.okValue?.s === 2)) {
+    throw new Error("Receiving merchant C could not fulfill combined-attribution order: HTTP " + combinedFulfilled.response.status + " " + combinedFulfilled.body.slice(0, 900));
+  }
+  const combinedSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+    "--command", "SELECT (SELECT status FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT consumed_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "' AND beneficiary_user_id='rpc-merchant-d' AND amount_minor=5 AND status='held'))||'|'||(SELECT COUNT(*) FROM referral_tree_reward_path_contributions WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "' AND beneficiary_user_id='rpc-merchant-d' AND path_kind='customer' AND amount_minor=5))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-a' AND referred_to_merchant_id='rpc-merchant-c' AND amount_minor=2 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND beneficiary_merchant_id='rpc-merchant-c' AND referred_to_merchant_id IS NULL AND amount_minor=2 AND status='held')||'|'||(SELECT COUNT(*) FROM transaction_referral_reward_route_participants WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND ((beneficiary_merchant_id='rpc-merchant-a' AND participant_role='source') OR (beneficiary_merchant_id='rpc-merchant-c' AND participant_role='receiver')))||'|'||(SELECT COUNT(*) FROM budget_surplus_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + combinedOrderId + "') AND bucket_key='referral' AND reason='referral_minor_unit_remainder' AND amount_minor=1);"]);
+  if (!combinedSettlementState.includes("committed|0|10|1|1|1|1|2|1")) {
+    throw new Error("Combined registration + transaction referral Worker/D1 settlement did not conserve both components or preserve route roles/targets: " + combinedSettlementState);
+  }
+  console.log("[http-rpc-security] combined registration and transaction referral settlement verified through real Worker/D1 checkout, fulfillment, held rewards, route roles, and minor-unit surplus.");
+
 
   const stockoutThirdAttempt = await postServerFunction(createStockoutReferralId, {
     originalProductId: "rpc-product-stockout-origin",
