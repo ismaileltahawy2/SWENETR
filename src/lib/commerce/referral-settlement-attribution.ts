@@ -43,6 +43,10 @@ type RouteEvidenceRow = {
 type RouteParticipantRow = {
   evidence_id: string;
   route_id: string;
+  order_snapshot_id: string;
+  chain_id: string;
+  hop_id: string;
+  sequence_no: number;
   order_id: string;
   allocation_id: string;
   original_merchant_id: string;
@@ -53,6 +57,10 @@ type RouteParticipantRow = {
 export type VerifiedRouteParticipantEvidence = {
   evidenceId: string;
   routeId: string;
+  orderSnapshotId: string;
+  chainId: string;
+  hopId: string;
+  sequenceNo: number;
   orderId: string;
   allocationId: string;
   originalMerchantId: string;
@@ -423,6 +431,13 @@ export async function loadVerifiedReferralSettlementAttribution(
       !isRecord(raw)
       || !isNonEmptyTrimmed(raw.evidence_id)
       || !isNonEmptyTrimmed(raw.route_id)
+      || !isNonEmptyTrimmed(raw.order_snapshot_id)
+      || !isNonEmptyTrimmed(raw.chain_id)
+      || !isNonEmptyTrimmed(raw.hop_id)
+      || !isPositiveSafeInteger(raw.sequence_no)
+      || raw.sequence_no > 3
+      || raw.route_id !== raw.hop_id
+      || raw.attempt_no !== raw.sequence_no
       || !isNonEmptyTrimmed(raw.order_id)
       || !isNonEmptyTrimmed(raw.allocation_id)
       || raw.order_id !== source.order_id
@@ -449,6 +464,10 @@ export async function loadVerifiedReferralSettlementAttribution(
     routeParticipants.push({
       evidenceId: raw.evidence_id,
       routeId: raw.route_id,
+      orderSnapshotId: raw.order_snapshot_id,
+      chainId: raw.chain_id,
+      hopId: raw.hop_id,
+      sequenceNo: raw.sequence_no,
       orderId: raw.order_id,
       allocationId: raw.allocation_id,
       originalMerchantId: raw.original_merchant_id,
