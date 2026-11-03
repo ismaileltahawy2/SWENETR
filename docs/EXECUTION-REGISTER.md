@@ -2358,3 +2358,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added explicit runtime validation for a missing/non-array prior-reversal collection.
 - [x] Added unit tests for oversized integer input and malformed request shape.
 - [ ] The next schema/writer step remains deliberately source-specific: minor-unit reserve/reward ledgers use bounded integer minor units, while TAHAWY ledgers use arbitrary-precision integer strings and their own compensation book. Do not aggregate these with SQLite numeric SUM or reuse one ledger's reversal row as proof for another.
+
+
+### Source-specific partial reversal schema audit — 2026-11-03
+
+- [x] Audited current commission-reserve, registration-referral, transaction-referral, minor-unit Association, Association-TAHAWY, and TAHAWY aggregation source schemas against Issue #16.
+- [x] Added `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` defining separate source-specific evidence, immutable source precision requirements, bounded/idempotent writer behavior, and the ordered implementation gates.
+- [x] Identified a concrete blocker: existing minor-unit reserve/reward source rows do not snapshot `source_minor_digits`; the reversal writer must not infer it from caller input or a mutable currency lookup. Legacy rows without authoritative precision evidence must fail closed.
+- [x] Identified a second blocker: the current TAHAWY aggregation book supports one exact full reversal per claim, not multiple partial compensations. Its existing unique index and exact-match trigger must remain unchanged until a separately linked partial-compensation model and bridge are reviewed.
+- [ ] No reversal table or writer was added in this slice. No source status, reserve, reward, claim, payout, or balance was changed. Next code slice is to add immutable precision snapshots to new minor-unit source facts and update all corresponding insert writers/tests before introducing reversal evidence tables.
