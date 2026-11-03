@@ -55,9 +55,15 @@ function commands(): ReferralSettlementBatchCommand[] {
   ];
 }
 
-function database(session: FakeSession, seen: string[]): { withSession: (consistency: "first-primary") => FakeSession } {
+function database(session: FakeSession, seen: string[]) {
   return {
-    withSession(consistency) {
+    prepare(sql: string) {
+      return session.prepare(sql);
+    },
+    batch(statements: D1PreparedStatementLike[]) {
+      return session.batch(statements);
+    },
+    withSession(consistency: "first-primary") {
       seen.push(consistency);
       return session;
     },
