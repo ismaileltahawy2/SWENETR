@@ -213,3 +213,43 @@ This pass enumerated the primary writer paths, not every historical migration se
 ### Status
 
 This audit is still a source/fixture inventory, not implementation. The exact product/order/fulfillment writer files and high-impact test files are identified; the remaining work is to inspect every fixture helper and every downstream amount-family insert/readback before authoring the migration. No production schema or runtime behavior changed in this checkpoint.
+
+
+## P0-A downstream ledger and read-model audit checkpoint — 2026-11-03 21:28 UTC
+
+### Minor-unit source and destination families
+
+The migration review confirms the currency/precision snapshot cannot stop at `commission_allocations`. It must cover each amount-bearing fact and enforce parent consistency:
+
+| Family | Current source/guard | Precision gap |
+|---|---|---|
+| `commission_allocations` | Unique order allocation; currency and commission facts immutable; created from fulfilled order | No order-time minor-digit or currency-definition version snapshot |
+| `commission_reserves` | Allocation-linked amount, bucket/reason guards and immutable financial facts | No explicit precision snapshot; currency inherited through allocation only |
+| `association_pool_rewards` | Allocation/order/product-linked amount; pool cap and currency match | No precision snapshot |
+| `budget_surplus_entries` | Allocation-linked amount; bucket caps, conservation and currency match | No precision snapshot |
+| `referral_tree_rewards` | Allocation/order/beneficiary-linked amount; component cap and currency match | No precision snapshot |
+| `transaction_referral_rewards` | Allocation/order/merchant-linked amount; component cap and currency match | No precision snapshot |
+| `commission_reserve_reclassifications` | Settlement/reserve/allocation-linked amount; destination existence, reserve bound and component cap | No precision snapshot; must match allocation and source reserve |
+| `referral_tree_reward_path_contributions` | Settlement-linked evidence amount, reconciled against tree reward totals | No precision snapshot; child evidence must match its reward/allocation |
+
+The following ledgers carry TAHAWY integer-text amounts rather than minor-unit amounts, but their currency/source provenance still needs to remain anchored to the same immutable allocation snapshot: `commission_component_accruals`, `budget_surplus_tahawy_entries`, `association_reward_tahawy`, `referral_tree_rewards.amount_tahawy`, and `tahawy_aggregation_book_entries`. Do not convert these values through SQLite numeric casts or floating-point arithmetic.
+
+### Writer/readback map confirmed
+
+- Product writer: `src/lib/api/commerce.functions.ts:createProduct` inserts EGP but persists neither exponent nor currency-definition version.
+- Order writer: `placeOrder` reads the product's currency and writes it into the order inside the same stock/order batch. It must copy product precision/version in that same conditional insert; no client value is authoritative.
+- Fulfillment writer: `fulfillOrder` creates the allocation and marks the order fulfilled in one batch. It must copy the order snapshot to the allocation before any downstream row can be written.
+- Fulfillment descendants in the same batch: four `commission_component_accruals` components; referral reserve; Association minor-unit rewards; Association TAHAWY rewards; Association TAHAWY fractional-remainder surplus; Association reserve; Association Budget Surplus. These are not optional propagation points.
+- Separate atomic referral writer: `src/lib/commerce/referral-settlement-writer.ts` writes referral reserve reclassifications, Budget Surplus, tree rewards, transaction rewards and path-contribution evidence. Its post-write readback verifies destination totals and reserve conservation; it must verify the precision snapshot too.
+- Owner read model: `getOwnerBudgetSurplusLedger` reads minor-unit Budget Surplus rows and TAHAWY surplus rows separately. Minor-unit rows must expose the stored precision/version for unambiguous display; totals must group by currency plus precision/version until definitions are guaranteed unique.
+- TAHAWY user read model: `getMyTahawyAggregationBook` returns source currency and source minor digits grouped by currency context. This is already the correct display shape, but the value must originate from the source allocation/order snapshot.
+- TAHAWY claim writer: `recordMyTahawyAggregationChoice` currently resolves the source entitlement and then calls `getCurrencyMinorDigits(source.currency)` at claim time. This is the concrete provenance defect: a mutable/runtime registry is being used instead of the immutable sale-time source precision. The claim must join the exact source allocation (and, where relevant, order) and take its stored snapshot; missing legacy precision must reject the claim without writing.
+- Source entitlement types currently supported by the claim handler are `referral_tree_reward` and `association_reward_tahawy`. The latter joins its matching `association_pool_rewards` record by order/allocation/merchant/currency; the precision source must still be the linked allocation/order, not the current registry.
+
+### Guard design consequence
+
+The additive migration needs a versioned server-controlled currency definition and nullable legacy-compatible snapshot columns. New writers must always supply the EGP definition version and exponent 2. Parent-child triggers should require equality across product→order→allocation→downstream amount families. Existing rows with NULL remain historical/unknown and fail closed for operations that require exact source precision; never backfill them from the current ISO registry. Update immutable-fact triggers to include new columns and preserve all existing reserve, referral, Association, surplus, and no-payout guards.
+
+### CI checkpoint
+
+The latest preceding PR #71 commit `05b416b20911771d55e23b290cc98bf6f860e26c` passed `ci/circleci: verify`. This is evidence for that exact SHA only. The next documentation commit will need its own status check; PR #70 remains the failing base dependency.
