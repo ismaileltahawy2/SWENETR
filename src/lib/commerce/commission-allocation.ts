@@ -8,6 +8,34 @@ export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
 export const COMMISSION_RATE_BASIS_POINTS = 100; // 1.00% of gross eligible sale value
 export const BASIS_POINTS_DENOMINATOR = 10_000;
 
+/** Current owner-approved gross-sale commission rate: 2.5% (250 basis points). */
+export const CURRENT_COMMISSION_RATE_BASIS_POINTS = 250;
+export const CURRENT_COMMISSION_RATE_VERSION = "commission-rate-v2-250bp" as const;
+
+export type CommissionFee = {
+  grossMinor: number;
+  commissionMinor: number;
+  rateBasisPoints: typeof CURRENT_COMMISSION_RATE_BASIS_POINTS;
+  rateVersion: typeof CURRENT_COMMISSION_RATE_VERSION;
+};
+
+/** Calculate the current 2.5% fee with exact integer arithmetic and half-up minor-unit rounding. */
+export function calculateCurrentCommissionFee(grossMinor: number): CommissionFee {
+  assertMinorAmount(grossMinor, "grossMinor");
+  const numerator = BigInt(grossMinor) * BigInt(CURRENT_COMMISSION_RATE_BASIS_POINTS);
+  const commissionMinor = Number(
+    (numerator + BigInt(BASIS_POINTS_DENOMINATOR / 2)) /
+      BigInt(BASIS_POINTS_DENOMINATOR),
+  );
+  assertMinorAmount(commissionMinor, "commissionMinor");
+  return {
+    grossMinor,
+    commissionMinor,
+    rateBasisPoints: CURRENT_COMMISSION_RATE_BASIS_POINTS,
+    rateVersion: CURRENT_COMMISSION_RATE_VERSION,
+  };
+}
+
 export type CommissionAllocation = {
   grossMinor: number;
   commissionMinor: number;
