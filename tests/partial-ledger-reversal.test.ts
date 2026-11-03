@@ -69,6 +69,23 @@ describe("exact partial ledger reversal validation", () => {
     }
   });
 
+  test("rejects unbounded integer input before BigInt parsing", () => {
+    const oversized = "9".repeat(257);
+    expect(() => validatePartialLedgerReversal({
+      original: { amount: oversized, currency: "EGP", sourceMinorDigits: 2 },
+      priorReversals: [],
+      candidate: { amount: "1", currency: "EGP", sourceMinorDigits: 2 },
+    })).toThrow(/integer precision exceeds/);
+  });
+
+  test("rejects a missing prior-reversal collection with a clear input error", () => {
+    expect(() => validatePartialLedgerReversal({
+      original,
+      priorReversals: undefined as never,
+      candidate: { amount: "1.00", currency: "EGP", sourceMinorDigits: 2 },
+    })).toThrow(/prior reversal array/);
+  });
+
   test("supports exact TAHAWY integer amounts beyond Number.MAX_SAFE_INTEGER", () => {
     const result = validatePartialLedgerReversal({
       original: { amount: "900719925474099312345", currency: "EGP", sourceMinorDigits: 2 },
