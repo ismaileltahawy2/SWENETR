@@ -596,6 +596,36 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     };
     insertRejectedSnapshot(wrongChainSnapshot, "wrong-chain-hop");
 
+    const forgedExplicitChainSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, chainId: "chain-a-d-other" } : participant),
+      },
+    };
+    insertRejectedSnapshot(forgedExplicitChainSnapshot, "forged-explicit-chain");
+
+    const forgedExplicitHopSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, hopId: "hop-b-c" } : participant),
+      },
+    };
+    insertRejectedSnapshot(forgedExplicitHopSnapshot, "forged-explicit-hop");
+
+    const forgedSequenceSnapshot = {
+      ...snapshot,
+      transactionReferral: {
+        ...snapshot.transactionReferral,
+        routeParticipants: snapshot.transactionReferral.routeParticipants.map((participant, index) =>
+          index === 0 ? { ...participant, sequenceNo: 2 } : participant),
+      },
+    };
+    insertRejectedSnapshot(forgedSequenceSnapshot, "forged-explicit-sequence");
+
     // A separate order whose route ends at B must be accepted as a one-hop chain.
     db.query(`
       INSERT INTO stockout_route_chains
