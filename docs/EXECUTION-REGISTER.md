@@ -2279,3 +2279,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added `transaction-referral-route-roles.ts` to materialize each aggregate merchant beneficiary's source/receiver hop evidence, including the middle merchant's two roles, while reusing the shared contiguous-route validator and next-hop role resolver.
 - [x] Added route-role tests for A→B, B→C, C terminal, and zero-minor-unit beneficiaries with no financial destination.
 - [ ] These are pure preparation helpers only. SQL destination statement materialization, concrete full-state readback, atomic writer orchestration, and post-fulfillment integration remain outstanding.
+
+
+## Finance policy/source reconciliation — 2026-11-03
+
+- [x] Reconciled the obsolete 2026-10-30 commission-rate pending wording by adding a dated 2026-11-03 owner-approved clarification to `docs/COMMISSION-ENTITLEMENT-CORE.md`. The 2.5% total gross-sale rate, buyer-pays policy, unchanged merchant-listed price, and 50/20/20/10 split now have explicit precedence over the historical pending gate.
+- [x] Source inspection on `feat/referral-settlement-atomic-writer-20261103` confirmed the fulfillment allocation call site invokes `calculateCurrentCommissionFee` and `calculateFixedCommissionComponents`, and persists `commission_rate_basis_points` plus `commission_rate_version` under migration 0151. The merchant-listed price remains the gross basis.
+- [x] Confirmed CI success for inspected source head `96aac20438ada56cb03f7fb4b5d1e6815e2c0307` (`ci/circleci: verify`). This does not verify the documentation commits just created or remote/populated D1 behavior.
+- [ ] Verify CI on the new documentation head and re-check the latest branch/PR status before treating it as green.
+- [ ] Continue Issue #58: materialize and verify the complete settlement writer/readback boundary, then integrate the automatic post-fulfillment system step. Keep all rewards/reserves held; no payout, reserve release, production migration, merge or deployment is authorized by this checkpoint.
