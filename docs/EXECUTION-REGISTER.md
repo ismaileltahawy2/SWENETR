@@ -2296,3 +2296,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added orchestrator gate tests for actor ownership, non-fulfilled orders, and fail-closed handling of a preparing settlement.
 - [ ] CircleCI is pending for the newest fulfillment integration head; no pass is claimed until that exact head reports success.
 - [ ] Remaining acceptance work: scheduled retry/reconciliation for pending settlements, populated-D1 integration and concurrency tests, plus full readback verification on the deployed D1 engine. Keep all rewards held; no payout, reserve release, production migration, merge or deployment is authorized by this checkpoint.
+
+
+## Current verified checkpoint — 2026-11-04
+
+- [x] New eligible-sale allocations now use the owner-approved 2.5% (250 bp) gross-sale rate and the 50/20/20/10 split. Migration 0151 versions rate separately from split and preserves pre-existing rows as 100 bp historical snapshots.
+- [x] Minor-unit and TAHAWY calculation paths use exact integer arithmetic; the SQL rate guard avoids multiplication overflow and is covered at the maximum safe gross amount.
+- [x] Current merchant-listed and Worker RPC fixtures now assert 2.5%; explicit historical migration fixtures retain 1% compatibility.
+- [x] PR #68 includes deterministic held-only destination/reclassification materialization, complete first-primary readback, trusted post-fulfillment orchestration, and invocation after successful fulfillment plus ambiguous/repeated fulfillment replay.
+- [x] Repeated fulfillment conservation now accounts for reserve net balance plus committed tree rewards, transaction rewards, and referral Budget Surplus; it does not double-count the original gross reserve after reclassification.
+- [x] CircleCI `ci/circleci: verify` passed on PR #68 head `43e76325de0e173eb23784701b805cdfc5c1552c`.
+- [ ] Still required: scheduled/background retry for pending settlements (current retry is through a safe repeated fulfillment request), populated remote D1 migration/integration, concurrent settlement tests, and full deployed-D1 verification.
+- [ ] PR #68 remains DRAFT and unmerged. Rewards stay held and the referral reserve stays reserved. No eligibility transition, payout, reserve release, production deployment, or public activation is included.
