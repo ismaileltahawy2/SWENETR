@@ -2465,3 +2465,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Final repository-wide pass remains for helper fixtures and any non-obvious insert paths. Do not call P0-A globally closed yet.
 - [ ] Next implementation design checkpoint: define the immutable server-owned currency definition schema and exact column names/types before creating a migration. Preserve legacy NULL and reject precision-dependent claims for legacy unknown sources.
 - No schema, runtime writer, financial status, reserve, payout, or production data changed.
+
+
+## Currency snapshot schema contract specified — 2026-11-03 21:32 UTC
+
+- [x] Specified nullable legacy-compatible `currency_minor_digits` and `currency_definition_version` fields, with initial server-owned EGP definition `EGP / 2 / egp-v1`.
+- [x] Specified exact propagation path: product → order → allocation → all minor-unit and TAHAWY descendants → settlement header → TAHAWY claim book.
+- [x] Specified parent/child equality guards, immutable field extension, legacy NULL fail-closed behavior, and full acceptance-test gate.
+- [x] Updated `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` (commit `f9e95174d2c33952f793d289adc07a642ac1bdf1`).
+- [ ] Implementation has not started. Before migration, perform the final repository-wide insert/read call-site sweep and review the proposed field list against every existing immutable trigger and all fixture helper entry points.
+- [ ] Latest PR #71 SHA CI must be checked; PR #70 failing base remains the merge blocker.
+- No SQL/runtime code, production schema, payout, reserve release, or deployment changed/performed.
