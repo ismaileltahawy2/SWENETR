@@ -23,6 +23,7 @@ type SettlementSession = {
 };
 
 export type ReferralSettlementDatabase = {
+  prepare(sql: string): SettlementStatement;
   withSession(consistency: "first-primary"): SettlementSession;
 };
 
@@ -117,7 +118,7 @@ export async function settleFulfilledReferralAllocation(input: {
     });
     const committedAt = existing?.committed_at ?? toSqliteTimestamp(input.now ?? new Date());
     const materialization = materializeReferralSettlementBatch({
-      db: session,
+      db: input.db,
       snapshot,
       plan,
       treeTahawyPlan,
