@@ -17,6 +17,13 @@ function makeDatabase(input: {
 }) {
   const calls: string[] = [];
   const db: ReferralSettlementDatabase = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async first<T>() { return null as T | null; },
+        async all<T>() { return { results: [] as T[] }; },
+      };
+    },
     withSession() {
       return {
         prepare(sql: string) {
