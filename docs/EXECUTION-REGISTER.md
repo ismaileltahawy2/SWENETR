@@ -2367,3 +2367,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Identified a concrete blocker: existing minor-unit reserve/reward source rows do not snapshot `source_minor_digits`; the reversal writer must not infer it from caller input or a mutable currency lookup. Legacy rows without authoritative precision evidence must fail closed.
 - [x] Identified a second blocker: the current TAHAWY aggregation book supports one exact full reversal per claim, not multiple partial compensations. Its existing unique index and exact-match trigger must remain unchanged until a separately linked partial-compensation model and bridge are reviewed.
 - [ ] No reversal table or writer was added in this slice. No source status, reserve, reward, claim, payout, or balance was changed. Next code slice is to add immutable precision snapshots to new minor-unit source facts and update all corresponding insert writers/tests before introducing reversal evidence tables.
+
+
+## P0-A current financial source/UI inventory refresh — 2026-11-03
+
+- [x] Rechecked PR #71 current head `ba1688de388c9cc1b79c33fe182c5f92335df147`, PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb`, and exact PR #71 CircleCI status: `ci/circleci: verify = success`.
+- [x] Re-traced current branch `src/lib/api/commerce.functions.ts`: fulfillment allocation and four TAHAWY component accruals; held Association minor-unit and TAHAWY rewards; referral reserve hold; authenticated TAHAWY aggregation-choice handler; stockout referral create/candidate handlers; owner-only Budget Surplus read.
+- [x] Reconciled UI evidence: `/dashboard` calls stockout referral handlers and exposes merchant product/order interactions; `/developer` consumes the owner-only Budget Surplus read and project-share policy metadata. Current route tree contains no dedicated wallet route.
+- [x] Recorded that migration `0072` has source currency/precision/amount/FX snapshots for aggregation claims, while minor-unit reserves/rewards and Association TAHAWY reward source rows lack their own immutable source precision snapshots. Existing full-claim reversal guard remains unchanged.
+- [x] Recorded the deprecated 1% / 50-40-10 compatibility helper versus the current 250-basis-point fee and 50/20/20/10 component allocator; no historical rows or helper were rewritten.
+- [ ] P0-A remains in progress: enumerate every writer/read consumer and resolve the authoritative currency-precision origin at immutable order/deal snapshot level before schema changes.
+- [ ] P0-B source-context contract and precision snapshots must precede P1 reversal persistence. PR #71 stays Draft; no migration, payout, reserve release, deployment, or real-money movement.
+- [ ] No tests were run by this documentation-only refresh. The cited CircleCI success applies only to the pre-refresh PR #71 head above, not the documentation commit created here.
