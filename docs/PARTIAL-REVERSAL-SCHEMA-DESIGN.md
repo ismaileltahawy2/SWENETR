@@ -1,0 +1,62 @@
+# Partial ledger reversal schema design
+
+Date: 2026-11-03  
+Status: design checkpoint; no reversal persistence or activation
+
+## Non-negotiable invariants
+
+1. A reversal is a new append-only fact linked to exactly one original source earning. Original rows and prior reversal rows are never updated or deleted.
+2. Cumulative reversals are bounded by the original earning in the source ledger's own exact unit and context.
+3. Each source family has independent evidence and foreign-key lineage. A commission reserve reversal cannot compensate a referral reward; a referral reward reversal cannot compensate a TAHAWY claim.
+4. Idempotency is durable and source-scoped. Same key + identical canonical payload reconciles to the existing row; same key + different payload is a conflict. A distinct key is not permission to reverse the same source twice beyond its remaining amount.
+5. Validate and append under a serialized database transaction. After an ambiguous acknowledgement, read back from the authoritative D1 primary and report success only when the exact committed row is proven.
+6. No status transition, payout, reserve release, refund, chargeback, live-currency transfer, or real-money movement is authorized by this design.
+
+## Source families and current schema gaps
+
+### Commission reserves
+
+Source: `commission_reserves` (linked to `commission_allocations`). Existing facts include reserve amount in integer minor units, currency, bucket, reason, and status. The source row does not snapshot currency minor-digit precision. The allocation likewise records currency and minor-unit values but no precision snapshot. A reversal row must therefore not guess precision from a mutable external currency table.
+
+Required next schema step: add an immutable source precision snapshot for newly created reserve rows and a source-specific append-only reversal table with a foreign key to `commission_reserves`. Existing rows with no trustworthy precision snapshot must remain ineligible for automated reversal until reconciled from authoritative historical evidence. The writer must check the reserve remains in an allowed held/reserved state and must not change its status.
+
+### Registration-referral rewards
+
+Sources: `referral_tree_rewards`. Existing rows have allocation/order/beneficiary linkage, amount in minor units, currency, rule and ancestry evidence. They do not store source currency minor digits. Add a source precision snapshot to new reward facts before a reversal writer can accept them. Use a dedicated reversal evidence table with an FK to the exact reward row.
+
+### Transaction-referral rewards
+
+Source: `transaction_referral_rewards`. Existing rows carry allocation/order/beneficiary/referred-to linkage, amount in minor units, currency and eligibility evidence, but no currency precision snapshot. Keep its reversal evidence separate from registration-referral rewards despite both being referral components.
+
+### Association rewards
+
+Minor-unit source: `association_pool_rewards`. It has source amount and currency but no precision snapshot; it needs its own source precision fact and dedicated reversal evidence.
+
+TAHAWY source: `association_reward_tahawy`. It stores integer-string TAHAWY units and currency, but not source minor digits. Its reversal evidence must remain separate from the minor-unit Association reward. Do not infer precision from TAHAWY unit count.
+
+### TAHAWY aggregation claims
+
+Source: `tahawy_aggregation_book_entries` claim rows already preserve source currency, source minor digits, source amount, FX snapshot context and source-entitlement identity. However, the current book's legacy reversal model is a single exact full compensation, enforced by a unique index on `compensates_entry_id` and equality checks against the claim. It cannot represent multiple partial compensations.
+
+Required next schema step: a distinct append-only partial-compensation table linked by FK to one claim row, storing canonical positive integer-string TAHAWY amount and an immutable copy of source currency/precision and FX context. Do not repurpose the legacy full-reversal row or weaken its trigger/index. Until a reviewed bridge is designed, partial compensation evidence must not authorize claim status changes or downstream currency/SWENETR actions.
+
+## Atomic writer contract
+
+- Resolve the source by exact typed source ID; never accept caller-provided original amount/context as authoritative.
+- Load original source facts and all prior source-specific reversals inside the serialized transaction.
+- Parse integer minor-unit ledgers only as safe bounded integers; parse TAHAWY amounts as canonical bounded decimal-free integer strings using BigInt. Never use SQLite SUM or numeric casts for arbitrary-precision TAHAWY totals.
+- Check source currency, source minor digits, amount scale/representation, source status, and immutable identity.
+- Enforce a unique source-scoped idempotency key. On uniqueness conflict, fetch the existing row and compare every canonical payload field; exact equality is replay, otherwise conflict.
+- Insert only the compensating fact. Do not mutate the original earning or release/reverse the reserve/reward status in this phase.
+- Check affected-row count and read back the inserted row from the authoritative database after uncertain acknowledgement.
+- D1 concurrency and fault-injection tests must prove within-cap concurrent partial reversals, over-cap race rejection, same-key exact replay, different-payload key conflict, distinct-key boundedness, and rollback at every write boundary.
+
+## Ordered implementation gates
+
+1. Add source precision snapshots to new source facts, with fail-closed behavior for legacy rows lacking reliable precision. Update every source writer and its migration tests.
+2. Add source-specific append-only evidence tables and SQLite guards; do not build a generic polymorphic table without enforceable source foreign keys.
+3. Implement one typed source writer at a time, beginning with commission reserves, then each reward family, then TAHAWY claim partial compensation.
+4. Prove atomic serialization, idempotency, readback, concurrency and rollback in disposable Worker/D1 tests.
+5. Independent finance and legal review before any state transition or activation.
+
+This document is a design contract only. It does not authorize production migration, payout, reversal execution, or money movement.
