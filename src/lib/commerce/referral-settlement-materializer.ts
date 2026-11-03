@@ -25,6 +25,8 @@ export type ReferralSettlementMaterialization = {
     attributionSnapshotJson: string;
     committedAt: string;
     actorUserId: string;
+    auditId: string;
+    referralPoolMinor: number;
     reclassifications: Array<{
       id: string;
       componentKey: "referral_tree" | "transaction_referral";
@@ -57,6 +59,7 @@ export type ReferralSettlementMaterialization = {
       reason: "no_referral_attribution" | "referral_minor_unit_remainder";
       amountMinor: number;
       currency: string;
+      idempotencyKey: string;
     }>;
     budgetSurplusTahawy: Array<{
       id: string;
@@ -64,6 +67,7 @@ export type ReferralSettlementMaterialization = {
       amountTahawy: string;
       currency: string;
       reason: "confirmed_unearned" | "fractional_settlement_remainder";
+      idempotencyKey: string;
     }>;
     treePathRows: ReturnType<typeof materializeReferralTreePathContributions>;
     routeRoleRows: ReturnType<typeof materializeTransactionReferralRouteRoles>;
@@ -229,6 +233,7 @@ export function materializeReferralSettlementBatch(input: {
       reason: item.reason,
       amountMinor: item.amountMinor,
       currency: snapshot.currency,
+      idempotencyKey: stableIdentity("referral-budget-surplus-key", snapshot.allocationId, item.reason),
     };
   });
   const surplusByReason = new Map(budgetSurplus.map((item) => [item.reason, item]));
@@ -250,6 +255,7 @@ export function materializeReferralSettlementBatch(input: {
       amountTahawy: treeTahawyPlan.unearnedTahawy.toString(),
       currency: snapshot.currency,
       reason: "confirmed_unearned",
+      idempotencyKey: stableIdentity("referral-tree-tahawy-surplus-key", snapshot.allocationId, "confirmed_unearned"),
     });
   }
   if (treeTahawyPlan.fractionalRemainderTahawy > 0n) {
@@ -259,6 +265,7 @@ export function materializeReferralSettlementBatch(input: {
       amountTahawy: treeTahawyPlan.fractionalRemainderTahawy.toString(),
       currency: snapshot.currency,
       reason: "fractional_settlement_remainder",
+      idempotencyKey: stableIdentity("referral-tree-tahawy-surplus-key", snapshot.allocationId, "fractional_settlement_remainder"),
     });
   }
 
@@ -374,7 +381,7 @@ export function materializeReferralSettlementBatch(input: {
       phase: "destination",
       statement: input.db.prepare(
         "INSERT INTO budget_surplus_entries (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key) VALUES (?,?,'referral',?,?,?,?)",
-      ).bind(surplus.id, snapshot.allocationId, surplus.amountMinor, surplus.currency, surplus.reason, stableIdentity("referral-budget-surplus-key", snapshot.allocationId, surplus.reason)),
+      ).bind(surplus.id, snapshot.allocationId, surplus.amountMinor, surplus.currency, surplus.reason, surplus.idempotencyKey),
     });
   }
 
@@ -383,7 +390,7 @@ export function materializeReferralSettlementBatch(input: {
       phase: "destination",
       statement: input.db.prepare(
         "INSERT INTO budget_surplus_tahawy_entries (id,allocation_id,component_key,amount_tahawy,currency,reason,idempotency_key) VALUES (?,?,?,?,?,?,?)",
-      ).bind(surplus.id, snapshot.allocationId, surplus.componentKey, surplus.amountTahawy, surplus.currency, surplus.reason, stableIdentity("referral-tree-tahawy-surplus-key", snapshot.allocationId, surplus.reason)),
+      ).bind(surplus.id, snapshot.allocationId, surplus.componentKey, surplus.amountTahawy, surplus.currency, surplus.reason, surplus.idempotencyKey),
     });
   }
 
@@ -426,6 +433,8 @@ export function materializeReferralSettlementBatch(input: {
       attributionSnapshotJson,
       committedAt: input.committedAt,
       actorUserId: input.actorUserId,
+      auditId,
+      referralPoolMinor: plan.allocationReferralShareMinor,
       reclassifications,
       treeRewards,
       transactionRewards,
