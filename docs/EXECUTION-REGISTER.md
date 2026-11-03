@@ -2476,3 +2476,16 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Implementation has not started. Before migration, perform the final repository-wide insert/read call-site sweep and review the proposed field list against every existing immutable trigger and all fixture helper entry points.
 - [ ] Latest PR #71 SHA CI must be checked; PR #70 failing base remains the merge blocker.
 - No SQL/runtime code, production schema, payout, reserve release, or deployment changed/performed.
+
+
+## Precision guard + expanded fixture sweep — 2026-11-03 21:35 UTC
+
+- [x] Audited the key immutable triggers: order commercial snapshot (`0062`), commission allocation financial facts (`0034`), Association reward financial facts (`0031`), referral allocation/order/currency consistency (`0097`, `0100`), and downstream TAHAWY/referral settlement guards.
+- [x] Mapped production writes in product creation, atomic order placement, fulfillment allocation/descendant batch, and referral settlement bulk writer.
+- [x] Confirmed the claim-time precision provenance defect: `recordMyTahawyAggregationChoice` currently resolves exponent from the current currency registry instead of the exact source allocation.
+- [x] Confirmed UI read/display dependencies: owner Budget Surplus grouping omits precision/version; developer display derives digits from runtime `Intl`; dashboard formatter assumes two digits.
+- [x] Expanded direct-SQL fixture inventory; identified high-impact suites including `commerce-ledger-sqlite`, `referral-settlement-writer-sqlite`, `order-fulfillment-idempotency`, and commission/order/Association/TAHAWY test families.
+- [x] Updated `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `185b31c77dcc096cc4ddf7cb1f56423b0b4dd802`).
+- [ ] Full sweep across all 70 test files and shared fixture helpers remains open. No migration authored yet; do not mark P0-A closed.
+- [ ] Latest PR #71 CI status is pending; PR #70 base CI remains failure. PR #71 remains Draft and unmerged.
+- No SQL/runtime code, production data, money movement, payout, reserve release, or deployment changed/performed.
