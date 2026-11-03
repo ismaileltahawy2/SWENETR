@@ -109,3 +109,14 @@ This corrects/clarifies the scope of the earlier referral gap note after tracing
 2. Resolve the source precision origin at the immutable order/deal snapshot layer. Do not accept caller-supplied precision or infer legacy precision from mutable currency metadata.
 3. Only after the inventory and P0-B source-context contract are accepted, add precision snapshots to new source facts and update every writer/test. Legacy rows without authoritative evidence remain fail-closed.
 4. Resume the P1 partial-reversal schema/writer only after those P0 dependencies are satisfied. PR #71 remains Draft and no financial activation is implied.
+
+
+## P0-B currency precision origin — verified source trace (2026-11-03)
+
+- `createProduct` currently validates price using `majorToMinorUnits(price, 2)` and inserts currency as hard-coded `EGP`. This is the present source of the two-digit assumption, but the exponent and currency-definition version are not persisted on the product.
+- `placeOrder` reads product price/currency and writes the order's integer minor-unit commercial snapshot; it does not persist the currency exponent.
+- Migration `0062_order_snapshot_immutable.sql` freezes the current commercial fields but has no precision/version fields to freeze.
+- Fulfillment copies order currency and gross minor units into `commission_allocations`; it does not copy a source precision snapshot.
+- Minor-unit reserve/reward families inherit allocation currency without source precision: `commission_reserves`, `referral_tree_rewards`, `transaction_referral_rewards`, and `association_pool_rewards`.
+- FX `currency_conversions` rows have source/target minor digits, but that is conversion-specific context and cannot replace the order's original precision snapshot.
+- The full contract and dependency sequence are now recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. It keeps historical rows nullable/fail-closed, prohibits reconstructing precision from mutable metadata, and retains EGP-only product creation until broader currency support is explicitly approved.
