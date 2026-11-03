@@ -2454,3 +2454,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Identified Budget Surplus aggregation currently grouped by currency/bucket and TAHAWY contexts by currency/minor digits; add definition version to both grouping keys when introduced.
 - [ ] P0-A still open pending final fixture/read consumer sweep. No migration or runtime code changed.
 - [ ] Current latest PR #71 CI status must be checked on the exact newest documentation SHA; the earlier `05b416b...` pass does not transfer to later commits. PR #70 remains the failing base.
+
+
+## P0-A core fixture boundary closure — 2026-11-03 21:31 UTC
+
+- [x] Re-audited the current branch's core schema, commission basis, fulfillment idempotency, referral settlement SQLite, TAHAWY aggregation book, and TAHAWY context-integrity fixtures.
+- [x] Recorded the two independent atomic write boundaries: fulfillment D1 batch and referral-settlement D1 writer, including the required snapshot propagation and rollback assertions.
+- [x] Recorded exact source read consumers: owner Budget Surplus ledger, TAHAWY aggregation book, both TAHAWY entitlement claim branches, and fulfillment conservation checks.
+- [x] Updated `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `b9e61fa602a8ccede4e06ff2823d6c812430831b`).
+- [ ] Final repository-wide pass remains for helper fixtures and any non-obvious insert paths. Do not call P0-A globally closed yet.
+- [ ] Next implementation design checkpoint: define the immutable server-owned currency definition schema and exact column names/types before creating a migration. Preserve legacy NULL and reject precision-dependent claims for legacy unknown sources.
+- No schema, runtime writer, financial status, reserve, payout, or production data changed.
