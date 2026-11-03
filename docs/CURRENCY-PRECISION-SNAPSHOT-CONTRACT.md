@@ -42,3 +42,18 @@
 - It does not authorize converting all products to arbitrary currencies.
 - Existing 1% / 50-40-10 helper remains deprecated historical compatibility; new orders continue using the separately versioned 250bp / 50-20-20-10 policy.
 - No production database or live money path is changed by this design document.
+
+
+## 5. Expanded downstream writer inventory
+
+A second exact-branch scan identified additional financial amount-bearing rows that must be included in the propagation matrix; the first pass's list was not exhaustive:
+
+- `budget_surplus_entries`: minor-unit amount + currency; inserted from the fulfillment path for Association remainder and by the referral settlement writer through bulk JSON inserts.
+- `commission_reserve_reclassifications`: minor-unit amount + currency; inserted in the same atomic settlement batch. It is immutable evidence connecting the held reserve to a reward/surplus destination.
+- `referral_tree_reward_path_contributions`: minor-unit path contribution + currency; inserted as child evidence for aggregate tree rewards. It is not a separate payout destination, but its amount must remain tied to the same allocation context.
+- `referral_tree_rewards` and `transaction_referral_rewards`: inserted by `src/lib/commerce/referral-settlement-writer.ts` using the shared `addBulk` helper and `json_each(?)`, not by direct SQL statements in the API handler.
+- `transaction_referral_reward_route_participants`: no amount column; it is route-role evidence and needs no independent monetary precision field, but its identity must remain tied to the settlement and reward.
+- `commission_referral_settlements`: stores currency but no amount; its currency must continue to match the allocation/reserve. It is a settlement header, not a monetary destination.
+- `commission_component_accruals` and `association_reward_tahawy`: TAHAWY integer-text facts. Their currency is source context, but the original sale minor-unit exponent must be inherited/traceable through the allocation and order snapshot, not reconstructed from TAHAWY values.
+
+The full propagation matrix therefore includes: `orders` → `commission_allocations` → `commission_reserves`, `association_pool_rewards`, `referral_tree_rewards`, `transaction_referral_rewards`, `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. The two TAHAWY reward/accrual families must reference the same allocation source context. Child evidence rows must be database-checked against the parent snapshot; they are not independent source-of-truth rows.
