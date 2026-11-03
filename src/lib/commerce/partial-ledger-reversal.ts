@@ -1,0 +1,134 @@
+/**
+ * Exact, pure validation for immutable partial ledger reversals.
+ *
+ * This helper does not persist, authorize, or settle reversals. The database
+ * writer must serialize the read/validate/append sequence and enforce the same
+ * source/context/idempotency constraints atomically.
+ */
+
+export type ExactLedgerAmount = {
+  amount: string;
+  currency: string;
+  sourceMinorDigits: number;
+};
+
+export type PartialReversalValidationInput = {
+  original: ExactLedgerAmount;
+  priorReversals: readonly ExactLedgerAmount[];
+  candidate: ExactLedgerAmount;
+};
+
+export type PartialReversalValidation = {
+  currency: string;
+  sourceMinorDigits: number;
+  amountScale: number;
+  originalCoefficient: bigint;
+  priorReversedCoefficient: bigint;
+  candidateCoefficient: bigint;
+  cumulativeReversedCoefficient: bigint;
+  remainingCoefficient: bigint;
+};
+
+type ParsedAmount = {
+  coefficient: bigint;
+  scale: number;
+};
+
+function parseCanonicalAmount(value: string): ParsedAmount {
+  if (typeof value !== "string") {
+    throw new TypeError("Ledger reversal amounts must be exact decimal strings");
+  }
+  const match = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(value);
+  if (!match) {
+    throw new TypeError("Ledger reversal amount must be a canonical non-negative decimal string");
+  }
+  const fraction = match[2] ?? "";
+  if (fraction.length > 18) {
+    throw new RangeError("Ledger reversal amount scale exceeds the supported exact precision");
+  }
+  const coefficient = BigInt(match[1] + fraction);
+  if (coefficient <= 0n) {
+    throw new RangeError("Ledger reversal amount must be positive");
+  }
+  return { coefficient, scale: fraction.length };
+}
+
+function assertContext(
+  value: ExactLedgerAmount,
+  expected: { currency: string; sourceMinorDigits: number; amountScale: number },
+  label: string,
+): ParsedAmount {
+  if (
+    !value ||
+    typeof value.currency !== "string" ||
+    !/^[A-Z]{3}$/.test(value.currency) ||
+    value.currency !== expected.currency
+  ) {
+    throw new TypeError(`${label} currency context does not match the original earning`);
+  }
+  if (
+    !Number.isInteger(value.sourceMinorDigits) ||
+    value.sourceMinorDigits < 0 ||
+    value.sourceMinorDigits > 4 ||
+    value.sourceMinorDigits !== expected.sourceMinorDigits
+  ) {
+    throw new TypeError(`${label} source precision context does not match the original earning`);
+  }
+  const parsed = parseCanonicalAmount(value.amount);
+  if (parsed.scale !== expected.amountScale) {
+    throw new TypeError(`${label} amount scale does not match the original earning`);
+  }
+  return parsed;
+}
+
+/**
+ * Validate a proposed partial reversal against the original earning and all
+ * previously appended reversals. Call only with authoritative ledger rows.
+ * Every amount is parsed as BigInt; no floating-point or SQLite numeric SUM is used.
+ */
+export function validatePartialLedgerReversal(
+  input: PartialReversalValidationInput,
+): PartialReversalValidation {
+  const { original, candidate } = input;
+  if (
+    !original ||
+    typeof original.currency !== "string" ||
+    !/^[A-Z]{3}$/.test(original.currency) ||
+    !Number.isInteger(original.sourceMinorDigits) ||
+    original.sourceMinorDigits < 0 ||
+    original.sourceMinorDigits > 4
+  ) {
+    throw new TypeError("Original earning currency context is invalid");
+  }
+
+  const parsedOriginal = parseCanonicalAmount(original.amount);
+  const context = {
+    currency: original.currency,
+    sourceMinorDigits: original.sourceMinorDigits,
+    amountScale: parsedOriginal.scale,
+  };
+
+  let priorReversedCoefficient = 0n;
+  for (const [index, reversal] of input.priorReversals.entries()) {
+    const parsed = assertContext(reversal, context, `Prior reversal ${index + 1}`);
+    priorReversedCoefficient += parsed.coefficient;
+    if (priorReversedCoefficient > parsedOriginal.coefficient) {
+      throw new RangeError("Prior reversals already exceed the original earning");
+    }
+  }
+
+  const parsedCandidate = assertContext(candidate, context, "Candidate reversal");
+  const cumulativeReversedCoefficient = priorReversedCoefficient + parsedCandidate.coefficient;
+  if (cumulativeReversedCoefficient > parsedOriginal.coefficient) {
+    throw new RangeError("Cumulative reversals cannot exceed the original earning");
+  }
+
+  return {
+    ...context,
+    originalCoefficient: parsedOriginal.coefficient,
+    priorReversedCoefficient,
+    candidateCoefficient: parsedCandidate.coefficient,
+    cumulativeReversedCoefficient,
+    remainingCoefficient: parsedOriginal.coefficient - cumulativeReversedCoefficient,
+  };
+}
