@@ -120,6 +120,14 @@ export function buildReferralSettlementPlan(
   if (!Array.isArray(verifiedMerchantAncestries)) {
     throw new TypeError("verifiedMerchantAncestries must be an array");
   }
+  // Migration 0148 stores the geometric numerator in a signed SQLite INTEGER
+  // constrained to 2^52. Depth 52 is therefore the deepest persistable node.
+  if (verifiedCustomerRootToLeafUserIds.length > 53) {
+    throw new RangeError("customer referral ancestry exceeds the persisted depth limit of 52");
+  }
+  if (verifiedMerchantAncestries.some((item) => item.rootToLeafUserIds.length > 53)) {
+    throw new RangeError("merchant referral ancestry exceeds the persisted depth limit of 52");
+  }
   const merchantIds = verifiedMerchantAncestries.map((item) => item.merchantId);
   if (merchantIds.some((id) => typeof id !== "string" || !id.trim() || id !== id.trim())) {
     throw new TypeError("merchant ancestry ids must be non-empty trimmed strings");
