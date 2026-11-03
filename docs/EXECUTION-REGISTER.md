@@ -2310,3 +2310,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added pure tests for the maximum three-hop chain A→B→C→D, direct next-hop targets (A→B, B→C, C→D), terminal D→NULL, the middle/third merchant's receiver+source roles, and rejection of a numerically sequential but disconnected A→B then X→C route.
 - [x] CircleCI `ci/circleci: verify` passed on exact source/test head `047028b96a218be25602c66b6b90f9ee6c7f6dbe` (2026-11-03 20:28 UTC).
 - [ ] Confirm CI on the follow-up documentation head before treating the documentation update as verified. No local Bun run is claimed.
+
+
+## Remaining Issue #58 verification matrix — 2026-11-03
+
+- [x] The current Worker/D1 integration harness proves the no-attribution fallback is written atomically to referral Budget Surplus, with same-allocation response-loss retry, concurrent same-allocation calls, actor authorization, reserve conservation, and held-only status.
+- [x] SQLite and pure-planner coverage separately exercises customer-only registration ancestry, merchant-only ancestry, both sides, no attribution, equal horizontal merchant cohort, missing beneficiaries, and explicit surplus reasons.
+- [ ] Do not treat those separate unit/SQLite tests as substitutes for the full real Worker/D1 matrix. Still required: registration-only, transaction-route-only, both components together, mixed surplus reasons, and exact per-component/aggregate conservation on migrated D1.
+- [ ] Expand real Worker/D1 fault injection across each destination/reclassification write and immediately before final commit; prove full rollback and safe retry for every injection point.
+- [ ] Keep Issue #58 open and PR #70 Draft until the remaining D1 scenarios, independent finance review, and legal/payment-provider review are complete. All rewards remain held; no payout or reserve release is enabled.
