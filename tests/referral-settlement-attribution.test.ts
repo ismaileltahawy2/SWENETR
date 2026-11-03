@@ -69,8 +69,8 @@ function dbReader(options: {
               }
               if (sql.includes("FROM stockout_route_order_fulfillment_evidence e") && sql.includes("s.id=?")) {
                 return { results: (options.participants ?? [
-                  { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
-                  { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
+                  { evidence_id: "fulfillment-1:hop-a-b", route_id: "hop-a-b", order_snapshot_id: "snapshot-order-1", chain_id: "chain-a-b-c", hop_id: "hop-a-b", sequence_no: 1, order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-a", receiving_merchant_id: "merchant-b", attempt_no: 1 },
+                  { evidence_id: "fulfillment-1:hop-b-c", route_id: "hop-b-c", order_snapshot_id: "snapshot-order-1", chain_id: "chain-a-b-c", hop_id: "hop-b-c", sequence_no: 2, order_id: "order-1", allocation_id: "allocation-1", original_merchant_id: "merchant-b", receiving_merchant_id: "merchant-c", attempt_no: 2 },
                 ]) as T[] };
               }
               throw new Error("Unexpected query in attribution test");
@@ -99,8 +99,8 @@ test("derives verified registration ancestry and distinct route merchants from p
     eligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
     routeIds: ["hop-a-b", "hop-b-c"],
     routeParticipants: [
-      { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
-      { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
+      { evidenceId: "fulfillment-1:hop-a-b", routeId: "hop-a-b", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-a-b", sequenceNo: 1, orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-a", receivingMerchantId: "merchant-b", attemptNo: 1 },
+      { evidenceId: "fulfillment-1:hop-b-c", routeId: "hop-b-c", orderSnapshotId: "snapshot-order-1", chainId: "chain-a-b-c", hopId: "hop-b-c", sequenceNo: 2, orderId: "order-1", allocationId: "allocation-1", originalMerchantId: "merchant-b", receivingMerchantId: "merchant-c", attemptNo: 2 },
     ],
     hasRegistrationAttribution: true,
     hasMerchantRegistrationAttribution: true,
