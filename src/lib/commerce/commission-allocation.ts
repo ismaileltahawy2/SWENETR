@@ -62,7 +62,7 @@ function assertMinorAmount(value: number, label: string): void {
   }
 }
 
-/** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
+/** @deprecated Historical 1% / 50-40-10 compatibility only. New orders must use calculateCurrentCommissionFee and calculateFixedCommissionComponents. */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
   const commissionMinor = Number(
