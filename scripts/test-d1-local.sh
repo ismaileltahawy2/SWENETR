@@ -154,7 +154,7 @@ done
 
 # The live transaction-referral target is nullable for terminal route participants.
 TARGET_NULLABILITY_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT \"notnull\" FROM pragma_table_info('transaction_referral_rewards') WHERE name='referred_to_merchant_id';")"
-printf '%s\\n' "$TARGET_NULLABILITY_CHECK"
+printf '%s\n' "$TARGET_NULLABILITY_CHECK"
 printf '%s' "$TARGET_NULLABILITY_CHECK" | grep -Eq '(^|[^0-9])0([^0-9]|$)' || {
   echo "D1 smoke check failed: transaction_referral_rewards.referred_to_merchant_id must be nullable" >&2
   exit 1
@@ -162,7 +162,7 @@ printf '%s' "$TARGET_NULLABILITY_CHECK" | grep -Eq '(^|[^0-9])0([^0-9]|$)' || {
 
 for COLUMN in reward_id legacy_referred_to_merchant_id; do
   LEGACY_TARGET_COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('transaction_referral_reward_legacy_targets') WHERE name='$COLUMN';")"
-  printf '%s\\n' "$LEGACY_TARGET_COLUMN_CHECK"
+  printf '%s\n' "$LEGACY_TARGET_COLUMN_CHECK"
   printf '%s' "$LEGACY_TARGET_COLUMN_CHECK" | grep -Fq "$COLUMN" || {
     echo "D1 smoke check failed: legacy target archive column $COLUMN is missing" >&2
     exit 1
