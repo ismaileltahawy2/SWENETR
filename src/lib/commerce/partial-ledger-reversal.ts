@@ -34,6 +34,8 @@ type ParsedAmount = {
   scale: number;
 };
 
+const MAX_LEDGER_AMOUNT_INTEGER_DIGITS = 256;
+
 function parseCanonicalAmount(value: string): ParsedAmount {
   if (typeof value !== "string") {
     throw new TypeError("Ledger reversal amounts must be exact decimal strings");
@@ -41,6 +43,10 @@ function parseCanonicalAmount(value: string): ParsedAmount {
   const match = /^(0|[1-9][0-9]*)(?:\.([0-9]+))?$/.exec(value);
   if (!match) {
     throw new TypeError("Ledger reversal amount must be a canonical non-negative decimal string");
+  }
+  const integerDigits = match[1].length;
+  if (integerDigits > MAX_LEDGER_AMOUNT_INTEGER_DIGITS) {
+    throw new RangeError("Ledger reversal integer precision exceeds the supported exact bound");
   }
   const fraction = match[2] ?? "";
   if (fraction.length > 18) {
@@ -89,6 +95,9 @@ function assertContext(
 export function validatePartialLedgerReversal(
   input: PartialReversalValidationInput,
 ): PartialReversalValidation {
+  if (!input || !Array.isArray(input.priorReversals)) {
+    throw new TypeError("Partial reversal input must include an original, candidate, and prior reversal array");
+  }
   const { original, candidate } = input;
   if (
     !original ||
