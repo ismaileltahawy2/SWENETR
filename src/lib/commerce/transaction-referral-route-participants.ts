@@ -154,6 +154,18 @@ export function materializeTransactionReferralBeneficiaryAttributions(
     beneficiaries.set(participant.receivingMerchantId, receiver);
   }
 
+  const beneficiaryIds = [...beneficiaries.keys()].sort();
+  const expectedBeneficiaryIds = [...snapshot.transactionReferral.beneficiaryMerchantIds].sort();
+  const expectedReceiverIds = [...new Set(participants.map((participant) => participant.receivingMerchantId))].sort();
+  const expectedHopIds = participants.map((participant) => participant.hopId);
+  if (
+    JSON.stringify(beneficiaryIds) !== JSON.stringify(expectedBeneficiaryIds)
+    || JSON.stringify(expectedReceiverIds) !== JSON.stringify([...snapshot.transactionReferral.merchantIds].sort())
+    || JSON.stringify(expectedHopIds) !== JSON.stringify(snapshot.transactionReferral.routeIds)
+  ) {
+    throw new RangeError("transaction referral summary cohorts must match the exact ordered route participant evidence");
+  }
+
   return [...beneficiaries.entries()]
     .map(([beneficiaryMerchantId, attribution]) => ({
       beneficiaryMerchantId,
