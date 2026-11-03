@@ -2288,3 +2288,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Confirmed CI success for inspected source head `96aac20438ada56cb03f7fb4b5d1e6815e2c0307` (`ci/circleci: verify`). This does not verify the documentation commits just created or remote/populated D1 behavior.
 - [ ] Verify CI on the new documentation head and re-check the latest branch/PR status before treating it as green.
 - [ ] Continue Issue #58: materialize and verify the complete settlement writer/readback boundary, then integrate the automatic post-fulfillment system step. Keep all rewards/reserves held; no payout, reserve release, production migration, merge or deployment is authorized by this checkpoint.
+
+
+## Automatic held-referral settlement after fulfillment — 2026-11-03
+
+- [x] Ported the verified allocation-scoped held-referral settlement writer from PR #67 onto the 2.5% commission branch in PR #69. The endpoint accepts only an allocation ID and derives source facts from the authenticated merchant plus first-primary D1 reads.
+- [x] Added the SQLite writer regression suite and the actual Worker/D1 RPC test cases for audit-failure rollback, lost-response retry, concurrent same-allocation calls, actor authorization, reserve conservation, and held-only state. The RPC fixture now uses the 2.5% commission amount: EGP 10.00 gross in minor units is 25 minor units commission, split 13/5/5/2 under 50/20/20/10.
+- [x] PR #69 exact head `fa488e1ba16467da4312f0ab9d4faffe71728d0e` reports CircleCI `ci/circleci: verify = success`. This verified the writer-port branch, not the later automatic-invocation changes.
+- [x] PR #70 adds post-fulfillment invocation and retry-on-replayed-fulfillment. A failed settlement leaves the order fulfilled but returns `settlementPending=true`; the referral reserve remains held and a replay retries the same allocation-scoped settlement.
+- [x] Corrected fulfillment replay conservation to sum pending reserve balance + held tree rewards + held transaction rewards + referral Budget Surplus. This avoids counting the original reserve gross a second time after reclassification.
+- [x] Extended Worker/D1 RPC scenarios to inject audit failure during automatic settlement, verify no partial settlement facts and unchanged pending reserve, remove the injected failure, retry fulfillment, and verify a committed settlement with zero pending / full consumed reserve balance.
+- [ ] CircleCI verification for PR #70's current exact head is pending. No local Bun run is claimed.
+- [ ] After CI passes, review the exact worker result and remaining integration behavior before moving PR #70 out of Draft. No merge, production migration, deployment, reserve release, or payout is authorized.
