@@ -171,3 +171,45 @@ The aggregation-choice handler currently resolves precision from a mutable curre
 ### Remaining P0-A work
 
 This pass enumerated the primary writer paths, not every historical migration seed, fixture, consumer query, or read-model join. Before schema edits, still enumerate all insert/update/select call sites and tests for each listed family, including migrations and test fixtures, then record exact source paths and test coverage. No code/schema behavior changed in this checkpoint.
+
+
+## P0-A migration and fixture audit checkpoint — 2026-11-03 21:25 UTC
+
+### Migration ordering finding
+
+- The branch contains 155 SQL migration files. Full filenames are unique, and the existing `tests/schema.test.ts` sorts the full filenames lexically before applying them in SQLite.
+- Repeated numeric prefixes are already an explicit tested historical condition: `0116` (2 files), `0117` (2), `0118` (3), `0119` (2), `0122` (2), and `0123` (2). The schema test asserts this exact set. Do not rename or reorder historical migrations. New migration naming must preserve the repository's lexical application behavior and be verified through the full schema test.
+
+### Existing schema contracts that a precision migration must extend
+
+- `0050_commerce_currency_code_shape.sql` validates three-letter uppercase codes only; it deliberately does not establish supported-currency precision.
+- `0055_commerce_money_safe_integer_bounds.sql` and `0083`–`0085` enforce integer minor-unit bounds, but do not persist currency exponent/version.
+- `0062_order_snapshot_immutable.sql` freezes product/order commercial fields. Any new order precision and currency-definition-version fields must be added to its immutable comparison in a later migration; do not edit historical migration files.
+- `0151_commission_rate_250bp_versioned.sql` demonstrates the correct historical-snapshot pattern: old allocations retain the 100bp default/version; new allocations explicitly write the approved 250bp version. Currency definition versioning should follow this additive, immutable snapshot pattern, not rewrite prior facts.
+- `0018_currency_conversion_snapshots.sql` stores source/target minor digits for FX conversions. Those fields describe the conversion snapshot and are not a substitute for the original sale's order-time currency definition.
+- `0072_tahawy_aggregation_book.sql` already stores `source_minor_digits` as a required claim-context field and requires reversal equality. The missing piece is provenance: the claim handler currently derives this value from the live registry instead of the immutable source order/allocation.
+
+### Focused fixture/test impact identified
+
+- `tests/schema.test.ts` applies every migration in sorted filename order and contains shared commerce seed helpers. It also explicitly tests the duplicate-prefix set above.
+- `tests/commission-basis-invariants.test.ts` contains numerous direct product/order/allocation fixtures across legacy and current rate-version scenarios; this is a high-impact fixture file for new NOT NULL-on-new-write snapshot requirements.
+- `tests/order-fulfillment-idempotency.test.ts` directly seeds products, orders, allocations, and reserves across fulfillment/replay/failure cases.
+- `tests/referral-settlement-writer-sqlite.test.ts` seeds product/order/allocation/reserve facts for the settlement writer's SQLite integration coverage.
+- `tests/tahawy-aggregation-book.test.ts` seeds product/order/allocation, referral and Association entitlements, and TAHAWY book claims; it must prove precision is read from the linked source snapshot and reject mismatches/legacy nulls.
+- `tests/tahawy-aggregation-context-integrity.test.ts` also seeds a referral entitlement and validates source ownership, lifecycle, and precision-preserving reversals.
+- `tests/order-placement-stock-claim.test.ts` has intentionally minimal product/order fixtures for stock-claim and conditional-write guards. New source precision columns must not accidentally make unrelated stock-only fixtures require fake financial facts; use nullable legacy-compatible columns and explicit constraints only where a monetary source is created.
+- `tests/merchant-dashboard-attribution.test.ts` uses intentionally partial product/order rows for read-model attribution; keep those non-financial projections compatible with legacy nullable snapshots.
+- `tests/currency-minor-units.test.ts` and `tests/major-to-minor-units.test.ts` test runtime arithmetic/metadata behavior, not immutable source provenance. Add separate tests for versioned currency definitions and snapshot propagation rather than overloading arithmetic tests.
+
+### Implementation guardrails sharpened
+
+1. Preserve historical migration files and duplicate prefixes; add one new additive migration using a unique full filename and verify lexical order through `tests/schema.test.ts`.
+2. New product creation must persist server-controlled `currency_minor_digits` and `currency_definition_version`; current product support remains EGP-only and must be explicit (EGP exponent 2) unless the owner approves broader support.
+3. New order creation copies those fields from the selected product under the same stock/order atomic batch. The order immutable trigger must freeze them.
+4. Fulfillment copies the exact order snapshot to `commission_allocations`; no current-registry lookup or caller-provided exponent is authoritative at that stage.
+5. All amount-bearing minor-unit descendants and their parent-consistency guards must be included before declaring P0-B complete. Existing rows stay nullable and fail closed; do not infer historical precision.
+6. Update production writers, fixture helpers, integration tests, schema guards, and readback comparisons together. A migration that adds columns without writer propagation is incomplete.
+
+### Status
+
+This audit is still a source/fixture inventory, not implementation. The exact product/order/fulfillment writer files and high-impact test files are identified; the remaining work is to inspect every fixture helper and every downstream amount-family insert/readback before authoring the migration. No production schema or runtime behavior changed in this checkpoint.
