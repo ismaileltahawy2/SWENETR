@@ -101,6 +101,8 @@ test("derives verified registration ancestry and distinct route merchants from p
   expect(result).toMatchObject({
     ok: true,
     allocationId: "allocation-1",
+    referralTreeShareTahawy: "200000000",
+    transactionReferralShareTahawy: "200000000",
     rootToLeafUserIds: ["middle", "root"],
     ancestryEdgeIdsRootToLeaf: ["edge-2", "edge-1"],
     sellerMerchantId: "merchant-c",
@@ -120,6 +122,14 @@ test("derives verified registration ancestry and distinct route merchants from p
     hasMerchantRegistrationAttribution: true,
     hasTransactionAttribution: true,
   });
+});
+
+
+test("rejects malformed exact TAHAWY component snapshots", async () => {
+  const result = await loadVerifiedReferralSettlementAttribution(dbReader({
+    sourceRows: [{ ...source, referral_tree_share_tahawy: "20.5" }],
+  }), "allocation-1");
+  expect(result).toEqual({ ok: false, reason: "invalid_source_facts" });
 });
 
 test("feeds verified role-specific route evidence into the immutable snapshot builder", async () => {
