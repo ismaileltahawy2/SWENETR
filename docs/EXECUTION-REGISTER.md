@@ -2398,3 +2398,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Expanded the precision propagation inventory to include `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`; previous downstream list was not exhaustive.
 - [x] Classified settlement header and route-role rows as currency/identity or role evidence without independent amount columns.
 - [ ] Update all affected schema families and writers together only after final writer inventory and tests are complete.
+
+
+## Stacked PR verification checkpoint — 2026-11-03 21:15 UTC
+
+- PR #71 exact current head `b2dda9a928ff64e6379c3d32d2a2517a59e25002`: CircleCI `ci/circleci: verify = success`.
+- PR #71 base remains PR #70 head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb`; base branch has not advanced, so no rebase/retarget action was needed.
+- Recheck of PR #70's standalone exact head now reports CircleCI `ci/circleci: verify = failure`, despite the earlier recorded success. Workflow-run API returned no GitHub Actions runs; the CircleCI status target is external.
+- Interpretation: PR #71's stacked branch currently passes its own exact-head verification, but the dependency PR #70 standalone head is currently red. Keep both PRs Draft; inspect the external CircleCI failure before treating the stack as merge-ready.
+- No merge, deployment, migration, payout, reserve release, or money movement.
