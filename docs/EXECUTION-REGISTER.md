@@ -2445,3 +2445,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] P0-A remains open until all downstream fixture writers, source read paths, and readback contracts are enumerated and the complete schema harness impact is covered.
 - [ ] P0-B implementation remains blocked on completing that inventory. Next safe implementation slice: add server-owned EGP definition/version and product→order→allocation snapshots with immutable guards; then propagate to all minor-unit descendants and correct the TAHAWY claim source.
 - No runtime code, SQL migration, production data, payout, reserve release, deployment, or merge changed/performed.
+
+
+## P0-A UI precision-formatting inventory — 2026-11-03 21:29 UTC
+
+- [x] Added owner Budget Surplus UI and dashboard price/order formatting consumers to the precision propagation inventory.
+- [x] Identified current-runtime formatting in `developer.tsx` and `dashboard.tsx`; historical amounts must format using their stored precision/version once available.
+- [x] Identified Budget Surplus aggregation currently grouped by currency/bucket and TAHAWY contexts by currency/minor digits; add definition version to both grouping keys when introduced.
+- [ ] P0-A still open pending final fixture/read consumer sweep. No migration or runtime code changed.
+- [ ] Current latest PR #71 CI status must be checked on the exact newest documentation SHA; the earlier `05b416b...` pass does not transfer to later commits. PR #70 remains the failing base.
