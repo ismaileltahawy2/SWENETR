@@ -104,6 +104,7 @@ export function materializeReferralSettlementBatch(input: {
   snapshot: ReferralSettlementAttributionSnapshot;
   plan: ReferralSettlementPlan;
   treeTahawyPlan: ReferralTreeTahawyPlan;
+  referralTreeShareTahawy: string;
   customerUserId: string | null;
   actorUserId: string;
   committedAt: string;
@@ -117,7 +118,11 @@ export function materializeReferralSettlementBatch(input: {
   assertCanonicalTimestamp(input.committedAt);
   if (input.customerUserId !== null) assertIdentity(input.customerUserId, "customerUserId");
   if (snapshot.schemaVersion !== 2) throw new RangeError("only attribution snapshot schema version 2 is supported");
-  if (treeTahawyPlan.poolTahawy < 0n) throw new RangeError("TAHAWY tree pool cannot be negative");
+  if (typeof input.referralTreeShareTahawy !== "string"
+    || !/^(0|[1-9][0-9]*)$/.test(input.referralTreeShareTahawy)
+    || treeTahawyPlan.poolTahawy !== BigInt(input.referralTreeShareTahawy)) {
+    throw new RangeError("exact TAHAWY tree pool must match the immutable allocation snapshot");
+  }
   if (plan.allocationReferralShareMinor !== plan.referralTreeShareMinor + plan.transactionReferralShareMinor) {
     throw new RangeError("referral plan component shares do not conserve the allocation pool");
   }
