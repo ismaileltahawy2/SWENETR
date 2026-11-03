@@ -106,6 +106,7 @@ function validateParticipants(
       || participant.attemptNo !== participant.sequenceNo
       || participant.routeId !== participant.hopId
       || participant.originalMerchantId === participant.receivingMerchantId
+      || (index > 0 && participant.originalMerchantId !== ordered[index - 1].receivingMerchantId)
       || participant.orderSnapshotId !== first.orderSnapshotId
       || participant.chainId !== first.chainId
       || participant.orderId !== first.orderId
