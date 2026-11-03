@@ -2228,3 +2228,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added explicit resolver/snapshot assertions for fulfillment evidence ID, order snapshot ID, chain ID, hop ID, and sequence number.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca`, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport, and HTTP RPC security checks. A later docs-only commit follows this verified code/test head.
 - [ ] Real Cloudflare Worker/D1 handler batch, populated remote migration, retry, concurrency, and rollback remain separate acceptance gates.
+
+## CI status reconciliation — 2026-11-03
+
+- Implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca`: CircleCI `ci/circleci: verify` = **success**.
+- Documentation-only descendant `7adbbae7943360d8c4c387ce745b752123998711`: CircleCI = **success**.
+- Current PR head `378718665195bdfb76b5edbf42ebce73f7695e80`: CircleCI = **failure** (`Your tests failed on CircleCI`). The compare from the verified implementation/test head to this failed head contains only `docs/EXECUTION-REGISTER.md` and `docs/P1-TRANSACTION-REFERRAL-TARGET-SEMANTICS.md`; no source, migration, or test file changed after the verified implementation/test head.
+- The CircleCI failure details for run 3287 are not exposed by the connected GitHub status endpoint; its precise failing step/test remains undiagnosed. Do not label the current PR head green. Preserve the verified-code-head fact separately from the failed latest documentation-head status; rerun/inspect CI before merge.
