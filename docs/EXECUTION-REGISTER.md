@@ -2235,3 +2235,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Documentation-only descendant `7adbbae7943360d8c4c387ce745b752123998711`: CircleCI = **success**.
 - Current PR head `378718665195bdfb76b5edbf42ebce73f7695e80`: CircleCI = **failure** (`Your tests failed on CircleCI`). The compare from the verified implementation/test head to this failed head contains only `docs/EXECUTION-REGISTER.md` and `docs/P1-TRANSACTION-REFERRAL-TARGET-SEMANTICS.md`; no source, migration, or test file changed after the verified implementation/test head.
 - The CircleCI failure details for run 3287 are not exposed by the connected GitHub status endpoint; its precise failing step/test remains undiagnosed. Do not label the current PR head green. Preserve the verified-code-head fact separately from the failed latest documentation-head status; rerun/inspect CI before merge.
+
+
+### CI follow-up — latest PR head 2026-11-03
+
+- After the intermediate documentation-only head `378718665195bdfb76b5edbf42ebce73f7695e80` reported CircleCI failure, the next documentation-only head `50f13bf21c88e009dfa5cc2b902955c9b8e644cb` reports CircleCI `ci/circleci: verify` = **success**.
+- Current PR #66 head is `50f13bf21c88e009dfa5cc2b902955c9b8e644cb`; its status is green. The exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca` is also green.
+- The intermediate failed head remains recorded for audit. No source/migration/test changes were made after the green implementation/test head; only documentation changes followed.
+- Remote/populated Cloudflare D1 migration, authenticated settlement handler batch, retry/concurrency/rollback, and payout remain unverified and blocked.
