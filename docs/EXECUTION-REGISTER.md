@@ -2203,3 +2203,56 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added negative integration tests for both a reversed participant list with reversed route IDs and route-ID-only order drift.
 - [x] CircleCI `ci/circleci: verify` passed on migration implementation head `55891bfdd5153c5bf195a41b6831ff2e90e2d343`, participant-order test head `885ebffc41b958eedce1c10703ab25472d134d7a`, and route-ID-order test head `0d67c3c1360b8c1ccd6096078b11ad7cdcaae75b`.
 - [ ] No local Bun run is claimed. This validates immutable SQLite snapshot ordering only; it does not implement or verify the authenticated runtime writer, atomic D1 batch, retries, concurrency, rollback, or payout.
+
+
+## Owner-approved transaction-referral target semantics — 2026-11-03
+
+- [x] Owner approved `referred_to_merchant_id` = first direct receiving merchant on the beneficiary's outgoing hop in the exact order snapshot; terminal/receiver-only beneficiary = `NULL`.
+- [x] Preserve one aggregate transaction-referral reward per distinct merchant beneficiary; child route-participant rows are evidence only, not payout destinations.
+- [x] Added migration 0150 to make the scalar nullable without rewriting historical values and to create the append-only per-hop/per-role evidence ledger.
+- [x] Reinstalled transaction reward financial integrity and payout-hold guards after the SQLite table rebuild.
+- [x] Extended the read-only resolver and immutable attribution snapshot with explicit fulfillment evidence, order snapshot, chain, hop, and sequence identities.
+- [x] Added pure target/role derivation tests for A→B→C, including B as receiver then source and C as terminal NULL.
+- [x] Added migration schema/guard-preservation and foreign-key integrity tests.
+- [ ] Exact-head CircleCI verification is pending; no local Bun run is claimed.
+- [ ] Review migration behavior on a populated D1 database and verify historical row preservation before merge/deployment.
+- [ ] Implement authenticated atomic settlement writer, insert aggregate rewards plus route-role evidence in one batch, verify D1 readback/retry/rollback/concurrency, and keep payout gates closed until separately approved.
+
+
+### Transaction-referral implementation follow-up — 2026-11-03
+
+- [x] Corrected the rebuilt transaction reward insert/update aggregate-share guards to preserve migration 0123's net reserve accounting, including pending reclassification subtraction.
+- [x] Reinstalled the held-reserve insert reclassification guard after the table rebuild.
+- [x] Added a populated-predecessor SQLite migration test: insert a pre-0150 reward with a historical non-NULL target, run 0150, and assert the exact historical target/snapshot/amount remain unchanged.
+- [x] Added an A→B→C SQLite integration case that runs the production resolver and snapshot builder, rejects a forged scalar target, accepts A→B, B→C, and C→NULL aggregate targets, inserts all four exact source/receiver role rows, and rejects deletion of role evidence.
+- [x] Added explicit resolver/snapshot assertions for fulfillment evidence ID, order snapshot ID, chain ID, hop ID, and sequence number.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca`, including the full Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport, and HTTP RPC security checks. A later docs-only commit follows this verified code/test head.
+- [ ] Real Cloudflare Worker/D1 handler batch, populated remote migration, retry, concurrency, and rollback remain separate acceptance gates.
+
+## CI status reconciliation — 2026-11-03
+
+- Implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca`: CircleCI `ci/circleci: verify` = **success**.
+- Documentation-only descendant `7adbbae7943360d8c4c387ce745b752123998711`: CircleCI = **success**.
+- Current PR head `378718665195bdfb76b5edbf42ebce73f7695e80`: CircleCI = **failure** (`Your tests failed on CircleCI`). The compare from the verified implementation/test head to this failed head contains only `docs/EXECUTION-REGISTER.md` and `docs/P1-TRANSACTION-REFERRAL-TARGET-SEMANTICS.md`; no source, migration, or test file changed after the verified implementation/test head.
+- The CircleCI failure details for run 3287 are not exposed by the connected GitHub status endpoint; its precise failing step/test remains undiagnosed. Do not label the current PR head green. Preserve the verified-code-head fact separately from the failed latest documentation-head status; rerun/inspect CI before merge.
+
+
+### CI follow-up — latest PR head 2026-11-03
+
+- After the intermediate documentation-only head `378718665195bdfb76b5edbf42ebce73f7695e80` reported CircleCI failure, the next documentation-only head `50f13bf21c88e009dfa5cc2b902955c9b8e644cb` reports CircleCI `ci/circleci: verify` = **success**.
+- Current PR #66 head is `50f13bf21c88e009dfa5cc2b902955c9b8e644cb`; its status is green. The exact implementation/test head `61b52463346745fcbdf4a02e33c839d99ac20bca` is also green.
+- The intermediate failed head remains recorded for audit. No source/migration/test changes were made after the green implementation/test head; only documentation changes followed.
+- Remote/populated Cloudflare D1 migration, authenticated settlement handler batch, retry/concurrency/rollback, and payout remain unverified and blocked.
+
+## Automatic referral settlement trigger — owner decision 2026-11-03
+
+- [x] Owner selected automatic initiation: after the seller's authenticated request successfully fulfills the order and the existing fulfillment batch has committed, the server initiates referral settlement as a system step.
+- [x] The seller's authenticated request is the initiating context only; the seller does not supply allocation beneficiaries, amounts, currency, attribution snapshots, reserve status, or settlement identifiers.
+- [ ] Implement the settlement writer as a separate atomic D1 batch after fulfillment commits. Resolve allocation and held reserve from the first-primary session; derive all attribution and amounts from the existing verified resolver, immutable snapshot, and pure planner.
+- [ ] Persist one aggregate reward per beneficiary plus all child path/route-role evidence and matching reserve reclassifications in the same batch; commit only after exact conservation and complete evidence guards pass.
+- [ ] On a writer failure after fulfillment, keep the order fulfilled and the referral reserve fully held; surface a retryable settlement-pending result and retry with the same deterministic idempotency key. Never reverse or re-run the fulfillment transition merely to retry settlement.
+- [ ] Treat an ambiguous D1 batch acknowledgement as unknown until first-primary readback proves the exact committed header, immutable snapshot, all reclassifications, held destinations, child evidence, and conserved totals. Same-key replay may succeed only after that proof; a different key for the same allocation must fail.
+- [ ] No public settlement endpoint, owner/admin manual trigger, reserve release, reward eligibility transition, payout, production migration, or deployment is authorized by this decision.
+- [x] Audit review completed: migration 0143 already provides the immutable `commission_referral_settlement_audit_events` actor/action ledger and commit guard. Reuse it; do not add a duplicate audit table. For the automatic system step, record the authenticated seller who initiated fulfillment as `actor_user_id`; keep the writer server-only and insert the audit event in the same atomic batch as all settlement facts and the commit transition.
+- [ ] TAHAWY writer invariant: derive `referral_tree_rewards.amount_tahawy` from the immutable `referral_tree_share_tahawy` allocation snapshot using `distributeReferralTreePoolTahawy`; preserve customer/merchant-side and merchant-chain integer remainders in the separate `budget_surplus_tahawy_entries` ledger using the existing `fractional_settlement_remainder` reason. Aggregate exact path TAHAWY amounts by beneficiary onto the one aggregate tree reward. Never infer TAHAWY from rounded minor-unit shares or accept the legacy default `'0'` for a newly settled positive entitlement.
+- [ ] Transaction referral currently has no per-merchant TAHAWY reward column. Keep its exact component accrual held; do not invent a merchant-level TAHAWY payout row as part of this writer.
