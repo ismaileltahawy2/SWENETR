@@ -2319,3 +2319,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Do not treat those separate unit/SQLite tests as substitutes for the full real Worker/D1 matrix. Still required: registration-only, transaction-route-only, both components together, mixed surplus reasons, and exact per-component/aggregate conservation on migrated D1.
 - [ ] Expand real Worker/D1 fault injection across each destination/reclassification write and immediately before final commit; prove full rollback and safe retry for every injection point.
 - [ ] Keep Issue #58 open and PR #70 Draft until the remaining D1 scenarios, independent finance review, and legal/payment-provider review are complete. All rewards remain held; no payout or reserve release is enabled.
+
+
+## Worker/D1 attribution scenarios added — 2026-11-03
+
+- [x] Extended the real local Worker/D1 RPC harness with a verified customer registration edge for the standard fulfillment fixture. The expected registration-only result is one held tree reward plus its path contribution, no transaction reward, and the transaction-side no-attribution amount in referral Budget Surplus.
+- [x] Extended the existing routed checkout/fulfillment flow to assert automatic transaction-route-only settlement: original merchant reward points to the immediate next merchant, terminal merchant target is NULL, source/receiver roles are persisted separately, tree attribution is absent, and the referral reserve is fully accounted while all destinations remain held.
+- [ ] These new Worker/D1 assertions are committed but not yet verified by CircleCI. Exact current code/test head: `5b84f35cd1e864aae8a8fed6a0fef230b1570943`; `ci/circleci: verify` is pending.
+- [ ] Still required: a single settlement with both registration and transaction attribution present, mixed surplus reasons across both components, and exhaustive failure injection after each reclassification/destination and immediately before final commit. Keep PR #70 Draft and Issue #58 open.
