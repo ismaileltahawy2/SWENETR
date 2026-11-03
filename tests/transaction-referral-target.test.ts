@@ -70,3 +70,33 @@ test("rejects route evidence from mixed chains, gaps, duplicate hops, and incons
     { ...participants[1], hopId: "hop-a-b", routeId: "hop-a-b" },
   ])).toThrow(/contiguous/);
 });
+
+
+test("keeps the immediate next-hop target across the maximum three-hop route and NULLs only the terminal merchant", () => {
+  const threeHopRoute: VerifiedRouteParticipantEvidence[] = [
+    ...participants,
+    {
+      ...participants[1],
+      evidenceId: "fulfillment-a-b:hop-c-d",
+      hopId: "hop-c-d",
+      sequenceNo: 3,
+      routeId: "hop-c-d",
+      originalMerchantId: "merchant-c",
+      receivingMerchantId: "merchant-d",
+      attemptNo: 3,
+    },
+  ];
+
+  expect(resolveTransactionReferralTarget("merchant-a", threeHopRoute)).toBe("merchant-b");
+  expect(resolveTransactionReferralTarget("merchant-b", threeHopRoute)).toBe("merchant-c");
+  expect(resolveTransactionReferralTarget("merchant-c", threeHopRoute)).toBe("merchant-d");
+  expect(resolveTransactionReferralTarget("merchant-d", threeHopRoute)).toBeNull();
+
+  expect(buildTransactionReferralRouteRoleEvidence("reward-c", "merchant-c", threeHopRoute))
+    .toMatchObject([
+      { hopId: "hop-b-c", sequenceNo: 2, participantRole: "receiver" },
+      { hopId: "hop-c-d", sequenceNo: 3, participantRole: "source" },
+    ]);
+  expect(buildTransactionReferralRouteRoleEvidence("reward-d", "merchant-d", threeHopRoute))
+    .toMatchObject([{ hopId: "hop-c-d", sequenceNo: 3, participantRole: "receiver" }]);
+});
