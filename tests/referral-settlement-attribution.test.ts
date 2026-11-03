@@ -21,6 +21,8 @@ const source = {
   referral_share_minor: 40,
   referral_tree_share_minor: 20,
   transaction_referral_share_minor: 20,
+  referral_tree_share_tahawy: "200000000",
+  transaction_referral_share_tahawy: "200000000",
   customer_user_id: "customer-1",
   seller_user_id: "merchant-c",
   has_route_intent: 1,
