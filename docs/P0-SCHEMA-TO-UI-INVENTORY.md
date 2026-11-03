@@ -128,3 +128,46 @@ This corrects/clarifies the scope of the earlier referral gap note after tracing
 - The first P0-B list was incomplete. Additional amount-bearing tables now explicitly included in the propagation matrix: `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. The latter is child evidence, not a payout destination.
 - `commission_referral_settlements` is a currency-bearing header with no amount; `transaction_referral_reward_route_participants` is role evidence with no amount. They still require identity/currency linkage but do not need an independent minor-unit exponent column.
 - This additional scan is captured in section 5 of `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. No runtime writer or migration was changed.
+
+
+## P0-A/B writer-path enumeration checkpoint — 2026-11-03 21:23 UTC
+
+**Reviewed exact branch:** `feat/immutable-partial-ledger-reversals-20261103`  
+**Method:** source inspection of the branch's current `commerce.functions.ts` and `referral-settlement-writer.ts`; no runtime, migration, or tests executed in this pass.
+
+### Product and order source writes
+
+- `createProduct` (`src/lib/api/commerce.functions.ts`, approximately lines 214–219) is the only confirmed product-price writer in this inspected API module. It converts major units with exponent 2 and writes `currency='EGP'` inline; no precision or currency-definition version is persisted.
+- `placeOrder` (approximately lines 325–355) performs stock decrement, order insert, order event, and optional route snapshot writes in one D1 batch. The order snapshots unit price, total, commission basis, and currency from the selected product, but no minor-digit exponent or definition version. Migration `0062` therefore cannot currently freeze those absent fields.
+- The product → order precision handoff is the first required P0-B schema/writer slice. New fields must be server-derived and inserted atomically; existing rows remain nullable and fail closed.
+
+### Fulfillment allocation and direct ledger writes
+
+- `updateOrderStatus(status='fulfilled')` is the confirmed fulfillment/allocation writer. It creates `commission_allocations` with 250bp commission and 50/20/20/10 component snapshots, then inserts four `commission_component_accruals` TAHAWY rows.
+- The same fulfillment batch creates `commission_reserves` (referral hold and Association hold/remainder), `association_pool_rewards`, `association_reward_tahawy`, and Association `budget_surplus_entries`. The inspected SQL statements currently inherit currency/amount from allocation but do not carry an immutable minor-digit/definition-version snapshot.
+- Fulfillment also writes order/audit and route-fulfillment evidence. Those evidence rows are not independent monetary sources, but their source allocation/order linkage must remain intact when precision columns are added.
+- `recordMyTahawyAggregationChoice` writes `tahawy_aggregation_book_entries`. It currently derives `source_minor_digits` through `getCurrencyMinorDigits(source.currency)` at claim time. This records the current metadata lookup, not necessarily the immutable order-time currency definition; P0-B must change the source query to load and validate the originating allocation/order snapshot instead of reconstructing it from current metadata.
+
+### Referral settlement writer and amount-bearing descendants
+
+- `src/lib/commerce/referral-settlement-writer.ts` builds the complete expected settlement from verified primary reads and emits one atomic D1 batch. Its `addBulk` inserts include:
+  - `commission_reserve_reclassifications` — amount + currency;
+  - `budget_surplus_entries` — amount + currency;
+  - `referral_tree_rewards` — amount + currency;
+  - `transaction_referral_rewards` — amount + currency;
+  - `referral_tree_reward_path_contributions` — amount + currency, child/path evidence;
+  - `transaction_referral_reward_route_participants` — role evidence, no amount.
+- `commission_referral_settlements` is a currency-bearing header without a monetary amount. `commission_referral_settlement_audit_events` is audit evidence. Neither needs an independent amount exponent, but both must remain linked to the same allocation and settlement identity.
+- The referral writer currently loads allocation currency and referral amounts, but not a precision snapshot. Its expected payload types and all bulk column lists must be extended in the same migration/writer change; updating only the API fulfillment inserts would leave the downstream branch incomplete.
+
+### P0-B propagation matrix — expanded and mandatory
+
+The authoritative chain is: `products` → `orders` → `commission_allocations` → all amount-bearing descendants. The descendants to enumerate/update together are `commission_reserves`, `association_pool_rewards`, `referral_tree_rewards`, `transaction_referral_rewards`, `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. TAHAWY accrual/reward rows (`commission_component_accruals`, `association_reward_tahawy`) must retain traceable allocation/order source context even though their amount unit is TAHAWY, not source minor units. Settlement headers and route-role/audit evidence require identity/currency consistency but no independent minor-unit exponent.
+
+### Newly confirmed issue to carry forward
+
+The aggregation-choice handler currently resolves precision from a mutable currency definition at claim time. This is not an acceptable source of historical sale precision once order snapshots exist. The handler must use the source entitlement's linked allocation/order precision snapshot, validate equality across the chain, and reject legacy source rows without authoritative precision. Do not backfill or infer an exponent from EGP or the current registry.
+
+### Remaining P0-A work
+
+This pass enumerated the primary writer paths, not every historical migration seed, fixture, consumer query, or read-model join. Before schema edits, still enumerate all insert/update/select call sites and tests for each listed family, including migrations and test fixtures, then record exact source paths and test coverage. No code/schema behavior changed in this checkpoint.
