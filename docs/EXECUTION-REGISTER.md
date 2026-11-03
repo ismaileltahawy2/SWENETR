@@ -2203,3 +2203,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added negative integration tests for both a reversed participant list with reversed route IDs and route-ID-only order drift.
 - [x] CircleCI `ci/circleci: verify` passed on migration implementation head `55891bfdd5153c5bf195a41b6831ff2e90e2d343`, participant-order test head `885ebffc41b958eedce1c10703ab25472d134d7a`, and route-ID-order test head `0d67c3c1360b8c1ccd6096078b11ad7cdcaae75b`.
 - [ ] No local Bun run is claimed. This validates immutable SQLite snapshot ordering only; it does not implement or verify the authenticated runtime writer, atomic D1 batch, retries, concurrency, rollback, or payout.
+
+## Referral ancestry persistence depth boundary — 2026-11-03 23:00 UTC
+
+- [x] Aligned the pure settlement planner with migration 0148's SQLite persistence constraints: maximum depth is 52 (53 ancestors indexed 0–52), because `weight_numerator` is stored as a SQLite INTEGER and constrained to at most `2^52`.
+- [x] Added a boundary test proving depth 52 is accepted with exact weight `2^52` and amount `4503599627370496` when the pool equals the maximum safe integer.
+- [x] Added negative tests proving both customer and merchant ancestry paths deeper than 52 are rejected before a settlement plan can be materialized.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation head `c8083b084259145e0743c28525d2b47f8ba95be6`, boundary-test head `f1b7f1c8aa356a075b63076d7633ecfbfa954268`, and latest compatibility-adjusted test head `d754cc09bd5f18c78f2c9e77c5f8db3a93f6a381`.
+- [ ] No local Bun run is claimed. This validates planner/persistence compatibility only; it does not implement or verify authenticated settlement writes, D1 atomic batch/readback, retries, concurrency, rollback, reserve release, or payout.
