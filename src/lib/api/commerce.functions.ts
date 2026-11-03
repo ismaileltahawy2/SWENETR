@@ -450,7 +450,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // Treat a replay as success only when the complete immutable financial and
         // route evidence for this exact fulfilled order can be read from the primary.
         try {
-          const committed = await db.prepare(`SELECT CASE WHEN
+          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
             EXISTS (SELECT 1 FROM order_events e
                     WHERE e.order_id=o.id AND e.event_type='commission_allocated'
                       AND e.actor_user_id=?)
@@ -482,9 +482,20 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             THEN 1 ELSE 0 END AS complete
             FROM orders o JOIN commission_allocations a ON a.order_id=o.id
             WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
-            .bind(user.id,data.orderId,user.id).first<{complete:number}>();
+            .bind(user.id,data.orderId,user.id).first<{complete:number;allocation_id:string;referral_share_minor:number}>();
           if (committed?.complete === 1) {
-            return { ok: true as const, repeated: true as const, message: "الطلب مكتمل ودفتر العمولة وأدلة الإحالة مؤكدة بالفعل؛ لم يتم تكرار أي تخصيص." };
+            let settlementResult = null;
+            if (committed.referral_share_minor > 0) {
+              try {
+                settlementResult = await settleHeldReferralReserve(db,user,committed.allocation_id);
+              } catch {
+                settlementResult = null;
+              }
+            }
+            if (committed.referral_share_minor > 0 && !settlementResult?.ok) {
+              return { ok: true as const, repeated: true as const, settlementPending: true as const, message: "الطلب مكتمل ودفتر العمولة مؤكد؛ حصة الإحالة ما زالت محجوزة لأن التسوية لم تُثبت بعد. أعد المحاولة لاحقًا." };
+            }
+            return { ok: true as const, repeated: true as const, settlementPending: false as const, settlement: settlementResult, message: "الطلب مكتمل، وتم التحقق من دفتر العمولة وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
           }
         } catch {
           return { ok: false as const, message: "تعذر تأكيد اكتمال الطلب السابق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
@@ -652,7 +663,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
       if (!results[fulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
-      return { ok: true as const, message: "تم إتمام الطلب وتسجيل تقسيم العمولة الثابت 50% للمشروع و20% لشجرة الإحالات و20% لإحالة الصفقة و10% للجمعية. حصص الإحالة والجمعية تظل محجوزة حتى التحقق والتسوية." };
+      let settlementResult = null;
+      if (referralShareMinor > 0) {
+        try {
+          settlementResult = await settleHeldReferralReserve(db,user,allocationId);
+        } catch {
+          settlementResult = null;
+        }
+      }
+      if (referralShareMinor > 0 && !settlementResult?.ok) {
+        return { ok: true as const, settlementPending: true as const, message: "تم إتمام الطلب وتثبيت العمولة؛ حصة الإحالة ما زالت محجوزة لأن التسوية لم تُثبت بعد. أعد المحاولة لاحقًا." };
+      }
+      return { ok: true as const, settlementPending: false as const, settlement: settlementResult, message: "تم إتمام الطلب وتثبيت العمولة وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
     }
     const acceptanceEventId = uuid();
     let results;
