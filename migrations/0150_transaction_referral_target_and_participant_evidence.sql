@@ -245,7 +245,21 @@ AND EXISTS (
           AND e.order_id=reward.order_id
           AND (h.source_merchant_id=reward.beneficiary_merchant_id
             OR h.receiving_merchant_id=reward.beneficiary_merchant_id)
-          AND EXISTS (
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM stockout_route_order_fulfillment_evidence e
+        JOIN stockout_route_order_snapshots s
+          ON s.id=e.snapshot_id AND s.order_id=e.order_id
+        JOIN stockout_route_order_snapshot_hops sh
+          ON sh.snapshot_id=s.id AND sh.order_id=s.order_id AND sh.chain_id=s.chain_id
+        JOIN stockout_route_hops h
+          ON h.id=sh.hop_id AND h.chain_id=sh.chain_id AND h.sequence_no=sh.sequence_no
+        WHERE e.allocation_id=reward.allocation_id
+          AND e.order_id=reward.order_id
+          AND (h.source_merchant_id=reward.beneficiary_merchant_id
+            OR h.receiving_merchant_id=reward.beneficiary_merchant_id)
+          AND NOT EXISTS (
             SELECT 1 FROM transaction_referral_reward_route_participants p
             WHERE p.reward_id=reward.id
               AND p.allocation_id=reward.allocation_id
