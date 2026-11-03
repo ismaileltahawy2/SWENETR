@@ -2433,3 +2433,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] P0-B remains design-only. No migration or runtime writer has been changed. Keep new product support EGP-only, with explicit server-owned exponent/version; do not infer legacy values.
 - [ ] PR #70 still blocks the stack while its exact head CI is failing. PR #71 remains Draft; the latest documentation commits must receive exact-SHA CI verification.
 - No local tests, migration execution, production migration, merge, deployment, payout, or reserve release were performed.
+
+
+## P0-A downstream ledger/read-model checkpoint — 2026-11-03 21:28 UTC
+
+- [x] Confirmed exact downstream minor-unit families: commission allocation, reserve, Association reward, Budget Surplus, referral-tree reward, transaction-referral reward, reserve reclassification, and referral path-contribution evidence.
+- [x] Confirmed TAHAWY integer-text descendants that still require immutable currency/source provenance: component accrual, Budget Surplus TAHAWY, Association TAHAWY, referral-tree TAHAWY, and aggregation claim book.
+- [x] Traced product creation, order placement, fulfillment batch, referral settlement writer/readback, owner Budget Surplus read model, and TAHAWY claim/read model.
+- [x] Confirmed a concrete provenance defect: `recordMyTahawyAggregationChoice` calls `getCurrencyMinorDigits(source.currency)` at claim time rather than loading precision from the exact source allocation/order snapshot. This is documented for correction; no runtime code changed.
+- [x] Confirmed PR #71 commit `05b416b20911771d55e23b290cc98bf6f860e26c` passed CircleCI `ci/circleci: verify` at the time of check. This does not clear the failing PR #70 base.
+- [ ] P0-A remains open until all downstream fixture writers, source read paths, and readback contracts are enumerated and the complete schema harness impact is covered.
+- [ ] P0-B implementation remains blocked on completing that inventory. Next safe implementation slice: add server-owned EGP definition/version and product→order→allocation snapshots with immutable guards; then propagate to all minor-unit descendants and correct the TAHAWY claim source.
+- No runtime code, SQL migration, production data, payout, reserve release, deployment, or merge changed/performed.
