@@ -1363,7 +1363,7 @@ VALUES
     throw new Error("Receiving merchant could not accept the routed order: HTTP " + routedOrderAccepted.response.status + " " + routedOrderAccepted.body.slice(0, 800));
   }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "CREATE TRIGGER rpc_fail_transaction_reward_insert BEFORE INSERT ON transaction_referral_rewards WHEN NEW.order_id='" + routedOrderId + "' BEGIN SELECT RAISE(ABORT,'forced transaction reward destination failure'); END;"]);
+    "--command", "CREATE TRIGGER rpc_fail_transaction_reward_insert BEFORE INSERT ON transaction_referral_rewards WHEN NEW.order_id='" + routedOrderId + "' AND NEW.beneficiary_merchant_id='rpc-merchant-b' BEGIN SELECT RAISE(ABORT,'forced second transaction reward destination failure'); END;"]);
   const routedOrderFulfilled = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routedOrderFulfilled.response.status >= 500 || !(routedOrderFulfilled.okValue?.t === 2 && routedOrderFulfilled.okValue?.s === 2)) {
     throw new Error("Receiving merchant could not fulfill the routed order with its commission allocation: HTTP " + routedOrderFulfilled.response.status + " " + routedOrderFulfilled.body.slice(0, 800));
@@ -1372,7 +1372,7 @@ VALUES
     "--command", "SELECT (SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT pending_minor FROM commission_referral_reserve_balances WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + routedOrderId + "'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + routedOrderId + "');"]);
   if (!routeRewardFailureState.includes("0|10|0")) throw new Error("Transaction reward destination failure left partial settlement facts or consumed reserve: " + routeRewardFailureState);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
-    "--command", "DROP TRIGGER rpc_fail_transaction_reward_insert; CREATE TRIGGER rpc_fail_transaction_route_role_insert BEFORE INSERT ON transaction_referral_reward_route_participants WHEN NEW.order_id='" + routedOrderId + "' BEGIN SELECT RAISE(ABORT,'forced route-role destination failure'); END;"]);
+    "--command", "DROP TRIGGER rpc_fail_transaction_reward_insert; CREATE TRIGGER rpc_fail_transaction_route_role_insert BEFORE INSERT ON transaction_referral_reward_route_participants WHEN NEW.order_id='" + routedOrderId + "' AND NEW.beneficiary_merchant_id='rpc-merchant-b' AND NEW.participant_role='receiver' BEGIN SELECT RAISE(ABORT,'forced second route-role destination failure'); END;"]);
   const routeRoleFailureRetry = await postServerFunction(id, { orderId: routedOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (routeRoleFailureRetry.response.status >= 500 || !(routeRoleFailureRetry.okValue?.t === 2 && routeRoleFailureRetry.okValue?.s === 2)) {
     throw new Error("Fulfillment replay after transaction reward rollback failed: " + routeRoleFailureRetry.body.slice(0, 900));
