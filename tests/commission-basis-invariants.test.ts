@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { calculateCommissionAllocation, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+import { calculateCommissionAllocation, calculateCurrentCommissionFee, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 function createDatabaseWithAcceptedOrder() {
   const db = new Database(":memory:");
@@ -113,6 +113,40 @@ test("commission rate migration preserves legacy 1% snapshots and enforces new 2
     expect(() => db.query(
       "UPDATE commission_allocations SET commission_rate_basis_points=100 WHERE id='valid-current-rate'",
     ).run()).toThrow(/rate snapshot is immutable/);
+    const maxSafeGross = Number.MAX_SAFE_INTEGER;
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,stock) VALUES (?,?,?,?,?)",
+    ).run("max-safe-commission-product", "commission-basis-merchant", "Max Safe Commission Fixture", maxSafeGross, 1);
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run("max-safe-current-rate-order", "max-safe-commission-product", "commission-basis-merchant", "Fixture Customer", "0000000000", "max safe rate fixture", 1, maxSafeGross, maxSafeGross, "accepted", maxSafeGross, "EGP");
+    const maxSafeFee = calculateCurrentCommissionFee(maxSafeGross);
+    const maxSafeSplit = calculateFixedCommissionComponents(maxSafeFee.commissionMinor);
+    db.query(
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "max-safe-current-rate-allocation",
+      "max-safe-current-rate-order",
+      "commission:max-safe-current-rate-order",
+      "EGP",
+      maxSafeGross,
+      maxSafeFee.commissionMinor,
+      maxSafeSplit.projectShareMinor,
+      maxSafeSplit.referralTreeShareMinor + maxSafeSplit.transactionReferralShareMinor,
+      maxSafeSplit.associationPoolMinor,
+      maxSafeSplit.referralTreeShareMinor,
+      maxSafeSplit.transactionReferralShareMinor,
+      "commission-split-v2-50-20-20-10",
+      250,
+      "commission-rate-v2-250bp",
+    );
+    expect(db.query(
+      "SELECT gross_minor,commission_minor,commission_rate_basis_points FROM commission_allocations WHERE id='max-safe-current-rate-allocation'",
+    ).get()).toEqual({
+      gross_minor: maxSafeGross,
+      commission_minor: maxSafeFee.commissionMinor,
+      commission_rate_basis_points: 250,
+    });
   } finally {
     db.close();
   }
