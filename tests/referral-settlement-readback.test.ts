@@ -55,7 +55,7 @@ function makeMaterialization() {
   });
 }
 
-function makeSession(materialization: ReturnType<typeof makeMaterialization>, reserveStatus = "reserved") {
+function makeSession(materialization: ReturnType<typeof makeMaterialization>, reserveStatus = "reserved", committedAt = materialization.expected.committedAt) {
   const expected = materialization.expected;
   const reserveId = "reserve-readback";
   const session = {
@@ -74,7 +74,7 @@ function makeSession(materialization: ReturnType<typeof makeMaterialization>, re
                   currency: "EGP",
                   attribution_snapshot: expected.attributionSnapshotJson,
                   status: "committed",
-                  committed_at: expected.committedAt,
+                  committed_at: committedAt,
                 } as T;
               }
               if (sql.includes("FROM commission_reserves WHERE id")) {
@@ -106,7 +106,7 @@ function makeSession(materialization: ReturnType<typeof makeMaterialization>, re
                   from_status: "preparing",
                   to_status: "committed",
                   idempotency_key: materialization.identity.idempotencyKey,
-                  created_at: expected.committedAt,
+                  created_at: committedAt,
                 } as T;
               }
               if (sql.includes("AS audit_count")) {
@@ -176,6 +176,15 @@ test("first-primary readback proves the committed header, audit, exact reclassif
   const verify = createReferralSettlementReadbackVerifier(materialization);
   expect(await verify(
     makeSession(materialization),
+    materialization.identity,
+  )).toBe(true);
+});
+
+test("committed settlement replay verifies the original header/audit timestamp, not the retry timestamp", async () => {
+  const materialization = makeMaterialization();
+  const verify = createReferralSettlementReadbackVerifier(materialization);
+  expect(await verify(
+    makeSession(materialization, "reserved", "2026-11-03 23:59:59"),
     materialization.identity,
   )).toBe(true);
 });
