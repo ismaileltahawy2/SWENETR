@@ -45,6 +45,8 @@ export type ReferralSettlementMaterialization = {
       amountTahawy: string;
       currency: string;
       ruleVersion: string;
+      ancestrySnapshot: string;
+      attributionEvidence: string;
     }>;
     transactionRewards: Array<{
       id: string;
@@ -53,6 +55,7 @@ export type ReferralSettlementMaterialization = {
       amountMinor: number;
       currency: string;
       ruleVersion: string;
+      eligibilitySnapshot: string;
     }>;
     budgetSurplus: Array<{
       id: string;
@@ -194,6 +197,20 @@ export function materializeReferralSettlementBatch(input: {
       throw new RangeError("positive tree reward requires its exact positive TAHAWY allocation");
     }
     assertPositiveMinor(aggregate.totalAmountMinor, "tree reward amount");
+    const pathRows = treePathRows.filter((row) => row.aggregateRewardId === id);
+    const ancestrySnapshot = JSON.stringify({
+      schemaVersion: 2,
+      beneficiaryUserId: aggregate.userId,
+      paths: pathRows.map((row) => JSON.parse(row.pathSnapshotJson)),
+    });
+    const attributionEvidence = JSON.stringify({
+      schemaVersion: 1,
+      settlementId,
+      allocationId: snapshot.allocationId,
+      orderId: snapshot.orderId,
+      reserveId: snapshot.reserveId,
+      pathIdentities: pathRows.map((row) => row.pathIdentity),
+    });
     return {
       id,
       beneficiaryUserId: aggregate.userId,
@@ -203,6 +220,8 @@ export function materializeReferralSettlementBatch(input: {
       amountTahawy,
       currency: snapshot.currency,
       ruleVersion,
+      ancestrySnapshot,
+      attributionEvidence,
     };
   });
   if (treeRewards.length !== treeTahawyByBeneficiary.size) {
@@ -213,16 +232,28 @@ export function materializeReferralSettlementBatch(input: {
     const id = transactionRewardIds.get(reward.merchantId);
     assertIdentity(id, "transaction reward id");
     assertPositiveMinor(reward.amountMinor, "transaction reward amount");
+    const referredToMerchantId = resolveTransactionReferralTarget(
+      reward.merchantId,
+      snapshot.transactionReferral.routeParticipants,
+    );
+    const eligibilitySnapshot = JSON.stringify({
+      schemaVersion: 2,
+      allocationId: snapshot.allocationId,
+      orderId: snapshot.orderId,
+      beneficiaryMerchantId: reward.merchantId,
+      referredToMerchantId,
+      routeParticipants: snapshot.transactionReferral.routeParticipants.filter((participant) =>
+        participant.originalMerchantId === reward.merchantId
+        || participant.receivingMerchantId === reward.merchantId),
+    });
     return {
       id,
       beneficiaryMerchantId: reward.merchantId,
-      referredToMerchantId: resolveTransactionReferralTarget(
-        reward.merchantId,
-        snapshot.transactionReferral.routeParticipants,
-      ),
+      referredToMerchantId,
       amountMinor: reward.amountMinor,
       currency: snapshot.currency,
       ruleVersion,
+      eligibilitySnapshot,
     };
   });
 
@@ -328,51 +359,21 @@ export function materializeReferralSettlementBatch(input: {
     });
   }
 
-  const pathRowsByReward = new Map<string, typeof treePathRows>();
-  for (const row of treePathRows) {
-    const rows = pathRowsByReward.get(row.aggregateRewardId) ?? [];
-    rows.push(row);
-    pathRowsByReward.set(row.aggregateRewardId, rows);
-  }
   for (const reward of treeRewards) {
-    const pathRows = pathRowsByReward.get(reward.id) ?? [];
-    const ancestrySnapshot = JSON.stringify({
-      schemaVersion: 2,
-      beneficiaryUserId: reward.beneficiaryUserId,
-      paths: pathRows.map((row) => JSON.parse(row.pathSnapshotJson)),
-    });
-    const attributionEvidence = JSON.stringify({
-      schemaVersion: 1,
-      settlementId,
-      allocationId: snapshot.allocationId,
-      orderId: snapshot.orderId,
-      reserveId: snapshot.reserveId,
-      pathIdentities: pathRows.map((row) => row.pathIdentity),
-    });
     commands.push({
       phase: "destination",
       statement: input.db.prepare(
         "INSERT INTO referral_tree_rewards (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status,amount_tahawy) VALUES (?,?,?,?,?,?,?,?,?,?,?,'held',?)",
-      ).bind(reward.id, snapshot.allocationId, snapshot.orderId, reward.beneficiaryUserId, reward.childUserId, reward.depthFromRoot, reward.amountMinor, reward.currency, reward.ruleVersion, ancestrySnapshot, attributionEvidence, reward.amountTahawy),
+      ).bind(reward.id, snapshot.allocationId, snapshot.orderId, reward.beneficiaryUserId, reward.childUserId, reward.depthFromRoot, reward.amountMinor, reward.currency, reward.ruleVersion, reward.ancestrySnapshot, reward.attributionEvidence, reward.amountTahawy),
     });
   }
 
   for (const reward of transactionRewards) {
-    const eligibilitySnapshot = JSON.stringify({
-      schemaVersion: 2,
-      allocationId: snapshot.allocationId,
-      orderId: snapshot.orderId,
-      beneficiaryMerchantId: reward.beneficiaryMerchantId,
-      referredToMerchantId: reward.referredToMerchantId,
-      routeParticipants: snapshot.transactionReferral.routeParticipants.filter((participant) =>
-        participant.originalMerchantId === reward.beneficiaryMerchantId
-        || participant.receivingMerchantId === reward.beneficiaryMerchantId),
-    });
     commands.push({
       phase: "destination",
       statement: input.db.prepare(
         "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES (?,?,?,?,?,?,?,?,?,'held')",
-      ).bind(reward.id, snapshot.allocationId, snapshot.orderId, reward.beneficiaryMerchantId, reward.referredToMerchantId, reward.amountMinor, reward.currency, reward.ruleVersion, eligibilitySnapshot),
+      ).bind(reward.id, snapshot.allocationId, snapshot.orderId, reward.beneficiaryMerchantId, reward.referredToMerchantId, reward.amountMinor, reward.currency, reward.ruleVersion, reward.eligibilitySnapshot),
     });
   }
 
