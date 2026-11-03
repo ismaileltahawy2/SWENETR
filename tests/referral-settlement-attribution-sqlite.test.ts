@@ -745,3 +745,29 @@ test("v2 sequential A-to-B-to-C resolver snapshot is accepted by the settlement 
     db.close();
   }
 });
+
+test("migration 0150 preserves legacy target evidence and makes the live target nullable", () => {
+  const db = createDatabase();
+  try {
+    const columns = db.query("PRAGMA table_info('transaction_referral_rewards')").all() as Array<{
+      name: string;
+      notnull: number;
+    }>;
+    expect(columns.find((column) => column.name === "referred_to_merchant_id")?.notnull).toBe(0);
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='transaction_referral_reward_legacy_targets'").get())
+      .toEqual({ name: "transaction_referral_reward_legacy_targets" });
+    expect(db.query("SELECT name FROM sqlite_master WHERE type='table' AND name='transaction_referral_reward_route_participants'").get())
+      .toEqual({ name: "transaction_referral_reward_route_participants" });
+    for (const trigger of [
+      "trg_transaction_referral_reward_target_matches_first_outgoing_hop",
+      "trg_transaction_referral_route_participant_source_guard",
+      "trg_commission_referral_settlement_route_participants_commit_guard",
+      "trg_commission_referral_settlement_explicit_route_hop_identity_guard",
+    ]) {
+      expect(db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND name=?").get(trigger))
+        .toEqual({ name: trigger });
+    }
+  } finally {
+    db.close();
+  }
+});
