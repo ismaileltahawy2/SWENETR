@@ -46,6 +46,8 @@ export type D1SessionLike = {
 };
 
 export type FirstPrimaryD1Like = {
+  prepare(sql: string): D1PreparedStatementLike;
+  batch<T = unknown>(statements: D1PreparedStatementLike[]): Promise<D1ResultLike[]>;
   withSession(consistency: "first-primary"): D1SessionLike;
 };
 
@@ -125,7 +127,8 @@ export function assertReferralSettlementBatchOrder(
 }
 
 /**
- * Execute one complete, prebuilt settlement on a first-primary session.
+ * Execute one complete, prebuilt settlement in a single primary D1 batch.
+ * The first-primary session is used for the idempotency check and all readback.
  *
  * readback must verify the exact committed header and immutable snapshot,
  * reserve reclassification conservation, all held reward/surplus destinations,
@@ -187,7 +190,7 @@ export async function executeReferralSettlementAtomicBatch(
 
   let batchError: unknown;
   try {
-    const results = await session.batch(commands.map((command) => command.statement));
+    const results = await db.batch(commands.map((command) => command.statement));
     if (results.length !== commands.length || results.some((result) => result.success !== true)) {
       batchError = new Error("D1 batch returned an incomplete or unsuccessful statement result set");
     }
