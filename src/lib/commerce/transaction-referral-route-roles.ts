@@ -1,3 +1,4 @@
+import { buildTransactionReferralRouteRoleEvidence } from "./transaction-referral-target";
 import type { ReferralSettlementAttributionSnapshot } from "./referral-settlement-snapshot";
 import type { ReferralSettlementPlan } from "./referral-settlement-plan";
 
@@ -28,8 +29,9 @@ function assertIdentity(value: unknown, name: string): asserts value is string {
 }
 
 /**
- * Preserve every source/receiver role for each aggregate merchant reward.
- * Rows are evidence children only: they never create a second entitlement.
+ * Preserve every exact source/receiver role for each aggregate merchant reward.
+ * Reuses the shared route validator/role resolver so next-hop projection and
+ * participant evidence cannot drift apart. Rows are evidence children only.
  */
 export function materializeTransactionReferralRouteRoles(input: {
   settlementId: string;
@@ -57,86 +59,64 @@ export function materializeTransactionReferralRouteRoles(input: {
     throw new RangeError("every positive transaction beneficiary must have exactly one aggregate reward identity");
   }
 
-  const rewards = new Map<string, string>();
+  const rows: TransactionReferralRouteRoleRow[] = [];
+  const seenBeneficiaries = new Set<string>();
   for (const reward of input.plan.transactionRewards) {
     assertIdentity(reward.merchantId, "transaction beneficiary");
     const rewardId = input.aggregateRewardIds.get(reward.merchantId);
     assertIdentity(rewardId, "transaction aggregate reward id");
-    if (rewards.has(reward.merchantId)) throw new TypeError("transaction reward beneficiaries must be distinct");
-    rewards.set(reward.merchantId, rewardId);
-  }
-
-  const rows: TransactionReferralRouteRoleRow[] = [];
-  const identities = new Set<string>();
-  for (const participant of input.snapshot.transactionReferral.routeParticipants) {
-    if (participant.orderId !== input.orderId || participant.allocationId !== input.allocationId
-      || participant.sequenceNo < 1 || participant.sequenceNo > 3
-      || participant.sequenceNo !== participant.attemptNo
-      || participant.hopId !== participant.routeId
-      || participant.originalMerchantId === participant.receivingMerchantId) {
-      throw new RangeError("route participant does not match the exact fulfilled order hop contract");
+    if (seenBeneficiaries.has(reward.merchantId)) {
+      throw new TypeError("transaction reward beneficiaries must be distinct");
     }
+    seenBeneficiaries.add(reward.merchantId);
 
-    const roles: Array<{ role: "source" | "receiver"; beneficiary: string }> = [
-      { role: "source", beneficiary: participant.originalMerchantId },
-      { role: "receiver", beneficiary: participant.receivingMerchantId },
-    ];
-    for (const item of roles) {
-      const rewardId = rewards.get(item.beneficiary);
-      // The plan omits zero-minor-unit rewards. Such merchants have no financial
-      // destination and therefore must not receive orphan role evidence.
-      if (!rewardId) continue;
-      const pathIdentity = JSON.stringify([
-        rewardId,
-        participant.orderSnapshotId,
-        participant.hopId,
-        item.role,
-        item.beneficiary,
-      ]);
-      if (identities.has(pathIdentity)) throw new TypeError("duplicate deterministic transaction route-role identity");
-      identities.add(pathIdentity);
-
+    const evidence = buildTransactionReferralRouteRoleEvidence(
+      rewardId,
+      reward.merchantId,
+      input.snapshot.transactionReferral.routeParticipants,
+    );
+    for (const item of evidence) {
       const evidenceSnapshotJson = JSON.stringify({
         schemaVersion: 1,
-        evidenceId: participant.evidenceId,
-        routeId: participant.routeId,
-        orderId: participant.orderId,
-        allocationId: participant.allocationId,
-        orderSnapshotId: participant.orderSnapshotId,
-        chainId: participant.chainId,
-        fulfillmentEvidenceId: participant.fulfillmentEvidenceId,
-        hopId: participant.hopId,
-        sequenceNo: participant.sequenceNo,
-        attemptNo: participant.attemptNo,
-        participantRole: item.role,
-        beneficiaryMerchantId: item.beneficiary,
-        sourceMerchantId: participant.originalMerchantId,
-        receivingMerchantId: participant.receivingMerchantId,
+        evidenceId: input.snapshot.transactionReferral.routeParticipants.find(
+          (participant) => participant.orderSnapshotId === item.orderSnapshotId
+            && participant.hopId === item.hopId,
+        )?.evidenceId,
+        routeId: item.hopId,
+        orderId: input.orderId,
+        allocationId: input.allocationId,
+        orderSnapshotId: item.orderSnapshotId,
+        chainId: item.chainId,
+        fulfillmentEvidenceId: item.fulfillmentEvidenceId,
+        hopId: item.hopId,
+        sequenceNo: item.sequenceNo,
+        participantRole: item.participantRole,
+        beneficiaryMerchantId: item.beneficiaryMerchantId,
+        sourceMerchantId: item.sourceMerchantId,
+        receivingMerchantId: item.receivingMerchantId,
       });
       rows.push({
-        idempotencyKey: pathIdentity,
-        pathIdentity,
-        rewardId,
+        idempotencyKey: item.idempotencyKey,
+        pathIdentity: item.pathIdentity,
+        rewardId: item.rewardId,
         settlementId: input.settlementId,
         allocationId: input.allocationId,
         orderId: input.orderId,
-        beneficiaryMerchantId: item.beneficiary,
-        orderSnapshotId: participant.orderSnapshotId,
-        chainId: participant.chainId,
-        fulfillmentEvidenceId: participant.fulfillmentEvidenceId,
-        hopId: participant.hopId,
-        sequenceNo: participant.sequenceNo,
-        participantRole: item.role,
-        sourceMerchantId: participant.originalMerchantId,
-        receivingMerchantId: participant.receivingMerchantId,
+        beneficiaryMerchantId: item.beneficiaryMerchantId,
+        orderSnapshotId: item.orderSnapshotId,
+        chainId: item.chainId,
+        fulfillmentEvidenceId: item.fulfillmentEvidenceId,
+        hopId: item.hopId,
+        sequenceNo: item.sequenceNo,
+        participantRole: item.participantRole,
+        sourceMerchantId: item.sourceMerchantId,
+        receivingMerchantId: item.receivingMerchantId,
         ruleVersion: input.ruleVersion,
         evidenceSnapshotJson,
       });
     }
   }
 
-  // A beneficiary's first outgoing receiver is a separate scalar projection
-  // already guarded by migration 0150; these role rows preserve all hops.
   return rows.sort((a, b) => a.rewardId.localeCompare(b.rewardId)
     || a.sequenceNo - b.sequenceNo
     || a.participantRole.localeCompare(b.participantRole));
