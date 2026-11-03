@@ -1,6 +1,6 @@
 # P1 Transaction Referral Target Semantics — Evidence Gate
 
-**Status:** Unresolved design gate; no settlement writer is authorized.  
+**Status:** Target semantics owner-approved on 2026-11-02; schema and immutable evidence implementation is in progress. No settlement writer is authorized.  
 **Policy boundary:** This document does not change the approved 1% platform commission or the 50/20/20/10 split. The horizontal 20% remains equally allocated among the distinct original merchant and receiving merchants actually present in the fulfilled order's verified immutable route snapshot.
 
 ## 1. Schema facts confirmed
@@ -75,7 +75,7 @@ Before runtime integration, inspect all readers, reports, payout authorization a
 - The current attribution resolver exposes verified route participants, and the pure planner exposes the distinct horizontal beneficiary cohort and equal amounts.
 - No transaction-referral settlement writer, target mapping, payout, reserve release, production migration, deployment or public financial activation is implemented by this document.
 
-**Decision:** The existing scalar target field is insufficient as the sole authoritative representation for the approved multi-hop equal-cohort policy. Preserve the field and its guards; add normalized route-participation evidence only after all active consumers are traced and the legacy compatibility meaning is explicitly approved. Keep Issue #63 and the atomic writer Issue #58 open.
+**Decision:** The existing scalar target field is insufficient as the sole authoritative representation for the approved multi-hop equal-cohort policy. The owner approved the direct-next-hop mapping, nullable terminal target, and normalized route-participation evidence on 2026-11-02. Migration 0150 and the explicit snapshot identity contract are now being implemented; Issue #63 remains open for verification, and atomic writer Issue #58 remains blocked until the schema, source guards, and end-to-end tests pass.
 
 ## 7. Consumer and constraint trace — 2026-11-03
 
@@ -105,14 +105,14 @@ No migration, runtime writer, reward insert, reserve reclassification, payout or
 
 ## 8. Existing owner-approval candidate and remaining evidence gap
 
-The earlier settlement design document already records a **recommended interpretation for owner approval**; it is not an approved policy decision:
+The owner explicitly approved the following interpretation on 2026-11-02:
 
 - Set `referred_to_merchant_id` to the direct receiving merchant on the first ordered hop where the beneficiary is the source merchant.
 - For a beneficiary who appears only as a receiver and has no outgoing hop in the order snapshot, store `NULL`; never self-reference or invent a target.
 - Preserve every source/receiver role in a separate append-only `transaction_referral_reward_route_participants` child ledger. The aggregate reward remains the only financial destination and the equal horizontal amount is unchanged.
 - Extend each immutable route participant snapshot with the exact `chainId`, `hopId`, and `sequenceNo` so the child ledger can be checked against the order's exact ordered snapshot.
 
-This candidate is coherent with the distinct-merchant insert guard and handles the terminal receiver without a synthetic target. However, it requires changing `referred_to_merchant_id` from NOT NULL to nullable through a reviewed table rebuild/additive compatibility migration, adding the child evidence table, extending snapshot validation, and testing the deterministic first-outgoing-hop projection. It must not be implemented until the owner explicitly approves this interpretation.
+This approved mapping is coherent with the distinct-merchant insert guard and handles terminal receivers without a synthetic target. Migration 0150 archives every pre-existing scalar target before making the live column nullable, adds the append-only role-evidence table, and adds source/commit guards. Resolver/snapshot changes now carry explicit chain, order-snapshot, hop, and sequence identities; migration 0151 validates them against the exact fulfilled order snapshot. The implementation remains subject to exact-head CircleCI and regression-test verification. No runtime writer or payout is enabled.
 
 ### Newly confirmed snapshot gap
 
@@ -240,3 +240,16 @@ Open design questions that still require owner confirmation:
 3. Is one aggregate row per beneficiary plus append-only per-hop role rows the desired representation for all route roles?
 
 No schema migration, nullability change, target writer, or payout behavior is implemented by this proposal.
+
+## 12. Owner-approved target mapping implementation — 2026-11-04
+
+The owner approved the following semantics on 2026-11-02: `referred_to_merchant_id` is the direct receiving merchant on the beneficiary's first ordered outgoing hop; it is `NULL` when the beneficiary has no outgoing hop in the immutable order snapshot; all source/receiver roles are retained in a separate append-only participant ledger.
+
+Implementation added on this branch:
+- Migration 0150 copies historical target values into `transaction_referral_reward_legacy_targets` without synthetic backfill, makes the live target nullable, and adds the normalized `transaction_referral_reward_route_participants` table.
+- The new target insert guard checks the exact first outgoing receiver from the fulfilled order's immutable route snapshot. The terminal receiver's target is NULL.
+- The participant insert guard binds every role row to the exact reward, allocation, fulfilled order, immutable order snapshot, chain, hop, sequence, and source/receiver identities.
+- The settlement commit guard requires complete route-role evidence for each aggregate transaction-referral reward and validates the first-outgoing-hop target projection.
+- Resolver/snapshot contract now carries explicit `orderSnapshotId`, `chainId`, `hopId`, and `sequenceNo` while retaining `routeId`/`attemptNo` as compatibility projections. Migration 0151 validates the explicit identities against source rows and contiguous snapshot order.
+- [ ] Exact-head CI and regression tests for migration 0150/0151, target mapping, role completeness, archive preservation, and D1 local smoke checks remain to be confirmed.
+- [ ] No transaction-referral runtime writer, reserve release, payout, production migration, or deployment is enabled.
