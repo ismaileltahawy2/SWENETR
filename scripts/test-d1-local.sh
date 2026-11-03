@@ -153,7 +153,7 @@ for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_re
 done
 
 # The live transaction-referral target is nullable for terminal route participants.
-TARGET_NULLABILITY_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT notnull FROM pragma_table_info('transaction_referral_rewards') WHERE name='referred_to_merchant_id';")"
+TARGET_NULLABILITY_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT "notnull" FROM pragma_table_info('transaction_referral_rewards') WHERE name='referred_to_merchant_id';")"
 printf '%s\\n' "$TARGET_NULLABILITY_CHECK"
 printf '%s' "$TARGET_NULLABILITY_CHECK" | grep -Eq '(^|[^0-9])0([^0-9]|$)' || {
   echo "D1 smoke check failed: transaction_referral_rewards.referred_to_merchant_id must be nullable" >&2
