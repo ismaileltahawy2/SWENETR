@@ -144,7 +144,7 @@ test("materializer rejects a TAHAWY pool that differs from the immutable source 
     plan,
     snapshot,
   });
-  const db = { prepare: () => ({ bind: () => ({}) }) };
+  const db = { prepare: () => ({ bind: () => ({}) as never }) };
 
   expect(() => materializeReferralSettlementBatch({
     db,
