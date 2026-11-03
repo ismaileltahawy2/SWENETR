@@ -53,7 +53,7 @@ export function createReferralSettlementReadbackVerifier(
       })) return false;
       const committedAt = header?.committed_at;
       if (typeof committedAt !== "string"
-        || !/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}:\\d{2}$/.test(committedAt)
+        || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(committedAt)
         || Number.isNaN(Date.parse(committedAt.replace(" ", "T") + "Z"))) return false;
 
       const reserve = await firstRow(session,
