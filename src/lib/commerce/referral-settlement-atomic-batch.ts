@@ -128,7 +128,7 @@ export function assertReferralSettlementBatchOrder(
 
 /**
  * Execute one complete, prebuilt settlement in a single primary D1 batch.
- * The first-primary session is used for the idempotency check and all readback.
+ * A first-primary session checks idempotency; a fresh first-primary session reads back after the batch so its bookmark cannot predate the write.
  *
  * readback must verify the exact committed header and immutable snapshot,
  * reserve reclassification conservation, all held reward/surplus destinations,
@@ -180,7 +180,7 @@ export async function executeReferralSettlementAtomicBatch(
         "an existing non-committed settlement header requires reconciliation; no second batch was attempted",
       );
     }
-    if (!(await safelyVerify(readback, session, identity))) {
+    if (!(await safelyVerify(readback, db.withSession("first-primary"), identity))) {
       throw new ReferralSettlementRetryableError(
         "existing committed header could not be proven complete by first-primary readback",
       );
@@ -200,7 +200,7 @@ export async function executeReferralSettlementAtomicBatch(
 
   // Always resolve the result from the primary, including after a reported
   // batch error: the acknowledgement may have been lost after the commit.
-  if (await safelyVerify(readback, session, identity)) {
+  if (await safelyVerify(readback, db.withSession("first-primary"), identity)) {
     return { status: "committed", replayed: false };
   }
 
