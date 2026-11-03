@@ -22,7 +22,10 @@ WHEN
     AND NEW.commission_rate_basis_points <> 250)
   OR
   NEW.commission_minor <>
-    CAST((NEW.gross_minor * NEW.commission_rate_basis_points + 5000) / 10000 AS INTEGER)
+    (
+      (NEW.gross_minor / 10000) * NEW.commission_rate_basis_points
+      + CAST(((NEW.gross_minor % 10000) * NEW.commission_rate_basis_points + 5000) / 10000 AS INTEGER)
+    )
 BEGIN
   SELECT RAISE(ABORT, 'commission amount must match its immutable versioned gross-sale rate');
 END;
