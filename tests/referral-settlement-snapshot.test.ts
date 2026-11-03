@@ -22,6 +22,11 @@ function attribution(
     ancestryEdgeIdsRootToLeaf: ["edge-root", "edge-customer"],
     ancestryRuleVersions: ["tree-v1", "tree-v1"],
     sellerMerchantId: "merchant-c",
+    merchantAncestry: {
+      userIds: ["seller-root"],
+      edgeIds: ["edge-seller"],
+      ruleVersions: ["tree-v1"],
+    },
     merchantAncestries: [
       { merchantId: "merchant-b", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
       { merchantId: "merchant-c", rootToLeafUserIds: ["seller-root"], edgeIdsRootToLeaf: ["edge-seller"], ruleVersions: ["tree-v1"] },
@@ -75,6 +80,16 @@ test("builds the exact versioned attribution snapshot from resolver output", () 
   expect(source.rootToLeafUserIds).toEqual(["root-user", "customer-user"]);
 });
 
+
+test("projects the fulfilled seller ancestry into the singular database guard shape", () => {
+  const snapshot = buildReferralSettlementAttributionSnapshot(attribution());
+  expect(snapshot.merchantAncestry).toEqual({
+    userIds: ["seller-root"],
+    edgeIds: ["edge-seller"],
+    ruleVersions: ["tree-v1"],
+  });
+});
+
 test("accepts the actual ancestry resolver output with one rule version per edge", () => {
   const ancestry = resolveVerifiedReferralAncestry("customer", [
     {
@@ -123,6 +138,7 @@ test("allows absent attribution as explicit empty arrays", () => {
   }));
 
   expect(snapshot.ancestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
+  expect(snapshot.merchantAncestry).toEqual({ userIds: [], edgeIds: [], ruleVersions: [] });
   expect(snapshot.merchantAncestries).toEqual([]);
   expect(snapshot.transactionReferral).toEqual({ merchantIds: [], beneficiaryMerchantIds: [], routeIds: [], routeParticipants: [] });
 });
