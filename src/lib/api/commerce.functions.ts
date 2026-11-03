@@ -616,7 +616,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // A lost D1 acknowledgement does not prove rollback. Reconcile the exact
         // allocation and every required ledger/evidence destination on the primary.
         try {
-          const committed = await db.prepare(`SELECT CASE WHEN
+          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor AS referral_share_minor,CASE WHEN
             o.status='fulfilled'
             AND EXISTS (SELECT 1 FROM order_events e
                         WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
