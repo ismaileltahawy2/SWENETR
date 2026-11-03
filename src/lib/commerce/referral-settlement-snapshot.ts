@@ -17,6 +17,12 @@ export type ReferralSettlementAttributionSnapshot = {
     ruleVersions: string[];
   };
   sellerMerchantId: string | null;
+  /** Seller-specific compatibility projection required by migration 0144. */
+  merchantAncestry: {
+    userIds: string[];
+    edgeIds: string[];
+    ruleVersions: string[];
+  };
   merchantAncestries: Array<{
     merchantId: string;
     userIds: string[];
@@ -119,6 +125,14 @@ export function buildReferralSettlementAttributionSnapshot(
     }
     return { merchantId: ancestry.merchantId, userIds, edgeIds, ruleVersions };
   });
+  const sellerAncestry = attribution.sellerMerchantId === null
+    ? undefined
+    : merchantAncestries.find((ancestry) => ancestry.merchantId === attribution.sellerMerchantId);
+  const merchantAncestry = {
+    userIds: sellerAncestry ? [...sellerAncestry.userIds] : [],
+    edgeIds: sellerAncestry ? [...sellerAncestry.edgeIds] : [],
+    ruleVersions: sellerAncestry ? [...sellerAncestry.ruleVersions] : [],
+  };
   const merchantAncestryIds = merchantAncestries.map((ancestry) => ancestry.merchantId);
   if (new Set(merchantAncestryIds).size !== merchantAncestryIds.length) {
     throw new TypeError("merchant ancestry snapshots must have distinct merchant IDs");
@@ -227,6 +241,7 @@ export function buildReferralSettlementAttributionSnapshot(
     currency: attribution.currency,
     ancestry: { userIds, edgeIds, ruleVersions },
     sellerMerchantId: attribution.sellerMerchantId,
+    merchantAncestry,
     merchantAncestries,
     transactionReferral: { merchantIds, beneficiaryMerchantIds, routeIds, routeParticipants },
   };
