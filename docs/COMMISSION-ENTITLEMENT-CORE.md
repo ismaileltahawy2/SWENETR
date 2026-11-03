@@ -5,6 +5,15 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 
 > **Policy precedence (2026-10-27):** The final “Owner decision clarification — 2026-10-27: denomination, threshold choice, and no trading” section controls over all conflicting earlier wallet/denomination wording. Earlier 100,000,000-TAHAWY-per-SWENETR statements are retained as history only, not active rules.
 
+## Current commission rate — owner-approved 2026-10-30
+
+- The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
+- The fee is calculated separately from the merchant-listed sale price. It is not added automatically to the buyer's displayed checkout price and is not calculated from merchant profit.
+- The buyer bears the commission under the approved checkout policy; the merchant-listed price remains unchanged.
+- The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`; historical allocations retain their original rate/version and are never recalculated.
+- Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
+- The 50/20/20/10 distribution below applies to the resulting commission amount, not to gross sale value.
+
 ## Fixed split of total commission
 - 50% SWENETR project — sacred and fixed; only the owner may personally and directly authorize a new split.
 - 20% referral-code registration/login tree.
