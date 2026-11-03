@@ -287,3 +287,30 @@ The current API fulfillment writer writes minor-unit and TAHAWY descendants in o
 - Fulfillment conservation checks in `commerce.functions.ts` aggregate amounts across several minor-unit destination families. Keep those checks, and add precision/currency-context consistency checks rather than weakening or replacing monetary conservation.
 
 This closes the known high-impact fixture list for the first precision propagation slice. A repository-wide final pass is still required for helper fixtures and any non-obvious insert paths before the migration is authored.
+
+
+### Immutable-trigger and production-writer audit — 2026-11-03 21:34 UTC
+
+#### Existing guards that must be extended, not bypassed
+
+- `trg_order_commercial_snapshot_immutable` (migration `0062`) freezes product/order commercial fields. Add `currency_minor_digits` and `currency_definition_version` to both its UPDATE OF list and its OLD/NEW equality comparisons, including the narrowly permitted commission-basis initialization exception. That exception must also prove the two new snapshot fields are unchanged.
+- `trg_commission_allocations_financial_facts_immutable` (migration `0034`) freezes the allocation currency and financial basis. Extend the trigger with both precision fields; preserve the separate no-delete guard.
+- `trg_association_pool_rewards_financial_facts_immutable` (migration `0031`) must freeze both fields alongside amount/currency/eligibility facts.
+- Referral reward immutability in `0064`, allocation/order/currency insert+update consistency in `0097` and `0100`, and referral route/path evidence in `0148`/ `0150` must gain precision/version equality to the exact allocation. The v2 route participant evidence remains non-financial role evidence; do not add synthetic amounts to it.
+- `commission_component_accruals`, `association_reward_tahawy`, and `budget_surplus_tahawy_entries` each have allocation/currency guards in `0068`/ `0069`; extend them to the allocation's immutable definition context. Keep TAHAWY as canonical integer text.
+- `commission_referral_settlements` source and commit guards in `0122` plus the attribution snapshot contract in `0149` must bind the settlement header's precision/version to the allocation; each reserve reclassification must match the same values.
+- Preserve all current monetary caps/conservation triggers in `0103`, `0104`, `0123`, and later migrations. Precision equality is an additional invariant, not a replacement for amount conservation.
+
+#### Exact production write/read sites verified
+
+- `createProduct` in `src/lib/api/commerce.functions.ts` (currently around lines 204–220) validates EGP with hard-coded exponent 2 and inserts no persisted precision/version. It must resolve the server definition and write both columns.
+- `placeOrder` (around lines 300–332) atomically decrements stock and inserts the order. Its stock predicate currently compares price/currency/canonical identity; add product precision/version to the predicate and copy both into the order INSERT in the same D1 batch.
+- `fulfillOrder` (around lines 520–615) creates allocation and all fulfillment financial descendants. Allocation INSERT must copy the exact order snapshot. Every minor-unit and TAHAWY child INSERT in this batch must copy that allocation context, including component accruals, referral reserve, Association minor-unit/TAHAWY rewards, TAHAWY fractional surplus, Association reserve and Association Budget Surplus.
+- `referral-settlement-writer.ts` bulk inserts settlement header, reserve reclassifications, referral rewards, Budget Surplus and tree path contributions from JSON rows. Add the two fields to the expected source snapshot, bulk column lists/payload builders, SQL guards, and authoritative readback equality checks. Preserve the atomic D1 batch.
+- `getOwnerBudgetSurplusLedger` currently groups minor-unit totals by currency/bucket only and TAHAWY counts by currency/component only. Add both fields to returned rows and group by currency + exponent + definition version.
+- `recordMyTahawyAggregationChoice` currently calls `getCurrencyMinorDigits(source.currency)` at claim time (around lines 1089–1098). This is a confirmed provenance defect. Both source queries must join the exact allocation, select its persisted exponent/version, compare reward currency and amount context, and reject NULL/mismatch before insert. Never replace this with current registry lookup.
+- `src/routes/developer.tsx` currently infers fraction digits using runtime `Intl.NumberFormat`; replace it with the row's persisted exponent/version. `src/routes/dashboard.tsx` currently assumes EGP-style 2 digits in `money()`; product and order display must receive their own persisted snapshot context rather than rely on a universal 100 divisor.
+
+#### Migration sequencing constraints
+
+A single all-ledger migration would create an unnecessarily wide failure surface. Use additive stages: (1) currency definition + product/order snapshots and order guard; (2) allocation snapshot and allocation immutability; (3) fulfillment minor-unit and TAHAWY descendants; (4) referral settlement destinations and reclassification evidence; (5) TAHAWY claim-book provenance and owner/dashboard read models. Each stage must include its own fixture and rollback coverage before the next stage begins. Historical migrations remain untouched; new filenames must be unique and lexically later than `0151`.
