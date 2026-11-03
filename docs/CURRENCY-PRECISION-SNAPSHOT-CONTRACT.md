@@ -57,3 +57,44 @@ A second exact-branch scan identified additional financial amount-bearing rows t
 - `commission_component_accruals` and `association_reward_tahawy`: TAHAWY integer-text facts. Their currency is source context, but the original sale minor-unit exponent must be inherited/traceable through the allocation and order snapshot, not reconstructed from TAHAWY values.
 
 The full propagation matrix therefore includes: `orders` → `commission_allocations` → `commission_reserves`, `association_pool_rewards`, `referral_tree_rewards`, `transaction_referral_rewards`, `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. The two TAHAWY reward/accrual families must reference the same allocation source context. Child evidence rows must be database-checked against the parent snapshot; they are not independent source-of-truth rows.
+
+
+## Additive schema contract decision — 2026-11-03 21:32 UTC
+
+This section fixes the proposed column contract for implementation review; it does not itself change runtime behavior or database schema.
+
+### Canonical source fields
+
+Use two nullable, legacy-compatible columns on each monetary source row:
+
+- `currency_minor_digits INTEGER`: integer exponent, constrained to 0–4.
+- `currency_definition_version TEXT`: non-empty, server-issued immutable version identifier.
+
+The field names deliberately distinguish the source's monetary exponent from TAHAWY aggregation's existing `source_minor_digits` claim-context field. For a newly created EGP product, the server resolves the one supported definition `EGP / 2 / egp-v1`; clients cannot submit or override either field. Do not accept arbitrary currency/exponent pairs. No new currency is enabled until its definition and tests are explicitly added.
+
+### Required propagation order
+
+1. `products`: persist the server-resolved currency definition when a product is created. Legacy rows may remain NULL.
+2. `orders`: copy both values from the selected product within the same atomic conditional order/stock write. Order immutability trigger must freeze currency, exponent and definition version together.
+3. `commission_allocations`: copy the exact order values in the fulfillment batch. Allocation's existing immutable financial-facts trigger must include both new fields.
+4. Minor-unit descendants: add both fields to `commission_reserves`, `association_pool_rewards`, `budget_surplus_entries`, `referral_tree_rewards`, `transaction_referral_rewards`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`. Insert guards compare both fields to the linked allocation; for path contributions also compare to the aggregate reward.
+5. TAHAWY descendants: add the same source definition context to `commission_component_accruals`, `budget_surplus_tahawy_entries`, `association_reward_tahawy`, and referral-tree TAHAWY reward rows. `tahawy_aggregation_book_entries` retains its existing `source_minor_digits` column for claim snapshots and adds `source_currency_definition_version`; claim values must be selected from the exact source allocation, not the runtime registry.
+6. Settlement header: `commission_referral_settlements` should carry the allocation's precision/version snapshot too, so every reclassification and settlement readback is traceable to one exact source context.
+
+### Guard semantics
+
+- New monetary product/order/allocation writes require both fields to be non-NULL and internally valid; legacy rows remain NULL and are not backfilled.
+- For a new order, product and order currency, exponent and version must match exactly.
+- For a new allocation, order and allocation currency, exponent and version must match exactly.
+- For every child financial row, its allocation and its own currency, exponent and version must match exactly. Do not rely on currency-only guards.
+- Existing immutable fact triggers must be replaced additively with equivalent guards extended to the new fields; do not drop existing financial caps, conservation checks, append-only rules or payout gates.
+- A legacy source with NULL precision/version is not eligible for a precision-dependent TAHAWY claim or partial reversal. Reject before inserting a claim/reversal; do not reconstruct the missing value from `getCurrencyMinorDigits` or the present-day ISO registry.
+- All aggregate queries and display grouping that combine minor-unit rows must group by currency + exponent + definition version. TAHAWY grouping must add the definition version to its existing currency + source_minor_digits context.
+
+### Version identifier and storage policy
+
+The initial server definition is `EGP / 2 / egp-v1`. Version identifiers are immutable and are not reused for a changed exponent or rounding policy. A future definition change creates a new version; it never updates existing product/order/allocation/ledger snapshots. The first migration should only establish the columns and guards; it must not introduce a generic FX engine or enable any new currency.
+
+### Migration/test acceptance gate
+
+The additive migration is acceptable only when the schema harness can apply it in lexical order and tests prove: (a) server-owned EGP snapshot creation; (b) product→order→allocation exact propagation; (c) rejection of NULL or mismatched values for new financial writes; (d) immutability of every snapshot field; (e) equality across every minor-unit and TAHAWY descendant; (f) legacy NULL rows remain readable but fail closed for claims/reversals; (g) fulfillment and referral-settlement batches roll back completely on injected failure; and (h) owner/dashboard formatting and aggregation use stored context. No test may convert TAHAWY arbitrary-precision text through SQLite numeric casts or JavaScript Number.
