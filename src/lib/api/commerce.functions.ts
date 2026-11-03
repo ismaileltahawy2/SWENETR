@@ -450,7 +450,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // Treat a replay as success only when the complete immutable financial and
         // route evidence for this exact fulfilled order can be read from the primary.
         try {
-          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor AS referral_share_minor,CASE WHEN
+          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor AS referral_share_minor,a.rule_version AS rule_version,CASE WHEN
             EXISTS (SELECT 1 FROM order_events e
                     WHERE e.order_id=o.id AND e.event_type='commission_allocated'
                       AND e.actor_user_id=?)
@@ -486,9 +486,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             THEN 1 ELSE 0 END AS complete
             FROM orders o JOIN commission_allocations a ON a.order_id=o.id
             WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' LIMIT 1`)
-            .bind(user.id,data.orderId,user.id).first<{complete:number;allocation_id:string;referral_share_minor:number}>();
+            .bind(user.id,data.orderId,user.id).first<{complete:number;allocation_id:string;referral_share_minor:number;rule_version:string}>();
           if (committed?.complete === 1) {
-            if (committed.referral_share_minor > 0) {
+            if (committed.referral_share_minor > 0 && committed.rule_version === "commission-split-v2-50-20-20-10") {
               const settlement = await settleFulfilledReferralAllocation({
                 db: db as unknown as ReferralSettlementDatabase,
                 allocationId: committed.allocation_id,
