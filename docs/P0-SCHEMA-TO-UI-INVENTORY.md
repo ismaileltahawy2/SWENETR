@@ -264,3 +264,26 @@ The latest preceding PR #71 commit `05b416b20911771d55e23b290cc98bf6f860e26c` pa
 - The current owner-facing route shows Budget Surplus minor-unit rows and TAHAWY rows separately; keep them separate. The TAHAWY display must remain exact integer text, not converted to JavaScript Number.
 
 The remaining UI impact is formatting/projection propagation, not a reason to delay the first additive schema slice. It must be included in the implementation and tests before declaring currency precision fully propagated.
+
+
+### Fixture impact — exact current branch files and responsibilities
+
+The branch-level fixture sweep confirms these files need coordinated changes when snapshot columns become part of new financial writes:
+
+- `tests/schema.test.ts`: shared schema seed helpers create products, orders, allocations, reserves, Association rewards and referral ledger fixtures; it also tests immutable allocation/order guards and must gain snapshot propagation/mismatch/immutability coverage.
+- `tests/commission-basis-invariants.test.ts`: many direct order/allocation inserts exercise legacy-rate defaults, the 250bp version, exact split arithmetic, safe-integer bounds and immutable allocation facts. Keep explicit legacy cases nullable; new-current cases must seed valid currency precision/version.
+- `tests/order-fulfillment-idempotency.test.ts`: product/order/allocation/reserve fixtures test replay, stale price/referral, conditional fulfillment and rollback. Extend its successful allocation cases to assert order→allocation snapshot equality and ensure failed allocation batches leave no partial facts.
+- `tests/referral-settlement-writer-sqlite.test.ts`: seeds an already fulfilled order/allocation/reserve, then asserts referral reserve reclassification, Budget Surplus, settlement header and audit rollback. Add allocation precision to seed data and assert all amount-bearing settlement destinations preserve it.
+- `tests/tahawy-aggregation-book.test.ts`: covers both referral-tree and Association TAHAWY claims, FX source context, threshold accounting, source status, and exact reversal behavior. Add source-allocation join assertions and fail-closed behavior for NULL/mismatched source snapshots.
+- `tests/tahawy-aggregation-context-integrity.test.ts`: dedicated provenance/reversal guards. Extend the fixture's allocation with source precision/version and prove claim values cannot be overridden by a different current currency registry value.
+
+The current API fulfillment writer writes minor-unit and TAHAWY descendants in one D1 batch, while the referral settlement writer is a separate atomic writer with a post-write conservation readback. Treat these as two independent transactional boundaries: tests must assert snapshot equality and rollback within each boundary, not just compare final totals.
+
+### Remaining exact source/read consumers
+
+- `getOwnerBudgetSurplusLedger` reads minor-unit Budget Surplus entries and groups totals by currency/bucket; it also returns separate TAHAWY surplus entries. Extend its response to include the stored definition version and exponent, and group by the full context.
+- `getMyTahawyAggregationBook` returns source currency and exponent for TAHAWY claims; add definition version to the read model and grouping key.
+- `recordMyTahawyAggregationChoice` has two entitlement source branches (referral-tree reward and Association TAHAWY reward). Both must resolve the exact allocation snapshot and fail closed if missing or inconsistent.
+- Fulfillment conservation checks in `commerce.functions.ts` aggregate amounts across several minor-unit destination families. Keep those checks, and add precision/currency-context consistency checks rather than weakening or replacing monetary conservation.
+
+This closes the known high-impact fixture list for the first precision propagation slice. A repository-wide final pass is still required for helper fixtures and any non-obvious insert paths before the migration is authored.
