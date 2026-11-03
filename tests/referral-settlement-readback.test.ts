@@ -88,6 +88,14 @@ function makeSession(materialization: ReturnType<typeof makeMaterialization>, re
                   currency: "EGP",
                 } as T;
               }
+              if (sql.includes("FROM commission_referral_reserve_balances WHERE reserve_id")) {
+                return {
+                  reserve_id: reserveId,
+                  gross_minor: expected.referralPoolMinor,
+                  consumed_minor: expected.referralPoolMinor,
+                  pending_minor: 0,
+                } as T;
+              }
               if (sql.includes("FROM orders WHERE id")) {
                 return {
                   id: materialization.identity.orderId,
