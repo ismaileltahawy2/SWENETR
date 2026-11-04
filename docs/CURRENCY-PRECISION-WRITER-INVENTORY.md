@@ -307,3 +307,51 @@ A focused read of migrations `0005`, `0008`, `0028`, `0032`, `0034`, `0051`, and
 - These checks prove currency identity and amount-basis lineage, but do not prove that a currency's minor-digit exponent was sourced from a versioned registry. Future precision provenance should attach to the root financial snapshot or its immutable parent and be validated through this lineage, not by rewriting or duplicating old ledger facts.
 
 No change to these constraints or any financial runtime behavior was made.
+
+## Exact PR #72 product-to-financial-descendant trace — 2026-11-04
+
+**Scope:** exact branch head `a46c2c8c451cba0336a23c5ab93d838821ab47eb`. This section records source evidence only; it does not authorize a new currency, precision, FX, or settlement capability.
+
+### Root writer and commercial order snapshot
+
+- `createProduct` in `src/lib/api/commerce.functions.ts` validates the submitted major-unit price with `majorToMinorUnits(price, 2)`, then inserts `price_minor` and literal `currency='EGP'`. The `products` schema (migration `0002`) has no minor-digit or registry-release field. Current product creation is therefore EGP-only in application code, but the value `2` is an unversioned writer assumption rather than a persisted source definition.
+- `placeOrder` reads the product's `price_minor` and `currency`, computes payable total and commission basis from the listed price, then atomically inserts `orders.unit_price_minor`, `total_minor`, `commission_basis_minor`, and `currency` while decrementing stock. The order schema has no precision/version fields and the product-to-order snapshot carries currency identity and amounts only.
+- The idempotent order replay and concurrent readback return/compare order identity, request facts, total, and currency, but cannot compare a precision definition because none is persisted on the product or order.
+
+### Fulfillment allocation and descendants
+
+- `updateOrderStatus(... fulfilled)` reads the accepted order and derives the commission allocation from `commission_basis_minor`, not from a client-supplied amount. The allocation insert snapshots gross amount, currency, commission rate basis points/version, commission split, TAHAWY component amounts and rule versions. It does not snapshot currency minor digits or a currency-definition version.
+- Migration `0151_commission_rate_250bp_versioned.sql` adds an immutable commission-rate snapshot (100bp historical default / 250bp new-policy version). This is a commission-rate provenance field, not currency-precision provenance; it must not be treated as a substitute.
+- In the same fulfillment batch, component TAHAWY accruals, referral reserve, Association minor-unit rewards, Association TAHAWY rewards, Association TAHAWY remainder surplus, Association minor-unit surplus/reserve, route fulfillment evidence, and the commission event are written or verified. Their rows retain allocation/order identity and/or currency, but no currency-definition release/version. The recovery readback verifies fulfillment, allocation, reserve/reward/surplus conservation, component accrual values, and route evidence; it cannot verify precision provenance that is absent from the source records.
+- The new transaction-referral target migration `0150_transaction_referral_target_and_route_roles.sql` changes referral-target nullability and reinstalls financial guards; it is unrelated to currency precision and adds no precision provenance.
+
+### Read paths and conversion writer
+
+- `getOwnerBudgetSurplusLedger` groups minor-unit surplus by currency and bucket, and TAHAWY surplus counts by currency and component. It does not select or group by a persisted source exponent/definition version. TAHAWY amount text remains exact and must not be passed through SQLite numeric SUM.
+- `getMyTahawyAggregationLedgerStatus` reads `source_currency` and `source_minor_digits`; the aggregation summarizer groups by currency and exponent only. There is no definition-version field in the claim-book row or response.
+- Both TAHAWY source-claim branches resolve the exact entitlement and fulfilled order, but the referral branch does not join its `allocation_id` to `commission_allocations`; the Association branch joins its minor-unit reward/order context but also does not read precision from the allocation. Both then call `getCurrencyMinorDigits(source.currency)` at claim time. The claim insert persists the resulting numeric exponent only.
+- TAHAWY claim retry readback selects amount, currency and exponent, but its reuse predicate checks account, route choice and source identity only. It does not compare the current source amount/currency/exponent against the stored claim, and there is no definition-version value to compare.
+- `createOrderReportingConversion` derives amount and currency from an authenticated merchant-owned fulfilled order and validates the selected FX snapshot's source currency. It resolves both exponents from the current runtime `Intl` registry. `persistCurrencyConversion` independently resolves the same exponents again, persists the numeric digits and conversion-rule version, and uses exact immutable-row replay validation. The FX conversion schema does not persist the currency-definition versions that justified those digits.
+- The conversion writer rejects settlement purpose and remains reporting/comparison only. No settlement conversion, payout, cash movement, or production FX snapshot creator was found in this source path.
+
+### Dependency matrix
+
+| Stage | Current persisted facts | Missing precision provenance | Required next dependency |
+|---|---|---|---|
+| Product creation | `price_minor`, `currency` | exponent + immutable definition version | reviewed server-owned EGP definition and fail-closed lookup |
+| Order placement | unit/total/commission basis + currency | copied source definition/version | immutable product-to-order propagation + replay equality |
+| Fulfillment allocation | gross/commission/split/TAHAWY snapshots + currency | allocation precision/version | allocation must bind exact order definition |
+| Component / Association / referral / surplus descendants | parent allocation/order identity, amounts, some currency | no authoritative definition link on descendant/read model | inherit through exact immutable allocation and validate joins/readbacks |
+| TAHAWY claim book | source amount/currency/exponent | definition version; exact allocation join; full replay equality | source-specific allocation join, versioned claim schema and tests |
+| Owner aggregation / Budget Surplus views | currency grouping; TAHAWY decimal strings | definition-aware grouping/context | versioned response/group keys; preserve BigInt/text |
+| Reporting FX conversion | rate snapshot, currencies, amounts, numeric digits, rounding/rule version | source/target currency definition versions | owner-approved target precision bound to FX snapshot |
+
+### Implementation gate
+
+1. Keep product creation EGP-only until the owner-approved registry source, version identity, effective-date semantics, and licensing/source evidence are settled. The existing literal EGP/2 behavior is not itself a versioned registry.
+2. Define one immutable product currency context, then propagate it through order placement, order replay, fulfillment allocation, and the exact recovery/readback query.
+3. Enumerate every allocation-linked descendant and every claim, settlement, surplus, owner, and dashboard reader before selecting whether descendants inherit precision through an immutable allocation FK or need explicit snapshot columns.
+4. Only then design additive migrations and populated-history tests. Legacy rows without authoritative provenance must remain explicitly unknown/fail-closed; do not backfill a current definition onto historical amounts.
+5. Bind reporting FX source/target definitions to the exact FX snapshot only after an owner-approved provisioning authority and evidence contract exists. Keep settlement disabled.
+
+**Verification boundary:** source trace and schema inspection only. No migration, runtime code, test, financial record, FX snapshot, claim, reserve, payout, or deployment was changed by this audit.
