@@ -2695,3 +2695,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] PR #70's documentation-only follow-up head `bb8cd3bd928399dcacd1a57a98e9141bc7884cc4` currently reports a failed CircleCI status. The connected view exposed the status URL but not its private job log; do not claim the cause is known. PR #72's full pipeline passed on top of that base commit, but that does not rewrite PR #70's separate status record.
 - Keep PR #72 Draft. Do not merge, release reserves, or pay rewards.
 - [x] Original PR #71 and its branch were left untouched as historical evidence; this successor is a separate integration candidate based on PR #70's current stack.
+
+
+## Stockout terminal-route atomicity regression — 2026-11-04
+
+- [x] Added a focused regression to `tests/stockout-referral-routes-migration.test.ts` for migration `0115_stockout_final_route_hides_origin_product.sql`.
+- [x] The test injects a failure in the origin-product pause/deletion side effect while the third route transitions to `listing_hidden`, then asserts the same SQLite statement rolls back both the route state transition and the product mutation.
+- [x] Existing positive coverage already verifies that a successfully notified third legacy attempt pauses and soft-deletes the original listing; this new case covers the failure/atomicity side.
+- [ ] The new test has not yet been executed on this branch. Its result must come from the successor branch's own CircleCI run, not from earlier green heads.
+- No production migration, writer, financial state, or deployment was changed.
