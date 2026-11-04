@@ -3097,3 +3097,18 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Recorded the candidate, primary evidence URLs, exclusions concern (ISO 4217 List One also spans funds and precious metals), and a controlled evidence package proposal in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md.
 - Proposal only: SIX has not been approved by the project owner as SWENETR's source, no artifact was downloaded/imported, no currency rows or EGP/2 release were provisioned, and no registry migration/seed or financial writer was changed.
 - Documentation commit: 2d902b40c617a961c6eea6dbfbf4622b43aea7dd. No code, schema, claim, reversal, payout, reserve release, FX provisioning, deployment, or merge changed.
+
+
+## 2026-11-04 — Owner approval: SIX Group as ISO 4217 source
+
+- The project owner explicitly approved SIX Group, in its role as the ISO 4217 Maintenance Agency Secretariat, as SWENETR's official external source for currency-code and minor-unit evidence.
+- Verified SIX's official Financial Data Standards page and its linked current List One (XLS/XML), historical List Three (XLS/XML), and the ISO overview/standard references. SIX identifies itself as the official Maintenance Agency, publishes the Minor Unit field, and states the lists are available online free of charge. ISO confirms the minor-unit relationship and identifies SIX Financial Information AG as the Maintenance Agency Secretariat.
+- Official source page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Official List One XML URL resolved from that page: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- ISO references: https://www.iso.org/iso-4217-currency-codes.html and https://www.iso.org/standard/64758.html
+- SWENETR's internal immutable/versioned registry remains the operational source of truth. SIX updates are evidence for a future proposed release only; they must never mutate an existing internal release or historical transaction snapshot automatically.
+- Every proposed release must preserve the exact source artifact, retrieval/publication metadata, canonical URL, cryptographic checksum, parser/importer version, selected rows/exclusions, approval evidence, effective interval, and immutable release ID. The importer must explicitly filter out funds, precious metals, and other non-currency entries unless separately authorized.
+- Only the project owner may approve and authorize activation. AI/automation may research, validate, diff, and prepare a proposal, but may not approve, alter, or activate definitions.
+- The XML artifact URL was resolved, but download/checksum/parse verification was not completed through the available retrieval path. No artifact hash, dataset count, selected EGP row, or registry release is claimed.
+- This approval does not authorize registry migration/seed, EGP/2 release provisioning, new currency enablement, FX provisioning, product-writer changes, historical backfill, claim/reversal/payout changes, or financial movement. Those remain separately gated.
+- Documentation-only approval record. No runtime code, schema, migration, seed, financial record, deployment, payout, reserve release, or merge changed. PR #72 remains Draft pending financial/legal review.
