@@ -3450,3 +3450,17 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Allocation-level SQL SUM guards are constrained by parent allocation caps and per-row safe-integer invariants; do not label them confirmed overflow defects without proving an invariant-reachable violation. The owner-wide Budget Surplus aggregate remains separately exposed to SQLite/JS aggregate limits.
 - Existing TAHAWY reversal compares source amount/currency/digits but not a release ID; partial-compensation design must bridge current terminal-state and one-reversal assumptions deliberately.
 - Full table-family matrix and follow-up evidence gates recorded in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md. Static schema review only; no code/schema/test execution.
+
+
+## 2026-11-05 — Runtime writer trace
+
+- Confirmed order placement copies product currency but not precision digits or immutable definition release ID; precision must be frozen inside the existing atomic stock/order batch.
+- Confirmed fulfillment allocation and its TAHAWY component accruals inherit order currency but do not persist currency-definition release identity.
+- Confirmed association rewards, reserves and Budget Surplus are written in fulfillment using allocation currency; current guards compare currency strings, not definition release IDs.
+- Confirmed referral settlement bulk writer persists currency and exact reward/path/reclassification evidence but no precision release ID in its settlement header or descendants.
+- Confirmed currency conversion writer resolves source/target minor digits through runtime currency metadata at write time; TAHAWY claim path independently resolves source digits at claim time. Both lack source/target release IDs.
+- Reporting conversion also uses runtime precision resolution and must remain separate from settlement authorization.
+- Budget Surplus owner endpoint still returns a 500-row window with unbounded SQLite SUM totals; owner authorization is present. Exact aggregate + pagination remains a separate required read-model change.
+- Evidence and implementation constraints are recorded in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md and docs/ARCHITECTURE-EXECUTION-ORDER.md.
+- Static source review only; no code, migration, tests, registry activation, backfill, payout, merge or deployment.
+
