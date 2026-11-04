@@ -3586,3 +3586,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - New integration gap: the generic input does not identify the source ledger family or amount unit. The fixtures exercise both EGP-style decimal strings and TAHAWY integer-unit strings through the same helper. Matching currency metadata and decimal scale cannot by themselves prove that coefficients represent the same source unit or entitlement.
 - Required gate: source-specific server adapters must load the exact source row and bind a closed source-family/unit representation; caller input cannot select the unit or supply authoritative original amount/context. Preserve separate FK-backed reversal tables and per-source database guards.
 - Static source/test inspection only. Tests were not run. No code, migration, reversal writer/table, financial record, payout, reserve release, merge, or deployment changed.
+
+
+## 2026-11-05 — Referral reward source-unit and reversal boundary
+
+- Traced `referral-settlement-writer.ts` and its fixed bulk-insert contracts. Tree rewards, transaction-referral rewards, tree path contributions, route-role evidence, referral Budget Surplus entries, reserve reclassifications, settlement header and attribution snapshot persist currency code but not immutable source minor digits or currency-definition release ID.
+- Exact settlement readback compares persisted monetary identity and amount fields but cannot prove precision-release identity absent from the source records.
+- Reversal must be source-specific: reward reversal binds to the exact reward row; reserve-reclassification reversal binds to the exact reclassification row and preserves its reserve/destination relationship. Do not reverse the same economic amount at both reserve and destination layers without an explicit conservation bridge.
+- The closed bulk-insert allow-list is an identifier/column contract only; it is not a database reversal cap, append-only guarantee, idempotency proof or concurrency guard.
+- Static source-contract review only; no tests executed, no migration/runtime/financial state changed, no payout, merge or deployment.
