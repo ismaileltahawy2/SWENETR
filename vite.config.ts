@@ -46,7 +46,7 @@ export default defineConfig(({ command, mode }) => {
       alias: [
         { find: /^@higgsfield-ai\\/icons(\\/.*)?$/, replacement: QUANTA_ICONS_SHIM },
         ...(workerFaultTestEnabled
-          ? [{ find: /(^|\\/)bindings\\.server$/, replacement: FAULT_TEST_BINDINGS_MODULE }]
+          ? [{ find: /bindings[.]server$/, replacement: FAULT_TEST_BINDINGS_MODULE }]
           : []),
       ],
     },
