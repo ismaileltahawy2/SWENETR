@@ -323,3 +323,33 @@ A broader scan of the current branch's SQLite integration tests confirms that pr
 This changes the safe implementation approach: do not add blanket NOT-NULL insert triggers for every legacy-compatible table in one pass. First introduce nullable columns and a versioned EGP definition without changing legacy fixture semantics; then update each production writer and its fixture helpers in a controlled sequence. For new production writes, application code must require the server definition and database parent/child guards must reject mismatches. Existing rows/fixtures that deliberately model legacy facts may remain NULL. Add explicit tests distinguishing legacy-NULL acceptance for historical rows from fail-closed behavior when a legacy row is used as a new precision-dependent source.
 
 The direct fixture scan is not yet exhaustive across all 70 test files. The inventory is therefore a confirmed high-impact subset, not a declaration that every insert path has been found. No migration should be authored until the remaining direct SQL writers and shared fixture helpers have been inventoried.
+
+
+
+## Exact-branch direct SQL fixture sweep — 2026-11-04 00:44 UTC
+
+The following nine high-impact test files were fetched from the exact PR #71 head branch and scanned for literal `INSERT [OR ...] INTO <table>` statements. This is a targeted confirmed subset, not a complete repository-wide scan.
+
+| Test file | Literal INSERT statements | Main tables exercised |
+|---|---:|---|
+| `tests/schema.test.ts` | 86 | users, products, orders, commission_allocations, commission_reserves, Association/canonical identity tables |
+| `tests/commission-basis-invariants.test.ts` | 22 | users, products, orders, commission_allocations |
+| `tests/order-fulfillment-idempotency.test.ts` | 29 | users, products, orders, commission_allocations, order_events, commission_reserves |
+| `tests/referral-settlement-writer-sqlite.test.ts` | 6 | users, products, orders, commission_allocations, commission_reserves, canonical identity |
+| `tests/tahawy-aggregation-book.test.ts` | 16 | products, orders, allocations, referral/Association rewards, TAHAWY claim book, FX snapshots |
+| `tests/tahawy-aggregation-context-integrity.test.ts` | 7 | products, orders, allocations, referral rewards, TAHAWY claim book |
+| `tests/commerce-ledger-sqlite.test.ts` | 187 | products, orders, allocations, reserves, Association rewards, referral settlement/reclassification, Budget Surplus and referral rewards |
+| `tests/order-placement-stock-claim.test.ts` | 28 | products, orders, order events, stockout route intents |
+| `tests/merchant-dashboard-attribution.test.ts` | 4 | products, orders |
+
+Total confirmed literal INSERT statements in this subset: **385**. Counts are statement occurrences, not distinct fixture rows or runtime production writers. The scan also does not count dynamically constructed SQL, UPDATE/DELETE operations, or migration seed statements.
+
+### Implementation consequences confirmed by this pass
+
+1. The shared schema harness and the commerce ledger suite carry the largest fixture-update surface; they must be migrated deliberately rather than by broad search-and-replace.
+2. The fulfillment and referral settlement suites represent separate atomic write boundaries and require independent precision propagation and rollback assertions.
+3. TAHAWY claim tests must assert that source precision/version is read from the linked immutable allocation, with legacy NULL/mismatch rejection.
+4. Stock-claim and merchant dashboard tests include product/order records outside the full financial-ledger fixtures; their source snapshot and display implications must be evaluated separately.
+5. The nine-file sweep does not close P0-A. The remaining test files, shared helpers, dynamic SQL, production readers/writers, and migration seed paths still require review before the first schema migration is authored.
+
+No migration, runtime writer, financial state, production data, payout, reserve release, or deployment changed in this checkpoint.
