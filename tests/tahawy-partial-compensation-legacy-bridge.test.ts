@@ -337,7 +337,7 @@ beforeEach(() => {
     CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
     CREATE TABLE association_reward_tahawy (id TEXT PRIMARY KEY, status TEXT NOT NULL);
     INSERT INTO users (id) VALUES ('beneficiary-1'), ('association-beneficiary');
-    INSERT INTO referral_tree_rewards (id, status) VALUES ('reward-1', 'held'), ('reward-2', 'held');
+    INSERT INTO referral_tree_rewards (id, status) VALUES ('reward-1', 'held'), ('reward-2', 'held'), ('reward-pending', 'pending');
     INSERT INTO association_reward_tahawy (id, status) VALUES ('association-reward-1', 'held');
   `);
   db.exec(migration0072);
@@ -464,6 +464,26 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toEqual({ count: 0 });
     expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
       .toEqual({ status: "held" });
+  });
+
+  test("partial compensation rejects a missing or non-held source entitlement", () => {
+    insertClaim({ id: "missing-source-claim", sourceId: "missing-reward" });
+    expect(() => insertPartial("missing-source-partial", "missing-source-claim", "1"))
+      .toThrow(/exact held source claim/);
+
+    insertClaim({ id: "pending-source-claim", sourceId: "reward-pending" });
+    expect(() => insertPartial("pending-source-partial", "pending-source-claim", "1"))
+      .toThrow(/exact held source claim/);
+  });
+
+  test("partial compensation cannot cross the claim's source family", () => {
+    insertClaim({
+      id: "wrong-family-claim",
+      sourceType: "referral_tree_reward",
+      sourceId: "association-reward-1",
+    });
+    expect(() => insertPartial("wrong-family-partial", "wrong-family-claim", "1"))
+      .toThrow(/exact held source claim/);
   });
 
   test("partial compensation rows are append-only and claim-scoped", () => {
