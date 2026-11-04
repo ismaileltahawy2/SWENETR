@@ -2964,3 +2964,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - This resolves the prospective-edit policy gate only. Currency registry authority/activation and legacy NULL precision/version display/eligibility remain unresolved owner decisions.
 - Approval does not authorize adding currencies, changing exponents, FX provisioning, or a partial schema/runtime rollout. The coordinated migration, propagation, guards, replay/readback, and Worker/D1 tests remain prerequisites.
 - Recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. No runtime/schema/financial behavior changed by this documentation update.
+
+
+## 2026-11-04 — Owner confirmation recorded in current execution register
+
+- In the current project conversation, the owner explicitly confirmed the prospective-only product price/currency edit policy: changes apply only to newly created orders; existing orders retain the exact price, currency, minor-unit exponent, and currency-definition version captured at order creation.
+- This confirms the policy already described in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` and records the approval in the current PR #72 execution register for traceability.
+- Remaining owner decisions are unchanged: (1) currency-definition authority and activation permissions; (2) display and eligibility treatment for legacy rows whose precision/version is NULL or otherwise unprovable.
+- This is documentation-only. No migration, schema, runtime writer, historical backfill, currency expansion, FX provisioning, claim, reversal, payout, reserve release, deployment, or merge was performed.
+- PR #72 exact head at time of recording: `04ce4dfd5aae597bcf289031fd3083853071a36b`; CircleCI `ci/circleci: verify` reported success for that head. Recheck after this documentation commit.
