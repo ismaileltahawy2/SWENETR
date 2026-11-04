@@ -2683,3 +2683,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed conversion-writer tests create USD/EGP and identity snapshots only as test fixtures. This does not prove a production source/capture process exists.
 - The reporting handler and persistence writer read snapshots; no application-source creator was found in the 55-file bounded sweep.
 - Next gate: establish an approved rate source, authorized capture actor/service, quote freshness/effective-time policy, audit evidence, and isolated D1 integration tests. Do not create a guessed admin/public snapshot writer. Settlement stays blocked.
+
+
+## Rebased-by-transplant integration checkpoint — 2026-11-04
+
+- [x] Created a successor work branch from PR #70's verified Worker/D1 test head, then transplanted PR #71's source-specific partial-reversal validator/tests, referral-settlement SQL identifier allow-list/tests, and currency-precision/reversal design audits onto that current settlement stack.
+- [x] Preserved PR #70's current execution-register content and appended PR #71's distinct audit notes. The older PR #71 note describing the internal D1 acknowledgement test as still open was intentionally not transplanted because the newer PR #70 Worker/D1 integration run has already passed.
+- [x] No production schema migration or reversal writer was added. Partial reversal remains a pure validator/design foundation only; legacy precision-less rows remain fail-closed.
+- [ ] This successor branch has not yet passed its own CI. Do not treat PR #71's historical green check as verification of this transplanted head.
+- [ ] Review the exact diff and run the full CircleCI suite before considering this branch a valid successor. Keep all changes Draft and do not merge, release reserves, or pay rewards.
+- [x] Original PR #71 and its branch were left untouched as historical evidence; this successor is a separate integration candidate based on PR #70's current stack.
