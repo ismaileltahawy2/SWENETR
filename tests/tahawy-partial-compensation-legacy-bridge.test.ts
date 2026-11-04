@@ -179,6 +179,19 @@ const bridgePrototype = `
     SELECT RAISE(ABORT, 'partial compensation exceeds original claim amount');
   END;
 
+  CREATE TRIGGER trg_bridge_partial_idempotency_payload_conflict
+  BEFORE INSERT ON tahawy_claim_partial_compensations
+  WHEN EXISTS (
+    SELECT 1
+    FROM tahawy_claim_partial_compensations prior
+    WHERE prior.claim_entry_id = NEW.claim_entry_id
+      AND prior.idempotency_key = NEW.idempotency_key
+      AND prior.amount_tahawy <> NEW.amount_tahawy
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'partial compensation idempotency payload conflict');
+  END;
+
   CREATE TRIGGER trg_bridge_partial_immutable_update
   BEFORE UPDATE ON tahawy_claim_partial_compensations
   BEGIN
@@ -282,6 +295,14 @@ function insertClaim({
 function insertPartial(id: string, claimId: string, amount: string, key = id) {
   db.query(`
     INSERT INTO tahawy_claim_partial_compensations (
+      id, claim_entry_id, amount_tahawy, idempotency_key
+    ) VALUES (?, ?, ?, ?)
+  `).run(id, claimId, amount, key);
+}
+
+function replayPartial(id: string, claimId: string, amount: string, key: string) {
+  return db.query(`
+    INSERT OR IGNORE INTO tahawy_claim_partial_compensations (
       id, claim_entry_id, amount_tahawy, idempotency_key
     ) VALUES (?, ?, ?, ?)
   `).run(id, claimId, amount, key);
@@ -417,6 +438,32 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     insertPartial("large-a", "claim-1", "900719925474099312344");
     expect(() => insertPartial("large-b", "claim-1", "2"))
       .toThrow(/exceeds original claim amount/);
+  });
+
+  test("same-key exact replay is idempotent and changed payload conflicts", () => {
+    insertClaim();
+    insertPartial("partial-original", "claim-1", "25", "stable-key");
+    replayPartial("partial-replay", "claim-1", "25", "stable-key");
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 1 });
+    expect(() => replayPartial("partial-changed", "claim-1", "26", "stable-key"))
+      .toThrow(/idempotency payload conflict/);
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 1 });
+  });
+
+  test("transaction rollback removes both partial evidence and terminal transition", () => {
+    insertClaim();
+    const appendTransitionThenFail = db.transaction(() => {
+      insertPartial("rollback-partial", "claim-1", "1000");
+      db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run();
+      throw new Error("simulated post-transition audit/readback failure");
+    });
+    expect(() => appendTransitionThenFail()).toThrow(/simulated post-transition/);
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
+      .toEqual({ status: "held" });
   });
 
   test("partial compensation rows are append-only and claim-scoped", () => {
