@@ -483,3 +483,18 @@ A focused read of the exact-branch merchant/storefront/owner routes confirms the
 - The current product writer is EGP-only, so this is consistent with the currently exposed product path. It is not ready for arbitrary product currencies or historical multi-version display.
 
 Before enabling another product currency or a changed definition, storefront, merchant dashboard, and owner views must format from the persisted source exponent/version and handle legacy NULL context explicitly. Display formatting must never reconstruct historical accounting facts from the present runtime registry.
+
+## Financial descendant and claim-writer lineage — exact head `b95ad1c8ef592dc80000e0ef56f1dd041cb8c2c3` — 2026-11-04
+
+Focused source review of the current commerce API confirms the remaining propagation gaps from order placement through fulfillment, TAHAWY aggregation choice, and reporting FX conversion:
+
+1. **Order placement:** `placeOrder` snapshots `unit_price_minor`, `total_minor`, `commission_basis_minor`, and `currency` from the guarded product read. It rechecks the observed product price and currency in the stock-decrement predicate. It does not snapshot a currency minor-digit value or currency-definition release.
+2. **Fulfillment allocation:** `updateOrderStatus` derives the commission basis from the accepted order and writes the allocation/commission component amounts and rule versions. The allocation and its financial descendants do not carry an immutable currency-definition version or source exponent. Existing commission-rate versioning is a separate policy dimension.
+3. **TAHAWY claim source joins:** the referral-tree claim query joins the reward to its order by `order_id`, but does not join the exact `commission_allocations` row by the reward's `allocation_id`. The Association claim query matches the Association TAHAWY reward to the minor-unit pool by allocation/order/merchant/currency identity, but neither branch obtains precision from an immutable allocation snapshot.
+4. **Claim precision and replay:** both claim branches call `getCurrencyMinorDigits(source.currency)` at claim time, then persist `source_minor_digits` without a currency-definition version. On idempotent replay, the existing row is checked for account, route, source type, and source ID; its stored amount/currency/exponent are returned but not compared to current source facts. The race-recovery readback has the same identity-only comparison.
+5. **Aggregation read model:** the account aggregation reader groups by `source_currency:source_minor_digits`. It has no definition-version dimension, so two releases for the same currency/exponent cannot be distinguished.
+6. **Reporting FX conversion:** the order conversion derives the amount and currency from the merchant-owned fulfilled order, which is correct for source identity, but resolves both currency exponents from runtime `Intl` at conversion time. The conversion writer persists numeric exponents and a conversion-rule version, but not immutable currency-definition release IDs. The writer is explicitly reporting-only; no settlement is performed.
+
+**Required follow-up before schema implementation:** define a single immutable source-context contract for the order/allocation, propagate it to every monetary descendant, make claim joins bind to the exact allocation, include the definition release in aggregation grouping and replay equality, and make reporting conversion use the order's persisted source exponent plus a pinned target definition release. Historical rows without provable provenance must remain explicitly legacy/unresolved; no backfill may infer a release from current `Intl`.
+
+No runtime code or schema was changed by this source audit.
