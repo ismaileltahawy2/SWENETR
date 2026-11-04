@@ -2855,3 +2855,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Dashboard/storefront currently divide minor amounts by 100 and cap display at two fraction digits; owner/developer formatting uses runtime Intl precision. This is consistent only with the current EGP-only product writer and must not be treated as a versioned historical accounting source.
 - Added the explicit display migration gate to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `de76cb460aa97c2a98d3b3276d8811b977a9e7c6`.
 - No runtime or financial behavior changed. Recheck CI on latest head.
+
+## 2026-11-04 — Financial descendant/claim precision lineage
+
+- Traced order creation, fulfillment allocation, TAHAWY claim source queries, claim idempotent replay, aggregation read model, and reporting FX conversion in `commerce.functions.ts` and associated helpers.
+- Confirmed the order and financial descendants do not persist a currency-definition release/exponent snapshot; claim branches derive exponent from runtime Intl at claim time.
+- Referral-tree claim source query does not join the exact commission allocation by `allocation_id`; Association claim query uses allocation/order/merchant/currency identity but no immutable precision snapshot.
+- Claim idempotency and concurrent readback compare entitlement identity but do not compare stored amount/currency/exponent to the current source facts.
+- Aggregation grouping uses currency plus exponent, without definition-version identity. Reporting conversion also resolves exponents from runtime Intl; its writer remains reporting-only.
+- Added the lineage and required schema-design gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `583085baba732478a3bca75edf92aede129d3cd0`.
+- No code, migration, historical backfill, FX provisioning, or financial movement changed. Recheck CI on latest head.
