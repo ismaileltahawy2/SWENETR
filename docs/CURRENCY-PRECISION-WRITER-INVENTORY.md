@@ -440,3 +440,21 @@ Findings from the 0050–0151 sweep:
 **Conclusion:** the migration-side product price/currency writer/trigger review for the 0050–0151 sequence is complete at this exact head. The separate application-side inventory remains bounded: the inspected commerce API and principal routes show EGP-only product creation with literal precision 2 and no product price/currency edit handler, but a complete scan of every source module, privileged/admin path, external importer, and future integration has not yet been established. Therefore the overall P0 writer inventory remains **open**, and no product mutation guard or currency-version migration should be added until those paths and the owner-approved currency registry/version semantics are settled.
 
 No runtime code, SQL migration, schema, historical row, payout, reserve release, FX provisioning, or live-money flow was changed by this audit.
+
+## Application-side product writer and route inventory — PR #72 exact head — 2026-11-04
+
+**Exact reviewed head:** `c6e129fdab97091e61aaacec92e59e490b6a1bb4`.
+
+The complete `src/routes` set (10 route modules), server entry/configuration modules, both `src/lib/api` modules, and the main commerce API were inspected from this exact tree for server-function declarations, D1 writes, product mutations, and price/currency fields.
+
+Confirmed application write paths in `src/lib/api/commerce.functions.ts`:
+- `createProduct` is the product INSERT path found in the inspected application API. It converts the submitted major-unit price with literal exponent `2` and inserts currency `EGP`.
+- `deleteMerchantProduct` changes only listing lifecycle fields (`status`, `deleted_at`).
+- `placeOrder` reads product `price_minor` and `currency`, then uses them in a guarded stock decrement and inserts immutable order commercial snapshot fields. The stock decrement predicate rechecks the observed price and currency to prevent an order from being placed against a concurrently changed listing.
+- `updateOrderStatus` changes product stock only when a pending/accepted order is cancelled; it does not edit product price or currency.
+- The stockout route functions create route/notification/evidence rows and read candidate product price/currency; they do not update those product fields.
+- `example.functions.ts` contains only a greeting query. The other inspected route/server modules contain no direct D1 product write or separate product price/currency mutation path. The merchant dashboard exposes listing display and deletion, not price/currency editing.
+
+**Bounded conclusion:** no product price/currency edit handler or importer was found in the inspected current application server/API/routes. This does not prove that every component, script, deployment-side administrative path, direct D1 operator, or future integration is incapable of writing those columns. Database enforcement therefore remains necessary; its policy must be designed only after the owner approves the currency registry authority/version/effective-date model and the intended product edit/import semantics.
+
+No product price/currency mutation, migration, schema change, backfill, or financial movement was performed during this audit.
