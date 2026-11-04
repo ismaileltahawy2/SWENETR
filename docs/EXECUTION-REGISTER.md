@@ -3248,3 +3248,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - This checkpoint is a status and documentation reconciliation only. No tests were run in this round; CircleCI success is evidence for this exact documentation head only, not proof of the unimplemented currency-provenance contract.
 - No runtime code, schema, migration, fixture, registry seed/release, currency activation, historical backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, merge, or real-money movement changed.
 - Next ordered task: close the remaining Stage 0 source/writer/read-model inventory and raw SIX artifact evidence. Do not begin registry DDL or coordinated financial writer changes until the evidence package and owner approval gates are complete.
+
+
+## 2026-11-04 — Follow-up product/order/fulfillment writer trace
+
+- Re-opened the primary commerce API and route consumers on exact pre-audit head `15cd2e469ac208f41e8abbf543541c9716f6d03b`.
+- Confirmed product creation still hard-codes EGP/exponent 2; product list, order read/insert/idempotent replay, fulfillment allocation, Association/Surplus descendants, and stockout candidate projections do not carry the immutable currency-definition tuple.
+- Confirmed merchant sales KPI sums fulfilled `total_minor` across currencies into one scalar, then the dashboard formats it as EGP/2. This is a mixed-unit aggregation defect and must be corrected in the coordinated read-model migration, not hidden by a label/formatter patch.
+- Confirmed owner Budget Surplus grouping and public/merchant/owner monetary projections still lack full precision-release identity. Reporting FX continues to derive source/target exponent from runtime metadata; keep its settlement-purpose block.
+- Recorded exact source findings and remaining Stage 0 closure tasks in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation-only commit: `388f234a1d43e37f4f05740d1aae1f5d726936a8`. No runtime, schema, migration, fixture, registry, financial, FX, TAHAWY, deployment, or payout behavior changed. No tests were run.
+- Exact-head CI for this new documentation commit must be checked independently. PR #72 remains Draft and unmerged; PR #71 remains separate and untouched.
+- Next: deterministic per-migration monetary-column/trigger/relationship inventory and complete writer/read-model/replay cross-reference. The SIX raw-binary evidence gate also remains open; do not claim checksum or activate a registry release.
