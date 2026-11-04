@@ -39,7 +39,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 6. Complete real local Worker + disposable D1 integration for order creation, final-stock concurrency, cancellation/fulfillment races, commission accrual, rollback, and ledger invariants.
 
 ### P1 — Close financial correctness and accounting invariants
-1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, 1% total commission, and exact 50/20/20/10 conservation including remainders and large values.
+1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, versioned currency precision, 2.5% (250bp) new-sale commission, and exact 50/20/20/10 conservation; preserve historical 1%/100bp rows without recalculation including remainders and large values.
 2. Prove eligibility and isolation for each component; verified referral ancestry and transaction reroute are separate evidence paths. Test reversal/compensation and no double consumption.
 3. Prove Association exact-product identity, three confirmed completed-sale threshold, seller exclusion, deduplication, eligibility races, and reserve conservation.
 4. Prove TAHAWY aggregation source ownership, source/terminal-state guards, idempotent retry, concurrent claims, reversal compensation, immutable records, and unchanged wallets/Budget Surplus.
@@ -117,3 +117,13 @@ Continue core commerce, user-facing owner/merchant/customer modules, integration
 - Preserve source-currency partitions and valuation evidence. Never sum raw nominal values across currencies. A common-currency fee basis requires approved timestamped FX, and the fee requires explicit precision/rounding and reconciliation rules.
 - Required acceptance tests: 2.5% calculation boundaries; source-currency partitioning; fee plus net-result conservation; retry idempotency; failed/cancelled conversion; reversal/compensation; no double counting; ledger isolation; and owner-only reconciliation.
 - **Activation gate:** denomination and valuation remain unresolved. Document the policy now, but do not implement/activate monetary debits, fee income credits, or conversion execution until legal, accounting, FX, security, disclosure, reconciliation and explicit owner-approval gates are satisfied.
+
+
+## 2026-11-04 — P0-A currency and settlement inventory update
+
+- The current branch has completed bounded source-text inspection of all 155 SQL migrations and a static review of the principal commission, order, FX, TAHAWY, referral settlement, and stockout route writers/readers.
+- P0-A task 1 is PARTIALLY COMPLETE, not accepted as complete: all migration files were inventoried and key runtime writers were traced, but the full currency-bearing schema-to-writer-to-ledger-to-read-model-to-UI/export-to-fixture matrix and structured dependency graph remain to be completed.
+- New-sale commission is owner-approved at 2.5% gross eligible sale value (250bp), separate from merchant-listed price, with 50/20/20/10 split. Historical 1%/100bp and 50/40/10 data are preserved as historical versions only. Current fulfillment code explicitly writes 250bp/v2.
+- Currency precision remains P0: runtime ICU/Intl still supplies minor digits to reporting/comparison FX; the immutable internal registry and full precision tuple are not yet implemented. SIX is the approved external evidence authority, but raw artifact bytes/checksum and release-level review/activation remain open.
+- Next task remains P0-A: complete the source/read/write/consumer matrix and design the registry/legacy-unknown migration contract. No schema migration, backfill, activation, payout, merge, or deployment is authorized by this checkpoint.
+- Exact-head CircleCI was failure on the branch head observed before this new documentation commit; the failure root cause is not available from status-only output. Refresh exact-head CI after commit and do not infer a cause.
