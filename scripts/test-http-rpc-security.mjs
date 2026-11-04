@@ -102,6 +102,10 @@ async function getServerFunction(id, { origin = baseUrl, includeOrigin = true, i
 
 try {
   const config = readFileSync(configPath, "utf8");
+  if (d1BatchFaultTestEnabled &&
+      !config.includes('"SWENETR_TEST_FAULT_INJECTION": "commit-then-throw-local-only"')) {
+    throw new Error("Refusing D1 fault injection: the dedicated local-only test variable is missing.");
+  }
   if (!config.includes('"name": "' + expectedConfigName + '"') ||
       !config.includes('"database_name": "' + expectedConfigName + '"') ||
       !config.includes('"database_id": "' + expectedDatabaseId + '"') ||
