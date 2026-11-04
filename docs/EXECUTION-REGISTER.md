@@ -3209,3 +3209,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Recorded the complete descendant propagation set, exact parent-child tuple guard requirement, and legacy fail-closed policy in `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit: `c598f64ccb1124b9c071f1f93d44475cf469bfe4`. No code/schema/migration/trigger/fixture or financial behavior changed.
 - CI for this new exact head must be checked separately.
+
+
+## 2026-11-04 — Coordinated currency precision migration contract
+
+- Created `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md` as a design-only contract.
+- It defines the immutable artifact/release/definition model, source-time currency + minor digits + release tuple, complete financial-descendant propagation matrix, legacy-unverified behavior, parent-child DB guards, atomic writer/replay requirements, FX source/target provenance, TAHAWY exact arithmetic constraints, read-model/UI rules, gated migration stages, and required SQLite/Worker/D1 regression matrix.
+- The contract explicitly withholds implementation approval for registry DDL/seeding/activation, historical backfill, source/descendant schema and writer changes, FX/TAHAWY changes, and UI formatter changes.
+- Documentation commit: `a1c848c694df4fee55a608d8913754268412969a`. No schema, runtime code, fixtures, financial behavior, payout, FX settlement, or money movement changed.
+- Exact-head CI must be checked independently.
