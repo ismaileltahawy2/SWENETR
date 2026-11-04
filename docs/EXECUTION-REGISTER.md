@@ -2240,3 +2240,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] PR #70 exact Worker/D1 code head `2a8707d9dcbec99a19559dc1ddfd0a6d21c1516e` reports CircleCI success. Its latest head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` differs from that green code head by a docs-only execution-register commit and currently reports CircleCI failure (build 3377); the failure cause is not confirmed.
 - [x] Confirmed migration-number collision between the parallel stacks: PR #70's base already contains `0150_transaction_referral_target_and_route_roles.sql` and `0151_commission_rate_250bp_versioned.sql`; this PR #65 stack now contains distinct migrations 0150/0151 for nullable target/participant evidence and explicit route-hop snapshot validation.
 - [ ] Do not merge, cherry-pick, or combine PR #65 and PR #70 migrations until the authoritative commission-rate branch and migration renumber/reconciliation plan are explicitly selected. No cross-branch copy was performed in this checkpoint.
+
+## Explicit route-hop identity resolver alignment — 2026-11-04
+
+- [x] Resolver SQL now selects the immutable order snapshot ID, chain ID, hop ID, and ordered sequence number from the exact v2 order-snapshot hop join.
+- [x] Resolver rejects missing or inconsistent explicit identity fields and retains the legacy `routeId` / `attemptNo` fields only as compatibility projections.
+- [x] Snapshot serialization carries explicit `orderSnapshotId`, `chainId`, `hopId`, and `sequenceNo`; migration 0151 validates these identities against the exact fulfilled order evidence.
+- [x] Existing SQLite acceptance tests cover valid A→B→C snapshots, forged chain/hop/sequence identities, missing hops, reordered hops, wrong order/allocation, and terminal-B route snapshots.
+- [x] CircleCI `ci/circleci: verify` passed on exact resolver head `78bf823780e9fed494302a63ae552bc572d22c0a`.
+- [ ] No local Bun execution is claimed. Migration 0150/0151 creates schema guards and evidence tables only; no authenticated runtime participant writer, atomic settlement writer, reserve release, or payout is active.
