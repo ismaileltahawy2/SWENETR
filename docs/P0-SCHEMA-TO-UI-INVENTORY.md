@@ -438,3 +438,25 @@ After snapshots are introduced, row projections and both grouping keys must incl
 7. Re-run all affected fixture, migration, rollback, idempotency, and concurrency tests on a synchronized branch.
 
 These are source-inspection findings, not runtime changes. No migration or code was modified in this checkpoint.
+
+
+## Immutable-trigger and migration-order dependency review — 2026-11-04 00:52 UTC
+
+### Trigger dependencies inspected directly
+
+- [x] `0034_commission_allocation_financial_facts_immutable.sql`: allocation identity, order, currency, gross/commission/share amounts, referral user, and rule version are immutable; allocation deletion is blocked. The future precision snapshot columns must be added to this immutable fact set in a new additive migration.
+- [x] `0062_order_snapshot_immutable.sql`: order commercial fields are frozen before allocation creation, with one narrowly scoped legacy commission-basis initialization exception. Product-derived precision/version must be added to the order immutable snapshot guard without widening that exception.
+- [x] `0068_exact_tahawy_component_accrual_ledger.sql` and `0069_association_reward_tahawy_ledger.sql`: current TAHAWY descendant guards verify allocation/order/currency/rule facts, but no currency exponent or definition version exists yet. New snapshot checks must preserve held-only/payout-disabled controls and append-only facts.
+- [x] `0122_referral_reserve_reclassification_ledger.sql` and `0123_referral_reserve_net_pool_conservation.sql`: reclassification is bounded by the exact held reserve and component caps; destinations are tied to preparing settlement evidence; reward/reserve conservation is guarded. Precision/version additions must preserve these caps and not alter destination or release semantics.
+- [x] `0149_referral_settlement_v2_route_snapshot_guard.sql`: settlement attribution is tied to exact legacy/v2 route evidence; the future settlement precision snapshot must be additive and must not weaken this evidence validation.
+- [x] `0150_transaction_referral_target_and_route_roles.sql`: nullable terminal target is introduced by rebuilding the transaction reward table and reinstalling financial/immutability/payout guards. Any later migration touching this table must account for this rebuilt schema and all dependent triggers/indexes.
+- [x] `0151_commission_rate_250bp_versioned.sql`: commission rate basis/version is stored separately from split-rule version and immutable; historical allocations default to 100bp and new allocations may store 250bp. Currency precision version must remain an independent dimension, not be conflated with either commission-rate or split-rule version.
+
+### Migration sequence risk requiring explicit runner verification
+
+- [x] The current migration directory contains 155 SQL files and six duplicated numeric prefixes: 0116 (2 files), 0117 (2), 0118 (3), 0119 (2), 0122 (2), and 0123 (2).
+- [ ] The repository tree contains no obvious in-repo migration runner or migration command in the root package scripts. Before authoring the next migration, verify the actual deployment/test application ordering contract: full filename lexical order, numeric-prefix parser, or externally supplied explicit order. Do not infer safety from filenames alone.
+- [ ] The precision migration must use a unique full filename after 0151 and be tested against the same ordering mechanism used by CI/D1. Never rename or edit historical migrations to resolve numbering.
+- [ ] P0-A remains open: this is a targeted trigger/schema review, not a complete repository-wide migration/fixture/production call-site audit.
+
+No migration, schema, runtime code, reserve, reward, payout, production data, or deployment was changed in this review.
