@@ -98,3 +98,35 @@ The initial server definition is `EGP / 2 / egp-v1`. Version identifiers are imm
 ### Migration/test acceptance gate
 
 The additive migration is acceptable only when the schema harness can apply it in lexical order and tests prove: (a) server-owned EGP snapshot creation; (b) product→order→allocation exact propagation; (c) rejection of NULL or mismatched values for new financial writes; (d) immutability of every snapshot field; (e) equality across every minor-unit and TAHAWY descendant; (f) legacy NULL rows remain readable but fail closed for claims/reversals; (g) fulfillment and referral-settlement batches roll back completely on injected failure; and (h) owner/dashboard formatting and aggregation use stored context. No test may convert TAHAWY arbitrary-precision text through SQLite numeric casts or JavaScript Number.
+
+## Production read/write provenance audit — 2026-11-04
+
+**Status:** source inspection only; no runtime code, schema, or financial behavior changed.
+
+### Confirmed P0 reader/writer gaps
+
+| Path | Current source read | Current precision handling | Required correction |
+|---|---|---|---|
+| `recordMyTahawyAggregationChoice` — referral-tree claim | Reads `referral_tree_rewards` joined to `orders`; the query does not join the exact `commission_allocations` row. | Calls `getCurrencyMinorDigits(source.currency)` at claim time, then inserts that result into `tahawy_aggregation_book_entries.source_minor_digits`. | Join the entitlement to its exact allocation and read the stored allocation exponent + definition version. Reject missing, malformed, or inconsistent snapshots before claim insertion. |
+| `recordMyTahawyAggregationChoice` — Association claim | Joins `association_reward_tahawy`, `association_pool_rewards`, and `orders` using order/allocation/merchant/currency identity. | The selected source still omits allocation precision/version and derives digits from the mutable runtime currency registry. | Join the exact allocation and validate both the Association source row and allocation context. |
+| TAHAWY claim idempotency/readback | Existing and retry reads return source currency and `source_minor_digits`. | No `source_currency_definition_version` is selected or compared. | Include the version in initial lookup, retry readback, replay equality, response context, and inserted claim row. |
+| `getMyTahawyAggregationLedgerStatus` | Reads `source_currency` and `source_minor_digits` from the claim book. | `summarizeTahawyAggregationByCurrencyContext` groups by `currency:minorDigits`. | Add the immutable definition version to the row type, validation, grouping key, sort, and returned context. |
+| `getOwnerBudgetSurplusLedger` — minor units | Reads amount, currency, bucket and identity only from `budget_surplus_entries`. | Totals group by `currency,bucket_key`; precision/version are not selected. | Read stored precision/version and group totals by `currency,currency_minor_digits,currency_definition_version,bucket_key`. |
+| `getOwnerBudgetSurplusLedger` — TAHAWY | Reads amount text, currency, component and identity from `budget_surplus_tahawy_entries`. | Counts group by `currency,component_key`; source precision/version are not selected. TAHAWY amount text is correctly not SQL-SUMmed. | Return and group source context by `currency,currency_minor_digits,currency_definition_version,component_key`; preserve exact text arithmetic. |
+| `createOrderReportingConversion` | Reads fulfilled order amount/currency and an exchange-rate snapshot. | Resolves both source and target digits using `getCurrencyMinorDigits` at request time. | Source digits/version must come from the immutable order snapshot. Target precision/version must be an immutable, server-owned snapshot associated with the exact rate/target definition. |
+| `persistCurrencyConversion` | Re-reads the rate snapshot, then persists the supplied conversion facts. | Re-resolves both exponents from current runtime metadata and rejects differences; conversion rows preserve digits but not currency-definition versions. | Validate against the saved source-order and target/rate definition snapshots; persist both definition versions. Keep the writer reporting/comparison-only. |
+
+### Settlement writer readback gap
+
+The referral settlement writer's exact readback currently selects currency and amount fields for reclassifications, tree rewards, path contributions, transaction rewards, and Budget Surplus, but does not select or compare source precision/version. The settlement header readback similarly checks currency but not precision/version. Once the additive schema lands, the readback contract must compare every destination row and the header to the exact allocation snapshot; otherwise a successful batch acknowledgement could still conceal a mismatched child context.
+
+### Implementation ordering and gates
+
+1. Establish the canonical server-owned `EGP / 2 / egp-v1` definition and product → order → allocation snapshots.
+2. Extend immutable triggers and every minor-unit/TAHAWY descendant writer, including the referral settlement batch and its exact readback.
+3. Extend TAHAWY claim-book schema and all claim/replay/reversal readers and writers. A claim must resolve through the exact allocation, never through current currency metadata.
+4. Extend Budget Surplus owner reads and every grouping key with the stored definition version.
+5. Define and persist target-currency precision/version on the exact exchange-rate snapshot; keep FX reporting/comparison isolated from settlement.
+6. Add populated historical fixtures and negative tests for legacy NULL, mismatched exponent/version, idempotent replay, atomic rollback, and display grouping.
+
+**No migration should be authored yet.** The product/order/allocation snapshot writer inventory and all production descendants still need a complete exact-branch trace, including Association fulfillment writers, component accrual writers, reversal readers, and every owner/dashboard consumer. Historical rows with missing source context remain readable where safe but must fail closed for precision-dependent claims or reversals; never backfill a version by assumption.
