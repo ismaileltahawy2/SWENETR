@@ -249,3 +249,17 @@ Before the currency-definition migration is authored, the owner must explicitly 
 3. **Legacy unresolved sources:** confirm whether legacy rows with NULL precision/version may be displayed with an explicit “historical precision unverified” state while being blocked from claims/conversions/reversals, or whether they should be hidden/blocked more broadly. No historical version will be invented either way.
 
 Until those decisions are recorded, the safe implementation scope is source audit, tests, and documentation only. No production registry seed, schema migration, runtime writer, or financial transition is authorized by this review.
+
+
+## Owner decision — prospective-only product price/currency edits — 2026-11-04
+
+The project owner explicitly approved the prospective-only model:
+
+- A product price or currency/definition change applies only to orders created after the change becomes effective.
+- Every existing order retains its original immutable financial snapshot: listed price/amount, currency, minor-unit exponent, and the exact currency-definition release/version captured when the order was created.
+- Existing allocations, commission calculations, referral/Association entitlements, claims, reporting facts, and other financial descendants must continue to derive from that original order snapshot. A later product edit must never rewrite historical order or financial facts.
+- The product listing's current values may advance for future orders, but order history remains immutable.
+
+This resolves owner decision 2 in the implementation-boundary review. It does **not** approve a currency registry authority/activation process, adding currencies, changing currency exponents, or any FX provisioning. It also does not resolve the separate policy for displaying or restricting legacy rows whose precision/version is NULL. Those remain explicit gates.
+
+Implementation is still not authorized by this decision alone: the complete migration, writer propagation, immutable guards, replay/readback, legacy behavior, and Worker/D1 test plan must be reviewed as one coordinated change. No runtime/schema/financial behavior was changed by recording this decision.
