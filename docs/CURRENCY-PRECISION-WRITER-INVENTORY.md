@@ -1449,3 +1449,38 @@ Baseline: exact PR #72 head `38fdb2f91848a107d30f1e79eee0892e6738fb7a`. This bat
 - This remains bounded source-text review, not complete AST/dependency analysis, migration execution, or populated-database verification. It does not prove current runtime writers satisfy the new schema contracts.
 - Continue with the next actual migration files after 0076, then reconcile each schema object against every writer, retry path, trigger interaction, read model, and test fixture.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## SQL migration inventory — batch 4 (0077–0091; 15 files)
+
+Baseline: exact PR #72 head `56fb107ee209840ecbd4e77f032634e812f18567`. All 15 actual files in this prefix range were fetched from the recursive tree.
+
+### TAHAWY claim/reversal integrity and exact Association aggregation
+
+- 0077 blocks TAHAWY aggregation claims whose source entitlement is already cancelled or reversed.
+- 0078 adds an arbitrary-precision aggregate cap for Association TAHAWY rewards. It deliberately avoids SQLite INTEGER/REAL SUM and implements decimal-string addition in a recursive CTE, then compares canonical decimal strings. The guard protects the aggregate held ledger against exceeding the allocation's Association TAHAWY pool; SQL execution/performance and edge-case correctness still require dedicated tests.
+- 0079 requires an immutable compensating TAHAWY aggregation reversal before a claimed referral/Association source entitlement can transition to cancelled/reversed.
+- 0080 makes terminal referral and Association TAHAWY source statuses immutable.
+- 0091 keeps TAHAWY component accruals audit-only by blocking eligible/payable/paid status creation and transitions until reviewed settlement/reconciliation exists.
+
+### Exact integer and ledger-history guards
+
+- 0081–0085 add positive/exact-safe-integer insert guards to Budget Surplus, commission reserves, commission allocations (including v2 referral components), referral reward ledgers, and legacy Association minor-unit rewards.
+- These guards explicitly target SQLite REAL coercion and JavaScript safe-integer limits. They reinforce that the current minor-unit money path is still bounded to safe JavaScript integers; they do not provide arbitrary-precision handling for ordinary currency amounts.
+- 0086 protects terminal transaction-referral reward and reversed TAHAWY component-accrual statuses.
+- 0087–0088 make reversed and rejected referral ancestry edges terminal.
+- 0089 adds an explicit immutable guard for `referral_tree_share_minor` and `transaction_referral_share_minor`, because earlier allocation immutability guards did not cover these columns added later. This is evidence that each later-added financial field needs an explicit immutability audit.
+- 0090 applies the exact-safe-integer reserve bound to updates as well as inserts.
+
+### Trigger and precision-lineage evidence
+
+- The inspected files contain 19 explicit trigger declarations across 0077–0091. This is a bounded batch count only.
+- These migrations add no currency minor-digit or immutable currency-definition release fields. TAHAWY's decimal-text arithmetic and source claim/reversal evidence are separate from the missing currency-definition provenance.
+- The exact aggregate Association guard uses decimal-string operations, but does not establish that every TAHAWY aggregate/read model/API serializer uses the same exact arithmetic. Runtime writer/readback and test coverage remain required.
+- Existing fail-closed payout/settlement controls remain in force. The presence of exact ledgers or compensating-reversal guards is not authorization to pay, convert, mint, or move money.
+
+### Limits and next step
+
+- This is bounded source-text inspection, not complete SQL AST analysis, migration execution, or populated-database verification. The recursive CTE must be exercised against zero, carry, differing-length, maximum-size, duplicate/replay, and aggregate-boundary cases before reliance.
+- Continue with the next actual migration files after 0091; preserve exact historical names and verify each added financial field against immutable guards, writers, read models, and fixtures.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
