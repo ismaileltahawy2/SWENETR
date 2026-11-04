@@ -2778,3 +2778,9 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Appended the exact product/order immutability boundary and additional implementation gate to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - [ ] No runtime or schema change was made. Product snapshot edit/import policy and owner-approved registry source/version remain unresolved prerequisites.
 - [ ] CircleCI verification is pending on the resulting documentation-only head.
+
+### Verification correction — exact documentation head
+
+- [x] CircleCI `ci/circleci: verify` subsequently reported **success** on exact head `6810f021be541c7bcdef20db1d8fc1dfb74aa067`.
+- [x] The transient failure observation was superseded by this exact-head success; no failure cause is asserted.
+- [x] No source/runtime or database schema changed in this documentation-only review.
