@@ -2548,3 +2548,17 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Confirmed referral-settlement bulk helper interpolates both table and column identifiers. All six current callers use static literals, but the helper itself accepts arbitrary strings; the boundary should be narrowed to a closed typed/allow-listed contract and tested against unknown identifiers.
 - [ ] No runtime fix or migration is authorized from this focused audit alone. Complete schema/trigger/fixture dependency review first, then implement snapshot propagation and dependent readers/writers in ordered stages.
 - [ ] Tests have not been executed for this audit. PR #70 and #71 remain Draft; no reserve release, payout, deployment, merge, or live-money movement.
+
+## Currency read-model and FX provenance continuation — 2026-11-04
+
+- [x] Rechecked exact PR #71 code/test head `3a366181edb4c70902ac58ad6f7e91592495d9ab`: CircleCI `ci/circleci: verify` success.
+- [x] Rechecked the subsequent contract/design documentation head `e350adcb9cb2528aabed11e45e387faea0df0657`: CircleCI success.
+- [x] Extended the pure partial-reversal validator and tests to require exact currency-definition-version equality for original, prior and candidate reversal facts. This remains validation-only; no database reversal writer/table/state transition exists.
+- [x] Traced the TAHAWY aggregation helper and confirmed its grouping key is currency + minor digits only; two definition versions with the same exponent can currently be combined.
+- [x] Re-opened owner Budget Surplus queries: minor-unit totals group by currency/bucket; TAHAWY counts group by currency/component. Neither query selects persisted source precision/version. TAHAWY amount text is not SQL-SUMmed, which must remain unchanged.
+- [x] Re-opened reporting FX path: both API and writer resolve precision from the current currency registry; conversion rows store digits but not definition versions. Writer rejects settlement purpose and must remain reporting/comparison-only.
+- [x] Added the exact read-model and FX findings to `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`.
+- [ ] Latest PR #71 documentation head `b7059af05170ed65efcf0558790c9b1c8f27def4` has CircleCI pending at the time of this checkpoint; do not infer success from earlier heads.
+- [ ] PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains CircleCI failure; root cause is not diagnosed in the available evidence.
+- [ ] Continue the remaining repository-wide consumer/fixture audit and resolve the stacked-branch divergence before treating the PR stack as integrated. No migration until P0-A/P0-B are closed.
+- No migration, local test execution, production data change, reserve release, payout, merge, or deployment was performed in this checkpoint.
