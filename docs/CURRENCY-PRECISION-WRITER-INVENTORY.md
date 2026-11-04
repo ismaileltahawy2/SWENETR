@@ -700,3 +700,21 @@ Follow-up acquisition check after owner approval:
 - No artifact has been committed. No row has been selected, no EGP/2 release or registry row has been created, and no migration/seed or runtime behavior is authorized by this acquisition check.
 
 **Next safe acquisition path:** obtain the original XLS/XML bytes through a binary-preserving download mechanism, then calculate SHA-256 locally, parse with a format-aware parser, validate the workbook/XML schema, record exact source metadata, and produce a reviewed currency-only selection proposal. Do not substitute a third-party mirror or derived dataset for SIX's original artifact.
+
+## 2026-11-04 — Owner-approved SIX authority reconciliation and exact-head checkpoint
+
+This entry resolves the older proposal-only wording above. The later explicit owner decision recorded in the execution register and currency snapshot contract supersedes the earlier statement that SIX was awaiting owner approval:
+
+- **External evidence authority is approved:** SIX Group, acting as ISO 4217 Maintenance Agency Secretariat, is the approved external source for currency-code and minor-unit evidence.
+- **Operational authority is not SIX:** SWENETR must maintain its own immutable, versioned registry. SIX publication updates never activate automatically and never rewrite product/order/financial snapshots.
+- **Artifact evidence is still incomplete:** the original official List One bytes have not been acquired in a byte-preserving manner, hashed, parsed, schema-validated, or reviewed as a currency-only selection. Therefore no EGP row, registry row, EGP/2 release, migration, or seed is asserted or authorized.
+- **Approval boundary:** the source-authority decision does not authorize registry activation, new currencies, EGP definition changes, historical backfill, FX provisioning, or financial writer changes. Those remain separately gated.
+
+Exact PR #72 checkpoint:
+- Branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`
+- Documentation head: `182c534d1b1a9b6699f5dc9a4dca90e97aa2fe78`
+- GitHub combined status for this exact SHA: `ci/circleci: verify = success`.
+- GitHub Actions workflow runs associated with this SHA: none returned.
+- This is a documentation-only checkpoint. No runtime/schema/migration/seed/claim/reversal/payout/reserve/FX/deployment/merge behavior changed.
+
+**Next ordered work:** close the binary-preserving SIX artifact acquisition and complete the remaining exact-branch fixture/reader audit. Then prepare one coordinated proposal covering registry schema, product/order/allocation propagation, immutable guards, financial descendants, replay/readback, display consumers, and Worker/D1 tests. Do not split this into a partial production rollout.
