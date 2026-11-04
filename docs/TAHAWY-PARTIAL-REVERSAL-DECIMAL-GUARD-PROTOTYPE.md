@@ -1,0 +1,66 @@
+# TAHAWY partial-reversal decimal guard feasibility
+
+Date: 2026-11-05  
+Branch: `feat/partial-reversal-on-referral-settlement-stack-20261104`  
+Status: feasibility finding only; no reversal persistence or activation
+
+## New evidence
+
+Migration `0078_association_tahawy_aggregate_pool_cap.sql` already implements database-side exact decimal-string addition for `association_reward_tahawy.amount_tahawy`. It uses a recursive SQLite CTE that adds one decimal digit at a time, carries between positions, and compares canonical decimal strings by length and lexicographic order. It does not use SQLite INTEGER/REAL aggregation for the arbitrary-precision amount.
+
+The existing `tests/association-tahawy-pool-guard.test.ts` executes the real migration set in `bun:sqlite` and verifies:
+- aggregate exactly equal to the allocation cap is accepted;
+- one-unit-over is rejected;
+- a very large TAHAWY aggregate beyond JavaScript's safe-integer range is compared exactly;
+- immutable reward facts cannot be updated or deleted;
+- held-only payout restrictions remain enforced.
+
+This is executable evidence that SQLite in this repository can enforce a bounded arbitrary-precision decimal-string aggregate for a specific source family. It corrects the earlier broad conclusion that no exact database-side decimal addition pattern exists.
+
+## What this does and does not solve
+
+It provides a proven implementation pattern for a future source-scoped TAHAWY partial-reversal cap:
+1. Resolve the exact source entitlement through a mandatory FK.
+2. Read the authoritative original TAHAWY amount and allowed source status from that row.
+3. Build the recursive decimal-string sum over prior reversal rows for that one source, plus the candidate row.
+4. Reject the insert if the exact cumulative amount exceeds the source amount.
+5. Enforce source-scoped idempotency and immutable reversal facts in the same schema.
+6. Compare copied provenance fields to the exact source row in a database trigger.
+
+The current migration is an allocation-pool guard, not a reversal guard. Its SQL must be adapted and independently tested with a per-source FK and cumulative cap; it must not be copied verbatim and described as already protecting reversals.
+
+The pattern does not close the other independent blockers:
+- `association_reward_tahawy` and other source families still lack the complete immutable currency-definition release provenance required by the reversal design.
+- TAHAWY aggregation migration `0072` intentionally permits only one legacy full reversal per claim. Migration `0079` uses that legacy full-reversal evidence to guard source terminal-state changes. A new partial-reversal table will not satisfy that existing guard.
+- A separate, versioned bridge is still required before any set of partial compensation facts can authorize a terminal-state change. It must prove exact cumulative equality with the claim and prevent mixed use of legacy full reversal and partial reversals.
+- The current Association TAHAWY source status/payout restrictions remain unchanged. No partial-reversal source writer exists.
+
+## Required prototype tests before any production migration
+
+Use disposable SQLite test schema only; do not add production tables in this phase.
+
+| Case | Expected result |
+|---|---|
+| Single partial reversal below source amount | Accept |
+| Multiple partial rows sum exactly to source amount | Accept evidence; source state remains unchanged |
+| Candidate exceeds remaining amount by one TAHAWY unit | Reject |
+| Prior rows already exceed source amount | Reject new insert |
+| Canonical integer with leading zero, sign, decimal point, or non-digit | Reject |
+| Same source, same idempotency key, identical payload | Exact replay only; no second row |
+| Same source/key with different amount or provenance | Conflict |
+| Distinct keys whose concurrent sum exceeds source amount | At most one commit; aggregate cap rejects the other |
+| Direct SQL insert bypassing application writer | Same FK, provenance, status, format, and cumulative-cap guards apply |
+| UPDATE or DELETE reversal row | Reject |
+| Failure after insert but before audit/readback boundary | Transaction rollback; no orphaned reversal |
+| Existing legacy full reversal plus attempted partial row | Reject |
+| Partial rows plus attempted legacy full reversal | Reject |
+| Partial cumulative amount below original followed by terminal-state attempt | Reject |
+| Partial cumulative amount exactly equals original | Still reject until the separately versioned bridge is implemented and approved |
+
+Concurrency must be exercised through the Worker/D1-compatible batch path and direct SQL attempts, not inferred from sequential `bun:sqlite` tests alone. Test same-key replay, conflicting replay, distinct-key race, rollback, and exact primary readback.
+
+## Decision
+
+The arbitrary-precision TAHAWY database-arithmetic blocker is **partially resolved at the feasibility level** by an existing, tested SQL pattern. It is not resolved for partial reversals until a per-source prototype passes the matrix above. Precision-release provenance and the legacy terminal-state bridge remain independent blockers.
+
+No application code, production migration, source row, reversal row, claim status, payout, reserve release, or money movement was changed. No tests were run in this documentation checkpoint.
