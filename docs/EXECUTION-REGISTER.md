@@ -2731,3 +2731,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` passed on exact head `e4d8562a0fa93c447b56d1f6b2205b90fd12755a`; the populated 0071 upgrade fixture is covered by that complete configured pipeline.
 - [ ] The default `'0'` is only a schema compatibility value. It does not prove that the historical reward had zero TAHAWY entitlement, and no historical entitlement has been reconstructed or rewritten.
 - No production migration/data, reward status, payout, reserve release, deployment, or merge changed/performed.
+
+
+
+## Migration inventory invariant correction — 2026-11-04
+
+- [x] Audited the current migration directory: 155 SQL migration files contain six intentional duplicate numeric-prefix groups (0116, 0117, 0118, 0119, 0122, 0123).
+- [x] Corrected the migration inventory test: numeric-prefix uniqueness was an invalid invariant for this repository. The test now verifies deterministic numeric-prefix/filename ordering and uniqueness of complete filenames.
+- [x] No migration filenames were renumbered or changed; this is a test-contract correction only.
+- [ ] CircleCI verification for the corrected migration inventory test is pending on the new branch head.
+- No schema, runtime, financial state, payout, reserve release, deployment, or merge changed/performed.
