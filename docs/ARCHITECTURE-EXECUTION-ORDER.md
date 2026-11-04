@@ -378,3 +378,15 @@ Reader audit adds a separate merchant-dashboard defect to the owner aggregate is
 - Public network stats are counts only; no public financial aggregation was identified in the inspected endpoint.
 
 The coordinated read-model migration must cover owner ledger, merchant dashboard, order detail and public catalog together with source-time precision tuple propagation. No isolated formatter patch, multi-currency activation, or backfill is authorized.
+
+## 2026-11-05 — FX / TAHAWY precision provenance dependency
+
+Before enabling a currency registry or adding currencies, include the FX conversion and TAHAWY aggregation paths in the same precision-provenance design:
+
+1. Runtime ICU currently supplies minor digits; replace it as the authority only when the approved immutable SWENETR registry and its release lifecycle are fully designed.
+2. FX conversion rows currently retain digits but not source/target definition-release IDs. Add both sides to the coordinated contract; exact BigInt conversion arithmetic and the settlement fail-closed guard must remain intact.
+3. TAHAWY aggregation retains source currency + digits but not definition-release identity. Extend its context key and source snapshot contract to include the immutable release ID; never merge distinct contexts based only on equal exponents.
+4. Keep reporting/comparison FX distinct from settlement; settlement remains blocked until its own reviewed controls exist.
+5. Preserve legacy rows with unknown release as unknown and block precision-dependent operations until audited resolution.
+
+No implementation or schema change is authorized by this audit entry. No tests run.
