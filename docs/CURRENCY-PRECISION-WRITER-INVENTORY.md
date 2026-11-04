@@ -1558,3 +1558,37 @@ Baseline: exact PR #72 head `fdb147a06b272751b48276e8e6568cccc6dedd97`. The actu
 - This remains bounded source-text review, not SQL AST validation, migration execution, or populated-database verification. The table rebuild, duplicate historical prefixes, route state machine, and exact TAHAWY remainder paths require database-level tests.
 - Continue with the next actual migration files after 0121. Preserve exact paths and reconcile all recreated trigger bodies against their prior versions and current table definitions.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## SQL migration inventory — batch 7 (0122–0136; 16 actual files)
+
+Baseline: exact PR #72 head `0ad2d5b23f4fd204a385e16d1b46d274ef7382ff`. The tree contains 16 actual files in this range. Historical prefixes 0122 and 0123 each have two distinct migrations; prefix 0133 is absent. Exact filenames are retained.
+
+### Association eligibility and stockout route evidence corrections
+
+- 0122 (Association three-sale gate) requires three fulfilled sales of the exact verified canonical product for both legacy minor-unit and TAHAWY Association rewards. The gate is conditional on otherwise valid allocation/order/currency/product/membership context so malformed writes can still be rejected by their specific integrity guards.
+- 0123 (stockout real-sales guard) replaces reliance on caller-supplied fulfilled-sales count with persisted fulfilled orders by the original merchant for the exact canonical product identity, and caps the supplied count to the persisted count.
+- 0124 separates manufacturing-year validation from sale counting and validates the year against the verified canonical identity. 0125–0128 protect stockout notification audit evidence against deletion, mutation, and reclassification into/out of the stockout audit category.
+- 0129 freezes an order's idempotency key after a stockout route intent references that order.
+
+### Referral reserve reclassification and settlement contract
+
+- 0122 (referral reserve reclassification ledger) adds `commission_referral_settlements` and append-only `commission_reserve_reclassifications`. It requires a fulfilled v2 allocation, a full held referral reserve, matching currency, nonblank attribution snapshot/idempotency, and valid per-component destinations. Reclassification rows are capped by both the reserve amount and each fixed referral component.
+- Its commit guard requires tree and transaction reclassification totals to equal their exact component shares, total reclassification to equal the held reserve, every destination row to exist and match its held amount/order/currency, and no unmatched referral reward or referral Budget Surplus row. Header/reclassification facts are immutable and append-only.
+- 0123 (net pool conservation) creates `commission_referral_reserve_balances` to distinguish gross held reserve, consumed reclassification, and still-pending destination amount. New reward/Surplus writes against a full v2 reserve require an exact preparing reclassification. Aggregate insert/update guards subtract pending reclassification placeholders and add materialized destinations so the same held amount is not double-counted.
+- 0130 extends exact reclassification requirements to referral reward updates, not just inserts. 0131 protects v2 reward allocation/order/currency identity while the reserve is held; 0132 strengthens that immutability for all v2 referral rewards even after settlement, preventing reserve status changes from disabling attribution protection.
+- 0134 requires a canonical 19-character SQLite commit timestamp. 0135 requires canonical idempotency keys with ASCII whitespace removed/rejected. 0136 validates the attribution snapshot as versioned JSON with source allocation/order/reserve/currency identity, ancestry arrays, transaction-referral arrays, equal array lengths, nonblank canonical string members, and uniqueness of identity arrays.
+
+### Trigger/schema evidence and precision gap
+
+- The inspected files contain 33 explicit trigger declarations across these 16 actual files. This is a bounded batch count only; 0123 also creates a view.
+- This batch introduces an important design contract for partial referral reserve reclassification, but the migration comments explicitly say it adds no runtime writer and does not enable payout. The schema/guards are not proof of end-to-end settlement implementation, idempotent transaction behavior, or tested execution.
+- The attribution snapshot validates the currency code but does not contain minor digits or an immutable currency-definition release ID. The settlement header and reclassification rows also store currency code only. Thus the referral settlement contract is still missing the full immutable precision tuple and must be coordinated with the currency precision migration design before any execution/activation.
+- The net-pool view and conservation triggers use SQLite integer SUM arithmetic for minor-unit values. Individual safe-integer bounds do not prove that aggregate sums cannot overflow; populated database and aggregate-boundary tests remain mandatory.
+- Stockout fulfilled evidence and referral settlement attribution remain separate domains. Do not infer that the existence of route evidence automatically authorizes reward settlement or that the current referral attribution snapshot contains every route/role field required by the approved horizontal/vertical referral model without writer/read-model reconciliation.
+
+### Limits and next step
+
+- This is bounded source-text inspection, not complete SQL AST/dependency analysis, migration execution, or populated-database verification. The settlement commit guard, destination matching, view accounting, timestamp/JSON checks, and stockout route transitions need clean/populated DB tests and transaction-level replay tests.
+- Continue with the next actual migration files after 0136; preserve duplicate historical prefixes and gaps.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
