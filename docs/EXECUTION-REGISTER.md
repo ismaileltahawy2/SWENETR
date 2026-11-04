@@ -2811,3 +2811,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added the targeted evidence and exact CI link to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `f8f0a8c1b0f32c7ce8aeb7a871f89f28839784c9`.
 - This entry is documentation/evidence only. No runtime code, migration, historical backfill, currency expansion, FX provisioning, claim, reserve release, payout, deployment, or merge occurred.
 - PR #72 remains Draft; recheck CI on the resulting documentation commit before treating it as verified.
+
+## 2026-11-04 — Product currency migration sweep completed (bounded range)
+
+- Reviewed all available migration files in the 0050–0151 sequence from PR #72 tree `6f1d4a2852222209e34be9898fdf8679c7749938`, including duplicate numeric-prefix files, for product writes, money/currency fields, and trigger behavior. The complete tree contains 155 SQL migrations.
+- No migration in the reviewed range adds a product currency-definition version, minor-digit snapshot, or product price/currency immutability guard.
+- The only product UPDATE statements found in that range are stockout terminal listing lifecycle changes in migrations `0115` and `0146`; they do not change price or currency.
+- `0050` validates currency code shape; `0055` validates safe integer bounds; `0062`/`0098` protect placed-order commercial snapshots. These are not currency precision-version provenance.
+- `0151` versions the commission rate only; it is not a currency definition release. `0052` still blocks settlement-purpose currency conversions.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `ec3cba0188f5b398b5f0b2c94dcc80126ff42502`.
+- Migration-side sweep is complete for 0050–0151. Overall P0 remains open because every application module, privileged/admin path, external importer, and future integration has not been fully audited. No schema/runtime change or financial movement was made.
+- Recheck CI on the resulting documentation commit; prior green status applies to the reviewed parent only.
