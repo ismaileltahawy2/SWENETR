@@ -1074,3 +1074,37 @@ Before a migration is authored, enumerate every INSERT/UPDATE and SELECT/readbac
 - SQLite + Worker/D1 clean/populated migration, concurrency, retry, rollback and historical-NULL tests.
 
 This pass is static source inspection only. No application code, SQL migration, schema, fixture, ledger, claim, settlement, reversal, FX, payout, or deployment behavior changed.
+
+
+## 2026-11-04 — Regression-test coverage and migration-execution boundary
+
+Reviewed `tests/schema.test.ts`, `tests/migration-historical-backfill.test.ts`, `tests/referral-settlement-writer-sqlite.test.ts`, `tests/currency-conversion-writer.test.ts`, `tests/tahawy-aggregation-context-integrity.test.ts`, `tests/tahawy-currency-context-reversals.test.ts`, and `tests/d1-batch-readback.test.ts` at exact head `320ba3671bf1f36b31be551cae91b413bd401ede`.
+
+### Existing coverage confirmed
+
+- `schema.test.ts` reads every numbered migration, sorts filenames lexically, applies them to SQLite, verifies unique filenames and known duplicate numeric prefixes, and exercises a broad set of schema/trigger invariants.
+- `migration-historical-backfill.test.ts` explicitly preserves legacy 0064 aggregate referral allocations without fabricating v2 split/TAHAWY values, and preserves legacy 0071 referral reward identity/ancestry/amount/currency/status while adding its historical TAHAWY compatibility field.
+- `referral-settlement-writer-sqlite.test.ts` runs the settlement writer through a D1-shaped adapter backed by SQLite. It tests atomic commit, rollback when the final audit insert fails, exact retry, and a simulated lost batch acknowledgement after commit.
+- `currency-conversion-writer.test.ts` applies migrations to SQLite and covers exact retry, concurrent retry convergence/conflict, ambiguous acknowledgement/readback, missing snapshot, and fail-closed insert/readback cases.
+- `tahawy-aggregation-context-integrity.test.ts` applies the full migration sequence to SQLite and checks source ownership, source entitlement and reversal matching, including source currency/minor-digit and FX snapshot constraints.
+- `tahawy-currency-context-reversals.test.ts` checks isolation across currencies and exponent values, but its context key has no currency-definition release ID. It does not test two distinct releases with the same currency and exponent.
+- `d1-batch-readback.test.ts` tests the generic batch/readback helper with controlled adapters; it is not a deployed Cloudflare Worker/D1 integration test.
+
+### Missing precision-specific regression cases
+
+1. New product creation binds a server-approved EGP/2/release tuple; client attempts to override currency, digits, or release are rejected/ignored.
+2. Product → order tuple propagation is atomic with the stock compare-and-swap; concurrent product currency/precision/release changes reject the order without consuming stock.
+3. Order → commission allocation propagation and fulfillment replay verify the exact same tuple.
+4. Every descendant (Association, reserves, Budget Surplus, referral rewards, referral settlement/reclassification, path contribution, component accrual and TAHAWY rows) rejects a currency/digits/release mismatch against its allocation/source.
+5. Two registry releases for the same currency and same exponent remain distinct in TAHAWY grouping, owner summaries, dashboard read models, FX retries and reversal equality.
+6. Historical NULL precision/release remains NULL after populated upgrade, stays readable with an explicit unverified marker, and is rejected by precision-dependent operational paths.
+7. FX source and target definitions are independently pinned; reporting-only behavior remains reporting-only and settlement stays blocked.
+8. Actual Worker/D1 integration tests cover batch atomicity, conditional guards, concurrency, retry/readback, ambiguous acknowledgement, rollback, integer overflow boundaries and populated production-shaped upgrade. SQLite adapter tests remain useful but are not a substitute.
+
+### CI observation
+
+- Exact head `792e614c076ad34de3552582f6e84234b57bdf51` reported CircleCI failure. The linked job page returned `login_required` through the available read-only page fetch, so the failing step and root cause could not be inspected. No root cause is inferred.
+- The subsequent documentation-only head `320ba3671bf1f36b31be551cae91b413bd401ede` reported `ci/circleci: verify = success`. This success applies only to that exact SHA and configured workflow; there were no GitHub Actions workflow runs.
+- This audit did not execute the test suite locally or against a real Worker/D1 deployment.
+
+No code, migration, fixture, financial state, or runtime behavior changed in this test-coverage review.
