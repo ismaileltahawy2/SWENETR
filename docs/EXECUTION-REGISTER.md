@@ -3326,3 +3326,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Findings and limitations appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation-only inventory work. No migration was changed or executed; no tests were run; no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement occurred. SIX raw artifact bytes/checksum and separate owner activation approval remain outstanding gates.
 - PR #72 remains Draft/unmerged. PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — SQL migration inventory, batch 3 (0062–0076)
+
+- Baseline exact PR #72 head: `38fdb2f91848a107d30f1e79eee0892e6738fb7a`. The prior documentation checkpoint at `38fdb2f91848a107d30f1e79eee0892e6738fb7a` reported CircleCI `ci/circleci: verify = failure`; no GitHub Actions runs were returned. The failing job log/root cause has not been established. This batch is documentation/static source inspection only.
+- Inspected migrations 0062–0076. Findings include immutable order commercial snapshots, Budget Surplus minor-unit and TAHAWY books, versioned commission v1/v2 split guards, separate customer-tree and transaction-referral ledgers, referral ancestry and payout fail-closed controls, exact TAHAWY TEXT accruals, TAHAWY claim/reversal book with exact source evidence matching, and Association TAHAWY pool context guards.
+- Counted 56 explicit trigger declarations in this bounded batch. Added ALTER TABLE additions and new table/ledger anchors to the writer inventory. This is not a full SQL AST or migration execution.
+- Precision gap persists: the TAHAWY aggregation book stores `source_minor_digits` but not a currency-definition release ID; child financial ledgers generally match currency code only. The complete immutable currency tuple is still not propagated.
+- 0076 explicitly guards each Association TAHAWY reward against the pool but does not prove aggregate equal-split reconciliation. Existing payout gates remain fail-closed.
+- Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No migration was changed/executed; no tests were run; no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement occurred.
+- PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
