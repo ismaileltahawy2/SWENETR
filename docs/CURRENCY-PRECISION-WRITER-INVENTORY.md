@@ -1108,3 +1108,28 @@ Reviewed `tests/schema.test.ts`, `tests/migration-historical-backfill.test.ts`, 
 - This audit did not execute the test suite locally or against a real Worker/D1 deployment.
 
 No code, migration, fixture, financial state, or runtime behavior changed in this test-coverage review.
+
+
+## 2026-11-04 — Merchant and owner read-path audit (exact head `d414a27e117ef221fe27e58a5bedcdc24a6fa475`)
+
+Directly inspected `getMerchantDashboard`, `dashboard.tsx`, `getOwnerBudgetSurplusLedger`, `getMyTahawyAggregationLedgerStatus`, `recordMyTahawyAggregationChoice`, `createOrderReportingConversion`, `currency-conversion-writer.ts`, `currency-conversion-idempotency.ts`, and `tahawy-aggregation.ts`.
+
+### Additional material findings
+
+1. **Merchant dashboard sales aggregation is not currency-scoped.** `getMerchantDashboard` computes one `SUM(orders.total_minor)` over all fulfilled orders for a merchant, without grouping by currency. The dashboard formats this scalar through `money()`, which defaults to EGP and divides by 100. If a merchant has orders in more than one currency, the statistic combines unlike minor units and labels the result as EGP. This must be replaced by per-currency/per-release aggregates in a coordinated read-model change; do not patch only the display label.
+2. **Dashboard formatter is hard-coded to exponent 2.** `money(minor,currency)` always divides by 100 and forces two fraction digits. Product, order and stockout candidate rows provide currency but not the saved minor exponent or definition release. Historical unknown-provenance rows cannot safely use this formatter in contexts where exact monetary interpretation matters.
+3. **Owner Budget Surplus aggregation is also missing precision identity.** The owner endpoint is correctly protected by `canReadBudgetSurplus(actor.id, SWENETR_OWNER_USER_ID)`; preserve this fail-closed authorization. The minor-unit total query groups only by `currency,bucket_key`, while detail rows return no precision/release fields. TAHAWY owner detail and count rows return exact amount text but likewise omit currency-definition release identity. Never replace exact TAHAWY text with SQL SUM or Number.
+4. **TAHAWY account summary and choice writer use runtime precision.** The ledger status SELECT reads `source_currency,source_minor_digits`; the pure summarizer groups on `currency:minorDigits`. The choice writer re-derives digits with `getCurrencyMinorDigits(source.currency)`, then stores them with the source amount. Its idempotent replay compares beneficiary, route, entitlement type/id but does not compare an immutable currency-definition release ID because none is present. Future grouping must split two definition releases even when currency and exponent match.
+5. **Reporting FX source precision is not sourced from the order snapshot.** `createOrderReportingConversion` loads order amount/currency and rate snapshot currency pair, then resolves both exponents using runtime `getCurrencyMinorDigits`. `currency-conversion-writer.ts` independently repeats the runtime check; its stored conversion row and retry equality include source/target currencies and digits, rate snapshot, rounding and conversion-rule version, but not independent source/target currency-definition release IDs. Preserve reporting/comparison-only purpose and the settlement block.
+6. **Stockout candidate read model returns price and currency only.** The dashboard formats candidate prices through the same exponent-2 formatter. Product price edits and future currency changes must be read as a coherent product snapshot; candidate presentation must consume the same immutable tuple, not infer it from current locale metadata.
+
+### Read-model acceptance requirements
+
+- Merchant sales statistics must be a list/map of aggregates keyed at minimum by currency + minor digits + currency-definition release ID; never one cross-currency scalar.
+- Product/order/candidate read models must expose their persisted tuple and a precision-verification state. Display formatters must accept explicit exponent and never default unknown legacy rows to EGP/2.
+- Owner Budget Surplus sums must group by currency + exponent + definition release + bucket. Establish SQLite/D1 integer sum overflow limits; if the domain can exceed safe exact integer bounds, aggregate as canonical integer text/BigInt in application code with bounded inputs.
+- TAHAWY grouping, choice validation, idempotency equality, and reversal equality must include source definition release identity while preserving exact string/BigInt arithmetic.
+- FX source and target definition release IDs must be independently pinned to approved immutable definitions; retry equality/readback and snapshot validation must include both.
+- Keep owner-only Budget Surplus authorization, reporting-only FX purpose, settlement fail-closed guards, and the current no-issuance/no-live-currency-settlement TAHAWY state unchanged.
+
+This is a static read-path audit. No code, schema, migration, test fixture, financial ledger, currency conversion, TAHAWY claim, payout, or deployment behavior was changed.
