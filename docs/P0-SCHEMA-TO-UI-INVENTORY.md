@@ -390,3 +390,51 @@ The exact PR #71 branch test directory was enumerated through GitHub Contents AP
 This closes the **test-directory literal INSERT inventory only**. It does not close P0-A as a whole. Dynamic SQL assembled through string interpolation/helpers, UPDATE/DELETE/UPSERT paths, shared fixture modules outside `tests/`, migration seed data, and production read/write call sites still need separate inspection. The 39 files with no literal INSERT may still exercise migrations, query builders, or production functions and must not be treated as irrelevant.
 
 No test was executed by this lexical census. No schema migration, runtime code, production data, reserve state, payout, or deployment changed.
+
+
+
+## Production source/write/read call-site findings — 2026-11-04 00:45 UTC
+
+The following source files were fetched from the exact PR #71 branch and inspected around their financial reads/writes.
+
+### Confirmed P0 precision defect: TAHAWY claim derives precision from current registry
+
+In `src/lib/api/commerce.functions.ts`, `recordMyTahawyAggregationChoice` currently:
+- Loads a `referral_tree_rewards` source by joining its order, or an `association_reward_tahawy` source by joining `association_pool_rewards` and orders.
+- Derives `amount_tahawy`, `amount_minor`, and `currency` from that source query.
+- Then calls `getCurrencyMinorDigits(source.currency)` at claim time and writes that result into `tahawy_aggregation_book_entries.source_minor_digits`.
+
+This is not the immutable source-snapshot contract. The source query must join the exact `commission_allocations` row via the source's `allocation_id`, read the persisted `currency_minor_digits` and `currency_definition_version` from that allocation (after the upstream snapshot migration exists), and fail closed when either is NULL, malformed, or mismatched. It must not infer historical precision from the current currency registry. The claim-book schema and all readers must preserve the definition version as well.
+
+### Confirmed context-loss in aggregation summary
+
+`summarizeTahawyAggregationByCurrencyContext` in `src/lib/commerce/tahawy-aggregation.ts` currently groups only by `source_currency:source_minor_digits`. The future contract requires the immutable currency definition version to be part of the key and returned context, otherwise two different definitions for the same currency/exponent can be combined.
+
+### Confirmed owner ledger grouping gaps
+
+`getOwnerBudgetSurplusLedger` in `src/lib/api/commerce.functions.ts` currently:
+- Reads minor-unit rows without their persisted precision/version.
+- Groups `budget_surplus_entries` totals only by `currency,bucket_key`.
+- Reads TAHAWY rows without a source currency definition version and groups counts only by `currency,component_key`.
+
+After snapshots are introduced, row projections and both grouping keys must include the stored immutable precision/version. Do not use runtime `Intl` fraction digits as a substitute for row provenance.
+
+### Reporting conversion remains registry-derived
+
+`createOrderReportingConversion` currently reads the fulfilled order's currency and resolves source/target minor digits using `getCurrencyMinorDigits`; `persistCurrencyConversion` independently checks precision against the current runtime registry. This is a reporting/comparison path, not a settlement/payout path, but it still needs a clearly specified provenance rule before the currency-definition version contract is complete. Source precision should come from the referenced immutable order snapshot; target precision should come from the exact versioned rate-snapshot/target currency definition captured for that conversion. Do not silently reinterpret old orders through today's registry.
+
+### Dynamic settlement insert helper
+
+`settleHeldReferralReserve` uses a local `addBulk(table, columns, rows)` helper that interpolates table/column identifiers into SQL and binds row values through `json_each(?)`. All seven current call sites inspected in this function pass literal table names and literal column lists; this is not user-controlled input at the current call sites. However, the helper signature accepts arbitrary strings. The implementation gate should narrow it to an explicit table/column allow-list (or typed per-table builders) and test rejection of unknown identifiers, while retaining the current bounded payload and expected affected-row checks.
+
+### Required next implementation order
+
+1. Extend source precision/version from product to order to allocation before changing the claim writer.
+2. Add exact source-allocation joins and NULL/mismatch rejection for TAHAWY claims.
+3. Add definition version to TAHAWY aggregation context type, grouping key, book schema, and owner projections.
+4. Add precision/version to Budget Surplus minor-unit read rows and group totals.
+5. Define version provenance for reporting conversion snapshots without enabling settlement conversion.
+6. Narrow the settlement bulk-writer identifier contract and add negative tests.
+7. Re-run all affected fixture, migration, rollback, idempotency, and concurrency tests on a synchronized branch.
+
+These are source-inspection findings, not runtime changes. No migration or code was modified in this checkpoint.
