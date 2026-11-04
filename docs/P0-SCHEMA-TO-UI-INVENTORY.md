@@ -684,3 +684,13 @@ No historical migration was edited. No migration was executed against a database
 - [ ] No currency precision migration may be authored or applied until the above is reconciled with the product → order → allocation → descendants → claim/read-model design.
 
 No historical migration was edited. No migration or test was executed in this source-review pass. No financial data, reserve, reward, payout, or deployment was changed.
+
+## Currency definition-version read-model follow-up — 2026-11-04
+
+- [x] TAHAWY ledger grouping currently keys only by source currency and minor digits. Add immutable currency definition version to the grouping key and output; otherwise distinct definitions with identical exponents can be merged.
+- [x] TAHAWY claim/replay projections currently omit the definition version. The claim source query must join the exact commission allocation and source the precision/version from that immutable allocation snapshot.
+- [x] Owner Budget Surplus minor-unit totals currently group by currency and bucket only; TAHAWY entry counts group by currency and component only. Both projections need stored exponent/version context. Keep TAHAWY amounts as decimal text and never SQL-SUM them.
+- [x] Reporting conversion reads order amount/currency and a rate snapshot, but source and target exponents are resolved from the current registry in both API and writer. Add order-sourced source precision/version and rate-bound target precision/version before using this for historical reporting. Settlement purpose remains explicitly rejected.
+- [x] The partial-reversal pure validator now checks immutable currency definition version equality for the original earning, prior reversals and candidate; tests cover candidate mismatch, malformed original version and prior-reversal version drift. No persistence or state transition is implemented.
+- [ ] Remaining exact-branch audit: all dashboard/owner projections outside the reviewed server functions, every exchange-rate snapshot creator, all reversal source readers, and shared fixture builders. This remains a source-inspection task; no tests are claimed from it.
+- [ ] P0-A/P0-B remain open. Do not author or apply the precision migration until source writers, immutable triggers, historical fixtures and every consumer are reconciled.
