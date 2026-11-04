@@ -3260,3 +3260,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Documentation-only commit: `388f234a1d43e37f4f05740d1aae1f5d726936a8`. No runtime, schema, migration, fixture, registry, financial, FX, TAHAWY, deployment, or payout behavior changed. No tests were run.
 - Exact-head CI for this new documentation commit must be checked independently. PR #72 remains Draft and unmerged; PR #71 remains separate and untouched.
 - Next: deterministic per-migration monetary-column/trigger/relationship inventory and complete writer/read-model/replay cross-reference. The SIX raw-binary evidence gate also remains open; do not claim checksum or activate a registry release.
+
+
+## 2026-11-04 — 155-file SQL migration monetary provenance scan
+
+- Re-read the recursive Git tree on exact pre-audit head `0b62f1a6c056329f7a83fbc4ea375a3ad7201959`: 155 SQL migration files through `0151`, including duplicate historical numeric prefixes. All listed migration files were opened in ordered batches for a first-pass scan of monetary/currency/TAHAWY/rate columns, table definitions, and trigger guards.
+- Confirmed the monetary lineage spans products/orders, commission allocations, Association/reserve/Surplus, referral rewards and settlements/reclassification, TAHAWY books, FX rate snapshots, gold reference snapshots, and referral path contributions. Existing currency equality guards do not prove exponent or immutable definition-release equality.
+- Confirmed current migration history includes meaningful safe-integer, immutability, conservation, idempotency, audit-before-commit, and fail-closed payout/settlement controls; these must be retained by any future coordinated change.
+- Confirmed the TAHAWY aggregation book carries source currency/minor digits but the reviewed schema does not add the immutable currency-definition release ID. Settlement attribution snapshots validate currency but not the full precision tuple.
+- Recorded the scan scope, lineage classification, and remaining structured-SQL/clean-populated migration gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation-only commit: `c50bb29790ee552faa6caeb58a97bac3696c192d`. No migration file was changed or executed; no application code, schema, fixture, registry release, currency activation, historical backfill, FX/TAHAWY operation, payout, deployment, or money movement changed. No tests were run.
+- Exact-head CI for this new documentation commit must be checked separately. PR #72 remains Draft/unmerged; PR #71 remains independent.
+- Next: reconcile the migration findings with every application writer/read model/replay caller and build the structured table/column/trigger parent-child matrix. SIX raw-binary evidence is still an independent Stage 0 blocker.
