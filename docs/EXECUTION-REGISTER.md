@@ -3421,3 +3421,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Existing currency-minor-unit tests explicitly encode ICU/Intl as precision authority (USD/JPY/KWD). Preserve test intent but replace expected source with approved internal registry release fixtures when implementation is authorized.
 - No tests were executed; source-only review. Added concrete required regression cases to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Current head before this documentation update: `d18c96af7f8914fcf6f7d8a5860be72c0f734a82`; CircleCI status was Pending on that exact head. Refresh exact-head status after the new documentation commit.
+
+
+## 2026-11-05 — Reversal, FX and Budget Surplus aggregate boundary review
+
+- Baseline exact head: `b47e5d75a38e17ba071033aa6fd063b4831e0a23`; CI was confirmed successful on this baseline before this documentation update.
+- Partial reversal helper already compares currency, source minor digits, and a currency definition version using exact BigInt amounts. It is only a pure validator; no source-specific persistence migration/writer is present in the current branch tree. Do not describe end-to-end partial reversal persistence as implemented.
+- TAHAWY FX helper accepts explicit digits and uses BigInt but does not bind them to immutable definition release IDs. Gold-reference conversion uses bounded Number output and has no explicit source/target release ID in its input contract. Referral settlement attribution snapshot similarly lacks the precision tuple.
+- Owner Budget Surplus endpoint is owner-gated, but grouped `SUM(amount_minor)` can overflow SQLite signed 64-bit; an in-range SQL result above JS safe integer cannot be represented exactly by its declared Number type. Remediation needs pageable exact source rows + BigInt aggregation and exact serialization, not truncation.
+- TAHAWY full reversal remains protected by the existing unique one-reversal-per-claim model and migration 0079 terminal-state guard; a partial-compensation table needs a deliberate compatibility bridge.
+- Added all findings and ordered remediation gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No code/migration/test execution occurred.
