@@ -3441,3 +3441,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Owner Budget Surplus response limits individual entries to 500 but returns all-time SQL SUM totals as JS Number; UI infers exponent via Intl. Add pagination metadata and exact BigInt totals serialized as canonical strings, grouped by immutable currency-definition release. Preserve owner-only server gate and separate TAHAWY string ledger.
 - TAHAWY aggregation status groups by currency + digits but not definition release. Claim creation derives digits from runtime Intl/ICU. Reporting FX similarly resolves digits at conversion time and stores no definition release IDs. Both remain blocked from precision-authoritative multi-currency operation until registry propagation.
 - Detailed evidence and reader acceptance fixtures recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No code, migrations, tests or database state changed/executed.
+
+
+## 2026-11-05 — Financial schema propagation matrix
+
+- Reviewed core order/product, commission allocation, association/reserve, Budget Surplus, referral reward, FX conversion, gold-reference, TAHAWY accrual/aggregation, referral settlement and path-contribution migration families.
+- No inspected financial table currently persists a dedicated immutable currency-definition release ID. Some rows persist currency code and some persist minor digits; these are incomplete provenance. Commission/rule/FX versions remain separate identifiers.
+- Allocation-level SQL SUM guards are constrained by parent allocation caps and per-row safe-integer invariants; do not label them confirmed overflow defects without proving an invariant-reachable violation. The owner-wide Budget Surplus aggregate remains separately exposed to SQLite/JS aggregate limits.
+- Existing TAHAWY reversal compares source amount/currency/digits but not a release ID; partial-compensation design must bridge current terminal-state and one-reversal assumptions deliberately.
+- Full table-family matrix and follow-up evidence gates recorded in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md. Static schema review only; no code/schema/test execution.
