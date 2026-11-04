@@ -3490,3 +3490,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Re-read the product/order/dashboard/fulfillment writer paths and migrations `0002`, `0068`, and `0072`. Confirmed: product creation remains EGP/2 only; order precision provenance is not persisted; merchant fulfilled-sales remains a scalar SQL SUM returned as Number; TAHAWY component and aggregation reversal guards do not yet compare currency-definition release identity.
 - The findings are reconciliations of already identified architecture gates, not new implementation. Keep the inventory marked IN PROGRESS until all writer, reader, administrative correction, fixture, and migration-created row paths are accounted for.
 - No code, DDL, fixture, test execution, registry seed/activation, backfill, payout, merge, or deployment occurred. PR #72 remains Draft and unmerged; PR #71 remains independent.
+
+## 2026-11-05 — Reversal persistence vs validator contract
+
+- Targeted fixture/migration audit found that the pure partial-reversal validator requires matching `currencyDefinitionVersion`, while the current TAHAWY aggregation persistence table and reversal trigger store/compare currency + minor digits but not that version.
+- Existing context reversal tests cover currency and minor-digit mismatch, not same-currency/same-digits/different-definition-version isolation.
+- Historical backfill fixtures preserve legacy Association/commission/referral facts; they do not prove historical currency definition provenance. Do not backfill a guessed release ID.
+- Existing migrations 0079/0080 enforce compensating-entry-before-source-reversal and immutable terminal source states. Preserve these controls.
+- Admin/correction writer inventory remains incomplete; no claim is made that no such writer exists.
+- Documentation-only audit. No code/schema/fixture/test execution, registry activation, backfill, payout, merge or deployment.
