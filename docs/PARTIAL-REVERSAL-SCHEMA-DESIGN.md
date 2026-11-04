@@ -361,3 +361,16 @@ This CI success establishes that the configured branch pipeline completed succes
 **Next test-design task:** before a production reversal migration, add disposable harness-only source fixtures and prove the first bounded minor-unit source trigger (candidate: commission reserve) under direct SQL, exact-boundary/one-unit-over, same-key exact replay/conflict, distinct-key concurrent over-cap requests, and injected rollback/readback. Then repeat the proof per source family. TAHAWY remains blocked pending an exact decimal database enforcement strategy. This is a test-harness/design task, not permission to create production ledger tables.
 
 No code, schema, migration, reversal row, status, payout, merge or deployment changed in this checkpoint.
+
+
+## Pure validator unit-identity boundary — 2026-11-05
+
+A focused source review of `partial-ledger-reversal.ts` and its unit tests identified an additional integration requirement:
+
+- The validator compares currency code, `sourceMinorDigits`, and `currencyDefinitionVersion`, and requires every amount string to use the same decimal scale as the original. It does not identify the source ledger family or the unit represented by the amount string.
+- This matters because the project has distinct amount domains: integer minor-unit reserve/reward amounts and decimal-free TAHAWY unit amounts. Currency metadata alone does not prove that two coefficients belong to the same ledger unit or source entitlement.
+- The current test fixtures intentionally demonstrate both decimal major-unit strings (for example `100.00`) and large integer TAHAWY-unit strings through the same generic validator. These are useful arithmetic tests but do not establish a typed production source contract.
+
+Before any writer is implemented, each source-specific adapter must bind the validator input to a server-resolved source family, exact source-row identity, amount representation/unit, and authoritative amount/context loaded from that source. The caller must not choose or relabel the unit. Prefer source-family-specific adapters/types (or an explicit closed unit discriminator) and reject incompatible amount representations before arithmetic. Preserve separate foreign-keyed reversal tables and source-specific database guards; do not turn the generic helper into a polymorphic persistence API.
+
+This is a static code/test inspection and design clarification only. No code or test was changed or executed; no schema, source record, reversal, payout, reserve release, or financial state changed.
