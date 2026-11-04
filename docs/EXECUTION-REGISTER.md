@@ -3347,3 +3347,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - No complete currency precision + immutable definition-release tuple was introduced. Ordinary minor-unit money remains explicitly bounded to JavaScript safe integers; TAHAWY decimal TEXT exactness does not automatically cover all other accounting/read-model paths.
 - Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No migration/schema/runtime/fixture/financial behavior changed; no tests, payout, settlement, conversion, minting, deployment, or money movement occurred.
 - PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — SQL migration inventory, batch 5 (0092–0106)
+
+- Baseline exact PR #72 head: `11f4def225cdfbf31841c23d5d375096ac9ecffa`; CircleCI `ci/circleci: verify` reported **Failure** on that exact SHA. The current read-only status response does not expose a root cause; no failing step is inferred. No GitHub Actions workflow runs were returned.
+- Inspected migrations 0092–0106. Findings include nonblank TAHAWY idempotency enforcement including ASCII whitespace, referral ancestry cycle prevention, positive referral rewards, order snapshot guard correction, insert/update reward caps and allocation matching, Association pool update caps including Surplus, and aggregate referral-share conservation across both referral reward ledgers, referral reserves, and referral Budget Surplus.
+- Counted 34 explicit trigger declarations in this bounded batch. Migration 0106 creates an initially disabled owner-policy setting with append-only audit events and an audit-before-setting-update guard; no endpoint/action is enabled by this schema.
+- The precision lineage gap remains: no complete currency code + minor digits + immutable definition-release tuple is added to these descendants. The order snapshot is immutable but still does not carry exponent/release identity.
+- Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. Documentation/static inspection only: no migration changed/executed, no tests run, no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement.
+- PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
