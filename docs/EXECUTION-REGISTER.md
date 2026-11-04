@@ -3413,3 +3413,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Public aggregate stats are count-only. No first-party financial export module was identified in the bounded `src` tree review; external export consumers remain unverified.
 - Findings and an updated writer/reader matrix were appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No code/migration/test changes and no test execution occurred.
 - Next P0: unify precision-aware formatting with the registry tuple, retain EGP-only checkout, and remove unsafe owner aggregate SUM/Number handling before expanding currencies. Keep PR #72 Draft/unmerged and PR #71 independent.
+
+
+## 2026-11-05 — Currency read-model test coverage review
+
+- Reviewed existing Budget Surplus, currency precision, commission UI-copy, and TAHAWY context tests. Existing tests cover per-entry safe integer/conservation and TAHAWY source currency/digit matching, but not grouped Budget Surplus aggregate overflow, financial UI formatter precision, or immutable currency-definition release propagation.
+- Existing currency-minor-unit tests explicitly encode ICU/Intl as precision authority (USD/JPY/KWD). Preserve test intent but replace expected source with approved internal registry release fixtures when implementation is authorized.
+- No tests were executed; source-only review. Added concrete required regression cases to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Current head before this documentation update: `d18c96af7f8914fcf6f7d8a5860be72c0f734a82`; CircleCI status was Pending on that exact head. Refresh exact-head status after the new documentation commit.
