@@ -661,3 +661,30 @@ This entry reconciles documentation and records the remaining dependency only. N
 **Assessment:** SIX List One is the strongest currently identified primary-source candidate for the project's currency-code/minor-unit reference dataset. The internal SWENETR registry must still be the operational source of truth; SIX/ISO is source evidence, not a runtime dependency. Importing must be a controlled owner-approved release process: retain the exact downloaded source artifact, retrieval/publication date, source URL, checksum, selected rows and exclusions, approval actor/time, effective interval, and immutable internal release ID. List One also contains funds and precious-metal codes within ISO 4217's wider scope, so the SWENETR currency eligibility filter must be explicit rather than importing every row blindly. Historical List Three is evidence for historical interpretation, not permission to rewrite existing records.
 
 **Decision status:** proposal only; not owner-approved or activated. No data file was downloaded/imported, no source rows were selected, no EGP/2 release was created, and no registry migration/seed or financial writer was changed. Owner approval is still required before adopting SIX as the official source for SWENETR's first registry release.
+
+
+## 2026-11-04 — Owner approval: SIX Group / ISO 4217 source authority
+
+**Decision:** the project owner approved SIX Group, in its role as the ISO 4217 Maintenance Agency Secretariat, as SWENETR's official external source for currency-code and minor-unit evidence.
+
+**Primary source references verified on 2026-11-04:**
+- SIX Financial Data Standards: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Official current List One XML: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- Official current List One XLS: linked as “List One (XLS)” from the SIX Financial Data Standards page.
+- Official historical List Three XML/XLS: linked from the same SIX page.
+- ISO 4217 overview: https://www.iso.org/iso-4217-currency-codes.html
+- ISO standard reference: https://www.iso.org/standard/64758.html
+
+SIX's official page identifies SIX as the ISO 4217 Maintenance Agency, publishes current List One and historical List Three, and states the lists are available online free of charge. List One includes a Minor Unit field. ISO confirms that ISO 4217 describes the minor-unit relationship and identifies SIX Financial Information AG as the Maintenance Agency Secretariat.
+
+**Binding SWENETR controls:**
+1. SIX is the approved external source of evidence; SWENETR's internal immutable, versioned registry remains the operational source of truth.
+2. A SIX publication/update never mutates an existing SWENETR release or product/order/financial snapshot automatically.
+3. Each proposed internal release must retain the exact source artifact, retrieval timestamp, publication/effective date where provided, canonical source URL, cryptographic checksum, parser/importer version, selected rows and exclusions, review/approval evidence, effective interval, and immutable release identifier.
+4. The import filter must explicitly distinguish currencies from funds, precious metals, and other ISO 4217 list entries. Presence in List One alone does not automatically make an entry an enabled SWENETR currency.
+5. Only the project owner may approve and authorize activation of a registry release or a currency-definition change. Agents and automation may collect, validate, diff, and prepare evidence only.
+6. Historical List Three may support historical evidence review; it does not authorize silent backfill or rewriting of legacy financial records.
+
+**Artifact acquisition status:** the official List One XML URL was resolved from the SIX page during this review. The artifact itself has not yet been downloaded, checksum-verified, parsed, or committed as evidence. The attempted retrieval through the available download path failed; therefore no artifact hash, dataset row count, EGP row, or release contents are asserted here.
+
+**Explicit scope boundary:** this source-authority approval does not authorize a registry migration/seed, a first EGP/2 release, currency expansion, changes to the current EGP product writer, FX provider/snapshot provisioning, historical backfill, claim/reversal/payout changes, or any financial movement. Those require a separate evidence review and the applicable explicit owner activation decision. No runtime code, schema, migration, seed, financial record, deployment, or merge was changed by this decision entry.
