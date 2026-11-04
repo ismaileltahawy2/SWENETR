@@ -2030,3 +2030,28 @@ A focused read of `placeOrder` in `src/lib/api/commerce.functions.ts` (blob `f36
 **Required integrated extension:** capture the product's approved immutable currency-definition release and minor digits at the source read; validate the complete code/release/exponent tuple; persist it with the order in the same stock/order/event batch; include it in all early/concurrent idempotency readbacks and immutable order-detail projections; then propagate the identical tuple to allocation, FX, TAHAWY and reports. Legacy orders without evidence remain explicitly unknown and must not receive a guessed release.
 
 **Disposition:** source-level static inspection only. No code, schema, test, registry, historical order, payout, merge or deployment changed. Current product creation remains EGP/2; this is a forward-compatibility and provenance contract gap, not evidence of a present EGP display defect.
+
+
+## Commission allocation → referral settlement provenance trace — 2026-11-05
+
+A focused static review of the current branch confirmed the following end-to-end boundary:
+
+### Verified source behavior
+
+- Fulfillment computes the current fee from the order's immutable `commission_basis_minor` using integer/BigInt arithmetic, calculates the fixed `50/20/20/10` component split, and writes the commission allocation with the order currency, split rule version, `commission_rate_basis_points`, and `commission_rate_version`. The same fulfillment batch writes component TAHAWY accruals and, when nonzero, a held referral reserve. The historical `1% / 50-40-10` helper remains explicitly deprecated compatibility logic; it must not be used to reinterpret current allocations.
+- Referral attribution is resolved from the held reserve and allocation/order relationship, checks the v2 split identifier, fulfilled order, reserve amount, and exact tree + transaction subcomponent conservation. It carries allocation ID, order ID, reserve ID, currency, minor amounts, ancestry and verified route evidence.
+- The settlement writer derives destinations server-side, materializes separate customer/merchant path evidence, excludes caller-supplied amounts/beneficiaries, and inserts settlement header, reclassifications, held rewards, Budget Surplus rows and actor audit in one D1 batch. It uses a deterministic allocation-derived key, retries through exact primary readback, and verifies the reserve balance is consumed into held destinations without issuing payout.
+- The settlement header and all monetary destination rows persist currency code and minor amount. Path snapshots and attribution snapshots also retain currency code. Existing exact readback compares the expected destination rows, idempotency identities, audit and reserve balances.
+
+### Confirmed precision-provenance gap
+
+- The order/allocation/settlement chain has no immutable currency-definition release ID or authoritative minor-digit snapshot. The attribution resolver selects `a.currency` but no precision tuple; the v2 attribution snapshot serializes currency code only; settlement header, referral rewards, path contributions, route-role evidence, reserve reclassifications and referral Budget Surplus rows persist currency but no definition release or exponent.
+- The settlement writer's retry/readback therefore proves equality of currency code and amounts against the current allocation-derived expected rows, but cannot prove equality of a currency-definition release that was never captured. A retry is deterministic for the existing amount/currency facts; it is not yet release-aware.
+- Rate version and split version are distinct facts. The fulfillment allocation stores both; referral attribution explicitly gates on the v2 split rule, while settlement destinations link back through allocation ID. Do not collapse these two policy version dimensions into one field or overwrite historical versions.
+- Existing SQLite aggregate checks in referral settlement are scoped to one allocation's referral reserve and its component destinations. The allocation writer's bounded amount checks and exact conservation remain required. This scoped pattern is not a substitute for the separate owner-wide Budget Surplus pagination/overflow remediation already recorded.
+
+### Integrated extension required before implementation
+
+Propagate the exact immutable tuple `(currency_code, currency_definition_release_id, minor_digits)` from the order snapshot into commission allocation and all four component accruals/reserves, then into referral settlement header, attribution snapshot, referral rewards, path contributions, transaction route-role evidence, reserve reclassifications and Budget Surplus. Enforce exact tuple equality at source eligibility, destination writes, retries and readback. Preserve separate commission-rate and commission-split versions. Legacy unknown precision must remain unknown and block precision-dependent conversion/settlement; do not infer it from currency code or runtime Intl.
+
+**Disposition:** source/migration/test-fixture static inspection only. No runtime code, schema, migration, fixture, registry, backfill, payout, merge or deployment changed. No tests were run during this pass.
