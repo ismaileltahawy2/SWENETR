@@ -1905,3 +1905,17 @@ The current source inspection found no additional cross-currency financial SUM r
 Required reader/writer acceptance additions: TAHAWY status response must include the source release ID and verified/unverified provenance; claim must inherit that ID from the entitlement source, and reject missing provenance for precision-dependent claims. Owner Budget Surplus totals must group by currency + bucket + release and serialize exact integer strings, with separate pagination metadata for the detail rows.
 
 No application code, migration, test execution, registry activation, backfill, payout, merge or deployment occurred in this trace.
+
+
+## Exact-head schema and writer reconciliation — 2026-11-05
+
+**Inspected PR head:** `861542d92a17c5f586776d0f6df3b8aa48b5dcb4`. This is a source-level reconciliation against the checked-in API writers and selected migration guards; it is not a complete repository-wide proof.
+
+- `createProduct` still validates and stores major-unit prices using exponent 2 and literal `EGP`. This confirms the current product write boundary remains EGP-only; no generalized currency write path is present in this handler.
+- `placeOrder` writes the product's currency and monetary snapshot after a conditional stock decrement. The compare predicate checks product price and currency, but the product/order schema currently has no immutable currency-definition release field to compare or copy. Any future tuple propagation must be added to this same conditional batch and its stale-product predicate.
+- `getMerchantDashboard` still returns one fulfilled-sales `SUM(orders.total_minor)` as a JavaScript number. This is a scalar all-time KPI and does not group by currency or release. Current EGP-only creation masks cross-currency mixing, but it remains a hard blocker before admitting additional currencies.
+- Fulfillment inserts the allocation and its TAHAWY component accruals in one batch. Migration `0068` confirms the component trigger currently compares allocation/order identity, currency, TAHAWY amount, and split-rule version; it has no currency-definition release comparison. Preserve the independent split-rule version when adding release provenance.
+- Migration `0072` confirms TAHAWY aggregation reversals exactly compare source amount, currency, minor digits, FX evidence and policy version, but there is no source currency-definition release ID in the row or equality guard. A future partial-compensation bridge must extend this exact-match contract without weakening the existing one-reversal uniqueness rule.
+- Migration `0002` is only the initial commerce schema; later migrations add order and commission fields. Its base `orders.total_minor` definition has no explicit upper-bound CHECK. The current order writer performs row-level safe-integer validation, but this does not prove an all-time aggregate fits SQLite signed 64-bit or JavaScript safe-integer range.
+
+**Disposition:** these observations confirm existing design gates; they do not authorize an isolated code or migration patch. No runtime code, schema, fixture, database, registry state, historical row, payout, deployment, or merge changed in this checkpoint.
