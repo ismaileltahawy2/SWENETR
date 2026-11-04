@@ -307,3 +307,18 @@ Ordered additions to the reader/writer gate:
 4. Do not remove allocation-scoped fulfillment/referral conservation SUM checks as a side effect. They are single-allocation integrity checks, distinct from cross-currency reporting aggregates; preserve their guards and test their invariants during any coordinated schema change.
 
 This is an audit/design checkpoint only. No code, schema, migration, test, registry activation, backfill, payout, merge or deployment is authorized.
+
+
+## 2026-11-05 — Exact-head precision provenance reconciliation
+
+The exact-head source/migration recheck confirms the existing dependency order and adds no authorization to implement. Preserve this order:
+
+1. Complete the exhaustive writer/reader/correction/fixture inventory.
+2. Finalize the immutable currency-definition release contract and evidence requirements.
+3. Only after separate approval, implement registry schema and explicit activation controls.
+4. Propagate the verified tuple through product → atomic order snapshot → allocation → every financial descendant, retaining the current stock compare-and-swap and fulfillment atomicity.
+5. Extend TAHAWY claim/reversal guards with release identity while retaining exact amount/source equality and current single-reversal terminal constraints.
+6. Replace merchant/owner aggregate projections only with grouped, exact totals and explicit pagination; do not combine unlike currencies/releases or coerce large totals to Number.
+7. Run migration replay, populated-upgrade, Worker/D1, retry, concurrency, rollback, precision fixture and exact-head CI verification before any release review.
+
+Confirmed blockers at this checkpoint: no product/order release tuple, scalar merchant sales SUM, no release-ID equality in TAHAWY component/reversal guards. No isolated formatter, writer, or migration change is safe before the coordinated contract is approved.
