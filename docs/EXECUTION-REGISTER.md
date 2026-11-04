@@ -2297,3 +2297,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added regression tests for disconnected hops and non-integer sequence numbers.
 - [x] CircleCI `ci/circleci: verify` passed on exact implementation head `45c4283dfbe5944b074a24c7e9869dfbbba1f554` and test head `3b45414c32dba83045e39bbd0eb29541abaee868`.
 - **Boundary:** this is helper-level validation and configured CI only. It does not replace database evidence guards or prove live Worker/D1 concurrency, remote migrations, payout, or production activation.
+
+
+## Fulfillment-triggered referral settlement retry — 2026-11-04
+
+- [x] Review found that the held-referral settlement writer was exposed through a separate merchant POST action but was not called by `updateOrderStatus` after a successful fulfillment batch. This left the advertised automatic settlement flow incomplete.
+- [x] Updated the fulfilled-order path to invoke `settleHeldReferralReserve` only after the order/allocation batch has committed. The sale remains fulfilled if settlement cannot be verified; the API reports `settlementPending` and the reserve remains held.
+- [x] Updated the already-fulfilled idempotent replay path to re-read the exact allocation and retry its referral settlement, so a lost settlement attempt can be recovered by replaying the fulfillment request.
+- [x] Added a source-contract regression test covering the post-commit invocation, replay retry, and pending-state signal.
+- [ ] CircleCI status for implementation head `ca5abd44128a455794935022ee6ca230ebfc8d2a` is **success**. Test head `c1fbea87377de4f135216c556fdb01504bab1565` is **pending** at the time this entry is written; recheck before marking the test change verified.
+- **Boundary:** no payout or reserve release is triggered. This writer creates held reward/surplus destinations and commits only after exact readback; production D1 and payment-provider acceptance remain open.
