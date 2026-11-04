@@ -395,3 +395,40 @@ This is a static code/test inspection and design clarification only. No code or 
 ### Status
 
 Static source/schema-contract review only. No migration or schema was changed; no tests were executed; no reward, reclassification, reserve, reversal, payout, or financial status was changed.
+
+
+## Versioned TAHAWY partial-compensation bridge contract — 2026-11-05
+
+A direct reread of migrations `0072`, `0079`, `0116`, `0117`, and `0119` resolves the shape of the legacy compatibility problem. It does not authorize implementation.
+
+### Exact legacy behavior
+
+- Migration `0072_tahawy_aggregation_book.sql` stores claim and reversal rows in `tahawy_aggregation_book_entries`. A reversal must match its claim across account, route, source type/id, full TAHAWY amount, nullable source amount, currency, minor digits, all FX snapshot fields, and choice-policy version.
+- The partial unique index `uq_tahawy_aggregation_single_reversal` permits only one legacy reversal per claim. The reversal-match trigger requires the reversal amount to equal the entire claim amount. These are two independent protections and both must remain intact.
+- Migration `0079_tahawy_source_reversal_requires_compensation.sql` currently permits a claimed referral/Association source to become terminal only when a legacy `entry_kind='reversal'` row exists for its claim. It does not inspect any separate partial-compensation ledger.
+- Migrations `0116`, `0117`, and `0119` add source reservation, fulfilled-order, and source-minor-amount guards. A bridge must preserve these unrelated guards and the existing source-claim uniqueness/immutability rules.
+
+### Required versioned bridge shape
+
+1. Keep `tahawy_aggregation_book_entries`, its full-equality trigger, and `uq_tahawy_aggregation_single_reversal` unchanged. Do not encode a partial amount as a legacy reversal.
+2. Add a separate append-only partial-compensation table with a mandatory FK to exactly one `entry_kind='claim'` row, canonical positive decimal-free TAHAWY integer text, a claim-scoped idempotency key, and immutable creation metadata. Any copied account/source/currency/precision/FX/policy fields must be checked against the referenced claim by database trigger; caller-supplied context is never authoritative.
+3. Enforce mutually exclusive compensation paths at the database boundary:
+   - reject a partial-compensation insert when that claim already has a legacy full reversal;
+   - reject a legacy full-reversal insert when partial-compensation rows already exist for that claim;
+   - retain the legacy full reversal's exact-match trigger and unique index.
+4. The partial-row INSERT guard must independently compute the exact cumulative amount for that one claim using the recursive decimal-string addition/comparison pattern already present in migration `0078`. Reject malformed/noncanonical values and any cumulative amount above the claim amount. Do not use SQLite `SUM`, integer casts, REAL, or caller-supplied cumulative totals.
+5. A separately versioned migration must replace the two existing `0079` terminal-state trigger definitions under their current trigger names (drop/recreate, not an additional trigger that leaves the old guard active). For each claimed source, permit terminal transition only if either:
+   - one exact legacy full-reversal row exists; or
+   - the partial-compensation rows for that exact claim sum to exactly the claim's `amount_tahawy` under the same exact decimal-string algorithm.
+   A partial sum below the claim remains blocked. The database cap must make an over-compensated total impossible. The transition and compensation evidence must be in one atomic transaction.
+6. The bridge must preserve source-family scope: referral-tree claims can only guard `referral_tree_rewards`; Association claims can only guard `association_reward_tahawy`. It must not include Association Budget Surplus, referral Budget Surplus, or any other projection as a compensation source.
+
+### Independent blockers and mandatory acceptance tests
+
+The current claim schema stores source currency and minor digits but does not store an immutable currency-definition release ID. The bridge therefore remains blocked until the coordinated precision-provenance contract reaches the claim row and its source entitlement. Do not invent a release ID or backfill one from runtime Intl/ICU.
+
+Before any production migration, a disposable integration harness must execute the real migrations `0072` and `0079` plus the proposed versioned bridge and prove all of the following: legacy exact full reversal still succeeds; legacy partial reversal still fails; partial rows below the claim block terminal transition; exact cumulative partial completion permits the transition once; one-unit over-cap is rejected by direct SQL; a legacy reversal and partial rows cannot coexist for one claim in either insertion order; malformed amount and claim-context mismatch are rejected; same-key exact replay is idempotent while changed-payload replay conflicts; distinct-key concurrent attempts cannot exceed the claim; source-family guards remain separate; and injected failure rolls back both evidence and terminal transition.
+
+The current in-memory prototype is not this integration harness: its legacy guard is a minimal model and does not execute migrations `0072`/`0079`. The prototype file is also not yet run. D1/Worker concurrency, exact primary readback, and production trust-boundary evidence remain unproven.
+
+**Disposition:** design-only compatibility contract. No migration, trigger, claim, compensation row, source status, payout, or financial behavior changed.
