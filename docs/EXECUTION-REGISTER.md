@@ -2358,3 +2358,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] PR #70 remains Draft and unmerged. Current head: `f06e4d40bdc4b224001d921327fb8ed85316f594`.
 - [ ] PR #70's base branch advanced from `fa488e1ba16467da4312f0ab9d4faffe71728d0e` to PR #69 head `ce2d3611926b707bb619c73e85e5b028a1e272ac` (six commits). Current PR #70 head and current PR #69 head are diverged (PR #70: 28 commits ahead, 6 behind). GitHub reports PR #70 `mergeable=false`. Do not merge until those six base commits are reconciled with PR #70 fulfillment changes; overlapping files: `commerce.functions.ts`, `transaction-referral-target.ts`, `commerce-security.test.ts`, `transaction-referral-target.test.ts`, and `EXECUTION-REGISTER.md`.
 - [ ] PR #69 current head reports CircleCI success, but this does not validate the unreconciled PR #70 merge result. A new integrated head must be tested after reconciliation.
+
+## PR #70 base integration completed — 2026-11-04
+
+- [x] Reconciled the latest PR #69 base head `ce2d3611926b707bb619c73e85e5b028a1e272ac` into the PR #70 branch using a two-parent merge commit. First parent preserves the PR #70 implementation; second parent records the exact latest PR #69 head. The resulting tree retains PR #70's stricter primary readback, held-settlement retry, and Worker/D1 coverage.
+- [x] The merge base is now the exact PR #69 head; compare reports PR #70 ahead 31 / behind 0. Raw GitHub PR metadata reports `mergeable=true`; `mergeable_state=unstable` while CI is pending.
+- [x] Added direct regression coverage for fractional and non-safe hop sequence numbers. The route validator rejects these because each hop sequence must equal its exact 1-based ordered position.
+- [ ] Integrated merge commit `47d11107f9451ee9c55a3e4dfd75ea209355daea` has CircleCI `ci/circleci: verify = pending`; do not mark the integrated stack green until this exact commit completes.
+- [ ] PR #70 remains Draft and unmerged. No production migration, reserve release, payout, or deployment.
