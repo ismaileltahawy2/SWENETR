@@ -3337,3 +3337,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - 0076 explicitly guards each Association TAHAWY reward against the pool but does not prove aggregate equal-split reconciliation. Existing payout gates remain fail-closed.
 - Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No migration was changed/executed; no tests were run; no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement occurred.
 - PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — SQL migration inventory, batch 4 (0077–0091)
+
+- Baseline exact PR #72 head: `56fb107ee209840ecbd4e77f032634e812f18567`. The baseline's CircleCI check had not yet reported a result at the last refresh; no GitHub Actions workflow runs were returned. This pass is documentation/static source inspection only.
+- Inspected migrations 0077–0091. Recorded TAHAWY source terminal-state claim guards, compensating reversal requirements, terminal status immutability, decimal-string recursive-CTE Association aggregate pool cap, exact-safe-integer guards across minor-unit financial ledgers, later-added referral component immutability, and TAHAWY accrual settlement fail-closed controls.
+- Counted 19 explicit trigger declarations in this bounded batch. The recursive CTE aggregate guard and its carry/length edge cases require actual database tests; no migration was executed.
+- No complete currency precision + immutable definition-release tuple was introduced. Ordinary minor-unit money remains explicitly bounded to JavaScript safe integers; TAHAWY decimal TEXT exactness does not automatically cover all other accounting/read-model paths.
+- Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No migration/schema/runtime/fixture/financial behavior changed; no tests, payout, settlement, conversion, minting, deployment, or money movement occurred.
+- PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
