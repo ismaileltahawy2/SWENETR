@@ -601,3 +601,13 @@ No historical migration was edited, and no database migration was executed in th
 - [ ] Continue the older-migration census for the files not individually inspected in this pass, including all top-level DML, seeds/backfills, rebuilds, trigger replacement dependencies, and populated-history fixtures. Do not mark the 155-file census complete.
 
 No historical migration, runtime writer, schema, ledger row, reserve, reward, payout, production data, or deployment was changed in this audit.
+
+
+### Follow-up fixture precision for the early migration audit — 2026-11-04
+
+- [x] Rechecked the relevant test setup: `tests/schema.test.ts` applies the complete migration sequence to a fresh in-memory database, then inserts merchant users. Its Association test proves the post-migration user-insert trigger, but does not seed a merchant before `0005` and directly assert the existing-merchant `INSERT OR IGNORE` backfill.
+- [x] `tests/currency-conversion-idempotency-sqlite.test.ts` creates a fresh fully migrated database and directly verifies FX/gold snapshot and conversion invariants; it is not a populated pre-`0018` migration-upgrade fixture.
+- [ ] Add explicit populated-history regression coverage before relying on those two backfill/upgrade paths as proven: pre-`0005` merchant membership enrollment (including idempotent rerun semantics in the fixture) and pre-`0018` upgrade compatibility where historical schema/data exist. Do not rewrite the old migrations to make the tests easier.
+- [ ] Existing `0028` populated-order fixture is a useful model for testing a migration against a database created at the immediately preceding schema point; extend that pattern only where the migration actually moves historical data.
+
+This follow-up is test-inventory documentation only; no tests or migrations were changed.
