@@ -3390,3 +3390,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Important 0148 finding: path contribution amounts reconcile to the aggregate reward, and depth/weight is stored as (2^{depth}), but SQL does not calculate the weighted apportionment amount for each path. Writer logic/tests remain required.
 - The complete source-text inventory is not an AST/dependency graph and does not mean migrations were replayed. No clean/populated DB tests, application tests, or runtime behavior changes occurred. The complete currency precision tuple is still absent from the settlement/route/referral descendant lineage.
 - Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — Runtime writer/read-model static audit after SQL inventory
+
+- Baseline exact PR #72 head: `546b8768783110a9d9d1fe280468d4f20335d7e8`. This pass inspected the current application source and test files; no tests were executed.
+- Correction: the current fulfillment writer explicitly calculates and persists 250bp/v2 via `calculateCurrentCommissionFee`; 0151's SQL default remains 100bp/v1 only when an insert omits the fields. Existing tests cover the legacy defaults and explicit current-rate row.
+- Confirmed current 50/20/20/10 split and TAHAWY calculations use BigInt/exact conservation; the referral planner implements customer/merchant vertical path splitting, geometric weights, equal horizontal merchant shares, and deterministic remainders. The settlement writer uses held destination ledgers, reserve reclassification, actor audit, D1 batch, and exact readback; no payout occurs.
+- Confirmed a live precision-authority gap: product creation remains EGP/2 hardcoded; orders/allocations/descendants lack the complete immutable currency tuple; `currency-minor-units.ts` and reporting/comparison FX writer still use runtime ICU/Intl digits. This conflicts with the approved SIX/internal-registry and legacy unknown-precision fail-closed policy.
+- Existing tests assert ICU/Intl-derived USD/JPY/KWD precision. These tests are source evidence only; no tests were run. Existing SQLite suites do not substitute for an exact-head CI success or complete D1 runtime proof.
+- Ordered remediation gates were appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`: internal registry, end-to-end precision tuple propagation, legacy unknown handling, versioned commission/rate compatibility, and clean/populated DB + end-to-end tests.
+- No source code, migration, fixture, or test was changed or executed. No registry release/activation, backfill, settlement payout, deployment, or money movement occurred.
