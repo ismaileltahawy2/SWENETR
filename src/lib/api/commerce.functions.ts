@@ -642,6 +642,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
                           WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
               = a.association_pool_minor
+          AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                      WHERE ca.allocation_id=a.id AND ca.component_key='project'
+                        AND ca.amount_tahawy=a.project_share_tahawy)
+          AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                      WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree'
+                        AND ca.amount_tahawy=a.referral_tree_share_tahawy)
+          AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                      WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral'
+                        AND ca.amount_tahawy=a.transaction_referral_share_tahawy)
+          AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                      WHERE ca.allocation_id=a.id AND ca.component_key='association'
+                        AND ca.amount_tahawy=a.association_share_tahawy)
           AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
                OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
                           WHERE fe.order_id=o.id AND fe.allocation_id=a.id
