@@ -154,6 +154,6 @@ test("rejects a non-contiguous, reordered, or cross-chain participant snapshot",
 test("rejects a summary beneficiary cohort that does not match the exact route participants", () => {
   const source = snapshot(chain);
   source.transactionReferral.beneficiaryMerchantIds = ["merchant-a", "merchant-c"];
-  expect(() => materializeTransactionReferralBeneficiaryAttributions(source))
+  expect(() => materializeTransactionReferralBeneficiaryAttributions(source, "settlement-a-b-c"))
     .toThrow(/summary cohorts must match/);
 });
