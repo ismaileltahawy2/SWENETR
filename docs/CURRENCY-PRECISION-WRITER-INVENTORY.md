@@ -1335,3 +1335,37 @@ This matrix is the required contract for the next coordinated implementation; it
 - Required execution gates: deterministic SQL table/column/trigger extraction; clean and populated migration application; SQLite and Worker/D1 parity; unit/type/lint suites; exact-head CI. No gate is satisfied merely by this matrix.
 
 Status: design-only normalization. No application code, schema, migration, fixture, registry artifact, activation, backfill, financial behavior, payout, deployment, or money movement changed.
+
+
+## 2026-11-04 — Deterministic SQL object extraction, batch 1 (migrations 0001–0030)
+
+Scope: fetched and inspected the first 30 lexically ordered SQL migration files from the exact PR head. This is a bounded first batch, not the complete 155-file migration inventory. Extraction is based on the migration source text; table definitions, explicit trigger declarations, and visible REFERENCES/ALTER TABLE clauses were recorded where matched. Complex SQL expressions and indirect dependencies still require manual/structured parser review.
+
+### Confirmed monetary table anchors in this batch
+
+| Migration | Table | Confirmed monetary/provenance fields or relation | Finding |
+|---|---|---|---|
+| 0002 | products | `price_minor`, `currency` | Root product stores amount and currency; no exponent or immutable definition release in this initial schema. |
+| 0002 | orders | `unit_price_minor`, `total_minor`, `currency` | Order root stores integer amounts/currency; no precision-definition tuple in this initial schema. |
+| 0005 | commission_allocations | `currency`, `gross_minor`, `commission_minor`, `project_share_minor`, `referral_share_minor`, `association_pool_minor`, `rule_version` | Allocation conservation and commission rule version are present; rule version is not currency definition provenance. |
+| 0005 | association_pool_rewards | `allocation_id REFERENCES commission_allocations(id)`, `amount_minor`, `currency` | Explicit allocation parent link; child amount/currency does not itself carry the full precision tuple. |
+| 0005 | commission_reserves | `allocation_id REFERENCES commission_allocations(id)`, `amount_minor` | Explicit allocation parent link; reserve precision provenance remains dependent on parent/child design. |
+| 0018 | exchange_rate_snapshots | `source_currency`, `target_currency`, `rate_scaled`, `rate_scale`, `rate_source` | Rate snapshot identity/source/rate scale are persisted; neither is a currency-definition release. |
+| 0018 | currency_conversions | `rate_snapshot_id REFERENCES exchange_rate_snapshots(id)`, source/target amount, currency, `source_minor_digits`, `target_minor_digits` | Conversion stores both exponents and rate snapshot FK, but not independent immutable source/target currency-definition release IDs. |
+| 0019 | gold_reference_price_snapshots | `currency`, `minor_digits`, `price_minor_per_gram_scaled`, `price_scale`, `rate_source` | Gold source snapshot stores digits but no currency-definition release identity. |
+| 0019 | gold_reference_conversions | source/target gold snapshot FKs and source/target amount/currency | Snapshot provenance exists for gold prices; currency-definition release remains separate and absent in this initial schema. |
+
+### Trigger and integrity evidence
+
+- The batch contains 32 explicit trigger declarations from migrations 0016–0030.
+- Relevant guards include commission reserve bucket caps (0016), rounding-reserve allocation requirements (0017), immutable exchange-rate and currency-conversion snapshots plus snapshot matching (0018), immutable gold snapshots/conversions and source/target snapshot matching (0019–0020), timestamp/identity integrity (0021), conversion duplicate identity and snapshot/rate matching (0022), supported conversion rule versions (0023–0024), same-currency identity (0025), effective-instant matching (0026), gold timestamp precision (0027), order commission-basis validation and allocation-to-order financial-basis matching/immutability (0028), reserve reversal guard (0029), and order attribution immutability (0030).
+- Explicit FK/ALTER evidence in this batch includes conversion → exchange-rate snapshot, gold conversion → source and target gold snapshots, and the order commission-basis column addition in 0028.
+- These controls are important existing protections. The precision registry change must add currency-definition tuple matching without weakening snapshot immutability, rate identity, financial-basis immutability, conservation, reserve caps, or reversal guards.
+
+### Limitations and next batch
+
+- This batch covers only migrations 0001–0030 (30/155 files). Do not present its object/trigger counts as repository-wide totals.
+- The extraction is not a full SQL AST, does not prove absence of objects missed by the bounded patterns, and does not validate trigger execution semantics or populated database behavior.
+- Continue with migrations 0031–0060, then later batches, preserving lexical order and duplicate historical prefixes. After extraction, reconcile each discovered table/trigger/FK against all writers, readers, retries, and read models; then run clean and populated migration tests only when an authorized execution environment is available.
+
+No migration was changed or executed. No tests were run. No runtime/schema/fixture/financial behavior changed.
