@@ -1484,3 +1484,40 @@ Baseline: exact PR #72 head `56fb107ee209840ecbd4e77f032634e812f18567`. All 15 a
 - This is bounded source-text inspection, not complete SQL AST analysis, migration execution, or populated-database verification. The recursive CTE must be exercised against zero, carry, differing-length, maximum-size, duplicate/replay, and aggregate-boundary cases before reliance.
 - Continue with the next actual migration files after 0091; preserve exact historical names and verify each added financial field against immutable guards, writers, read models, and fixtures.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## SQL migration inventory — batch 5 (0092–0106; 15 files)
+
+Baseline: exact PR #72 head `11f4def225cdfbf31841c23d5d375096ac9ecffa`; all 15 files in this range were read from the repository tree.
+
+### Idempotency, source status, and referral conservation
+
+- 0092 rejects blank TAHAWY component-accrual and TAHAWY Budget Surplus idempotency keys. 0094 expands this to ASCII whitespace (tabs/newlines and related whitespace), correcting SQLite's default `trim()` behavior.
+- 0093 explicitly keeps TAHAWY Association settlement fail-closed for eligible/payable/paid states.
+- 0095 requires positive minor-unit referral rewards on insert and update.
+- 0096 prevents cycles in referral ancestry, counting held edges as potential ancestry and excluding rejected/reversed edges.
+- 0097 requires referral-tree and transaction-referral reward rows to match both allocation order and currency.
+- 0098 corrects the order commercial snapshot exception so the legacy commission-basis initialization is allowed only before an allocation exists.
+- 0099 adds update-side component caps and exact-safe-integer checks for referral reward amounts; 0100 adds update-side allocation/order/currency matching.
+- 0101 adds update-side Association reward pool conservation and exact-safe-integer checks; 0102 amends that cap to include already-recorded Association Budget Surplus.
+- 0103 adds aggregate referral-share conservation across referral-tree rewards, transaction-referral rewards, referral reserves, and referral Budget Surplus, on insert and update paths. This closes the gap where separate component caps and aggregate reserves could each pass while collectively exceeding the single aggregate referral share.
+- 0104 amends the Budget Surplus referral insert guard to include both referral reward ledgers and reserves, closing the reverse-write path into the same shared pool.
+- 0105 replaces collision-prone prefix-derived referral codes for new users with high-entropy random codes and repairs users missed by the legacy collision-prone backfill.
+
+### Owner policy audit schema
+
+- 0106 creates `owner_policy_settings` and append-only `owner_policy_audit_events` for the project-share exception. The initial setting is explicitly disabled. A setting update requires a matching audit event inserted first in the same transaction; audit events cannot be updated or deleted.
+- This migration is schema-only: it does not add an endpoint or enable a financial action. It is not evidence that the exception is currently active.
+
+### Trigger and precision-lineage evidence
+
+- The inspected files contain 34 explicit trigger declarations across 0092–0106. This is a bounded batch count only.
+- These migrations strengthen idempotency, referral ancestry, order snapshot immutability, insert/update conservation, and owner-policy audit integrity. No currency minor-digit + immutable definition-release tuple is added to product/order/commission/referral/Association/Surplus descendants.
+- The aggregate referral-share guards use SQLite integer SUM over minor-unit amounts. Existing safe-integer guards constrain individual stored values, but aggregate overflow/precision and exact execution semantics still require populated-database tests and query-plan review; do not infer BigInt-safe aggregate behavior from per-row checks.
+- The order snapshot guard protects the current commercial values including currency, but still lacks the currency exponent and definition-release identity required by the precision lineage contract.
+
+### Limits and next step
+
+- This remains bounded source-text inspection, not a complete SQL AST, migration execution, or populated-database verification. Trigger ordering and the complete cross-table write matrix remain to be reconciled.
+- Continue with the next actual migration files after 0106. Preserve historical migration filenames; do not assume numeric prefix continuity.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
