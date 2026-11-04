@@ -314,3 +314,34 @@ Implications for implementation order:
 4. Do not change reserve status as part of appending reversal evidence. The existing no-unreviewed-reversal gate remains intact; any later terminal-state workflow needs separate finance/legal approval.
 
 This is an exact migration-source audit and design refinement only. No source precision columns, reversal table, trigger, writer, tests, payout, reserve release, or financial transition were added or executed.
+
+
+## Exact order-to-reserve precision propagation audit — 2026-11-04
+
+### Current writer path verified at PR #72 head
+
+1. `createProduct` in `src/lib/api/commerce.functions.ts` converts the submitted major-unit price with a literal exponent `2` and inserts `currency='EGP'`. The product row stores `price_minor` and `currency`, but no `currency_minor_digits` or currency-definition release/version.
+2. `placeOrder` reads product `price_minor,currency`, verifies the listing did not change in the guarded stock decrement, and inserts the immutable order facts `unit_price_minor,total_minor,commission_basis_minor,currency`. It does not copy a source exponent or currency-definition version because those fields do not exist in the current order schema/writer.
+3. `updateOrderStatus(... fulfilled)` derives the commission from the order's accepted `commission_basis_minor`, then inserts `commission_allocations` with gross/commission/split/rate snapshots and TAHAWY component snapshots. It does not write currency precision/version to the allocation.
+4. The same fulfillment batch inserts the referral reserve with only `id,allocation_id,bucket_key,amount_minor,reason`; the reserve has no independent precision provenance. Its currency is later inferred through the allocation join.
+5. `loadVerifiedReferralSettlementAttribution` joins reserve → allocation → order and validates identity, currency, split, held state and exact reserve amount. It cannot validate exponent or currency-definition release because none is persisted on those source rows. The immutable settlement attribution snapshot records currency only.
+
+### Schema/guard implications
+
+- `0002_commerce_core.sql` initially defines product/order currency but no precision/version columns. `0009`, `0062`, and `0098` protect arithmetic and commercial order facts, but their immutable field lists currently have no precision/version fields to freeze.
+- `0008_commission_order_consistency.sql` binds allocation gross/currency to an accepted order and blocks later order total/currency changes after allocation. It likewise has no precision provenance check.
+- `0034/0035` make allocation financial facts immutable, but the guarded field lists must be extended when approved precision fields are introduced. `0083` enforces safe integer minor units only; it does not identify the currency exponent.
+- `0016` reserve cap and `0122/0123` referral reclassification conservation operate on integer minor units. They conserve numeric values but cannot prove the major-unit interpretation without the source exponent and definition release.
+
+### Required implementation sequence (not yet implemented)
+
+A. Add the approved currency precision snapshot to the product listing contract, but keep creation EGP-only and source it from the owner-approved immutable registry release; do not call runtime Intl to mint or revise a release.
+B. At order creation, copy the product's exact `currency_minor_digits` and `currency_definition_version` into the order in the same atomic batch as stock decrement/order creation. Extend order immutability triggers and idempotent retry/readback to compare both fields. Existing rows lacking them remain visible with an unverified-precision warning and fail closed for precision-dependent financial operations.
+C. At fulfillment, copy the order's exact precision snapshot into `commission_allocations` and the reserve source record (or require an exact FK join to the immutable allocation snapshot). Extend allocation immutability, source guards, exact readback, and settlement attribution snapshot validation. Do not use current runtime metadata as a fallback.
+D. Only after A–C and migration/Worker/D1 regressions pass should a reserve-specific partial reversal schema be considered. The reversal must reference one immutable reserve and inherit its precision context; direct SQL and concurrent over-cap tests remain required. Do not change reserve status or release funds.
+
+### Activation gate
+
+The user-approved registry governance exists, but no official source dataset/evidence package has been selected and no registry release has been provisioned. Therefore A cannot yet be implemented by inventing a registry row or silently assuming that current EGP/2 metadata is a production-approved release. This audit identifies the exact writer insertion points and the missing schema chain; it does not authorize registry provisioning, new currency activation, FX, financial movement, or production reversal.
+
+Read-only source/schema audit. No code, migration, test, registry seed, reserve, claim, payout, status, or financial record was changed; no tests were run in this documentation step.
