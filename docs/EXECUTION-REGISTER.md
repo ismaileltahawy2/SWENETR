@@ -2994,3 +2994,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - This resolves the currency-definition governance/authority decision only. It does not authorize new currencies, changes to the current EGP / 2 / egp-v1 definition, FX provisioning, registry seed/migration/runtime implementation, or any financial movement. Those require a separate coordinated implementation review and Worker/D1 tests.
 - Recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. Documentation only; no schema, runtime, historical data, claims, reversals, payout, reserve release, deployment, or merge changed.
 - PR #72 was open and Draft when this approval was recorded. Recheck exact-head CI and mergeability after the documentation commit.
+
+
+
+## 2026-11-04 — Exact currency display-consumer audit
+
+- Inspected the storefront formatter in `src/routes/index.tsx`, merchant dashboard formatter in `src/routes/dashboard.tsx`, owner/developer Budget Surplus formatter in `src/routes/developer.tsx`, and runtime precision helper in `src/lib/commerce/currency-minor-units.ts` at the PR #72 branch.
+- Confirmed storefront and merchant dashboard divide minor amounts by 100 and cap display at two fraction digits. The owner/developer ledger derives digits from current runtime Intl metadata. None of these paths currently formats from a persisted immutable currency-definition release.
+- Recorded the exact display gaps and coordinated implementation gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `347c332be737e37632f1d26fef0dcee2d17af44f`.
+- Required future implementation to carry product/order/allocation source precision and release through server read models, use those exact values for display and grouping, and show the owner-approved warning for legacy rows with unverified provenance.
+- This was a bounded source-inspection/documentation step. No UI code, schema, runtime currency behavior, currency support, financial data, FX, claims, reversals, payout, reserve release, deployment, or merge changed. Tests were not run in this documentation-only step; verify CI on the exact resulting PR head.
