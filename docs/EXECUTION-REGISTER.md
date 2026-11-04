@@ -2865,3 +2865,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Aggregation grouping uses currency plus exponent, without definition-version identity. Reporting conversion also resolves exponents from runtime Intl; its writer remains reporting-only.
 - Added the lineage and required schema-design gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `583085baba732478a3bca75edf92aede129d3cd0`.
 - No code, migration, historical backfill, FX provisioning, or financial movement changed. Recheck CI on latest head.
+
+## 2026-11-04 — Currency precision test coverage assessment
+
+- Reviewed focused tests for runtime currency metadata, TAHAWY aggregation and reversal integrity, currency conversion writer/idempotency, and ledger SQLite guards.
+- Existing coverage validates runtime Intl metadata, currency/exponent isolation, exact reversal metadata, conversion idempotency, and reporting-only settlement blocking.
+- Missing tests align with the open design gaps: pinned definition release propagation, exact allocation joins in claim endpoints, claim replay equality for amount/currency/exponent/release, aggregation partitioning by release, and version-bound source/target precision in reporting conversion.
+- Added the coverage matrix to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `20002eb3dcf353e71c82a57cc74ef81b79c73e45`.
+- No runtime/schema changes. Tests not run in this documentation-only step; CI must verify the new head.
