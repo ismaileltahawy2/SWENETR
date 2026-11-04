@@ -16,6 +16,7 @@ import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arith
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 import { executeD1BatchWithReadback } from "../commerce/d1-batch-readback";
 import { settleHeldReferralReserve } from "../commerce/referral-settlement-writer";
+import { executeFulfillmentBatchWithRecovery } from "../commerce/fulfillment-batch-recovery";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -615,76 +616,66 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       // Require the exact commission event as well as the allocation and fulfilled transition;
       // otherwise a suppressed audit insert could silently commit a financially incomplete batch.
       statements.push(db.prepare("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated' WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=? AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b JOIN commission_reserves r ON r.id=b.reserve_id WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward WHERE reward.allocation_id=a.id),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)=a.referral_share_minor AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)+COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)+COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)=a.association_pool_minor AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4 AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i WHERE i.order_id=o.id))) AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id) OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe JOIN stockout_route_order_snapshots s ON s.id=fe.snapshot_id AND s.order_id=fe.order_id WHERE fe.order_id=o.id AND fe.allocation_id=a.id AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count)) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy) AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy))").bind(uuid(),user.id,commissionEventId,order.id,user.id,allocationId));
-      let results;
-      try {
-        results = await db.batch(statements);
-      } catch {
-        // A lost D1 acknowledgement does not prove rollback. Reconcile the exact
-        // allocation and every required ledger/evidence destination on the primary.
-        try {
-          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
-            o.status='fulfilled'
-            AND EXISTS (SELECT 1 FROM order_events e
-                        WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
-                          AND e.actor_user_id=?)
-            AND (SELECT COUNT(*) FROM commission_component_accruals ca
-                 WHERE ca.allocation_id=a.id)=4
-            AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b
-                          JOIN commission_reserves r ON r.id=b.reserve_id
-                          WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
-                + COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward
-                            WHERE reward.allocation_id=a.id),0)
-                + COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward
-                            WHERE reward.allocation_id=a.id),0)
-                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
-                            WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
-                = a.referral_share_minor
-            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar
-                          WHERE ar.allocation_id=a.id),0)
-                + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
-                            WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
-                + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
-                            WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
-                = a.association_pool_minor
-            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
-                 OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
-                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
-                              AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i
-                                                      WHERE i.order_id=o.id)))
-            AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id)
-                 OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe
-                            JOIN stockout_route_order_snapshots s
-                              ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
-                            WHERE fe.order_id=o.id AND fe.allocation_id=a.id
-                              AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
-            THEN 1 ELSE 0 END AS complete
-            FROM orders o JOIN commission_allocations a
-              ON a.order_id=o.id AND a.id=?
-            WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
-            .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-            .first<{complete:number;allocation_id:string;referral_share_minor:number}>();
-          if (committed?.complete === 1) {
-            // A confirmed fulfillment after an ambiguous batch acknowledgement still
-            // must attempt the held referral settlement. Do not report a completed
-            // settlement merely because the order/allocation readback succeeded.
-            let settlementResult = null;
-            if (committed.referral_share_minor > 0) {
-              try {
-                settlementResult = await settleHeldReferralReserve(db,user,committed.allocation_id);
-              } catch {
-                settlementResult = null;
-              }
-            }
-            if (committed.referral_share_minor > 0 && !settlementResult?.ok) {
-              return { ok: true as const, settlementPending: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة، لكن حصة الإحالة ما زالت محجوزة لأن التسوية لم تُثبت بعد. أعد المحاولة لاحقًا." };
-            }
-            return { ok: true as const, settlementPending: false as const, settlement: settlementResult, message: "تم تأكيد إتمام الطلب ودفتر العمولة، وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
-          }
-        } catch {
-          return { ok: false as const, message: "انقطع تأكيد نتيجة إتمام الطلب وتعذر التحقق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
-        }
+      const batchOutcome = await executeFulfillmentBatchWithRecovery(
+        () => db.batch(statements),
+        () => db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
+          o.status='fulfilled'
+          AND EXISTS (SELECT 1 FROM order_events e
+                      WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
+                        AND e.actor_user_id=?)
+          AND (SELECT COUNT(*) FROM commission_component_accruals ca
+               WHERE ca.allocation_id=a.id)=4
+          AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b
+                        JOIN commission_reserves r ON r.id=b.reserve_id
+                        WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
+              + COALESCE((SELECT SUM(reward.amount_minor) FROM referral_tree_rewards reward
+                          WHERE reward.allocation_id=a.id),0)
+              + COALESCE((SELECT SUM(reward.amount_minor) FROM transaction_referral_rewards reward
+                          WHERE reward.allocation_id=a.id),0)
+              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                          WHERE s.allocation_id=a.id AND s.bucket_key='referral'),0)
+              = a.referral_share_minor
+          AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar
+                        WHERE ar.allocation_id=a.id),0)
+              + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r
+                          WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s
+                          WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
+              = a.association_pool_minor
+          AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_intents i WHERE i.order_id=o.id)
+               OR EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence fe
+                          WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                            AND fe.route_intent_id=(SELECT i.id FROM stockout_route_order_intents i
+                                                    WHERE i.order_id=o.id)))
+          AND (NOT EXISTS (SELECT 1 FROM stockout_route_order_snapshots s WHERE s.order_id=o.id)
+               OR EXISTS (SELECT 1 FROM stockout_route_order_fulfillment_evidence fe
+                          JOIN stockout_route_order_snapshots s
+                            ON s.id=fe.snapshot_id AND s.order_id=fe.order_id
+                          WHERE fe.order_id=o.id AND fe.allocation_id=a.id
+                            AND fe.snapshot_id=s.id AND fe.hop_count=s.hop_count))
+          THEN 1 ELSE 0 END AS complete
+          FROM orders o JOIN commission_allocations a
+            ON a.order_id=o.id AND a.id=?
+          WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
+          .bind(commissionEventId,user.id,allocationId,order.id,user.id)
+          .first<{complete:number;allocation_id:string;referral_share_minor:number}>(),
+        (committed) => committed.complete === 1,
+        (committed) => committed.referral_share_minor > 0,
+        (committed) => settleHeldReferralReserve(db,user,committed.allocation_id),
+      );
+      if (batchOutcome.kind === "unavailable") {
+        return { ok: false as const, message: "انقطع تأكيد نتيجة إتمام الطلب وتعذر التحقق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
+      }
+      if (batchOutcome.kind === "unverified") {
         return { ok: false as const, message: "لم تكتمل عملية البيع ودفتر العمولة معًا؛ لم يُثبت اكتمال التسوية. راجع حالة الطلب قبل إعادة المحاولة." };
       }
+      if (batchOutcome.kind === "recovered") {
+        if (batchOutcome.settlementPending) {
+          return { ok: true as const, settlementPending: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة، لكن حصة الإحالة ما زالت محجوزة لأن التسوية لم تُثبت بعد. أعد المحاولة لاحقًا." };
+        }
+        return { ok: true as const, settlementPending: false as const, settlement: batchOutcome.settlement, message: "تم تأكيد إتمام الطلب ودفتر العمولة، وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
+      }
+      const results = batchOutcome.value as Array<{ meta?: { changes?: number } }>;
       if (!results[0]?.meta?.changes) return { ok: false as const, message: "تعذر تسجيل دفتر العمولة بشكل فريد؛ يلزم مراجعة سجل الطلب قبل أي تسوية." };
       if (!results[fulfillmentTransitionResultIndex]?.meta?.changes) return { ok: false as const, message: "لم يتم تحديث الطلب. ربما تغيّرت حالته في طلب متزامن." };
       let settlementResult = null;
