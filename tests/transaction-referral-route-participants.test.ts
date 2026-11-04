@@ -58,7 +58,7 @@ const chain = [
 ] satisfies ReferralSettlementAttributionSnapshot["transactionReferral"]["routeParticipants"];
 
 test("maps A to B, B to C, and terminal C to NULL while preserving every hop role", () => {
-  const result = materializeTransactionReferralBeneficiaryAttributions(snapshot(chain));
+  const result = materializeTransactionReferralBeneficiaryAttributions(snapshot(chain), "settlement-a-b-c");
   expect(result).toEqual([
     {
       beneficiaryMerchantId: "merchant-a",
@@ -72,8 +72,8 @@ test("maps A to B, B to C, and terminal C to NULL while preserving every hop rol
         sourceMerchantId: "merchant-a",
         receivingMerchantId: "merchant-b",
         evidenceId: "fulfillment-a-b-c:hop-a-b",
-        participantIdentity: JSON.stringify(["allocation-a-b-c", "merchant-a", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "source"]),
-        idempotencyKey: JSON.stringify(["allocation-a-b-c", "merchant-a", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "source"]),
+        participantIdentity: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-a", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "source"]),
+        idempotencyKey: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-a", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "source"]),
       }],
     },
     {
@@ -89,8 +89,8 @@ test("maps A to B, B to C, and terminal C to NULL while preserving every hop rol
           sourceMerchantId: "merchant-a",
           receivingMerchantId: "merchant-b",
           evidenceId: "fulfillment-a-b-c:hop-a-b",
-          participantIdentity: JSON.stringify(["allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "receiver"]),
-          idempotencyKey: JSON.stringify(["allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "receiver"]),
+          participantIdentity: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "receiver"]),
+          idempotencyKey: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-a-b", "receiver"]),
         },
         {
           chainId: "chain-a-b-c",
@@ -101,8 +101,8 @@ test("maps A to B, B to C, and terminal C to NULL while preserving every hop rol
           sourceMerchantId: "merchant-b",
           receivingMerchantId: "merchant-c",
           evidenceId: "fulfillment-a-b-c:hop-b-c",
-          participantIdentity: JSON.stringify(["allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "source"]),
-          idempotencyKey: JSON.stringify(["allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "source"]),
+          participantIdentity: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "source"]),
+          idempotencyKey: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-b", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "source"]),
         },
       ],
     },
@@ -118,8 +118,8 @@ test("maps A to B, B to C, and terminal C to NULL while preserving every hop rol
         sourceMerchantId: "merchant-b",
         receivingMerchantId: "merchant-c",
         evidenceId: "fulfillment-a-b-c:hop-b-c",
-        participantIdentity: JSON.stringify(["allocation-a-b-c", "merchant-c", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "receiver"]),
-        idempotencyKey: JSON.stringify(["allocation-a-b-c", "merchant-c", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "receiver"]),
+        participantIdentity: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-c", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "receiver"]),
+        idempotencyKey: JSON.stringify(["settlement-a-b-c", "allocation-a-b-c", "merchant-c", "chain-a-b-c", "snapshot-a-b-c", "hop-b-c", "receiver"]),
       }],
     },
   ]);
@@ -127,7 +127,7 @@ test("maps A to B, B to C, and terminal C to NULL while preserving every hop rol
 
 test("a single-hop terminal receiver gets NULL and both participants retain their role", () => {
   const oneHop = [chain[0]];
-  const result = materializeTransactionReferralBeneficiaryAttributions(snapshot(oneHop));
+  const result = materializeTransactionReferralBeneficiaryAttributions(snapshot(oneHop), "settlement-a-b-c");
   expect(result.map((item) => [item.beneficiaryMerchantId, item.referredToMerchantId])).toEqual([
     ["merchant-a", "merchant-b"],
     ["merchant-b", null],
@@ -136,19 +136,19 @@ test("a single-hop terminal receiver gets NULL and both participants retain thei
 });
 
 test("no-route snapshots produce no transaction-referral reward attribution", () => {
-  expect(materializeTransactionReferralBeneficiaryAttributions(snapshot([]))).toEqual([]);
+  expect(materializeTransactionReferralBeneficiaryAttributions(snapshot([]), "settlement-a-b-c")).toEqual([]);
 });
 
 test("rejects a non-contiguous, reordered, or cross-chain participant snapshot", () => {
   expect(() => materializeTransactionReferralBeneficiaryAttributions(snapshot([
     { ...chain[0], sequenceNo: 2, attemptNo: 2 },
     chain[1],
-  ]))).toThrow(/exact ordered immutable route snapshot/);
+  ]), "settlement-a-b-c")).toThrow(/exact ordered immutable route snapshot/);
 
   expect(() => materializeTransactionReferralBeneficiaryAttributions(snapshot([
     chain[0],
     { ...chain[1], chainId: "another-chain" },
-  ]))).toThrow(/exact ordered immutable route snapshot/);
+  ]), "settlement-a-b-c")).toThrow(/exact ordered immutable route snapshot/);
 });
 
 test("rejects a summary beneficiary cohort that does not match the exact route participants", () => {
