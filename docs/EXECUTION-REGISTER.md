@@ -3052,3 +3052,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Reaffirmed that D1 serialization does not solve arbitrary-precision TAHAWY decimal TEXT arithmetic. SQLite SUM/CAST remains prohibited; the JavaScript BigInt validator alone is bypassable by direct SQL unless a separate database-enforceable write boundary is proven.
 - Recorded the evidence, candidate minor-unit guard pattern, and explicit implementation test gate in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`.
 - Documentation/source review only. No production schema, migration, trigger, reversal writer, payout, reserve release, FX, or financial state transition changed. No tests were run in this step.
+
+
+## 2026-11-04 — Commission-reserve source guard audit
+
+- Inspected exact PR-head migrations 0014–0017, 0029, 0033, 0040–0041, 0047, 0082, 0090, and 0052.
+- Confirmed reserve initial-state, terminal-state, no-unreviewed-reversal, immutable allocation/bucket identity, reason/bucket consistency, positive safe-integer amount, and allocation-bucket capacity guards.
+- Distinguished the existing allocation/bucket `SUM(amount_minor)` cap from the still-missing per-reserve cumulative reversal cap; they protect different invariants and must not be conflated.
+- Identified that commission reserve/allocation rows still lack immutable currency minor-digit and currency-definition release snapshots. A reserve reversal writer must remain blocked for legacy rows without authoritative precision provenance and must snapshot precision for new eligible source facts before reversal activation.
+- Defined the next reserve-specific candidate: append-only FK-linked reversal evidence, source-scoped idempotency, direct-SQL-enforced per-reserve cumulative cap, and no reserve status transition during evidence append. Existing unreviewed reversal guard remains unchanged.
+- Documentation-only audit. No schema, code, tests, reserve status, payout, release, deployment, or financial movement changed.
