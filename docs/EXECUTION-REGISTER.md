@@ -3272,3 +3272,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Documentation-only commit: `c50bb29790ee552faa6caeb58a97bac3696c192d`. No migration file was changed or executed; no application code, schema, fixture, registry release, currency activation, historical backfill, FX/TAHAWY operation, payout, deployment, or money movement changed. No tests were run.
 - Exact-head CI for this new documentation commit must be checked separately. PR #72 remains Draft/unmerged; PR #71 remains independent.
 - Next: reconcile the migration findings with every application writer/read model/replay caller and build the structured table/column/trigger parent-child matrix. SIX raw-binary evidence is still an independent Stage 0 blocker.
+
+
+## 2026-11-04 — Exact-head CI failure observation after migration scan
+
+- Exact current head: `02c63eb1e6963565571f08fadd3524ad89d80613`.
+- CircleCI `ci/circleci: verify` reports **Failure** on this exact SHA. The linked job `https://circleci.com/gh/ismaileltahawy2/SWENETR/3719` returned `login_required` through both available read-only page retrieval routes; no job-step output or failing command was exposed. Root cause remains unknown and is not inferred.
+- No GitHub Actions workflow runs are associated with this SHA.
+- The commit contains documentation updates only: the migration monetary-provenance first-pass scan and execution-register notes. No runtime code, SQL migration, schema, fixture, registry release, activation, backfill, financial writer, FX/TAHAWY operation, payout, deployment, or money movement changed.
+- Do not label this failure as caused by the documentation or by a particular test without the job log. Keep PR #72 Draft/unmerged while investigating the exact CI failure through an authorized CircleCI log view.
