@@ -281,3 +281,16 @@ Implementation constraints added to the design gate:
 - Preserve EGP-only product creation until coordinated registry-backed product/order migration is approved.
 
 This remains an audit/design update. It does not authorize code or schema migration, registry activation, backfill, payout, merge or deployment.
+
+
+## 2026-11-05 — Merchant dashboard aggregate and formatter gate
+
+The merchant dashboard sales KPI is an all-time SQL `SUM(total_minor)` returned as JS Number and rendered with a fixed two-digit `/100` formatter. The aggregate is not grouped by currency or immutable definition release. Although the current EGP-only product writer masks cross-currency mixing today, this query must not survive a multi-currency rollout unchanged. Its all-time aggregate also has SQLite signed-64-bit and JS safe-integer limits that are not bounded by per-order row validation.
+
+Ordered requirements added:
+1. Replace the scalar merchant `salesMinor` KPI with exact totals grouped by currency and currency-definition release; do not add minor amounts across currencies or releases.
+2. Serialize aggregate amounts as canonical integer strings and calculate them with exact BigInt from a bounded/pageable source strategy; preserve explicit all-time vs page-window semantics.
+3. Extend the dashboard order and inventory read models with the verified precision tuple and provenance state; use the same registry-backed formatter contract as catalog and owner ledger.
+4. Keep the illustrative scenario calculator separate: it is user-entered hypothetical data, not a persisted ledger or an authoritative financial aggregate.
+
+This is a source-audit design gate only; no code, schema, migration, test, registry activation, backfill, payout, merge or deployment is authorized.
