@@ -1946,3 +1946,14 @@ Exact-head source review at `9154560d0a8d2b2204dd10bbe07d96e83bad7002` covered t
 - The owner ledger reader still returns a 500-row detail window without explicit cursor/page metadata and all-time `SUM(amount_minor)` grouped only by currency and bucket as JavaScript Number. The exact-aggregate and release-aware grouping requirement remains open.
 
 **Disposition:** No separate owner/admin financial correction writer was found in the complete application API module list and inspected owner route. This narrows, but does not prove absence across every SQL migration, test fixture, seed/import path or future integration. The approved correction model remains an open design item: preserve original entries and use separately authorized, reason-coded, idempotent compensating entries with immutable actor/evidence lineage; do not add an UPDATE/DELETE escape hatch. No schema, runtime code, test, database state or financial behavior changed. No tests were run.
+
+## Referral reserve reclassification distinction — 2026-11-05
+
+Follow-up migration review refined the owner-correction finding:
+
+- Migration `0122` already defines `commission_reserve_reclassifications`, an append-only, idempotent, allocation-linked record that accounts for reclassifying a held referral reserve into verified referral rewards or a Budget Surplus destination. Its insert guard restricts source settlement/reserve identity, component, currency, destination type, positive safe-integer amount and component/reserve conservation. Settlement commit requires complete destination readback and exact conservation.
+- Migration `0143` adds immutable actor/action evidence for the referral settlement commit. Its own comment explicitly distinguishes this record from payout, reward release or reserve mutation.
+- The runtime `referral-settlement-writer.ts` builds the reclassification and destination rows from verified attribution, uses the actor identity, writes the batch and verifies exact readback. This is a purpose-specific automated settlement workflow, not a general owner/admin correction endpoint and not an unrestricted Budget Surplus adjustment facility.
+- Migration `0121` rebuilds the Budget Surplus table to extend reason constraints, then recreates its immutable-update, no-delete, exact-safe-integer and allocation-conservation triggers. The table rebuild is a schema migration preserving existing rows; it is not an operational correction mechanism.
+
+Therefore, do not conflate (a) referral reserve reclassification, (b) TAHAWY claim/reversal compensation, (c) owner policy audit, and (d) a future manual financial correction workflow. They require distinct source identities, authorization, evidence and conservation contracts. No existing guard was changed and no test was run.
