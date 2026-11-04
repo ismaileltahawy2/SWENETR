@@ -2800,3 +2800,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Reviewed migrations 0013, 0050, 0055, 0062 and 0098 at the PR #72 audit ref. Product owner is frozen after order history, but product price/currency are not; currency guards enforce uppercase three-letter shape only; price guards enforce safe integer range only. Order commercial snapshots are guarded immutable after placement.
 - [x] Recorded the consequence: absence of a product edit API is not a database invariant. A future privileged/import writer could mutate product price/currency, so future edit semantics and versioned context must be designed before currency precision migrations.
 - [ ] Full migration-trigger and remaining writer/import inventory remains open. No runtime/schema code changed.
+
+## 2026-11-04 — Exact-head CI refresh and product/order migration audit
+
+- PR #72 exact head before this documentation-only update: `cc6b2cf3d6dbda11263d98d6a327b3462e088b8b`.
+- CircleCI combined status on that exact head: `ci/circleci: verify = success`. Job: https://app.circleci.com/workflow/3b33192c-de0e-4f28-99bc-de02037d7380/job/f32859ea-3b4e-4657-8a3f-439a7bc1dd43.
+- Reopened 20 targeted product/order/stockout migrations (`0002`, `0007`–`0013`, `0030`, `0050`, `0055`, `0056`, `0060`, `0062`, `0070`, `0098`, `0115`, `0120`, `0146`, `0147`) from the exact PR #72 tree.
+- Confirmed again: product currency/price have shape/range guards but no product-level precision-version snapshot or price/currency immutability guard; order commercial facts are protected after placement; stockout terminal-route triggers change listing lifecycle only.
+- The API source audit remains bounded to the commerce server module and principal merchant/storefront/developer routes. No product edit handler was found there; all other app modules, external/import paths, and the remaining migration/trigger inventory remain open.
+- Added the targeted evidence and exact CI link to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `f8f0a8c1b0f32c7ce8aeb7a871f89f28839784c9`.
+- This entry is documentation/evidence only. No runtime code, migration, historical backfill, currency expansion, FX provisioning, claim, reserve release, payout, deployment, or merge occurred.
+- PR #72 remains Draft; recheck CI on the resulting documentation commit before treating it as verified.
