@@ -1,0 +1,95 @@
+# TAHAWY partial-compensation bridge — harness trust-boundary audit
+
+Date: 2026-11-05  
+Scope: PR #72, branch `feat/partial-reversal-on-referral-settlement-stack-20261104`  
+Reviewed head before this documentation commit: `8a1e53a0e87b0352c79b5b8abcb010f51a7ed7a4`
+
+## Verification state
+
+The GitHub combined commit status for the exact reviewed head returned:
+
+- `ci/circleci: verify = success`
+- CircleCI job: https://app.circleci.com/workflow/751934b6-e8b8-4f56-9089-8a17492bb7d0/job/b762af73-1f15-4f18-af47-a24d373ca08b
+- No GitHub Actions workflow runs were returned for this SHA.
+
+The success is evidence that the configured CI job passed on this exact head. It is not evidence that the test-only bridge is equivalent to the full production source schema or that D1 concurrency behavior is proven.
+
+## Files inspected
+
+- `tests/tahawy-partial-compensation-legacy-bridge.test.ts`
+- `migrations/0064_fixed_commission_components_and_referral_ledgers.sql`
+- `migrations/0069_association_reward_tahawy_ledger.sql`
+- `migrations/0071_referral_tree_reward_tahawy.sql`
+- `migrations/0072_tahawy_aggregation_book.sql`
+- `migrations/0079_tahawy_source_reversal_requires_compensation.sql`
+- `migrations/0116_tahawy_aggregation_source_reservation.sql`
+- `migrations/0117_tahawy_claim_requires_fulfilled_order.sql`
+- `migrations/0119_tahawy_aggregation_source_amount_required.sql`
+- `migrations/0138_referral_reward_beneficiary_snapshot_guard.sql`
+- `migrations/0140_referral_reward_identity_append_only.sql`
+- `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`
+
+## What the current test does prove
+
+The test file executes the actual SQL text of migrations 0072 and 0079 in an in-memory SQLite database, then installs a test-only bridge prototype. It has useful focused cases for:
+
+- preserving the legacy full-reversal exact-amount behavior;
+- blocking source terminal transition while partial compensation is below the claim;
+- allowing exact cumulative partial compensation;
+- rejecting a one-unit over-cap insert;
+- preventing legacy-full and partial compensation from coexisting in either insertion order;
+- keeping referral-tree and Association terminal guards separate;
+- decimal-string arithmetic beyond JavaScript's safe integer range;
+- same-key exact replay and changed-payload conflict behavior;
+- rollback of both inserted evidence and the source transition;
+- rejecting malformed TAHAWY amount strings;
+- rejecting missing, non-held, and wrong-family source rows;
+- append-only partial-compensation facts.
+
+These are meaningful prototype-level checks and must be retained.
+
+## Exact trust-boundary gap
+
+The harness currently creates only these source stubs:
+
+```sql
+CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+CREATE TABLE association_reward_tahawy (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+```
+
+Those stubs omit fields present in the real source ledgers. The bridge setup then runs only migrations 0072 and 0079; it does not execute migrations 0116, 0117, or 0119.
+
+The real schema/source contracts are materially stronger:
+
+- Migration 0064 defines referral-tree rewards with `beneficiary_user_id`, `order_id`, `allocation_id`, `amount_minor`, `currency`, and immutable attribution facts.
+- Migration 0069 defines Association TAHAWY rewards with `merchant_id`, `order_id`, `allocation_id`, `amount_tahawy`, and `currency`.
+- Migration 0116 binds a new aggregation claim to the correct held source beneficiary/account.
+- Migration 0117 requires the source order to be fulfilled.
+- Migration 0119 requires the claim's source minor amount and currency to match the source entitlement (for Association, via its matching `association_pool_rewards` row).
+- Migration 0072 binds a legacy full reversal to its claim across account, route, source family/id, full TAHAWY amount, source amount, currency, minor digits, FX snapshot tuple, and choice-policy version.
+
+The prototype's partial-insert source trigger currently checks that the referenced claim is a claim and that a source row with the expected family/id is held. Since the harness source stubs have no beneficiary, amount, currency, order, or allocation fields, it cannot demonstrate that the claim/source relationship was originally validated by the real 0116/0117/0119 guards. Nor can it demonstrate that the partial path preserves the same complete immutable claim context. The test helper inserts a fixed `source_amount_minor='100'`, `source_currency='EGP'`, and `source_minor_digits=2` without checking them against the stub source.
+
+This is a harness limitation, not evidence that a live financial row was corrupted. No production bridge migration or writer is implemented by this test.
+
+## Required next test-harness work
+
+1. Build disposable source fixtures with the real columns and required foreign-key parents for referral-tree and Association rewards. Do not silently substitute reduced source tables.
+2. Apply the actual prerequisite schema and guards needed by migrations 0072, 0079, 0116, 0117, and 0119. If the complete migration chain is too large for this focused harness, create a separate explicitly named integration harness that applies the real prerequisite migrations in order; do not label a stubbed harness as equivalent.
+3. Insert valid claims only through fixtures that satisfy beneficiary/account, source family/id, fulfilled order, source amount, and currency checks.
+4. Add direct-SQL negative cases for beneficiary/account mismatch, source amount mismatch, currency mismatch, missing/unfulfilled order, and wrong source family. Confirm each rejection is caused by the database boundary.
+5. Keep the partial compensation table bound by FK to one exact claim. If future schema copies any claim context into partial rows, compare every copied field against the referenced claim in SQL; never accept caller-provided context as authority.
+6. Preserve tests for exact cumulative cap, exact completion, legacy/partial mutual exclusion, malformed canonical TAHAWY strings, idempotency replay/conflict, append-only behavior, and rollback.
+7. Add a Worker/D1 integration test for distinct-key concurrent attempts against the same claim, followed by authoritative readback. A serial in-memory SQLite test is not a concurrency proof.
+8. Keep the immutable currency-definition release identifier as a separate blocker. Current claim/source records do not yet carry the complete approved precision provenance; do not infer it from Intl/ICU or silently seed a registry release.
+
+## Disposition
+
+- CI: passed on the exact reviewed head `8a1e53a0e87b0352c79b5b8abcb010f51a7ed7a4`.
+- Prototype tests: present in the test suite; no separate local test command was run during this audit.
+- Harness equivalence to real source schema and 0116/0117/0119: not proven.
+- Production partial-compensation schema/writer: not implemented or authorized.
+- D1 concurrency and exact primary readback: not proven.
+- Currency precision release provenance: remains a blocker.
+- No migration was executed or changed; no claim, compensation row, reward status, reserve, payout, or money movement was changed.
+- PR #72 remains open and Draft. No merge or deployment was performed.
