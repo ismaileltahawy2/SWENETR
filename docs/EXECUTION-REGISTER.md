@@ -2489,3 +2489,16 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Full sweep across all 70 test files and shared fixture helpers remains open. No migration authored yet; do not mark P0-A closed.
 - [ ] Latest PR #71 CI status is pending; PR #70 base CI remains failure. PR #71 remains Draft and unmerged.
 - No SQL/runtime code, production data, money movement, payout, reserve release, or deployment changed/performed.
+
+
+
+## Stacked branch synchronization checkpoint — 2026-11-04 00:43 UTC
+
+- [x] Rechecked PR #70 and PR #71 metadata and exact head commits.
+- [x] PR #70 head is `36cc7398669da7267b62fdf62ffdc16c4c9133fb`; its exact CircleCI `ci/circleci: verify` status is success.
+- [x] PR #71 head before this checkpoint is `77277b76c41d544827f0dc3ef3ef55064277ad7a`; its exact CircleCI `ci/circleci: verify` status is success.
+- [x] Compared the PR #70 current head against the PR #71 current head: branches are diverged, PR #71 is 32 commits ahead and 13 commits behind, with merge base `3a33881df1a0a8fbe0b748771fb277fe50ec89fb`.
+- [ ] Do not treat the two independent green statuses as an integrated-stack pass. PR #71 must first reconcile the 13 newer PR #70 commits, then the resulting exact merged head must run the full configured CircleCI pipeline.
+- [ ] PR #70 and PR #71 remain Draft and unmerged. No merge, production migration, reserve release, payout, deployment, or live-money movement is authorized or performed.
+- [ ] After branch synchronization, resume the still-open P0-A repository-wide inventory of all direct SQL inserts/shared fixture helpers before authoring the first currency precision migration. The existing inventory explicitly covers only a high-impact subset of the 70 test files.
+- This checkpoint is documentation only; it changes no runtime code, schema, or financial state.
