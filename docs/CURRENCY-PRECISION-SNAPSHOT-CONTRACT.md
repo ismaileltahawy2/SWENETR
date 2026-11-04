@@ -204,3 +204,48 @@ The order-reporting conversion endpoint independently confirms the FX side of th
 **Required implementation sequence remains unchanged:** first establish the server-owned immutable definition at product creation; propagate it through order placement and fulfillment allocation; then extend every reward/accrual/surplus/settlement descendant and exact batch readback; only after that extend TAHAWY claims, idempotency/replay, ledger summaries, and owner views. Target FX precision must be bound to an owner-approved rate-snapshot provisioning contract. Legacy NULL provenance remains fail-closed.
 
 No schema, runtime code, claim behavior, FX provisioning, financial state, or payout behavior was changed by this source trace.
+
+## Implementation-boundary review — exact product/order/fulfillment writers — 2026-11-04
+
+This follow-up inspected the current production SQL statements and schema definitions on the active PR #72 head. It narrows the migration design but does not authorize or apply it.
+
+### Product creation boundary
+
+- `migrations/0002_commerce_core.sql` defines `products.price_minor` and `products.currency`; there are no precision or currency-definition columns.
+- `src/lib/api/commerce.functions.ts` `createProduct` validates the submitted major-unit price using literal exponent `2`, converts again using `2`, and inserts literal `EGP`.
+- `migrations/0013_product_owner_immutable_after_orders.sql` freezes only `owner_id` after order history exists. It does not freeze price/currency/precision as one listing snapshot.
+- Safe rollout implication: keep EGP-only creation, resolve a server-owned immutable definition identifier and exponent in the handler, persist both on the product insert, and add database validation that the exact definition exists and matches `EGP/2`. Do not let the request validator accept either value.
+
+### Atomic order placement boundary
+
+The current `placeOrder` path first reads product price/currency, then batches a conditional stock decrement and an `INSERT INTO orders ... SELECT ... WHERE changes()=1`. The decrement rechecks the observed product price and currency, which is an important concurrency guard. The order insert currently copies currency only.
+
+A future snapshot migration must:
+1. Select product exponent/version with price/currency.
+2. Recheck all four observed facts (price, currency, exponent, definition version) in the conditional stock decrement.
+3. Copy currency/exponent/version into the order in the same batch and make the order insert depend on the successful stock decrement.
+4. Extend the order commercial immutability guard while preserving its narrowly scoped legacy commission-basis initialization exception.
+5. Reject a newly placed order against a legacy product whose precision/version is NULL; do not infer it from runtime Intl.
+
+### Fulfillment allocation and descendants
+
+The fulfillment writer inserts `commission_allocations` from the accepted order's `commission_basis_minor` and `currency`, then performs the fulfillment transition and descendant writes in one batch/recovery flow. The allocation INSERT currently does not copy precision/version. Migration `0034` freezes allocation financial facts but does not include future precision fields.
+
+The migration must extend allocation insert predicates and immutable facts to compare the exact order precision/version. It must then propagate the same values to every allocation descendant listed in the propagation matrix, including the bulk referral settlement writer's closed table/column allow-list. The readback/recovery predicates must verify precision/version, not only amount and currency. No partial rollout that adds fields to the order but leaves descendants without equality checks is acceptable.
+
+### TAHAWY claim and read-model boundary
+
+The current claim handler obtains precision from runtime `getCurrencyMinorDigits`; its referral query does not join the exact allocation, and its Association query does not select the allocation precision. Claim idempotency and retry readback omit definition version and do not compare all stored source facts. A compatible implementation must derive the source context through the exact allocation, persist the version in the claim book, and include it in replay equality and response data. Existing issuance and live-currency settlement disabled flags remain unchanged.
+
+### FX/reporting boundary
+
+Migration `0018` creates immutable FX snapshots and reporting conversion rows, but no production snapshot provisioning path was found in the inspected application source. The reporting conversion writer reads an existing rate snapshot and currently resolves precision from runtime metadata. No registry/FX provisioning implementation can be completed safely until an owner-approved source, authorized capture actor, validation/freshness rules, and audit evidence are specified. Reporting/comparison-only purpose restrictions remain mandatory.
+
+### Decisions that remain owner-controlled
+
+Before the currency-definition migration is authored, the owner must explicitly decide:
+1. **Authority and activation:** which maintained currency dataset or authority defines supported currency/exponent pairs, who may approve a release, and which server-side process activates it. Runtime Intl/ICU is not silently adopted as the financial authority.
+2. **Product price/currency edits:** confirm that any future edit is prospective only—new orders use the new listing snapshot while existing orders/allocations remain unchanged—or specify another controlled model.
+3. **Legacy unresolved sources:** confirm whether legacy rows with NULL precision/version may be displayed with an explicit “historical precision unverified” state while being blocked from claims/conversions/reversals, or whether they should be hidden/blocked more broadly. No historical version will be invented either way.
+
+Until those decisions are recorded, the safe implementation scope is source audit, tests, and documentation only. No production registry seed, schema migration, runtime writer, or financial transition is authorized by this review.
