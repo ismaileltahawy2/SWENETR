@@ -3509,3 +3509,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Keep the correction path as an explicit architecture gap. Any future correction must be a separately authorized, reason-coded, idempotent compensating entry with actor/evidence lineage; do not weaken immutable ledger triggers or directly edit/delete original facts.
 - Owner Budget Surplus reader remains unpaginated beyond its 500-row detail cap and exposes all-time SQL SUM totals as JS Number, grouped by currency/bucket but not definition release. Exact BigInt aggregation, canonical integer-text output, release grouping and explicit pagination remain required.
 - Static source/schema/test inspection only. No tests were executed; no code, schema, fixtures, database, registry, backfill, payout, merge or deployment changed.
+
+## 2026-11-05 — Reclassification vs manual correction distinction
+
+- Follow-up inspection of migrations `0122`, `0121`, `0143` and `src/lib/commerce/referral-settlement-writer.ts` confirms an existing append-only referral-reserve reclassification workflow. It maps a held referral reserve to verified referral rewards or a Budget Surplus destination under exact source, currency, component-cap, idempotency and conservation guards.
+- Migration `0143` records the actor/action for settlement commit; it does not authorize payout or mutate/release the reserve. The runtime writer derives the destinations from verified attribution and performs batch/readback verification.
+- This automated, purpose-specific reclassification is not a general manual owner/admin correction writer. Migration `0121`'s Budget Surplus table rebuild recreates immutable/no-delete/safe-integer guards; it is not a manual adjustment facility.
+- Keep referral reclassification, TAHAWY reversal compensation, policy audit and future manual correction as separate workflows. No code/schema/tests changed or ran.
