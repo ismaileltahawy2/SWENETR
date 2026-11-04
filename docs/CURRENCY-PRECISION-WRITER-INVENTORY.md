@@ -1687,3 +1687,44 @@ Baseline: exact PR #72 head `546b8768783110a9d9d1fe280468d4f20335d7e8`. This is 
 5. Run clean and populated SQLite/D1 migration suites, exact-arithmetic boundaries, transaction rollback/retry, and end-to-end multi-path/multi-hop settlement tests only in an authorized environment.
 
 No source code, migration, fixture, or test was changed or executed in this static audit. No currency release, activation, backfill, payout, deployment, or money movement occurred.
+
+
+## Currency read-model, UI formatter, and owner-ledger audit — 2026-11-05
+
+Baseline: exact PR #72 head `b6067a4360b1a2a9542d6a619c041f29e9f70abb`. Static source review only; no tests were executed.
+
+### Currency-bearing presentation surfaces found
+
+- `src/routes/index.tsx` public catalog and order-confirmation modal call a local `money()` formatter. It uses `Intl.NumberFormat`, hardcodes `maximumFractionDigits: 2`, and divides integer minor units by 100. Current product creation is explicitly EGP-only, so this currently matches the supported product path; it is not a general multi-currency formatter and must not be reused as one when additional currencies are enabled.
+- `src/routes/dashboard.tsx` merchant inventory, order list, and stockout receiver candidate selector use a local `money()` formatter with the same hardcoded two digits and division by 100. This is currently consistent with EGP-only product/order creation, but it would mis-scale or mis-display currencies with a different minor-unit exponent if those enter these read models. The formatter has no definition-release input and cannot represent legacy unknown precision.
+- `src/routes/developer.tsx` owner-only Budget Surplus ledger uses `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits` to infer digits and divides by `10 ** digits`. It dynamically formats foreign currency buckets, but the precision comes from runtime ICU/Intl rather than an immutable currency-definition release. This is a confirmed read-side continuation of the runtime precision-authority gap.
+- The developer page renders TAHAWY amounts as exact decimal strings, which is appropriate; it displays their currency code alongside them. It does not display a live-currency amount derived from TAHAWY.
+- The inspected public statistics contain counts only, not financial amounts. No first-party CSV/XLS/PDF financial export route or dedicated export module was found in the 190-file `src/**/*.ts(x)` tree; this is a bounded path/name and source search, not proof that no external export integration exists.
+
+### Owner Budget Surplus aggregation risk
+
+- `getOwnerBudgetSurplusLedger` returns individual `amount_minor` rows typed as JavaScript `number`, and computes grouped totals with SQLite `SUM(amount_minor)`. Per-row safe-integer constraints do not prove that a grouped total remains within SQLite signed 64-bit or JavaScript safe-integer range. The owner UI then formats the returned aggregate as a Number.
+- This is a read-model aggregation risk, separate from the TAHAWY path (which correctly avoids SQLite numeric SUM and returns exact decimal text). Before trusting aggregate totals at scale, use bounded exact aggregation (e.g. read each amount as canonical text and sum with BigInt in application code, with explicit signed-64-bit bounds), or a proven database-safe bounded aggregate contract. Do not silently coerce an overflowed SQLite SUM into Number.
+- Existing owner-ledger page is owner-gated server-side; the UI gate is not the authorization boundary. Preserve this security property.
+
+### Writer/reader matrix status after this pass
+
+| Domain | Current writer/source | Current reader/consumer | Precision status |
+|---|---|---|---|
+| Product | EGP literal; price converted with 2 digits | Public catalog + merchant dashboard | EGP-only assumption is internally consistent today; no release ID |
+| Order | Copies product currency and minor-unit total | Merchant dashboard order list; order result | Immutable commercial snapshot but no minor digits/release ID |
+| Commission / reserve / referral / Association / surplus | Exact integer minor-unit ledgers; currency code | Owner Budget Surplus ledger for surplus; other ledger consumers need further tracing | No complete precision tuple; owner aggregate SUM risk |
+| Reporting/comparison FX | Runtime ICU/Intl digits; immutable FX quote snapshot | Conversion result / reporting consumers | Digits persisted, no definition release ID; no settlement conversion |
+| TAHAWY aggregation | TAHAWY decimal text with source currency + minor digits | Owner page and account status | Exact TAHAWY text; source definition release ID absent |
+| Public statistics | Counts only | Public home page | No currency-bearing fields |
+| Financial exports | No first-party export module found in bounded source tree | Not identified | External/connector export consumers remain unverified |
+
+### Ordered actions
+
+1. Keep the supported product transaction currency EGP-only until the internal registry release and owner approval are complete; do not infer readiness for multi-currency checkout from reporting FX support.
+2. Replace all financial UI formatters with one precision-aware formatter whose input includes amount minor, currency code, minor digits, and definition release ID/status. For `legacy_unknown`, render the stored integer and warning without attempting major-unit conversion.
+3. Rework owner Budget Surplus aggregate totals so SQLite SUM and JavaScript Number cannot silently overflow; add boundary tests for many individually valid entries whose total crosses safe-integer and signed-64-bit boundaries.
+4. Propagate the immutable currency tuple through order, allocation, conversion, reserve, referral, Association, Surplus, TAHAWY source context, and all read models before enabling additional currencies.
+5. Identify and test any future export/connector consumers as they are introduced; no export module was identified in this bounded first-party source review.
+
+No source code, SQL migration, fixture, test, formatter, or aggregation implementation was changed or executed in this pass. No currency was enabled, no registry release was created/activated, and no backfill, payout, deployment, or money movement occurred.
