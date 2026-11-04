@@ -694,3 +694,13 @@ No historical migration was edited. No migration or test was executed in this so
 - [x] The partial-reversal pure validator now checks immutable currency definition version equality for the original earning, prior reversals and candidate; tests cover candidate mismatch, malformed original version and prior-reversal version drift. No persistence or state transition is implemented.
 - [ ] Remaining exact-branch audit: all dashboard/owner projections outside the reviewed server functions, every exchange-rate snapshot creator, all reversal source readers, and shared fixture builders. This remains a source-inspection task; no tests are claimed from it.
 - [ ] P0-A/P0-B remain open. Do not author or apply the precision migration until source writers, immutable triggers, historical fixtures and every consumer are reconciled.
+
+
+### Exact-branch application source sweep — 2026-11-04
+
+- [x] Enumerated the exact PR #71 branch tree and fetched/scanned 55 TypeScript/TSX application source files: all `src/lib/` modules plus storefront, merchant dashboard, and owner/developer routes.
+- [x] No production source writer/creator for `exchange_rate_snapshots` was found in that bounded set. The production application reads snapshots in the order-reporting handler and conversion writer. Locate the actual snapshot provisioning/administration source before designing target precision/version propagation.
+- [x] No source-specific partial-reversal database writer or reserve/reward reversal endpoint was found in the scanned application source. The partial-reversal module is pure validation only; TAHAWY claim/reversal rows are summarized read-only. Do not treat this as enabled reversal functionality.
+- [x] Identified display precision consumers: storefront and merchant dashboard divide minor amounts by 100 and format to two fraction digits; owner/developer display derives digits from runtime Intl. These do not authorize financial precision. Keep current EGP-only product creation boundary; any future multi-currency enablement requires stored-exponent-aware display and legacy/invalid-context handling.
+- [ ] The bounded scan does not establish where external/manual FX snapshots are provisioned, nor does it close all historical fixture or non-application consumers. P0-A/P0-B remain open; no migration until those dependencies are reconciled.
+- No tests executed, runtime code changed, migration authored/applied, reserve/reward state changed, payout released, deployment performed, or PR merged.
