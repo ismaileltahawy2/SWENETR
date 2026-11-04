@@ -1306,3 +1306,32 @@ This pass opened the primary money helpers, commerce API, FX writer/idempotency,
 9. Multi-currency merchant dashboard and owner Budget Surplus aggregate tests prove unlike units are never summed.
 
 Static source review only. No tests were executed. No runtime code, schema, migration, fixture, registry release, currency activation, historical backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, or money movement changed.
+
+
+## 2026-11-04 — Normalized source-to-descendant precision tuple matrix
+
+This matrix is the required contract for the next coordinated implementation; it is a design/review artifact, not evidence that these columns or guards exist today.
+
+| Stage | Canonical parent/source | Required immutable tuple | Required equality / readback rule | Current disposition |
+|---|---|---|---|---|
+| Currency definition | Approved internal registry release | `currency_code + minor_digits + definition_release_id` plus source artifact/provenance | Release immutable; code/digits must match a reviewed row; activation is owner-gated | No registry DDL, seed, or release authorized |
+| Product | Registry-resolved definition at product write time | Product currency + exponent + release ID | Product price interpreted only under its saved tuple; edits affect new orders only | Current writer hard-codes EGP/2 and omits tuple |
+| Order | Product snapshot at order creation | Copy product tuple with unit price, total, and commission basis | Stock CAS, insert, idempotent retry, and readback compare the full tuple; later product edits cannot rewrite it | Current order writer/readback omits tuple |
+| Fulfilment / allocation | Immutable order snapshot | Exact order tuple | Fulfilment retry and allocation creation require exact parent equality | Current allocation lacks tuple |
+| Commission descendants | Allocation/order source | Same tuple on each amount-bearing child | Project/referral/transaction-referral components conserve under one source tuple; rate and split versions remain separate | Current descendants lack complete tuple |
+| Association / reserve / surplus | Eligible allocation or commission component | Same tuple plus independent ledger/component identity | Parent-child equality; group and sum only by full tuple; bounded/exact aggregation | Current schemas/read models are incomplete |
+| Referral settlement | Immutable settlement source snapshot | Tuple per source amount; versioned snapshot format | Settlement retry/readback rejects mismatch; legacy snapshot JSON is not rewritten or inferred | Current attribution validates currency, not full tuple |
+| TAHAWY source / claim / reversal | Exact source ledger row | Source currency + source digits + source definition release + exact source amount | Grouping, claim uniqueness, replay, and reversal compare release ID as well as code/digits; retain decimal-free text/BigInt and remainders | Current aggregation groups code+digits only |
+| FX reporting / comparison | Fulfilled source order + rate snapshot | Independent source tuple and target tuple, plus rate snapshot/rule version | Idempotency and readback compare both release IDs; settlement remains blocked | Current writer derives digits from runtime Intl |
+| Read models / exports / UI | Persisted source/ledger row | Return saved tuple and provenance state | Never infer historical precision from Intl/ICU; unknown legacy values display as unverified; never sum unlike units | Current formatters and some aggregates are unsafe |
+| Partial reversal | Persisted original ledger facts | Original tuple + exact amount scale + reversal identity | Validator, persisted writer, transaction guard, retry, and readback must agree; helper alone is insufficient | Pure validation foundation only; persistence writer absent |
+
+### Cross-cutting invariants and closure tests
+
+- Each amount-bearing child must either carry the complete tuple or reference an immutable parent whose tuple is enforced by the database; application-only convention is insufficient.
+- Currency code, exponent, definition release, FX rate version, commission-rate version, commission-split version, and rounding-rule version are distinct dimensions. Never overload one version field for another.
+- A missing legacy tuple is an explicit unknown state. It remains readable with a warning but cannot enter precision-dependent conversion, FX, TAHAWY claim, settlement, or reversal paths unless independently evidenced and corrected through a separately audited process.
+- Required regression fixtures: approved EGP/2 release; unknown legacy tuple; child tuple mismatch; same code + same exponent + different release; product edited after order creation; retry after runtime metadata drift; FX with different source/target releases; multi-currency aggregate isolation and overflow; settlement snapshot v1/v2 compatibility; partial reversal persistence and concurrency.
+- Required execution gates: deterministic SQL table/column/trigger extraction; clean and populated migration application; SQLite and Worker/D1 parity; unit/type/lint suites; exact-head CI. No gate is satisfied merely by this matrix.
+
+Status: design-only normalization. No application code, schema, migration, fixture, registry artifact, activation, backfill, financial behavior, payout, deployment, or money movement changed.
