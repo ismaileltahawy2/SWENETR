@@ -2710,5 +2710,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 
 - [x] Added `tests/migration-historical-backfill.test.ts`, applying migrations 0001–0004, inserting merchant/customer/supplier rows before 0005, then applying `0005_merchant_association_pool.sql`.
 - [x] The fixture asserts that only pre-existing merchants are backfilled with the expected active membership/policy version, and that a merchant created after 0005 is enrolled by the new-user trigger while a new customer is not.
-- [ ] The test is committed but not yet verified by this branch's CI.
+- [x] The fixture passed the complete configured CircleCI pipeline on branch head `4b84d352a6a3172de60482b17c5be043f46e4095`.
 - No production migration was modified; this is a historical-upgrade regression fixture only.
+
+
+## Historical migration fixture — legacy commission allocation at 0064 — 2026-11-04
+
+- [x] Added a populated pre-0064 upgrade fixture: apply migrations through 0063, create a legacy 50/40/10 allocation, then apply `0064_fixed_commission_components_and_referral_ledgers.sql`.
+- [x] The assertion preserves the historical aggregate referral share and legacy rule version while confirming the new referral subcomponent columns remain zero and TAHAWY snapshot fields remain NULL. This deliberately prevents treating schema defaults as reconstructed historical entitlements.
+- [ ] This new 0064 fixture has not yet been executed by CircleCI on its current branch head.
+- No historical financial row was rewritten; the test uses an isolated in-memory database only.
