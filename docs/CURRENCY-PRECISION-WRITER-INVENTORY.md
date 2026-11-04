@@ -876,3 +876,15 @@ These are source gaps, not isolated formatting defects. Do not patch runtime Int
 9. Worker/D1 integration tests cover the actual writer batch, conditional guards, concurrency, retry/readback and rollback; SQLite-only fixtures are not sufficient to claim D1 parity.
 
 **Decision:** the historical migration fixtures provide useful precedent for preserving legacy facts, but they do not establish currency precision provenance. The currency snapshot change must be one coordinated additive migration + writer + trigger + fixture + read-model change. No migration, fixture, schema or runtime code was changed in this audit.
+
+
+## 2026-11-04 — Merchant dashboard display-path confirmation
+
+**Reviewed exact head:** `5c6b6dc33a1e633dc13bde062aae0e35264ad3e2`.
+
+- `src/routes/dashboard.tsx` has a local `money(minor, currency)` formatter that always divides by 100 and sets `maximumFractionDigits: 2`. It is used for merchant sales totals, product prices, order totals, and scenario calculations.
+- Product and order display paths receive currency but not the stored minor-digit exponent or definition version. The dashboard therefore cannot distinguish an authoritative EGP/2 record from a legacy row whose precision provenance is unknown.
+- This is a UI/read-model dependency, not a reason to patch the formatter in isolation. The coordinated contract must deliver the exact source tuple to the dashboard, owner ledger, reporting/FX views and all other amount-bearing read models.
+- New snapshot-backed values should format from the saved exponent and version context; legacy NULL rows must display an explicit precision-unverified state and must not be silently divided by 100 or presented as a fully interpreted monetary amount in precision-dependent contexts.
+- Scenario-only inputs currently model EGP and use 100 as the minor-unit scale. Keep them explicitly labeled as EGP-only until a separately approved multi-currency scenario model exists.
+- No dashboard/UI code changed. This remains a documented implementation dependency.
