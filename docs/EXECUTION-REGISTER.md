@@ -3025,3 +3025,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Identified a misleading coverage assumption: the test named `keeps original currency metadata and exact TAHAWY values immutable` currently asserts only TAHAWY amount immutability and row deletion; it does not assert currency, source exponent, or definition-version immutability.
 - Recorded the exact missing tests for allocation-linked claim precision, NULL/mismatched release rejection, replay equality, FX source/target releases, legacy warning visibility/fail-closed operations, and read-model grouping/formatting in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `7a272d7136d21cb1cccb32d08bd6a98fa026b7a6`.
 - No test was executed in this documentation-only step. No source code, schema, runtime, financial records, claims, reversals, payout, reserve release, deployment, or merge changed. Exact-head CI must be checked separately.
+
+
+## 2026-11-04 — Database enforcement boundary audit for precision and partial reversals
+
+- Reviewed the existing order snapshot triggers (0062/0098), product-owner guard (0013), currency-shape checks (0050), FX snapshot/conversion immutability (0018), and the documented TAHAWY full-reversal compatibility constraints (0072/0079).
+- Added a layered product → order → allocation → descendants → claims/FX/read-model guard matrix and the exact writer/readback proof required at each boundary to docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md.
+- Identified a critical unresolved bypass risk: exact BigInt cumulative TAHAWY reversal validation in application code is not sufficient if direct SQL can insert append-only rows without passing that validator. SQLite numeric SUM/CAST is not an acceptable substitute. Source-specific minor-unit reversal tables also need a proven cumulative-cap enforcement mechanism, not only row-level CHECK/FK guards.
+- Required proof now includes D1 exact cumulative arithmetic, competing concurrent inserts, direct SQL bypass rejection, exact idempotent replay/conflict, and injected-failure rollback. Existing legacy full-reversal path and 0072/0079 guards must remain unchanged until a separate bridge is reviewed.
+- No migration, table, trigger, runtime code, reversal writer, claim, payout, reserve release, FX provisioning, deployment, or financial movement was created or changed. This was a documentation-only review; no tests were run in this step.
