@@ -3357,3 +3357,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - The precision lineage gap remains: no complete currency code + minor digits + immutable definition-release tuple is added to these descendants. The order snapshot is immutable but still does not carry exponent/release identity.
 - Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. Documentation/static inspection only: no migration changed/executed, no tests run, no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement.
 - PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — SQL migration inventory, batch 6 (0107–0121)
+
+- Baseline exact PR #72 head: `fdb147a06b272751b48276e8e6568cccc6dedd97`; no CircleCI status or GitHub Actions run was returned at the last exact-head refresh.
+- Inspected 20 actual migration files from numeric range 0107–0121. Prefixes 0116, 0117, 0118, and 0119 have multiple distinct migration files; exact filenames are preserved.
+- Recorded owner-policy audit state/version guard; stockout route records and sequential three-attempt/notification/hide controls; verified merchant, canonical product, fulfilled-sales and manufacturing-year guards; route-to-pending-order and fulfilled-order/allocation evidence; TAHAWY aggregation source reservation/fulfilled-order/source-amount guards; and exact Association TAHAWY reward-plus-surplus aggregate cap.
+- Migration 0121 rebuilds Budget Surplus while copying existing rows and recreating dependent conservation triggers. It is a high-risk migration requiring clean and populated DB tests, including data preservation and trigger restoration.
+- Counted 49 explicit trigger declarations in this bounded batch, including 0121 recreated trigger definitions. No complete currency precision + immutable definition-release tuple was added to route/order/allocation/TAHAWY descendants.
+- Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. Documentation/static inspection only; no migration executed, tests run, runtime/schema/fixture/financial behavior changed, payout/settlement/conversion/deployment/money movement performed.
+- PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
