@@ -2394,3 +2394,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Latest combined GitHub status for that exact head reports CircleCI `ci/circleci: verify` success. GitHub had also briefly exposed an older failed CircleCI status on the same SHA; the latest combined status is success. Do not infer the failure root cause without CircleCI logs.
 - [ ] Existing deterministic tests cover the shared recovery orchestrator; a full Worker/D1 binding commit-then-throw fault injection remains open. The existing HTTP response-drop proxy only drops the response after the Worker handler has returned and is not equivalent to an internal D1 batch acknowledgement loss.
 - No migration, payout, reserve release, production data change, deployment, or merge.
+
+
+### Fulfilled-order replay TAHAWY evidence parity — 2026-11-04
+
+- [x] A follow-up source audit found that the already-fulfilled replay branch verified only that four TAHAWY component rows existed, while the ambiguous-batch recovery branch also matched each component amount to its immutable allocation snapshot. That weaker replay branch could retry held referral settlement despite a mismatched component amount.
+- [x] Added the same four exact component-key/amount checks to the already-fulfilled replay readback: project, referral_tree, transaction_referral, and association.
+- [x] Added a regression assertion requiring both readback branches to contain all four exact TAHAWY snapshot comparisons.
+- [x] Implementation commit: `26e6927f62b3a656b373a34c1b7ff07e5508d328`; regression test commit: `7c5fda7c15add29fd9a04c4b32c65af4b670df7a`.
+- [ ] CircleCI on the exact latest head `7c5fda7c15add29fd9a04c4b32c65af4b670df7a` is pending; do not claim this change is tested until that check completes.
+- [ ] The regression assertion is source-level coverage. Full Worker/D1 internal commit-then-throw fault injection for the exported fulfillment RPC remains open.
+- No migration, payout, reserve release, deployment, merge, or production data change.
