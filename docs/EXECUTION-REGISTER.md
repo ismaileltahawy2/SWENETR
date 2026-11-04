@@ -3653,3 +3653,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - The new head `69f9257968691a6aff614fba2d4cc9e4b30faeeb` currently reports `ci/circleci: verify = failure`. The available session does not expose the CircleCI job log, so the failing step and root cause are not yet known. Do not attribute the failure to these new cases without log evidence.
 - PR #72 remains open, Draft, and unmerged. Latest `mergeable` is false. No merge, deployment, migration, or financial action was performed.
 - The just-added negative cases are unverified until the failure is diagnosed and a subsequent run passes. The bridge remains test-only and design-only.
+
+
+## 2026-11-05 — Canonical TAHAWY amount rejection coverage
+
+- Added direct-SQL negative coverage for zero, leading-zero, signed, negative, decimal, leading/trailing whitespace, and empty TAHAWY amount representations in the test-only partial-compensation bridge harness.
+- The preceding documentation-only head `fc517cb2baa64333957cc5685dbb941dc1f7c530` reported CircleCI verify success. This does not verify the newer test commit.
+- New test commit: `f949c5be884f395769fb985824ec0412fa7850d9`. Its status had not yet been reported at the time of this entry.
+- The prior failed run for `69f9257968691a6aff614fba2d4cc9e4b30faeeb` remains unexplained because the job output is not available in the connected GitHub tools. A later successful run on `fc517cb` does not prove that the earlier failure was transient or that the newly added tests pass.
+- No production migration, payout, merge, or deployment.
