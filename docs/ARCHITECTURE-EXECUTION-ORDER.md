@@ -326,3 +326,17 @@ Confirmed blockers at this checkpoint: no product/order release tuple, scalar me
 ## 2026-11-05 — Partial reversal contract integration gate
 
 Before persistence implementation, align the pure validator and durable schema: `currencyDefinitionVersion` is mandatory in the validator's original/candidate/prior reversal context, but current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare it. Add a regression fixture for same currency and same minor digits with different definition versions, and verify rejection at both application and database boundaries. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
+
+## 2026-11-05 — Owner correction and immutable-ledger gate
+
+The bounded owner/admin source trace confirms that the current owner control center can read Budget Surplus and toggle the project-share policy, but does not expose a general monetary correction writer. Budget Surplus source entries are allocation-capped, idempotent, currency-matched, immutable and non-deletable; policy audit records are separate from monetary ledger facts.
+
+Before designing an owner correction capability:
+
+1. Keep original financial facts immutable. A correction must be a new compensating entry, never UPDATE/DELETE of the source row.
+2. Require owner authorization at the server boundary, explicit reason, actor identity, evidence reference, idempotency key, source-entry linkage, currency/precision-release equality and bounded amount/conservation checks.
+3. Separate policy-setting audit events from financial correction events and their ledger entries.
+4. Complete migration/seed/import/external integration inventory before concluding the current codebase has no other correction path.
+5. Extend the owner ledger with release-aware exact totals and explicit pagination; retain the 500-row page limit only as a page size, not as the entire ledger.
+
+This is an audit/design gate only. No correction endpoint, compensating schema, code, test, registry activation, backfill, payout, merge or deployment is authorized by this checkpoint.
