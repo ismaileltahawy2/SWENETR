@@ -2720,3 +2720,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] The assertion preserves the historical aggregate referral share and legacy rule version while confirming the new referral subcomponent columns remain zero and TAHAWY snapshot fields remain NULL. This deliberately prevents treating schema defaults as reconstructed historical entitlements.
 - [ ] This new 0064 fixture has not yet been executed by CircleCI on its current branch head.
 - No historical financial row was rewritten; the test uses an isolated in-memory database only.
+
+
+
+## Historical migration fixture — populated referral-tree reward at 0071 — 2026-11-04
+
+- [x] Added a populated pre-0071 upgrade fixture: apply all sorted migrations through 0070, create a valid v2 commission allocation and a held referral-tree reward, then apply `0071_referral_tree_reward_tahawy.sql`.
+- [x] Assert that the legacy reward's identity, beneficiary/child, ancestry evidence, minor-unit amount, currency, rule version, and held status remain unchanged; the new `amount_tahawy` field receives the schema compatibility default `'0'`.
+- [x] Assert that the new TAHAWY entitlement field is immutable after migration.
+- [ ] CircleCI verification for this fixture is pending; do not treat the source change as tested until the exact current branch head completes the configured pipeline.
+- [ ] The default `'0'` is only a schema compatibility value. It does not prove that the historical reward had zero TAHAWY entitlement, and no historical entitlement has been reconstructed or rewritten.
+- No production migration/data, reward status, payout, reserve release, deployment, or merge changed/performed.
