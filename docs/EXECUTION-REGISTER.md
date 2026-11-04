@@ -2702,5 +2702,5 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added a focused regression to `tests/stockout-referral-routes-migration.test.ts` for migration `0115_stockout_final_route_hides_origin_product.sql`.
 - [x] The test injects a failure in the origin-product pause/deletion side effect while the third route transitions to `listing_hidden`, then asserts the same SQLite statement rolls back both the route state transition and the product mutation.
 - [x] Existing positive coverage already verifies that a successfully notified third legacy attempt pauses and soft-deletes the original listing; this new case covers the failure/atomicity side.
-- [ ] The new test has not yet been executed on this branch. Its result must come from the successor branch's own CircleCI run, not from earlier green heads.
+- [x] CircleCI `ci/circleci: verify` passed on successor head `73b2b18b0ae5318f72d059bd91dcf2604e1eedfe`, after this regression was added. This verifies the complete configured pipeline for that branch head.
 - No production migration, writer, financial state, or deployment was changed.
