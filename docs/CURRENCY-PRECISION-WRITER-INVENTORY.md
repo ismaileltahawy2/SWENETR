@@ -1257,3 +1257,52 @@ A deterministic recursive Git tree listing returned 155 SQL migration files thro
 - Complete design/legal/accounting review and obtain a separate owner authorization before any registry DDL, seed, release, activation, backfill, or financial writer change.
 
 No migration was changed or executed during this scan. No tests were run. No runtime/schema/fixture/financial behavior changed.
+
+
+## 2026-11-04 — TypeScript money-helper, settlement, and reversal cross-reference (exact head `1fb2cfa5cbe78baf17a99d98b1f416c8dc4e95a1`)
+
+This pass opened the primary money helpers, commerce API, FX writer/idempotency, referral settlement snapshot/writer, and partial-ledger-reversal validation module. It expands the source trace but is still a focused set of 99 finance-related TypeScript candidates, not an exhaustive parse of all 716 TypeScript/TSX files in the repository.
+
+### Precision authority and conversion helpers
+
+- `currency-minor-units.ts::getCurrencyMinorDigits` explicitly delegates precision to runtime `Intl`/ICU supported-currency data. It is a useful current-runtime validation helper, but cannot serve as historical or approved internal registry authority.
+- `major-to-minor-units.ts::majorToMinorUnits` correctly uses decimal-string decomposition and BigInt intermediate arithmetic with half-up rounding and safe-integer bounds. Its caller must supply a trusted exponent; arithmetic correctness does not establish provenance.
+- Product creation in `commerce.functions.ts` currently writes currency literal `EGP` and invokes major-to-minor conversion with literal exponent `2`. It does not resolve an owner-approved internal currency-definition release.
+- `commission-allocation.ts` uses integer minor units and BigInt for commission arithmetic and largest-remainder conservation. The allocation API receives amounts/currency without a precision-release identity; preserve its exact arithmetic while extending its input context.
+- `commission-tahawy.ts` converts minor units to TAHAWY using exact BigInt arithmetic. This helper assumes the minor-unit source amount is already correctly interpreted; it does not validate or carry the source definition release.
+
+### Product/order API and fulfilment lineage
+
+- Product and order TypeScript types expose `price_minor`, `unit_price_minor`, `total_minor`, and `currency`, but no saved `minor_digits`, `currency_definition_release_id`, or explicit unknown-provenance state.
+- Product listing selects price/currency only. Product creation hard-codes EGP/2. Order creation reads the product row, calculates total, then its stock compare-and-swap predicate matches price/currency/canonical identity but not exponent/release. The order insert and both idempotent replay readbacks omit the precision tuple.
+- Fulfilment allocation, Association reward, commission reserve, Budget Surplus, and TAHAWY companion inserts inherit currency but not the immutable currency-definition release. A complete change must pin the product tuple before stock CAS and copy it atomically through the order and every descendant; idempotency equality/readback must include it.
+- The reporting FX endpoint loads a fulfilled order and a rate snapshot, then independently resolves both currency exponents through runtime `getCurrencyMinorDigits`. The FX writer repeats this runtime resolution and rejects a caller exponent that differs from current runtime metadata. The persisted conversion includes source/target exponents, but not independently pinned source/target currency-definition release IDs.
+- FX idempotency currently compares currencies, exponents, rate snapshot, amounts, and rounding/rule version. It must additionally compare both definition release IDs; rate-source version and currency-definition release remain separate facts.
+
+### Referral settlement and reversal boundary
+
+- Referral settlement attribution snapshot currently serializes currency and validates minor-unit component conservation, but it has no source minor exponent or currency-definition release. Settlement header and descendant inserts likewise persist currency without the full precision tuple.
+- The referral settlement writer's retry/readback path compares immutable settlement snapshots and child rows. A versioned snapshot contract must include the precision tuple and make replay reject a mismatch, without rewriting historical snapshot JSON.
+- `partial-ledger-reversal.ts` already validates `currency`, `sourceMinorDigits`, `currencyDefinitionVersion`, and exact amount scale using canonical decimal strings and BigInt. This is an important local validation pattern, but it is currently a pure validation/planning helper, not proof that persisted source ledgers carry these fields or that a reversal writer/schema is implemented.
+- Do not treat the reversal helper's `currencyDefinitionVersion` field as equivalent to a completed global currency registry. It is not yet wired into product/order/commission/referral/TAHAWY/FX persistence.
+- TAHAWY aggregation grouping currently uses `source_currency:source_minor_digits`; two different immutable definition releases with the same code and exponent therefore collapse into one context. The API reads/writes `source_currency` and `source_minor_digits` only. Add release identity to grouping, idempotency, claim/reversal evidence, and replay equality in one coordinated design.
+
+### Presentation and aggregation consumers
+
+- Public catalogue `money()`, merchant dashboard `money()`, and owner `formatMinor()` derive display precision from fixed two digits or runtime Intl. None accepts an explicit historical release tuple. Unknown legacy provenance must display as unverified and must not be silently formatted using today's runtime metadata.
+- Merchant fulfilled-sales dashboard aggregation still returns one scalar across currencies; split by at least currency + exponent + definition release before formatting.
+- Owner Budget Surplus SQL summary groups only by currency and bucket; it must group by the full precision tuple. Exact aggregation/overflow behavior needs an explicit bounded or BigInt-safe design, not an assumption that per-row safe-integer checks protect SQL SUM.
+
+### Required tests added to the gap matrix
+
+1. Product creation refuses unapproved/unknown currency release; no hard-coded EGP/2 precision authority.
+2. Order stock-CAS and idempotent replay compare the full product precision tuple; old order snapshots remain immutable after product changes.
+3. Fulfilment and every commission/Association/reserve/Surplus/TAHAWY descendant inherit exactly the order's tuple.
+4. Referral settlement snapshot v2 carries the full tuple; legacy snapshot replay remains version-aware and does not infer missing values.
+5. FX source and target release IDs are independent, included in idempotency identity and verified on insert/replay/readback.
+6. TAHAWY aggregation separates same currency+exponent across different release IDs and rejects cross-release claim/reversal.
+7. Partial reversal persistence/writer tests prove the helper's precision/version checks are backed by immutable database facts.
+8. Catalogue, merchant, and owner formatters accept explicit saved exponent/release and show unknown legacy provenance as unverified.
+9. Multi-currency merchant dashboard and owner Budget Surplus aggregate tests prove unlike units are never summed.
+
+Static source review only. No tests were executed. No runtime code, schema, migration, fixture, registry release, currency activation, historical backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, or money movement changed.
