@@ -3188,3 +3188,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Inspected current schema/financial fixtures and TAHAWY context integrity tests. They cover currency and minor digits in selected TAHAWY claim contexts, but not the immutable currency-definition version across product → order → allocation → descendants, nor two definition releases with the same currency/exponent.
 - Recorded the required fixture split (new authoritative EGP/2/egp-v1, legacy NULL, mismatched child, same exponent/different definition version) and the regression matrix in `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit: `bfaa62cbefccce73e31a30036ba634c3ee34fecf`. No schema, migration, fixture, application code or financial behavior changed. CI for this new exact head must be checked separately.
+
+
+## 2026-11-04 — Merchant dashboard precision display trace
+
+- Inspected `src/routes/dashboard.tsx` on exact head `5c6b6dc33a1e633dc13bde062aae0e35264ad3e2`.
+- Confirmed the merchant dashboard `money` helper unconditionally divides minor units by 100 and formats to two fraction digits. It is used for sales totals, product prices, order totals and EGP scenario calculations.
+- The display call sites receive currency but no persisted exponent/definition version. This confirms a further consumer of the missing immutable precision snapshot; it must be updated only with the coordinated read-model contract, not via an isolated formatter change.
+- Added the findings and legacy-NULL display guardrail to `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation commit: `425c604eaa14034617d1a8e3f2789497d216c3d5`. No UI, schema or runtime behavior changed.
+- CircleCI success was confirmed on the preceding exact head `5c6b6dc33a1e633dc13bde062aae0e35264ad3e2`; the new documentation head must be checked separately.
