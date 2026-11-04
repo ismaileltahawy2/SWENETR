@@ -60,3 +60,7 @@ Required next schema step: a distinct append-only partial-compensation table lin
 5. Independent finance and legal review before any state transition or activation.
 
 This document is a design contract only. It does not authorize production migration, payout, reversal execution, or money movement.
+
+## Currency definition version requirement — 2026-11-04
+
+Every original earning, prior reversal, and candidate reversal must carry the same immutable source currency definition version in addition to currency code and minor-digit exponent. A precision exponent match alone is insufficient: two different currency/rounding definitions may share the same exponent. The pure validator now rejects a missing, malformed, or mismatched version. The future source-specific database writer must load this value from the authoritative allocation/source snapshot, copy it into each append-only reversal fact, and compare it during idempotent replay. It must never accept the version as caller-authoritative input or reconstruct it from the current currency registry.
