@@ -151,3 +151,20 @@ Because every minor-unit source amount is capped at 9,007,199,254,740,991 and th
 **Source-specific nuance:** `commission_reserves` has no currency column of its own; its currency is inherited from `commission_allocations`. The reversal trigger must join through the reserve's exact allocation and compare against that allocation's immutable currency-definition snapshot. It must not accept currency or precision supplied only by the API caller.
 
 This contract is not executable DDL and does not authorize a migration. The currency-definition source snapshot and owner-approved reversible source-state policy remain prerequisites.
+
+## Reversible source-state allow-list — fail closed
+
+The evidence-only partial writer must use a closed state allow-list, not a generic "not terminal" predicate:
+
+| Source | State accepted for a new partial reversal | Reject |
+|---|---|---|
+| `commission_reserves` | `reserved` only | `released`, `reversed`, unknown |
+| `referral_tree_rewards` | `held` only | `eligible`, `payable`, `paid`, `cancelled`, `reversed`, unknown |
+| `transaction_referral_rewards` | `held` only | `eligible`, `payable`, `paid`, `cancelled`, `reversed`, unknown |
+| `association_pool_rewards` | `held` only | `eligible`, `payable`, `paid`, `cancelled`, `reversed`, unknown |
+| `association_reward_tahawy` | `held` only | `eligible`, `payable`, `paid`, `reversed`, unknown |
+| TAHAWY aggregation claim | `entry_kind='claim'` with no existing legacy full reversal and no existing partial-compensation set | non-claim row, any legacy full reversal, malformed/unknown state |
+
+The reward allow-list reflects the current payout gates: payout states are intentionally blocked. A historical row found in a payout/terminal state is not automatically eligible for a compensating writer; it requires a separate reviewed recovery path. A TAHAWY claim that already has its legacy full reversal must not also accept partial compensation, and a claim with partial rows must not later receive a legacy full reversal. Mixed models would permit double compensation unless a separately approved bridge reconciles both ledgers.
+
+These checks must be enforced at the source-specific database boundary and repeated in the TypeScript writer. They do not authorize changing source status after a partial amount. Full completion and terminal-state integration remain separate design work.
