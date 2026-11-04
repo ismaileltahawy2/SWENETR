@@ -518,3 +518,21 @@ Reviewed the focused test suites for currency metadata, TAHAWY aggregation, reve
 - Reporting conversion tests that bind source precision to the immutable order snapshot and target precision to a versioned approved registry release.
 
 This is a coverage assessment from the named test files, not a claim that no other test indirectly exercises these cases. Do not add tests that encode a guessed currency-definition authority or version lifecycle before that owner-level contract is approved.
+
+## Historical migration sweep 0001–0049 — exact head `b1eaf1ccb5449c9b3305be1da4e8ced18fb0090c` — 2026-11-04
+
+Reviewed all 49 migration files in the original sequence, in addition to the previously documented complete 0050–0151 sweep. The following are the relevant historical boundaries:
+
+- **0002 — commerce core:** creates `products.price_minor` and `products.currency`, and order amount/currency fields. The product schema itself does not establish a versioned currency definition or immutable product price/currency.
+- **0005 — Association and financial ledgers:** creates commission allocations, Association rewards, and commission reserves with currency identity and financial-fact immutability guards. It also adds canonical product identity. These guards protect ledger rows, not the product's mutable price/currency.
+- **0007 — design seed cleanup:** deletes only specifically identified design-test products, subject to no dependent order/reward references. This is historical cleanup, not a production product-price writer.
+- **0008–0012 — order consistency/state:** validate allocation against the accepted order, preserve allocated order financial basis, enforce quantity × unit-price totals, immutable order attribution, valid order state transitions, and merchant/product ownership consistency.
+- **0013 — product owner guard:** makes `products.owner_id` immutable after order history exists. It does not protect `products.price_minor` or `products.currency`.
+- **0018–0027 — FX/gold reporting foundations:** create immutable exchange-rate/gold-reference snapshots and conversion records; constrain currency code shape, exponent range, timestamps, identity-rate behavior, conversion idempotency, and rule versions. They store numeric minor-digit values but no project-owned currency-definition release identifier.
+- **0028–0029 — commission basis/reversal:** establish and validate the order commission basis and add reserve reversal guards; no product currency precision release is added.
+- **0030 — allocated-order immutability:** freezes order product/merchant/quantity/unit-price/total/currency/commission-basis/canonical-product/referral attribution after allocation. This is an order snapshot boundary; it is not a product price/currency immutability rule.
+- **0031–0049 — ledger hardening:** add Association reward/reserve/allocation immutability, conservation, identity, terminal-state, reconciliation, amount, split-rule, allocation consistency, and eligibility guards. These protect downstream financial facts and link reward currency to allocation/order currency, but do not add a currency-definition version or product price/currency guard.
+
+**Historical conclusion:** the complete 0001–0049 review does not reveal a product price/currency version field or a database trigger freezing product price/currency after sales. The exact product-owner guard is limited to `owner_id`; the immutable financial boundary is on the accepted order/allocation and downstream ledgers. Currency conversion/gold records have exponent snapshots, but no versioned currency-definition authority. This conclusion is bounded to the repository migration files at the cited head; it does not cover out-of-repository direct database writes.
+
+No migration or runtime code was changed as part of this audit.
