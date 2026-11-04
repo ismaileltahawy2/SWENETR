@@ -3237,3 +3237,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `d781f6a81f76bd5134cc3776ef600a0a5f8f918c`.
 - This is not yet a complete parsed inventory of every SQL statement in all 155 migrations; full deterministic extraction and clean/populated migration execution remain gates.
 - No runtime/schema/migration/fixture/financial behavior changed.
+
+
+## 2026-11-04 — Exact-head currency precision checkpoint and regression gate refresh
+
+- Refreshed PR #72 from GitHub. Exact head: `966ae1aa90693bd1a91620a014dc73edfe272e3d`; base remains `feat/automatic-referral-settlement-after-fulfillment-20261103`.
+- PR #72 remains open, Draft, and unmerged. The exact-head combined status now reports `ci/circleci: verify = success`. No GitHub Actions workflow runs are associated with this SHA.
+- Reconfirmed the current design-only migration contract and writer inventory. Stage 0 is not closed: the official SIX List One original bytes have not been acquired byte-for-byte, SHA-256 verified, or parsed. The prior normalized XML extraction is not a substitute for raw evidence.
+- Reconfirmed the required regression gaps: cross-currency dashboard isolation; explicit snapshot precision in catalogue/order/owner displays; release-aware Budget Surplus grouping and overflow handling; same-code/same-exponent/different-release TAHAWY isolation; independent FX source/target release identity; runtime metadata drift; SIX raw-evidence/import/approval gates; and actual Worker/D1 integration beyond SQLite adapter tests.
+- This checkpoint is a status and documentation reconciliation only. No tests were run in this round; CircleCI success is evidence for this exact documentation head only, not proof of the unimplemented currency-provenance contract.
+- No runtime code, schema, migration, fixture, registry seed/release, currency activation, historical backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, merge, or real-money movement changed.
+- Next ordered task: close the remaining Stage 0 source/writer/read-model inventory and raw SIX artifact evidence. Do not begin registry DDL or coordinated financial writer changes until the evidence package and owner approval gates are complete.
