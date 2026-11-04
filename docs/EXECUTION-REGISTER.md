@@ -2513,3 +2513,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Kept the scope distinction explicit: these are statement occurrences in a targeted subset, not unique rows and not a complete 70-file audit.
 - [ ] Continue the remaining test-file, shared-helper, dynamic-SQL, migration-seed, and production read/write sweep. P0-A remains open; do not author the first currency precision migration until this review is complete.
 - No runtime code, SQL migration, production schema/data, payout, reserve release, deployment, or merge changed/performed.
+
+
+
+## Complete test-directory literal INSERT census — 2026-11-04 00:45 UTC
+
+- [x] Enumerated all 70 test/spec files under `tests/` on the exact PR #71 branch.
+- [x] Fetched and scanned all 70 files for literal `INSERT [OR ...] INTO <table>` statements.
+- [x] Counted 913 matching statement occurrences across 31 files; 39 files had no literal match.
+- [x] Recorded the largest fixture-heavy files and scope limitations in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`.
+- [ ] P0-A remains open for dynamic SQL, helper modules outside `tests/`, UPDATE/DELETE/upsert paths, migration seed paths, and production readers/writers.
+- [ ] No tests were executed in this census; it is static source inspection only.
+- No runtime/schema/financial state changes, migration, payout, reserve release, deployment, or merge.
