@@ -3634,3 +3634,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - This is not a production migration or writer. It deliberately does not add currency-definition release provenance and therefore does not remove the documented production blocker.
 - The new test file has been authored and committed but **has not been executed**. The existing partial-reversal prototype also remains unexecuted. CI status must be checked against the new exact branch head before reporting verification.
 - No production migration, application writer, live claim, compensation row, source status, payout, reserve release, or money movement changed.
+
+
+## 2026-11-05 — Real-migration bridge harness added
+
+- Added `tests/tahawy-partial-compensation-legacy-bridge.test.ts`. It loads the repository's actual migration files `0072_tahawy_aggregation_book.sql` and `0079_tahawy_source_reversal_requires_compensation.sql` into an in-memory SQLite database, then applies a test-only bridge prototype. It does not write a production migration.
+- The harness covers legacy exact-full reversal, legacy partial rejection, below-cap terminal blocking, exact cumulative completion, one-unit over-cap rejection, mutual exclusion in both insertion orders, separate Referral/Association source-family guards, arbitrary-precision amounts, append-only rows, and claim FK scope.
+- CircleCI reported `ci/circleci: verify = success` for commit `20d241affc83cc6bcf6d8f3660ecef1a23fbfb20`, which already contained the harness. The checked-in CircleCI config includes the full `bun run test` suite, so that successful verify includes the repository test command. CircleCI's UI job log was not accessible in this session, so individual test names/counts were not independently inspected.
+- After that successful commit, two additional harness cases were added at `ef41f62d3be817ed87802ac553626d5ae45686ac`: same-key replay vs changed-payload conflict, and rollback of both partial evidence and terminal transition after an injected failure. These two new cases have **not** yet been verified by a completed CircleCI run.
+- Latest branch head at this update: `ef41f62d3be817ed87802ac553626d5ae45686ac`; its combined status currently has no reported status entries. PR #72 remains open, Draft, and unmerged; current `mergeable` is false. No merge or deployment was attempted.
+- The harness remains a test-only prototype, not an approved production bridge. It does not prove D1/Worker concurrency, primary-database readback, or immutable currency-definition release provenance. No financial production behavior changed.
