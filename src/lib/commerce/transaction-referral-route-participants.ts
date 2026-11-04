@@ -37,6 +37,7 @@ function assertIdentity(value: unknown, name: string): asserts value is string {
  */
 export function materializeTransactionReferralBeneficiaryAttributions(
   snapshot: ReferralSettlementAttributionSnapshot,
+  settlementId: string,
 ): TransactionReferralBeneficiaryAttribution[] {
   if (!snapshot || snapshot.schemaVersion !== 2) {
     throw new TypeError("transaction referral materialization requires a schema-v2 settlement snapshot");
@@ -48,6 +49,7 @@ export function materializeTransactionReferralBeneficiaryAttributions(
   if (participants.length === 0) return [];
 
   const first = participants[0];
+  assertIdentity(settlementId, "settlementId");
   assertIdentity(snapshot.allocationId, "allocationId");
   assertIdentity(snapshot.orderId, "orderId");
   assertIdentity(first.chainId, "routeParticipants.chainId");
@@ -105,6 +107,7 @@ export function materializeTransactionReferralBeneficiaryAttributions(
       source.hasOutgoingHop = true;
     }
     const sourceIdentity = JSON.stringify([
+      settlementId,
       snapshot.allocationId,
       participant.originalMerchantId,
       participant.chainId,
@@ -132,6 +135,7 @@ export function materializeTransactionReferralBeneficiaryAttributions(
       routeRoles: [],
     };
     const receiverIdentity = JSON.stringify([
+      settlementId,
       snapshot.allocationId,
       participant.receivingMerchantId,
       participant.chainId,
