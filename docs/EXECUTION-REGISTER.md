@@ -2525,3 +2525,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] P0-A remains open for dynamic SQL, helper modules outside `tests/`, UPDATE/DELETE/upsert paths, migration seed paths, and production readers/writers.
 - [ ] No tests were executed in this census; it is static source inspection only.
 - No runtime/schema/financial state changes, migration, payout, reserve release, deployment, or merge.
+
+
+
+## Production precision provenance audit — 2026-11-04 00:45 UTC
+
+- [x] Identified the live TAHAWY claim defect: `recordMyTahawyAggregationChoice` resolves `source_minor_digits` from the current registry instead of the immutable source allocation.
+- [x] Identified aggregation context key missing `currency_definition_version`.
+- [x] Identified Budget Surplus row projections/groupings missing persisted precision/version.
+- [x] Identified reporting FX conversion precision still sourced from current runtime currency metadata; settlement remains excluded.
+- [x] Reviewed the referral settlement `addBulk` helper: current table/column call sites are literals, but helper identifiers are interpolated and should be constrained with an explicit allow-list.
+- [ ] P0-A/P0-B remain open: implement versioned snapshot propagation first, then fix claim/read/write paths and add tests. No migration before the complete helper/dynamic-SQL and schema dependency review.
+- No runtime code, migration, payout, reserve release, deployment, or merge changed/performed.
