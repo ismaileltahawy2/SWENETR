@@ -589,52 +589,67 @@ VALUES
     throw new Error("Order terminating at hop B could not be accepted: " + orderBAccepted.body.slice(0, 900));
   }
 
-  // Drop the caller-facing response after the Worker has committed fulfillment.
-  // The next request must verify the existing ledger and return idempotent success.
-  responseDropProxy = createServer((incoming, outgoing) => {
-    const upstream = httpRequest({
-      hostname: "127.0.0.1",
-      port: 8803,
-      path: incoming.url,
-      method: incoming.method,
-      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
-    }, (upstreamResponse) => {
-      upstreamResponse.resume();
-      upstreamResponse.on("end", () => {
-        outgoing.destroy();
-        responseDropProxy.close();
-      });
-    });
-    upstream.on("error", () => outgoing.destroy());
-    incoming.pipe(upstream);
-  });
-  const fulfillmentDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
-  await new Promise((resolve, reject) => {
-    responseDropProxy.once("error", reject);
-    responseDropProxy.listen(0, "127.0.0.1", resolve);
-  });
-  const fulfillmentProxyAddress = responseDropProxy.address();
-  if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") {
-    throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
-  }
-  let fulfillmentResponseWasDropped = false;
-  try {
-    await postServerFunction(id, {
+  if (d1BatchFaultTestEnabled) {
+    // The test-only D1 binding commits the real batch, then throws once.
+    const faultedFulfillment = await postServerFunction(id, {
       orderId: orderBIdForFulfillment,
       status: "fulfilled",
-    }, {
-      endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
-      cookie: "swenetr_session=rpc-session-merchant-b",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b", d1BatchFault: true });
+    if (faultedFulfillment.response.status >= 500 || faultedFulfillment.okValue?.s !== 2) {
+      throw new Error("Internal D1 commit-then-throw recovery failed: " + faultedFulfillment.body.slice(0, 1200));
+    }
+    if (!logStream.join("").includes("SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW")) {
+      throw new Error("The Worker did not confirm the one-shot post-commit D1 acknowledgement fault.");
+    }
+    console.log("[http-rpc-security] internal D1 batch committed then threw; handler recovered by primary readback.");
+  } else {
+    // Drop the caller-facing response after the Worker has committed fulfillment.
+    // The next request must verify the existing ledger and return idempotent success.
+    responseDropProxy = createServer((incoming, outgoing) => {
+      const upstream = httpRequest({
+        hostname: "127.0.0.1",
+        port: 8803,
+        path: incoming.url,
+        method: incoming.method,
+        headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+      }, (upstreamResponse) => {
+        upstreamResponse.resume();
+        upstreamResponse.on("end", () => {
+          outgoing.destroy();
+          responseDropProxy.close();
+        });
+      });
+      upstream.on("error", () => outgoing.destroy());
+      incoming.pipe(upstream);
     });
-  } catch {
-    fulfillmentResponseWasDropped = true;
-  }
-  if (!fulfillmentResponseWasDropped) {
-    throw new Error("Fulfillment response-drop proxy unexpectedly delivered the Worker response.");
-  }
-  await fulfillmentDropProxyClosed;
-  responseDropProxy = undefined;
-  const fulfillmentReplay = await postServerFunction(id, {
+    const fulfillmentDropProxyClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+    await new Promise((resolve, reject) => {
+      responseDropProxy.once("error", reject);
+      responseDropProxy.listen(0, "127.0.0.1", resolve);
+    });
+    const fulfillmentProxyAddress = responseDropProxy.address();
+    if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") {
+      throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
+    }
+    let fulfillmentResponseWasDropped = false;
+    try {
+      await postServerFunction(id, {
+        orderId: orderBIdForFulfillment,
+        status: "fulfilled",
+      }, {
+        endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
+        cookie: "swenetr_session=rpc-session-merchant-b",
+      });
+    } catch {
+      fulfillmentResponseWasDropped = true;
+    }
+    if (!fulfillmentResponseWasDropped) {
+      throw new Error("Fulfillment response-drop proxy unexpectedly delivered the Worker response.");
+    }
+    await fulfillmentDropProxyClosed;
+    responseDropProxy = undefined;
+  
+  }  const fulfillmentReplay = await postServerFunction(id, {
     orderId: orderBIdForFulfillment,
     status: "fulfilled",
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
