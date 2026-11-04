@@ -2753,3 +2753,17 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Recorded required dependency order in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`: product → order → allocation → all descendants/readbacks → claim/replay/read models; FX target precision additionally depends on an owner-approved snapshot provisioning contract.
 - [ ] No migration or runtime fix authored: upstream product/order/allocation snapshot propagation and complete descendant inventory remain prerequisites. Legacy NULL provenance must continue to fail closed.
 - No financial claim, entitlement, reward status, reserve, payout, FX provisioning, deployment, or merge changed/performed.
+
+## Exact currency precision lineage audit — PR #72 — 2026-11-04
+
+- [x] Re-traced the exact PR #72 source at base head `a46c2c8c451cba0336a23c5ab93d838821ab47eb`: product creation, order placement/idempotency, fulfillment allocation, component accruals, Association/referral/reserve/surplus descendants, fulfillment recovery readback, TAHAWY claims/replay, owner aggregation and reporting FX conversion.
+- [x] Confirmed product creation remains EGP-only and converts with literal exponent `2`; neither `products` nor `orders` persist a currency-definition version or exponent.
+- [x] Confirmed fulfillment allocation snapshots the commission rate and split independently, but does not snapshot currency precision; migration 0151's 250bp version is commission-rate provenance, not currency precision.
+- [x] Confirmed fulfillment descendants and exact recovery checks preserve financial lineage/conservation but have no precision-version fact to validate.
+- [x] Confirmed owner Budget Surplus and TAHAWY aggregation read models do not include a currency-definition version in their grouping keys/context.
+- [x] Confirmed TAHAWY claims use runtime `getCurrencyMinorDigits`, omit an exact allocation join in the referral source query, and do not compare the full source facts on idempotent retry.
+- [x] Confirmed reporting FX conversion resolves source/target digits from runtime metadata in both handler and writer; conversion rows preserve numeric digits but not their registry-definition versions. Settlement purpose remains rejected.
+- [x] Appended the dependency matrix and implementation gate to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- [ ] No runtime or schema change was made. Registry source/version approval, product-to-order-to-allocation propagation, full descendant/readback inventory, populated legacy tests, and owner-approved FX snapshot provisioning remain prerequisites.
+- [ ] Documentation update only; CircleCI verification is pending on the resulting exact branch head.
+- No historical financial rows, claims, rewards, reserves, FX snapshots, payouts, deployment, or merge changed/performed.
