@@ -322,3 +322,7 @@ The exact-head source/migration recheck confirms the existing dependency order a
 7. Run migration replay, populated-upgrade, Worker/D1, retry, concurrency, rollback, precision fixture and exact-head CI verification before any release review.
 
 Confirmed blockers at this checkpoint: no product/order release tuple, scalar merchant sales SUM, no release-ID equality in TAHAWY component/reversal guards. No isolated formatter, writer, or migration change is safe before the coordinated contract is approved.
+
+## 2026-11-05 — Partial reversal contract integration gate
+
+Before persistence implementation, align the pure validator and durable schema: `currencyDefinitionVersion` is mandatory in the validator's original/candidate/prior reversal context, but current TAHAWY aggregation rows and SQL reversal equality guards do not persist or compare it. Add a regression fixture for same currency and same minor digits with different definition versions, and verify rejection at both application and database boundaries. Preserve migration 0079 compensation-before-source-state-change and migration 0080 terminal immutability. Historical fixtures without authoritative currency release evidence must remain explicitly unverified; never assign a release by inference.
