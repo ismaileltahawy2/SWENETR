@@ -622,7 +622,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // A lost D1 acknowledgement does not prove rollback. Reconcile the exact
         // allocation and every required ledger/evidence destination on the primary.
         try {
-          const committed = await db.prepare(`SELECT CASE WHEN
+          const committed = await db.prepare(`SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN
             o.status='fulfilled'
             AND EXISTS (SELECT 1 FROM order_events e
                         WHERE e.order_id=o.id AND e.id=? AND e.event_type='commission_allocated'
@@ -662,9 +662,23 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
               ON a.order_id=o.id AND a.id=?
             WHERE o.id=? AND o.merchant_id=? LIMIT 1`)
             .bind(commissionEventId,user.id,allocationId,order.id,user.id)
-            .first<{complete:number}>();
+            .first<{complete:number;allocation_id:string;referral_share_minor:number}>();
           if (committed?.complete === 1) {
-            return { ok: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة بعد إعادة قراءة السجل الأساسي؛ لم يتم تكرار التخصيص." };
+            // A confirmed fulfillment after an ambiguous batch acknowledgement still
+            // must attempt the held referral settlement. Do not report a completed
+            // settlement merely because the order/allocation readback succeeded.
+            let settlementResult = null;
+            if (committed.referral_share_minor > 0) {
+              try {
+                settlementResult = await settleHeldReferralReserve(db,user,committed.allocation_id);
+              } catch {
+                settlementResult = null;
+              }
+            }
+            if (committed.referral_share_minor > 0 && !settlementResult?.ok) {
+              return { ok: true as const, settlementPending: true as const, message: "تم تأكيد إتمام الطلب ودفتر العمولة، لكن حصة الإحالة ما زالت محجوزة لأن التسوية لم تُثبت بعد. أعد المحاولة لاحقًا." };
+            }
+            return { ok: true as const, settlementPending: false as const, settlement: settlementResult, message: "تم تأكيد إتمام الطلب ودفتر العمولة، وتسوية حصص الإحالة إلى وجهاتها المحجوزة دون صرف." };
           }
         } catch {
           return { ok: false as const, message: "انقطع تأكيد نتيجة إتمام الطلب وتعذر التحقق من السجل الأساسي؛ لا تعِد المحاولة قبل مراجعة حالة الطلب." };
