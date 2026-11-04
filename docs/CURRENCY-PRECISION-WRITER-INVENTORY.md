@@ -1728,3 +1728,14 @@ Baseline: exact PR #72 head `b6067a4360b1a2a9542d6a619c041f29e9f70abb`. Static s
 5. Identify and test any future export/connector consumers as they are introduced; no export module was identified in this bounded first-party source review.
 
 No source code, SQL migration, fixture, test, formatter, or aggregation implementation was changed or executed in this pass. No currency was enabled, no registry release was created/activated, and no backfill, payout, deployment, or money movement occurred.
+
+
+## Read-model regression-test gap review — 2026-11-05
+
+- `tests/budget-surplus-ledger.test.ts` verifies per-entry positive safe-integer constraints, currency match, allocation conservation, idempotency, immutability, and reserve interaction. It does not exercise the owner API's grouped `SUM(amount_minor)` read model with many valid rows whose aggregate crosses JavaScript safe-integer or SQLite signed-64-bit boundaries.
+- `tests/currency-minor-units.test.ts` explicitly asserts USD=2, JPY=0, KWD=3 from runtime ICU/Intl. These tests currently encode the runtime-metadata design, not the approved SIX-evidence/internal-release authority. They must be replaced/rewritten when the internal registry is implemented; do not simply delete the coverage.
+- `tests/commission-policy-ui-copy.test.ts` checks the four split labels and absence of the superseded 50/40/10 phrase, but it does not verify currency formatting, amount scaling, minor-digit precision, or legacy-unknown display behavior.
+- `tests/tahawy-aggregation-context-integrity.test.ts` confirms source currency and minor digits are preserved and reversal precision must match the original claim. It does not yet assert an immutable currency-definition release ID because no such field exists.
+- No UI-level formatter tests were found for the catalog, merchant dashboard, or owner Budget Surplus amount renderers in this bounded test review.
+
+Required test additions before acceptance: (a) exact BigInt aggregate totals at MAX_SAFE_INTEGER and signed-64-bit boundaries plus overflow refusal; (b) formatter fixtures for 0/2/3/4 digits using a supplied approved release, and `legacy_unknown` warning/no major-unit conversion; (c) order-to-descendant tuple equality and immutable release identity across FX/TAHAWY/reversal; (d) migration replay and populated-ledger regression coverage. Tests have not been run in this review.
