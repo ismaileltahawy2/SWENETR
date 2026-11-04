@@ -3401,3 +3401,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Existing tests assert ICU/Intl-derived USD/JPY/KWD precision. These tests are source evidence only; no tests were run. Existing SQLite suites do not substitute for an exact-head CI success or complete D1 runtime proof.
 - Ordered remediation gates were appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`: internal registry, end-to-end precision tuple propagation, legacy unknown handling, versioned commission/rate compatibility, and clean/populated DB + end-to-end tests.
 - No source code, migration, fixture, or test was changed or executed. No registry release/activation, backfill, settlement payout, deployment, or money movement occurred.
+
+
+## 2026-11-05 — Currency read-model and UI formatter audit
+
+- Baseline exact PR #72 head: `b6067a4360b1a2a9542d6a619c041f29e9f70abb`; CircleCI `ci/circleci: verify` was **Success** on this exact baseline; no GitHub Actions workflow runs were returned.
+- Inspected public catalog/order modal, merchant dashboard inventory/order/route selector, owner Budget Surplus page and server read model, currency minor-unit helper, conversion writer, and TAHAWY exact-text readers.
+- Found two EGP-only display formatters (public catalog and merchant dashboard) that divide by 100 and hardcode two fraction digits. They match the current EGP-only product writer but are not safe for general multi-currency use.
+- Found owner Budget Surplus formatter derives exponent from runtime ICU/Intl. This confirms the precision authority gap also exists on a financial read surface.
+- Found grouped owner Surplus totals use SQLite `SUM(amount_minor)` and are typed/formatted as JavaScript Number. Per-row bounds do not prove aggregate safety. TAHAWY read path correctly avoids SQLite numeric SUM and returns exact decimal strings.
+- Public aggregate stats are count-only. No first-party financial export module was identified in the bounded `src` tree review; external export consumers remain unverified.
+- Findings and an updated writer/reader matrix were appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No code/migration/test changes and no test execution occurred.
+- Next P0: unify precision-aware formatting with the registry tuple, retain EGP-only checkout, and remove unsafe owner aggregate SUM/Number handling before expanding currencies. Keep PR #72 Draft/unmerged and PR #71 independent.
