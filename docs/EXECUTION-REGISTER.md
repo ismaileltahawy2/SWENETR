@@ -3482,3 +3482,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Owner Budget Surplus totals group by currency and bucket, not release ID, and return SQLite SUM numeric values as JS Number; detail rows are limited to 500 without explicit pagination metadata. TAHAWY amounts remain exact text and separate.
 - Public aggregate stats are counts only. Allocation-scoped fulfillment/referral SUM checks are integrity/conservation checks, not cross-currency reporting totals; preserve their conditional guards and do not classify them as demonstrated overflow defects without a reachable counterexample.
 - Required next work: complete release-ID propagation in TAHAWY read/claim paths and owner ledger grouping/exact aggregate API design. Static inspection only; no code, migration, test, registry activation, backfill, payout, merge or deployment.
+
+
+## 2026-11-05 — Exact-head currency writer/schema reconciliation
+
+- Rechecked PR #72 head `861542d92a17c5f586776d0f6df3b8aa48b5dcb4`; CircleCI `ci/circleci: verify` reports **success** for this exact SHA. No GitHub Actions workflow runs were returned for it.
+- Re-read the product/order/dashboard/fulfillment writer paths and migrations `0002`, `0068`, and `0072`. Confirmed: product creation remains EGP/2 only; order precision provenance is not persisted; merchant fulfilled-sales remains a scalar SQL SUM returned as Number; TAHAWY component and aggregation reversal guards do not yet compare currency-definition release identity.
+- The findings are reconciliations of already identified architecture gates, not new implementation. Keep the inventory marked IN PROGRESS until all writer, reader, administrative correction, fixture, and migration-created row paths are accounted for.
+- No code, DDL, fixture, test execution, registry seed/activation, backfill, payout, merge, or deployment occurred. PR #72 remains Draft and unmerged; PR #71 remains independent.
