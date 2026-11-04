@@ -3533,3 +3533,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Owner developer view formats using runtime Intl currency digits, but its amount is already returned as JS Number and has no immutable currency-definition release ID. This does not satisfy registry authority or exact aggregation.
 - `getPublicStats` exposes counts only; no public financial sum found there. Merchant latest-50 order detail rows preserve currency code but not precision-definition release.
 - Required read contract: grouped exact merchant totals by currency/release, immutable order snapshot, registry-backed formatter context, legacy unknown release visibly unverified, and no cross-currency scalar. No code/schema/UI/test changed; no tests executed.
+
+## 2026-11-05 — FX and TAHAWY metadata provenance
+
+- Confirmed `getCurrencyMinorDigits` uses runtime `Intl`/ICU data, not an immutable SWENETR release.
+- Migration `0018` and the conversion writer persist source/target minor digits but no source/target currency-definition release IDs. Writer re-resolves digits at runtime before persistence/retry.
+- FX conversion arithmetic is BigInt-exact and bounded to SQLite signed 64-bit; this is a positive invariant, but it does not establish metadata provenance.
+- Migration `0052` continues to block settlement-purpose conversions. Reporting/comparison writer is not a payout path.
+- TAHAWY aggregation records source currency + digits and groups by that pair, but no definition-release identity; two releases with the same exponent cannot be distinguished.
+- Migration `0050` validates code shape only. No registry activation or expanded currency support found.
+- Required: immutable definition-release IDs propagated through source order snapshots, FX conversion rows, TAHAWY source claims, and reports; validate exact tuple equality and preserve legacy unknowns. No code/migration/backfill/test changes; tests not executed.
