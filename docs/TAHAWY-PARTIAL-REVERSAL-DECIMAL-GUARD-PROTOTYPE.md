@@ -92,3 +92,8 @@ The isolated test schema was extended with additional cases:
 The legacy test is an explicitly minimal model of the contract in migrations `0072` and `0079`; it is **not** an integration test executing those production migrations against the new partial-reversal table. It proves the intended separation in the disposable prototype only. Production bridge design remains blocked pending a separately versioned, reviewed migration.
 
 The updated test file remains unexecuted in this environment. No concurrency guarantee is claimed: SQLite single-connection prototype tests cannot establish D1/Worker race behavior.
+
+
+## Source provenance immutability refinement
+
+The disposable source table now rejects updates to its original TAHAWY amount, currency, minor-digit precision, and currency-definition version while leaving source status transitions available to the separate terminal-state guard. The large-number test now seeds the large source amount before inserting any reversal instead of mutating source financial facts. This is still a prototype-only constraint; it does not add or retrofit production source-table triggers.
