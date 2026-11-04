@@ -1808,3 +1808,38 @@ Baseline: exact PR #72 head `366e318d29e6359d418b87501045cdd443976c92`; bounded 
 4. Owner ledger must distinguish a paginated entry window from all-time exact totals; totals are serialized as canonical decimal strings and grouped by currency, bucket, and definition release. TAHAWY exact strings remain a separate dimension.
 
 No UI/API code, migrations, tests, or database state were changed or executed in this pass.
+
+
+## Financial schema propagation matrix — 2026-11-05
+
+Baseline: abf0a5a921f79fb5c909e08b3c9d737f7bc69b22; static inspection of core schema, commission, FX, gold, TAHAWY, reserve settlement and referral-path migrations. This is a source-schema audit, not a live database inspection.
+
+| Financial record family | Current currency/amount evidence | Immutable precision release ID | Audit result |
+|---|---|---|---|
+| products / orders (0002) | price_minor, unit_price_minor, total_minor, currency | No | Order snapshot protects commercial facts but lacks minor digits and definition release identity |
+| commission_allocations (0005, later rate migration) | currency, gross/commission/component minor amounts, commission rate basis points/version | No | Commission rate version is not a currency definition release |
+| association_pool_rewards / commission_reserves (0005) | amount_minor + currency, allocation linkage | No | Currency equality trigger ties to allocation currency only |
+| budget_surplus_entries (0063) | amount_minor + currency, allocation linkage | No | Same-currency trigger, no precision release; exact-safe-integer row constraint added later |
+| referral_tree_rewards / transaction_referral_rewards (0064) | amount_minor + currency, allocation linkage | No | Same-currency trigger, no precision release |
+| exchange_rate_snapshots / currency_conversions (0018+) | currency pair, scaled rate, source/target minor digits on conversion | No | FX snapshot and rule versions are independent of currency definition releases |
+| gold_reference_price_snapshots / gold_reference_conversions (0019+) | currency, minor_digits on price snapshots; amounts and snapshot FKs on conversions | No | Trigger checks currencies against gold price snapshots; conversion row has no direct source/target definition release IDs |
+| commission_component_accruals / budget_surplus_tahawy_entries (0068) | exact TAHAWY text, currency, split rule version | No | TAHAWY units are exact, but source currency precision provenance remains incomplete |
+| tahawy_aggregation_book_entries (0072+) | exact TAHAWY text, source amount text, source currency, source minor digits, FX snapshot FK | No | Reversal trigger matches currency + digits + source amount, not definition release |
+| commission_referral_settlements / reclassifications (0122+) | currency and integer minor amounts; immutable attribution snapshots | No | Settlement identity and allocation currency are guarded; precision tuple is absent |
+| referral_tree_reward_path_contributions (0148) | amount_minor + currency, path evidence/rule versions | No | Path conservation is guarded, but path rows do not carry precision release identity |
+
+### Important invariant distinction
+
+- Existing immutable IDs and versions for commission rate, commission split, FX calculation, gold conversion, referral rules, and TAHAWY policy are not interchangeable with a currency-definition release ID. The precision migration must add a separate identity and preserve all existing independent policy versions.
+- Several tables already enforce per-row safe integer bounds and allocation-level conservation. Those controls reduce specific overflow risks within a single bounded allocation; they do not solve owner-wide cross-allocation aggregate overflow or historical display precision.
+- Existing SQL SUM operations inside allocation-level cap/conservation triggers should be reviewed under their existing safe-integer parent caps and invariant ordering. Do not classify them as confirmed overflow defects without proving a reachable state that breaches those caps. The owner-wide Budget Surplus totals query remains a distinct unbounded aggregate risk.
+- FX and gold snapshots are immutable evidence of rates/prices, but they do not by themselves prove the currency definition used to interpret each amount. Preserve both rate evidence and currency-definition provenance.
+- The existing TAHAWY reversal guard requires exact source context equality but does not include a definition release ID. Any partial-compensation extension must retain its immutable source linkage and explicitly coexist with the current one-reversal/terminal-state rules.
+
+### Next evidence required before schema implementation
+
+1. Enumerate every writer insert and every read query for the table families above, including order creation and fulfilment allocation; confirm whether any hidden default or generated JSON snapshot carries a release ID (current migration schema shows none).
+2. Specify one normalized release identity FK and immutable release row contract; decide whether order snapshot copies release ID directly and descendants inherit it from the source order/allocation by FK or copied immutable value. The writer and trigger must enforce the same source identity.
+3. Define conversion semantics for source and target release IDs on FX/gold records; same-currency identity conversions must require identical release identity as well as equal digits/amount.
+4. Establish legacy provenance policy and audited remediation path. Do not fill missing release IDs using current ICU, locale, current SIX metadata, or a guessed default.
+5. Build schema replay and populated-ledger tests before migration execution. No DDL, DML, test run, backfill, or registry activation occurred in this audit.
