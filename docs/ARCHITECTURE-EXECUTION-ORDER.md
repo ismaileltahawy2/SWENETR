@@ -1,8 +1,9 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
+**Last reconciled:** 2026-11-04  
 **Repository:** `ismaileltahawy2/SWENETR`  
-**Working branch:** `fix/commission-reserve-terminal-states`  
+**Working branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft; PR #71 remains independent)  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
 
 ## Non-negotiable project guardrails
@@ -12,7 +13,7 @@
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
 - Preserve the merchant-listed product price. The platform commission is calculated separately as 1% of gross sale value and is not a merchant price uplift.
-- Commission allocation policy: 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. Apply the saved order-level commission snapshot and approved policy version; do not revive superseded 50/40/10 implementations.
+- Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer under the approved checkout policy. Split the resulting commission 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
 - Stockout matching must be exact against trusted, pre-recorded product specifications. A similarity score or guessed match is insufficient.
@@ -215,3 +216,14 @@ The local-only D1 harness now checks for the stockout route insert eligibility t
 ## 2026-10-28 — branch/PR inventory checkpoint
 
 GitHub API inventory returned 26 open pull requests, all drafts. Base/head branch relationships were captured; a complete changed-file overlap, check, conflict, and freshness review remains open. The largest dependent chain is #2 → #12 → #13 → #15/#17 → #18; #30 is based on #25; #8 is based on #7; #5 is based on #4. Separate overlapping candidates #15/#18/#21/#24/#25/#26/#30/#35 touch order, stock, pricing, and ledger invariants. #13 and #30/#29 contain historical rules that conflict with current approved policy (50/40/10 or automatic price uplift) and must not be integrated as written. #31's GitHub Actions workflow remains draft; CircleCI is the active path, and the planned GitHub Actions retest date remains 2026-11-02. No PR state was changed. The next Phase 0 task is file-level diff/migration dependency reconciliation before any integration.
+
+
+## 2026-11-04 — Currency precision and settlement source-inventory checkpoint
+
+- The ordered migration source inventory now covers all 155 SQL migration files in the current tree, in eight bounded batches. Duplicate historical prefixes and missing numeric prefixes are recorded; no migration was renamed or executed.
+- Static source review confirms the current fulfillment writer explicitly writes the 250bp rate/version and the 50/20/20/10 split. SQL defaults of 100bp/v1 remain for historical/omitted-field compatibility; do not treat those defaults as the active current writer behavior.
+- Static source review confirms the current referral planner's customer/merchant path split, geometric 1:2:4 weighting, equal horizontal merchant distribution, route target (next direct merchant or NULL for terminal), route-role evidence, reserve reclassification, D1 batch, and exact readback. This is source evidence, not test/CI/runtime acceptance.
+- P0-A inventory task is PARTIALLY COMPLETE: SQL migration inventory and key commerce writers/readers have been reviewed, but full schema-to-every-writer-to-every-reader/export/UI/test-fixture reconciliation, structured dependency analysis, and clean/populated D1 migration verification remain open.
+- Confirmed currency precision blocker: product/order/commission/referral/FX/TAHAWY descendants do not yet carry the complete immutable currency tuple; runtime ICU/Intl still supplies conversion precision. SIX Group is the approved external evidence source, but the raw byte-preserving artifact/checksum and an owner-approved internal release/activation are still outstanding.
+- Next ordered P0 work: reconcile the full currency-bearing source/read/write matrix; design the immutable internal registry and legacy-unknown handling; then propose one additive precision migration only after impact review and explicit owner authorization. Do not perform partial schema rollout, backfill, registry activation, settlement payout, merge, or deployment.
+- Keep PR #72 Draft/unmerged and PR #71 independent.
