@@ -265,3 +265,19 @@ Before any precision DDL is authored:
 6. Keep legacy rows explicitly unverified until supported by auditable evidence. No guessed precision, automatic current-definition assignment, or partial backfill.
 
 This is a planning gate only. No migration, registry activation, data rewrite, payout, merge or deployment is authorized.
+
+
+## 2026-11-05 — Runtime writer propagation requirements
+
+The runtime writer trace now confirms the missing precision provenance at product/order creation, fulfillment allocation and TAHAWY accrual, referral settlement descendants, currency conversion, TAHAWY claim, and reporting conversion. See the writer table in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md.
+
+Implementation constraints added to the design gate:
+- Product-to-order precision provenance must be copied inside the existing atomic stock decrement/order creation batch and protected by the same product snapshot predicate.
+- Order-to-allocation and all fulfillment descendants must inherit the order's frozen release identity; never resolve current ICU metadata during fulfillment.
+- Referral settlement must persist and read back release identity across settlement header, rewards, path contributions, reserve reclassifications and Budget Surplus descendants, without weakening conservation/idempotency/atomicity.
+- Currency conversion must carry source and target release IDs in addition to rate snapshot and conversion-rule version.
+- TAHAWY claims must inherit the original entitlement's source release ID rather than calculate digits again at claim time.
+- Reporting conversions remain reporting evidence only; they do not authorize settlement or payout.
+- Preserve EGP-only product creation until coordinated registry-backed product/order migration is approved.
+
+This remains an audit/design update. It does not authorize code or schema migration, registry activation, backfill, payout, merge or deployment.
