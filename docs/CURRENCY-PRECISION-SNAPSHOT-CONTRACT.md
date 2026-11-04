@@ -241,14 +241,18 @@ The current claim handler obtains precision from runtime `getCurrencyMinorDigits
 
 Migration `0018` creates immutable FX snapshots and reporting conversion rows, but no production snapshot provisioning path was found in the inspected application source. The reporting conversion writer reads an existing rate snapshot and currently resolves precision from runtime metadata. No registry/FX provisioning implementation can be completed safely until an owner-approved source, authorized capture actor, validation/freshness rules, and audit evidence are specified. Reporting/comparison-only purpose restrictions remain mandatory.
 
-### Decisions that remain owner-controlled
+### Owner-controlled currency-definition authority and activation
 
-Before the currency-definition migration is authored, the owner must explicitly decide:
-1. **Authority and activation:** which maintained currency dataset or authority defines supported currency/exponent pairs, who may approve a release, and which server-side process activates it. Runtime Intl/ICU is not silently adopted as the financial authority.
-2. **Product price/currency edits:** confirm that any future edit is prospective only—new orders use the new listing snapshot while existing orders/allocations remain unchanged—or specify another controlled model.
-3. **Legacy unresolved sources:** confirm whether legacy rows with NULL precision/version may be displayed with an explicit “historical precision unverified” state while being blocked from claims/conversions/reversals, or whether they should be hidden/blocked more broadly. No historical version will be invented either way.
+The project owner approved the following authority boundary on 2026-11-04:
 
-Until those decisions are recorded, the safe implementation scope is source audit, tests, and documentation only. No production registry seed, schema migration, runtime writer, or financial transition is authorized by this review.
+- SWENETR maintains an internal, versioned, immutable currency-definition registry. Each supported currency/exponent definition must be backed by an identified, documented official source; the source evidence, approval record, effective interval, and immutable release/version are retained with the definition.
+- The registry is the project's operational source of truth. Runtime Intl/ICU metadata may be used for presentation or validation assistance, but it must never silently define or revise financial currency precision.
+- Only the project owner may approve and authorize activation of a new currency-definition release or a change to an existing currency's future definition. The activating server-side process must enforce that explicit approval and record the authorized actor/process and audit evidence.
+- AI agents and automated workflows may research, validate, prepare a proposed release, and report discrepancies. They must not independently approve, alter, or activate a currency definition or expand supported currencies.
+- Definition releases are immutable. A changed exponent or policy requires a new approved release; existing product/order/allocation/ledger snapshots remain bound to their original release.
+- No specific external dataset/provider is selected by this approval. The exact official source and evidence format must be documented before the first registry release is provisioned.
+
+This approval establishes the governance principle only. It does not authorize adding currencies, changing EGP's current EGP / 2 / egp-v1 definition, provisioning FX snapshots, or implementing a registry migration/seed/runtime activation path. Those remain subject to a separately reviewed, coordinated implementation and Worker/D1 tests.
 
 
 ## Owner decision — prospective-only product price/currency edits — 2026-11-04
