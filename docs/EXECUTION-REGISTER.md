@@ -3473,3 +3473,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Core migration 0002 defines `orders.total_minor` without an explicit upper-bound CHECK. Per-order writer validation does not bound the merchant's all-time aggregate; SQLite signed-64-bit and JS safe-integer boundaries remain aggregate risks. No actual overflow was observed or executed.
 - Required remediation is exact BigInt aggregation serialized as canonical integer text, grouped by currency + release ID, and verified-tuple formatting after the read-model contract is implemented. Scenario calculator remains outside the persisted-ledger contract.
 - Static source/schema review only. No application code, migration, test, database change, registry activation, backfill, payout, merge or deployment occurred.
+
+
+## 2026-11-05 — TAHAWY / Budget Surplus API reader trace
+
+- `getMyTahawyAggregationLedgerStatus` groups exact TAHAWY amounts by source currency and minor digits, but the response and source query omit immutable currency-definition release ID and provenance state.
+- `recordMyTahawyAggregationChoice` recalculates source minor digits using `getCurrencyMinorDigits(source.currency)` at claim time and persists those digits; it does not inherit a release ID from the source entitlement/order. This is a confirmed runtime writer dependency on ICU/Intl precision metadata.
+- Owner Budget Surplus totals group by currency and bucket, not release ID, and return SQLite SUM numeric values as JS Number; detail rows are limited to 500 without explicit pagination metadata. TAHAWY amounts remain exact text and separate.
+- Public aggregate stats are counts only. Allocation-scoped fulfillment/referral SUM checks are integrity/conservation checks, not cross-currency reporting totals; preserve their conditional guards and do not classify them as demonstrated overflow defects without a reachable counterexample.
+- Required next work: complete release-ID propagation in TAHAWY read/claim paths and owner ledger grouping/exact aggregate API design. Static inspection only; no code, migration, test, registry activation, backfill, payout, merge or deployment.
