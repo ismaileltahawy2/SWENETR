@@ -2405,3 +2405,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] CircleCI on the exact latest head `7c5fda7c15add29fd9a04c4b32c65af4b670df7a` is pending; do not claim this change is tested until that check completes.
 - [ ] The regression assertion is source-level coverage. Full Worker/D1 internal commit-then-throw fault injection for the exported fulfillment RPC remains open.
 - No migration, payout, reserve release, deployment, merge, or production data change.
+
+
+### Internal Worker/D1 commit-then-throw harness — implementation checkpoint — 2026-11-04
+
+- [x] Added a test-build-only replacement for `bindings.server.ts`: `src/lib/bindings.worker-fault-test.ts`. The normal production binding module remains the default in every build mode except the explicit `worker-fault-test` mode.
+- [x] The isolated D1 proxy forwards ordinary methods to the real local D1 binding. For a request carrying the explicit test header and the local-only Wrangler variable, its first `batch()` awaits the real D1 commit and then throws once. The fault is one-shot per Worker isolate.
+- [x] Added the Vite alias only for `worker-fault-test`; the build rejects that mode unless `SWENETR_CLOUDFLARE=1`.
+- [x] Added a dedicated local-only test variable to `wrangler.http-rpc-test.jsonc`, a build script, and HTTP RPC assertions for primary readback, exactly one allocation/event, four distinct TAHAWY components with zero snapshot mismatches, stable replay counts, and no non-held referral rewards.
+- [x] Kept the separate caller-facing response-drop scenario in the same HTTP RPC run, using the routed order fixture.
+- [ ] The harness has not yet been executed in CircleCI on this head. Static source presence is not runtime verification; do not mark Worker/D1 integration passed until the exact head's CircleCI job succeeds.
+- [ ] If the Worker build/runtime rejects the alias or D1 proxy, revise the test harness based on the actual CI logs; do not weaken the assertion or silently fall back to the in-memory helper test.
+- No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
