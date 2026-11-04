@@ -3062,3 +3062,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Identified that commission reserve/allocation rows still lack immutable currency minor-digit and currency-definition release snapshots. A reserve reversal writer must remain blocked for legacy rows without authoritative precision provenance and must snapshot precision for new eligible source facts before reversal activation.
 - Defined the next reserve-specific candidate: append-only FK-linked reversal evidence, source-scoped idempotency, direct-SQL-enforced per-reserve cumulative cap, and no reserve status transition during evidence append. Existing unreviewed reversal guard remains unchanged.
 - Documentation-only audit. No schema, code, tests, reserve status, payout, release, deployment, or financial movement changed.
+
+
+## 2026-11-04 — Exact order-to-reserve precision propagation audit
+
+- Traced the concrete `createProduct` → `placeOrder` → fulfillment allocation → referral reserve → verified settlement attribution path in `src/lib/api/commerce.functions.ts` and its source readers.
+- Confirmed the product writer hardcodes EGP and exponent 2; order creation snapshots amount/currency but no exponent or currency-definition release; fulfillment allocation snapshots commission/rate/split/TAHAWY but no currency precision; referral reserve stores amount/allocation identity only; attribution validates currency and amount but cannot validate precision provenance.
+- Reviewed `0002`, `0008`, `0009`, `0034/0035`, `0062/0098`, and `0083`: current immutability and safe-integer protections do not yet freeze or validate a precision-definition release.
+- Documented the required product → order → allocation/reserve propagation sequence, immutable guards, retry readback requirements, and the rule that legacy missing precision remains visible but ineligible for precision-dependent financial operations.
+- Registry governance is approved, but official source evidence/release provisioning is still absent; no registry row, currency release, or EGP precision assumption was created.
+- Documentation-only source audit. No code, migration, tests, registry seed, reserve, claim, payout, status, or financial record changed; no tests were run.
