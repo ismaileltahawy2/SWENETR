@@ -2905,3 +2905,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Explicitly excluded allocation snapshots, component accrual projections, Budget Surplus destinations, referral path-contribution children, reserve reclassification evidence, and settlement evidence from being treated as duplicate independent entitlements.
 - Confirmed that minor-unit reversal precision release is currently missing on reserve/reward sources, while TAHAWY-native reversal quantities must use canonical integer-string TAHAWY units and preserve source currency/exponent/FX provenance.
 - No migration, runtime writer, ledger row, status, reserve, payout, or financial balance changed.
+
+## 2026-11-04 — TAHAWY partial-reversal database-enforcement blocker
+
+- Distinguished minor-unit reversal enforcement (safe-integer source caps) from TAHAWY arbitrary-precision string arithmetic.
+- Confirmed that TypeScript BigInt validation alone cannot prove protection against direct SQL writes if SQLite cannot independently verify the cumulative decimal addition.
+- Added a hard design gate to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `d6c97e773555d9f4c5525da8056a77d7cb09e3c8`: prove database-enforced exact decimal arithmetic with D1 tests, or prove a production trust boundary that prevents all non-writer writes. If neither can be demonstrated, TAHAWY partial compensation remains design-only and disabled.
+- No schema, runtime, trigger, index, source status, or financial movement changed.
