@@ -403,3 +403,24 @@ The registry design must specify how product currency/precision context behaves 
 - Before adding a product currency-context snapshot, define edit semantics: a price/currency change must atomically select a currently approved currency definition/version, while old product context and all existing order/allocation descendants remain tied to their original version. Do not infer or backfill a version for existing rows.
 - This migration review is limited to the cited commerce constraints; complete trigger inventory and all remaining application writer/import paths still need review before declaring the P0 inventory closed.
 - No schema or runtime change was made.
+
+## Targeted product/order migration audit — current PR #72 head — 2026-11-04
+
+**Exact head:** `cc6b2cf3d6dbda11263d98d6a327b3462e088b8b`.
+
+The following product/order migrations were reopened from this exact tree: `0002`, `0007`, `0008`, `0009`, `0010`, `0011`, `0012`, `0013`, `0030`, `0050`, `0055`, `0056`, `0060`, `0062`, `0070`, `0098`, `0115`, `0120`, `0146`, and `0147`.
+
+Confirmed boundaries:
+- `0002_commerce_core.sql` defines product `price_minor` and `currency`, but no precision exponent or currency-definition release.
+- `0007_remove_manual_design_seed_products.sql` deletes only explicitly identified design-test products; it is historical cleanup, not an active product import path.
+- `0008`, `0009`, `0011`, `0012`, and `0030` constrain allocation/order consistency, order arithmetic, merchant/product identity, state transitions, and allocated-order attribution. They do not establish product currency precision provenance.
+- `0013` freezes product ownership after order history; it does not freeze listed price or currency.
+- `0050` enforces uppercase three-letter currency shape for product/order writes, not approved-currency membership or precision.
+- `0055` bounds product/order minor-unit integers; `0056` bounds inventory/quantity integers. Neither validates a currency exponent.
+- `0062` and `0098` preserve the order commercial snapshot, including unit price, total, and currency, with the documented legacy commission-basis initialization exception.
+- `0115` and `0146` update product listing lifecycle state when a stockout route reaches its terminal condition; these are not product price/currency writers.
+- `0120`, `0146`, and `0147` add route/order evidence and product-chain constraints, not product price editing or currency precision.
+
+This pass strengthens the earlier bounded schema finding: product price/currency are not protected by a product-level immutable source-context snapshot, while placed order commercial facts are guarded. It does **not** close the full 155-migration trigger inventory or every application/import/administrative writer path. No migration was changed.
+
+**Exact-head CI:** CircleCI `ci/circleci: verify` reports success for `cc6b2cf3d6dbda11263d98d6a327b3462e088b8b` at https://app.circleci.com/workflow/3b33192c-de0e-4f28-99bc-de02037d7380/job/f32859ea-3b4e-4657-8a3f-439a7bc1dd43. This validates the configured workflow on this exact commit only; it does not close the inventory or authorize merge, deployment, settlement, or payout.
