@@ -2973,3 +2973,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Remaining owner decisions are unchanged: (1) currency-definition authority and activation permissions; (2) display and eligibility treatment for legacy rows whose precision/version is NULL or otherwise unprovable.
 - This is documentation-only. No migration, schema, runtime writer, historical backfill, currency expansion, FX provisioning, claim, reversal, payout, reserve release, deployment, or merge was performed.
 - PR #72 exact head at time of recording: `04ce4dfd5aae597bcf289031fd3083853071a36b`; CircleCI `ci/circleci: verify` reported success for that head. Recheck after this documentation commit.
+
+
+## 2026-11-04 — Owner approval: legacy precision-unverified records
+
+- The owner approved retaining legacy records with missing/unprovable currency minor-unit precision or definition version for authorized viewing, with an explicit “historical currency precision/definition unverified” warning.
+- Such records must fail closed for financial operations requiring exact provenance, including TAHAWY claims, FX/reporting conversions dependent on that precision, and reversals/compensations where the exact amount interpretation cannot be proven.
+- Do not infer historical precision from runtime Intl/ICU, assume two decimal places, invent a version, or silently backfill. Any future correction requires reliable evidence and an auditable review.
+- Contract recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`, commit `19bb8da640cdd461fbe8451799baf326447b6611`.
+- This resolves the legacy display/eligibility decision only. Currency-definition authority and release activation permissions remain unresolved. No schema, runtime, financial, deployment, payout, reserve-release, or merge action was performed.
