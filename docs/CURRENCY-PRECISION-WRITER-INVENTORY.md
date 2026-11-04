@@ -1133,3 +1133,29 @@ Directly inspected `getMerchantDashboard`, `dashboard.tsx`, `getOwnerBudgetSurpl
 - Keep owner-only Budget Surplus authorization, reporting-only FX purpose, settlement fail-closed guards, and the current no-issuance/no-live-currency-settlement TAHAWY state unchanged.
 
 This is a static read-path audit. No code, schema, migration, test fixture, financial ledger, currency conversion, TAHAWY claim, payout, or deployment behavior was changed.
+
+
+## 2026-11-04 — Public catalogue and owner-console presentation audit (exact head `292366ea6f794251cb121c70c6123e82d7a49f55`)
+
+Inspected the complete route inventory, `listProducts`, `getPublicStats`, public catalogue rendering, stockout candidate reads, `developer.tsx`, owner Budget Surplus formatting, and the FX/gold arithmetic evidence helpers.
+
+### Additional findings
+
+1. **Public product catalogue is a monetary read model without precision provenance.** `listProducts` selects `price_minor,currency` only. The home page `money(minor,currency)` divides by 100 and caps display at two fraction digits. Product cards and order modal therefore assume exponent 2 regardless of currency. The public statistics endpoint exposes only counts (registrations/products/orders/completed) and does not aggregate money; no mixed-currency issue was found in that endpoint.
+2. **Owner console formatter uses host Intl metadata, not the project's approved immutable definition.** `developer.tsx::formatMinor` asks `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits` for the exponent and divides by that power of ten. This avoids the fixed EGP/2 assumption for some current currencies but still derives historical interpretation from runtime ICU/Intl metadata, cannot distinguish definition releases with the same exponent, and has no explicit unknown-provenance state. The owner ledger detail and totals also omit saved exponent/release IDs, so the formatter cannot be corrected locally.
+3. **Owner Budget Surplus table uses this runtime-derived formatter for both summary totals and individual entries.** Keep the existing owner-only server authorization and audit controls, but change the read contract and formatter together. A missing precision tuple must render as unverified—not be guessed from Intl.
+4. **Public stockout candidate list is another product-price consumer.** `listStockoutReferralCandidates` returns `price_minor,currency` without precision provenance; the merchant dashboard renders it with the fixed-two-digit formatter. Candidate price must use the same immutable product tuple as the public catalogue and merchant inventory.
+5. **FX arithmetic helpers are explicit about exponent inputs but do not establish their provenance.** `currency-conversion.ts` and `gold-reference-conversion.ts` validate exponent range and perform integer/BigInt arithmetic, while `fx-conversion-evidence.ts` validates timestamped source evidence and conversion priority. These pure helpers do not fetch or authorize rates, which is appropriate; their callers/persisted snapshots must supply independently approved source and target currency-definition release IDs. Gold price-source/version identity remains a separate evidence dimension and must not be conflated with currency-definition release identity.
+
+### Updated consumer inventory
+
+- Public catalogue: `listProducts` → home product cards/order modal → fixed exponent-2 formatter.
+- Merchant catalogue/inventory: `getMerchantDashboard` → inventory and order rows → fixed exponent-2 formatter.
+- Merchant candidate products: `listStockoutReferralCandidates` → referral selector → fixed exponent-2 formatter.
+- Merchant sales KPI: `getMerchantDashboard` → cross-currency `SUM(total_minor)` → fixed exponent-2 EGP formatter.
+- Owner Budget Surplus: `getOwnerBudgetSurplusLedger` → `developer.tsx::formatMinor` using runtime Intl exponent; grouping omits exponent/release.
+- TAHAWY account: `getMyTahawyAggregationLedgerStatus` and claim writer → runtime `getCurrencyMinorDigits`; grouping omits release ID.
+- Reporting FX: order + rate snapshot → runtime exponent lookup → conversion writer; persisted retry identity omits source/target definition releases.
+- Public aggregate counters: count-only, no currency amount aggregation identified.
+
+This is a static source review only. No product, order, owner-ledger, FX, TAHAWY, or public catalogue behavior was changed. No migration or financial test execution was performed.
