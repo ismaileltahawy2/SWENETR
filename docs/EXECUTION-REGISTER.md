@@ -3143,3 +3143,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added the exact findings, affected tables, and coordinated implementation/test contract to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit for the writer audit: `baeae27240d94f50bc75f6c36a7707fc07db1976`. No runtime code, migration, schema, registry seed, claims, reversals, payouts, reserve release, FX provisioning, deployment, merge, or financial movement changed.
 - Next ordered work: finish the exact-head read-model/fixture audit, then prepare a single coordinated schema/writer/readback/legacy/UI/test proposal. Do not implement a partial currency precision migration or connect the pure reversal validator to the current settlement writer before the immutable provenance tuple is present end-to-end.
+
+
+## 2026-11-04 — Owner ledger/read-model and display precision audit
+
+- Extended the exact-head static audit from the settlement writer to the owner Budget Surplus endpoint, TAHAWY aggregation status endpoint, pure currency-context grouping helper, and owner dashboard formatter.
+- Confirmed the Budget Surplus endpoint omits source precision/version from minor-unit and TAHAWY rows; minor-unit totals group only by currency/bucket, and TAHAWY counts group only by currency/component. TAHAWY amount strings are returned without SQL SUM, which must remain unchanged.
+- Confirmed the TAHAWY aggregation status/read-model groups by currency + minor digits but omits immutable definition version. Two distinct releases with the same exponent could therefore collapse into one display context.
+- Confirmed the owner dashboard formatter derives minor digits from runtime Intl metadata rather than a persisted source snapshot. The display must consume the stored row exponent after the coordinated schema/writer change; no current UI hotfix was made because the database does not yet contain authoritative values.
+- Confirmed the owner Budget Surplus endpoint's server-side owner check is fail-closed and must remain intact.
+- Recorded exact reader/display findings and the dependent implementation/test contract in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation commit: `95759bb8bf2752878ec8bbb4745d6acebabc68f3`. No runtime/UI/schema/migration/registry/ledger/claim/reversal/payout/reserve/FX/deployment behavior changed.
+- CircleCI for the preceding head `a8be1d35a1c6604f96e01d7af71f3b424c841a22` returned Failure. Its CircleCI job page requires login through the available read-only retrieval route; no job-step log was exposed and no root cause is claimed. The current documentation head requires its own exact-SHA status check.
