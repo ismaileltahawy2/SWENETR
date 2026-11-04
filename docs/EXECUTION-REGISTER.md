@@ -3662,3 +3662,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - New test commit: `f949c5be884f395769fb985824ec0412fa7850d9`. Its status had not yet been reported at the time of this entry.
 - The prior failed run for `69f9257968691a6aff614fba2d4cc9e4b30faeeb` remains unexplained because the job output is not available in the connected GitHub tools. A later successful run on `fc517cb` does not prove that the earlier failure was transient or that the newly added tests pass.
 - No production migration, payout, merge, or deployment.
+
+
+
+## 2026-11-05 — Exact-head CI refresh and bridge-harness trust-boundary audit
+
+- Refreshed PR #72 metadata: open, Draft, unmerged; head branch `feat/partial-reversal-on-referral-settlement-stack-20261104`, exact head `60d3f0bcd0db0d03ace33d58f6522cfa2da211f0`; base remains `feat/automatic-referral-settlement-after-fulfillment-20261103`. GitHub currently reports `mergeable: true`; this is not merge authorization.
+- Refreshed the combined status for the exact PR head `60d3f0bcd0db0d03ace33d58f6522cfa2da211f0`: `ci/circleci: verify = success`. This is the first confirmed successful status for the currently fetched PR head in this audit. It supersedes older pending/failure notes for earlier SHAs, but does not establish D1/Worker concurrency or production readiness.
+- Static review of the checked-in test harness confirms it executes the repository's actual migrations `0072` and `0079` in in-memory SQLite, then applies a test-only bridge. It does not execute migrations `0116`, `0117`, or `0119`.
+- Identified a remaining test-only bridge guard gap: `trg_bridge_partial_claim_source_guard` currently matches claim ID, claim kind, source family, source row ID, and source status `held`, but does not independently compare the claim's beneficiary/account, source amount, currency, minor digits, FX snapshot tuple, or choice-policy version with authoritative source/claim context. The harness therefore does not yet prove the design requirement that copied context cannot be mismatched. Do not treat the source-family/held checks as full claim-context validation.
+- The current test file includes negative cases for missing source, non-held source, wrong source family, noncanonical TAHAWY strings, replay behavior, rollback, exact cap, and legacy/partial mutual exclusion. The exact-head CircleCI success is evidence that the configured verify job passed on this SHA; individual job logs were not available for independent per-test enumeration.
+- Next required work: add direct-SQL context-mismatch cases and strengthen the test-only bridge trigger to validate every copied field against the exact claim and authoritative source schema; extend the harness with migrations `0116`, `0117`, and `0119` or explicitly document prerequisite fixtures and their guard equivalence. Then rerun exact-head CI.
+- No production migration, application writer, live claim, compensation row, source status, payout, reserve release, deployment, merge, or financial movement was changed or performed. Immutable currency-definition release provenance remains a separate production blocker.
