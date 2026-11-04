@@ -279,3 +279,20 @@ The project owner approved the following fail-closed treatment for historical re
 - Do not invent, backfill, or silently normalize historical precision/version. Any future remediation requires separate evidence-backed review and an auditable correction path.
 
 This resolves the legacy NULL display/eligibility policy gate only. It does not approve a currency-definition authority/activation process, add currencies, change exponents, provision FX snapshots, or authorize a partial migration/runtime rollout. Implementation remains coordinated across schema, writers, descendants, claims, replay/readback, display consumers, and Worker/D1 tests.
+
+
+## 2026-11-04 — Approved external evidence authority: SIX Group / ISO 4217
+
+The project owner approved SIX Group, in its role as the ISO 4217 Maintenance Agency Secretariat, as SWENETR's official external evidence source for currency codes and minor-unit metadata.
+
+Official references:
+- SIX Financial Data Standards and current/historical list index: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Current List One XML: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- ISO 4217 overview: https://www.iso.org/iso-4217-currency-codes.html
+- ISO 4217 standard reference: https://www.iso.org/standard/64758.html
+
+SIX is an evidence authority only. SWENETR's own immutable, versioned registry remains the operational source of truth. No source update may automatically change an existing internal release, a product listing, an order snapshot, or any financial descendant. Every proposed release must preserve the exact source artifact and its retrieval/publication metadata, URL, cryptographic checksum, parser/importer version, selected rows and exclusions, owner approval evidence, effective interval, and immutable release ID. The import process must explicitly exclude non-currency entries such as funds and precious metals unless separately authorized.
+
+The owner approval selects the external source, not a specific currency release. The official List One XML URL has been resolved, but the source artifact has not yet been successfully downloaded, checksum-verified, or parsed. Therefore no EGP row, dataset count, checksum, registry row, EGP/2 release, migration, or seed is asserted or authorized. A separate evidence review and owner activation decision remain mandatory before provisioning.
+
+No runtime, schema, migration, seed, historical backfill, FX provisioning, claim/reversal/payout behavior, or financial movement is authorized by this source-selection decision.
