@@ -120,6 +120,18 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated'");
 });
 
+test("fulfilled-order flow attempts referral settlement after commit and retries it on replay", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+
+  expect(handler).toContain("const settleReferralAfterFulfillment = async");
+  expect(handler).toContain("await settleHeldReferralReserve(db, user, allocationId)");
+  expect(handler).toContain("await settleReferralAfterFulfillment(allocationId, referralShareMinor)");
+  expect(handler).toContain("await settleReferralAfterFulfillment(allocation.id, allocation.referral_share_minor)");
+  expect(handler).toContain("settlementPending");
+});
+
 test("fulfillment fails closed unless every commission component and reserve pool reconciles", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
