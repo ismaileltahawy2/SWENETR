@@ -3379,3 +3379,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Counted 33 explicit trigger declarations in this bounded batch and one view. Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation/static inspection only; no migration changed/executed, no tests run, no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement.
 - PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — SQL migration source inventory, final batch (0137–0151)
+
+- Baseline exact PR #72 head: `882f3dc29cc29b7a119c4b6afabee9c5c4a58c32`; the previous exact-head status refresh returned no CircleCI status and no GitHub Actions workflow runs.
+- Inspected 14 actual files in 0137–0151; prefix 0142 is absent. This completes bounded source-text reads of all 155 SQL migration files in the current repository tree across eight documented batches. Duplicate historical prefixes are preserved and recorded.
+- Recorded v2 attribution JSON evidence for route participants and verified customer/merchant ancestry, beneficiary cohort checks, settlement actor audit, immutable v2 reward identity, sequential stockout route chains/hops/order snapshots/fulfillment evidence, path-contribution ledger, nullable direct-next referral target, append-only source/receiver role evidence, and versioned commission rate.
+- Important 0151 finding: columns default to 100bp/v1; no runtime writer change is made here to switch new allocations to 250bp/v2. The fee formula's multiplication intermediate requires exact-boundary analysis.
+- Important 0148 finding: path contribution amounts reconcile to the aggregate reward, and depth/weight is stored as (2^{depth}), but SQL does not calculate the weighted apportionment amount for each path. Writer logic/tests remain required.
+- The complete source-text inventory is not an AST/dependency graph and does not mean migrations were replayed. No clean/populated DB tests, application tests, or runtime behavior changes occurred. The complete currency precision tuple is still absent from the settlement/route/referral descendant lineage.
+- Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
