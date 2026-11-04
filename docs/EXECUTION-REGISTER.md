@@ -3516,3 +3516,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Migration `0143` records the actor/action for settlement commit; it does not authorize payout or mutate/release the reserve. The runtime writer derives the destinations from verified attribution and performs batch/readback verification.
 - This automated, purpose-specific reclassification is not a general manual owner/admin correction writer. Migration `0121`'s Budget Surplus table rebuild recreates immutable/no-delete/safe-integer guards; it is not a manual adjustment facility.
 - Keep referral reclassification, TAHAWY reversal compensation, policy audit and future manual correction as separate workflows. No code/schema/tests changed or ran.
+
+## 2026-11-05 — Financial SQL SUM scope and owner-reporting precision
+
+- Inspected migrations `0063`, `0067`, `0099`, `0103`, `0104`, `0121`, `0122`, `0123`, and `0148`. Their monetary `SUM` guards are scoped to an allocation, reserve, settlement, component or reward and compare against the corresponding safe-integer allocation/reserve/reward cap. Migration `0123`'s reserve-balance view is per reserve; its consuming triggers filter to one allocation. Migration `0148` compares per-reward path contributions with the aggregate reward.
+- TAHAWY amount fields are decimal TEXT in `0068`, `0069`, and `0072`; `0078` uses digit-wise recursive text arithmetic for its Association pool cap. The owner reader returns TAHAWY amounts as strings and does not SUM them.
+- Confirmed defect remains in `getOwnerBudgetSurplusLedger`: all-time `SUM(amount_minor)` by currency/bucket across the full append-only ledger is returned as JavaScript Number. Per-entry safe-integer validation does not constrain the all-time aggregate to JS safe integer or SQLite signed-64-bit range. This can lose exactness or overflow. Currency/bucket grouping prevents cross-currency addition but does not include immutable definition release.
+- The same owner endpoint returns only 500 recent minor entries and 500 recent TAHAWY entries without cursor/has-more metadata; all-time totals therefore cannot be reconciled from the displayed page alone.
+- Remediation remains design-only: exact decimal-string inputs + BigInt application aggregation, release-aware currency grouping, cursor pagination, and all-time totals independent of page size. Do not weaken transaction-scoped SQL guards or use REAL/Number for financial totals.
+- Static review only. No tests executed; no runtime/schema/fixture/registry/backfill/payout/merge/deploy changes.
