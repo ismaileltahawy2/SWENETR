@@ -611,3 +611,35 @@ No historical migration, runtime writer, schema, ledger row, reserve, reward, pa
 - [ ] Existing `0028` populated-order fixture is a useful model for testing a migration against a database created at the immediately preceding schema point; extend that pattern only where the migration actually moves historical data.
 
 This follow-up is test-inventory documentation only; no tests or migrations were changed.
+
+
+### Older migration census continuation — 2026-11-04
+
+**Scope:** inspected the remaining migration files with numeric prefixes 0001–0109 that were not individually covered by the earlier focused reviews. This completes a source-level pass across the 0001–0109 range; it does not complete the repository-wide 155-file census. The pass classified line-starting schema/DML/trigger statements and then opened selected migrations and fixtures for semantic review. It was not a local execution of the migrations.
+
+#### Data movement and schema evolution findings
+
+- [x] No additional top-level historical business-row INSERT/UPDATE/DELETE/REPLACE or table rebuild was identified in the remaining inspected 0001–0109 files beyond the already recorded backfills in `0005`, `0007`, `0028`, `0066`, and `0105`. Most remaining files add tables/columns, indexes, or guards.
+- [x] `0064_fixed_commission_components_and_referral_ledgers.sql` adds referral subcomponent columns with `NOT NULL DEFAULT 0` and TAHAWY snapshot columns, then creates the v2 referral ledgers and immutable/currency guards. Its comments explicitly preserve historical 50/40/10 allocations. Existing rows receive zero-valued subcomponent defaults; those values must not be interpreted as a reconstructed historical 50/20/20/10 split. Readers must branch on the immutable allocation rule version and preserve the aggregate legacy referral share.
+- [x] `0071_referral_tree_reward_tahawy.sql` adds `amount_tahawy TEXT NOT NULL DEFAULT '0'` to existing referral reward rows. That default is a schema compatibility value, not evidence that historic TAHAWY entitlement was calculated or accrued as zero. Historical records must not be retroactively recalculated from minor units without the original allocation/precision provenance.
+- [x] `0018`–`0027` conversion guard evolution includes deliberate trigger replacement at `0020` and later additions for canonical identity, chronology, rule versions, same-currency identity and timestamp precision. The previously recorded FX precision/version provenance gap remains open.
+- [x] `0030`, `0058`, `0065`, `0094`, `0098`, and `0102` deliberately drop and recreate selected triggers. The replacement sequence must be preserved in filename order; no historical migration should be edited to simplify a future migration.
+- [x] The remaining reviewed migrations in this range add or tighten order, allocation, reserve, Association, referral, TAHAWY, currency-code, stock integer, idempotency, ownership, payout fail-closed, exact-safe-integer, terminal-state, conservation and stockout-route sequence guards. These are not substitutes for runtime authorization or a settlement writer.
+- [x] `0051`–`0053` explicitly keep payout/release and currency-conversion settlement fail-closed at the database boundary. Later migrations add further guards; none of the inspected early migrations grants an executable payout path.
+
+#### Test and fixture cross-check
+
+- [x] `tests/schema.test.ts` applies all migrations to an empty in-memory database and tests final schema/trigger sentinels, including post-migration merchant enrollment and aggregate commission conservation.
+- [x] `tests/commission-fixed-split-v2.test.ts` tests pure 50/20/20/10 arithmetic and conservation; it does not test populated historical rows across migration `0064`.
+- [x] `tests/commission-tahawy.test.ts` tests exact TAHAWY arithmetic and the current 250bp formula; it is not a historical `0071` reward-column upgrade fixture.
+- [ ] Add populated pre-`0064` allocation/reward fixtures proving historical aggregate 50/40/10 amounts remain unchanged and the newly added zero subcomponent defaults are not mistaken for an actual v2 split.
+- [ ] Add populated pre-`0071` referral reward fixtures proving historical amount/currency/status/attribution facts remain unchanged and that the new `amount_tahawy='0'` default is treated as unknown legacy provenance, not a newly calculated entitlement.
+- [ ] Continue targeted fixture review for trigger-replacement migrations where the old guard's exact semantics and the new guard's intended exception differ. The current final-schema test alone does not prove every intermediate migration's behavior against historical rows.
+
+#### Scope and evidence boundary
+
+- [x] Source-level inspection now covers every migration filename in the 0001–0109 numeric range, using this and the previously recorded checkpoints. This is not a claim that all 155 migrations, all runtime SQL, or all data-preservation cases are fully audited.
+- [ ] The 0110–0151 set still requires a statement-by-statement pass for files not previously covered by the targeted review, with populated fixtures for each actual table rebuild/backfill.
+- [ ] The currency precision/version migration remains blocked until the full 155-file data-movement census, production readers/writers, and the required historical fixtures are reconciled.
+
+No historical migration was edited. No migration was executed against a database. No financial writer, ledger row, reserve, reward, payout, production data, or deployment was changed.
