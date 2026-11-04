@@ -2288,3 +2288,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Confirmed CI success for inspected source head `96aac20438ada56cb03f7fb4b5d1e6815e2c0307` (`ci/circleci: verify`). This does not verify the documentation commits just created or remote/populated D1 behavior.
 - [ ] Verify CI on the new documentation head and re-check the latest branch/PR status before treating it as green.
 - [ ] Continue Issue #58: materialize and verify the complete settlement writer/readback boundary, then integrate the automatic post-fulfillment system step. Keep all rewards/reserves held; no payout, reserve release, production migration, merge or deployment is authorized by this checkpoint.
+
+
+## Referral route connectivity validation — 2026-11-04
+
+- [x] Review of the automatic settlement writer found that its pure route-target helper enforced ordered sequence numbers and shared order/snapshot/chain identity, but did not independently enforce merchant continuity between adjacent hops. A numerically ordered but disconnected A→B, X→C evidence list could therefore pass the helper's local validation if supplied outside the verified database resolver.
+- [x] Hardened `validateParticipants` to require each hop's source merchant to equal the previous hop's receiving merchant and require integer safe sequence numbers.
+- [x] Added regression tests for disconnected hops and non-integer sequence numbers.
+- [x] CircleCI `ci/circleci: verify` passed on exact implementation head `45c4283dfbe5944b074a24c7e9869dfbbba1f554` and test head `3b45414c32dba83045e39bbd0eb29541abaee868`.
+- **Boundary:** this is helper-level validation and configured CI only. It does not replace database evidence guards or prove live Worker/D1 concurrency, remote migrations, payout, or production activation.
