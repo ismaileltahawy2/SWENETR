@@ -2936,3 +2936,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Found the current PR72 branch was missing from CircleCI's branch allow-list for the built Worker/RPC + isolated local D1 fault-injection suite. Added `feat/partial-reversal-on-referral-settlement-stack-20261104` to the allow-list in `.circleci/config.yml` (commit `8a4248eefce36b20d23203b83e64b56324e971cd`).
 - Documented both findings and the exact-head verification requirement in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` (commit `6d97cce3a2672910b50268ca102a03262e6f8056`).
 - No production D1 access, schema, reversal writer, payout, reserve release, source status, or financial balance changed.
+
+## 2026-11-04 — Minor-unit direct-SQL aggregate feasibility review
+
+- Reviewed migrations 0082–0085, 0090, 0099, 0103, and the existing local D1 harness.
+- Confirmed source amount representation guards for commission reserves, allocation components, registration/transaction referral rewards, and Association minor-unit rewards. Existing referral conservation guard also caps the shared pool against the allocation referral share.
+- Documented a conditional SQLite safety proof for future **per-source** minor-unit reversal SUM: every source/candidate is an exact safe integer and the INSERT guard must reject a cumulative amount above that exact source amount. Under that invariant the scoped cumulative value remains below SQLite signed 64-bit maximum.
+- Explicitly excluded global cross-source sums and arbitrary-precision TAHAWY text. The proof does not replace direct SQL D1 tests or prove D1 concurrent batch serialization.
+- Added the required direct SQL test matrix and the missing currency-definition release prerequisite to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` (commit `f7de9a219befa48669867ae61ff04d30b19ca343`).
+- No reversal migration/table/writer, source status transition, payout, reserve release, or financial balance changed.
