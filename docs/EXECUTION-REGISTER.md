@@ -2890,3 +2890,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added a proposal-only lifecycle boundary to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`: immutable project-owned definition releases; prospective listing changes; immutable order snapshot propagation; exact allocation joins and claim replay equality; explicit unresolved treatment for historical rows; owner-controlled activation and audit.
 - Recorded three owner approvals still needed: registry authority/activation role, prospective-only product price/currency edits, and handling of historical rows without provable precision provenance.
 - No migration, runtime writer, product edit route, currency activation process, FX provider, historical backfill, claim behavior, or payout path was changed.
+
+## 2026-11-04 — Partial TAHAWY compensation compatibility gate
+
+- Reviewed the existing legacy reversal schema and source-state guards. Migration 0072 enforces one exact full reversal per claim through a unique `compensates_entry_id` index and exact claim-context trigger. Migration 0079 requires that legacy reversal row before referral/Association TAHAWY source terminal transitions.
+- A future partial-compensation table would not satisfy the existing source-state guards. Weakening the legacy index/trigger would alter historical semantics.
+- Added a separate compatibility/bridge design gate and Worker/D1 test matrix to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `60c18ca85d5a12d30a1683e1c29bb2ade2d5d76a`.
+- No schema, trigger, index, runtime writer, source status, claim behavior, or financial movement changed.
