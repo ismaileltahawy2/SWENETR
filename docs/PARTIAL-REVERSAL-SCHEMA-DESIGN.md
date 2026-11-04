@@ -202,3 +202,40 @@ This is a bounded-invariant argument, not a claim that SQLite SUM is generally s
 The current Association minor-unit source trigger reviewed here explicitly covers INSERT representation bounds. A future Association reversal trigger must independently enforce source immutability and exact allocation/currency identity rather than assuming the existing amount trigger supplies those properties.
 
 This section records a proof obligation and test matrix only; no schema or runtime behavior changed.
+
+
+## Database enforcement boundary audit — 2026-11-04
+
+**Status:** design/source review only. No migration, table, trigger, writer, or financial state transition was created.
+
+### Existing enforcement that must remain intact
+
+- Order commercial facts are protected by existing migrations 0062 and corrected replacement 0098. The narrowly permitted legacy commission_basis_minor initialization remains a specific exception; future precision/version fields must be added to both immutable comparisons and the exception's equality checks. A replacement trigger must not broaden the exception.
+- Product ownership is frozen after order history by 0013, but this is not a product price/currency immutability guard. A future product precision snapshot needs its own explicit rule, with the approved future-only edit policy: changes affect new orders only; existing orders and descendants remain bound to their original snapshot.
+- 0050 validates uppercase three-letter currency-code shape only. It does not validate a project-approved currency definition or exponent.
+- 0018 makes FX rate snapshots and conversion rows immutable and checks conversion currency-pair identity. It does not establish a project-owned currency-definition release on either side of the rate. The settlement-purpose conversion block remains independently required.
+- The legacy TAHAWY claim book and source-terminal guards have a compatibility dependency: 0072 models one exact full reversal per claim, and 0079 requires that legacy reversal evidence before a source can enter the guarded terminal state. A new partial-compensation table cannot satisfy or replace that existing contract without a separately reviewed bridge.
+
+### Required layered guard matrix for a future precision rollout
+
+| Boundary | Required database enforcement | Required writer/readback proof |
+|---|---|---|
+| Product | New rows require server-resolved EGP/2/egp-v1; snapshot fields immutable after creation under current future-only edit policy; historical NULL remains readable | Product writer never accepts client exponent/version; insert rejects missing/invalid release |
+| Order | Inserted currency/exponent/version equal the selected product snapshot; all three are frozen with price/quantity/commission basis | Atomic stock decrement + order insert; concurrent listing change cannot produce a mixed snapshot |
+| Allocation | Currency/exponent/version equal the exact order row | Fulfillment batch readback compares every allocation snapshot field |
+| Monetary descendants | Each child matches its exact allocation for currency/exponent/version; append-only and existing conservation/cap/identity guards retained | Every writer and bulk settlement path includes fields; exact readback checks all fields and rollback is atomic |
+| TAHAWY claims | Claim source joins exact allocation; legacy NULL or mismatched precision/release rejected; claim metadata immutable | Initial lookup, insert, idempotent replay and race readback compare amount + currency + exponent + release + source identity |
+| FX reporting | Source precision from immutable order; target precision/version bound to the exact approved rate snapshot | Reporting conversion replay compares both releases; settlement remains rejected |
+| Read models | Group minor-unit values by currency + exponent + definition release; TAHAWY by currency + source exponent + release | No mixed-context sums; legacy rows visibly flagged and excluded from precision-dependent operations |
+
+### Critical cumulative-reversal enforcement gap
+
+The pure validator can calculate exact cumulative TAHAWY reversals with BigInt, but SQLite does not natively provide the same bounded arbitrary-precision integer-string arithmetic. A trigger that relies on SUM(CAST(amount_tahawy AS INTEGER)) is unsafe and explicitly prohibited. A writer-only cumulative check is also insufficient if a direct SQL insert can bypass it.
+
+Therefore, before implementing partial TAHAWY compensation, the design must prove a database-enforced append-only write boundary that cannot be bypassed by ordinary direct SQL, while preserving exact BigInt cumulative validation and serialized concurrency. Candidate enforcement mechanisms must be evaluated against actual D1 capabilities and tested with direct SQL attempts; do not assume a custom SQLite function, trigger callback, transaction lock, or privileged connection model exists unless verified in the deployed Worker/D1 environment.
+
+The same bypass analysis is required for source-specific minor-unit reversal tables: row-level CHECK/FK/immutability guards can validate shape and source identity, but they do not by themselves prove a cumulative cap across multiple rows. Any aggregate cap must have a proven atomic enforcement mechanism.
+
+### Implementation gate
+
+No reversal persistence migration is ready. First document and test the D1 enforcement strategy for (1) exact cumulative arithmetic, (2) concurrent competing inserts, (3) direct SQL bypass attempts, (4) idempotent exact replay versus conflicting payload, and (5) full rollback after injected failure. Preserve the existing 0072/0079 full-reversal compatibility path unchanged until the bridge has an independently reviewed state-transition contract.
