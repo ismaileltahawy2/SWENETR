@@ -2537,3 +2537,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Reviewed the referral settlement `addBulk` helper: current table/column call sites are literals, but helper identifiers are interpolated and should be constrained with an explicit allow-list.
 - [ ] P0-A/P0-B remain open: implement versioned snapshot propagation first, then fix claim/read/write paths and add tests. No migration before the complete helper/dynamic-SQL and schema dependency review.
 - No runtime code, migration, payout, reserve release, deployment, or merge changed/performed.
+
+
+## Focused production call-site verification — 2026-11-04 00:50 UTC
+
+- [x] Re-opened exact production implementations on the current PR #71 branch: `recordMyTahawyAggregationChoice`, `getMyTahawyAggregationLedgerStatus`, `summarizeTahawyAggregationByCurrencyContext`, `createOrderReportingConversion`, `persistCurrencyConversion`, and referral settlement `makeStatements`.
+- [x] Confirmed TAHAWY claim currently selects entitlement rows without joining `commission_allocations`; the claim insert stores only `source_minor_digits`, not `currency_definition_version`. Existing/replayed book entries also return no definition version.
+- [x] Confirmed TAHAWY ledger-status SELECT and response omit `currency_definition_version`; aggregation key is exactly currency + minor digits, so two definition versions can be combined.
+- [x] Confirmed reporting conversion derives both source and target exponents from the current runtime registry in both the API handler and writer. This is a reporting/comparison path, not a settlement writer; it must use immutable order/source context and a versioned target definition/rate snapshot before it can safely represent historical values.
+- [x] Confirmed referral-settlement bulk helper interpolates both table and column identifiers. All six current callers use static literals, but the helper itself accepts arbitrary strings; the boundary should be narrowed to a closed typed/allow-listed contract and tested against unknown identifiers.
+- [ ] No runtime fix or migration is authorized from this focused audit alone. Complete schema/trigger/fixture dependency review first, then implement snapshot propagation and dependent readers/writers in ordered stages.
+- [ ] Tests have not been executed for this audit. PR #70 and #71 remain Draft; no reserve release, payout, deployment, merge, or live-money movement.
