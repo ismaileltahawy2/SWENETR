@@ -237,3 +237,16 @@ GitHub API inventory returned 26 open pull requests, all drafts. Base/head branc
 - In the same subtask, replace unsafe grouped Budget Surplus SUM/Number handling with exact BigInt aggregation and explicit database-range behavior; add tests for totals crossing MAX_SAFE_INTEGER and signed-64-bit boundaries.
 - Rewrite ICU/Intl precision tests around immutable internal registry fixtures only when that registry contract is implemented. Add order-to-descendant tuple equality, formatter, legacy-unknown, FX, TAHAWY, reversal, and populated-ledger regression tests.
 - No source-code or schema implementation is authorized by this documentation checkpoint. Complete the full read/write/consumer matrix and registry contract before proposing one additive migration; do not seed, activate, or backfill yet.
+
+
+## 2026-11-05 — Additional P0 reader and aggregate gates
+
+The writer/reader audit expanded the precision migration scope. These gates are ordered additions, not permission to start a partial migration:
+
+1. **Reader contract before UI changes:** extend catalog, merchant inventory, order history, stockout candidate, owner ledger, TAHAWY aggregation status and reporting projections to return the immutable `currency + minor digits + currency_definition_release_id` tuple and a legacy provenance state. Existing EGP-only product creation remains unchanged until the coordinated migration is approved.
+2. **Display contract:** replace fixed `/100` and current-ICU display inference only after verified tuple propagation. For legacy rows without provenance, show an explicit unverified state and do not guess the divisor.
+3. **Owner Budget Surplus read API:** preserve server-side owner authorization; replace SQL `SUM(amount_minor)` + JS Number with a paginated entry contract and exact BigInt aggregation serialized as canonical integer text. Return explicit page/has-more metadata for the 500-entry view. Group totals by currency, bucket and definition release; never mix TAHAWY strings with minor-unit totals.
+4. **TAHAWY and FX source binding:** source reward, claim, conversion and reporting rows must inherit or reference the immutable source/target release IDs. Runtime Intl/ICU may be diagnostic only; it must not choose financial precision at claim or reporting conversion time.
+5. **Only after 1–4:** prepare the coordinated additive schema/writer migration and migration replay fixtures; then implement source-specific partial reversals with source release IDs and the separately required TAHAWY full-reversal compatibility bridge.
+
+Acceptance evidence required before implementation approval: 0/2/3/4-digit formatter fixtures; exact totals across SQLite signed-64-bit and JS safe-integer boundaries; paginated-vs-all-time consistency; legacy unknown precision display/fail-closed tests; release-ID propagation and replay equality across order, allocation, descendants, FX and reversal. No step authorizes registry activation, historical backfill, payout, deployment, or merge.
