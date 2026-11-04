@@ -2840,3 +2840,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - FX source allowlist membership and quote freshness do not independently authenticate provider origin. No production FX snapshot provisioning workflow was identified in the inspected app paths.
 - Kept product creation EGP-only; no runtime metadata, currency support, FX provider, or provisioning code was changed.
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `adb933a964caad40b937bc0abb30b9408bafffd5`. Recheck CI on latest head.
+
+## 2026-11-04 — Repository script/test fixture audit
+
+- Checked root verification scripts and the local Worker/D1 integration harness for additional product writers or importers.
+- Product INSERTs in `scripts/test-http-rpc-security.mjs` seed a fresh disposable local D1 database only; they are not production imports. `check-adaptation.mjs` is a static verification script.
+- No separate production product importer/catalog-ingestion script was identified in the inspected root scripts.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `33500fbbf0fa5597815ad8f437108792fdd6aae1`.
+- External tooling/direct remote D1 access remain outside repository evidence. Documentation only; no production data or runtime behavior changed. Recheck CI on latest head.
