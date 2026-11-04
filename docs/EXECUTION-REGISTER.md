@@ -2832,3 +2832,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - The full migration-side 0050–0151 sweep is documented separately. Overall P0 inventory remains bounded/open for scripts, all components, deployment-side admin/direct D1 access, external importers and future integrations.
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `859348a538bd5f1a3c2391a0993ef1dde2adba9f`.
 - Documentation only; no runtime/schema change or financial movement. Recheck CI on the latest documentation head.
+
+## 2026-11-04 — Runtime currency metadata boundary
+
+- Inspected `currency-minor-units.ts`, `fx-source-registry.ts`, `fx-quote-freshness.ts`, and conversion helpers at the exact application-audit head.
+- `getCurrencyMinorDigits` resolves membership/exponent from runtime ICU/Intl metadata and fails closed if unavailable, but does not provide a project-owned immutable currency-definition version or guarantee stable historical interpretation across runtime releases.
+- FX source allowlist membership and quote freshness do not independently authenticate provider origin. No production FX snapshot provisioning workflow was identified in the inspected app paths.
+- Kept product creation EGP-only; no runtime metadata, currency support, FX provider, or provisioning code was changed.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `adb933a964caad40b937bc0abb30b9408bafffd5`. Recheck CI on latest head.
