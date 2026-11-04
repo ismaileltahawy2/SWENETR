@@ -64,3 +64,9 @@ Concurrency must be exercised through the Worker/D1-compatible batch path and di
 The arbitrary-precision TAHAWY database-arithmetic blocker is **partially resolved at the feasibility level** by an existing, tested SQL pattern. It is not resolved for partial reversals until a per-source prototype passes the matrix above. Precision-release provenance and the legacy terminal-state bridge remain independent blockers.
 
 No application code, production migration, source row, reversal row, claim status, payout, reserve release, or money movement was changed. No tests were run in this documentation checkpoint.
+
+## Additional cross-check — Association TAHAWY and surplus
+
+Migration `0118_association_tahawy_floor_remainder_surplus.sql` extends the same recursive decimal-string pattern to sum both `association_reward_tahawy` and `budget_surplus_tahawy_entries` against the Association allocation pool. The existing Association pool test verifies that exact floor shares plus the one-unit remainder are accepted and a further unit is rejected. This confirms the project already uses the same arbitrary-precision technique across two destination tables in one shared pool.
+
+This still is not a per-source reversal cap: a reversal prototype must sum only rows whose FK identifies the same source entitlement, and must not include or reverse Budget Surplus as a beneficiary reward. The Association surplus aggregate is evidence of reusable arithmetic, not permission to merge the two ledger families.
