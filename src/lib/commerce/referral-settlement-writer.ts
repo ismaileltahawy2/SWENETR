@@ -1,5 +1,6 @@
 import type { D1Database } from "@cloudflare/workers-types";
 import { executeD1BatchWithReadback } from "./d1-batch-readback";
+import { buildReferralSettlementBulkInsertSql } from "./referral-settlement-sql";
 import {
   loadVerifiedReferralSettlementAttribution,
   type ReferralSettlementAttributionReader,
@@ -483,9 +484,8 @@ function makeStatements(db: Database, expected: ExpectedSettlement) {
     if (new TextEncoder().encode(payload).byteLength > 1_800_000) {
       throw new RangeError("settlement evidence payload exceeds the safe D1 bound-value budget");
     }
-    const selected = columns.map((column) => `json_extract(value,'$.${column}')`).join(",");
     add(
-      db.prepare(`INSERT INTO ${table} (${columns.join(",")}) SELECT ${selected} FROM json_each(?)`).bind(payload),
+      db.prepare(buildReferralSettlementBulkInsertSql(table, columns)).bind(payload),
       rows.length,
     );
   };
