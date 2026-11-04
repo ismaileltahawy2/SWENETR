@@ -458,3 +458,11 @@ Confirmed application write paths in `src/lib/api/commerce.functions.ts`:
 **Bounded conclusion:** no product price/currency edit handler or importer was found in the inspected current application server/API/routes. This does not prove that every component, script, deployment-side administrative path, direct D1 operator, or future integration is incapable of writing those columns. Database enforcement therefore remains necessary; its policy must be designed only after the owner approves the currency registry authority/version/effective-date model and the intended product edit/import semantics.
 
 No product price/currency mutation, migration, schema change, backfill, or financial movement was performed during this audit.
+
+## Runtime currency metadata contract check — 2026-11-04
+
+The exact-branch helper `src/lib/commerce/currency-minor-units.ts` resolves currency membership and exponent from the executing runtime's `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`. It fails closed when that runtime metadata is unavailable, and bounds exponents to 0–4. This is safer than silently assuming two digits, but it is still runtime/ICU metadata: it is not the project's owner-approved product-currency allowlist, it has no immutable definition-version identifier, and the same historical row could be interpreted by a different runtime/ICU release later.
+
+The separate `fx-source-registry.ts` checks membership in a server-supplied source set; its own contract explicitly does not authenticate the provider or prove quote origin. `fx-quote-freshness.ts` validates timestamp/freshness, not provider authenticity. These helpers must not be treated as a complete FX ingestion/provisioning trust boundary.
+
+**Decision gate:** retain EGP-only product creation and the explicit proposed `EGP / 2 / egp-v1` contract until the owner approves a versioned server-owned definition registry and the deployment process that pins/records its release. Do not use runtime `Intl` as the historical accounting source of truth. No change to helper behavior was made.
