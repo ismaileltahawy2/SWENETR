@@ -3552,3 +3552,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Exact-head source reread reconfirmed merchant dashboard mixed-currency scalar aggregation, fixed-two-digit merchant/public formatters, owner Budget Surplus unbounded SQLite SUM-to-Number and 500-row unpaginated detail windows, TAHAWY claim-time runtime-Intl precision resolution, and FX reporting conversion's runtime precision resolution without source/target definition-release IDs. Public stats are counts only; allocation-scoped conservation SUM guards remain bounded by their source allocation/reserve/reward and must not be weakened.
 - No tests were run separately; no runtime code, schema, migration, fixture, registry activation, backfill, payout, merge or deployment occurred in this checkpoint.
 - PR #72 remains Draft and unmerged; PR #71 remains independent and untouched. Documentation updates on this branch will produce a new head and require a fresh exact-SHA CI check.
+
+
+## 2026-11-05 — Commission allocation to referral settlement trace
+
+- Confirmed fulfillment writes the current 250bp fee version and fixed 50/20/20/10 split version as separate allocation fields, alongside currency and integer minor amounts. Component TAHAWY accruals and the held referral reserve are written in the fulfillment batch. Historical 100bp / 50-40-10 helper remains deprecated compatibility logic.
+- Confirmed referral attribution requires a fulfilled order, v2 split allocation, matching held reserve and exact tree + transaction referral component sum. The settlement writer derives beneficiaries from verified ancestry/route evidence, writes held destinations and reserve reclassifications plus actor audit in one D1 batch, and performs deterministic retry with exact readback. It does not issue payout.
+- Confirmed gap: the order/allocation/settlement chain persists currency code but not an immutable currency-definition release ID or minor-digit snapshot. The referral attribution snapshot, settlement header, reward/path/route evidence, reserve reclassifications and referral Budget Surplus rows likewise omit that tuple. Thus current exact readback cannot establish release identity.
+- Rate-version and split-version are independent dimensions and must remain separate in the future integrated snapshot contract.
+- Settlement's SQL SUM checks are allocation-scoped and bounded by the source referral allocation; do not conflate them with the distinct owner-wide Budget Surplus aggregate/pagination risk.
+- Static review only; no runtime/schema/test changes and no tests run in this pass. No payout, merge or deployment.
