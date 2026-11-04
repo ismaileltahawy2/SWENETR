@@ -2955,3 +2955,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed TAHAWY claim lookup/replay still lacks exact allocation precision/version provenance; reporting conversion remains reporting/comparison-only, and no production FX snapshot creator was found in the inspected application source.
 - Expanded `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` with these exact writer boundaries, propagation/recovery requirements, and three explicit owner-controlled decisions: registry authority/activation, prospective-only product edits, and legacy unresolved-row display/eligibility. Commit: `9e7c8b6d2a24ce270400f05920e52aff0582b576`.
 - No production schema, runtime writer, currency support, FX provisioning, claim, payout, reserve, or reversal behavior changed. Migration remains blocked pending owner decisions and test design.
+
+
+## 2026-11-04 — Owner approval: prospective-only product financial snapshots
+
+- The owner explicitly approved that product price or currency/definition edits apply only to orders created after the edit takes effect.
+- Existing orders must retain the exact financial snapshot captured at order creation: amount/price, currency, minor-unit exponent, and currency-definition release/version. Their allocations and all financial descendants must remain tied to that historical snapshot; later product edits must not rewrite historical order or ledger facts.
+- This resolves the prospective-edit policy gate only. Currency registry authority/activation and legacy NULL precision/version display/eligibility remain unresolved owner decisions.
+- Approval does not authorize adding currencies, changing exponents, FX provisioning, or a partial schema/runtime rollout. The coordinated migration, propagation, guards, replay/readback, and Worker/D1 tests remain prerequisites.
+- Recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. No runtime/schema/financial behavior changed by this documentation update.
