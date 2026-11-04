@@ -2417,3 +2417,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] The harness has not yet been executed in CircleCI on this head. Static source presence is not runtime verification; do not mark Worker/D1 integration passed until the exact head's CircleCI job succeeds.
 - [ ] If the Worker build/runtime rejects the alias or D1 proxy, revise the test harness based on the actual CI logs; do not weaken the assertion or silently fall back to the in-memory helper test.
 - No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
+
+
+### Internal Worker/D1 acknowledgement-loss verification — 2026-11-04
+
+- [x] CircleCI `ci/circleci: verify` passed on exact PR #70 head `d559666b4c2afe765f629324440d7a131ff5391e`.
+- [x] The branch's CircleCI path runs the ordinary Cloudflare Worker build and server-transport check, then `test:http-rpc-security`; that command builds the isolated `worker-fault-test` variant and runs the HTTP RPC suite with the explicit fault flag.
+- [x] The HTTP RPC test seeds a separate accepted order, sends the fault header for that order, and verifies the Worker log marker emitted only after the real D1 `batch()` resolves and before the synthetic acknowledgement error is thrown. The handler then completes through its primary readback/recovery path.
+- [x] The same run verifies one allocation, one commission event, four distinct TAHAWY component accruals, zero TAHAWY snapshot mismatches, unchanged settlement/reward row counts after replay, and zero rewards outside `held`. The separate routed-order response-drop/replay case remains in the same test run.
+- [x] This closes the previously open integration-test gap for the specific internal D1 commit-then-throw path exercised through the exported `updateOrderStatus` Worker RPC on local D1. It does not claim coverage of every possible D1 failure mode or a remote/production database.
+- [x] PR #70 remains Draft and GitHub reports it mergeable against its current base at this checkpoint. PR #71 remains Draft and non-mergeable; no branch reconciliation or merge was performed.
+- No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
