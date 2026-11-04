@@ -2784,3 +2784,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] CircleCI `ci/circleci: verify` subsequently reported **success** on exact head `6810f021be541c7bcdef20db1d8fc1dfb74aa067`.
 - [x] The transient failure observation was superseded by this exact-head success; no failure cause is asserted.
 - [x] No source/runtime or database schema changed in this documentation-only review.
+
+
+## Product writer boundary audit — PR #72 — 2026-11-04
+
+- [x] Re-opened exact PR #72 head `ae1365d1ad03704bf746d115e9eabd7166087054` and checked product/order writes in `commerce.functions.ts`, plus merchant dashboard, storefront and developer route sources.
+- [x] Only product INSERT in the commerce API is `createProduct`: EGP-only, literal precision 2. Product UPDATEs are limited to status/deletion metadata and stock changes; no price/currency update or product DELETE was found in that module.
+- [x] Order placement compares the current product price/currency in the inventory-claim UPDATE and copies price/currency into order snapshot fields. Precision-definition provenance is still absent.
+- [ ] Scope remains bounded; do not claim repository-wide absence of import/admin/external writers until remaining application modules and migration/trigger paths are checked.
+- [ ] Documentation only. No runtime/schema change, migration, financial movement, deployment or merge.
