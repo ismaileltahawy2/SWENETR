@@ -3166,3 +3166,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Recorded the required version-aware FX and TAHAWY contracts in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No runtime or database behavior changed.
 - Documentation commit: `4b9649708ba5be83353cd6a45a0753cfaba25546`.
 - CircleCI status on the preceding head `a83fd067e2df0c93cef57b3cdfd78c5af35d46f1` was subsequently observed as **Success** (`ci/circleci: verify`). The new documentation-only head requires its own exact-SHA check.
+
+
+## 2026-11-04 — Product/order/commission-allocation writer audit
+
+- Inspected `createProduct`, `placeOrder`, and the fulfillment-time `commission_allocations` writer on exact pre-audit head `04ca1b7a604c79f00932b568be77a7495fe94cd5`.
+- Confirmed product price conversion is explicitly two minor digits and EGP is hard-coded, but product rows do not persist `currency_minor_digits` or `currency_definition_version`.
+- Confirmed order creation copies amount and currency from the product in the stock/order batch, but no precision/version snapshot is copied or checked by the product compare-and-swap.
+- Confirmed fulfillment inserts the commission allocation with currency and monetary components but no precision/version tuple; fulfillment replay verification likewise needs the tuple added.
+- Compared these source facts with the already documented snapshot contract in `CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` and schema-to-UI inventory. The contract is still design guidance, not implemented schema/writer behavior.
+- Added the exact writer findings, required propagation, and regression cases to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation commit: `dc9145de8d086cb266da7b99ec617a6d18b309a2`. No code/schema/migration or financial behavior changed.
+- CircleCI success on prior exact head `04ca1b7a604c79f00932b568be77a7495fe94cd5` does not establish status for this new documentation head; check the exact SHA separately.
