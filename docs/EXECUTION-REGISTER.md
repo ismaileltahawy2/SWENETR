@@ -3368,3 +3368,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Counted 49 explicit trigger declarations in this bounded batch, including 0121 recreated trigger definitions. No complete currency precision + immutable definition-release tuple was added to route/order/allocation/TAHAWY descendants.
 - Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. Documentation/static inspection only; no migration executed, tests run, runtime/schema/fixture/financial behavior changed, payout/settlement/conversion/deployment/money movement performed.
 - PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+
+
+## 2026-11-04 — SQL migration inventory, batch 7 (0122–0136)
+
+- Baseline exact PR #72 head: `0ad2d5b23f4fd204a385e16d1b46d274ef7382ff`; CircleCI `ci/circleci: verify` reported **Failure** on the exact baseline; no GitHub Actions runs were returned. No failure root cause is inferred from the status-only result.
+- Inspected 16 actual migration files from 0122–0136. Prefixes 0122 and 0123 each have two distinct files; 0133 is absent.
+- Recorded Association exact-canonical-product three-sale eligibility; stockout persisted-sales/year/notification/order evidence guards; referral held-reserve reclassification and append-only settlement header/line ledgers; net referral reserve balance view and destination replacement conservation; update-side reclassification requirements; post-settlement v2 referral attribution immutability; canonical commit timestamp/idempotency; and versioned attribution JSON contract.
+- The reserve reclassification migration is schema/guard design only and explicitly adds no runtime writer or payout enablement. The snapshot JSON still lacks currency minor digits and immutable definition-release identity; aggregate SQLite SUM safety remains unproven.
+- Counted 33 explicit trigger declarations in this bounded batch and one view. Findings appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation/static inspection only; no migration changed/executed, no tests run, no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement.
+- PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
