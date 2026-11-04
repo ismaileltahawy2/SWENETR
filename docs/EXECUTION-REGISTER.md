@@ -3603,3 +3603,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - This is test-only scaffolding: no production migration, writer, ledger, source state, payout, or money movement was changed.
 - Test file is committed but **not executed** in this environment. CI for the new head is pending. Do not mark the prototype passing until the actual run result is available.
 - Remaining gates: D1/Worker concurrency, rollback fault injection, exact readback/audit, production source-family adapters and immutable currency-definition release provenance, and a separately versioned bridge for compatibility with the legacy full-reversal TAHAWY book and migration `0079` terminal-state guards.
+
+
+## 2026-11-05 — Partial-reversal prototype coverage extended
+
+- Extended the disposable SQLite test schema with independent source-level cumulative caps, transaction rollback after a simulated post-insert failure, and a minimal legacy full-compensation terminal-state guard model. Exact partial sums deliberately do not authorize terminal source-state changes in that model.
+- Added immutable source financial provenance checks for amount, currency, minor digits, and currency-definition version. The large-value fixture now seeds its source amount up front rather than rewriting source facts.
+- These remain authored tests in an isolated prototype. They have **not been executed** here; the legacy guard case is a minimal model, not an integration run of migrations `0072`/`0079`; D1 concurrency is not proven. CircleCI remains pending for the current PR head.
+- No production migrations, source tables, reversal ledgers, application writers, terminal-state transitions, payout, or financial movement were changed.
