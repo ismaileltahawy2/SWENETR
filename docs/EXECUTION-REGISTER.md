@@ -3562,3 +3562,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Rate-version and split-version are independent dimensions and must remain separate in the future integrated snapshot contract.
 - Settlement's SQL SUM checks are allocation-scoped and bounded by the source referral allocation; do not conflate them with the distinct owner-wide Budget Surplus aggregate/pagination risk.
 - Static review only; no runtime/schema/test changes and no tests run in this pass. No payout, merge or deployment.
+
+
+## 2026-11-05 — Partial reversal persistence gate
+
+- The current `partial-ledger-reversal.ts` implementation is a pure BigInt validator requiring exact currency, source-minor-digit and currency-definition-version equality across original/prior/candidate amounts. Its focused unit tests were inspected, not executed.
+- PR #72 changed-file inventory contains no partial-reversal migration, source-specific append-only reversal table, D1 writer/API endpoint, or terminal-state bridge. Therefore no operational reversal workflow exists from this code alone; it must not authorize any source status transition, reserve release, refund, payout or money movement.
+- Continue to treat the source-specific schema, direct-SQL enforcement, serialized transaction, idempotent primary readback, concurrency/fault-injection tests and TAHAWY legacy full-reversal bridge as hard design gates. Preserve migrations 0072/0079 unchanged.
+- Static review only; no reversal persistence or test execution occurred.
