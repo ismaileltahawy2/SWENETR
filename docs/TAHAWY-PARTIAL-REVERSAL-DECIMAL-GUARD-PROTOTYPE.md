@@ -70,3 +70,12 @@ No application code, production migration, source row, reversal row, claim statu
 Migration `0118_association_tahawy_floor_remainder_surplus.sql` extends the same recursive decimal-string pattern to sum both `association_reward_tahawy` and `budget_surplus_tahawy_entries` against the Association allocation pool. The existing Association pool test verifies that exact floor shares plus the one-unit remainder are accepted and a further unit is rejected. This confirms the project already uses the same arbitrary-precision technique across two destination tables in one shared pool.
 
 This still is not a per-source reversal cap: a reversal prototype must sum only rows whose FK identifies the same source entitlement, and must not include or reverse Budget Surplus as a beneficiary reward. The Association surplus aggregate is evidence of reusable arithmetic, not permission to merge the two ledger families.
+
+
+## Isolated SQLite prototype artifact added
+
+An isolated, in-memory-only Bun SQLite test prototype was added at `tests/partial-ledger-reversal-sqlite-prototype.test.ts`. It creates disposable source and reversal tables (not production schema) and adapts the existing recursive decimal-string aggregate pattern to one `source_id` at a time. The prototype includes database triggers for source FK/context/status matching, canonical positive TAHAWY integer strings, cumulative source cap, same-key changed-payload conflict, and immutable reversal rows.
+
+The authored test cases cover: a partial row below source value; multiple rows summing exactly to source value while source status remains unchanged; one-unit overrun rejection; arithmetic beyond JavaScript safe integer range; malformed values; currency/precision/definition-version mismatch; unknown or terminal source; same-key identical replay; same-key changed payload; direct SQL over-cap rejection; and UPDATE/DELETE rejection.
+
+**Execution status:** the test file has been committed but has not been run in this environment. Therefore this is a prototype implementation and test specification, not a verified passing test. It does not yet cover concurrent D1/Worker transactions, injected rollback after append, integration with the legacy full-reversal book/terminal-state trigger, immutable production source provenance, or a production writer/readback/audit boundary. No production migration or ledger table was added.
