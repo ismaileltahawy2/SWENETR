@@ -12,7 +12,7 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The platform commission is calculated separately as 1% of gross sale value and is not a merchant price uplift.
+- Preserve the merchant-listed product price. The platform commission for new eligible sales is 2.5% of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer; it is not a merchant price uplift. Historical 1% allocations remain unchanged.
 - Commission policy for new eligible sales: 2.5% (250 basis points) of eligible gross sale value, calculated separately from the merchant-listed price and borne by the buyer under the approved checkout policy. Split the resulting commission 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. New allocations snapshot commission-rate-v2-250bp independently from commission-split-v2-50-20-20-10; historical 1%/100bp and 50/40/10 records remain immutable historical versions and are never recalculated.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
