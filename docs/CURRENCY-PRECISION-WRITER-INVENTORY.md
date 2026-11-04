@@ -2055,3 +2055,18 @@ A focused static review of the current branch confirmed the following end-to-end
 Propagate the exact immutable tuple `(currency_code, currency_definition_release_id, minor_digits)` from the order snapshot into commission allocation and all four component accruals/reserves, then into referral settlement header, attribution snapshot, referral rewards, path contributions, transaction route-role evidence, reserve reclassifications and Budget Surplus. Enforce exact tuple equality at source eligibility, destination writes, retries and readback. Preserve separate commission-rate and commission-split versions. Legacy unknown precision must remain unknown and block precision-dependent conversion/settlement; do not infer it from currency code or runtime Intl.
 
 **Disposition:** source/migration/test-fixture static inspection only. No runtime code, schema, migration, fixture, registry, backfill, payout, merge or deployment changed. No tests were run during this pass.
+
+
+## Partial-reversal code-to-persistence boundary — 2026-11-05
+
+The current PR file set and source review establish a strict distinction:
+
+- `src/lib/commerce/partial-ledger-reversal.ts` is a pure validator. It accepts canonical decimal strings, uses BigInt coefficients, and requires original/prior/candidate rows to match currency, source minor digits, and `currencyDefinitionVersion`. It enforces cumulative reversal not exceeding the original earning.
+- `tests/partial-ledger-reversal.test.ts` covers pure arithmetic, currency/precision/version mismatch, canonical amount validation, bounded integer length and large exact TAHAWY-style values. These tests were inspected but not executed in this pass.
+- PR #72's changed-file inventory contains the pure helper and its unit test, plus the schema design document, but no partial-reversal persistence migration, source-specific reversal table, D1 writer, API endpoint or terminal-state bridge.
+- Consequently, the helper's precision-version checks are not yet connected to authoritative database source facts. It must not be described as an operational reversal workflow and cannot authorize reserve/reward status changes, settlement, refund, payout, or money movement.
+- The design document already specifies source-specific append-only tables, source-row FKs, DB-enforced cumulative caps, idempotent readback, concurrency/fault-injection tests, and the separate TAHAWY full-reversal compatibility bridge. These remain prerequisites, not implemented behavior.
+
+**Next gate:** finish the immutable source precision tuple design first; then build source-specific writer/migration contracts with exact parent joins and DB guards. Preserve migration 0072/0079 legacy TAHAWY behavior. No generic polymorphic source table, no TypeScript-only trust for direct SQL, and no activation before Worker/D1 concurrency and bypass tests pass.
+
+**Disposition:** static code/file-inventory review only. No reversal persistence or execution was added; no tests were run.
