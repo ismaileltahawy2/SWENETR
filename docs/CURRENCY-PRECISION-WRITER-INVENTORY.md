@@ -550,3 +550,27 @@ The combined migration and application audit supports the following implementati
 7. **Activation gate:** adding currencies or changing an exponent requires an owner-approved registry authority, release/effective-date policy, provisioning permissions, audit trail, rollback/forward-correction policy, and test fixtures. No FX provider or remote snapshot creator is implied by this registry.
 
 **Owner decisions still required before migration design is frozen:** (a) approve the registry authority and who can activate a release; (b) confirm that product price/currency edits, if later enabled, apply prospectively to new orders only; (c) choose the explicit legacy unresolved treatment and whether unresolved rows are blocked from claims/conversions or displayed with a warning. Until those decisions are recorded, retain current EGP-only product creation and do not add schema.
+
+
+
+## 2026-11-04 — Exact currency display-consumer audit at PR #72 head
+
+**Scope:** read-only inspection of `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src/routes/developer.tsx`, and `src/lib/commerce/currency-minor-units.ts` at the PR #72 branch head. This is a bounded UI-consumer audit, not a claim that every display surface in the repository has been enumerated.
+
+### Confirmed consumers
+
+| Surface | Current behavior | Provenance gap | Required implementation condition |
+|---|---|---|---|
+| Public storefront — `src/routes/index.tsx` | `money()` formats with `Intl.NumberFormat`, caps fraction digits at 2, and divides every minor-unit amount by 100. Product rows provide `price_minor` and `currency`, but no stored exponent/version. | Assumes all currencies have exponent 2; cannot correctly display a future non-2-digit currency or distinguish historical definition releases. | Public product read model must return the product's immutable exponent and definition release; formatter must divide and format using that exact context. Legacy NULL provenance must show an explicit unverified state rather than infer 2. |
+| Merchant workspace — `src/routes/dashboard.tsx` | `money()` formats with `Intl.NumberFormat`, caps fraction digits at 2, and divides every amount by 100. Used for merchant product prices and stockout-route candidate prices. | Same implicit exponent-2 assumption; candidate/product read types do not expose a definition release. | Product and candidate read models must carry the source snapshot; all displayed minor-unit values must use the exact source exponent/version. |
+| Owner/developer Budget Surplus — `src/routes/developer.tsx` | `formatMinor()` resolves fraction digits from current runtime `Intl.NumberFormat`, then divides by `10 ** digits`. | Uses mutable runtime metadata instead of the persisted source definition; a later ICU/runtime update could change historical display interpretation. | Owner ledger response must include stored exponent/version per row/context; group and format only within identical currency + exponent + definition release. NULL legacy rows remain visible with the approved warning and are excluded from precision-dependent operations. |
+| Runtime helper — `src/lib/commerce/currency-minor-units.ts` | `getCurrencyMinorDigits()` uses runtime `Intl.supportedValuesOf` and `resolvedOptions().maximumFractionDigits`, failing closed if metadata is unavailable or outside 0–4. | It validates runtime metadata but does not identify an owner-approved official source or immutable project release. | Keep it out of the financial source-of-truth role. A future server-side registry resolver must return a verified immutable release and be activated only under the owner-approved governance gate. |
+
+### Read-only conclusion and gates
+
+- Current product creation remains EGP-only, so the hard-coded exponent 2 is consistent with today's narrow product writer but is not a general multi-currency implementation.
+- The public storefront and merchant dashboard are not ready to display arbitrary currency precision; the owner/developer ledger is also not historically stable because it resolves precision from runtime metadata.
+- Do not patch individual formatters in isolation. The coordinated implementation must extend product/order/allocations and every financial descendant, server read models, grouping keys, and all UI formatters together.
+- The owner-approved legacy policy applies to all these surfaces: keep authorized historical records visible, show an explicit unverified-precision/definition warning, and block operations requiring exact provenance. Never silently assume two digits or infer from current Intl/ICU.
+- The owner-approved currency governance policy applies to any future registry implementation: documented official source evidence, immutable releases, owner-only approval/activation, and no autonomous AI/automation activation. No particular official dataset/provider has yet been selected.
+- No UI code, schema, runtime metadata, currency support, financial data, or conversion behavior was changed by this audit.
