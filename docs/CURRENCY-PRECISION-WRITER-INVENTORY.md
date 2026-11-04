@@ -782,3 +782,27 @@ The partial-reversal validator's required provenance tuple is not yet available 
 - Do not make these changes until the coordinated schema/writer migration can supply the immutable values. Legacy NULL rows must be shown as unresolved/legacy where safe, not silently formatted using current runtime metadata.
 
 **No runtime, UI, schema, migration, registry, ledger, claim, reversal, payout, reserve, FX, or deployment behavior changed in this audit.**
+
+
+## 2026-11-04 — FX reporting conversion and TAHAWY aggregation API follow-through
+
+**Reviewed exact head:** `a83fd067e2df0c93cef57b3cdfd78c5af35d46f1`. Static source and test inspection only.
+
+### FX reporting conversion
+
+1. `createOrderReportingConversion` derives the amount and source currency from an authenticated merchant's fulfilled order, and resolves source/target minor digits through `getCurrencyMinorDigits` (Intl/ICU runtime metadata).
+2. `persistCurrencyConversion` re-reads the immutable rate snapshot and validates arithmetic/retry identity, but also resolves precision through the current runtime metadata. The persisted conversion row stores source/target minor digits and `conversion_rule_version`, but no source/target currency-definition version.
+3. The conversion writer explicitly restricts this route to `reporting` and `comparison`; application and database guards block settlement conversions. Preserve that boundary. These findings do not authorize FX settlement or a provider.
+4. The existing SQLite Bun tests cover immutable conversion identity, exact retry, concurrency, ambiguous acknowledgement/readback, int64 bounds, snapshot matching, precision mismatch against runtime metadata, and settlement blocking. They do not prove Worker/D1 behavior or historical currency-definition reproducibility.
+5. Required future contract: source exponent/version must be loaded from immutable order currency snapshot; target exponent/version must be loaded from the approved immutable target currency-definition release bound to the conversion/rate evidence. Persist both definition versions with each conversion and include them in retry equality, readback, and audit. Never reconstruct a historical exponent from current Intl/ICU.
+
+### TAHAWY aggregation API and pure helper
+
+1. `getMyTahawyAggregationLedgerStatus` selects `source_currency` and `source_minor_digits` only; it does not load a currency-definition version.
+2. `summarizeTahawyAggregationByCurrencyContext` keys groups as currency + minor digits. Its tests prove separation of different currencies and different exponents, but not two immutable definition versions with the same currency/exponent.
+3. Add required version to the typed ledger entry, validation, grouping key, stable ordering, API output, and test fixtures. Add a regression case with identical currency/exponent and distinct versions; it must yield two contexts and must never aggregate their TAHAWY values.
+4. Preserve exact decimal-free TAHAWY strings and BigInt aggregation. Do not add SQL SUM, Number coercion, FX, issuance, threshold activation, or live-currency settlement.
+
+### Implementation dependency
+
+These are source gaps, not isolated formatting defects. Do not patch runtime Intl use or add optional version fields without the coordinated schema and authoritative source writers. New records must capture the approved immutable definition at source creation; legacy NULL/missing context remains unresolved and fail-closed for precision-dependent operations. No code, schema, migration, ledger, FX, claim, reversal, payout, or deployment behavior changed in this audit.
