@@ -374,3 +374,24 @@ A focused source review of `partial-ledger-reversal.ts` and its unit tests ident
 Before any writer is implemented, each source-specific adapter must bind the validator input to a server-resolved source family, exact source-row identity, amount representation/unit, and authoritative amount/context loaded from that source. The caller must not choose or relabel the unit. Prefer source-family-specific adapters/types (or an explicit closed unit discriminator) and reject incompatible amount representations before arithmetic. Preserve separate foreign-keyed reversal tables and source-specific database guards; do not turn the generic helper into a polymorphic persistence API.
 
 This is a static code/test inspection and design clarification only. No code or test was changed or executed; no schema, source record, reversal, payout, reserve release, or financial state changed.
+
+
+## Referral reward and reserve-reclassification source-unit audit — 2026-11-05
+
+### Verified writer contract
+
+- `referral-settlement-writer.ts` builds tree rewards, transaction-referral rewards, tree path contributions, route-role evidence, Budget Surplus entries, and reserve reclassification rows from the verified held reserve/allocation attribution.
+- Every one of these monetary row contracts currently stores `amount_minor` and `currency`, but none stores `source_minor_digits` or `currency_definition_version`. The settlement header and attribution snapshot likewise carry currency without the immutable precision tuple.
+- The settlement exact-readback projections compare these same monetary identity/value fields, but cannot compare precision release identity that is not persisted.
+- `referral-settlement-sql.ts` exposes a closed server-owned bulk INSERT table/column allow-list. This is a useful identifier boundary, not a source-unit or currency-provenance guard.
+
+### Reversal design consequence
+
+- A reversal of a tree or transaction-referral reward must bind to that exact reward row, not merely to the aggregate reserve or allocation. A reversal of a reserve reclassification must bind to the exact reclassification row and its destination/source relationship; it must not be treated as a second reversal of the reserve itself.
+- The source-family/unit discriminator must be resolved by a source-specific adapter from the persisted table contract. Current reward and reclassification rows do not yet persist the approved currency precision release, so they are not eligible for precision-aware reversal until the integrated order → allocation → reserve → settlement → reward/reclassification snapshot contract is implemented.
+- The existing settlement conservation checks and reserve reclassification caps remain distinct invariants. A reversal design must not subtract reward reversals from the reserve a second time or allow the same economic amount to be reversed once at reserve level and again at destination level without an explicit conservation bridge.
+- The SQL bulk-insert allow-list tests validate identifier/column shape only. They do not establish database-level append-only reversal enforcement, direct-SQL bypass resistance, idempotency, or concurrency caps.
+
+### Status
+
+Static source/schema-contract review only. No migration or schema was changed; no tests were executed; no reward, reclassification, reserve, reversal, payout, or financial status was changed.
