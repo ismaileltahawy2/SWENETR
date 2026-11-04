@@ -3314,3 +3314,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added the bounded findings and limitations to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. The extraction is not a full SQL AST and does not establish complete coverage or runtime behavior.
 - Documentation commit: `e341c461818b7b56b3104415bde5dad341aef4de`. No SQL migration was changed/executed; no tests were run; no application/schema/financial behavior changed. Exact-head CI must be checked separately.
 - Next ordered batch: migrations 0031–0060, then continue lexically through all 155 files before declaring the structured SQL inventory complete. PR #72 remains Draft/unmerged; PR #71 remains independent. SIX raw binary evidence and separate owner approval remain blockers for registry DDL/activation.
+
+
+## 2026-11-04 — SQL migration inventory, batch 2 (0031–0061)
+
+- Refreshed PR #72 before this pass. Exact baseline head: `6d7f36e97978f861f468134debaad46d8642f559`; CircleCI `ci/circleci: verify` reported **Success** on that exact SHA. No GitHub Actions workflow runs were returned. PR #72 remained open/Draft/unmerged; PR #71 remained independent and untouched.
+- Inspected the actual migration files from 0031 through 0061 at the baseline tree. The tree contains 155 SQL migrations overall; prefix 0054 is absent, so the inventory records the gap rather than assuming a file exists.
+- Recorded ledger immutability, reserve and Association pool conservation, allocation/order/currency matching, Association eligibility, positive amounts, terminal-state and payout fail-closed guards, settlement-conversion fail-closed guard, currency-code shape validation, and safe-integer amount boundaries.
+- Counted 56 explicit trigger declarations in this bounded batch (0031–0059 and 0061). Migration 0060 adds nullable order idempotency key plus a partial unique index; 0061 adds commission-basis/sale-total guards. This is not a repository-wide trigger count or full SQL AST analysis.
+- The batch adds no currency minor-digit/immutable definition-release tuple. Three-letter code shape and JavaScript safe-integer limits do not establish currency precision lineage or arbitrary-precision accounting.
+- Findings and limitations appended to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation-only inventory work. No migration was changed or executed; no tests were run; no runtime/schema/fixture/registry/activation/backfill/settlement/payout/deployment/money movement occurred. SIX raw artifact bytes/checksum and separate owner activation approval remain outstanding gates.
+- PR #72 remains Draft/unmerged. PR #71 remains independent and untouched.
