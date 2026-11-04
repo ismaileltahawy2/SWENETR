@@ -2562,3 +2562,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains CircleCI failure; root cause is not diagnosed in the available evidence.
 - [ ] Continue the remaining repository-wide consumer/fixture audit and resolve the stacked-branch divergence before treating the PR stack as integrated. No migration until P0-A/P0-B are closed.
 - No migration, local test execution, production data change, reserve release, payout, merge, or deployment was performed in this checkpoint.
+
+## CI status refresh — 2026-11-04
+
+- [x] PR #71 documentation commit `b7059af05170ed65efcf0558790c9b1c8f27def4` subsequently completed CircleCI successfully; its earlier pending state is superseded.
+- [x] PR #71 code/test commit `3a366181edb4c70902ac58ad6f7e91592495d9ab` remains CircleCI success.
+- [ ] The newer execution-register commit `6f3f56ad7e73870061b0c0f0cbb6d5b3b8c04e4f` reports CircleCI pending. The following inventory commit `e11f0a2216cf067e8c5e92f3f7272258e8d767b7` has no status record visible yet.
+- [ ] PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains CircleCI failure. No root cause is confirmed.
+- No code test was run locally in this source/documentation pass; no schema, reserve, reward, payout, deployment, or merge state changed.
