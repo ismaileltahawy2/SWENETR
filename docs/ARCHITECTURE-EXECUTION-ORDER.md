@@ -404,3 +404,17 @@ PR #72 head `308bb376711fbec2a996f45bfd050ada6f77628a` was rechecked and CircleC
 6. Preserve allocation-scoped conservation guards and all existing fail-closed legacy/reversal controls.
 
 This is a source/documentation checkpoint only. No isolated UI formatter, read-model schema, registry migration, currency activation, backfill, settlement, payout, merge or deployment is authorized. Any documentation commit created after this check requires its own exact-head CI result.
+
+
+## 2026-11-05 — Atomic order precision snapshot and retry gate
+
+The order writer's stock compare-and-swap, order INSERT, creation event and optional route snapshot are committed as one D1 batch. The order stores currency and minor amounts but no immutable currency-definition release ID. Early idempotent replay and concurrent unique-key reconciliation likewise have no release tuple to compare. Therefore the eventual precision snapshot is not a separate post-order update: it must be captured from the source product context, validated and inserted atomically with the order, then included in both retry readbacks and all immutable order projections.
+
+Preserve these constraints:
+1. Product price/currency edits affect only newly created orders; never rewrite historical order facts.
+2. The existing stock compare-and-swap, creation-event sentinel, route snapshot guards and rollback behavior remain in the same atomic batch.
+3. An idempotent retry reuses only the originally committed currency/release/exponent tuple; it must not consult a newer active registry release and silently reinterpret the prior order.
+4. Historical orders lacking authoritative release evidence remain unknown; do not infer a release from the currency code, current ICU, or present-day product value.
+5. Propagate the exact source tuple to commission allocation, FX evidence, TAHAWY claims/reversals and financial reports under the integrated registry design.
+
+This is an architecture requirement derived from static source inspection, not implementation authorization. No order writer, schema, test, registry, or historical row changed.
