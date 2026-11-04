@@ -511,3 +511,36 @@ A targeted review was completed for representative early, financial-ledger, refe
 - [ ] P0-A remains open: the full migration DML census, all non-template SQL builders, production reader/writer provenance, and the currency precision snapshot implementation gates remain outstanding.
 
 No historical migration was edited. No production migration, payout, reserve release, reward release, live-currency transfer, or deployment was performed.
+
+
+
+## Follow-on financial provenance audit — 2026-11-04 03:04 UTC
+
+### Current PR-head reconciliation
+
+- [x] Re-read PR #70 and PR #71 metadata and exact-head CI statuses. PR #70 remains Draft/open at `36cc7398669da7267b62fdf62ffdc16c4c9133fb`, with CircleCI success. PR #71 remains Draft/open at `5fb47564433566e5d7d7b3f017dfcbccb719f2df`, with CircleCI success.
+- [x] Corrected the execution checkpoint for this review: the prior appendix's `a6d0b849...` head is no longer the current PR #71 head. Do not cite that older SHA as the current branch state.
+- [x] PR #71 remains 48 commits ahead and 13 behind its PR #70 base branch at this checkpoint; no merge, rebase, base change, or force-push was attempted.
+
+### Closed SQL identifier contract — source review
+
+- [x] Reviewed the current `referral-settlement-sql.ts` allow-list: six table names each map to one exact ordered column list. The builder rejects unknown table names and any incomplete, reordered, or unknown column list before producing SQL.
+- [x] Rechecked all six `addBulk` call sites in `referral-settlement-writer.ts`; each uses a literal table and literal ordered column list. JSON row values remain bound through `json_each(?)`; the writer's bounded payload and affected-row/readback checks remain in place.
+- [x] Reviewed `tests/referral-settlement-sql.test.ts`: positive construction plus runtime rejection tests cover unknown table, unknown column, incomplete list, and reordered columns.
+- [ ] Additional hardening opportunity: type the wrapper's table parameter as `ReferralSettlementBulkTable` and add one positive contract test for each of the six tables. Runtime validation is already present; this is type-level and coverage strengthening, not a currently observed identifier injection path.
+
+### Confirmed P0 currency-provenance defects still open
+
+- [ ] `recordMyTahawyAggregationChoice` still obtains `sourceMinorDigits` through `getCurrencyMinorDigits(source.currency)` at claim time. It does not join the source entitlement to its exact `commission_allocations` row to read immutable `currency_minor_digits` and `currency_definition_version`. The claim-book insert/readback also carries no source definition version. This remains a fail-closed provenance defect for historical precision and must be fixed before precision-dependent claims can be accepted.
+- [ ] `getMyTahawyAggregationLedgerStatus` reads and groups claims by `source_currency` + `source_minor_digits` only. `summarizeTahawyAggregationByCurrencyContext` likewise keys by those two fields and has no `currency_definition_version`; distinct versioned definitions could therefore be conflated if the schema later admits them.
+- [ ] `getOwnerBudgetSurplusLedger` currently selects minor-unit rows without stored precision/version, groups minor-unit totals by `currency,bucket_key`, and groups TAHAWY counts by `currency,component_key`. Its TAHAWY rows also omit source definition version. The owner projection and grouping contract must include the immutable source context.
+- [ ] `createOrderReportingConversion` / `persistCurrencyConversion` currently resolve source and target minor digits through the runtime currency registry and validate against that current metadata. This is reporting/comparison only (settlement is rejected), but it is not yet a historical source-provenance contract. Source precision must derive from the order snapshot; target precision must derive from the exact versioned target-currency/rate context. Do not enable settlement conversion as part of this correction.
+- [ ] The current source files confirm these are implementation gaps, not merely missing documentation. No precision migration has been authored or applied in this checkpoint.
+
+### Migration audit boundary
+
+- [x] The repository tree at current PR #71 head contains 155 SQL migration files.
+- [ ] The full lexical DML census remains incomplete: all migration INSERT/UPDATE/DELETE/UPSERT statements, seed/backfill operations, table rebuilds, trigger replacements, and their populated-history fixtures must be enumerated before authoring the currency precision migration.
+- [ ] Do not edit historical migrations or backfill legacy precision by assuming EGP has two minor digits. Legacy NULL precision/version must remain readable but fail closed for precision-dependent claims and reversals.
+
+No code, schema, migration, ledger row, reserve, reward, payout, production data, or deployment was changed in this audit checkpoint.
