@@ -1223,3 +1223,37 @@ This follow-up re-opened the live source files on the exact PR head after the pr
 5. Only after the complete matrix and source evidence are reviewed should the coordinated migration proposal be finalized for owner approval. No schema or writer implementation is authorized by this audit.
 
 Static source inspection only. No tests were executed and no code, schema, migration, fixture, registry release, currency activation, backfill, FX settlement, TAHAWY claim/reversal, payout, or financial movement changed.
+
+
+## 2026-11-04 — Full migration-path first-pass monetary scan (exact head `0b62f1a6c056329f7a83fbc4ea375a3ad7201959`)
+
+A deterministic recursive Git tree listing returned 155 SQL migration files through `0151`. Each listed migration file was opened in ordered batches and scanned for table/column/trigger definitions and monetary/currency/TAHAWY/rate references. The duplicate historical prefixes `0116`, `0117`, `0118`, `0119`, `0122`, and `0123` are separate files and remain untouched. This is a broad first-pass migration scan; it is not yet a fully normalized SQL AST inventory or proof that every SQL expression and indirect view dependency has been classified.
+
+### Monetary roots and descendants confirmed in the migration history
+
+- **Catalog and order roots:** `products.price_minor,currency`; `orders.unit_price_minor,total_minor,commission_basis_minor,currency`. Existing constraints and immutability guards protect amount arithmetic and source snapshots, but no currency minor-digit + immutable definition-release tuple is present.
+- **Commission source:** `commission_allocations` stores gross, commission, project, referral, Association, tree-referral and transaction-referral minor amounts plus currency. Separate commission-rate version and split-rule version controls exist; neither is a currency-definition release.
+- **FX evidence:** `exchange_rate_snapshots` stores source/target currency and scaled rate; `gold_reference_price_snapshots` stores currency and scaled minor-unit gold price. Timestamp, identity, rule-version, and conversion idempotency guards exist, but the currency-definition release identity is not pinned independently for both FX legs.
+- **Association/reserve/surplus:** `association_pool_rewards`, `commission_reserves`, `budget_surplus_entries`, and their TAHAWY companion books retain currency and amount but no complete immutable precision-release tuple. Existing allocation currency matching, positive/safe-integer bounds, conservation, terminal-state, and fail-closed payout guards must be preserved.
+- **Referral and settlement:** `referral_tree_rewards`, `transaction_referral_rewards`, `commission_referral_settlements`, `commission_reserve_reclassifications`, settlement audit events, and `referral_tree_reward_path_contributions` retain amount/currency and route/beneficiary/audit evidence. Settlement attribution JSON explicitly validates currency, but the reviewed guards do not establish a minor exponent + definition release identity.
+- **TAHAWY:** `commission_component_accruals`, `association_reward_tahawy`, `budget_surplus_tahawy_entries`, and `tahawy_aggregation_book_entries` preserve exact decimal-free TAHAWY text and source context. The aggregation book has source currency/minor digits and exact source amount, but the reviewed migration path does not add the immutable source currency-definition release ID. Keep TAHAWY arithmetic as exact text/BigInt; do not substitute SQLite SUM or JavaScript Number.
+- **Stockout route evidence:** route chains, hops, intents, fulfilled evidence, and notification audit structures are predominantly attribution/operational evidence. They must continue to reference the immutable product/order snapshot and must not independently re-resolve a changed currency definition.
+- **Historical safety controls:** the migration history includes safe-integer bounds, immutable financial facts, exact allocation caps/conservation, replay/idempotency, audit-before-commit, and disabled payout/settlement gates. A currency-provenance migration must extend these controls rather than weaken or replace them.
+
+### Migration-level implications
+
+1. Currency provenance is absent at the root product/order pair, so adding fields only to descendant ledgers would not create trustworthy source-time evidence.
+2. Existing currency equality guards are necessary but insufficient: equal ISO codes do not prove equal exponent or equal immutable definition release.
+3. Settlement snapshots that serialize `currency` must add and validate the complete tuple in a coordinated versioned JSON contract; do not silently reinterpret legacy snapshots.
+4. Rate-source version, gold-source snapshot identity, commission-rate version, commission-split version, and currency-definition release are independent dimensions and must remain separate.
+5. Existing safe-integer guards do not by themselves prove aggregate SQL `SUM` cannot overflow. Read-model aggregation needs a separately bounded or exact aggregation design.
+6. No historical migration file should be rewritten or renamed. Any future additions must follow the repository's lexical migration ordering and preserve duplicate historical numeric prefixes.
+
+### Remaining closure items
+
+- Reconcile this migration scan against a table/column catalogue and all application writer/read-model/replay call sites; verify every descendant and any non-obvious reporting/export projection.
+- Extract full SQL statements for all monetary tables, triggers, and views into a structured matrix and validate migration order on both clean and populated databases.
+- Obtain the official SIX List One original binary bytes and independently verify byte length/SHA-256 before parsing; no raw-byte evidence is currently available.
+- Complete design/legal/accounting review and obtain a separate owner authorization before any registry DDL, seed, release, activation, backfill, or financial writer change.
+
+No migration was changed or executed during this scan. No tests were run. No runtime/schema/fixture/financial behavior changed.
