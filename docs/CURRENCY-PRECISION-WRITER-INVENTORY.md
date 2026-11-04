@@ -1775,3 +1775,36 @@ Baseline: exact PR #72 head `b47e5d75a38e17ba071033aa6fd063b4831e0a23`; static s
 5. Only then prepare a single coordinated additive precision migration and request explicit owner authorization. No partial migration, activation, backfill, payout, or deployment is included in this audit.
 
 No code, migration, test, fixture, or database state was changed or executed in this pass.
+
+
+## API and UI read-model audit — 2026-11-05 (continued)
+
+Baseline: exact PR #72 head `366e318d29e6359d418b87501045cdd443976c92`; bounded review of `src/routes/index.tsx`, `src/routes/dashboard.tsx`, `src/routes/developer.tsx`, and `src/lib/api/commerce.functions.ts`.
+
+### Catalog and merchant money displays
+
+- `listProducts` returns `price_minor` and `currency` only; the product type has no source minor digits or currency-definition release ID. `createProduct` is currently EGP-only and writes `majorToMinorUnits(price, 2)` with literal currency `EGP`. This matches the current product-creation constraint, but it does not create an explicit precision snapshot for later readers.
+- Public catalog `src/routes/index.tsx` formats all prices with `maximumFractionDigits: 2` and divides minor amounts by 100. It receives currency as a field, so any future non-EGP currency would be rendered incorrectly for 0-, 3-, or 4-digit currencies. Current compatibility is limited to the present EGP-only product writer; do not describe the display as multi-currency-safe.
+- Merchant dashboard `src/routes/dashboard.tsx` uses the same fixed `maximumFractionDigits: 2` and `minor / 100` formatter for inventory, order totals, and stockout receiver prices. Its API read models return amount/currency without the immutable precision tuple. This is also only EGP-compatible under the current creation constraint.
+- Merchant dashboard's scenario calculator converts user-entered major EGP values with `Number` and `* 100`. It is explicitly labelled an illustrative decision tool, not persisted financial data; keep it outside the ledger acceptance contract, but do not reuse it for settlement or recorded balances.
+
+### Owner Budget Surplus read contract
+
+- `getOwnerBudgetSurplusLedger` returns up to 500 newest minor-unit entries as JavaScript numbers, while its totals query aggregates all rows using SQLite `SUM(amount_minor)`. The totals type is also `number`; the UI formats them using the running `Intl` exponent. This compounds three separate issues: SQLite signed-64-bit aggregate overflow, JavaScript safe-integer loss, and a precision display that is inferred from current ICU rather than a persisted source tuple.
+- The entry list is explicitly limited to 500, while the totals are unbounded over the ledger. The response does not state the page/truncation boundary, and the UI renders the 500-row slice under the same heading as the totals. The redesigned read contract must expose explicit pagination/has-more metadata and exact totals separately; it must not imply the visible 500 entries are the full ledger.
+- Keep owner authorization server-side. The separate TAHAWY ledger correctly returns exact decimal-free strings and must remain separate from minor-unit totals.
+
+### TAHAWY and reporting API context
+
+- `getMyTahawyAggregationLedgerStatus` groups exact TAHAWY strings by `source_currency` and `source_minor_digits`, but does not include a currency-definition release ID. The read-side grouping therefore cannot distinguish two definition releases with the same currency code and exponent.
+- The TAHAWY claim writer loads source amount/currency from the reward source, then derives `source_minor_digits` by calling `getCurrencyMinorDigits(source.currency)` at claim time. This is still runtime Intl/ICU resolution, not a source-time registry snapshot; the source reward rows themselves do not yet carry the release ID.
+- The reporting FX writer similarly resolves source and target minor digits from `getCurrencyMinorDigits` at conversion time and persists digits but no definition release IDs. Reporting purpose remains distinct from settlement and does not authorize payment conversion.
+
+### Required reader-side acceptance fixtures
+
+1. Catalog, merchant inventory, order history, stockout candidate list and owner ledger must receive verified currency tuple + provenance state from API read models.
+2. Formatting fixtures must cover 0/2/3/4 digits using an explicit approved definition, including exact minor-unit scaling; no runtime ICU lookup is allowed to determine historic display precision.
+3. Legacy records without release ID must be visibly marked unverified and must not be formatted by guessing a major-unit divisor. Keep EGP-only current checkout until the registry-backed migration is accepted.
+4. Owner ledger must distinguish a paginated entry window from all-time exact totals; totals are serialized as canonical decimal strings and grouped by currency, bucket, and definition release. TAHAWY exact strings remain a separate dimension.
+
+No UI/API code, migrations, tests, or database state were changed or executed in this pass.
