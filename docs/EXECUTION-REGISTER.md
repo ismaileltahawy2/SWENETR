@@ -2385,3 +2385,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] PR #70 remains Draft, but GitHub currently reports it mergeable against its current base `ce2d3611926b707bb619c73e85e5b028a1e272ac`. This does not waive the independent finance/legal/payment-provider gates.
 - [ ] The helper-level recovery tests do not replace a full Worker/D1 binding fault-injection test; retain that as a remaining integration verification item.
 - No payout, reserve release, migration, deployment, merge, or production data change.
+
+
+### Fulfillment recovery precision correction — 2026-11-04
+
+- [x] Extended the ambiguous-batch primary readback in `updateOrderStatus` to verify all four TAHAWY component accruals against the immutable allocation snapshot: project, referral_tree, transaction_referral, and association. A mere count of four component rows is no longer sufficient for recovery success.
+- [x] Exact implementation commit: `6339d890edbaa05fd3ea8de8ede4399e2ed2c4c5`.
+- [x] Latest combined GitHub status for that exact head reports CircleCI `ci/circleci: verify` success. GitHub had also briefly exposed an older failed CircleCI status on the same SHA; the latest combined status is success. Do not infer the failure root cause without CircleCI logs.
+- [ ] Existing deterministic tests cover the shared recovery orchestrator; a full Worker/D1 binding commit-then-throw fault injection remains open. The existing HTTP response-drop proxy only drops the response after the Worker handler has returned and is not equivalent to an internal D1 batch acknowledgement loss.
+- No migration, payout, reserve release, production data change, deployment, or merge.
