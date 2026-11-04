@@ -3499,3 +3499,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Existing migrations 0079/0080 enforce compensating-entry-before-source-reversal and immutable terminal source states. Preserve these controls.
 - Admin/correction writer inventory remains incomplete; no claim is made that no such writer exists.
 - Documentation-only audit. No code/schema/fixture/test execution, registry activation, backfill, payout, merge or deployment.
+
+## 2026-11-05 — Owner/admin financial correction boundary audit
+
+- Exact-head review at `9154560d0a8d2b2204dd10bbe07d96e83bad7002` inspected the complete `src/lib/api/` module list, `src/routes/developer.tsx`, Budget Surplus access helper, migrations `0063`, `0081`, `0106`, `0107`, and focused owner/ledger tests.
+- Only owner financial endpoints found are the read-only Budget Surplus ledger and the project-share policy toggle. The toggle changes policy metadata plus an immutable actor audit event; it is not a monetary correction writer. Owner authorization is server-side and fails closed on a missing/mismatched configured owner ID.
+- Budget Surplus rows are allocation-linked, capped, currency-matched, idempotent, immutable and non-deletable. Insert guard enforces positive exact safe-integer amounts. Existing tests cover those constraints, but were not run in this audit.
+- No general admin/owner monetary correction writer was found in the inspected application API and owner route. This is a bounded negative finding, not proof that no migration/import/seed or external correction path exists.
+- Keep the correction path as an explicit architecture gap. Any future correction must be a separately authorized, reason-coded, idempotent compensating entry with actor/evidence lineage; do not weaken immutable ledger triggers or directly edit/delete original facts.
+- Owner Budget Surplus reader remains unpaginated beyond its 500-row detail cap and exposes all-time SQL SUM totals as JS Number, grouped by currency/bucket but not definition release. Exact BigInt aggregation, canonical integer-text output, release grouping and explicit pagination remain required.
+- Static source/schema/test inspection only. No tests were executed; no code, schema, fixtures, database, registry, backfill, payout, merge or deployment changed.
