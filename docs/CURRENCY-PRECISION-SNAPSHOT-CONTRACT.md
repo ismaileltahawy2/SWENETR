@@ -296,3 +296,11 @@ SIX is an evidence authority only. SWENETR's own immutable, versioned registry r
 The owner approval selects the external source, not a specific currency release. The official List One XML URL has been resolved, but the source artifact has not yet been successfully downloaded, checksum-verified, or parsed. Therefore no EGP row, dataset count, checksum, registry row, EGP/2 release, migration, or seed is asserted or authorized. A separate evidence review and owner activation decision remain mandatory before provisioning.
 
 No runtime, schema, migration, seed, historical backfill, FX provisioning, claim/reversal/payout behavior, or financial movement is authorized by this source-selection decision.
+
+## 2026-11-04 — SIX List One artifact acquisition status update
+
+The official SIX standards page was fetched again and its current List One XLS/XML download links were extracted directly from the page. The List One XLS endpoint returned response metadata (ETag `W/"17c00-65f6b7aefe918"`; Last-Modified `Wed, 04 Nov 2026 04:04:48 GMT`), but the available content-fetch interface represented the binary workbook as lossy text rather than exposing original bytes. A separate direct binary download attempt failed. The XML endpoint was not accepted by the page-fetch interface because it serves `application/xml`.
+
+Accordingly, the exact official artifact is not yet acquired in a byte-preserving form. No checksum, byte length, parsed dataset, row count, selected EGP row, registry entry, or currency-definition release is asserted. This is a retrieval limitation only; SIX remains the owner-approved authority. The next evidence step is to obtain original bytes through a binary-preserving route, hash and parse them locally, validate schema and currency-vs-fund/precious-metal classification, and submit a reviewed proposal. No third-party mirror may replace the official artifact.
+
+No registry migration/seed, EGP/2 release, product/order writer, historical backfill, FX provisioning, claim/reversal/payout behavior, or financial movement is authorized by this acquisition status.
