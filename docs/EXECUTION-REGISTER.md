@@ -3644,3 +3644,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - After that successful commit, two additional harness cases were added at `ef41f62d3be817ed87802ac553626d5ae45686ac`: same-key replay vs changed-payload conflict, and rollback of both partial evidence and terminal transition after an injected failure. These two new cases have **not** yet been verified by a completed CircleCI run.
 - Latest branch head at this update: `ef41f62d3be817ed87802ac553626d5ae45686ac`; its combined status currently has no reported status entries. PR #72 remains open, Draft, and unmerged; current `mergeable` is false. No merge or deployment was attempted.
 - The harness remains a test-only prototype, not an approved production bridge. It does not prove D1/Worker concurrency, primary-database readback, or immutable currency-definition release provenance. No financial production behavior changed.
+
+
+## 2026-11-05 — Source-eligibility negative cases and CI regression
+
+- Added two negative cases to `tests/tahawy-partial-compensation-legacy-bridge.test.ts`: reject a missing source entitlement, reject a source not in `held`, and reject a claim whose source-family/type does not match the actual source row.
+- The preceding commit `21f510f508ccc5a4ef2d55b9d7f46bbc7484de80` had a confirmed `ci/circleci: verify = success` result.
+- The new head `69f9257968691a6aff614fba2d4cc9e4b30faeeb` currently reports `ci/circleci: verify = failure`. The available session does not expose the CircleCI job log, so the failing step and root cause are not yet known. Do not attribute the failure to these new cases without log evidence.
+- PR #72 remains open, Draft, and unmerged. Latest `mergeable` is false. No merge, deployment, migration, or financial action was performed.
+- The just-added negative cases are unverified until the failure is diagnosed and a subsequent run passes. The bridge remains test-only and design-only.
