@@ -376,6 +376,10 @@ export async function loadVerifiedReferralSettlementAttribution(
       `SELECT
          e.id || ':' || h.id AS evidence_id,
          h.id AS route_id,
+         s.id AS order_snapshot_id,
+         s.chain_id AS chain_id,
+         h.id AS hop_id,
+         sh.sequence_no AS sequence_no,
          e.order_id AS order_id,
          e.allocation_id AS allocation_id,
          h.source_merchant_id AS original_merchant_id,
