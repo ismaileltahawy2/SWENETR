@@ -10,6 +10,7 @@ export type ExactLedgerAmount = {
   amount: string;
   currency: string;
   sourceMinorDigits: number;
+  currencyDefinitionVersion: string;
 };
 
 export type PartialReversalValidationInput = {
@@ -21,6 +22,7 @@ export type PartialReversalValidationInput = {
 export type PartialReversalValidation = {
   currency: string;
   sourceMinorDigits: number;
+  currencyDefinitionVersion: string;
   amountScale: number;
   originalCoefficient: bigint;
   priorReversedCoefficient: bigint;
@@ -61,7 +63,7 @@ function parseCanonicalAmount(value: string): ParsedAmount {
 
 function assertContext(
   value: ExactLedgerAmount,
-  expected: { currency: string; sourceMinorDigits: number; amountScale: number },
+  expected: { currency: string; sourceMinorDigits: number; currencyDefinitionVersion: string; amountScale: number },
   label: string,
 ): ParsedAmount {
   if (
@@ -71,6 +73,15 @@ function assertContext(
     value.currency !== expected.currency
   ) {
     throw new TypeError(`${label} currency context does not match the original earning`);
+  }
+  if (
+    typeof value.currencyDefinitionVersion !== "string" ||
+    value.currencyDefinitionVersion.length < 1 ||
+    value.currencyDefinitionVersion.length > 128 ||
+    value.currencyDefinitionVersion !== value.currencyDefinitionVersion.trim() ||
+    value.currencyDefinitionVersion !== expected.currencyDefinitionVersion
+  ) {
+    throw new TypeError(`${label} currency definition version does not match the original earning`);
   }
   if (
     !Number.isInteger(value.sourceMinorDigits) ||
@@ -105,7 +116,11 @@ export function validatePartialLedgerReversal(
     !/^[A-Z]{3}$/.test(original.currency) ||
     !Number.isInteger(original.sourceMinorDigits) ||
     original.sourceMinorDigits < 0 ||
-    original.sourceMinorDigits > 4
+    original.sourceMinorDigits > 4 ||
+    typeof original.currencyDefinitionVersion !== "string" ||
+    original.currencyDefinitionVersion.length < 1 ||
+    original.currencyDefinitionVersion.length > 128 ||
+    original.currencyDefinitionVersion !== original.currencyDefinitionVersion.trim()
   ) {
     throw new TypeError("Original earning currency context is invalid");
   }
@@ -114,6 +129,7 @@ export function validatePartialLedgerReversal(
   const context = {
     currency: original.currency,
     sourceMinorDigits: original.sourceMinorDigits,
+    currencyDefinitionVersion: original.currencyDefinitionVersion,
     amountScale: parsedOriginal.scale,
   };
 
