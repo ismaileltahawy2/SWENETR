@@ -1,8 +1,8 @@
 # Currency Precision Registry — Draft Implementation Plan
 
-**Status:** Proposal for review only — not accepted as a CORE requirement and not implemented.  
-**Branch:** `fix/commission-reserve-terminal-states`  
-**Updated:** 2026-10-27
+**Status:** Owner-approved architecture/evidence direction — design and inventory only; not implemented, seeded, or activated.  
+**Branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft)  
+**Updated:** 2026-11-04
 
 ## 1. Purpose
 
@@ -24,9 +24,9 @@ This plan addresses the gap documented by migration `0050_commerce_currency_code
 
 1. **Initial supported-currency allowlist (lowest-cost/safest scope):** only explicitly reviewed currencies are enabled for a given use. Current product creation is EGP-only. Unsupported currencies fail closed.
 2. **Unicode CLDR:** pinned releases and its Unicode-3.0 data license are attractive for display metadata. However, CLDR says formatting fraction digits may deviate from ISO minor units; do not use its values as an unqualified accounting authority.
-3. **ISO 4217 List One from SIX:** closest direct source for ISO minor-unit information and currency status, but commercial redistribution of a bundled source file requires clarification of applicable terms/permission.
+3. **SIX Group / ISO 4217 List One:** owner-approved external evidence authority (approved 2026-11-04) for currency codes and minor-unit metadata. SIX is evidence only; SWENETR's immutable, versioned internal registry remains the operational source of truth. The raw artifact must be acquired byte-for-byte, hashed, parsed, classified, reviewed, and approved per release. Applicable reuse/licensing terms must be clarified before bundling or redistribution.
 
-**No source has been approved.** Until the owner-approved scope and source/licensing path are resolved, do not vendor data or create a production registry seed.
+**Source selection is approved; no internal registry release or activation is approved.** Do not vendor data, seed a registry, create a new EGP release, or enable currencies until the raw artifact and owner review gates are complete.
 
 ## 4. Proposed data model — subject to full impact review
 
@@ -65,6 +65,12 @@ This is not a final schema. Table coverage, nullable legacy fields, SQLite trigg
 - No direct production caller was found in the inspected commerce modules for `convertCurrencyViaGoldReference`, `convertTahawy`, or `convertTahawyExact`; their focused tests prove arithmetic contracts, not operational reachability.
 - Existing migration guards for currency matching, financial immutability, exact integer bounds, ledger conservation, idempotency, and disabled settlement must be preserved.
 
-## 8. Decision still required
+## 8. Remaining decisions and evidence gates
 
-The implementation must not silently choose between ISO accounting minor units and CLDR formatting digits, and must not bundle the SIX dataset before its reuse terms are resolved. If the business wants broad currency coverage before licensing is resolved, the safe alternative is a small explicitly supported registry with reviewed per-currency evidence and fail-closed behavior for all others.
+- External evidence authority is selected: SIX Group / ISO 4217 Maintenance Agency Secretariat. This does not authorize treating SIX as runtime authority; the operational source remains an immutable SWENETR registry release.
+- Obtain original SIX List One artifact bytes through a byte-preserving route; retain retrieval headers/time, source URL, published date, byte length, SHA-256, parser version, schema validation, selected/excluded rows, and licensing/reuse review.
+- Submit the initial release proposal and EGP row evidence for separate owner review. Existing EGP/2/egp-v1 remains unchanged; do not create egp-v2 or alter existing product/order snapshots by implication.
+- The 155-migration source inventory and principal runtime writer audit are now recorded in CURRENCY-PRECISION-WRITER-INVENTORY.md. Remaining coverage includes every currency-bearing read model, export/UI formatter, fixture, and less-central writer, plus structured FK/trigger dependency analysis.
+- Replace runtime ICU/Intl as precision authority only after the registry contract and complete writer/reader impact review. Runtime metadata may remain diagnostic only; it must never infer legacy historical precision.
+- Legacy rows without verifiable provenance remain readable as legacy_unknown; precision-dependent FX/TAHAWY/settlement paths must fail closed until authoritative evidence or audited correction exists.
+- No migration, seed, backfill, currency activation, FX settlement, TAHAWY claim, payout, or money movement is authorized by this plan update.
