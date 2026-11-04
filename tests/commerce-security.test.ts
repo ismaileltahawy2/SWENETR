@@ -564,3 +564,22 @@ test("ambiguous fulfillment batch acknowledgement retries held referral settleme
   expect(ambiguousAckBranch).not.toContain("releaseReferralReserve");
   expect(ambiguousAckBranch).not.toContain("payReferralReward");
 });
+
+
+test("both fulfilled-order replay and ambiguous-batch readback require exact TAHAWY component snapshots", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+
+  for (const [component, column] of [
+    ["project", "project_share_tahawy"],
+    ["referral_tree", "referral_tree_share_tahawy"],
+    ["transaction_referral", "transaction_referral_share_tahawy"],
+    ["association", "association_share_tahawy"],
+  ]) {
+    const guard = "ca.component_key='" + component + "'\\n";
+    const equality = "ca.amount_tahawy=a." + column;
+    expect(handler.split(guard).length - 1).toBe(2);
+    expect(handler.split(equality).length - 1).toBe(2);
+  }
+});
