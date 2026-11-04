@@ -1,0 +1,431 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+let db: Database;
+
+const migrationDirectory = join(import.meta.dir, "../migrations");
+const migration0072 = readFileSync(
+  join(migrationDirectory, "0072_tahawy_aggregation_book.sql"),
+  "utf8",
+);
+const migration0079 = readFileSync(
+  join(migrationDirectory, "0079_tahawy_source_reversal_requires_compensation.sql"),
+  "utf8",
+);
+
+/**
+ * Test-only bridge SQL. This deliberately runs after the real 0072/0079
+ * migrations in an in-memory database. It is not a production migration.
+ */
+const bridgePrototype = `
+  CREATE TABLE tahawy_claim_partial_compensations (
+    id TEXT PRIMARY KEY,
+    claim_entry_id TEXT NOT NULL REFERENCES tahawy_aggregation_book_entries(id),
+    amount_tahawy TEXT NOT NULL CHECK (
+      typeof(amount_tahawy) = 'text'
+      AND length(amount_tahawy) > 0
+      AND amount_tahawy NOT GLOB '*[^0-9]*'
+      AND substr(amount_tahawy, 1, 1) GLOB '[1-9]'
+    ),
+    idempotency_key TEXT NOT NULL CHECK (length(trim(idempotency_key)) > 0),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(claim_entry_id, idempotency_key)
+  );
+
+  CREATE INDEX idx_tahawy_claim_partial_compensations_claim
+    ON tahawy_claim_partial_compensations(claim_entry_id, id);
+
+  -- Exact decimal-string accumulation, independently scoped to each claim.
+  -- No SQLite SUM/INTEGER/REAL arithmetic is used for TAHAWY quantities.
+  CREATE VIEW tahawy_claim_partial_compensation_totals AS
+  WITH RECURSIVE
+  items AS (
+    SELECT
+      claim_entry_id,
+      row_number() OVER (PARTITION BY claim_entry_id ORDER BY id) AS rn,
+      amount_tahawy AS amount
+    FROM tahawy_claim_partial_compensations
+  ),
+  sum_state(claim_entry_id, rn, digit_pos, sum_text, carry, partial_text) AS (
+    SELECT claim_entry_id, 1, 1, '0', 0, ''
+    FROM items
+    GROUP BY claim_entry_id
+    UNION ALL
+    SELECT
+      state.claim_entry_id,
+      CASE
+        WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+          AND state.carry = 0
+        THEN state.rn + 1 ELSE state.rn
+      END,
+      CASE
+        WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+          AND state.carry = 0
+        THEN 1 ELSE state.digit_pos + 1
+      END,
+      CASE
+        WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+          AND state.carry = 0
+        THEN state.partial_text ELSE state.sum_text
+      END,
+      CASE
+        WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+          AND state.carry = 0
+        THEN 0
+        ELSE (
+          CAST(COALESCE(NULLIF(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+          + CAST(COALESCE(NULLIF(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+          + state.carry
+        ) / 10
+      END,
+      CASE
+        WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+          AND state.carry = 0
+        THEN ''
+        ELSE CAST((
+          CAST(COALESCE(NULLIF(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+          + CAST(COALESCE(NULLIF(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+          + state.carry
+        ) % 10 AS TEXT) || state.partial_text
+      END
+    FROM sum_state state
+    JOIN items item
+      ON item.claim_entry_id = state.claim_entry_id
+     AND item.rn = state.rn
+  )
+  SELECT claim_entry_id, sum_text AS amount_tahawy
+  FROM sum_state
+  WHERE rn = (
+      SELECT count(*) + 1
+      FROM items
+      WHERE items.claim_entry_id = sum_state.claim_entry_id
+    )
+    AND digit_pos = 1
+    AND carry = 0
+    AND partial_text = '';
+
+  -- A claim can use either the legacy exact-full reversal OR partial rows,
+  -- never both. The legacy 0072 exact-match trigger/index remain untouched.
+  CREATE TRIGGER trg_bridge_no_partial_after_legacy_full
+  BEFORE INSERT ON tahawy_claim_partial_compensations
+  WHEN EXISTS (
+    SELECT 1
+    FROM tahawy_aggregation_book_entries reversal
+    WHERE reversal.entry_kind = 'reversal'
+      AND reversal.compensates_entry_id = NEW.claim_entry_id
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'partial compensation cannot mix with legacy full reversal');
+  END;
+
+  CREATE TRIGGER trg_bridge_no_legacy_full_after_partial
+  BEFORE INSERT ON tahawy_aggregation_book_entries
+  WHEN NEW.entry_kind = 'reversal'
+   AND EXISTS (
+     SELECT 1
+     FROM tahawy_claim_partial_compensations partial
+     WHERE partial.claim_entry_id = NEW.compensates_entry_id
+   )
+  BEGIN
+    SELECT RAISE(ABORT, 'legacy full reversal cannot mix with partial compensation');
+  END;
+
+  CREATE TRIGGER trg_bridge_partial_claim_source_guard
+  BEFORE INSERT ON tahawy_claim_partial_compensations
+  WHEN NOT EXISTS (
+    SELECT 1
+    FROM tahawy_aggregation_book_entries claim
+    JOIN referral_tree_rewards source
+      ON claim.source_entitlement_type = 'referral_tree_reward'
+     AND source.id = claim.source_entitlement_id
+    WHERE claim.id = NEW.claim_entry_id
+      AND claim.entry_kind = 'claim'
+      AND source.status = 'held'
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM tahawy_aggregation_book_entries claim
+    JOIN association_reward_tahawy source
+      ON claim.source_entitlement_type = 'association_reward_tahawy'
+     AND source.id = claim.source_entitlement_id
+    WHERE claim.id = NEW.claim_entry_id
+      AND claim.entry_kind = 'claim'
+      AND source.status = 'held'
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'partial compensation requires an exact held source claim');
+  END;
+
+  -- AFTER INSERT sees NEW in the view. ABORT rolls the inserted row back.
+  CREATE TRIGGER trg_bridge_partial_claim_cap
+  AFTER INSERT ON tahawy_claim_partial_compensations
+  WHEN EXISTS (
+    SELECT 1
+    FROM tahawy_aggregation_book_entries claim
+    JOIN tahawy_claim_partial_compensation_totals total
+      ON total.claim_entry_id = claim.id
+    WHERE claim.id = NEW.claim_entry_id
+      AND (
+        length(total.amount_tahawy) > length(claim.amount_tahawy)
+        OR (
+          length(total.amount_tahawy) = length(claim.amount_tahawy)
+          AND total.amount_tahawy > claim.amount_tahawy
+        )
+      )
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'partial compensation exceeds original claim amount');
+  END;
+
+  CREATE TRIGGER trg_bridge_partial_immutable_update
+  BEFORE UPDATE ON tahawy_claim_partial_compensations
+  BEGIN
+    SELECT RAISE(ABORT, 'partial compensation facts are immutable');
+  END;
+
+  CREATE TRIGGER trg_bridge_partial_immutable_delete
+  BEFORE DELETE ON tahawy_claim_partial_compensations
+  BEGIN
+    SELECT RAISE(ABORT, 'partial compensation facts cannot be deleted');
+  END;
+
+  -- Replace the real 0079 guards under the same names. Leaving the old guards
+  -- active would make exact partial completion unable to authorize a transition.
+  DROP TRIGGER trg_referral_tahawy_claim_requires_compensation;
+  DROP TRIGGER trg_association_tahawy_claim_requires_compensation;
+
+  CREATE TRIGGER trg_referral_tahawy_claim_requires_compensation
+  BEFORE UPDATE OF status ON referral_tree_rewards
+  WHEN NEW.status IN ('cancelled', 'reversed')
+   AND OLD.status IS NOT NEW.status
+   AND EXISTS (
+     SELECT 1
+     FROM tahawy_aggregation_book_entries claim
+     WHERE claim.entry_kind = 'claim'
+       AND claim.source_entitlement_type = 'referral_tree_reward'
+       AND claim.source_entitlement_id = OLD.id
+       AND NOT EXISTS (
+         SELECT 1
+         FROM tahawy_aggregation_book_entries reversal
+         WHERE reversal.entry_kind = 'reversal'
+           AND reversal.compensates_entry_id = claim.id
+       )
+       AND NOT EXISTS (
+         SELECT 1
+         FROM tahawy_claim_partial_compensation_totals total
+         WHERE total.claim_entry_id = claim.id
+           AND total.amount_tahawy = claim.amount_tahawy
+       )
+   )
+  BEGIN
+    SELECT RAISE(ABORT, 'TAHAWY claim requires exact full compensation before source terminal state');
+  END;
+
+  CREATE TRIGGER trg_association_tahawy_claim_requires_compensation
+  BEFORE UPDATE OF status ON association_reward_tahawy
+  WHEN NEW.status = 'reversed'
+   AND OLD.status IS NOT NEW.status
+   AND EXISTS (
+     SELECT 1
+     FROM tahawy_aggregation_book_entries claim
+     WHERE claim.entry_kind = 'claim'
+       AND claim.source_entitlement_type = 'association_reward_tahawy'
+       AND claim.source_entitlement_id = OLD.id
+       AND NOT EXISTS (
+         SELECT 1
+         FROM tahawy_aggregation_book_entries reversal
+         WHERE reversal.entry_kind = 'reversal'
+           AND reversal.compensates_entry_id = claim.id
+       )
+       AND NOT EXISTS (
+         SELECT 1
+         FROM tahawy_claim_partial_compensation_totals total
+         WHERE total.claim_entry_id = claim.id
+           AND total.amount_tahawy = claim.amount_tahawy
+       )
+   )
+  BEGIN
+    SELECT RAISE(ABORT, 'TAHAWY Association claim requires exact full compensation before source terminal state');
+  END;
+`;
+
+function insertClaim({
+  id = "claim-1",
+  sourceType = "referral_tree_reward",
+  sourceId = "reward-1",
+  amount = "1000",
+  account = "beneficiary-1",
+}: {
+  id?: string;
+  sourceType?: "referral_tree_reward" | "association_reward_tahawy";
+  sourceId?: string;
+  amount?: string;
+  account?: string;
+} = {}) {
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+      source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+      source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+      source_fx_rate_source, source_fx_effective_at, source_fx_context,
+      choice_confirmed_at, choice_policy_version, idempotency_key, compensates_entry_id
+    ) VALUES (
+      ?, ?, 'claim', 'swenetr_threshold', ?, ?, ?, '100', 'EGP', 2,
+      NULL, NULL, NULL, NULL, NULL, '2026-11-05T00:00:00Z',
+      'tahawy-aggregation-choice-v1', ?, NULL
+    )
+  `).run(id, account, sourceType, sourceId, amount, `claim:${id}`);
+}
+
+function insertPartial(id: string, claimId: string, amount: string, key = id) {
+  db.query(`
+    INSERT INTO tahawy_claim_partial_compensations (
+      id, claim_entry_id, amount_tahawy, idempotency_key
+    ) VALUES (?, ?, ?, ?)
+  `).run(id, claimId, amount, key);
+}
+
+function insertLegacyFullReversal(claimId: string, id = "legacy-full-reversal") {
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+      source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+      source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+      source_fx_rate_source, source_fx_effective_at, source_fx_context,
+      choice_confirmed_at, choice_policy_version, idempotency_key, compensates_entry_id
+    )
+    SELECT
+      ?, account_user_id, 'reversal', route_choice, source_entitlement_type,
+      source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+      source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+      source_fx_rate_source, source_fx_effective_at, source_fx_context,
+      choice_confirmed_at, choice_policy_version, ?, id
+    FROM tahawy_aggregation_book_entries
+    WHERE id = ? AND entry_kind = 'claim'
+  `).run(id, `reversal:${id}`, claimId);
+}
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec(`
+    PRAGMA foreign_keys = ON;
+    CREATE TABLE users (id TEXT PRIMARY KEY);
+    CREATE TABLE exchange_rate_snapshots (id TEXT PRIMARY KEY);
+    CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+    CREATE TABLE association_reward_tahawy (id TEXT PRIMARY KEY, status TEXT NOT NULL);
+    INSERT INTO users (id) VALUES ('beneficiary-1'), ('association-beneficiary');
+    INSERT INTO referral_tree_rewards (id, status) VALUES ('reward-1', 'held'), ('reward-2', 'held');
+    INSERT INTO association_reward_tahawy (id, status) VALUES ('association-reward-1', 'held');
+  `);
+  db.exec(migration0072);
+  db.exec(migration0079);
+  db.exec(bridgePrototype);
+});
+
+afterEach(() => db.close());
+
+describe("TAHAWY partial-compensation bridge against real legacy migrations", () => {
+  test("real 0072 legacy full reversal still authorizes the 0079 source transition", () => {
+    insertClaim();
+    insertLegacyFullReversal("claim-1");
+    db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run();
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
+      .toEqual({ status: "reversed" });
+  });
+
+  test("legacy reversal remains full-only and rejects a partial amount", () => {
+    insertClaim();
+    expect(() => db.query(`
+      INSERT INTO tahawy_aggregation_book_entries (
+        id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+        source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+        source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+        source_fx_rate_source, source_fx_effective_at, source_fx_context,
+        choice_confirmed_at, choice_policy_version, idempotency_key, compensates_entry_id
+      )
+      SELECT
+        'legacy-partial', account_user_id, 'reversal', route_choice, source_entitlement_type,
+        source_entitlement_id, '999', source_amount_minor, source_currency,
+        source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+        source_fx_rate_source, source_fx_effective_at, source_fx_context,
+        choice_confirmed_at, choice_policy_version, 'legacy-partial-key', id
+      FROM tahawy_aggregation_book_entries
+      WHERE id = 'claim-1'
+    `).run()).toThrow(/exactly compensate/);
+  });
+
+  test("partial total below claim keeps source terminal transition blocked", () => {
+    insertClaim();
+    insertPartial("partial-a", "claim-1", "600");
+    insertPartial("partial-b", "claim-1", "399");
+    expect(() => db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run())
+      .toThrow(/exact full compensation/);
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
+      .toEqual({ status: "held" });
+  });
+
+  test("exact partial total permits one source terminal transition", () => {
+    insertClaim();
+    insertPartial("partial-a", "claim-1", "600");
+    insertPartial("partial-b", "claim-1", "400");
+    db.query("UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'reward-1'").run();
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
+      .toEqual({ status: "reversed" });
+  });
+
+  test("database cap rejects one-unit over-compensation through direct SQL", () => {
+    insertClaim();
+    insertPartial("partial-a", "claim-1", "1000");
+    expect(() => insertPartial("partial-b", "claim-1", "1")).toThrow(/exceeds original claim amount/);
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 1 });
+  });
+
+  test("legacy and partial compensation paths are mutually exclusive in both insertion orders", () => {
+    insertClaim();
+    insertPartial("partial-a", "claim-1", "1");
+    expect(() => insertLegacyFullReversal("claim-1", "legacy-after-partial"))
+      .toThrow(/cannot mix with partial compensation/);
+
+    insertClaim({ id: "claim-2", sourceId: "reward-2" });
+    insertLegacyFullReversal("claim-2", "legacy-before-partial");
+    expect(() => insertPartial("partial-b", "claim-2", "1"))
+      .toThrow(/cannot mix with legacy full reversal/);
+  });
+
+  test("Association claim uses its own source-family terminal guard", () => {
+    insertClaim({
+      id: "association-claim",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-reward-1",
+      account: "association-beneficiary",
+      amount: "25",
+    });
+    insertPartial("association-partial-a", "association-claim", "10");
+    expect(() => db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-reward-1'").run())
+      .toThrow(/exact full compensation/);
+    insertPartial("association-partial-b", "association-claim", "15");
+    db.query("UPDATE association_reward_tahawy SET status = 'reversed' WHERE id = 'association-reward-1'").run();
+    expect(db.query("SELECT status FROM association_reward_tahawy WHERE id = 'association-reward-1'").get())
+      .toEqual({ status: "reversed" });
+  });
+
+  test("partial compensation arithmetic remains exact beyond JavaScript safe integer", () => {
+    insertClaim({ amount: "900719925474099312345" });
+    insertPartial("large-a", "claim-1", "900719925474099312344");
+    expect(() => insertPartial("large-b", "claim-1", "2"))
+      .toThrow(/exceeds original claim amount/);
+  });
+
+  test("partial compensation rows are append-only and claim-scoped", () => {
+    insertClaim();
+    insertPartial("immutable", "claim-1", "10");
+    expect(() => db.query("UPDATE tahawy_claim_partial_compensations SET amount_tahawy = '9' WHERE id = 'immutable'").run())
+      .toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM tahawy_claim_partial_compensations WHERE id = 'immutable'").run())
+      .toThrow(/cannot be deleted/);
+    expect(() => insertPartial("wrong-claim", "missing-claim", "1")).toThrow();
+  });
+});
