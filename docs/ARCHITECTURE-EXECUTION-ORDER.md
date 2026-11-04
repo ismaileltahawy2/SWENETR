@@ -294,3 +294,16 @@ Ordered requirements added:
 4. Keep the illustrative scenario calculator separate: it is user-entered hypothetical data, not a persisted ledger or an authoritative financial aggregate.
 
 This is a source-audit design gate only; no code, schema, migration, test, registry activation, backfill, payout, merge or deployment is authorized.
+
+
+## 2026-11-05 — TAHAWY and owner-ledger provenance read gate
+
+The API trace confirms that TAHAWY aggregation status groups by currency code and minor digits but omits immutable currency-definition release identity. The claim writer recalculates digits through runtime currency metadata at claim time instead of inheriting the source entitlement's immutable currency definition. The owner Budget Surplus totals group by currency and bucket only and expose SQL SUM values as JS Number; the 500-row detail list is not an explicit pagination contract.
+
+Ordered additions to the reader/writer gate:
+1. TAHAWY aggregation status must return currency code, minor digits, immutable definition release ID, and provenance state; preserve exact TAHAWY integer strings and existing account authorization.
+2. TAHAWY claim must inherit the source entitlement/order release ID and source precision snapshot. It must not call runtime ICU/Intl to choose historical precision at claim time.
+3. Owner Budget Surplus totals must group by currency, bucket and release ID, use exact BigInt aggregation and canonical integer-text serialization, and expose explicit pagination/page metadata for detail rows. Keep the separate TAHAWY text ledger unchanged.
+4. Do not remove allocation-scoped fulfillment/referral conservation SUM checks as a side effect. They are single-allocation integrity checks, distinct from cross-currency reporting aggregates; preserve their guards and test their invariants during any coordinated schema change.
+
+This is an audit/design checkpoint only. No code, schema, migration, test, registry activation, backfill, payout, merge or deployment is authorized.
