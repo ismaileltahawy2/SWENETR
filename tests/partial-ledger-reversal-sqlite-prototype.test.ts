@@ -277,14 +277,14 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
   });
 
   test("direct SQL writes remain subject to source, context, format, and cumulative-cap guards", () => {
-    db.query(`
+    expect(() => db.query(`
       INSERT INTO source_partial_reversals (
         id, source_id, amount_tahawy, currency, source_minor_digits,
         currency_definition_version, idempotency_key
       ) VALUES ('direct-sql', 'source-1', '1001', 'EGP', 2, 'egp-v1', 'direct-key')
-    `).run();
+    `).run()).toThrow(/exceed original TAHAWY amount/);
     expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
-      .toEqual({ count: 1 });
+      .toEqual({ count: 0 });
   });
 
   test("rejects update and delete of an appended reversal fact", () => {
