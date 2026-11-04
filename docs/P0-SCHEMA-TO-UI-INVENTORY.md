@@ -556,3 +556,28 @@ No code, schema, migration, ledger row, reserve, reward, payout, production data
 - [x] `0116_tahawy_aggregation_source_reservation.sql` adds claim/source-release guards only; it does not backfill source precision or establish a currency-definition version. This confirms the precision provenance gap cannot be considered solved by the existing reservation migration.
 - [ ] The 47-file scan does not close the remaining 108 migration files or replace populated-database migration testing. Continue the full census before creating any new currency snapshot migration.
 
+
+
+### Older migration data movement and financial guard review — 2026-11-04
+
+Reviewed selected high-impact migrations in the 0001–0109 range on the current PR #71 head. This is a targeted review of migrations with seed/backfill/rebuild or financial-ledger implications, not a claim that every older migration has been individually inspected.
+
+- [x] `0007_remove_manual_design_seed_products.sql`: conditional DELETE is restricted to three explicit design-seed product IDs and refuses deletion when orders, commission allocations through orders, or Association rewards reference the product. It is a destructive cleanup path, but guarded against known commercial references.
+- [x] `0028_included_price_commission_basis.sql`: adds `orders.commission_basis_minor`, backfills rows whose new value is zero from historical `total_minor`, and replaces allocation/order financial-basis triggers. This is a material historical-data rewrite and must remain part of populated-history migration fixtures.
+- [x] `0055_commerce_money_safe_integer_bounds.sql` and `0083_commission_allocation_exact_safe_integers.sql`: add insert/update guards for exact integer minor units and safe-integer bounds; no data backfill is performed by these two migrations.
+- [x] `0063_budget_surplus_unearned_commission.sql`: creates the separate minor-unit surplus ledger and replaces Association/referral cap triggers so rewards, reserves, and surplus share the same allocation caps. No historical rows are migrated into the new table by this migration.
+- [x] `0066_referral_tree_foundation_and_payout_gates.sql`: backfills a referral code for every existing user using a deterministic ID prefix with `INSERT OR IGNORE`; payout states remain blocked. The later `0105` migration explicitly repairs users omitted due to prefix collisions.
+- [x] `0105_referral_code_collision_resistance.sql`: backfills missing user codes using random opaque values, then replaces the user-insert trigger. Existing assigned codes are preserved.
+- [x] `0068_exact_tahawy_component_accrual_ledger.sql`: creates exact text-based TAHAWY component and surplus ledgers with allocation-matching guards; no historical accrual backfill is performed. Currency precision/version provenance is absent from these child rows.
+- [x] `0072_tahawy_aggregation_book.sql`: creates an append-only claim/reversal book whose `source_minor_digits` is NOT NULL but whose source currency definition version is absent. This confirms the future versioned-precision change must preserve existing claim/reversal equality guards while adding provenance; legacy records cannot be assigned a version by inference.
+- [x] `0106_owner_policy_settings_audit.sql`: seeds the owner project-share exception as disabled (version 0), and requires a matching append-only audit event for later setting updates. No policy is enabled by the migration.
+- [x] `0108_stockout_referral_routes.sql`: creates route evidence with no direct financial entitlement; it is append-only apart from guarded status progression.
+
+### Implications for currency precision migration design
+
+- [ ] The currency snapshot migration must not rewrite historical order, allocation, reserve, reward, TAHAWY accrual, or claim amounts.
+- [ ] New precision/version fields should be nullable for legacy rows. Existing `tahawy_aggregation_book_entries.source_minor_digits` values are historical facts of unknown provenance; do not assign a new definition version to them without authoritative source evidence.
+- [ ] New product/order/allocation snapshot creation must be introduced additively and enforced for newly created financial facts. Existing allocations and their descendants remain legacy NULL-version records unless an authoritative immutable source can prove the definition.
+- [ ] Tests must cover the `0028` historical order-basis backfill, `0066`/ `0105` referral-code collision repair, TAHAWY claim/reversal immutability, and all allocation conservation/cap guards when precision columns are introduced.
+
+No historical migration was edited, and no database migration was executed in this review.
