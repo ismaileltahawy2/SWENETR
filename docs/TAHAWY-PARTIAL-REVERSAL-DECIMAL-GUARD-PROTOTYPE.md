@@ -79,3 +79,16 @@ An isolated, in-memory-only Bun SQLite test prototype was added at `tests/partia
 The authored test cases cover: a partial row below source value; multiple rows summing exactly to source value while source status remains unchanged; one-unit overrun rejection; arithmetic beyond JavaScript safe integer range; malformed values; currency/precision/definition-version mismatch; unknown or terminal source; same-key identical replay; same-key changed payload; direct SQL over-cap rejection; and UPDATE/DELETE rejection.
 
 **Execution status:** the test file has been committed but has not been run in this environment. Therefore this is a prototype implementation and test specification, not a verified passing test. It does not yet cover concurrent D1/Worker transactions, injected rollback after append, integration with the legacy full-reversal book/terminal-state trigger, immutable production source provenance, or a production writer/readback/audit boundary. No production migration or ledger table was added.
+
+
+## Follow-up prototype coverage — rollback and legacy isolation
+
+The isolated test schema was extended with additional cases:
+- source-scoped cap isolation: reversals against one source do not consume another source's amount;
+- transaction rollback after a reversal insert when a simulated later audit/readback step throws;
+- legacy terminal-state compatibility model: even when partial rows sum exactly to the source amount, they do not satisfy the legacy full-compensation guard;
+- legacy full compensation remains a separate path in the prototype and is not mixed with partial rows.
+
+The legacy test is an explicitly minimal model of the contract in migrations `0072` and `0079`; it is **not** an integration test executing those production migrations against the new partial-reversal table. It proves the intended separation in the disposable prototype only. Production bridge design remains blocked pending a separately versioned, reviewed migration.
+
+The updated test file remains unexecuted in this environment. No concurrency guarantee is claimed: SQLite single-connection prototype tests cannot establish D1/Worker race behavior.
