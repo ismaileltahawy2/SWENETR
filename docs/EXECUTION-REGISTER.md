@@ -3293,3 +3293,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Documentation-only commit: `d32b6882b279872d975e6f9fa85378cf840f9f42`. No tests were run and no runtime code, schema, migration, fixture, registry, activation, backfill, FX/TAHAWY operation, payout, reserve release, deployment, or money movement changed.
 - Exact-head CI for the new documentation commit must be checked independently. PR #72 remains Draft and unmerged; PR #71 remains separate.
 - Next: normalize the parent/child precision tuple matrix and review all API writer/readback contracts against it. The raw SIX binary evidence and owner approval gates remain open.
+
+
+## 2026-11-04 — Normalized currency precision lineage matrix
+
+- Refreshed PR #72 before this documentation update. Baseline head `21c4d06f8a5ce44d9a6679f4662e658f592c936b` was open, Draft, and unmerged; CircleCI `ci/circleci: verify` reported **Success** on that exact SHA. No GitHub Actions workflow runs were associated with it.
+- Added a normalized source-to-descendant matrix to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, covering registry release → product → order → fulfilment/allocation → commission descendants → Association/reserve/Surplus → referral settlement → TAHAWY → FX → read models/exports/UI → partial reversal.
+- The matrix distinguishes currency definition release from FX rate, commission-rate, commission-split, and rounding-rule versions; defines full-tuple equality/replay expectations; and records legacy-unknown and cross-currency aggregation safeguards.
+- This is design-only documentation. It does not prove the required schema, writers, database guards, fixtures, or tests exist. No runtime code, schema, migration, fixture, registry artifact, activation, backfill, financial behavior, payout, deployment, or money movement changed. No tests were run.
+- Documentation commit: `e6052211758d624a5e7bc5b40e8f6e270ccd00fd`. Exact-head CI must be checked separately. PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
+- Next ordered task: deterministic extraction of monetary table/column/trigger/foreign-key relationships from all migrations, then reconcile each matrix row against concrete writer, replay, and readback code. SIX original binary evidence and separate owner approval remain blockers; do not create registry DDL or activate currency definitions.
