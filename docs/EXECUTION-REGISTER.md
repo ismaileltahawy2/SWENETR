@@ -2591,3 +2591,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed conversion-writer tests create USD/EGP and identity snapshots only as test fixtures. This does not prove a production source/capture process exists.
 - The reporting handler and persistence writer read snapshots; no application-source creator was found in the 55-file bounded sweep.
 - Next gate: establish an approved rate source, authorized capture actor/service, quote freshness/effective-time policy, audit evidence, and isolated D1 integration tests. Do not create a guessed admin/public snapshot writer. Settlement stays blocked.
+
+
+## Fulfillment ambiguous-batch acknowledgement test-boundary audit — 2026-11-04
+
+A focused comparison of the latest PR #70 handler, source regression test, Worker RPC harness, and settlement-writer SQLite test found an important distinction:
+
+- The new assertion in `tests/commerce-security.test.ts` is a static source-shape test. It verifies that the fulfillment catch branch performs primary readback, retries `settleHeldReferralReserve`, and returns `settlementPending` when settlement cannot be confirmed. It does not execute that handler branch.
+- `scripts/test-http-rpc-security.mjs` has a real Worker/D1 proxy test that drops the caller-facing fulfillment response after the Worker response has been produced, then retries and checks one allocation/event/route evidence row. This validates client response loss after the handler completed; it does not simulate `db.batch(statements)` throwing after the fulfillment batch committed but before the handler receives its acknowledgement.
+- `tests/referral-settlement-writer-sqlite.test.ts` simulates the referral-settlement writer's own D1 batch acknowledgement being lost after commit. That is a different, inner batch boundary from the outer fulfillment+commission batch in `updateOrderStatus`.
+
+**Remaining verification gap:** no test currently observed in this audit executes the outer `updateOrderStatus` ambiguous-batch catch branch with a commit-then-throw D1 adapter and then proves the complete primary readback, held referral settlement retry, and correct `settlementPending` behavior. The static test and caller-facing response-drop RPC test must not be described as equivalent evidence. Add a deterministic handler-level D1 adapter test or an isolated Worker binding fault-injection harness before treating this exact failure boundary as fully runtime-tested. Keep the settlement held and PR #70 Draft meanwhile.
