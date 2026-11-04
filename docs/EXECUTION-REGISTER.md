@@ -3431,3 +3431,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Owner Budget Surplus endpoint is owner-gated, but grouped `SUM(amount_minor)` can overflow SQLite signed 64-bit; an in-range SQL result above JS safe integer cannot be represented exactly by its declared Number type. Remediation needs pageable exact source rows + BigInt aggregation and exact serialization, not truncation.
 - TAHAWY full reversal remains protected by the existing unique one-reversal-per-claim model and migration 0079 terminal-state guard; a partial-compensation table needs a deliberate compatibility bridge.
 - Added all findings and ordered remediation gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No code/migration/test execution occurred.
+
+
+## 2026-11-05 — API/UI reader and owner ledger contract review
+
+- Exact baseline reviewed: `366e318d29e6359d418b87501045cdd443976c92`; CircleCI was green on this baseline. Documentation updates below have not yet had CI verification.
+- Catalog and merchant dashboard read models currently expose currency code and integer minor amount without a precision/release tuple. Their UI formatters use fixed two digits and divide by 100. This is currently consistent only with EGP-only product creation; it is not safe for future 0/3/4-digit currencies.
+- Product creation is explicitly EGP/2 today (`majorToMinorUnits(price,2)`, literal EGP). Preserve this restriction until registry-backed source snapshots and all read models are coordinated.
+- Owner Budget Surplus response limits individual entries to 500 but returns all-time SQL SUM totals as JS Number; UI infers exponent via Intl. Add pagination metadata and exact BigInt totals serialized as canonical strings, grouped by immutable currency-definition release. Preserve owner-only server gate and separate TAHAWY string ledger.
+- TAHAWY aggregation status groups by currency + digits but not definition release. Claim creation derives digits from runtime Intl/ICU. Reporting FX similarly resolves digits at conversion time and stores no definition release IDs. Both remain blocked from precision-authoritative multi-currency operation until registry propagation.
+- Detailed evidence and reader acceptance fixtures recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No code, migrations, tests or database state changed/executed.
