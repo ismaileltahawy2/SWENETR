@@ -2428,3 +2428,258 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] This closes the previously open integration-test gap for the specific internal D1 commit-then-throw path exercised through the exported `updateOrderStatus` Worker RPC on local D1. It does not claim coverage of every possible D1 failure mode or a remote/production database.
 - [x] PR #70 remains Draft and GitHub reports it mergeable against its current base at this checkpoint. PR #71 remains Draft and non-mergeable; no branch reconciliation or merge was performed.
 - No production binding change, schema migration, payout, reserve release, deployment, merge, or production data change.
+
+
+<!-- Transplanted PR #71 reversal and precision audit notes; source checkpoint retained verbatim below. -->
+
+
+## Partial ledger reversal foundation — 2026-11-03
+
+- [x] Opened a separate work branch from the latest referral-settlement stack so reversal work does not get mixed into PR #70's automatic held-settlement scope.
+- [x] Added a pure exact-arithmetic validator in `src/lib/commerce/partial-ledger-reversal.ts`. It parses canonical decimal strings into BigInt coefficients, requires matching currency and source precision context, rejects unsupported scale changes/malformed values, sums all prior partial reversals exactly, and rejects cumulative reversal above the original earning.
+- [x] Added unit cases for multiple partial reversals, cumulative over-reversal, already-invalid source history, currency mismatch, source-precision mismatch, amount-scale mismatch, malformed/zero/negative/exponent forms, and values beyond `Number.MAX_SAFE_INTEGER`.
+- [ ] This is only the pure arithmetic foundation. It does not create a ledger table, authorize a reversal, persist a compensating fact, enforce same-key replay, serialize concurrent requests, or prove D1 rollback/readback.
+- [ ] Next implementation slice: design source-specific append-only reversal evidence and unique idempotency contracts for commission reserves, referral/Association rewards, and TAHAWY claims; preserve source-to-reversal links and exact source contexts. Do not reuse one ledger's reversal row as proof for another.
+- [ ] Add an atomic server writer with primary-read validation, per-source cumulative bound, same-key exact replay, conflict on key/payload mismatch, affected-row checks, and authoritative readback after ambiguous acknowledgement.
+- [ ] Add D1 concurrency/fault-injection tests for within-cap partial reversals, over-cap races, duplicate same-key replay, distinct-key duplicate attempts, every write boundary, and required TAHAWY compensation. Keep all money movement and payout disabled.
+
+
+### Exact reversal input hardening — 2026-11-03
+
+- [x] Bounded canonical integer input to 256 digits before BigInt construction, while retaining exact values well above JavaScript's safe-integer limit.
+- [x] Added explicit runtime validation for a missing/non-array prior-reversal collection.
+- [x] Added unit tests for oversized integer input and malformed request shape.
+- [ ] The next schema/writer step remains deliberately source-specific: minor-unit reserve/reward ledgers use bounded integer minor units, while TAHAWY ledgers use arbitrary-precision integer strings and their own compensation book. Do not aggregate these with SQLite numeric SUM or reuse one ledger's reversal row as proof for another.
+
+
+### Source-specific partial reversal schema audit — 2026-11-03
+
+- [x] Audited current commission-reserve, registration-referral, transaction-referral, minor-unit Association, Association-TAHAWY, and TAHAWY aggregation source schemas against Issue #16.
+- [x] Added `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` defining separate source-specific evidence, immutable source precision requirements, bounded/idempotent writer behavior, and the ordered implementation gates.
+- [x] Identified a concrete blocker: existing minor-unit reserve/reward source rows do not snapshot `source_minor_digits`; the reversal writer must not infer it from caller input or a mutable currency lookup. Legacy rows without authoritative precision evidence must fail closed.
+- [x] Identified a second blocker: the current TAHAWY aggregation book supports one exact full reversal per claim, not multiple partial compensations. Its existing unique index and exact-match trigger must remain unchanged until a separately linked partial-compensation model and bridge are reviewed.
+- [ ] No reversal table or writer was added in this slice. No source status, reserve, reward, claim, payout, or balance was changed. Next code slice is to add immutable precision snapshots to new minor-unit source facts and update all corresponding insert writers/tests before introducing reversal evidence tables.
+
+
+## P0-A current financial source/UI inventory refresh — 2026-11-03
+
+- [x] Rechecked PR #71 current head `ba1688de388c9cc1b79c33fe182c5f92335df147`, PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb`, and exact PR #71 CircleCI status: `ci/circleci: verify = success`.
+- [x] Re-traced current branch `src/lib/api/commerce.functions.ts`: fulfillment allocation and four TAHAWY component accruals; held Association minor-unit and TAHAWY rewards; referral reserve hold; authenticated TAHAWY aggregation-choice handler; stockout referral create/candidate handlers; owner-only Budget Surplus read.
+- [x] Reconciled UI evidence: `/dashboard` calls stockout referral handlers and exposes merchant product/order interactions; `/developer` consumes the owner-only Budget Surplus read and project-share policy metadata. Current route tree contains no dedicated wallet route.
+- [x] Recorded that migration `0072` has source currency/precision/amount/FX snapshots for aggregation claims, while minor-unit reserves/rewards and Association TAHAWY reward source rows lack their own immutable source precision snapshots. Existing full-claim reversal guard remains unchanged.
+- [x] Recorded the deprecated 1% / 50-40-10 compatibility helper versus the current 250-basis-point fee and 50/20/20/10 component allocator; no historical rows or helper were rewritten.
+- [ ] P0-A remains in progress: enumerate every writer/read consumer and resolve the authoritative currency-precision origin at immutable order/deal snapshot level before schema changes.
+- [ ] P0-B source-context contract and precision snapshots must precede P1 reversal persistence. PR #71 stays Draft; no migration, payout, reserve release, deployment, or real-money movement.
+- [ ] No tests were run by this documentation-only refresh. The cited CircleCI success applies only to the pre-refresh PR #71 head above, not the documentation commit created here.
+
+
+## P0-B currency precision origin and propagation — 2026-11-03
+
+- [x] Verified product creation currently uses `majorToMinorUnits(price, 2)` and hard-codes `EGP`; precision is implicit, not persisted.
+- [x] Verified `placeOrder` copies product currency into the immutable order commercial snapshot but does not copy an exponent/version.
+- [x] Verified migration `0062` does not freeze precision metadata because no such order columns exist.
+- [x] Verified fulfillment allocation and minor-unit reserve/reward source families currently lack an order-derived precision snapshot; FX conversion precision fields are not a substitute.
+- [x] Added `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` with the source-of-truth, propagation, legacy fail-closed, migration, and test sequence.
+- [ ] No schema or writer changes yet. Next code slice must implement the product → order snapshot first, then allocation and each source family with all writers and fixtures updated.
+- [ ] Partial-reversal persistence remains blocked behind P0-B. No financial state transition or live settlement enabled.
+
+
+## P0-A/B expanded downstream writer scan — 2026-11-03
+
+- [x] Identified `src/lib/commerce/referral-settlement-writer.ts` as the separate atomic D1 settlement writer; its `addBulk` helper writes settlement destinations/evidence from trusted server-built JSON payloads.
+- [x] Expanded the precision propagation inventory to include `budget_surplus_entries`, `commission_reserve_reclassifications`, and `referral_tree_reward_path_contributions`; previous downstream list was not exhaustive.
+- [x] Classified settlement header and route-role rows as currency/identity or role evidence without independent amount columns.
+- [ ] Update all affected schema families and writers together only after final writer inventory and tests are complete.
+
+
+## Stacked PR verification checkpoint — 2026-11-03 21:15 UTC
+
+- PR #71 exact current head `b2dda9a928ff64e6379c3d32d2a2517a59e25002`: CircleCI `ci/circleci: verify = success`.
+- PR #71 base remains PR #70 head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb`; base branch has not advanced, so no rebase/retarget action was needed.
+- Recheck of PR #70's standalone exact head now reports CircleCI `ci/circleci: verify = failure`, despite the earlier recorded success. Workflow-run API returned no GitHub Actions runs; the CircleCI status target is external.
+- Interpretation: PR #71's stacked branch currently passes its own exact-head verification, but the dependency PR #70 standalone head is currently red. Keep both PRs Draft; inspect the external CircleCI failure before treating the stack as merge-ready.
+- No merge, deployment, migration, payout, reserve release, or money movement.
+
+
+## P0-A/B exact writer-path checkpoint — 2026-11-03 21:23 UTC
+
+- [x] Enumerated the primary product, order, fulfillment/allocation, TAHAWY accrual/claim, and referral-settlement writer paths from the current PR #71 branch source.
+- [x] Confirmed product precision is implicit (EGP + exponent 2), order and allocation do not persist the exponent/definition version, and fulfillment descendants inherit currency without a precision snapshot.
+- [x] Expanded the mandatory P0-B propagation set to include reserve reclassifications, Budget Surplus entries, and referral-tree path contribution evidence, in addition to reserve/reward destinations and TAHAWY source-context links.
+- [x] Found an additional precision provenance defect: the TAHAWY aggregation-choice handler resolves minor digits from the current currency registry at claim time. It must instead validate the immutable source allocation/order snapshot once introduced; legacy missing precision must fail closed.
+- [x] Recorded exact source-path findings and implementation constraints in `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `c9e1e66aa51a1cb524b78e71a4d024d12779260d`).
+- [ ] P0-A is not complete: still enumerate every migration/fixture/test and every historical insert/update/read consumer for the affected table families before changing schema.
+- [ ] P0-B remains design-only. Next implementation slice is the product → order immutable precision snapshot, including versioned server-side EGP definition and migration/trigger/fixture tests; do not start reversal persistence until the full P0-B chain is complete.
+- [ ] PR #70 remains Draft with CircleCI failure on its exact head; PR #71 remains Draft. No merge, deployment, production migration, payout, reserve release, or real-money movement.
+- No local Bun tests or migration execution were performed in this documentation checkpoint.
+
+
+## P0-A migration/fixture audit — 2026-11-03 21:25 UTC
+
+- [x] Enumerated 155 SQL migrations and confirmed the schema harness applies unique full filenames in lexical order.
+- [x] Confirmed duplicate numeric prefixes are historical and explicitly asserted by `tests/schema.test.ts`; preserve all historical names and do not treat the duplicates alone as a defect.
+- [x] Identified existing currency-code, safe-integer, order-immutability, conversion-snapshot, and commission-rate-version migration contracts that the new precision snapshot must extend additively.
+- [x] Identified high-impact fixture/test suites: `schema.test.ts`, `commission-basis-invariants.test.ts`, `order-fulfillment-idempotency.test.ts`, `referral-settlement-writer-sqlite.test.ts`, `tahawy-aggregation-book.test.ts`, `tahawy-aggregation-context-integrity.test.ts`, `order-placement-stock-claim.test.ts`, and `merchant-dashboard-attribution.test.ts`.
+- [x] Documented migration/fixture findings and clarified legacy nullable compatibility in `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `faa4ebe3d88aafbb8db09a140a94e689b98c4efc`).
+- [ ] P0-A remains open: complete downstream table-by-table fixture and read-model consumer enumeration, including every referral/Association/Budget Surplus writer readback and all TAHAWY source types.
+- [ ] P0-B remains design-only. No migration or runtime writer has been changed. Keep new product support EGP-only, with explicit server-owned exponent/version; do not infer legacy values.
+- [ ] PR #70 still blocks the stack while its exact head CI is failing. PR #71 remains Draft; the latest documentation commits must receive exact-SHA CI verification.
+- No local tests, migration execution, production migration, merge, deployment, payout, or reserve release were performed.
+
+
+## P0-A downstream ledger/read-model checkpoint — 2026-11-03 21:28 UTC
+
+- [x] Confirmed exact downstream minor-unit families: commission allocation, reserve, Association reward, Budget Surplus, referral-tree reward, transaction-referral reward, reserve reclassification, and referral path-contribution evidence.
+- [x] Confirmed TAHAWY integer-text descendants that still require immutable currency/source provenance: component accrual, Budget Surplus TAHAWY, Association TAHAWY, referral-tree TAHAWY, and aggregation claim book.
+- [x] Traced product creation, order placement, fulfillment batch, referral settlement writer/readback, owner Budget Surplus read model, and TAHAWY claim/read model.
+- [x] Confirmed a concrete provenance defect: `recordMyTahawyAggregationChoice` calls `getCurrencyMinorDigits(source.currency)` at claim time rather than loading precision from the exact source allocation/order snapshot. This is documented for correction; no runtime code changed.
+- [x] Confirmed PR #71 commit `05b416b20911771d55e23b290cc98bf6f860e26c` passed CircleCI `ci/circleci: verify` at the time of check. This does not clear the failing PR #70 base.
+- [ ] P0-A remains open until all downstream fixture writers, source read paths, and readback contracts are enumerated and the complete schema harness impact is covered.
+- [ ] P0-B implementation remains blocked on completing that inventory. Next safe implementation slice: add server-owned EGP definition/version and product→order→allocation snapshots with immutable guards; then propagate to all minor-unit descendants and correct the TAHAWY claim source.
+- No runtime code, SQL migration, production data, payout, reserve release, deployment, or merge changed/performed.
+
+
+## P0-A UI precision-formatting inventory — 2026-11-03 21:29 UTC
+
+- [x] Added owner Budget Surplus UI and dashboard price/order formatting consumers to the precision propagation inventory.
+- [x] Identified current-runtime formatting in `developer.tsx` and `dashboard.tsx`; historical amounts must format using their stored precision/version once available.
+- [x] Identified Budget Surplus aggregation currently grouped by currency/bucket and TAHAWY contexts by currency/minor digits; add definition version to both grouping keys when introduced.
+- [ ] P0-A still open pending final fixture/read consumer sweep. No migration or runtime code changed.
+- [ ] Current latest PR #71 CI status must be checked on the exact newest documentation SHA; the earlier `05b416b...` pass does not transfer to later commits. PR #70 remains the failing base.
+
+
+## P0-A core fixture boundary closure — 2026-11-03 21:31 UTC
+
+- [x] Re-audited the current branch's core schema, commission basis, fulfillment idempotency, referral settlement SQLite, TAHAWY aggregation book, and TAHAWY context-integrity fixtures.
+- [x] Recorded the two independent atomic write boundaries: fulfillment D1 batch and referral-settlement D1 writer, including the required snapshot propagation and rollback assertions.
+- [x] Recorded exact source read consumers: owner Budget Surplus ledger, TAHAWY aggregation book, both TAHAWY entitlement claim branches, and fulfillment conservation checks.
+- [x] Updated `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `b9e61fa602a8ccede4e06ff2823d6c812430831b`).
+- [ ] Final repository-wide pass remains for helper fixtures and any non-obvious insert paths. Do not call P0-A globally closed yet.
+- [ ] Next implementation design checkpoint: define the immutable server-owned currency definition schema and exact column names/types before creating a migration. Preserve legacy NULL and reject precision-dependent claims for legacy unknown sources.
+- No schema, runtime writer, financial status, reserve, payout, or production data changed.
+
+
+## Currency snapshot schema contract specified — 2026-11-03 21:32 UTC
+
+- [x] Specified nullable legacy-compatible `currency_minor_digits` and `currency_definition_version` fields, with initial server-owned EGP definition `EGP / 2 / egp-v1`.
+- [x] Specified exact propagation path: product → order → allocation → all minor-unit and TAHAWY descendants → settlement header → TAHAWY claim book.
+- [x] Specified parent/child equality guards, immutable field extension, legacy NULL fail-closed behavior, and full acceptance-test gate.
+- [x] Updated `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` (commit `f9e95174d2c33952f793d289adc07a642ac1bdf1`).
+- [ ] Implementation has not started. Before migration, perform the final repository-wide insert/read call-site sweep and review the proposed field list against every existing immutable trigger and all fixture helper entry points.
+- [ ] Latest PR #71 SHA CI must be checked; PR #70 failing base remains the merge blocker.
+- No SQL/runtime code, production schema, payout, reserve release, or deployment changed/performed.
+
+
+## Precision guard + expanded fixture sweep — 2026-11-03 21:35 UTC
+
+- [x] Audited the key immutable triggers: order commercial snapshot (`0062`), commission allocation financial facts (`0034`), Association reward financial facts (`0031`), referral allocation/order/currency consistency (`0097`, `0100`), and downstream TAHAWY/referral settlement guards.
+- [x] Mapped production writes in product creation, atomic order placement, fulfillment allocation/descendant batch, and referral settlement bulk writer.
+- [x] Confirmed the claim-time precision provenance defect: `recordMyTahawyAggregationChoice` currently resolves exponent from the current currency registry instead of the exact source allocation.
+- [x] Confirmed UI read/display dependencies: owner Budget Surplus grouping omits precision/version; developer display derives digits from runtime `Intl`; dashboard formatter assumes two digits.
+- [x] Expanded direct-SQL fixture inventory; identified high-impact suites including `commerce-ledger-sqlite`, `referral-settlement-writer-sqlite`, `order-fulfillment-idempotency`, and commission/order/Association/TAHAWY test families.
+- [x] Updated `docs/P0-SCHEMA-TO-UI-INVENTORY.md` (commit `185b31c77dcc096cc4ddf7cb1f56423b0b4dd802`).
+- [ ] Full sweep across all 70 test files and shared fixture helpers remains open. No migration authored yet; do not mark P0-A closed.
+- [ ] Latest PR #71 CI status is pending; PR #70 base CI remains failure. PR #71 remains Draft and unmerged.
+- No SQL/runtime code, production data, money movement, payout, reserve release, or deployment changed/performed.
+
+
+
+## Stacked branch synchronization checkpoint — 2026-11-04 00:43 UTC
+
+- [x] Rechecked PR #70 and PR #71 metadata and exact head commits.
+- [x] PR #70 head is `36cc7398669da7267b62fdf62ffdc16c4c9133fb`; its exact CircleCI `ci/circleci: verify` status is success.
+- [x] PR #71 head before this checkpoint is `77277b76c41d544827f0dc3ef3ef55064277ad7a`; its exact CircleCI `ci/circleci: verify` status is success.
+- [x] Compared the PR #70 current head against the PR #71 current head: branches are diverged, PR #71 is 32 commits ahead and 13 commits behind, with merge base `3a33881df1a0a8fbe0b748771fb277fe50ec89fb`.
+- [ ] Do not treat the two independent green statuses as an integrated-stack pass. PR #71 must first reconcile the 13 newer PR #70 commits, then the resulting exact merged head must run the full configured CircleCI pipeline.
+- [ ] PR #70 and PR #71 remain Draft and unmerged. No merge, production migration, reserve release, payout, deployment, or live-money movement is authorized or performed.
+- [ ] After branch synchronization, resume the still-open P0-A repository-wide inventory of all direct SQL inserts/shared fixture helpers before authoring the first currency precision migration. The existing inventory explicitly covers only a high-impact subset of the 70 test files.
+- This checkpoint is documentation only; it changes no runtime code, schema, or financial state.
+
+
+
+## Targeted direct SQL fixture sweep — 2026-11-04 00:44 UTC
+
+- [x] Fetched nine high-impact test files from the exact PR #71 branch and counted literal `INSERT INTO` statement occurrences by target table.
+- [x] Confirmed 385 literal insert statement occurrences across the nine-file subset; the detailed per-file/table breakdown is in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`.
+- [x] Confirmed the largest fixture surfaces are `tests/commerce-ledger-sqlite.test.ts` (187) and `tests/schema.test.ts` (86).
+- [x] Kept the scope distinction explicit: these are statement occurrences in a targeted subset, not unique rows and not a complete 70-file audit.
+- [ ] Continue the remaining test-file, shared-helper, dynamic-SQL, migration-seed, and production read/write sweep. P0-A remains open; do not author the first currency precision migration until this review is complete.
+- No runtime code, SQL migration, production schema/data, payout, reserve release, deployment, or merge changed/performed.
+
+
+
+## Complete test-directory literal INSERT census — 2026-11-04 00:45 UTC
+
+- [x] Enumerated all 70 test/spec files under `tests/` on the exact PR #71 branch.
+- [x] Fetched and scanned all 70 files for literal `INSERT [OR ...] INTO <table>` statements.
+- [x] Counted 913 matching statement occurrences across 31 files; 39 files had no literal match.
+- [x] Recorded the largest fixture-heavy files and scope limitations in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`.
+- [ ] P0-A remains open for dynamic SQL, helper modules outside `tests/`, UPDATE/DELETE/upsert paths, migration seed paths, and production readers/writers.
+- [ ] No tests were executed in this census; it is static source inspection only.
+- No runtime/schema/financial state changes, migration, payout, reserve release, deployment, or merge.
+
+
+
+## Production precision provenance audit — 2026-11-04 00:45 UTC
+
+- [x] Identified the live TAHAWY claim defect: `recordMyTahawyAggregationChoice` resolves `source_minor_digits` from the current registry instead of the immutable source allocation.
+- [x] Identified aggregation context key missing `currency_definition_version`.
+- [x] Identified Budget Surplus row projections/groupings missing persisted precision/version.
+- [x] Identified reporting FX conversion precision still sourced from current runtime currency metadata; settlement remains excluded.
+- [x] Reviewed the referral settlement `addBulk` helper: current table/column call sites are literals, but helper identifiers are interpolated and should be constrained with an explicit allow-list.
+- [ ] P0-A/P0-B remain open: implement versioned snapshot propagation first, then fix claim/read/write paths and add tests. No migration before the complete helper/dynamic-SQL and schema dependency review.
+- No runtime code, migration, payout, reserve release, deployment, or merge changed/performed.
+
+
+## Focused production call-site verification — 2026-11-04 00:50 UTC
+
+- [x] Re-opened exact production implementations on the current PR #71 branch: `recordMyTahawyAggregationChoice`, `getMyTahawyAggregationLedgerStatus`, `summarizeTahawyAggregationByCurrencyContext`, `createOrderReportingConversion`, `persistCurrencyConversion`, and referral settlement `makeStatements`.
+- [x] Confirmed TAHAWY claim currently selects entitlement rows without joining `commission_allocations`; the claim insert stores only `source_minor_digits`, not `currency_definition_version`. Existing/replayed book entries also return no definition version.
+- [x] Confirmed TAHAWY ledger-status SELECT and response omit `currency_definition_version`; aggregation key is exactly currency + minor digits, so two definition versions can be combined.
+- [x] Confirmed reporting conversion derives both source and target exponents from the current runtime registry in both the API handler and writer. This is a reporting/comparison path, not a settlement writer; it must use immutable order/source context and a versioned target definition/rate snapshot before it can safely represent historical values.
+- [x] Confirmed referral-settlement bulk helper interpolates both table and column identifiers. All six current callers use static literals, but the helper itself accepts arbitrary strings; the boundary should be narrowed to a closed typed/allow-listed contract and tested against unknown identifiers.
+- [ ] No runtime fix or migration is authorized from this focused audit alone. Complete schema/trigger/fixture dependency review first, then implement snapshot propagation and dependent readers/writers in ordered stages.
+- [ ] Tests have not been executed for this audit. PR #70 and #71 remain Draft; no reserve release, payout, deployment, merge, or live-money movement.
+
+## Currency read-model and FX provenance continuation — 2026-11-04
+
+- [x] Rechecked exact PR #71 code/test head `3a366181edb4c70902ac58ad6f7e91592495d9ab`: CircleCI `ci/circleci: verify` success.
+- [x] Rechecked the subsequent contract/design documentation head `e350adcb9cb2528aabed11e45e387faea0df0657`: CircleCI success.
+- [x] Extended the pure partial-reversal validator and tests to require exact currency-definition-version equality for original, prior and candidate reversal facts. This remains validation-only; no database reversal writer/table/state transition exists.
+- [x] Traced the TAHAWY aggregation helper and confirmed its grouping key is currency + minor digits only; two definition versions with the same exponent can currently be combined.
+- [x] Re-opened owner Budget Surplus queries: minor-unit totals group by currency/bucket; TAHAWY counts group by currency/component. Neither query selects persisted source precision/version. TAHAWY amount text is not SQL-SUMmed, which must remain unchanged.
+- [x] Re-opened reporting FX path: both API and writer resolve precision from the current currency registry; conversion rows store digits but not definition versions. Writer rejects settlement purpose and must remain reporting/comparison-only.
+- [x] Added the exact read-model and FX findings to `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`.
+- [ ] Latest PR #71 documentation head `b7059af05170ed65efcf0558790c9b1c8f27def4` has CircleCI pending at the time of this checkpoint; do not infer success from earlier heads.
+- [ ] PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains CircleCI failure; root cause is not diagnosed in the available evidence.
+- [ ] Continue the remaining repository-wide consumer/fixture audit and resolve the stacked-branch divergence before treating the PR stack as integrated. No migration until P0-A/P0-B are closed.
+- No migration, local test execution, production data change, reserve release, payout, merge, or deployment was performed in this checkpoint.
+
+## CI status refresh — 2026-11-04
+
+- [x] PR #71 documentation commit `b7059af05170ed65efcf0558790c9b1c8f27def4` subsequently completed CircleCI successfully; its earlier pending state is superseded.
+- [x] PR #71 code/test commit `3a366181edb4c70902ac58ad6f7e91592495d9ab` remains CircleCI success.
+- [ ] The newer execution-register commit `6f3f56ad7e73870061b0c0f0cbb6d5b3b8c04e4f` reports CircleCI pending. The following inventory commit `e11f0a2216cf067e8c5e92f3f7272258e8d767b7` has no status record visible yet.
+- [ ] PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains CircleCI failure. No root cause is confirmed.
+- No code test was run locally in this source/documentation pass; no schema, reserve, reward, payout, deployment, or merge state changed.
+
+
+## Exact-branch consumer audit and stacked-head refresh — 2026-11-04
+
+- [x] Re-enumerated the exact PR #71 source tree and fetched/scanned 55 TypeScript/TSX application files under `src/lib/` plus storefront, merchant dashboard and owner/developer routes.
+- [x] Recorded the bounded findings in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` and `docs/P0-SCHEMA-TO-UI-INVENTORY.md`: no application-source FX snapshot creator found; no partial-reversal database writer/source endpoint found; dashboard/storefront display assumes 2 minor digits; owner/developer display uses runtime Intl.
+- [x] PR #70 branch ref is now `36cc7398669da7267b62fdf62ffdc16c4c9133fb`; its exact CircleCI `ci/circleci: verify` status is success. The older base commit `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains failure, which is historical and not the current PR #70 branch head.
+- [x] PR #71 currently points at `8389fcac0ca8d7ea836721be5b22d608b3c00a1a`; its newly created documentation commits `81c8d18bfe8147f98d55f01d67793ca4758db6a5` and `8389fcac0ca8d7ea836721be5b22d608b3c00a1a` were pending CircleCI at the time of this checkpoint. The previous code/test head `2cb751a8621e33e3720ed504822def40dfe40188` was success.
+- [x] Compared PR #71's recorded base `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` to the current PR #70 branch head `36cc7398669da7267b62fdf62ffdc16c4c9133fb`: current PR #70 branch is 13 commits ahead, 0 behind. PR #71's base snapshot is therefore stale relative to the advanced base branch; do not retarget, rebase, or force-push without an explicit integration decision and a safe reviewed procedure.
+- [ ] Diagnose CircleCI only if the current PR #70 head becomes non-green again; the previously failed run belongs to the superseded `3a33881...` commit. Resolve the PR #71 base advancement through a reviewed branch integration step before merge-readiness claims.
+- [ ] P0-A/P0-B remain open. No precision migration, partial-reversal persistence, or financial state transition is authorized by this audit.
+- No tests were executed locally; no migration, payout, reserve release, production data change, deployment, merge, rebase, or force push was performed.
+
+
+## FX snapshot provisioning follow-up — 2026-11-04
+
+- Inspected migration `0018`: it creates the FX snapshot/conversion schema and immutability/pair guards, but does not populate trusted snapshots or define a production capture workflow.
+- Inspected `0073` and `0074`: they add canonical identity and TAHAWY FX-evidence consistency guards, not snapshot provisioning.
+- Confirmed conversion-writer tests create USD/EGP and identity snapshots only as test fixtures. This does not prove a production source/capture process exists.
+- The reporting handler and persistence writer read snapshots; no application-source creator was found in the 55-file bounded sweep.
+- Next gate: establish an approved rate source, authorized capture actor/service, quote freshness/effective-time policy, audit evidence, and isolated D1 integration tests. Do not create a guessed admin/public snapshot writer. Settlement stays blocked.
