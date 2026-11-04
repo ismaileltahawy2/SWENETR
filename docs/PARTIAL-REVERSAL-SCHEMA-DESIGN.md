@@ -126,3 +126,28 @@ A TypeScript-only cumulative check inside an application writer is necessary but
 If neither option is available, keep TAHAWY partial compensation design-only and disabled. Do not weaken migration 0072/0079, do not allow partial compensation to authorize a source terminal transition, and do not convert TAHAWY values to SQLite INTEGER merely to simplify the guard.
 
 This is a hard design blocker, not an implementation task.
+
+## Minor-unit reversal table contract — proposal only
+
+After the currency-definition release has been added to the authoritative allocation/source snapshot, each minor-unit source family should have its own reversal table. Do not use a polymorphic `source_type/source_id` table.
+
+Each dedicated table should contain:
+- immutable primary key;
+- mandatory FK to the exact source row (`commission_reserves`, `referral_tree_rewards`, `transaction_referral_rewards`, or `association_pool_rewards`);
+- positive `amount_minor` with database `typeof(...)='integer'` and upper bound 9,007,199,254,740,991;
+- copied `currency`, `source_minor_digits`, and `currency_definition_version`, checked against the authoritative source/allocation join by a BEFORE INSERT trigger;
+- source-scoped unique `idempotency_key` (unique per source, not merely globally supplied by caller);
+- immutable creation timestamp and append-only UPDATE/DELETE guards.
+
+For each source family, the INSERT guard must independently verify:
+1. the exact source row exists and its immutable allocation/order/beneficiary identity is intact;
+2. the copied currency, exponent, and definition release match the authoritative source context;
+3. the amount is a positive exact safe integer;
+4. `SUM(prior amount_minor for this exact source) + NEW.amount_minor <= source.amount_minor`;
+5. source state is in the explicitly approved reversible state; no source status change occurs in this evidence-only phase.
+
+Because every minor-unit source amount is capped at 9,007,199,254,740,991 and the cumulative amount is rejected above that source cap, a per-source SQLite integer SUM is bounded below signed 64-bit overflow. This claim applies only to a SUM scoped to one source row, not an aggregate across all sources or currencies. The Worker/D1 tests must verify trigger enforcement under concurrent batches, exact same-key replay, conflicting replay, distinct-key over-cap rejection, rollback, and direct SQL attempts that bypass the TypeScript writer.
+
+**Source-specific nuance:** `commission_reserves` has no currency column of its own; its currency is inherited from `commission_allocations`. The reversal trigger must join through the reserve's exact allocation and compare against that allocation's immutable currency-definition snapshot. It must not accept currency or precision supplied only by the API caller.
+
+This contract is not executable DDL and does not authorize a migration. The currency-definition source snapshot and owner-approved reversible source-state policy remain prerequisites.
