@@ -3303,3 +3303,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - This is design-only documentation. It does not prove the required schema, writers, database guards, fixtures, or tests exist. No runtime code, schema, migration, fixture, registry artifact, activation, backfill, financial behavior, payout, deployment, or money movement changed. No tests were run.
 - Documentation commit: `e6052211758d624a5e7bc5b40e8f6e270ccd00fd`. Exact-head CI must be checked separately. PR #72 remains Draft/unmerged; PR #71 remains independent and untouched.
 - Next ordered task: deterministic extraction of monetary table/column/trigger/foreign-key relationships from all migrations, then reconcile each matrix row against concrete writer, replay, and readback code. SIX original binary evidence and separate owner approval remain blockers; do not create registry DDL or activate currency definitions.
+
+
+## 2026-11-04 — SQL migration object extraction, batch 1 (0001–0030)
+
+- Refreshed PR #72 exact head before continuing: `fe21f84ba028c66bc32638145887d3b217474abe`. PR #72 remained open/Draft/unmerged; CircleCI `ci/circleci: verify` was Success on that exact SHA; no GitHub Actions workflow runs were associated with it.
+- Retrieved the recursive Git tree and confirmed 155 SQL migration files under `migrations/` at that exact baseline.
+- Fetched and inspected migrations 0001–0030 (30/155). Identified monetary roots/descendants in products, orders, commission allocations, Association rewards, commission reserves, FX rate snapshots/conversions, and gold reference snapshots/conversions. Confirmed explicit parent links and initial source/target precision fields.
+- Identified 32 explicit trigger declarations in this bounded batch, including immutable FX/gold snapshots, conversion snapshot/rate matching, order financial-basis immutability, reserve caps/reversal controls, and supported conversion rule-version checks.
+- Added the bounded findings and limitations to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. The extraction is not a full SQL AST and does not establish complete coverage or runtime behavior.
+- Documentation commit: `e341c461818b7b56b3104415bde5dad341aef4de`. No SQL migration was changed/executed; no tests were run; no application/schema/financial behavior changed. Exact-head CI must be checked separately.
+- Next ordered batch: migrations 0031–0060, then continue lexically through all 155 files before declaring the structured SQL inventory complete. PR #72 remains Draft/unmerged; PR #71 remains independent. SIX raw binary evidence and separate owner approval remain blockers for registry DDL/activation.
