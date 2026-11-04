@@ -1592,3 +1592,51 @@ Baseline: exact PR #72 head `0ad2d5b23f4fd204a385e16d1b46d274ef7382ff`. The tree
 - This is bounded source-text inspection, not complete SQL AST/dependency analysis, migration execution, or populated-database verification. The settlement commit guard, destination matching, view accounting, timestamp/JSON checks, and stockout route transitions need clean/populated DB tests and transaction-level replay tests.
 - Continue with the next actual migration files after 0136; preserve duplicate historical prefixes and gaps.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## SQL migration inventory — batch 8 (0137–0151; 14 actual files)
+
+Baseline: exact PR #72 head `882f3dc29cc29b7a119c4b6afabee9c5c4a58c32`. The recursive tree contains 14 actual files in this range; prefix 0142 is absent. All 14 files were inspected, including targeted reads of large route/path migrations. This completes bounded source-text coverage of all 155 migration files in the current tree when combined with batches 1–7.
+
+### Referral settlement snapshot and ancestry evidence
+
+- 0137 upgrades the immutable settlement attribution JSON contract to schema version 2 and binds horizontal transaction-referral route participants to persisted stockout fulfillment evidence, order snapshots, exact route/hop/order/allocation IDs, merchant roles, and attempt sequence. It also checks the exact route chain continuity for the current order.
+- 0138 requires each referral-tree/transaction-referral beneficiary to exist in the verified settlement ancestry/route snapshot before a reward can be inserted under a held v2 reserve.
+- 0139 strengthens the version-2 snapshot by validating customer ancestry edge/user/rule-version sequence against verified referral-tree edges and the order's customer account, in addition to the route evidence checks.
+- 0140 makes v2 referral reward IDs immutable so append-only reserve reclassification destinations cannot be orphaned by changing reward primary keys.
+- 0141 requires `beneficiaryMerchantIds` to be the exact distinct cohort of original and receiving merchants present in route participants. The existing `merchantIds` array remains a receiving-role compatibility summary.
+- 0143 creates an actor/action audit ledger for settlement commit. It binds the actor event to the exact preparing settlement, allocation, order, idempotency key, and canonical commit timestamp; audit rows are immutable and append-only.
+- 0144 adds seller/merchant registration ancestry, distinct from the ordering customer's ancestry. 0145 generalizes this to per-route-merchant ancestry, ensuring the snapshot contains the ancestry for every original/receiving merchant participating in the route chain, and ties it to verified edge records.
+
+### Stockout route chains and exact order snapshots
+
+- 0146 introduces immutable `stockout_route_chains` and sequential `stockout_route_hops` (maximum three), with source-to-previous-receiver continuity, verified canonical product/year, source stockout, available receiver stock, merchant identity, idempotency, and append-only evidence.
+- It adds explicit compatibility links from legacy product-level routes to authenticated chain hops; it deliberately does not infer/backfill lineage for pre-migration route rows. It also creates immutable per-order route snapshots and ordered child hop rows, plus fulfilled-order/allocation evidence bound to the exact snapshot.
+- Route hiding is revised to use chain hop sequence, while preserving the old attempt-based behavior for legacy rows without an explicit hop link.
+- 0147 prevents products from participating in parallel chains or revisiting/forking across chains, using a unique root-product index and database guards.
+
+### Referral path contributions and transaction-referral roles
+
+- 0148 creates append-only `referral_tree_reward_path_contributions`. A single aggregate reward remains the financial destination; path rows preserve independent customer/merchant path lineage and are not additional payout destinations. Each contribution stores path kind, subject, beneficiary, child, depth, weight numerator, ordered edge/rule versions, path snapshot, idempotency, and amount. The settlement commit guard requires the contribution amounts to sum exactly to each aggregate reward and the aggregate path total to match the reward total.
+- The stored weight numerator is (2^{depth}), consistent with half-weight per lower level. The inspected SQL validates the stored depth/weight relationship and total amount conservation, but does not itself calculate the expected proportional minor-unit amount for every path from all path weights. Exact weighted apportionment therefore still needs writer-level implementation and dedicated deterministic tests.
+- 0149 replaces the settlement snapshot guard to accept both legacy route evidence and v2 order-specific sequential-chain evidence without backfilling legacy routes.
+- 0150 rebuilds `transaction_referral_rewards` to make the scalar `referred_to_merchant_id` nullable while preserving historical scalar values exactly. The documented target rule is the beneficiary's first direct outgoing receiver; a terminal receiver-only merchant has NULL. It also adds append-only `transaction_referral_reward_route_participants` records for every source/receiver role on every hop. These role rows explain one aggregate reward and are not additional monetary destinations; commit requires the exact complete role-evidence set and the target projection to match the immutable route snapshot.
+
+### Commission rate versioning and critical defaults
+
+- 0151 adds `commission_rate_basis_points` and `commission_rate_version` to allocations and validates that the commission amount matches the immutable gross-sale rate. It supports v1 100bp and v2 250bp, separate from the commission split version (50/40/10 vs 50/20/20/10).
+- Critical observation: the new columns' SQL defaults remain 100bp and `commission-rate-v1-100bp`. The migration does not itself switch new allocations to 250bp; the runtime allocation writer must explicitly populate 250bp/v2 for the approved new policy. No writer change or runtime behavior is claimed here.
+- The fee check multiplies `gross_minor * basis_points` before division. Although individual minor-unit values have safe-integer bounds, the intermediate product may exceed exact integer ranges; this formula requires overflow/boundary analysis and exact arithmetic tests before it is trusted across maximum values.
+
+### Trigger/schema evidence and precision-lineage gap
+
+- The inspected files contain 70 explicit trigger declarations across these 14 actual files. This is a bounded batch count only.
+- New tables in this batch include route chains/hops/legacy links/order snapshots/order snapshot hops/fulfillment evidence, referral tree path contributions, settlement actor audit events, and transaction-referral route participant evidence. 0150 rebuilds the transaction-referral reward table to change target nullability without synthetic backfill.
+- The version-2 settlement JSON contains currency code but still no minor digits or immutable currency-definition release ID. Referral settlement/reclassification, path contribution, route snapshot, and reward role records remain without the complete immutable `(currency_code, minor_digits, definition_release_id)` tuple.
+- The stockout route and referral evidence model is substantially more complete at the SQL boundary, but these are schema guards only; they do not prove current application writers, retry behavior, path apportionment, or read models are aligned.
+
+### Overall migration source inventory checkpoint
+
+- Combined bounded reads now cover all 155 SQL migration files in the current tree: 0001–0030, 0031–0061, 0062–0076, 0077–0091, 0092–0106, 0107–0121, 0122–0136, and 0137–0151 (with documented gaps and duplicate historical prefixes).
+- This is complete file coverage by source-text inspection, not a full SQL AST, dependency graph, schema replay, or clean/populated database migration test. All trigger bodies, table rebuilds, foreign-key dependencies, D1/SQLite behavior, and writer/read-model alignment still require structured validation and test execution.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
