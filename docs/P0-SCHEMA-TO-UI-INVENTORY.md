@@ -643,3 +643,44 @@ This follow-up is test-inventory documentation only; no tests or migrations were
 - [ ] The currency precision/version migration remains blocked until the full 155-file data-movement census, production readers/writers, and the required historical fixtures are reconciled.
 
 No historical migration was edited. No migration was executed against a database. No financial writer, ledger row, reserve, reward, payout, production data, or deployment was changed.
+
+
+### Recent route / referral migration census continuation — 2026-11-04
+
+**Scope:** inspected the remaining migration files in the 0110–0149 range not covered by earlier focused reviews. This is a source-level census of the remaining filenames in this range; it is not an execution report.
+
+#### Stockout route and notification sequence
+
+- [x] `0110`–`0113`, `0116`–`0117`, `0124`–`0129`, and `0147` add or tighten verified canonical identity, fulfilled-sale/year eligibility, sequential-attempt notification, receiver role, final-attempt hiding, notification audit immutability/no-delete, intent idempotency and product-chain exclusivity guards.
+- [x] `0114_stockout_referral_notifications.sql` creates the user notification inbox table and index. It does not backfill historical notifications.
+- [x] `0115_stockout_final_route_hides_origin_product.sql` is not a historical migration-wide UPDATE: its UPDATE executes only inside an AFTER UPDATE trigger when attempt 3 transitions to `listing_hidden`. It pauses and soft-hides the original product only when the original merchant/product/zero-stock/active-state conditions still match. This side effect needs a transaction-level regression test for the exact third-attempt transition and rollback behavior.
+- [x] `0118_stockout_notifications_are_append_only.sql` adds immutable notification identity and no-delete guards. `0119_scope_notification_audit_guards.sql` intentionally replaces them with scoped guards; later `0126`–`0128` refine audit-field immutability and prevent notification reclassification.
+- [x] `0120_stockout_route_order_evidence.sql` creates append-only order-intent and fulfilled-order evidence tables with source/identity guards. It does not backfill earlier product-level route attempts, because they cannot prove the full order lineage.
+- [x] `0122`–`0124` and `0125`–`0129` are trigger replacement/refinement steps; preserve exact lexical order and test the final and intermediate invariants where later replacements narrow earlier scope.
+- [x] Existing `tests/stockout-referral-routes-migration.test.ts` applies migrations up to configurable numeric checkpoints and seeds real users/products/fulfilled sales. It provides staged route-guard coverage, but this review did not execute it. Add a focused assertion for the `0115` third-attempt product pause/soft-delete side effect if not already present in the test's later sections.
+
+#### Referral settlement and contribution evidence
+
+- [x] `0130` adds reclassification-required reward update guards; `0131`/ `0132` refine reward identity immutability, including after settlement. `0134`/ `0135` enforce canonical commit timestamps and idempotency keys. `0136`, `0137`, and `0139` successively tighten attribution snapshot JSON, role evidence, and ancestry evidence contracts.
+- [x] `0138` requires reward beneficiaries to appear in the immutable settlement snapshot. `0140` adds immutable reward IDs. `0141` enforces beneficiary cohort validity. `0143` creates the append-only actor audit ledger and requires audit evidence before settlement commit. `0144`/ `0145` tighten seller ancestry and multi-merchant ancestry snapshots.
+- [x] `0148_referral_tree_path_contributions.sql` creates a distinct append-only path-contribution table and replaces the beneficiary-in-snapshot guard with a projection-aware guard. Its commit guard requires exact aggregate-to-path contribution equality. It does not migrate existing aggregate reward rows into path contributions; pre-existing aggregates without path evidence cannot be treated as fully reconciled path-level attribution.
+- [x] `0149_referral_settlement_v2_route_snapshot_guard.sql` replaces the settlement attribution snapshot guard to enforce route snapshot evidence for the v2 settlement path.
+- [x] Existing tests include `referral-tree-path-contributions-migration.test.ts`, `referral-reserve-reclassification-migration.test.ts`, and `transaction-referral-target-migration.test.ts`. The path-contribution fixture creates a fully migrated in-memory schema and tests exact contribution equality, ancestry, path identity and commit gating. The transaction-target test separately constructs a pre-`0150` populated database and proves scalar target/reward facts survive the table rebuild. The reserve migration test checks the settlement/reclassification schema and fail-closed guards.
+- [ ] The path-contribution migration test is not itself a historical upgrade fixture proving treatment of pre-existing aggregate rewards when `0148` is applied. Preserve legacy aggregates as legacy/incomplete evidence; do not synthesize path contribution rows without verified ancestry and exact amounts.
+- [ ] Add/confirm an explicit test for the `0115` product side effect and a populated historical route/notification fixture for the `0118`–`0128` guard replacement sequence. Current final-schema checks do not by themselves prove every intermediate guard transition.
+
+#### Association and referral pool controls
+
+- [x] `0118_association_tahawy_floor_remainder_surplus.sql` replaces the Association TAHAWY aggregate cap and adds a separate Budget Surplus cap using exact decimal-string digit arithmetic; it avoids SQLite INTEGER/REAL arithmetic for potentially large TAHAWY values.
+- [x] `0122_association_requires_three_fulfilled_sales.sql` replaces both minor-unit and TAHAWY Association eligibility guards to require three fulfilled sales of the exact canonical product.
+- [x] `0123_referral_reserve_net_pool_conservation.sql` adds reclassification-required guards and replaces insert/update component caps and Budget Surplus caps so held reserve, held rewards, and surplus are represented once in the same conserved pool. This is a critical guard replacement, not a historical data backfill.
+- [x] `tests/association-tahawy-pool-guard.test.ts` exercises exact TAHAWY pool arithmetic, eligibility and cap failures; the referral reserve migration test checks reclassification guards and source requirements. Neither was executed during this source review.
+- [ ] Ensure the next precision-version work preserves the exact decimal TAHAWY arithmetic, 3-sale Association eligibility, and the 40% referral reserve/reward/surplus conservation triggers. Do not relax them to make migration fixtures pass.
+
+#### Current review boundary
+
+- [x] The remaining migration filenames in the 0110–0149 range have now been source-inspected in addition to the previously documented targeted reviews. No additional top-level historical business-row backfill or table rebuild was identified in this remaining subset. Trigger-contained UPDATE behavior is documented above.
+- [ ] The repository-wide audit is still not closed: remaining work includes full production read/write provenance, all currency-sensitive projections, test execution evidence on exact current heads, and a final cross-check that every historical rebuild has a populated pre-migration fixture.
+- [ ] No currency precision migration may be authored or applied until the above is reconciled with the product → order → allocation → descendants → claim/read-model design.
+
+No historical migration was edited. No migration or test was executed in this source-review pass. No financial data, reserve, reward, payout, or deployment was changed.
