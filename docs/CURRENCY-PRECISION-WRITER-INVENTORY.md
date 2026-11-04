@@ -370,3 +370,14 @@ The schema guard review adds an important distinction to the writer trace:
 ### Additional gate before product snapshot implementation
 
 The registry design must specify how product currency/precision context behaves under any future price/currency edit, import, or administrative correction. Do not add a mutable registry reference to products and assume that existing orders will follow it: orders must retain their own immutable source-time snapshot. The product write path must validate the selected currency and exact registry release before converting the submitted major-unit amount; order placement must copy the same immutable context atomically; allocation and all descendants must resolve through that order/allocation identity. Legacy product/order rows with no proven release remain unknown, not implicitly assigned to a current registry version.
+
+
+## Product writer boundary audit — exact PR #72 head — 2026-11-04
+
+- [x] Re-opened `src/lib/api/commerce.functions.ts` at exact PR #72 head `ae1365d1ad03704bf746d115e9eabd7166087054` and enumerated all product/order write statements in that module.
+- [x] Product creation is the only product INSERT in the inspected commerce API: `createProduct` inserts `price_minor` using literal EGP and exponent 2 (source line 219). There is no product price/currency edit handler in this module.
+- [x] Product UPDATE statements in that module affect only listing lifecycle (`status`/ `deleted_at`, line 225) or inventory stock (order placement line 327 and cancellation restock line 437); neither changes price/currency. No product DELETE statement was found.
+- [x] Order placement snapshots the selected product's `price_minor` and `currency` into order fields in the guarded insert (line 328), after comparing the current product price/currency in the stock-claim UPDATE (line 327). This protects the placement race for those fields but still carries no precision-definition version/exponent snapshot.
+- [x] Reviewed the merchant dashboard and storefront route source: product price is displayed and product deletion is exposed; no product price/currency edit control or route-level writer was found in those inspected files. The developer route likewise had no direct price/currency write match.
+- [ ] This is a bounded application-source audit of the commerce API and principal merchant/storefront/developer routes, not proof that no future/import/external SQL writer exists anywhere. Continue checking all remaining app modules and migration/trigger paths before declaring P0 writer inventory complete.
+- [ ] No product/order runtime code or schema was changed. No precision migration, historical backfill, FX provisioning, payout, reserve release, deployment, or merge was performed.
