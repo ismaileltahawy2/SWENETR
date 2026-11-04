@@ -3089,3 +3089,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Reconfirmed the exact TAHAWY claim SQL gap at PR #72 head 784a33519fc7f62c361b59543c555f41526e4d9b: referral claim lookup does not join its exact commission_allocations row; Association claim lookup matches the pool but also does not verify the exact allocation row; both use runtime Intl for exponent and lack immutable definition release. Documented the dependency order before changing this writer.
 - Updated docs/CURRENCY-PRECISION-WRITER-INVENTORY.md only. Documentation commit: 50be4a6f935cc0258aba7f22d448ac2fc834ffdf. No runtime code, migration, registry seed, claim, reversal, payout, reserve release, FX provisioning, deployment, or merge changed.
 - The test-only commit ab1fdd59a07a3071ccb86ea5affd1061f9777031 was confirmed by CircleCI Success on its subsequent exact head 784a33519fc7f62c361b59543c555f41526e4d9b. The documentation commit above is a newer head and requires its own CI status check; no result is presumed.
+
+
+## 2026-11-04 — Official currency precision source research (proposal only)
+
+- Researched primary-source candidates for currency code/minor-unit evidence. Identified SIX Group's ISO 4217 Maintenance Agency publication, especially current List One XLS/XML and historical List Three, as the strongest candidate found. ISO's own overview confirms the minor-unit relationship and identifies SIX as the Maintenance Agency Secretariat; SIX publishes current/historical lists with a Minor Unit field and says they are available online free of charge.
+- Recorded the candidate, primary evidence URLs, exclusions concern (ISO 4217 List One also spans funds and precious metals), and a controlled evidence package proposal in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md.
+- Proposal only: SIX has not been approved by the project owner as SWENETR's source, no artifact was downloaded/imported, no currency rows or EGP/2 release were provisioned, and no registry migration/seed or financial writer was changed.
+- Documentation commit: 2d902b40c617a961c6eea6dbfbf4622b43aea7dd. No code, schema, claim, reversal, payout, reserve release, FX provisioning, deployment, or merge changed.
