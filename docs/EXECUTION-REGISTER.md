@@ -2848,3 +2848,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - No separate production product importer/catalog-ingestion script was identified in the inspected root scripts.
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `33500fbbf0fa5597815ad8f437108792fdd6aae1`.
 - External tooling/direct remote D1 access remain outside repository evidence. Documentation only; no production data or runtime behavior changed. Recheck CI on latest head.
+
+## 2026-11-04 — Currency display-consumer confirmation
+
+- Rechecked merchant dashboard, storefront, and owner/developer currency formatting.
+- Dashboard/storefront currently divide minor amounts by 100 and cap display at two fraction digits; owner/developer formatting uses runtime Intl precision. This is consistent only with the current EGP-only product writer and must not be treated as a versioned historical accounting source.
+- Added the explicit display migration gate to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `de76cb460aa97c2a98d3b3276d8811b977a9e7c6`.
+- No runtime or financial behavior changed. Recheck CI on latest head.
