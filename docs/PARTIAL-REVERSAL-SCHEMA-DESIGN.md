@@ -78,3 +78,34 @@ The current database behavior makes partial TAHAWY compensation a separate compa
 **Test gates for the bridge:** legacy full reversal still succeeds; legacy partial reversal still fails; multiple partial rows below the full amount leave source terminal transition blocked; exact cumulative completion allows the transition once; over-compensation and concurrent over-cap attempts fail atomically; duplicate-key exact replay reconciles; duplicate-key payload conflict fails; and any failure between append and terminal transition rolls back without orphaned state.
 
 This is an additional design gate only. No legacy index, trigger, schema, source status, or claim behavior was changed.
+
+## Source-family ownership and non-duplicated reversal boundaries — 2026-11-04
+
+The migration review distinguishes the authoritative entitlement/source row from accounting projections and evidence children. A partial reversal must be attached to exactly one authoritative source family; it must not create a second compensating amount against a projection of the same entitlement.
+
+| Source family | Authoritative source row | Unit/context | Reversal treatment |
+|---|---|---|---|
+| Commission reserve | `commission_reserves` | Positive safe-integer minor units + allocation currency; precision release currently absent | Dedicated reserve-reversal evidence, FK to reserve; source remains reserved/held until a separately approved terminal workflow |
+| Registration referral | `referral_tree_rewards` | Positive safe-integer minor units + currency; allocation/order/beneficiary and ancestry evidence; TAHAWY projection may also exist | Dedicated referral-tree reward reversal, FK to exact reward; do not reverse path-contribution children individually |
+| Transaction referral | `transaction_referral_rewards` | Positive safe-integer minor units + currency; allocation/order/beneficiary/target and route-role evidence | Dedicated transaction-referral reversal, FK to exact reward; distinct from registration referral |
+| Association minor-unit reward | `association_pool_rewards` | Positive safe-integer minor units + currency; exact allocation/order/merchant/product eligibility | Dedicated Association minor-unit reversal, FK to exact reward |
+| Association TAHAWY reward | `association_reward_tahawy` | Canonical positive decimal integer string in TAHAWY units + allocation/order/merchant and rule evidence | Dedicated TAHAWY-unit reversal, FK to exact reward; do not confuse TAHAWY units with source minor-unit precision |
+| TAHAWY aggregation claim | `tahawy_aggregation_book_entries` claim row | Canonical TAHAWY integer string plus source entitlement, source amount/currency/minor digits and FX context | Separate partial-claim compensation ledger; preserve legacy one-row exact full reversal unchanged |
+
+### Rows that are not independent reversal sources
+
+- `commission_allocations` is the immutable sale-level allocation snapshot and pool cap. It is not an independently reversible beneficiary entitlement; a correction to it must not be implemented by reversing individual children and then separately reversing the same allocation.
+- `commission_component_accruals` is the TAHAWY projection of fixed allocation components. It must be reconciled against its allocation and component children, not treated as a second user entitlement reversal target.
+- `budget_surplus_entries` and `budget_surplus_tahawy_entries` are separate owner-ledger destinations for unearned/remainder amounts, not customer/merchant earnings. They are not eligible for this beneficiary reversal writer. Any correction to surplus requires a separately authorized owner-ledger correction policy.
+- `referral_tree_reward_path_contributions` are append-only attribution children whose aggregate must equal the single `referral_tree_rewards` financial destination. They are evidence, not payout destinations; reverse the aggregate entitlement once, retaining the path evidence unchanged.
+- `commission_reserve_reclassifications` and referral settlement rows are reserve-allocation/settlement evidence, not additional rewards. A reversal writer must not debit both the original reserve and a reclassified destination for the same minor units.
+
+### Cross-ledger conservation rules
+
+1. For each allocation and bucket, original pool capacity remains conserved across reward, reserve, and surplus rows. A reversal is a compensating fact against an existing source entitlement; it does not mint new pool capacity or silently increase the remaining allocation share.
+2. A reserve reversal and a reward reversal are not interchangeable. The writer must not allow a reserve reversal to compensate a reward, or a reward reversal to restore a reserve, without a separately approved reclassification event.
+3. A TAHAWY entitlement reversal uses TAHAWY units as the reversed quantity. Currency code, source minor digits, currency-definition release, and FX context are provenance constraints copied from the source, not the unit in which the TAHAWY reversal amount is added.
+4. A source family with no reliable precision release is blocked from automated minor-unit reversal. TAHAWY-native reversals can still use exact TAHAWY integer arithmetic, but must preserve the source currency/exponent/FX provenance and must not invent missing provenance.
+5. Existing immutable source rows and their status remain unchanged during evidence-only partial compensation. Terminal-state integration is a separate, versioned bridge requiring finance/legal review and database-level enforcement against direct SQL bypass.
+
+This matrix is a source-ownership design review based on migrations present at the cited PR head. It does not authorize reversal writes or status changes.
