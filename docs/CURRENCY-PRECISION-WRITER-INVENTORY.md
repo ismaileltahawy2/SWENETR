@@ -381,3 +381,25 @@ The registry design must specify how product currency/precision context behaves 
 - [x] Reviewed the merchant dashboard and storefront route source: product price is displayed and product deletion is exposed; no product price/currency edit control or route-level writer was found in those inspected files. The developer route likewise had no direct price/currency write match.
 - [ ] This is a bounded application-source audit of the commerce API and principal merchant/storefront/developer routes, not proof that no future/import/external SQL writer exists anywhere. Continue checking all remaining app modules and migration/trigger paths before declaring P0 writer inventory complete.
 - [ ] No product/order runtime code or schema was changed. No precision migration, historical backfill, FX provisioning, payout, reserve release, deployment, or merge was performed.
+
+
+## Database enforcement boundary — exact PR #72 head audit — 2026-11-04
+
+### Product fields
+
+- Migration `0050_commerce_currency_code_shape.sql` installs INSERT/UPDATE guards for product currency and order currency, but validates only a three-character uppercase code. It explicitly delegates supported-currency membership and precision to runtime registry policy; it does not pin a registry version.
+- Migration `0055_commerce_money_safe_integer_bounds.sql` bounds product `price_minor` on INSERT/UPDATE to nonnegative SQLite integers within JavaScript's safe-integer ceiling. This is numeric-range validation, not price immutability or currency-scale validation.
+- Migration `0013_product_owner_immutable_after_orders.sql` freezes only `owner_id` once order history exists. It does not freeze product `price_minor` or `currency`.
+- No product price/currency immutability trigger was found in the inspected migrations. Consequently, direct SQL, a future import/admin writer, or another privileged writer could change those fields even though the currently inspected commerce API exposes no such edit handler. The application-source absence must not be mistaken for a database invariant.
+
+### Order fields
+
+- Migrations `0062_order_snapshot_immutable.sql` and `0098_order_snapshot_guard_exception.sql` protect order commercial snapshot fields including `unit_price_minor`, `total_minor`, and `currency`, with a narrow legacy initialization exception for commission basis. This preserves accepted order facts after placement.
+- Migration `0050` still checks order currency code shape only; no precision-definition version is stored or validated.
+
+### Consequence / open gate
+
+- Product listed price/currency are mutable source facts; order price/currency are immutable transaction facts. A future product edit must affect only future orders, never rewrite historical orders or their financial descendants.
+- Before adding a product currency-context snapshot, define edit semantics: a price/currency change must atomically select a currently approved currency definition/version, while old product context and all existing order/allocation descendants remain tied to their original version. Do not infer or backfill a version for existing rows.
+- This migration review is limited to the cited commerce constraints; complete trigger inventory and all remaining application writer/import paths still need review before declaring the P0 inventory closed.
+- No schema or runtime change was made.
