@@ -3625,3 +3625,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed a separate unresolved prerequisite: the current claim schema records source currency and minor digits but no immutable currency-definition release ID. No release may be guessed or backfilled from Intl/ICU; the coordinated precision-provenance migration remains a blocker.
 - Added the versioned bridge contract to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`. This is documentation only: no production migration, trigger, source row, claim, partial-compensation row, writer, terminal transition, payout, or money movement changed.
 - The existing SQLite prototype remains unexecuted and is not an integration test of real migrations `0072`/`0079`. D1/Worker concurrency and exact primary readback remain unproven.
+
+
+## 2026-11-05 — Real-migration TAHAWY bridge harness authored
+
+- Added `tests/tahawy-partial-compensation-legacy-bridge.test.ts`. It creates only minimal prerequisite tables in an in-memory SQLite database, executes the repository's actual migrations `0072_tahawy_aggregation_book.sql` and `0079_tahawy_source_reversal_requires_compensation.sql`, then installs test-only bridge DDL.
+- The harness preserves the actual `0072` legacy exact-full-reversal trigger and unique index, and replaces the actual `0079` trigger definitions only inside the disposable test database. Its test-only model checks separate FK-bound partial rows, exact decimal-string per-claim totals, over-cap direct SQL rejection, mutually exclusive full/partial paths, exact terminal completion, Association/referral source separation, large values and append-only behavior.
+- This is not a production migration or writer. It deliberately does not add currency-definition release provenance and therefore does not remove the documented production blocker.
+- The new test file has been authored and committed but **has not been executed**. The existing partial-reversal prototype also remains unexecuted. CI status must be checked against the new exact branch head before reporting verification.
+- No production migration, application writer, live claim, compensation row, source status, payout, reserve release, or money movement changed.
