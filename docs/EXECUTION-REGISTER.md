@@ -3072,3 +3072,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Documented the required product → order → allocation/reserve propagation sequence, immutable guards, retry readback requirements, and the rule that legacy missing precision remains visible but ineligible for precision-dependent financial operations.
 - Registry governance is approved, but official source evidence/release provisioning is still absent; no registry row, currency release, or EGP precision assumption was created.
 - Documentation-only source audit. No code, migration, tests, registry seed, reserve, claim, payout, status, or financial record changed; no tests were run.
+
+
+## 2026-11-04 — Exact-head CI recheck and TAHAWY metadata immutability test
+
+- Rechecked PR #72 at exact head `9df9cb8ca4a7bd943b2ebd85241f3c44144232f7`: GitHub combined status reported `ci/circleci: verify = success`, with CircleCI target job [7773936e-c3c6-45e8-82ce-8244a7a6002f](https://app.circleci.com/workflow/c5b10e6e-50e4-4e9a-9c8a-ae9aeffd3029/job/7773936e-c3c6-45e8-82ce-8244a7a6002f). This supersedes the earlier failure/pending status recorded for prior attempts on this branch; it verifies only that exact SHA.
+- Attempted to retrieve the CircleCI job page directly, but the job details/log endpoint was inaccessible through the available read-only repository/browser access. No failing step or root cause is inferred from the earlier failure; the current exact-head status is green.
+- Strengthened `tests/tahawy-aggregation-book.test.ts`: the existing immutable-book test now explicitly attempts to mutate `source_currency` and `source_minor_digits`, then reads back and asserts the original amount/currency/exponent remain unchanged. The schema currently has no currency-definition-version column, so no test for that absent field is claimed.
+- Test-only change committed as `ab1fdd59a07a3071ccb86ea5affd1061f9777031`. No test has yet been run on this new commit; its CircleCI result must be checked independently. No migration, runtime writer, financial state, payout, reserve release, partial reversal, deployment, or merge was changed or authorized.
