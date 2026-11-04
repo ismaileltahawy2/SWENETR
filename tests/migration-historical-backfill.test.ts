@@ -125,3 +125,98 @@ test("0064 preserves legacy aggregate referral allocations without inventing v2 
     db.close();
   }
 });
+
+
+
+test("0071 adds a compatibility TAHAWY field to populated legacy referral rewards without rewriting their entitlement", () => {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+
+  try {
+    const migrationNames = readdirSync(migrationDirectory)
+      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+      .sort();
+
+    for (const name of migrationNames) {
+      if (name >= "0071_referral_tree_reward_tahawy.sql") break;
+      applyMigration(db, name);
+    }
+
+    insertUser(db, "legacy-referral-beneficiary", "merchant");
+    insertUser(db, "legacy-referral-child", "customer");
+
+    db.query(
+      "INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,?)",
+    ).run("legacy-referral-product", "legacy-referral-beneficiary", "Legacy referral product", 10000, 5, "active");
+
+    db.query(`
+      INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         customer_user_id)
+      VALUES
+        ('legacy-referral-order','legacy-referral-product','legacy-referral-beneficiary',
+         'Legacy referral buyer','01000000000','Legacy referral address',
+         1,10000,10000,10000,'EGP','accepted','legacy-referral-child')
+    `).run();
+
+    db.query(`
+      INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,rule_version,
+         referral_tree_share_minor,transaction_referral_share_minor)
+      VALUES
+        ('legacy-referral-allocation','legacy-referral-order','legacy-referral-key','EGP',
+         10000,100,50,40,10,'commission-split-v2-50-20-20-10',20,20)
+    `).run();
+
+    db.query(`
+      INSERT INTO referral_tree_rewards
+        (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,
+         amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status)
+      VALUES
+        ('legacy-referral-reward','legacy-referral-allocation','legacy-referral-order',
+         'legacy-referral-beneficiary','legacy-referral-child',1,5,'EGP',
+         'commission-split-v2-50-20-20-10',
+         '{"path":["legacy-referral-beneficiary","legacy-referral-child"]}',
+         '{"source":"verified-registration-tree-fixture"}','held')
+    `).run();
+
+    expect(db.query("PRAGMA table_info(referral_tree_rewards)").all()).not.toContainEqual(
+      expect.objectContaining({ name: "amount_tahawy" }),
+    );
+
+    applyMigration(db, "0071_referral_tree_reward_tahawy.sql");
+
+    expect(db.query(`
+      SELECT id,allocation_id,order_id,beneficiary_user_id,child_user_id,
+             depth_from_root,amount_minor,currency,rule_version,
+             ancestry_snapshot,attribution_evidence,status,amount_tahawy
+      FROM referral_tree_rewards WHERE id='legacy-referral-reward'
+    `).get()).toEqual({
+      id: "legacy-referral-reward",
+      allocation_id: "legacy-referral-allocation",
+      order_id: "legacy-referral-order",
+      beneficiary_user_id: "legacy-referral-beneficiary",
+      child_user_id: "legacy-referral-child",
+      depth_from_root: 1,
+      amount_minor: 5,
+      currency: "EGP",
+      rule_version: "commission-split-v2-50-20-20-10",
+      ancestry_snapshot: '{"path":["legacy-referral-beneficiary","legacy-referral-child"]}',
+      attribution_evidence: '{"source":"verified-registration-tree-fixture"}',
+      status: "held",
+      amount_tahawy: "0",
+    });
+
+    expect(() => db.query(
+      "UPDATE referral_tree_rewards SET amount_tahawy='1' WHERE id='legacy-referral-reward'",
+    ).run()).toThrow("referral tree TAHAWY entitlement is immutable");
+
+    expect(db.query(
+      "SELECT amount_tahawy FROM referral_tree_rewards WHERE id='legacy-referral-reward'",
+    ).get()).toEqual({ amount_tahawy: "0" });
+  } finally {
+    db.close();
+  }
+});
