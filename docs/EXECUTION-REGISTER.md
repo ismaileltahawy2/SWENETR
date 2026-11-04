@@ -2570,3 +2570,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] The newer execution-register commit `6f3f56ad7e73870061b0c0f0cbb6d5b3b8c04e4f` reports CircleCI pending. The following inventory commit `e11f0a2216cf067e8c5e92f3f7272258e8d767b7` has no status record visible yet.
 - [ ] PR #70 base head `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains CircleCI failure. No root cause is confirmed.
 - No code test was run locally in this source/documentation pass; no schema, reserve, reward, payout, deployment, or merge state changed.
+
+
+## Exact-branch consumer audit and stacked-head refresh — 2026-11-04
+
+- [x] Re-enumerated the exact PR #71 source tree and fetched/scanned 55 TypeScript/TSX application files under `src/lib/` plus storefront, merchant dashboard and owner/developer routes.
+- [x] Recorded the bounded findings in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` and `docs/P0-SCHEMA-TO-UI-INVENTORY.md`: no application-source FX snapshot creator found; no partial-reversal database writer/source endpoint found; dashboard/storefront display assumes 2 minor digits; owner/developer display uses runtime Intl.
+- [x] PR #70 branch ref is now `36cc7398669da7267b62fdf62ffdc16c4c9133fb`; its exact CircleCI `ci/circleci: verify` status is success. The older base commit `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` remains failure, which is historical and not the current PR #70 branch head.
+- [x] PR #71 currently points at `8389fcac0ca8d7ea836721be5b22d608b3c00a1a`; its newly created documentation commits `81c8d18bfe8147f98d55f01d67793ca4758db6a5` and `8389fcac0ca8d7ea836721be5b22d608b3c00a1a` were pending CircleCI at the time of this checkpoint. The previous code/test head `2cb751a8621e33e3720ed504822def40dfe40188` was success.
+- [x] Compared PR #71's recorded base `3a33881df1a0a8fbe0b748771fb277fe50ec89fb` to the current PR #70 branch head `36cc7398669da7267b62fdf62ffdc16c4c9133fb`: current PR #70 branch is 13 commits ahead, 0 behind. PR #71's base snapshot is therefore stale relative to the advanced base branch; do not retarget, rebase, or force-push without an explicit integration decision and a safe reviewed procedure.
+- [ ] Diagnose CircleCI only if the current PR #70 head becomes non-green again; the previously failed run belongs to the superseded `3a33881...` commit. Resolve the PR #71 base advancement through a reviewed branch integration step before merge-readiness claims.
+- [ ] P0-A/P0-B remain open. No precision migration, partial-reversal persistence, or financial state transition is authorized by this audit.
+- No tests were executed locally; no migration, payout, reserve release, production data change, deployment, merge, rebase, or force push was performed.
