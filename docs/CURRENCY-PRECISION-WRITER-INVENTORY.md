@@ -1919,3 +1919,16 @@ No application code, migration, test execution, registry activation, backfill, p
 - Migration `0002` is only the initial commerce schema; later migrations add order and commission fields. Its base `orders.total_minor` definition has no explicit upper-bound CHECK. The current order writer performs row-level safe-integer validation, but this does not prove an all-time aggregate fits SQLite signed 64-bit or JavaScript safe-integer range.
 
 **Disposition:** these observations confirm existing design gates; they do not authorize an isolated code or migration patch. No runtime code, schema, fixture, database, registry state, historical row, payout, deployment, or merge changed in this checkpoint.
+
+## Administrative correction and fixture boundary audit — 2026-11-05
+
+A targeted re-read of historical migration fixtures, TAHAWY claim/reversal tests, and current reversal validation identified an integration gap that must be resolved before persistence work:
+
+- `src/lib/commerce/partial-ledger-reversal.ts` validates exact decimal strings and requires `currencyDefinitionVersion` to match the original earning for each prior/candidate reversal. This is a pure validator only; its own contract explicitly does not persist, authorize, or settle reversals.
+- `migrations/0072_tahawy_aggregation_book.sql` persists `source_currency` and `source_minor_digits`, but no `currency_definition_version`. Its reversal trigger therefore compares currency and digits, not the immutable definition version required by the pure validator.
+- `tests/tahawy-currency-context-reversals.test.ts` covers different currencies and different minor-digit contexts, but does not cover same currency + same digits + different definition version.
+- `tests/tahawy-aggregation-book.test.ts` exercises wrong owner, source amount, currency context, route, duplicate reversal, FX evidence, and immutability. The fixture model currently has no persisted definition-version field to test.
+- `tests/migration-historical-backfill.test.ts` proves historical Association membership, legacy aggregate commission allocation, and pre-0071 referral reward compatibility. It does not establish any historical currency precision release; those fixtures must remain legacy/unverified rather than receive an inferred version.
+- Migrations `0079` and `0080` require compensating reversals before source cancellation and keep terminal source states immutable. Any partial-reversal design must preserve this ordering and terminal-state protection; do not relax it to enable multiple partial entries.
+
+No separate administrative financial correction writer was proven by this targeted path set. This is not evidence that none exists: owner/admin source inventory remains open. No schema, runtime code, fixture, or test changed in this checkpoint.
