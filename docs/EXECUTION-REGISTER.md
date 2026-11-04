@@ -2366,3 +2366,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added direct regression coverage for fractional and non-safe hop sequence numbers. The route validator rejects these because each hop sequence must equal its exact 1-based ordered position.
 - [ ] Integrated merge commit `47d11107f9451ee9c55a3e4dfd75ea209355daea` has CircleCI `ci/circleci: verify = pending`; do not mark the integrated stack green until this exact commit completes.
 - [ ] PR #70 remains Draft and unmerged. No production migration, reserve release, payout, or deployment.
+
+
+## Outer fulfillment batch acknowledgement recovery — runtime helper coverage — 2026-11-04
+
+- [x] Extracted the production fulfillment batch/recovery boundary into `src/lib/commerce/fulfillment-batch-recovery.ts`. The production `updateOrderStatus` path now calls this helper for the actual outer order+allocation+commission D1 batch.
+- [x] Added `tests/fulfillment-batch-recovery.test.ts` to simulate the outer D1 batch committing durable fulfillment state and then throwing its acknowledgement, followed by exact readback and allocation-scoped held-referral settlement retry.
+- [x] Added negative cases: incomplete primary evidence does not settle or claim success; primary readback failure fails closed; settlement failure returns a recovered fulfillment with `settlementPending=true`; zero referral share does not call settlement.
+- [ ] These are deterministic helper-level tests of the exact recovery orchestrator used by the production handler. They are not a full Worker/D1 binding fault-injection test of the exported RPC handler. Keep that integration-level distinction explicit.
+- [ ] Await CircleCI for the exact implementation/test head before marking verified. No local Bun run is claimed.
+- No schema/migration change, payout, reserve release, deployment, merge, or production data change.
