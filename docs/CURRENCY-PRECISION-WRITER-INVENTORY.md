@@ -1932,3 +1932,17 @@ A targeted re-read of historical migration fixtures, TAHAWY claim/reversal tests
 - Migrations `0079` and `0080` require compensating reversals before source cancellation and keep terminal source states immutable. Any partial-reversal design must preserve this ordering and terminal-state protection; do not relax it to enable multiple partial entries.
 
 No separate administrative financial correction writer was proven by this targeted path set. This is not evidence that none exists: owner/admin source inventory remains open. No schema, runtime code, fixture, or test changed in this checkpoint.
+
+## Owner/admin correction and Budget Surplus write-boundary audit — 2026-11-05
+
+Exact-head source review at `9154560d0a8d2b2204dd10bbe07d96e83bad7002` covered the complete `src/lib/api/` path set, the private owner route, Budget Surplus migrations and focused owner/ledger tests:
+
+- `src/lib/api/commerce.functions.ts` is the only application API module in the repository tree. Its owner-facing financial endpoints are `getOwnerBudgetSurplusLedger` and `updateOwnerProjectShareException`; the latter changes only a versioned policy setting and append-only audit record. It does not write or correct monetary ledger entries.
+- `src/routes/developer.tsx` consumes those two endpoints. Its private control center displays the Budget Surplus ledger and allows the explicitly confirmed project-share policy toggle; the inspected page contains no financial correction/adjustment writer.
+- `canReadBudgetSurplus` fails closed unless the authenticated actor ID exactly matches the configured owner ID. The ledger endpoint applies this check server-side.
+- Migration `0063` defines Budget Surplus as an append-only source ledger: entries are allocation-linked, currency-matched, bucket/reason constrained, idempotent, capped against the originating allocation, immutable on UPDATE and blocked on DELETE. Migration `0081` additionally rejects non-integer, non-positive or above-JavaScript-safe-integer entry amounts on INSERT.
+- `owner_policy_settings` / `owner_policy_audit_events` (migrations `0106` and `0107`) protect policy changes with actor, version, state-transition, idempotency and immutable-audit checks. These are policy controls, not a general financial adjustment mechanism.
+- `tests/budget-surplus-ledger.test.ts` covers currency mismatch, over-allocation, duplicate/idempotency, immutability, deletion rejection, fractional amounts and unsafe integer rejection. `tests/owner-policy-settings.test.ts` covers owner-policy audit and state guards. These tests were inspected, not executed in this audit.
+- The owner ledger reader still returns a 500-row detail window without explicit cursor/page metadata and all-time `SUM(amount_minor)` grouped only by currency and bucket as JavaScript Number. The exact-aggregate and release-aware grouping requirement remains open.
+
+**Disposition:** No separate owner/admin financial correction writer was found in the complete application API module list and inspected owner route. This narrows, but does not prove absence across every SQL migration, test fixture, seed/import path or future integration. The approved correction model remains an open design item: preserve original entries and use separately authorized, reason-coded, idempotent compensating entries with immutable actor/evidence lineage; do not add an UPDATE/DELETE escape hatch. No schema, runtime code, test, database state or financial behavior changed. No tests were run.
