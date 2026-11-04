@@ -2728,6 +2728,6 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added a populated pre-0071 upgrade fixture: apply all sorted migrations through 0070, create a valid v2 commission allocation and a held referral-tree reward, then apply `0071_referral_tree_reward_tahawy.sql`.
 - [x] Assert that the legacy reward's identity, beneficiary/child, ancestry evidence, minor-unit amount, currency, rule version, and held status remain unchanged; the new `amount_tahawy` field receives the schema compatibility default `'0'`.
 - [x] Assert that the new TAHAWY entitlement field is immutable after migration.
-- [ ] CircleCI verification for this fixture is pending; do not treat the source change as tested until the exact current branch head completes the configured pipeline.
+- [x] CircleCI `ci/circleci: verify` passed on exact head `e4d8562a0fa93c447b56d1f6b2205b90fd12755a`; the populated 0071 upgrade fixture is covered by that complete configured pipeline.
 - [ ] The default `'0'` is only a schema compatibility value. It does not prove that the historical reward had zero TAHAWY entitlement, and no historical entitlement has been reconstructed or rewritten.
 - No production migration/data, reward status, payout, reserve release, deployment, or merge changed/performed.
