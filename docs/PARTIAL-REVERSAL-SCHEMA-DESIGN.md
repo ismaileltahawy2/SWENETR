@@ -239,3 +239,27 @@ The same bypass analysis is required for source-specific minor-unit reversal tab
 ### Implementation gate
 
 No reversal persistence migration is ready. First document and test the D1 enforcement strategy for (1) exact cumulative arithmetic, (2) concurrent competing inserts, (3) direct SQL bypass attempts, (4) idempotent exact replay versus conflicting payload, and (5) full rollback after injected failure. Preserve the existing 0072/0079 full-reversal compatibility path unchanged until the bridge has an independently reviewed state-transition contract.
+
+
+## D1 harness capability and test-boundary audit — 2026-11-04
+
+The current repository has two materially different test layers that must not be conflated:
+
+1. `tests/tahawy-aggregation-book.test.ts` and `tests/tahawy-aggregation-context-integrity.test.ts` apply every migration to `bun:sqlite` in-memory databases and execute direct SQL against that SQLite connection. They prove migration-trigger behavior under SQLite, but they do not exercise Cloudflare Worker/D1 request handling, D1 batch semantics, or concurrent D1 requests.
+2. `scripts/test-d1-local.sh` uses Wrangler's local D1 emulator and applies migrations twice, checks the migration ledger, and asserts selected tables/views/triggers exist. It does not seed a claim/reversal source or attempt direct SQL inserts into the TAHAWY aggregation book or a partial-reversal table.
+3. `scripts/test-http-rpc-security.mjs` starts a local Worker with a disposable local D1 database and already demonstrates useful patterns: direct SQL fixture setup, database-trigger fault injection, HTTP request execution, post-write SQL readback, and batch-failure atomicity. Its existing referral-settlement failure case injects a destination-row failure and verifies no partial settlement facts or reserve consumption. The inspected script contains no partial-reversal or TAHAWY cumulative-cap direct-SQL scenario.
+
+### Correct distinction for minor-unit versus TAHAWY cumulative caps
+
+The earlier minor-unit aggregate-bound proof in this document remains valid as a conditional design: if every reversal amount is a positive exact SQLite INTEGER within the safe-integer ceiling, each source is independently bounded by that same ceiling, and the trigger sums only rows for that exact source plus the candidate, then the scoped integer SUM cannot overflow for a valid committed history. This is not a global sum and must not be generalized to arbitrary currencies/sources. The remaining unresolved part is proving competing D1 batches cannot both pass the cap check and commit; the local Worker/D1 test must exercise two distinct-key over-cap attempts against the same source and inspect final rows.
+
+TAHAWY amounts are canonical decimal TEXT and may exceed SQLite integer range. No corresponding SQL SUM/CAST strategy is valid. A pure BigInt validator is necessary but cannot be the only guard while arbitrary direct SQL can insert ledger rows. The design must identify a D1-enforceable write boundary or a safe schema/transaction pattern that makes the TypeScript validator authoritative for every permitted write path, then prove it with direct-SQL bypass attempts and concurrent requests.
+
+### Next executable test design (not yet implemented)
+
+- Extend the existing local Worker/D1 harness only after a schema/writer design is approved. Use isolated source fixtures and verify a direct SQL invalid insert is rejected by the database boundary.
+- For minor-unit reversal: test exact cap, one unit over, invalid SQLite storage classes, source/allocation/currency/exponent/release mismatch, duplicate idempotency key exact replay, conflicting replay, and two distinct-key concurrent requests whose combined amount exceeds the source.
+- For TAHAWY reversal: test exact decimal-string equality, cumulative partials, one unit over, huge values beyond 64-bit, malformed/noncanonical text, direct SQL bypass, competing concurrent requests, and rollback/readback after injected failure. Do not use SQLite numeric aggregation or casts for TAHAWY text.
+- For both families: assert all pre-existing reward/claim/reserve state remains unchanged on rejection and that no partial ledger facts remain after injected failure.
+
+No new D1 test, migration, table, trigger, writer, or financial transition was implemented in this audit. Existing CI Success at the current PR head is the repository's reported pipeline result; this note does not imply these newly specified scenarios ran.
