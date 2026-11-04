@@ -134,7 +134,7 @@ test("0071 adds a compatibility TAHAWY field to populated legacy referral reward
 
   try {
     const migrationNames = readdirSync(migrationDirectory)
-      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
       .sort();
 
     for (const name of migrationNames) {
