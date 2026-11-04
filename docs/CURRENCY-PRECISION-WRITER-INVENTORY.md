@@ -424,3 +424,19 @@ Confirmed boundaries:
 This pass strengthens the earlier bounded schema finding: product price/currency are not protected by a product-level immutable source-context snapshot, while placed order commercial facts are guarded. It does **not** close the full 155-migration trigger inventory or every application/import/administrative writer path. No migration was changed.
 
 **Exact-head CI:** CircleCI `ci/circleci: verify` reports success for `cc6b2cf3d6dbda11263d98d6a327b3462e088b8b` at https://app.circleci.com/workflow/3b33192c-de0e-4f28-99bc-de02037d7380/job/f32859ea-3b4e-4657-8a3f-439a7bc1dd43. This validates the configured workflow on this exact commit only; it does not close the inventory or authorize merge, deployment, settlement, or payout.
+
+## Full migration sweep for product-price/currency writers — PR #72 exact head — 2026-11-04
+
+**Exact reviewed head:** `6f1d4a2852222209e34be9898fdf8679c7749938`. The complete migration set in this tree contains 155 SQL files. This pass reviewed every available migration from the 0050–0151 sequence (including duplicate numeric-prefix files) for product-table writes, price/currency columns, and trigger definitions, in addition to the earlier targeted review of the core 0002/0007–0013/0030/0060/0062/0070/0098/0115/0120/0146/0147 migrations and the historical 0005/0064/0071/0148 checks recorded above.
+
+Findings from the 0050–0151 sweep:
+- No migration in the reviewed range adds a product currency-definition version, minor-digit snapshot, or product price/currency immutability rule.
+- The only product UPDATE statements found in this migration range are stockout terminal-route listing lifecycle updates in `0115` and `0146`; they pause/hide the origin listing and do not write `price_minor` or `currency`.
+- `0050` checks three-letter uppercase currency shape. `0055` checks safe-integer bounds for product/order money. Those checks do not validate the approved currency registry release or exponent.
+- `0062` and `0098` protect placed-order commercial snapshot fields. Other financial triggers enforce allocation/order/currency identity, caps, append-only evidence, and terminal-state controls; these controls do not provide a currency precision-version snapshot.
+- `0151` versions the commission rate at 250 basis points. It is not a currency-definition version and cannot substitute for one.
+- `0052` continues to fail closed for settlement-purpose currency conversions. No FX snapshot provisioning path is established by this migration sweep.
+
+**Conclusion:** the migration-side product price/currency writer/trigger review for the 0050–0151 sequence is complete at this exact head. The separate application-side inventory remains bounded: the inspected commerce API and principal routes show EGP-only product creation with literal precision 2 and no product price/currency edit handler, but a complete scan of every source module, privileged/admin path, external importer, and future integration has not yet been established. Therefore the overall P0 writer inventory remains **open**, and no product mutation guard or currency-version migration should be added until those paths and the owner-approved currency registry/version semantics are settled.
+
+No runtime code, SQL migration, schema, historical row, payout, reserve release, FX provisioning, or live-money flow was changed by this audit.
