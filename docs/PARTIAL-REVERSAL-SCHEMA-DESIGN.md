@@ -180,3 +180,25 @@ Decision for this branch: do not implement TAHAWY partial-compensation persisten
 ## CI execution scope correction — 2026-11-04
 
 The CircleCI workflow's Cloudflare Worker/D1 integration step is branch-allow-listed. This branch was not previously in that allow-list, so a green general `verify` job did not prove that the built Worker/RPC and local D1 fault-injection suite ran on this branch. The branch has now been added to the allow-list in `.circleci/config.yml`. The next CI run must be checked on its exact head before claiming Worker/D1 integration coverage for this branch.
+
+## Minor-unit SQLite aggregate bound proof and remaining caveats — 2026-11-04
+
+The existing migration set establishes a useful numeric precondition for a future minor-unit reversal guard:
+
+- Migration 0082 constrains each inserted commission reserve amount to a positive SQLite INTEGER no greater than 9,007,199,254,740,991; 0090 applies the same bound on amount updates.
+- Migration 0083 constrains allocation component amounts to exact safe integers.
+- Migration 0084 constrains registration and transaction referral reward amounts to exact safe integers; 0099 repeats the bounds on updates.
+- Migration 0085 constrains Association minor-unit reward inserts to exact safe integers.
+- Migration 0103 enforces a shared referral-pool ceiling across tree rewards, transaction-referral rewards, referral reserves, and referral Budget Surplus, against the allocation's exact referral share.
+
+For a **new dedicated reversal table**, if every candidate amount is a positive exact SQLite INTEGER no greater than the source amount, and a BEFORE INSERT trigger calculates the sum for exactly one source row and rejects any result above that same source amount, then every successfully committed per-source cumulative total is at most 9,007,199,254,740,991. That cap is far below SQLite's signed 64-bit integer maximum. The scoped `SUM(amount_minor)` plus candidate therefore cannot overflow for a valid history, provided the trigger is installed before any rows are admitted and all writes are subject to it.
+
+This is a bounded-invariant argument, not a claim that SQLite SUM is generally safe. It does not justify global aggregation across sources/currencies, nor aggregation of TAHAWY decimal text. It also does not establish concurrent D1 serialization by itself.
+
+**Required D1 proof before migration:** on a disposable local Worker/D1 database, attempt direct SQL inserts (not the TypeScript writer) for fractional REAL, TEXT, zero, negative, unsafe integer, wrong source/currency/precision release, cumulative exact-boundary, cumulative one-unit-over, same idempotency key with same payload, same key with changed payload, and distinct-key concurrent over-cap batches. Verify that the exact-boundary case commits once, all invalid cases abort, competing over-cap batches cannot both commit, and fault injection after append produces a verifiable rollback or exact readback. Exercise every source-specific trigger independently.
+
+**Important source-state caveat:** the current source rows do not yet carry an approved currency-definition release. The existing safe-integer triggers prove representation bounds only; they do not make a legacy source's currency exponent/version authoritative. No minor-unit reversal table or writer may be added until the immutable source precision release is introduced and propagated to each eligible source family.
+
+The current Association minor-unit source trigger reviewed here explicitly covers INSERT representation bounds. A future Association reversal trigger must independently enforce source immutability and exact allocation/currency identity rather than assuming the existing amount trigger supplies those properties.
+
+This section records a proof obligation and test matrix only; no schema or runtime behavior changed.
