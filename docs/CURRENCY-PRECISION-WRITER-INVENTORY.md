@@ -1984,3 +1984,18 @@ Exact-head inspection of `src/lib/api/commerce.functions.ts`, `src/routes/dashbo
 **Required coordinated reader contract:** replace scalar merchant `salesMinor` with exact totals grouped by currency + immutable definition release; preserve each order's original snapshot; pass precision context to formatters; keep legacy unknown-release values visibly unverified and block precision-dependent aggregates. The owner report additionally needs exact BigInt aggregation and explicit pagination as recorded above. Public count metrics remain non-financial.
 
 No runtime/schema/UI/test change was made. These are static exact-head findings; tests were not run.
+
+## FX conversion and TAHAWY precision authority audit — 2026-11-05
+
+Reviewed `currency-minor-units.ts`, `currency-conversion-writer.ts`, `currency-conversion-arithmetic.ts`, `commerce.functions.ts`, `tahawy-aggregation.ts`, and migrations `0018`, `0023`, `0050`, `0052`, `0073`, `0074`.
+
+- **Precision authority is still runtime ICU/Intl.** `getCurrencyMinorDigits` validates code shape/runtime support and reads `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`. This is fail-closed when runtime metadata is unavailable, but it is not the approved immutable SWENETR currency-definition registry and cannot pin the exact source release used by a transaction.
+- **FX conversion rows persist digits but not definition identity.** Migration `0018` stores `source_minor_digits` and `target_minor_digits`; it does not store source/target currency-definition release IDs. `persistCurrencyConversion` independently resolves current runtime digits and compares them with caller-supplied digits. Consequently, conversion evidence does not identify the immutable currency metadata release that governed the source and target amounts.
+- **Conversion arithmetic itself is exact.** `calculateTargetMinorUnits` uses BigInt rational arithmetic and half-up rounding, with signed-64-bit storage bounds. This arithmetic quality does not cure missing metadata provenance.
+- **Settlement remains blocked.** Migration `0052` rejects `purpose='settlement'`; the writer only accepts reporting/comparison. Do not interpret this FX writer as a payout or live-money settlement path.
+- **TAHAWY aggregation persists source currency + minor digits, not registry release ID.** The grouping helper keys by `source_currency:source_minor_digits`. This avoids combining unlike recorded digit contexts, but cannot distinguish two approved metadata releases that happen to share the same exponent, nor prove which authority was used.
+- Migration `0050` checks uppercase three-letter code shape only; its own comment leaves support and precision to runtime registry. No currency expansion or registry activation was found in this audit.
+
+**Integrated remediation contract:** carry immutable source and target definition-release IDs through product/order snapshots, FX snapshots/conversion rows, TAHAWY source claims and derived financial reports. Validate release/code/exponent tuple equality at write boundaries and preserve historical tuples on retries/readback. Unknown legacy release remains explicitly unknown and blocks precision-dependent conversion/settlement. Keep exact BigInt arithmetic and existing settlement fail-closed guard.
+
+No migration, runtime code, data backfill, registry seed/activation, or tests were changed/run. Static source and migration inspection only.
