@@ -2015,3 +2015,18 @@ The targeted reread reconfirmed the already-recorded reader findings rather than
 **Verification:** CircleCI `ci/circleci: verify` was rechecked on PR #72's exact head `308bb376711fbec2a996f45bfd050ada6f77628a` and reported **success**. No GitHub Actions workflow runs were returned for that SHA. This status applies to that exact SHA only. No tests were run separately in this source reread.
 
 **Disposition:** static source inspection and documentation checkpoint only. No application code, schema, migration, fixture, registry seed/activation, backfill, payout, merge, or deployment changed. Keep PR #72 Draft and unmerged. The next gate remains the integrated immutable currency-definition contract across product → order → allocation → descendants → readers, followed by exact migration/test acceptance; no isolated formatter or aggregate patch is authorized by this checkpoint.
+
+
+## Order creation atomicity and idempotent precision-context trace — 2026-11-05
+
+A focused read of `placeOrder` in `src/lib/api/commerce.functions.ts` (blob `f361b306ad9ee76a6896b0e648b55aff59560ae7`) establishes the exact boundary that a future precision snapshot must join:
+
+- The writer reads the current product's `price_minor`, `currency`, stock, owner and canonical-product identity, validates the price/stock, and calculates payable/unit/commission-basis amounts with safe-integer checks.
+- The stock compare-and-swap and `orders` INSERT execute in the same D1 batch. The order row persists unit/total/commission-basis minor amounts and currency, but the INSERT does not persist a currency-definition release ID or source minor-digit snapshot.
+- The creation-event guard and route-snapshot guards force the order/stock/event/route batch to fail closed. Any precision-provenance addition must preserve this atomicity and must not move the snapshot write outside the same transaction boundary.
+- Both the early idempotent replay and the concurrent unique-key reconciliation read and compare the existing order's request identity and currency-bearing amount fields, but there is no immutable precision-release tuple to compare or return. Once introduced, retry acceptance must require exact equality with the originally committed tuple and must never resolve a newer registry release for the same request.
+- Product price edits already use a compare-and-swap condition in the stock/order batch. The previously approved rule remains: later product price/currency changes apply to new orders only; prior orders keep their source-time financial facts. This audit does not authorize changing that rule or inferring a release for historical rows.
+
+**Required integrated extension:** capture the product's approved immutable currency-definition release and minor digits at the source read; validate the complete code/release/exponent tuple; persist it with the order in the same stock/order/event batch; include it in all early/concurrent idempotency readbacks and immutable order-detail projections; then propagate the identical tuple to allocation, FX, TAHAWY and reports. Legacy orders without evidence remain explicitly unknown and must not receive a guessed release.
+
+**Disposition:** source-level static inspection only. No code, schema, test, registry, historical order, payout, merge or deployment changed. Current product creation remains EGP/2; this is a forward-compatibility and provenance contract gap, not evidence of a present EGP display defect.
