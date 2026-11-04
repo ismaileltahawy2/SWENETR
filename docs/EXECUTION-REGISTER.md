@@ -2739,5 +2739,5 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Audited the current migration directory: 155 SQL migration files contain six intentional duplicate numeric-prefix groups (0116, 0117, 0118, 0119, 0122, 0123).
 - [x] Corrected the migration inventory test: numeric-prefix uniqueness was an invalid invariant for this repository. The test now verifies deterministic numeric-prefix/filename ordering and uniqueness of complete filenames.
 - [x] No migration filenames were renumbered or changed; this is a test-contract correction only.
-- [ ] CircleCI verification for the corrected migration inventory test is pending on the new branch head.
+- [x] CircleCI `ci/circleci: verify` passed on exact head `09e46becd29450a8a3b7946c7374fcb918d377e8`, including the corrected migration inventory test.
 - No schema, runtime, financial state, payout, reserve release, deployment, or merge changed/performed.
