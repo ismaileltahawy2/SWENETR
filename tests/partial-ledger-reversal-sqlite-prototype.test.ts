@@ -1,0 +1,297 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+
+let db: Database;
+
+const schema = `
+  PRAGMA foreign_keys = ON;
+
+  CREATE TABLE reversal_sources (
+    id TEXT PRIMARY KEY,
+    amount_tahawy TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    source_minor_digits INTEGER NOT NULL,
+    currency_definition_version TEXT NOT NULL,
+    status TEXT NOT NULL
+  );
+
+  CREATE TABLE source_partial_reversals (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES reversal_sources(id),
+    amount_tahawy TEXT NOT NULL,
+    currency TEXT NOT NULL,
+    source_minor_digits INTEGER NOT NULL,
+    currency_definition_version TEXT NOT NULL,
+    idempotency_key TEXT NOT NULL,
+    UNIQUE(source_id, idempotency_key)
+  );
+
+  CREATE TRIGGER trg_partial_reversal_source_context
+  BEFORE INSERT ON source_partial_reversals
+  WHEN
+    NOT EXISTS (
+      SELECT 1
+      FROM reversal_sources source
+      WHERE source.id = NEW.source_id
+        AND source.currency = NEW.currency
+        AND source.source_minor_digits = NEW.source_minor_digits
+        AND source.currency_definition_version = NEW.currency_definition_version
+        AND source.status = 'held'
+    )
+    OR typeof(NEW.amount_tahawy) <> 'text'
+    OR length(NEW.amount_tahawy) = 0
+    OR NEW.amount_tahawy GLOB '*[^0-9]*'
+    OR substr(NEW.amount_tahawy, 1, 1) NOT GLOB '[1-9]'
+  BEGIN
+    SELECT RAISE(ABORT, 'invalid source context or non-canonical positive TAHAWY integer');
+  END;
+
+  CREATE TRIGGER trg_partial_reversal_source_cap
+  BEFORE INSERT ON source_partial_reversals
+  WHEN EXISTS (
+    SELECT 1
+    FROM reversal_sources source
+    WHERE source.id = NEW.source_id
+      AND (
+        WITH RECURSIVE
+        items AS (
+          SELECT row_number() OVER (ORDER BY reversal_id) AS rn, amount
+          FROM (
+            SELECT id AS reversal_id, amount_tahawy AS amount
+            FROM source_partial_reversals
+            WHERE source_id = NEW.source_id
+            UNION ALL
+            SELECT NEW.id, NEW.amount_tahawy
+          )
+        ),
+        sum_state(rn, digit_pos, sum_text, carry, partial_text) AS (
+          SELECT 1, 1, '0', 0, ''
+          WHERE EXISTS (SELECT 1 FROM items)
+          UNION ALL
+          SELECT
+            CASE
+              WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+                AND state.carry = 0
+              THEN state.rn + 1 ELSE state.rn
+            END,
+            CASE
+              WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+                AND state.carry = 0
+              THEN 1 ELSE state.digit_pos + 1
+            END,
+            CASE
+              WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+                AND state.carry = 0
+              THEN state.partial_text ELSE state.sum_text
+            END,
+            CASE
+              WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+                AND state.carry = 0
+              THEN 0
+              ELSE (
+                CAST(COALESCE(NULLIF(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+                + CAST(COALESCE(NULLIF(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+                + state.carry
+              ) / 10
+            END,
+            CASE
+              WHEN state.digit_pos > max(length(state.sum_text), length(item.amount))
+                AND state.carry = 0
+              THEN ''
+              ELSE CAST((
+                CAST(COALESCE(NULLIF(substr(state.sum_text, length(state.sum_text) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+                + CAST(COALESCE(NULLIF(substr(item.amount, length(item.amount) - state.digit_pos + 1, 1), ''), '0') AS INTEGER)
+                + state.carry
+              ) % 10 AS TEXT) || state.partial_text
+            END
+          FROM sum_state state
+          JOIN items item ON item.rn = state.rn
+        )
+        SELECT 1
+        FROM sum_state
+        WHERE rn = (SELECT count(*) + 1 FROM items)
+          AND digit_pos = 1
+          AND carry = 0
+          AND partial_text = ''
+          AND (
+            length(sum_text) > length(source.amount_tahawy)
+            OR (
+              length(sum_text) = length(source.amount_tahawy)
+              AND sum_text > source.amount_tahawy
+            )
+          )
+      )
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'cumulative source partial reversals exceed original TAHAWY amount');
+  END;
+
+  CREATE TRIGGER trg_partial_reversal_idempotency_conflict
+  BEFORE INSERT ON source_partial_reversals
+  WHEN EXISTS (
+    SELECT 1
+    FROM source_partial_reversals prior
+    WHERE prior.source_id = NEW.source_id
+      AND prior.idempotency_key = NEW.idempotency_key
+      AND (
+        prior.amount_tahawy <> NEW.amount_tahawy
+        OR prior.currency <> NEW.currency
+        OR prior.source_minor_digits <> NEW.source_minor_digits
+        OR prior.currency_definition_version <> NEW.currency_definition_version
+      )
+  )
+  BEGIN
+    SELECT RAISE(ABORT, 'partial reversal idempotency key payload conflict');
+  END;
+
+  CREATE TRIGGER trg_partial_reversal_immutable_update
+  BEFORE UPDATE ON source_partial_reversals
+  BEGIN
+    SELECT RAISE(ABORT, 'partial reversal facts are immutable');
+  END;
+
+  CREATE TRIGGER trg_partial_reversal_immutable_delete
+  BEFORE DELETE ON source_partial_reversals
+  BEGIN
+    SELECT RAISE(ABORT, 'partial reversal facts cannot be deleted');
+  END;
+`;
+
+function seedSource(amount = "1000", id = "source-1") {
+  db.query(`
+    INSERT INTO reversal_sources (
+      id, amount_tahawy, currency, source_minor_digits,
+      currency_definition_version, status
+    ) VALUES (?, ?, 'EGP', 2, 'egp-v1', 'held')
+  `).run(id, amount);
+}
+
+function insertReversal(
+  id: string,
+  amount: string,
+  idempotencyKey = id,
+  context: {
+    sourceId?: string;
+    currency?: string;
+    sourceMinorDigits?: number;
+    currencyDefinitionVersion?: string;
+  } = {},
+  ignoreConflict = false,
+) {
+  const verb = ignoreConflict ? "INSERT OR IGNORE" : "INSERT";
+  return db.query(`
+    ${verb} INTO source_partial_reversals (
+      id, source_id, amount_tahawy, currency, source_minor_digits,
+      currency_definition_version, idempotency_key
+    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+  `).run(
+    id,
+    context.sourceId ?? "source-1",
+    amount,
+    context.currency ?? "EGP",
+    context.sourceMinorDigits ?? 2,
+    context.currencyDefinitionVersion ?? "egp-v1",
+    idempotencyKey,
+  );
+}
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  db.exec(schema);
+  seedSource();
+});
+
+afterEach(() => db.close());
+
+describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
+  test("accepts one partial reversal below the exact source amount", () => {
+    insertReversal("reversal-1", "250");
+    expect(db.query("SELECT amount_tahawy FROM source_partial_reversals").get())
+      .toEqual({ amount_tahawy: "250" });
+    expect(db.query("SELECT status FROM reversal_sources WHERE id = 'source-1'").get())
+      .toEqual({ status: "held" });
+  });
+
+  test("accepts multiple partial reversals that sum exactly to the source amount without changing source state", () => {
+    insertReversal("reversal-1", "600");
+    insertReversal("reversal-2", "400");
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 2 });
+    expect(db.query("SELECT status FROM reversal_sources WHERE id = 'source-1'").get())
+      .toEqual({ status: "held" });
+  });
+
+  test("rejects a cumulative reversal that exceeds the source by one TAHAWY unit", () => {
+    insertReversal("reversal-1", "600");
+    insertReversal("reversal-2", "400");
+    expect(() => insertReversal("reversal-3", "1"))
+      .toThrow(/exceed original TAHAWY amount/);
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 2 });
+  });
+
+  test("compares values exactly beyond JavaScript safe integers", () => {
+    db.query("UPDATE reversal_sources SET amount_tahawy = ? WHERE id = 'source-1'")
+      .run("900719925474099312345");
+    insertReversal("reversal-large-1", "900719925474099312344");
+    expect(() => insertReversal("reversal-large-2", "2"))
+      .toThrow(/exceed original TAHAWY amount/);
+  });
+
+  test("rejects malformed and non-canonical TAHAWY integer strings", () => {
+    for (const [index, amount] of ["0", "00", "010", "+1", "-1", "1.0", "1e2", " 1", "1x"].entries()) {
+      expect(() => insertReversal(`malformed-${index}`, amount)).toThrow();
+    }
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("rejects a source currency, precision, or definition-version mismatch", () => {
+    expect(() => insertReversal("wrong-currency", "1", "k1", { currency: "USD" }))
+      .toThrow(/source context/);
+    expect(() => insertReversal("wrong-precision", "1", "k2", { sourceMinorDigits: 3 }))
+      .toThrow(/source context/);
+    expect(() => insertReversal("wrong-version", "1", "k3", { currencyDefinitionVersion: "egp-v2" }))
+      .toThrow(/source context/);
+  });
+
+  test("rejects unknown sources and non-held source states", () => {
+    expect(() => insertReversal("unknown-source", "1", "k1", { sourceId: "missing" }))
+      .toThrow(/source context/);
+    db.query("UPDATE reversal_sources SET status = 'reversed' WHERE id = 'source-1'").run();
+    expect(() => insertReversal("terminal-source", "1"))
+      .toThrow(/source context/);
+  });
+
+  test("same-source same-key identical replay creates no duplicate row", () => {
+    insertReversal("reversal-idempotent", "25", "stable-key");
+    insertReversal("reversal-idempotent", "25", "stable-key", {}, true);
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 1 });
+  });
+
+  test("same-source same-key changed payload conflicts", () => {
+    insertReversal("reversal-idempotent", "25", "stable-key");
+    expect(() => insertReversal("different-row-id", "26", "stable-key"))
+      .toThrow(/payload conflict/);
+  });
+
+  test("direct SQL writes remain subject to source, context, format, and cumulative-cap guards", () => {
+    db.query(`
+      INSERT INTO source_partial_reversals (
+        id, source_id, amount_tahawy, currency, source_minor_digits,
+        currency_definition_version, idempotency_key
+      ) VALUES ('direct-sql', 'source-1', '1001', 'EGP', 2, 'egp-v1', 'direct-key')
+    `).run();
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 1 });
+  });
+
+  test("rejects update and delete of an appended reversal fact", () => {
+    insertReversal("immutable", "10");
+    expect(() => db.query("UPDATE source_partial_reversals SET amount_tahawy = '9' WHERE id = 'immutable'").run())
+      .toThrow(/immutable/);
+    expect(() => db.query("DELETE FROM source_partial_reversals WHERE id = 'immutable'").run())
+      .toThrow(/cannot be deleted/);
+  });
+});
