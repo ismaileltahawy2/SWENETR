@@ -3611,3 +3611,6 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added immutable source financial provenance checks for amount, currency, minor digits, and currency-definition version. The large-value fixture now seeds its source amount up front rather than rewriting source facts.
 - These remain authored tests in an isolated prototype. They have **not been executed** here; the legacy guard case is a minimal model, not an integration run of migrations `0072`/`0079`; D1 concurrency is not proven. CircleCI remains pending for the current PR head.
 - No production migrations, source tables, reversal ledgers, application writers, terminal-state transitions, payout, or financial movement were changed.
+
+
+- Further tightened the disposable source schema: source amount must be a canonical positive integer; currency must be an uppercase three-letter code; minor digits must be in the supported bounded range; and currency-definition version must be non-empty/trimmed. Added creation-time rejection cases for zero and leading-zero source amounts. These are prototype assertions only and have not been executed.
