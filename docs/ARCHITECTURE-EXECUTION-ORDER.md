@@ -367,3 +367,14 @@ Before implementation, define one coordinated read contract:
 5. Add boundary tests for JS safe-integer and SQLite signed-64-bit aggregate limits, multiple pages, multiple currencies/releases, empty groups and legacy unknown precision.
 
 Do not alter the immutable ledger or transaction-level conservation triggers as part of this read-model fix. This is an architecture gate only; no implementation or test execution is claimed.
+
+## 2026-11-05 — Complete financial reader contract before currency expansion
+
+Reader audit adds a separate merchant-dashboard defect to the owner aggregate issue:
+
+- Merchant analytics currently sums all fulfilled `total_minor` values into one scalar without currency grouping, then displays it as EGP. This must become exact totals grouped by currency and immutable definition release; do not aggregate currencies into one headline number.
+- Public catalog and merchant dashboard formatters currently assume minor digits = 2 by dividing by 100. Current product writer is EGP-only, so retain that scope; do not activate additional currencies to make the reader appear complete.
+- Owner formatting uses runtime Intl digits and JS Number, not the approved immutable registry + exact integer-string contract.
+- Public network stats are counts only; no public financial aggregation was identified in the inspected endpoint.
+
+The coordinated read-model migration must cover owner ledger, merchant dashboard, order detail and public catalog together with source-time precision tuple propagation. No isolated formatter patch, multi-currency activation, or backfill is authorized.
