@@ -2945,3 +2945,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Explicitly excluded global cross-source sums and arbitrary-precision TAHAWY text. The proof does not replace direct SQL D1 tests or prove D1 concurrent batch serialization.
 - Added the required direct SQL test matrix and the missing currency-definition release prerequisite to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` (commit `f7de9a219befa48669867ae61ff04d30b19ca343`).
 - No reversal migration/table/writer, source status transition, payout, reserve release, or financial balance changed.
+
+## 2026-11-04 — Currency precision implementation-boundary review
+
+- Re-opened the active PR #72 head and traced the exact SQL/schema boundaries for product creation, conditional stock decrement + order insert, fulfillment allocation insert, allocation immutability, TAHAWY claim source queries/replay, and FX reporting reads.
+- Confirmed product creation is still EGP-only but hard-codes exponent 2; order placement copies currency but not a precision/version snapshot; fulfillment allocation copies order currency but not precision/version.
+- Confirmed the order stock-decrement predicate currently rechecks observed price/currency. A future snapshot implementation must extend this exact concurrency predicate to exponent/version and copy them in the same atomic order batch.
+- Confirmed migration 0062/0098 order immutability exception and migration 0034 allocation financial immutability must be preserved and extended rather than replaced with weaker guards.
+- Confirmed TAHAWY claim lookup/replay still lacks exact allocation precision/version provenance; reporting conversion remains reporting/comparison-only, and no production FX snapshot creator was found in the inspected application source.
+- Expanded `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` with these exact writer boundaries, propagation/recovery requirements, and three explicit owner-controlled decisions: registry authority/activation, prospective-only product edits, and legacy unresolved-row display/eligibility. Commit: `9e7c8b6d2a24ce270400f05920e52aff0582b576`.
+- No production schema, runtime writer, currency support, FX provisioning, claim, payout, reserve, or reversal behavior changed. Migration remains blocked pending owner decisions and test design.
