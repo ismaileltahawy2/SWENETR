@@ -1159,3 +1159,30 @@ Inspected the complete route inventory, `listProducts`, `getPublicStats`, public
 - Public aggregate counters: count-only, no currency amount aggregation identified.
 
 This is a static source review only. No product, order, owner-ledger, FX, TAHAWY, or public catalogue behavior was changed. No migration or financial test execution was performed.
+
+
+## 2026-11-04 — Focused regression-test cross-check (exact head `58e019439abc59c10cf17a73655755e4b49877bb`)
+
+Reviewed `merchant-dashboard-attribution.test.ts`, `budget-surplus-ledger.test.ts`, `currency-minor-units.test.ts`, `tahawy-currency-context-reversals.test.ts`, `currency-conversion-writer.test.ts`, and `gold-reference-conversion.test.ts`.
+
+### Confirmed existing coverage
+
+- Merchant dashboard tests verify merchant ownership attribution, but the aggregate fixture contains only one currency and asserts a single `salesMinor` scalar. It does not detect cross-currency aggregation or currency-specific formatting.
+- Budget Surplus tests cover allocation conservation, currency mismatch, immutable rows, safe-integer rejection, and explicit remainder reasons. They do not cover precision exponent/release identity, grouping by full currency tuple, or SQLite SUM overflow at the aggregate endpoint.
+- Currency minor-unit tests intentionally exercise runtime Intl/ISO metadata (USD=2, JPY=0, KWD=3) and malformed/unsupported codes. They do not prove immutable SIX evidence ingestion, release activation approval, or stability when runtime ICU metadata changes.
+- TAHAWY reversal tests isolate different currencies and different exponents, and preserve exact matching-context reversals. They do not test two distinct currency-definition releases sharing the same currency and exponent.
+- FX writer tests cover idempotency, concurrency, ambiguous acknowledgements, readback, exact arithmetic, source/target currency and exponent checks, snapshot immutability, and settlement-purpose rejection. They currently expect precision to match runtime metadata and have no source/target definition release fields in the stored conversion contract.
+- Gold conversion tests cover timestamp alignment, source presence, exponent bounds, rounding, and safe integer behavior. They do not bind the source/target currency definition release IDs independently or prove that gold-source evidence version is distinct from currency definition identity.
+
+### Required regression additions before implementation approval
+
+1. Dashboard fixture with fulfilled orders in at least two currencies and different exponents; assert separate totals, never a combined scalar.
+2. Product catalogue, merchant inventory, stockout candidate, order row, and owner ledger formatter tests using explicit saved exponents; unknown legacy precision must display an unverified state without invoking Intl as a historical source.
+3. Budget Surplus aggregation tests for identical currency/exponent but different release IDs; ensure totals never merge. Add overflow-safe aggregation tests at the database boundary.
+4. TAHAWY claim, replay, reversal, and aggregation tests where two releases share the same code and exponent; cross-release reversal must fail closed.
+5. FX tests where source and target each use independently pinned releases; mismatched release must reject insert, replay, and readback even if currency code/exponent match.
+6. Runtime metadata drift test: a previously recorded immutable release must remain interpretable when the host Intl/ICU result changes.
+7. SIX evidence-package tests for raw artifact byte integrity/hash, parser version, selected/excluded rows, non-currency exclusions, owner review, immutable release ID, and activation gate. These cannot be substituted by testing a normalized XML text extraction.
+8. Keep SQLite migration tests and add a genuine Worker/D1 integration layer for production-equivalent transaction/batch, trigger, readback, concurrency, and rollback behavior.
+
+Static test-source inspection only; no test command was run in this audit and no test result is claimed.
