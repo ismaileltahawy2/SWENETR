@@ -472,4 +472,13 @@ These are source-inspection findings, not runtime changes. No migration or code 
 - [ ] Narrow the helper signature to a closed table/column contract and add negative coverage for unknown identifiers before treating the SQL-identifier boundary as closed.
 - [ ] This scan does not complete P0-A: test helper modules, non-literal SQL construction patterns, migration seed/update/delete/upsert paths, and all production SQL read/write semantics still require their dedicated review.
 
+
+### Test-suite SQL template interpolation sweep — 2026-11-04
+
+- [x] Re-scanned all 70 `tests/*.test.ts` files on the exact branch for interpolated SQL template literals, separately from the earlier literal-INSERT census.
+- [x] Eleven actual SQL template interpolations were found, all in `tests/commission-reserve-terminal-states.test.ts`; each is a test-only `DROP TRIGGER` statement used to isolate a specific invariant while temporarily removing and restoring guards.
+- [x] The trigger identifiers are either selected from explicit test-local constant arrays or read from `sqlite_master` and escaped as quoted SQLite identifiers. No test request value or fixture row value is interpolated as a table/column identifier.
+- [x] The only other SQL-keyword template interpolation is a source-code assertion string in `tests/schema.test.ts`, not an executed SQL statement.
+- [ ] Continue auditing non-template SQL construction, shared helpers outside the test directory, migration seed/update/delete/upsert semantics, and production read/write provenance. P0-A remains open.
+
 No migration, schema, runtime code, reserve, reward, payout, production data, or deployment was changed in this review.
