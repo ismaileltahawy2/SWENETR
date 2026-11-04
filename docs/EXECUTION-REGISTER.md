@@ -2502,3 +2502,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] PR #70 and PR #71 remain Draft and unmerged. No merge, production migration, reserve release, payout, deployment, or live-money movement is authorized or performed.
 - [ ] After branch synchronization, resume the still-open P0-A repository-wide inventory of all direct SQL inserts/shared fixture helpers before authoring the first currency precision migration. The existing inventory explicitly covers only a high-impact subset of the 70 test files.
 - This checkpoint is documentation only; it changes no runtime code, schema, or financial state.
+
+
+
+## Targeted direct SQL fixture sweep — 2026-11-04 00:44 UTC
+
+- [x] Fetched nine high-impact test files from the exact PR #71 branch and counted literal `INSERT INTO` statement occurrences by target table.
+- [x] Confirmed 385 literal insert statement occurrences across the nine-file subset; the detailed per-file/table breakdown is in `docs/P0-SCHEMA-TO-UI-INVENTORY.md`.
+- [x] Confirmed the largest fixture surfaces are `tests/commerce-ledger-sqlite.test.ts` (187) and `tests/schema.test.ts` (86).
+- [x] Kept the scope distinction explicit: these are statement occurrences in a targeted subset, not unique rows and not a complete 70-file audit.
+- [ ] Continue the remaining test-file, shared-helper, dynamic-SQL, migration-seed, and production read/write sweep. P0-A remains open; do not author the first currency precision migration until this review is complete.
+- No runtime code, SQL migration, production schema/data, payout, reserve release, deployment, or merge changed/performed.
