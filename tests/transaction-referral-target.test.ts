@@ -108,3 +108,14 @@ test("rejects a numerically contiguous route whose merchant handoff is disconnec
     { ...participants[1], originalMerchantId: "merchant-x" },
   ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
 });
+
+test("rejects fractional or non-safe hop sequence numbers", () => {
+  expect(() => resolveTransactionReferralTarget("merchant-a", [
+    { ...participants[0], sequenceNo: 1.5, attemptNo: 1.5 },
+    { ...participants[1], sequenceNo: 2.5, attemptNo: 2.5 },
+  ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
+
+  expect(() => resolveTransactionReferralTarget("merchant-a", [
+    { ...participants[0], sequenceNo: Number.MAX_SAFE_INTEGER + 1, attemptNo: Number.MAX_SAFE_INTEGER + 1 },
+  ])).toThrow(/unique, contiguous, and bound to one exact order snapshot and chain/);
+});
