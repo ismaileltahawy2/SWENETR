@@ -2793,3 +2793,10 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Order placement compares the current product price/currency in the inventory-claim UPDATE and copies price/currency into order snapshot fields. Precision-definition provenance is still absent.
 - [ ] Scope remains bounded; do not claim repository-wide absence of import/admin/external writers until remaining application modules and migration/trigger paths are checked.
 - [ ] Documentation only. No runtime/schema change, migration, financial movement, deployment or merge.
+
+
+## Database enforcement boundary — product currency precision — 2026-11-04
+
+- [x] Reviewed migrations 0013, 0050, 0055, 0062 and 0098 at the PR #72 audit ref. Product owner is frozen after order history, but product price/currency are not; currency guards enforce uppercase three-letter shape only; price guards enforce safe integer range only. Order commercial snapshots are guarded immutable after placement.
+- [x] Recorded the consequence: absence of a product edit API is not a database invariant. A future privileged/import writer could mutate product price/currency, so future edit semantics and versioned context must be designed before currency precision migrations.
+- [ ] Full migration-trigger and remaining writer/import inventory remains open. No runtime/schema code changed.
