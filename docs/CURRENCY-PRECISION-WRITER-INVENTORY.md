@@ -841,3 +841,38 @@ These are source gaps, not isolated formatting defects. Do not patch runtime Int
 - No backfill of legacy products/orders/allocations. No current-registry or Intl inference for historical records.
 
 **No code, schema, migration, ledger, commission, FX, TAHAWY, reversal, payout, or deployment behavior changed in this audit.**
+
+
+## 2026-11-04 — Migration history and financial fixture coverage audit
+
+**Reviewed exact head:** `43be3bdf26243795e3adf241706a735c8c3c1ce7`. Static inspection of migration and test sources; no tests were executed locally in this checkpoint.
+
+### Migration ordering and historical preservation
+
+- The schema test discovers numbered SQL migrations, sorts filenames lexically, applies them in that order, and explicitly records existing duplicate numeric prefixes (0116, 0117, 0118, 0119, 0122, 0123). The existing historical filenames must remain unchanged; any future additive migration must use a unique full filename and pass the lexical-order assertion.
+- The repository currently has migrations through `0151_commission_rate_250bp_versioned.sql`; the migration directory listing contains 155 files. The existing duplicate prefixes make renaming/resequencing historical files unsafe.
+- `migration-historical-backfill.test.ts` has focused fixtures for 0005 Association membership backfill, 0064 preservation of legacy aggregate referral allocations, and 0071 legacy referral reward TAHAWY compatibility.
+- The 0064 fixture correctly preserves the old aggregate `referral_share_minor` and leaves v2 subcomponents/TAHAWY fields NULL rather than inventing historical split facts.
+- The 0071 fixture preserves legacy referral reward identity, ancestry, amount, currency and status while applying its historical compatibility value. This is a distinct legacy behavior and must not be repurposed as currency-precision backfill evidence.
+
+### Current financial fixture gaps for currency-definition snapshots
+
+- Current schema fixtures and SQLite integration fixtures create products with `price_minor` and `currency`, orders with amount fields and `currency`, and allocations with currency plus commission components. They do not carry `currency_minor_digits` or `currency_definition_version`, because those columns are not implemented in the current schema.
+- `tahawy-aggregation-context-integrity.test.ts` explicitly tests `source_minor_digits` and reversal equality, but the fixture has no source currency-definition version. It therefore cannot detect two otherwise identical source currency/exponent contexts from different definition releases being merged or treated as interchangeable.
+- Referral path contribution and settlement fixtures preserve currency, role, ancestry, allocation identity and conservation, but currently do not test a precision/version tuple inherited from the allocation.
+- The broad schema test's fixture helpers directly insert products/orders/allocations using legacy column lists. Once the coordinated migration exists, all current-write fixtures must explicitly supply the approved EGP/2/egp-v1 tuple, while dedicated historical fixtures must intentionally omit it and assert NULL/fail-closed behavior.
+- Do not bulk-edit all fixtures to add EGP/2. Doing so would falsely convert legacy test rows into evidence-backed rows. Split fixtures by lifecycle: new authoritative snapshot, historical nullable row, mismatched child row, and same-currency/same-exponent/different-definition-version row.
+
+### Required regression matrix before implementation is considered complete
+
+1. New product writer persists only server-resolved EGP/2/egp-v1; caller-supplied currency or exponent is rejected/ignored by contract.
+2. Order writer copies the product tuple atomically with stock reservation; a changed product tuple between read and write rejects the batch without stock loss.
+3. Allocation writer copies the exact order tuple and immutable guards reject any mismatch.
+4. Every minor-unit child ledger and settlement/reclassification row matches its allocation tuple; a mismatch rolls back the full transaction.
+5. TAHAWY source claim captures the exact source definition version; replay and reversal require exact version equality.
+6. Aggregation grouping keeps distinct definition versions separate even when currency and exponent match.
+7. Existing pre-migration products/orders/allocations/rewards remain NULL; display is warning-only and all precision-dependent financial operations fail closed.
+8. Historical 0064/0071 fixtures continue to prove that unrelated historical migrations do not fabricate split, TAHAWY or currency-definition facts.
+9. Worker/D1 integration tests cover the actual writer batch, conditional guards, concurrency, retry/readback and rollback; SQLite-only fixtures are not sufficient to claim D1 parity.
+
+**Decision:** the historical migration fixtures provide useful precedent for preserving legacy facts, but they do not establish currency precision provenance. The currency snapshot change must be one coordinated additive migration + writer + trigger + fixture + read-model change. No migration, fixture, schema or runtime code was changed in this audit.
