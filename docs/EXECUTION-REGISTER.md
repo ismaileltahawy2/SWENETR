@@ -3015,3 +3015,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed referral TAHAWY claim lookup does not join its exact allocation; claim precision is resolved from runtime Intl and replay equality omits definition release. Reporting conversion similarly derives both exponents from runtime Intl and has no source-order or target-rate definition release; its purpose remains reporting-only.
 - Recorded exact findings and coordinated schema/read-model/claim/conversion gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `2b4576bac2472a416c4eb8b4a8ede853d2e744ca`.
 - Read-only source inspection and documentation only. No code, schema, currency support, FX provisioning, claims, reversals, payout, reserve release, deployment, or merge changed. Tests were not run in this documentation-only step; verify CI on the exact resulting head.
+
+
+
+## 2026-11-04 — Precision-related regression-test coverage audit
+
+- Inspected test sources for TAHAWY aggregation claims, exact partial-reversal validation, and historical migrations 0005/0064/0071.
+- Existing tests cover exact source amount/currency and ownership, malformed input, FX evidence, idempotency uniqueness, reversal arithmetic/context, and preservation of selected legacy entitlements.
+- Identified a misleading coverage assumption: the test named `keeps original currency metadata and exact TAHAWY values immutable` currently asserts only TAHAWY amount immutability and row deletion; it does not assert currency, source exponent, or definition-version immutability.
+- Recorded the exact missing tests for allocation-linked claim precision, NULL/mismatched release rejection, replay equality, FX source/target releases, legacy warning visibility/fail-closed operations, and read-model grouping/formatting in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `7a272d7136d21cb1cccb32d08bd6a98fa026b7a6`.
+- No test was executed in this documentation-only step. No source code, schema, runtime, financial records, claims, reversals, payout, reserve release, deployment, or merge changed. Exact-head CI must be checked separately.
