@@ -3570,3 +3570,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - PR #72 changed-file inventory contains no partial-reversal migration, source-specific append-only reversal table, D1 writer/API endpoint, or terminal-state bridge. Therefore no operational reversal workflow exists from this code alone; it must not authorize any source status transition, reserve release, refund, payout or money movement.
 - Continue to treat the source-specific schema, direct-SQL enforcement, serialized transaction, idempotent primary readback, concurrency/fault-injection tests and TAHAWY legacy full-reversal bridge as hard design gates. Preserve migrations 0072/0079 unchanged.
 - Static review only; no reversal persistence or test execution occurred.
+
+
+## 2026-11-05 — Exact-head CI verification
+
+- Rechecked PR #72 head `30d3d8f1fc725c0012f6651a2f4e490cb1416300`: CircleCI `ci/circleci: verify` returned Success; PR remains open, Draft and unmerged; GitHub Actions returned no workflow runs.
+- Confirmed the branch is included in the CircleCI Cloudflare Worker build allow-list. The successful configured job includes full `bun run test`, local D1 migration smoke test, Worker build, server-transport check and HTTP/RPC security harness.
+- Coverage limitation: current tests/harness do not persist or execute partial reversals; no source-specific reversal tables, direct-SQL cumulative-cap tests, concurrent reversal tests or TAHAWY partial-compensation bridge are present. CI success must not be reported as proof of these absent scenarios.
+- No runtime/schema/financial change, reversal execution, payout, merge or deployment occurred.
