@@ -40,6 +40,13 @@ const schema = `
     amount_tahawy TEXT NOT NULL
   );
 
+  CREATE TRIGGER trg_reversal_source_financial_facts_immutable
+  BEFORE UPDATE OF amount_tahawy, currency, source_minor_digits, currency_definition_version
+  ON reversal_sources
+  BEGIN
+    SELECT RAISE(ABORT, 'source financial facts are immutable');
+  END;
+
   CREATE TRIGGER trg_source_terminal_requires_legacy_full_compensation
   BEFORE UPDATE OF status ON reversal_sources
   WHEN NEW.status = 'reversed'
@@ -262,8 +269,10 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
   });
 
   test("compares values exactly beyond JavaScript safe integers", () => {
-    db.query("UPDATE reversal_sources SET amount_tahawy = ? WHERE id = 'source-1'")
-      .run("900719925474099312345");
+    db.close();
+    db = new Database(":memory:");
+    db.exec(schema);
+    seedSource("900719925474099312345");
     insertReversal("reversal-large-1", "900719925474099312344");
     expect(() => insertReversal("reversal-large-2", "2"))
       .toThrow(/exceed original TAHAWY amount/);
@@ -316,6 +325,13 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
     `).run()).toThrow(/exceed original TAHAWY amount/);
     expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
       .toEqual({ count: 0 });
+  });
+
+  test("source financial provenance cannot be rewritten after creation", () => {
+    expect(() => db.query("UPDATE reversal_sources SET amount_tahawy = '2000' WHERE id = 'source-1'").run())
+      .toThrow(/source financial facts are immutable/);
+    expect(() => db.query("UPDATE reversal_sources SET currency_definition_version = 'egp-v2' WHERE id = 'source-1'").run())
+      .toThrow(/source financial facts are immutable/);
   });
 
   test("rejects update and delete of an appended reversal fact", () => {
