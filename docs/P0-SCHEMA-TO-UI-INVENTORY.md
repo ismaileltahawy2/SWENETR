@@ -425,7 +425,7 @@ After snapshots are introduced, row projections and both grouping keys must incl
 
 ### Dynamic settlement insert helper
 
-`settleHeldReferralReserve` uses a local `addBulk(table, columns, rows)` helper that interpolates table/column identifiers into SQL and binds row values through `json_each(?)`. All seven current call sites inspected in this function pass literal table names and literal column lists; this is not user-controlled input at the current call sites. However, the helper signature accepts arbitrary strings. The implementation gate should narrow it to an explicit table/column allow-list (or typed per-table builders) and test rejection of unknown identifiers, while retaining the current bounded payload and expected affected-row checks.
+`settleHeldReferralReserve` uses a local `addBulk(table, columns, rows)` helper that interpolates table/column identifiers into SQL and binds row values through `json_each(?)`. All six current call sites inspected in this function pass literal table names and literal column lists; this is not user-controlled input at the current call sites. However, the helper signature accepts arbitrary strings. The implementation gate should narrow it to an explicit table/column allow-list (or typed per-table builders) and test rejection of unknown identifiers, while retaining the current bounded payload and expected affected-row checks.
 
 ### Required next implementation order
 
@@ -462,5 +462,14 @@ These are source-inspection findings, not runtime changes. No migration or code 
 - [x] Exact-head CircleCI `ci/circleci: verify` is green for PR #70 (`36cc7398669da7267b62fdf62ffdc16c4c9133fb`) and PR #71 (`e382b32c2424fcaac86bbd9c85d98e38e73a5f80`). This confirms the configured local D1 smoke test passed on those exact heads; it does not mean any production migration ran.
 - [ ] The precision migration must use a unique full filename after 0151 and remain compatible with both Wrangler and schema-test ordering. Never rename or edit historical migrations.
 - [ ] P0-A remains open: the migration ordering question is resolved, but the repository-wide fixture/helper/dynamic-SQL/production call-site audit is not complete.
+
+
+### Production SQL identifier interpolation sweep — 2026-11-04
+
+- [x] Scanned all 38 TypeScript commerce modules under `src/lib/commerce/`, the commerce API handler, and the server/binding entry modules for SQL-context template interpolation.
+- [x] The only interpolated SQL table/column identifiers found in that production scope are inside the local `addBulk(table, columns, rows)` helper in `referral-settlement-writer.ts`.
+- [x] Recounted the helper's actual call sites: six, not seven. Each supplies a literal table name and literal column list; row values remain bound through the JSON payload. No caller-supplied identifier reaches the helper in the six current call sites.
+- [ ] Narrow the helper signature to a closed table/column contract and add negative coverage for unknown identifiers before treating the SQL-identifier boundary as closed.
+- [ ] This scan does not complete P0-A: test helper modules, non-literal SQL construction patterns, migration seed/update/delete/upsert paths, and all production SQL read/write semantics still require their dedicated review.
 
 No migration, schema, runtime code, reserve, reward, payout, production data, or deployment was changed in this review.
