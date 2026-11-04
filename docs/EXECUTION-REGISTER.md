@@ -3614,3 +3614,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 
 
 - Further tightened the disposable source schema: source amount must be a canonical positive integer; currency must be an uppercase three-letter code; minor digits must be in the supported bounded range; and currency-definition version must be non-empty/trimmed. Added creation-time rejection cases for zero and leading-zero source amounts. These are prototype assertions only and have not been executed.
+
+
+## 2026-11-05 — TAHAWY legacy bridge source verification
+
+- Re-read the exact current source migrations: `0072_tahawy_aggregation_book.sql`, `0079_tahawy_source_reversal_requires_compensation.sql`, `0116_tahawy_aggregation_source_reservation.sql`, `0117_tahawy_claim_requires_fulfilled_order.sql`, and `0119_tahawy_aggregation_source_amount_required.sql`.
+- Confirmed `0072` independently enforces exact full-claim equality and one legacy reversal per claim through `trg_tahawy_aggregation_reversal_matches_claim` and `uq_tahawy_aggregation_single_reversal`. Neither may be weakened or repurposed for partial amounts.
+- Confirmed `0079` currently checks only for a legacy full-reversal row before referral/Association source terminal transitions. A new partial table alone cannot satisfy it; the versioned bridge must replace the existing two trigger definitions under their current names after adding exact partial-sum verification.
+- Defined the design-only bridge: separate FK-bound append-only partial-compensation rows; exact per-claim recursive decimal-string cap; mutually exclusive legacy-full and partial paths in both insertion orders; and terminal-state permission only for an exact full legacy reversal or exact cumulative partial equality. Preserve the unrelated `0116`/`0117`/`0119` guards.
+- Confirmed a separate unresolved prerequisite: the current claim schema records source currency and minor digits but no immutable currency-definition release ID. No release may be guessed or backfilled from Intl/ICU; the coordinated precision-provenance migration remains a blocker.
+- Added the versioned bridge contract to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`. This is documentation only: no production migration, trigger, source row, claim, partial-compensation row, writer, terminal transition, payout, or money movement changed.
+- The existing SQLite prototype remains unexecuted and is not an integration test of real migrations `0072`/`0079`. D1/Worker concurrency and exact primary readback remain unproven.
