@@ -662,6 +662,25 @@ VALUES
     throw new Error("Fulfillment replay duplicated or failed to preserve the exact commission and route evidence: " + fulfillmentReplayState);
   }
 
+  if (d1BatchFaultTestEnabled) {
+    const integrityQuery = "SELECT (SELECT status FROM orders WHERE id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='" + orderBIdForFulfillment + "' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM stockout_route_order_fulfillment_evidence WHERE order_id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='" + orderBIdForFulfillment + "')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='" + orderBIdForFulfillment + "' AND ((ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy)))||'|'||(SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "'))||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "') AND status<>'held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='" + orderBIdForFulfillment + "') AND status<>'held') AS state;";
+    const readIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", integrityQuery]);
+    const beforeExtraReplay = readIntegrity().match(/fulfilled\\|1\\|1\\|1\\|4\\|0\\|\\d+\\|\\d+\\|\\d+\\|\\d+\\|0\\|0/)?.[0];
+    if (!beforeExtraReplay) throw new Error("D1 fault-injection state lacks one exact allocation, four matching TAHAWY components, or held-only referral rewards.");
+    const thirdReplay = await postServerFunction(id, {
+      orderId: orderBIdForFulfillment,
+      status: "fulfilled",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+    if (thirdReplay.response.status >= 500 || thirdReplay.okValue?.s !== 2) {
+      throw new Error("Third fulfillment replay after internal D1 acknowledgement loss failed: " + thirdReplay.body.slice(0, 1000));
+    }
+    const afterExtraReplay = readIntegrity().match(/fulfilled\\|1\\|1\\|1\\|4\\|0\\|\\d+\\|\\d+\\|\\d+\\|\\d+\\|0\\|0/)?.[0];
+    if (afterExtraReplay !== beforeExtraReplay) {
+      throw new Error("Repeated fulfillment created duplicate settlement/reward evidence or changed held reward state: before=" + beforeExtraReplay + " after=" + afterExtraReplay);
+    }
+    console.log("[http-rpc-security] verified exact TAHAWY snapshots, idempotent referral evidence, and held-only rewards after D1 commit-then-throw.");
+  }
+
   const competingNextHops = [
     {
       productId: "rpc-chain-receiver-c",
