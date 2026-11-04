@@ -957,3 +957,32 @@ Every child insert and update/reclassification must either match the parent's ex
 4. No coordinated D1/Worker implementation or populated-database migration test has been run for this proposed contract.
 
 **No runtime code, schema, migration, fixtures, financial state, FX behavior, TAHAWY claim, payout, or deployment behavior changed in this checkpoint.**
+
+
+## 2026-11-04 — Actual migration-name and schema-object reconciliation
+
+Reviewed the recursive Git tree at exact head `8c2ad076e182a0f7e6faae9d39e24b172239b29c`: 155 SQL migration files, with latest numbered migration `0151_commission_rate_250bp_versioned.sql`. Migration filenames are not safely inferable from conceptual table names; several guessed paths used during targeted retrieval did not exist. The authoritative inventory is the actual tree listing.
+
+### Confirmed existing money-bearing objects / migration anchors
+
+- Association pool/rewards: `0005_merchant_association_pool.sql`, `0031`–`0049`, `0057`, `0069_association_reward_tahawy_ledger.sql`, `0076`, `0078`, `0085`, `0101`, `0102`, `0118_association_tahawy_floor_remainder_surplus.sql`, `0122_association_requires_three_fulfilled_sales.sql`.
+- Commission allocations/reserves and commission component accruals: `0008`, `0014`–`0017`, `0029`, `0033`–`0047`, `0061), `0064), `0065), `0068_exact_tahawy_component_accrual_ledger.sql`, `0082), `0083), `0090), `0091), `0151_commission_rate_250bp_versioned.sql`.
+- Budget Surplus: `0063_budget_surplus_unearned_commission.sql`, `0081_budget_surplus_exact_safe_integer.sql`, `0104_budget_surplus_referral_share_conservation.sql`, `0121_budget_surplus_referral_remainder_reason.sql`.
+- Referral-tree / transaction referral: `0064_fixed_commission_components_and_referral_ledgers.sql`, `0066)–`0067), `0071_referral_tree_reward_tahawy.sql`, `0084), `0086)–`0089), `0095)–`0100), `0103), `0122_referral_reserve_reclassification_ledger.sql`, `0123_referral_reserve_net_pool_conservation.sql`, `0130)–`0141), `0143)–`0150`.
+- TAHAWY aggregation and source lifecycle: `0072_tahawy_aggregation_book.sql`, `0074)–`0080), `0092), `0094), `0116)–`0119`.
+- FX and gold reference: `0018_currency_conversion_snapshots.sql`, `0019_gold_reference_fx_fallback.sql`, `0020)–`0027), `0052_currency_conversion_settlement_fail_closed.sql`, `0073_currency_conversion_canonical_identity.sql`.
+
+### Schema reconciliation findings
+
+1. The contract's conceptual table names must not be mistaken for existing table names. For example, the actual FX objects are `exchange_rate_snapshots` and `currency_conversions`; the actual TAHAWY aggregation table is `tahawy_aggregation_book_entries`; and referral reclassification uses `commission_referral_settlements` and `commission_reserve_reclassifications`.
+2. The referral settlement and reclassification tables carry currency/amount but lack the precision + definition-release tuple; guards compare currency against allocation only.
+3. `transaction_referral_rewards` has database guards for allocation/order/currency and component caps, but no precision/release tuple. Its route-participant evidence is a separate lineage table and must not become a payout destination.
+4. The FX snapshot/conversion pair stores source/target currency and minor digits plus rate/conversion rule versions, but not the source/target currency-definition release IDs.
+5. Migration prefix `0122` is duplicated (`0122_association_requires_three_fulfilled_sales.sql` and `0122_referral_reserve_reclassification_ledger.sql`). Preserve both filenames; the schema test's lexical filename order is authoritative. Do not rename or renumber historical migrations.
+6. Migration directory gaps are intentional/observed; do not infer missing files from numeric sequence. Every new migration must use a unique filename and be validated against the actual lexical execution order.
+
+### Scope limitation / remaining Stage 0 work
+
+This was a tree-based migration-name reconciliation plus targeted SQL reads, not a complete machine extraction of every CREATE/ALTER/TRIGGER statement across all 155 files. Some early migration files were not fetched in this pass due incorrect guessed filenames; this is not evidence that their tables do not exist. A deterministic full SQL inventory and clean + populated migration execution remain required before the contract is implementation-ready.
+
+**No migration or runtime change was made in this pass.**
