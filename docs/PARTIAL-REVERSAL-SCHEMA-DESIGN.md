@@ -109,3 +109,20 @@ The migration review distinguishes the authoritative entitlement/source row from
 5. Existing immutable source rows and their status remain unchanged during evidence-only partial compensation. Terminal-state integration is a separate, versioned bridge requiring finance/legal review and database-level enforcement against direct SQL bypass.
 
 This matrix is a source-ownership design review based on migrations present at the cited PR head. It does not authorize reversal writes or status changes.
+
+## Database-enforcement feasibility gate for arbitrary-precision TAHAWY totals — 2026-11-04
+
+A critical distinction is now explicit between the minor-unit and TAHAWY writers:
+
+- **Minor-unit source families:** each source amount is constrained to an exact safe integer (at most 9,007,199,254,740,991), and each cumulative reversal is bounded by that source amount. A SQLite integer aggregate can remain within signed 64-bit range if the writer and database guard enforce the source cap before append. This still requires D1 serialized-transaction and direct-SQL tests.
+- **TAHAWY source families:** the canonical amount is an arbitrary-precision decimal integer string. TypeScript `BigInt` can validate it exactly, but SQLite's built-in `SUM`, integer casts, and arithmetic cannot safely accumulate values beyond signed 64-bit range. A writer-supplied `cumulative_after` text field is not a database proof: a direct SQL caller could forge it unless the database can independently verify the decimal addition.
+
+**Blocking requirement:** do not create a production TAHAWY partial-compensation table or writer until one of these is demonstrated with executable D1 tests:
+1. a database-enforced exact decimal addition/comparison mechanism that independently verifies every append and cannot be bypassed by direct SQL; or
+2. an explicitly accepted trust boundary that technically prevents every non-writer path from issuing writes to the relevant D1 tables, with evidence for production credentials, migrations, admin tooling, and operational access.
+
+A TypeScript-only cumulative check inside an application writer is necessary but is not sufficient evidence against direct SQL bypass. An application-provided cumulative value, a caller-supplied authorization flag, or an ordinary append-only trigger that only checks text shape is not an acceptable substitute.
+
+If neither option is available, keep TAHAWY partial compensation design-only and disabled. Do not weaken migration 0072/0079, do not allow partial compensation to authorize a source terminal transition, and do not convert TAHAWY values to SQLite INTEGER merely to simplify the guard.
+
+This is a hard design blocker, not an implementation task.
