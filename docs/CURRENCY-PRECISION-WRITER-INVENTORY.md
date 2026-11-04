@@ -1843,3 +1843,35 @@ Baseline: abf0a5a921f79fb5c909e08b3c9d737f7bc69b22; static inspection of core sc
 3. Define conversion semantics for source and target release IDs on FX/gold records; same-currency identity conversions must require identical release identity as well as equal digits/amount.
 4. Establish legacy provenance policy and audited remediation path. Do not fill missing release IDs using current ICU, locale, current SIX metadata, or a guessed default.
 5. Build schema replay and populated-ledger tests before migration execution. No DDL, DML, test run, backfill, or registry activation occurred in this audit.
+
+
+## Runtime writer trace — 2026-11-05
+
+Inspected current branch source at ffb82472fdf79b7b988df6efab1c6666ad6e1fce; findings below are from the checked-in writer implementations, not inferred from migration names.
+
+| Writer / operation | Current persisted currency context | Precision source / missing provenance | Required correction |
+|---|---|---|---|
+| Product creation — commerce.functions.ts createProduct | Product price_minor + literal EGP | EGP-only writer calls majorToMinorUnits(price, 2); no release ID | Keep EGP-only until registry-backed product writer is approved; then bind immutable EGP release rather than silently changing current behavior |
+| Order placement — commerce.functions.ts placeOrder | Copies product.currency and price/total/commission basis into order snapshot | No minor digits or currency definition release ID copied from product | Read product's approved release ID in the same stock/order conditional transaction and persist it on order; snapshot must not resolve it later |
+| Fulfillment commission allocation — commerce.functions.ts fulfillment path | Copies order.currency and writes gross/commission/component minor values and commission rate version | No currency precision or release ID; commission-rate version is a separate policy dimension | Allocation must inherit the order's frozen release ID; reject missing/unverified source for precision-dependent processing |
+| TAHAWY component accruals — same fulfillment writer | Exact TAHAWY integer strings + order.currency + commission split rule version | No source currency definition release ID; split rule version is not a currency release | Persist source release ID separately while retaining exact TAHAWY strings and split version |
+| Association rewards / Budget Surplus / commission reserves — same fulfillment writer | amount_minor + order/allocation currency | No release ID; DB triggers currently enforce currency equality to allocation, not release equality | Inherit allocation release ID and add DB equality guards; preserve separate TAHAWY surplus |
+| Referral settlement writer — referral-settlement-writer.ts | Bulk inserts rewards, paths, reclassifications and surplus with currency + amount_minor | No release ID in settlement header or descendant row payloads; attribution snapshot validates currency text only | Include frozen allocation release ID in settlement evidence and all amount-bearing descendants; DB guards must compare to allocation |
+| Currency conversion writer — currency-conversion-writer.ts | Source/target currency, source/target minor digits, amounts, rate snapshot, conversion rule version | Calls getCurrencyMinorDigits at write time; no source/target definition release IDs | Resolve approved immutable releases, not runtime ICU; persist both IDs independently of rate snapshot/rule |
+| TAHAWY aggregation claim — commerce.functions.ts claim path | Source amount text, source currency, source_minor_digits, optional FX evidence | Calls getCurrencyMinorDigits(source.currency) at claim time; no source release ID | Inherit source entitlement's original release ID; do not recompute precision when user claims |
+| Reporting conversion — commerce.functions.ts reporting path | Source/target minor digits derived during conversion | Runtime metadata resolution; no release IDs | Require verified source and target releases and persist both; reporting conversion must remain non-settlement evidence |
+
+### Additional implementation observations
+
+- The order writer's stock decrement and order insert are in one conditional batch. The precision fix must preserve this atomicity and the existing product-price/currency compare-and-swap predicate; it must not add a separate non-atomic lookup after stock reservation.
+- The fulfillment writer currently inserts allocation, exact TAHAWY component accruals, referral hold, association rewards/reserves and Budget Surplus within one fulfillment batch. The new release identity must flow from the already-frozen order row through this batch, not from current currency metadata.
+- Referral settlement builds append-only settlement/reclassification/reward/path/role evidence in one atomic batch with readback. Add release identity to its expected payload, persisted columns, source guard, and readback comparison together; do not weaken existing conservation and idempotency checks.
+- Referral settlement readback currently converts selected integer fields with Number for equality checks. The source tables enforce safe-integer bounds for these row amounts, so this audit does not classify those conversions as a demonstrated precision defect. Keep exact integer bounds and verify aggregate conservation separately.
+- The Budget Surplus owner API still returns the newest 500 rows but computes totals over all rows using SQLite SUM and a JS number result. Its owner-only authorization is present and must remain. This remains a separate aggregate/read-model correction: exact totals, explicit pagination/has_more, and grouping by currency, bucket, and release ID.
+- The source inspection found reporting conversion code resolving minor digits from runtime metadata; the current reporting path is not evidence that a settlement/payout is enabled.
+
+### Writer map status
+
+- Confirmed writer sites: product creation, order placement, fulfillment allocation and component accrual, association/reserve/surplus writes, referral settlement bulk writer, currency conversion writer, TAHAWY claim writer, reporting conversion path.
+- Not yet exhaustively proven: any additional writer outside these inspected paths, test-only fixture inserts, administrative correction paths, or raw SQL migrations that create financial rows. Complete repository-wide writer inventory is still required before implementation.
+- No application code, migration, registry seed, historical backfill, test execution, payout or deployment was performed by this trace.
