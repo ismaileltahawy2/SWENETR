@@ -466,6 +466,25 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toEqual({ status: "held" });
   });
 
+  test("direct SQL rejects non-canonical TAHAWY amount representations", () => {
+    insertClaim();
+    for (const [id, amount] of [
+      ["zero", "0"],
+      ["leading-zero", "01"],
+      ["signed", "+1"],
+      ["negative", "-1"],
+      ["decimal", "1.0"],
+      ["whitespace", " 1"],
+      ["trailing-space", "1 "],
+      ["empty", ""],
+    ] as const) {
+      expect(() => insertPartial(`invalid-${id}`, "claim-1", amount))
+        .toThrow();
+    }
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
+      .toEqual({ count: 0 });
+  });
+
   test("partial compensation rejects a missing or non-held source entitlement", () => {
     insertClaim({ id: "missing-source-claim", sourceId: "missing-reward" });
     expect(() => insertPartial("missing-source-partial", "missing-source-claim", "1"))
