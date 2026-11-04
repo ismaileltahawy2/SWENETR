@@ -704,3 +704,12 @@ No historical migration was edited. No migration or test was executed in this so
 - [x] Identified display precision consumers: storefront and merchant dashboard divide minor amounts by 100 and format to two fraction digits; owner/developer display derives digits from runtime Intl. These do not authorize financial precision. Keep current EGP-only product creation boundary; any future multi-currency enablement requires stored-exponent-aware display and legacy/invalid-context handling.
 - [ ] The bounded scan does not establish where external/manual FX snapshots are provisioned, nor does it close all historical fixture or non-application consumers. P0-A/P0-B remain open; no migration until those dependencies are reconciled.
 - No tests executed, runtime code changed, migration authored/applied, reserve/reward state changed, payout released, deployment performed, or PR merged.
+
+
+### FX snapshot provisioning — 2026-11-04
+
+- [x] Inspected `0018_currency_conversion_snapshots.sql`: schema and immutable/consistency guards only; no production snapshot seed/provisioning workflow.
+- [x] Inspected later FX consistency migrations `0073` and `0074`: additional guards only, no snapshot creator.
+- [x] Confirmed `tests/currency-conversion-writer.test.ts` inserts rate snapshots as test fixtures; fixture creation is not evidence of production provisioning.
+- [x] Reconciled this with the 55-file application source scan: production handler/writer read snapshots but no creator was found.
+- [ ] Identify the trusted FX source, authorized snapshot-capture boundary, validation/freshness policy, and audit controls before treating reporting FX as operational. No guessed endpoint or seed data should be introduced.
