@@ -2822,3 +2822,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `ec3cba0188f5b398b5f0b2c94dcc80126ff42502`.
 - Migration-side sweep is complete for 0050–0151. Overall P0 remains open because every application module, privileged/admin path, external importer, and future integration has not been fully audited. No schema/runtime change or financial movement was made.
 - Recheck CI on the resulting documentation commit; prior green status applies to the reviewed parent only.
+
+## 2026-11-04 — Application product writer audit
+
+- Inspected the complete `src/routes` set (10 route modules), both API modules, server entry/configuration modules, and `src/lib/api/commerce.functions.ts` at PR #72 parent head `c6e129fdab97091e61aaacec92e59e490b6a1bb4`.
+- In the inspected application API, product INSERT is `createProduct`: EGP-only and exponent 2. No product price/currency edit handler or import path was found.
+- Product UPDATE paths in that API are listing lifecycle/deletion, stock decrement during order placement, and stock restoration on cancellation. Order placement copies listed price/currency into the order snapshot and rechecks observed price/currency in its stock decrement predicate.
+- Stockout routes read candidate prices/currencies and write route/evidence/notification records; they do not edit product price/currency.
+- The full migration-side 0050–0151 sweep is documented separately. Overall P0 inventory remains bounded/open for scripts, all components, deployment-side admin/direct D1 access, external importers and future integrations.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `859348a538bd5f1a3c2391a0993ef1dde2adba9f`.
+- Documentation only; no runtime/schema change or financial movement. Recheck CI on the latest documentation head.
