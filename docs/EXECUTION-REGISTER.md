@@ -3112,3 +3112,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - The XML artifact URL was resolved, but download/checksum/parse verification was not completed through the available retrieval path. No artifact hash, dataset count, selected EGP row, or registry release is claimed.
 - This approval does not authorize registry migration/seed, EGP/2 release provisioning, new currency enablement, FX provisioning, product-writer changes, historical backfill, claim/reversal/payout changes, or financial movement. Those remain separately gated.
 - Documentation-only approval record. No runtime code, schema, migration, seed, financial record, deployment, payout, reserve release, or merge changed. PR #72 remains Draft pending financial/legal review.
+
+## 2026-11-04 — SIX List One endpoint recheck (metadata only)
+
+- Re-fetched SIX's official standards page and confirmed its linked List One XLS and XML endpoints.
+- The official XLS endpoint responded successfully with ETag `W/"17c00-65f6b7aefe918"` and Last-Modified `Wed, 04 Nov 2026 04:04:48 GMT`. However, the available fetch path returned a lossy text rendering of binary BIFF bytes; the original byte stream was not exposed. Direct binary download through the available runtime also failed.
+- Therefore no SHA-256, byte length, workbook parse, row count, EGP row, or exact artifact-integrity claim is made. The XML endpoint is not readable through the page-fetch interface because it rejects `application/xml`.
+- This updates the previous statement: the official XLS endpoint is reachable, but a byte-preserving artifact acquisition is still outstanding.
+- No third-party mirror was substituted. No artifact was committed, no registry rows or EGP/2 release were provisioned, and no migration/seed/runtime/financial operation changed.
+- Next step remains binary-preserving acquisition, local SHA-256, format-aware parsing, schema validation, and a currency-only selection proposal. All activation remains separately owner-gated.
