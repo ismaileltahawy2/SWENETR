@@ -718,3 +718,42 @@ Exact PR #72 checkpoint:
 - This is a documentation-only checkpoint. No runtime/schema/migration/seed/claim/reversal/payout/reserve/FX/deployment/merge behavior changed.
 
 **Next ordered work:** close the binary-preserving SIX artifact acquisition and complete the remaining exact-branch fixture/reader audit. Then prepare one coordinated proposal covering registry schema, product/order/allocation propagation, immutable guards, financial descendants, replay/readback, display consumers, and Worker/D1 tests. Do not split this into a partial production rollout.
+
+
+## 2026-11-04 — Exact PR #72 settlement-writer and partial-reversal boundary audit
+
+**Reviewed exact head:** `e72827437e3d6eb7a820ed89aa9dfe6afdd729af`  
+**Files inspected:** `src/lib/commerce/referral-settlement-writer.ts`, `src/lib/commerce/referral-settlement-sql.ts`, `src/lib/commerce/partial-ledger-reversal.ts`, `tests/partial-ledger-reversal.test.ts`.  
+**Method:** static source inspection through the GitHub repository API; no local Bun/D1 execution was performed.
+
+### Confirmed implementation facts
+
+1. `buildExpectedSettlement` reads the allocation's `currency` and `referral_share_minor`, and compares the currency to verified attribution. It does not select the order/allocation currency exponent or currency-definition release.
+2. The settlement header insert persists `currency` but has no precision/version fields.
+3. The closed bulk-insert contracts and the writer's exact-readback projections cover:
+   - `commission_reserve_reclassifications`
+   - `budget_surplus_entries`
+   - `referral_tree_rewards`
+   - `transaction_referral_rewards`
+   - `referral_tree_reward_path_contributions`
+   
+   Their current inserted field lists carry `amount_minor` and `currency`, but not `currency_minor_digits` or `currency_definition_version`.
+4. `transaction_referral_reward_route_participants` contains route/role evidence and no amount column. It does not need its own independent monetary exponent, but it must remain linked to the exact settlement/allocation snapshot.
+5. `partial-ledger-reversal.ts` is a pure validator. It requires a currency, source minor digits, and currency-definition version for the original, prior reversals, and candidate; uses BigInt coefficients; and checks cumulative reversal conservation. It performs no authorization, database read, persistence, idempotency serialization, or atomic append.
+6. The unit tests cover exact arithmetic and context mismatch rejection. They do not establish a persistent reversal writer, D1 transaction/race behavior, database immutability, or production integration with the referral settlement writer.
+
+### Blocking integration gap
+
+The partial-reversal validator's required provenance tuple is not yet available through the current referral settlement writer's header/monetary child inserts or readback contract. Connecting it directly now would either lack the source definition evidence or tempt a fallback to a mutable lookup. Both are prohibited.
+
+### Required coordinated implementation contract
+
+- Resolve the immutable precision/version tuple from the accepted order snapshot and exact commission allocation; never from caller input, runtime Intl/ICU, or a current registry lookup.
+- Include that tuple in the settlement header and every monetary destination/reclassification/path-contribution row, with database guards matching the exact allocation and order.
+- Extend the closed SQL allow-list, expected settlement model, deterministic plan, exact readback key projections, retry/replay checks, and conservation assertions in the same change.
+- Keep route-role-only evidence linked by settlement/allocation IDs; do not invent an amount field there.
+- Add a separate append-only reversal schema and writer only after source lineage is complete. Serialize source read + prior reversal sum + candidate validation + append under a database-enforced idempotency/concurrency boundary. Use exact decimal/integer text and BigInt; no SQLite numeric SUM or JavaScript Number for unbounded TAHAWY values.
+- Add Worker/D1 tests for absent/mismatched order or allocation provenance, legacy NULL precision/version, duplicate idempotency, concurrent partial reversals, retry after ambiguous batch outcome, cumulative over-reversal, and immutable/readback integrity.
+- Do not enable payout, refund, chargeback, reserve release, or any real-money movement through this work.
+
+**Status:** confirmed static integration gap; no production persistence exists for partial reversals. This is an implementation blocker, not a passing integration test. No runtime/schema/migration/financial state changed by this audit.
