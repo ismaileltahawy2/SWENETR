@@ -3464,3 +3464,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Evidence and implementation constraints are recorded in docs/CURRENCY-PRECISION-WRITER-INVENTORY.md and docs/ARCHITECTURE-EXECUTION-ORDER.md.
 - Static source review only; no code, migration, tests, registry activation, backfill, payout, merge or deployment.
 
+
+
+## 2026-11-05 — Merchant dashboard reader/aggregate audit
+
+- At PR head `c70718421abe392eb86b2f3386a9a15753e00aa2`, `getMerchantDashboard` returns one all-time fulfilled-sales `SUM(orders.total_minor)` as JS Number, without grouping by currency or currency-definition release.
+- The dashboard `money` formatter uses fixed two-digit precision and divides by 100 for sales and order values. This is consistent only with current EGP-only product creation; it blocks safe multi-currency display.
+- Core migration 0002 defines `orders.total_minor` without an explicit upper-bound CHECK. Per-order writer validation does not bound the merchant's all-time aggregate; SQLite signed-64-bit and JS safe-integer boundaries remain aggregate risks. No actual overflow was observed or executed.
+- Required remediation is exact BigInt aggregation serialized as canonical integer text, grouped by currency + release ID, and verified-tuple formatting after the read-model contract is implemented. Scenario calculator remains outside the persisted-ledger contract.
+- Static source/schema review only. No application code, migration, test, database change, registry activation, backfill, payout, merge or deployment occurred.
