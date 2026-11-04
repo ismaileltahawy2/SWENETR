@@ -3595,3 +3595,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Reversal must be source-specific: reward reversal binds to the exact reward row; reserve-reclassification reversal binds to the exact reclassification row and preserves its reserve/destination relationship. Do not reverse the same economic amount at both reserve and destination layers without an explicit conservation bridge.
 - The closed bulk-insert allow-list is an identifier/column contract only; it is not a database reversal cap, append-only guarantee, idempotency proof or concurrency guard.
 - Static source-contract review only; no tests executed, no migration/runtime/financial state changed, no payout, merge or deployment.
+
+
+## 2026-11-05 — Isolated TAHAWY partial-reversal SQL prototype authored
+
+- Added `tests/partial-ledger-reversal-sqlite-prototype.test.ts` as a disposable in-memory Bun SQLite prototype. It adapts the existing exact decimal-string CTE to a per-source cumulative TAHAWY reversal cap and includes source/context/status checks, canonical integer validation, idempotency conflict/replay cases, direct-SQL over-cap rejection, and append-only reversal triggers.
+- This is test-only scaffolding: no production migration, writer, ledger, source state, payout, or money movement was changed.
+- Test file is committed but **not executed** in this environment. CI for the new head is pending. Do not mark the prototype passing until the actual run result is available.
+- Remaining gates: D1/Worker concurrency, rollback fault injection, exact readback/audit, production source-family adapters and immutable currency-definition release provenance, and a separately versioned bridge for compatibility with the legacy full-reversal TAHAWY book and migration `0079` terminal-state guards.
