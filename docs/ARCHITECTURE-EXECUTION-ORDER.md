@@ -390,3 +390,17 @@ Before enabling a currency registry or adding currencies, include the FX convers
 5. Preserve legacy rows with unknown release as unknown and block precision-dependent operations until audited resolution.
 
 No implementation or schema change is authorized by this audit entry. No tests run.
+
+
+## 2026-11-05 — Exact-head reader recheck and verification
+
+PR #72 head `308bb376711fbec2a996f45bfd050ada6f77628a` was rechecked and CircleCI `ci/circleci: verify` reported **success**; no GitHub Actions workflow runs were returned for that SHA. The source reread reconfirmed these coordinated read-model requirements:
+
+1. Merchant sales must be returned as exact totals grouped by currency and immutable definition release, never one scalar across currencies.
+2. Owner Budget Surplus must use exact integer-text API values, BigInt aggregation, release-aware grouping, and cursor pagination; all-time totals must remain independent of page size.
+3. Merchant order details and public catalog formatting must receive stored precision context; the current EGP-only product writer remains unchanged until the integrated registry/source-snapshot design is approved.
+4. TAHAWY claims and summaries must inherit the exact allocation's immutable currency-definition release rather than resolving mutable runtime Intl metadata.
+5. FX reporting conversion must retain exact BigInt arithmetic while binding source and target precision to immutable definition releases; settlement remains blocked.
+6. Preserve allocation-scoped conservation guards and all existing fail-closed legacy/reversal controls.
+
+This is a source/documentation checkpoint only. No isolated UI formatter, read-model schema, registry migration, currency activation, backfill, settlement, payout, merge or deployment is authorized. Any documentation commit created after this check requires its own exact-head CI result.
