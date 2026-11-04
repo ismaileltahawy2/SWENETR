@@ -2582,3 +2582,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] Diagnose CircleCI only if the current PR #70 head becomes non-green again; the previously failed run belongs to the superseded `3a33881...` commit. Resolve the PR #71 base advancement through a reviewed branch integration step before merge-readiness claims.
 - [ ] P0-A/P0-B remain open. No precision migration, partial-reversal persistence, or financial state transition is authorized by this audit.
 - No tests were executed locally; no migration, payout, reserve release, production data change, deployment, merge, rebase, or force push was performed.
+
+
+## FX snapshot provisioning follow-up — 2026-11-04
+
+- Inspected migration `0018`: it creates the FX snapshot/conversion schema and immutability/pair guards, but does not populate trusted snapshots or define a production capture workflow.
+- Inspected `0073` and `0074`: they add canonical identity and TAHAWY FX-evidence consistency guards, not snapshot provisioning.
+- Confirmed conversion-writer tests create USD/EGP and identity snapshots only as test fixtures. This does not prove a production source/capture process exists.
+- The reporting handler and persistence writer read snapshots; no application-source creator was found in the 55-file bounded sweep.
+- Next gate: establish an approved rate source, authorized capture actor/service, quote freshness/effective-time policy, audit evidence, and isolated D1 integration tests. Do not create a guessed admin/public snapshot writer. Settlement stays blocked.
