@@ -1186,3 +1186,40 @@ Reviewed `merchant-dashboard-attribution.test.ts`, `budget-surplus-ledger.test.t
 8. Keep SQLite migration tests and add a genuine Worker/D1 integration layer for production-equivalent transaction/batch, trigger, readback, concurrency, and rollback behavior.
 
 Static test-source inspection only; no test command was run in this audit and no test result is claimed.
+
+
+## 2026-11-04 — Follow-up source-writer trace (exact head `15cd2e469ac208f41e8abbf543541c9716f6d03b`)
+
+This follow-up re-opened the live source files on the exact PR head after the prior read-model and writer summaries. It is a focused trace of the primary commerce API and route consumers, not a claim that every monetary writer in the repository has now been exhausted.
+
+### Product → order source chain
+
+- `src/lib/api/commerce.functions.ts::listProducts` selects `price_minor,currency` but no saved exponent, definition release, or provenance state.
+- `createProduct` writes the literal currency `EGP` and converts the submitted major-unit price using exponent `2`. It does not resolve an approved internal registry release.
+- `placeOrder` reads the product's price/currency and its stock compare-and-swap predicate compares owner, price, currency, and canonical product identity. It does not include an exponent/release tuple in the read or compare-and-swap.
+- The order insert copies unit price, total, commission basis, and currency, but no precision exponent or definition release. The idempotent existing-order response returns total and currency only; it cannot prove the historical precision tuple.
+- These findings reinforce the coordinated snapshot requirement: a product tuple must be selected and pinned before the stock CAS, copied atomically into the order, and included in idempotent replay/readback equality. No isolated writer patch is safe.
+
+### Fulfillment and descendants
+
+- The fulfillment path reads order amount/currency and creates `commission_allocations` with currency and component amounts but no source precision/release tuple. Its existence predicate protects order state and commission basis, not currency-definition identity.
+- Association minor-unit rewards and Budget Surplus minor-unit remainders inherit currency from the allocation, but the current insert shapes have no exponent/release fields. TAHAWY companion rows likewise retain currency and exact TAHAWY strings without the source definition release.
+- The API's stockout candidate projection selects product price/currency/stock only; it cannot carry a verified product precision context to the referral selector.
+- The API's reporting FX path reads order currency and rate-snapshot pair, then calls runtime `getCurrencyMinorDigits` independently for source and target. The conversion writer persists the exponents but not immutable source/target definition release IDs. Reporting-only and settlement-blocked behavior must remain unchanged.
+
+### Additional read-path and presentation risks
+
+- `getMerchantDashboard` calculates `SUM(orders.total_minor)` for fulfilled orders without grouping by currency, then returns one `salesMinor` scalar. The dashboard displays it through a formatter whose default currency is EGP and whose exponent is fixed at two. This is a unit-integrity defect, not merely a formatting issue: unlike minor-unit values can be added before display.
+- Merchant inventory and order read models expose price/total plus currency only. The public catalogue route receives price/currency only and uses its own currency formatter without a persisted exponent/release.
+- Owner Budget Surplus summary groups by currency and bucket only; detail rows omit exponent/release. The owner console formatter obtains fraction digits from runtime `Intl.NumberFormat`, so it cannot reproduce an old definition release or distinguish same-code/same-exponent releases.
+- Dashboard scenario calculators use major-unit input values and multiply by 100 for illustrative projections. These are not authoritative ledger rows, but their display assumptions must be aligned with the selected product definition when the UI is revised; do not treat them as evidence for stored precision.
+
+### Required next Stage 0 closure work
+
+1. Complete a deterministic inventory across all 155 SQL migration files, not just table-name anchors: enumerate every monetary column, trigger, immutability guard, parent-child relationship, and migration that changes its semantics. Preserve duplicate historical migration prefixes.
+2. Enumerate every TypeScript writer, read model, retry/replay verifier, API return type, export, dashboard aggregation, and test fixture that reads or writes those columns. The primary commerce API trace above is not yet exhaustive.
+3. For each monetary table, classify whether the amount is minor units, exact TAHAWY text, rate/ratio, or a non-monetary count; identify its authoritative parent and the exact source-time tuple it must inherit.
+4. Acquire the approved SIX List One original binary artifact byte-for-byte through an allowed, reproducible route; record byte length and SHA-256 locally before parsing. The previously observed normalized XML extraction and HTTP validators alone do not meet this gate.
+5. Only after the complete matrix and source evidence are reviewed should the coordinated migration proposal be finalized for owner approval. No schema or writer implementation is authorized by this audit.
+
+Static source inspection only. No tests were executed and no code, schema, migration, fixture, registry release, currency activation, backfill, FX settlement, TAHAWY claim/reversal, payout, or financial movement changed.
