@@ -2873,3 +2873,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Missing tests align with the open design gaps: pinned definition release propagation, exact allocation joins in claim endpoints, claim replay equality for amount/currency/exponent/release, aggregation partitioning by release, and version-bound source/target precision in reporting conversion.
 - Added the coverage matrix to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `20002eb3dcf353e71c82a57cc74ef81b79c73e45`.
 - No runtime/schema changes. Tests not run in this documentation-only step; CI must verify the new head.
+
+## 2026-11-04 — Complete historical migration sweep 0001–0049
+
+- Reviewed all 49 historical SQL migrations at PR #72 head `b1eaf1ccb5449c9b3305be1da4e8ced18fb0090c`, complementing the earlier complete 0050–0151 sweep.
+- `0002` establishes product price/currency and order amount/currency fields without a versioned currency definition.
+- `0013` freezes product owner only; it does not freeze product price/currency.
+- `0008`–`0012` and `0030` establish accepted-order/allocation consistency and immutable order attribution/financial facts.
+- `0018`–`0027` establish immutable FX/gold snapshots and conversion constraints, but only numeric exponent snapshots, not a project-owned currency-definition release.
+- `0031`–`0049` harden ledger facts and eligibility without adding product price/currency immutability or currency-definition versioning.
+- Full findings and bounded conclusion recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `2b3f089bb88815c5ec2fbdb310df95378f41f9f9`.
+- No runtime code or migration changed. CI must be checked on the new documentation commit.
