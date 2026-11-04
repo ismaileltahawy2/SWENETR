@@ -157,3 +157,17 @@ test("rejects a summary beneficiary cohort that does not match the exact route p
   expect(() => materializeTransactionReferralBeneficiaryAttributions(source, "settlement-a-b-c"))
     .toThrow(/summary cohorts must match/);
 });
+
+
+test("settlement identity scopes participant idempotency keys", () => {
+  const source = snapshot(chain);
+  const first = materializeTransactionReferralBeneficiaryAttributions(source, "settlement-a");
+  const second = materializeTransactionReferralBeneficiaryAttributions(source, "settlement-b");
+
+  expect(first.map((item) => item.routeRoles.map((role) => role.participantIdentity)))
+    .not.toEqual(second.map((item) => item.routeRoles.map((role) => role.participantIdentity)));
+  expect(first.map((item) => item.routeRoles.map((role) => role.idempotencyKey)))
+    .not.toEqual(second.map((item) => item.routeRoles.map((role) => role.idempotencyKey)));
+  expect(() => materializeTransactionReferralBeneficiaryAttributions(source, " settlement-a"))
+    .toThrow(/settlementId must be a non-empty trimmed string/);
+});
