@@ -355,3 +355,18 @@ No change to these constraints or any financial runtime behavior was made.
 5. Bind reporting FX source/target definitions to the exact FX snapshot only after an owner-approved provisioning authority and evidence contract exists. Keep settlement disabled.
 
 **Verification boundary:** source trace and schema inspection only. No migration, runtime code, test, financial record, FX snapshot, claim, reserve, payout, or deployment was changed by this audit.
+
+## Follow-up: product and order immutability boundaries — 2026-11-04
+
+The schema guard review adds an important distinction to the writer trace:
+
+- Migration `0050_commerce_currency_code_shape.sql` validates only three-uppercase-letter currency-code shape on product/order inserts and currency updates. It does not establish that the currency is supported by an approved project registry, that its minor digits are correct, or that a registry release is pinned.
+- Migration `0013_product_owner_immutable_after_orders.sql` freezes product ownership after order history exists; it does not freeze product price or currency.
+- The current `createProduct` handler inserts EGP and converts with two digits. No product-price/currency update statement was found in the inspected `commerce.functions.ts` server functions. This is an observed application-path limitation, not a database invariant: the product schema does not make `price_minor` immutable and the currency update trigger checks code shape only. Any future product edit/import/admin writer must be included in the registry propagation gate.
+- Migration `0062_order_snapshot_immutable.sql`, corrected by `0098_order_snapshot_guard_exception.sql`, protects the commercial order snapshot fields including `unit_price_minor`, `total_minor`, `currency`, and `commission_basis_minor`. The sole exception is the legacy initialization from zero commission basis to the existing order total before an allocation exists. This is a strong immutable order boundary, but it freezes no precision/version value because none exists in the order schema.
+- Migration `0052_currency_conversion_settlement_fail_closed.sql` blocks direct database inserts with `purpose='settlement'`, in addition to the reporting/comparison-only application writer. Migration `0018`'s table CHECK permits the label, but the later trigger is the operative fail-closed database guard.
+- Migration `0151` freezes commission-rate basis points/version; it does not freeze currency metadata.
+
+### Additional gate before product snapshot implementation
+
+The registry design must specify how product currency/precision context behaves under any future price/currency edit, import, or administrative correction. Do not add a mutable registry reference to products and assume that existing orders will follow it: orders must retain their own immutable source-time snapshot. The product write path must validate the selected currency and exact registry release before converting the submitted major-unit amount; order placement must copy the same immutable context atomically; allocation and all descendants must resolve through that order/allocation identity. Legacy product/order rows with no proven release remain unknown, not implicitly assigned to a current registry version.
