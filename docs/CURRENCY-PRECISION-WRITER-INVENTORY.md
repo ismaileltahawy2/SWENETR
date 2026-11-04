@@ -888,3 +888,48 @@ These are source gaps, not isolated formatting defects. Do not patch runtime Int
 - New snapshot-backed values should format from the saved exponent and version context; legacy NULL rows must display an explicit precision-unverified state and must not be silently divided by 100 or presented as a fully interpreted monetary amount in precision-dependent contexts.
 - Scenario-only inputs currently model EGP and use 100 as the minor-unit scale. Keep them explicitly labeled as EGP-only until a separately approved multi-currency scenario model exists.
 - No dashboard/UI code changed. This remains a documented implementation dependency.
+
+
+## 2026-11-04 — Financial-descendant ledger schema inventory
+
+**Reviewed exact head:** `645b928a0c546962f9542d23c5cf5beefa873c67`. Read-only migration/schema inspection.
+
+### Minor-unit descendants currently inherit currency only
+
+The following financial descendants persist `currency` and/or minor-unit amounts but do not persist the immutable `currency_minor_digits` + `currency_definition_version` pair:
+
+- `association_pool_rewards` (minor-unit Association entitlement).
+- `commission_reserves` and `budget_surplus_entries` (held commission and unearned amount).
+- `referral_tree_rewards` and `transaction_referral_rewards` (beneficiary reward records).
+- `commission_referral_settlements` and `commission_reserve_reclassifications` (settlement/reclassification evidence).
+- `referral_tree_reward_path_contributions` (path-level minor-unit evidence).
+- The associated audit/reconciliation records rely on parent identifiers and currency facts, but do not independently preserve the precision-definition identity.
+
+Current DB triggers validate currency equality against the allocation in multiple paths. They do not validate the full tuple because the exponent/version fields are absent. The required future invariant is exact equality to the parent allocation's currency + minor digits + definition version, not a fresh lookup of today's registry.
+
+### TAHAWY-specific descendants
+
+- `commission_component_accruals`, `association_reward_tahawy`, and `budget_surplus_tahawy_entries` store exact TAHAWY decimal-free text amounts and currency, with guards against their allocation snapshot. They do not preserve the currency definition version that gives the source fiat amount its meaning.
+- `tahawy_aggregation_book_entries` stores `source_currency` and `source_minor_digits`, and reversal guards compare those fields. It does not store/compare `source_currency_definition_version`. This leaves same-currency/same-exponent releases indistinguishable in claim and reversal provenance.
+- Preserve TAHAWY text amounts and BigInt/exact-string arithmetic. The proposed change adds provenance metadata; it must not convert TAHAWY amounts to SQLite SUM or JavaScript Number.
+
+### Rate, component, and historical version boundaries
+
+- Migration `0151_commission_rate_250bp_versioned.sql` snapshots commission rate basis points/version independently from the component split version. Keep that separation; currency definition version is a third independent immutable dimension.
+- Migration `0064` introduced referral subcomponents and beneficiary reward ledgers while retaining legacy aggregate referral values. Do not reinterpret its defaulted legacy rows as evidence of an actual new split.
+- Migration `0122` adds reserve reclassification and settlement evidence; migration `0148` adds path contribution evidence; migration `0150` rebuilds transaction referral target nullability while preserving historical scalar values. Any precision migration must be additive and preserve these facts, indexes, triggers, and append-only controls.
+- Existing exact-safe-integer triggers bound individual minor-unit values. They do not establish currency precision provenance or prove aggregate SUM overflow safety. Keep exact aggregation constraints as a separate requirement.
+
+### Coordinated propagation contract — full descendant set
+
+The future approved schema/writer change must propagate and guard the same immutable tuple through:
+1. Product → order → commission allocation.
+2. Association reward, commission reserve, budget surplus, referral tree reward, transaction referral reward.
+3. Referral settlement, reserve reclassification, referral path contributions, and their audit/reconciliation projections.
+4. TAHAWY component accrual, Association TAHAWY entitlement, TAHAWY Budget Surplus, aggregation claim and compensating reversal.
+5. FX reporting conversion source/target currency definitions and every relevant retry/readback/audit identity.
+6. All owner, merchant, customer, reporting and dashboard read models and formatters.
+
+Every child insert and update/reclassification must either match the parent's exact tuple or be rejected. Legacy NULL or unprovable rows remain visible with an explicit unverified marker but cannot enter any precision-dependent operation. No current registry lookup, SIX update, Intl/ICU inference, or hard-coded EGP/2 may repair historical rows.
+
+**No code, schema, migration, trigger, fixture, ledger, payout, or money movement changed in this inventory pass.**
