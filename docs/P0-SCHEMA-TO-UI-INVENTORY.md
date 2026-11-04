@@ -459,7 +459,7 @@ These are source-inspection findings, not runtime changes. No migration or code 
 - [x] Confirmed the locked Wrangler version is `4.151.1`. Its migration discovery uses `getD1MigrationFiles` and `compareMigrationPaths`: leading numeric prefixes determine order, with lexical filename order as the tie-breaker for equal prefixes. All current prefixes are zero-padded, so this agrees with the schema test's full lexical ordering for this migration set.
 - [x] Confirmed `tests/schema.test.ts` independently sorts full migration filenames lexically and asserts unique full filenames plus the six known duplicate-prefix groups.
 - [x] Resolved the apparent `0118` trigger collision: both files that create `trg_stockout_notification_identity_immutable` use `CREATE TRIGGER IF NOT EXISTS`. The later `0119` migration deliberately drops and recreates the trigger with the narrower stockout-only scope. This is not a migration-stop defect.
-- [x] Exact-head CircleCI `ci/circleci: verify` is green for PR #70 (`36cc7398669da7267b62fdf62ffdc16c4c9133fb`) and PR #71 (`e382b32c2424fcaac86bbd9c85d98e38e73a5f80`). This confirms the configured local D1 smoke test passed on those exact heads; it does not mean any production migration ran.
+- [x] At the 2026-11-04 01:00 UTC checkpoint, exact-head CircleCI `ci/circleci: verify` was green for PR #70 (`36cc7398669da7267b62fdf62ffdc16c4c9133fb`) and PR #71 (`5dd249d608d18680ce5216082f7554ea62eeeace`). A subsequent identifier-contract change was committed to PR #71 and separately rechecked; see the latest checkpoint below. This confirms configured CI only, not production migration execution.
 - [ ] The precision migration must use a unique full filename after 0151 and remain compatible with both Wrangler and schema-test ordering. Never rename or edit historical migrations.
 - [ ] P0-A remains open: the migration ordering question is resolved, but the repository-wide fixture/helper/dynamic-SQL/production call-site audit is not complete.
 
@@ -482,3 +482,32 @@ These are source-inspection findings, not runtime changes. No migration or code 
 - [ ] Continue auditing non-template SQL construction, shared helpers outside the test directory, migration seed/update/delete/upsert semantics, and production read/write provenance. P0-A remains open.
 
 No migration, schema, runtime code, reserve, reward, payout, production data, or deployment was changed in this review.
+
+
+## Follow-on audit and identifier-contract implementation — 2026-11-04 01:00 UTC
+
+### Shared test fixture discovery
+
+- [x] Enumerated the exact PR #71 Git tree and reviewed all paths matching test/testing/fixture/helper/script conventions. There is no standalone shared commerce database fixture/helper module outside `tests/` in the inspected tree; the commerce migration tests define local database factories in their own test files. `scripts/test-d1-local.sh` is the shared D1 migration smoke harness, not a row-fixture helper.
+- [x] Inspected the D1 harness: all Wrangler D1 commands are constrained to `--local`; the config uses the test-only database name and zero UUID placeholder; migrations are applied twice; the script verifies the migration ledger and a set of schema/trigger sentinels. Its loop variables are fixed literal lists, not request or fixture input.
+
+### Migration DML / trigger-replacement sample review
+
+A targeted review was completed for representative early, financial-ledger, referral-settlement, and latest policy migrations. This is a focused sample, not yet a lexical census of every statement in all 155 migration files.
+
+- [x] `0007_remove_manual_design_seed_products.sql` contains a seed/demo-product cleanup `DELETE`; this is a historical migration operation, not a runtime delete path.
+- [x] `0150_transaction_referral_target_and_route_roles.sql` rebuilds `transaction_referral_rewards`: copies existing rows with `INSERT ... SELECT` into a replacement table, drops the old table, renames the replacement, and reinstalls its financial, immutability, payout, allocation, and target-projection guards.
+- [x] `tests/transaction-referral-target-migration.test.ts` checks nullable target semantics, all expected reward guards, route-role evidence objects, `PRAGMA foreign_key_check`, and a historical-row fixture proving the old `referred_to_merchant_id` value and reward fields survive the rebuild.
+- [x] `0122_referral_reserve_reclassification_ledger.sql` creates the settlement/reclassification ledgers and fail-closed commit, immutable-fact, and no-delete guards. `tests/referral-reserve-reclassification-migration.test.ts` checks these schema objects and the ledger guards.
+- [x] Reviewed representative guard replacement migrations `0063`, `0104`, `0123`, `0148`, and `0149`; they deliberately drop/recreate selected triggers to tighten or extend invariants. These are schema-guard replacements, not financial row backfills.
+- [ ] Complete the remaining 155-file migration census for every INSERT/UPDATE/DELETE/UPSERT, seed/backfill, table rebuild, trigger replacement, and dependent fixture. Do not infer that uninspected migrations contain no data changes.
+
+### Production SQL identifier boundary — implementation
+
+- [x] Added `src/lib/commerce/referral-settlement-sql.ts` with a closed table-to-exact-column-list contract for the six settlement bulk-insert destinations.
+- [x] Changed `referral-settlement-writer.ts` so the bulk writer obtains SQL only from that validated builder. Arbitrary table names, unknown columns, omitted columns, and reordered columns are rejected before SQL preparation. JSON row payloads remain bound parameters; the existing 1.8 MB payload bound and expected affected-row checks remain in the writer.
+- [x] Added `tests/referral-settlement-sql.test.ts` with positive SQL construction coverage and negative cases for unknown table, unknown column, incomplete list, and reordered list.
+- [x] Latest PR #71 head after these three code/test commits: `a6d0b8492d20311d7f575776b3f4cee3a10768c9`. Exact-head CircleCI `ci/circleci: verify` returned `success` on that SHA.
+- [ ] P0-A remains open: the full migration DML census, all non-template SQL builders, production reader/writer provenance, and the currency precision snapshot implementation gates remain outstanding.
+
+No historical migration was edited. No production migration, payout, reserve release, reward release, live-currency transfer, or deployment was performed.
