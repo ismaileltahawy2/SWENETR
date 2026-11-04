@@ -110,6 +110,8 @@ function validateParticipants(
       || participant.chainId !== first.chainId
       || participant.orderId !== first.orderId
       || participant.allocationId !== first.allocationId
+      || (index > 0 && ordered[index - 1].receivingMerchantId !== participant.originalMerchantId)
+      || !Number.isSafeInteger(participant.sequenceNo)
       || evidenceIds.has(participant.evidenceId)
       || hopIds.has(participant.hopId)) {
       throw new RangeError("route participant evidence must be unique, contiguous, and bound to one exact order snapshot and chain");
