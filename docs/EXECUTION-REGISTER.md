@@ -3218,3 +3218,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - The contract explicitly withholds implementation approval for registry DDL/seeding/activation, historical backfill, source/descendant schema and writer changes, FX/TAHAWY changes, and UI formatter changes.
 - Documentation commit: `a1c848c694df4fee55a608d8913754268412969a`. No schema, runtime code, fixtures, financial behavior, payout, FX settlement, or money movement changed.
 - Exact-head CI must be checked independently.
+
+
+## 2026-11-04 — Currency precision Stage 0 SQL-boundary cross-check
+
+- Reviewed exact baseline `0d368b2ba1c84e04f0e555a1e4468b4b23b3be0a`: commission rate versioning, referral settlement/reclassification guards, referral path contribution lineage, TAHAWY aggregation claim/reversal equality, FX snapshot/conversion identity, and current settlement/TAHAWY writer boundaries.
+- Documented confirmed gaps and remaining Stage 0 blockers in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation-only commit: `c2c8ee7daab6cdc4a34f8ca63f730977d65f4535`.
+- No runtime/schema/migration/fixture/financial behavior changed. No registry release, currency activation, backfill, FX settlement, payout, or deployment.
+- Verification must be checked against this exact commit; prior success does not establish this new commit's CI result.
