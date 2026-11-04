@@ -1999,3 +1999,19 @@ Reviewed `currency-minor-units.ts`, `currency-conversion-writer.ts`, `currency-c
 **Integrated remediation contract:** carry immutable source and target definition-release IDs through product/order snapshots, FX snapshots/conversion rows, TAHAWY source claims and derived financial reports. Validate release/code/exponent tuple equality at write boundaries and preserve historical tuples on retries/readback. Unknown legacy release remains explicitly unknown and blocks precision-dependent conversion/settlement. Keep exact BigInt arithmetic and existing settlement fail-closed guard.
 
 No migration, runtime code, data backfill, registry seed/activation, or tests were changed/run. Static source and migration inspection only.
+
+
+## Exact-head continuation checkpoint — 2026-11-05
+
+Revalidated the current PR #72 branch source after the previous inventory entries. The exact source file blob identities observed in this pass were:
+
+- `src/lib/api/commerce.functions.ts`: `f361b306ad9ee76a6896b0e648b55aff59560ae7`.
+- `src/routes/dashboard.tsx`: `3de64ba40923417231ede1970b0ad43d4eeaae78`.
+- `src/routes/developer.tsx`: `ed1f521c1cdc04cc732ac854070569385e1e105b`.
+- `src/routes/index.tsx`: `87a8e26ca8d03bc59aad43c8d2c735b5ebdd2337`.
+
+The targeted reread reconfirmed the already-recorded reader findings rather than introducing a new implementation claim: merchant fulfilled-sales is one ungrouped SQL SUM returned as a JavaScript number; the dashboard/public formatters divide by 100; the owner ledger's all-time SQLite SUM is a JavaScript number with a 500-row unpaginated detail window; TAHAWY claims resolve digits from runtime Intl and do not inherit a currency-definition release from the exact allocation. The order reporting conversion uses BigInt arithmetic but resolves both exponents from runtime Intl and persists no definition-release identity. Public statistics remain counts only. Per-allocation conservation SUM guards remain scoped and must be preserved.
+
+**Verification:** CircleCI `ci/circleci: verify` was rechecked on PR #72's exact head `308bb376711fbec2a996f45bfd050ada6f77628a` and reported **success**. No GitHub Actions workflow runs were returned for that SHA. This status applies to that exact SHA only. No tests were run separately in this source reread.
+
+**Disposition:** static source inspection and documentation checkpoint only. No application code, schema, migration, fixture, registry seed/activation, backfill, payout, merge, or deployment changed. Keep PR #72 Draft and unmerged. The next gate remains the integrated immutable currency-definition contract across product → order → allocation → descendants → readers, followed by exact migration/test acceptance; no isolated formatter or aggregate patch is authorized by this checkpoint.
