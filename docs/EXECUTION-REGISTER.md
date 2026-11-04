@@ -2350,3 +2350,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Added a regression assertion in `tests/commerce-security.test.ts` requiring the ambiguous fulfillment-batch acknowledgement branch to prove the exact primary readback, retry the same allocation-scoped held settlement, and return `settlementPending` if settlement is unproven.
 - [ ] The regression-test commit `434c4f0dbec3d2b5cc773f031a8fe46816b2a851` has CircleCI `pending`; wait for the exact commit's final status before marking the test verified.
 - [ ] Keep PR #70 Draft and all settlement destinations held until the pending verification and independent financial/legal review are complete. No merge, production migration, reserve release, or payout is authorized.
+
+## Follow-up verification and base drift — 2026-11-04
+
+- [x] CircleCI ci/circleci: verify passed on exact regression-test commit `434c4f0dbec3d2b5cc773f031a8fe46816b2a851`.
+- [x] CircleCI ci/circleci: verify also passed on latest documentation commit `f06e4d40bdc4b224001d921327fb8ed85316f594`. The initially observed failure status was transient; subsequent exact-head status is success.
+- [x] PR #70 remains Draft and unmerged. Current head: `f06e4d40bdc4b224001d921327fb8ed85316f594`.
+- [ ] PR #70's base branch advanced from `fa488e1ba16467da4312f0ab9d4faffe71728d0e` to PR #69 head `ce2d3611926b707bb619c73e85e5b028a1e272ac` (six commits). Current PR #70 head and current PR #69 head are diverged (PR #70: 28 commits ahead, 6 behind). GitHub reports PR #70 `mergeable=false`. Do not merge until those six base commits are reconciled with PR #70 fulfillment changes; overlapping files: `commerce.functions.ts`, `transaction-referral-target.ts`, `commerce-security.test.ts`, `transaction-referral-target.test.ts`, and `EXECUTION-REGISTER.md`.
+- [ ] PR #69 current head reports CircleCI success, but this does not validate the unreconciled PR #70 merge result. A new integrated head must be tested after reconciliation.
