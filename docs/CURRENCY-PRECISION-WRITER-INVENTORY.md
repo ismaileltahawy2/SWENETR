@@ -474,3 +474,12 @@ The root script inventory was checked for separate product import/seed writers. 
 `scripts/test-http-rpc-security.mjs` contains numerous direct product INSERT statements, but they write fixture rows into a fresh disposable **local** D1 database created by the test harness. Its stock updates are also test commands against that local database. These are test setup/actions, not production product writers and not evidence of a deployed import workflow. `scripts/check-adaptation.mjs` asserts current application query/stock-decrement behavior; it is a static verification script, not a data writer.
 
 This narrows the known repository-local writer inventory, but does not cover direct remote D1 access, external tooling outside the repository, or future integrations. No production data or runtime behavior was changed.
+
+## Currency display-consumer confirmation — 2026-11-04
+
+A focused read of the exact-branch merchant/storefront/owner routes confirms the existing EGP presentation assumption:
+- `src/routes/dashboard.tsx` and `src/routes/index.tsx` format minor-unit amounts by dividing by 100 and cap the displayed fraction at two digits.
+- `src/routes/developer.tsx` resolves display digits through runtime `Intl.NumberFormat`, which is not the immutable accounting source/version required by the snapshot contract.
+- The current product writer is EGP-only, so this is consistent with the currently exposed product path. It is not ready for arbitrary product currencies or historical multi-version display.
+
+Before enabling another product currency or a changed definition, storefront, merchant dashboard, and owner views must format from the persisted source exponent/version and handle legacy NULL context explicitly. Display formatting must never reconstruct historical accounting facts from the present runtime registry.
