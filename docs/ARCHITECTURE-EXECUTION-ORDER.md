@@ -250,3 +250,18 @@ The writer/reader audit expanded the precision migration scope. These gates are 
 5. **Only after 1–4:** prepare the coordinated additive schema/writer migration and migration replay fixtures; then implement source-specific partial reversals with source release IDs and the separately required TAHAWY full-reversal compatibility bridge.
 
 Acceptance evidence required before implementation approval: 0/2/3/4-digit formatter fixtures; exact totals across SQLite signed-64-bit and JS safe-integer boundaries; paginated-vs-all-time consistency; legacy unknown precision display/fail-closed tests; release-ID propagation and replay equality across order, allocation, descendants, FX and reversal. No step authorizes registry activation, historical backfill, payout, deployment, or merge.
+
+
+## 2026-11-05 — Schema-level precision provenance gate
+
+The source migration review confirms that currency codes and, in selected conversion/TAHAWY rows, minor digits exist without a dedicated immutable currency-definition release identity. This affects orders, allocations, reserves, association rewards, referral rewards, Budget Surplus, FX/gold conversions, TAHAWY source claims, referral settlement and path contributions.
+
+Before any precision DDL is authored:
+1. Finish the insert/update writer map and read-query map for every table family in the inventory; prove the origin of each financial amount and its currency context.
+2. Define one immutable currency-definition release table and normalized release ID contract. Do not overload commission rate/split, FX rule, gold price, or referral rule versions.
+3. Bind each order's frozen currency tuple to its product-price snapshot; propagate the same release identity into allocation and every descendant ledger row. Database guards must reject currency/release mismatch.
+4. FX and gold conversions must reference both source and target definition releases in addition to their independent rate/price snapshots. Same-currency identity must preserve identical release identity.
+5. TAHAWY source claims and reversals must preserve source release identity alongside source amount/currency/digits; retain the existing legacy terminal-state guard until a tested compatibility bridge exists.
+6. Keep legacy rows explicitly unverified until supported by auditable evidence. No guessed precision, automatic current-definition assignment, or partial backfill.
+
+This is a planning gate only. No migration, registry activation, data rewrite, payout, merge or deployment is authorized.
