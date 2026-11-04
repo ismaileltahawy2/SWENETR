@@ -340,3 +340,15 @@ Before designing an owner correction capability:
 5. Extend the owner ledger with release-aware exact totals and explicit pagination; retain the 500-row page limit only as a page size, not as the entire ledger.
 
 This is an audit/design gate only. No correction endpoint, compensating schema, code, test, registry activation, backfill, payout, merge or deployment is authorized by this checkpoint.
+
+## 2026-11-05 — Existing referral reclassification is not general correction
+
+Migration `0122` and `referral-settlement-writer.ts` already implement a narrow, append-only reclassification of a held referral reserve into verified referral beneficiaries or a Budget Surplus destination. Exact reserve identity, currency, component caps, idempotency, complete destination conservation, actor audit and batch readback are enforced. Migration `0143` records who committed that settlement; it does not authorize payout or release.
+
+Do not reuse this path as a generic owner correction mechanism. Keep these contracts separate:
+- referral reserve settlement/reclassification;
+- TAHAWY source compensation/reversal;
+- owner policy-setting audit;
+- future manual financial correction by new compensating entry.
+
+The last item remains undesigned and unauthorized. Preserve all current immutable/no-delete controls.
