@@ -390,6 +390,19 @@ describe("isolated TAHAWY aggregation book", () => {
       "UPDATE tahawy_aggregation_book_entries SET amount_tahawy = '300000' WHERE id = 'aggregation-claim-1'",
     ).run()).toThrow();
     expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET source_currency = 'USD' WHERE id = 'aggregation-claim-1'",
+    ).run()).toThrow();
+    expect(() => db.query(
+      "UPDATE tahawy_aggregation_book_entries SET source_minor_digits = 3 WHERE id = 'aggregation-claim-1'",
+    ).run()).toThrow();
+    expect(db.query(
+      "SELECT amount_tahawy, source_currency, source_minor_digits FROM tahawy_aggregation_book_entries WHERE id = 'aggregation-claim-1'",
+    ).get()).toEqual({
+      amount_tahawy: "200000",
+      source_currency: "EGP",
+      source_minor_digits: 2,
+    });
+    expect(() => db.query(
       "DELETE FROM tahawy_aggregation_book_entries WHERE id = 'aggregation-claim-1'",
     ).run()).toThrow();
   });
