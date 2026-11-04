@@ -603,3 +603,36 @@ The combined migration and application audit supports the following implementati
 - Preserve owner-approved legacy visibility with an explicit unverified warning; do not infer missing historical digits/version from runtime metadata.
 
 This remains an evidence inventory and design gate. No migration, code, schema, currency expansion, FX provisioning, claim, reversal, payout, reserve release, or financial movement was implemented.
+
+
+
+## 2026-11-04 — Precision-related regression-test coverage audit
+
+**Scope:** inspected the existing PR #72 test sources `tests/tahawy-aggregation-book.test.ts`, `tests/partial-ledger-reversal.test.ts`, and `tests/migration-historical-backfill.test.ts`. This is test-source inspection only; no test was executed in this step.
+
+### Coverage that exists
+
+- The pure partial-reversal helper tests accept a matching currency/exponent/definition-version context and reject mismatched currency, exponent, malformed version, amount-scale changes, cumulative over-reversal, malformed decimal strings, and unsafe input lengths. It also exercises exact TAHAWY integer strings beyond JavaScript's safe integer range.
+- TAHAWY aggregation-book tests verify that the claim source exists, is beneficiary-owned, has the exact TAHAWY amount, source minor amount, and currency; reject malformed currency/amount and incomplete FX evidence; enforce exact FX evidence on reversal; and test idempotency-key uniqueness and source terminal-state conditions.
+- Historical migration fixtures cover Association membership backfill (0005), preservation of legacy aggregate commission allocations (0064), and preservation of populated legacy referral reward identity/entitlement with a zero compatibility TAHAWY field (0071).
+
+### Coverage gaps relative to the approved currency-definition contract
+
+1. **No persisted definition release exists in current production schema**, so current aggregation-book tests cannot assert exact claim-source release equality or a NULL release fail-closed path.
+2. The test named `keeps original currency metadata and exact TAHAWY values immutable` currently asserts immutability of `amount_tahawy` and deletion only; it does not mutate/assert `source_currency`, `source_minor_digits`, or a currency-definition version. Do not treat the test title as proof of those metadata guards.
+3. Existing source-amount tests prove exact amount/currency matching but do not prove the source precision exponent matches the exact commission allocation, nor that claim insert/replay compares exponent + definition release.
+4. Existing claim/reversal FX tests exercise stored rate evidence but do not prove source/target currency-definition releases are tied to the order and rate snapshot respectively.
+5. Historical migration tests intentionally preserve old rows and zero compatibility fields, but do not yet cover the approved UI state: legacy monetary rows with unresolved precision remain visible with an explicit warning and are excluded from precision-dependent claims/conversions/reversals.
+6. No test currently proves storefront, merchant dashboard, owner-ledger grouping, or formatting use stored exponent + release; nor that merchant totals cannot mix different currency contexts.
+
+### Required tests before implementation can be considered complete
+
+- Add source precision/release immutability tests for claims and all relevant descendant rows once the schema exists.
+- Add referral and Association claim tests that join the exact allocation and reject missing/mismatched/NULL exponent or definition release before insert.
+- Add retry/replay tests where only source amount, currency, exponent, or definition release differs; every mismatch must reject.
+- Add FX source-order and target-rate release mismatch tests while retaining reporting-only purpose.
+- Add legacy NULL precision visibility-warning tests and fail-closed operation tests.
+- Add read-model grouping/formatter tests for different exponents and definition releases, including prevention of mixed-currency minor-unit totals.
+- Preserve the existing BigInt TAHAWY boundary tests and add no SQLite numeric aggregation/cast of arbitrary-precision TAHAWY strings.
+
+**Conclusion:** existing tests provide meaningful coverage for amount, currency, TAHAWY exactness, source ownership, and reversal arithmetic, but they do not yet prove the approved immutable currency-definition provenance end-to-end. Do not claim currency precision/version propagation is tested or implemented until these tests pass against the coordinated schema/writer/read-model implementation.
