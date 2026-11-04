@@ -1369,3 +1369,43 @@ Scope: fetched and inspected the first 30 lexically ordered SQL migration files 
 - Continue with migrations 0031–0060, then later batches, preserving lexical order and duplicate historical prefixes. After extraction, reconcile each discovered table/trigger/FK against all writers, readers, retries, and read models; then run clean and populated migration tests only when an authorized execution environment is available.
 
 No migration was changed or executed. No tests were run. No runtime/schema/fixture/financial behavior changed.
+
+
+## SQL migration inventory — batch 2 (0031–0061; 30 files present)
+
+Baseline: exact PR #72 head `6d7f36e97978f861f468134debaad46d8642f559`. The recursive tree contains 155 SQL migration files overall. This bounded batch covers the actual files from 0031 through 0061; historical prefix 0054 is absent from the tree and was not inferred or fabricated.
+
+### Financial ledger immutability and conservation
+
+- 0031 makes Association reward financial facts immutable and prevents deletion; status transitions remain separate.
+- 0032 caps Association rewards plus Association reserves together against the allocation's finite `association_pool_minor`.
+- 0033–0037 protect reserve allocation/bucket identity, allocation financial facts and ledger deletion, reserve IDs, and Association reward IDs.
+- 0038–0040 protect terminal cancelled/reversed states for Association rewards and reversed reserves.
+- 0041 enforces reserve reason-to-bucket consistency; 0042 requires Association reward allocation/order/currency identity to match.
+- 0043 enforces the historical database-level 50/40/10 allocation split with deterministic remainder priority. This is a historical rule guard, not evidence that a later proposed commission policy has been activated.
+- 0044–0046 block terminal-state creation and unreviewed cancellation/reversal transitions for commission allocations and Association rewards.
+- 0047–0048 require positive reserve and Association reward amounts; 0049 adds a database-level Association eligibility guard.
+- 0057 preserves the Association pool cap on reserve updates. 0058–0059 close legacy payout-status transition/reopening paths.
+
+### Currency, payout, settlement, and numeric-boundary controls
+
+- 0050 validates only three-uppercase-letter currency-code shape on products, orders, and commission allocations. Its SQL comment explicitly leaves supported currencies and precision to a runtime registry; it does not establish ISO validity, exponent, or immutable definition release identity.
+- 0051 and 0053 fail closed on reserve/reward release and allocation/reward payable/paid transitions until reviewed payout controls exist. 0058 extends the payout guard to legacy payable rows; 0059 prevents reopening legacy payable/paid states.
+- 0052 blocks direct insertion of settlement-purpose currency conversions until reviewed settlement controls exist.
+- 0055 bounds product/order/commission/reward/reserve minor amounts to JavaScript's maximum safe integer. This is an application-representation guard, not arbitrary-precision money support; it does not solve cross-currency exponent semantics and should be reviewed before any BigInt migration design.
+- 0056 similarly bounds stock and order quantity to safe integers; these are inventory rather than currency precision fields.
+- 0060 adds nullable `orders.idempotency_key` and a partial unique index for non-NULL keys. It does not itself prove request-payload equivalence or replay behavior; those require writer-level checks/tests.
+- 0061 requires the commission basis to match the merchant sale total, retaining the zero sentinel for the existing after-insert default. This is a sale-basis invariant, not currency-definition provenance.
+
+### Trigger and schema evidence in this batch
+
+- The inspected files contain 56 explicit trigger declarations across 0031–0059 and 0061. Migration 0060 adds a column and partial unique index but no trigger. The count is limited to this batch and is not a repository-wide total.
+- Explicit schema alteration in this batch: 0060 adds `orders.idempotency_key`; its partial unique index applies only when the key is non-NULL. No currency precision/release columns are added in this batch.
+- The batch strengthens append-only financial facts, allocation conservation, exact Association attribution/eligibility, and fail-closed payout/settlement controls. These must not be weakened by later precision or reversal work.
+- No new complete `(currency_code, minor_digits, definition_release_id)` tuple is introduced for product/order/commission descendants. Currency-code shape validation and safe-integer bounds are not substitutes for the immutable precision lineage contract.
+
+### Extraction limits and next ordered step
+
+- This is bounded source-text inspection of the actual migration files, not a complete SQL AST or database execution. Trigger interactions, trigger ordering, indirect foreign-key effects, and populated-database compatibility still require structured review and clean/populated migration tests.
+- Continue with the next actual migration files after 0061, preserving exact filenames and duplicate historical prefixes. Do not assume numeric prefixes are contiguous.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
