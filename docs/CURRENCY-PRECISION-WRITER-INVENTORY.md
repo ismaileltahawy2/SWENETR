@@ -1030,3 +1030,47 @@ The following matrix is based on direct reads of the named migration contents at
 6. The schema matrix now identifies the major parent/child groups. Remaining work is application writer/read-model call-graph reconciliation, all trigger-body dependency extraction, and actual clean/populated migration execution. No implementation migration is approved by this inventory.
 
 No runtime code, schema, migration, fixture, financial record, FX snapshot, TAHAWY claim, reserve release, payout, or deployment changed in this pass.
+
+
+## 2026-11-04 — Application writer, settlement replay, and read-model cross-reference
+
+Reviewed the application sources at exact head `792e614c076ad34de3552582f6e84234b57bdf51`: `commerce.functions.ts`, `referral-settlement-writer.ts`, `referral-settlement-sql.ts`, `tahawy-aggregation.ts`, and `dashboard.tsx`.
+
+### Confirmed writer chain
+
+1. **Product creation — `createProduct`:** validator and insert both call `majorToMinorUnits(price, 2)`; the insert fixes currency to `EGP`. The product row does not persist minor digits or a currency-definition release ID. Client input does not select the currency, but the trusted server constant is not versioned provenance.
+2. **Order creation — `placeOrder`:** reads product price/currency, calculates unit and total minor amounts, then batches stock compare-and-swap and order insertion. The CAS rechecks product price, currency, owner, status, stock and canonical identity. It does not recheck a precision/release tuple, and the order insert copies currency without those two provenance fields. The retry readback verifies request identity and returns amount/currency but cannot compare currency-definition provenance.
+3. **Fulfillment allocation:** derives the commission from the order's commission basis, computes the fixed component split and TAHAWY component values, and inserts `commission_allocations` with currency, gross/commission/component minor amounts and rule/rate metadata. No currency minor-digit/release tuple is inserted. Fulfillment replay/readback therefore cannot verify that tuple either.
+4. **Allocation descendants:** fulfillment writes reserve rows, Association rewards, component TAHAWY accruals, Association TAHAWY rewards, and Budget Surplus entries. Their current insert payloads carry currency where defined, but no currency-definition release ID; the relevant SQL guards compare currency and commission rule context only.
+5. **Reporting FX:** `createOrderReportingConversion` resolves source and target digits using `getCurrencyMinorDigits` at request time, then calls the immutable reporting conversion writer. This remains reporting/comparison only; settlement conversion remains blocked. Source precision should eventually come from the immutable order snapshot, while target precision must come from the separately approved target registry release linked to the rate evidence.
+6. **TAHAWY aggregation claim:** `recordMyTahawyAggregationChoice` reads the source entitlement from server-side reward tables and derives source digits using runtime `Intl`; it stores source amount/currency/digits but not the source currency-definition release. Idempotent replay checks amount/currency/digits and identity, not the missing release ID. Issuance and live-currency settlement remain explicitly disabled.
+
+### Referral settlement atomic batch and replay
+
+- `referral-settlement-writer.ts` prepares a settlement header, reserve reclassification, Budget Surplus rows, referral-tree rewards, transaction-referral rewards, path-contribution evidence, route-role evidence, and audit event in one D1 batch.
+- `referral-settlement-sql.ts` uses a closed server-owned table/column allow-list. The current column lists include currency and amount but omit minor digits and currency-definition release ID for each monetary destination.
+- Post-batch readback compares each persisted row against the expected row using explicit key lists. Those lists also omit the missing precision tuple; a future extension must update the INSERT allow-list, expected payload, SELECT projection, row equality keys, and parent/allocation consistency triggers together.
+- The current writer verifies reserve conservation and path/reward totals using SQL `SUM(amount_minor)`. A coordinated update must preserve exact conservation and establish safe integer/overflow bounds; do not replace these checks with JavaScript `Number` arithmetic over unbounded values.
+- Settlement audit identity and commit guards must remain intact. A currency-provenance mismatch must fail the entire atomic batch, not leave partial reclassification or rewards.
+
+### Read models and display
+
+- `getOwnerBudgetSurplusLedger` selects amount/currency but not precision/release. Its aggregate query groups by `currency,bucket_key`; it must group by the full immutable precision identity before presenting sums. The existing owner authorization guard remains fail-closed.
+- `getMyTahawyAggregationLedgerStatus` returns source currency and digits only. `summarizeTahawyAggregationByCurrencyContext` keys contexts as `currency:minorDigits`; two releases with identical currency/exponent would currently collapse into one summary. Add a regression case that keeps those releases separate.
+- Merchant dashboard `money(minor,currency)` divides by 100 and formats two fraction digits unconditionally. It currently receives no persisted exponent/release. Do not hotfix this formatter independently; update the read-model and display together. Legacy unknown-provenance rows must show a precision-unverified state instead of a confidently formatted amount in precision-dependent contexts.
+
+### Remaining writer/read-model acceptance gate
+
+Before a migration is authored, enumerate every INSERT/UPDATE and SELECT/readback that touches product/order/allocation/financial-descendant monetary fields, including any owner/admin endpoints not in this focused pass. Then prepare one coordinated patch plan covering:
+- schema tuple and immutable registry foreign-key/release identity;
+- product validation/insert and order CAS/insert/retry tuple;
+- allocation creation and fulfillment replay equality;
+- every financial descendant and D1 batch allow-list;
+- SQL trigger parent-child equality, cap/conservation and safe-integer rules;
+- referral settlement payload, SQL projection and post-batch readback;
+- FX source/target provenance and reporting-only gate;
+- TAHAWY exact source tuple, reversal equality and version-aware grouping;
+- owner/merchant read models and legacy-unverified display;
+- SQLite + Worker/D1 clean/populated migration, concurrency, retry, rollback and historical-NULL tests.
+
+This pass is static source inspection only. No application code, SQL migration, schema, fixture, ledger, claim, settlement, reversal, FX, payout, or deployment behavior changed.
