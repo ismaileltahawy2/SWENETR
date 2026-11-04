@@ -1889,3 +1889,19 @@ Inspected the merchant dashboard query and the corresponding UI formatter at the
 The core `orders.total_minor` definition in migration 0002 has no explicit upper-bound CHECK. The order writer has row-level safe-integer validation, but this does not establish a safe all-time aggregate bound. This is an aggregate-boundary risk, not evidence that an overflow has already occurred in production. The dashboard query's cross-currency aggregation is a definite future multi-currency correctness blocker, not a current EGP-only mismatch.
 
 No code, migration, tests, database state, registry activation, backfill, payout, merge or deployment changed in this review.
+
+
+## TAHAWY and owner-ledger reader contract trace — 2026-11-05
+
+A second pass inspected the exact API readers and the claim writer at PR #72 head `4be3f2b0a8126e21724a2442b3b18a6a75e66ea8`:
+
+- `getMyTahawyAggregationLedgerStatus` reads `entry_kind, route_choice, amount_tahawy, source_currency, source_minor_digits` and groups balances by currency context. It does not read or return a currency-definition release ID or a provenance status. Grouping by code + digits is not sufficient to distinguish two immutable definitions/releases that share a code and exponent.
+- `recordMyTahawyAggregationChoice` resolves `source_minor_digits` again through `getCurrencyMinorDigits(source.currency)` at claim time, then persists the derived digits with source amount/currency. It does not inherit a release ID from the original reward/order. This confirms a live writer dependency on runtime currency metadata, not merely a display-only formatter issue.
+- The owner Budget Surplus reader groups totals by `currency,bucket_key`, not by currency-definition release; amount totals are returned as SQLite SUM numeric values and typed as JS Number. Its 500-row detail list and all-time totals are distinct result windows. The TAHAWY owner-side entries remain decimal-text and are not to be combined with minor-unit amounts.
+- Public statistics inspected in the same API module are counts only; they do not aggregate monetary values and are outside the currency-precision sum contract.
+
+The current source inspection found no additional cross-currency financial SUM reader beyond the merchant dashboard scalar and the owner Budget Surplus totals. Allocation-scoped fulfillment and referral-settlement SUMs are conservation checks against a single allocation's frozen pool, not cross-currency reporting totals. Their safety depends on their existing allocation caps/conditional guards; do not rewrite or remove them as part of the read-model fix. No overflow was reproduced.
+
+Required reader/writer acceptance additions: TAHAWY status response must include the source release ID and verified/unverified provenance; claim must inherit that ID from the entitlement source, and reject missing provenance for precision-dependent claims. Owner Budget Surplus totals must group by currency + bucket + release and serialize exact integer strings, with separate pagination metadata for the detail rows.
+
+No application code, migration, test execution, registry activation, backfill, payout, merge or deployment occurred in this trace.
