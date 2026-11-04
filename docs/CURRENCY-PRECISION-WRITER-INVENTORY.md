@@ -933,3 +933,27 @@ The future approved schema/writer change must propagate and guard the same immut
 Every child insert and update/reclassification must either match the parent's exact tuple or be rejected. Legacy NULL or unprovable rows remain visible with an explicit unverified marker but cannot enter any precision-dependent operation. No current registry lookup, SIX update, Intl/ICU inference, or hard-coded EGP/2 may repair historical rows.
 
 **No code, schema, migration, trigger, fixture, ledger, payout, or money movement changed in this inventory pass.**
+
+
+## 2026-11-04 — Stage 0 SQL-boundary cross-check
+
+**Reviewed exact head:** `0d368b2ba1c84e04f0e555a1e4468b4b23b3be0a`. Read-only inspection of migrations `0018`, `0068`, `0072`, `0122`, `0148`, `0151` and current settlement/TAHAWY modules.
+
+### Confirmed additional implementation constraints
+
+- Migration `0151_commission_rate_250bp_versioned.sql` stores commission rate basis points/version separately from the component split rule. Historical allocations retain the 100bp default; new 250bp allocations use the separately versioned 250bp identity. Currency definition release must be a third independent snapshot dimension. Do not rewrite historical commission-rate defaults or collapse the three version axes.
+- `commission_referral_settlements` and `commission_reserve_reclassifications` currently carry currency and amount but no precision digits or currency-definition release. Their source/commit guards compare allocation currency only. Future guards must compare the full immutable allocation tuple at both preparing and committed/reclassification boundaries.
+- `referral_tree_reward_path_contributions` is an evidence/lineage child, not a separate payout destination. It carries amount and currency and checks those against aggregate reward/allocation, but has no precision/release tuple. Preserve its identity, ancestry, role, and non-payout semantics while adding tuple equality.
+- `tahawy_aggregation_book_entries` currently requires `source_minor_digits` and exact source amount text, and its reversal trigger compares those fields; it does not store a source currency-definition release ID. Add the release ID to both claim and reversal equality, preserving exact TAHAWY text and append-only behavior.
+- `exchange_rate_snapshots` and `currency_conversions` currently bind currency codes, digits, rate identity and conversion rule version, but the source/target currency-definition release IDs are absent. Both sides must become part of immutable conversion identity and replay/readback. Existing settlement-purpose fail-closed guards remain unchanged.
+- `referral-settlement-writer.ts` constructs expected settlement/readback rows around currency-only attribution today. The future coordinated writer must load the authoritative tuple from the allocation and include it in every expected row and exact readback key; it must not resolve current registry metadata during a retry.
+- `tahawy-aggregation.ts` currently groups source contexts by currency plus minor digits. The definition release ID must be added to the context type, grouping key, ordering, and regression tests so same-currency/same-exponent releases remain separate.
+
+### Stage 0 completion blockers still open
+
+1. The SIX source artifact has not been acquired as original bytes and SHA-256 verified; no registry release or EGP activation is authorized.
+2. The complete table/writer/read-model/trigger/API inventory still requires a final cross-reference pass against every monetary schema object, not just the primary ledger families reviewed here.
+3. The contract's proposed table names must be reconciled against actual migration-created tables before drafting SQL. In particular, do not assume a conceptual reserve-balance projection is a persisted table unless migration evidence confirms it.
+4. No coordinated D1/Worker implementation or populated-database migration test has been run for this proposed contract.
+
+**No runtime code, schema, migration, fixtures, financial state, FX behavior, TAHAWY claim, payout, or deployment behavior changed in this checkpoint.**
