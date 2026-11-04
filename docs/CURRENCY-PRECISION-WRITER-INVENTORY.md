@@ -466,3 +466,11 @@ The exact-branch helper `src/lib/commerce/currency-minor-units.ts` resolves curr
 The separate `fx-source-registry.ts` checks membership in a server-supplied source set; its own contract explicitly does not authenticate the provider or prove quote origin. `fx-quote-freshness.ts` validates timestamp/freshness, not provider authenticity. These helpers must not be treated as a complete FX ingestion/provisioning trust boundary.
 
 **Decision gate:** retain EGP-only product creation and the explicit proposed `EGP / 2 / egp-v1` contract until the owner approves a versioned server-owned definition registry and the deployment process that pins/records its release. Do not use runtime `Intl` as the historical accounting source of truth. No change to helper behavior was made.
+
+## Repository script and test-fixture distinction — 2026-11-04
+
+The root script inventory was checked for separate product import/seed writers. The inspected scripts are verification, adaptation/UI checks, local D1 integration harnesses, and server-function transport checks; no production product import or catalog-ingestion script was identified in that set.
+
+`scripts/test-http-rpc-security.mjs` contains numerous direct product INSERT statements, but they write fixture rows into a fresh disposable **local** D1 database created by the test harness. Its stock updates are also test commands against that local database. These are test setup/actions, not production product writers and not evidence of a deployed import workflow. `scripts/check-adaptation.mjs` asserts current application query/stock-decrement behavior; it is a static verification script, not a data writer.
+
+This narrows the known repository-local writer inventory, but does not cover direct remote D1 access, external tooling outside the repository, or future integrations. No production data or runtime behavior was changed.
