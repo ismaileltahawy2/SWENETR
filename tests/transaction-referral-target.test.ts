@@ -70,3 +70,18 @@ test("rejects route evidence from mixed chains, gaps, duplicate hops, and incons
     { ...participants[1], hopId: "hop-a-b", routeId: "hop-a-b" },
   ])).toThrow(/contiguous/);
 });
+
+
+test("rejects a numerically ordered but disconnected route", () => {
+  expect(() => resolveTransactionReferralTarget("merchant-a", [
+    participants[0],
+    { ...participants[1], originalMerchantId: "merchant-x" },
+  ])).toThrow(/one exact order snapshot and chain/);
+});
+
+test("rejects non-integer route sequence numbers", () => {
+  expect(() => resolveTransactionReferralTarget("merchant-a", [
+    { ...participants[0], sequenceNo: 1.5, attemptNo: 1.5 },
+    { ...participants[1], sequenceNo: 2.5, attemptNo: 2.5 },
+  ])).toThrow(/one exact order snapshot and chain/);
+});
