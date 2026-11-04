@@ -19,9 +19,20 @@ const QUANTA_ICONS_SHIM = fileURLToPath(
   new URL("./src/lib/quanta-icons.ts", import.meta.url),
 );
 
+const PRODUCTION_BINDINGS_MODULE = fileURLToPath(
+  new URL("./src/lib/bindings.server.ts", import.meta.url),
+);
+const FAULT_TEST_BINDINGS_MODULE = fileURLToPath(
+  new URL("./src/lib/bindings.worker-fault-test.ts", import.meta.url),
+);
+
 export default defineConfig(({ command, mode }) => {
   const cloudflareEnabled = process.env.SWENETR_CLOUDFLARE === "1";
   const designInspectorEnabled = process.env.HF_DESIGN_INSPECTOR === "1" || mode === "design";
+  const workerFaultTestEnabled = mode === "worker-fault-test";
+  if (workerFaultTestEnabled && !cloudflareEnabled) {
+    throw new Error("The Worker fault-injection build requires SWENETR_CLOUDFLARE=1.");
+  }
 
   return {
     // fsevents can miss edits under some setups (bun-launched dev, synced/virtual
