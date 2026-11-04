@@ -1739,3 +1739,39 @@ No source code, SQL migration, fixture, test, formatter, or aggregation implemen
 - No UI-level formatter tests were found for the catalog, merchant dashboard, or owner Budget Surplus amount renderers in this bounded test review.
 
 Required test additions before acceptance: (a) exact BigInt aggregate totals at MAX_SAFE_INTEGER and signed-64-bit boundaries plus overflow refusal; (b) formatter fixtures for 0/2/3/4 digits using a supplied approved release, and `legacy_unknown` warning/no major-unit conversion; (c) order-to-descendant tuple equality and immutable release identity across FX/TAHAWY/reversal; (d) migration replay and populated-ledger regression coverage. Tests have not been run in this review.
+
+
+## Additional downstream context and reversal boundary audit — 2026-11-05
+
+Baseline: exact PR #72 head `b47e5d75a38e17ba071033aa6fd063b4831e0a23`; static source and design-document review only.
+
+### Partial ledger reversal: helper context is not end-to-end provenance
+
+- `src/lib/commerce/partial-ledger-reversal.ts` defines an exact amount context containing `currency`, `sourceMinorDigits`, and `currencyDefinitionVersion`; the pure validator uses BigInt coefficients and rejects context mismatches. This is stronger than the earlier source-table inventory suggested.
+- However, this is only a pure validation helper. The current branch tree has no source-specific partial-reversal migration or persistence writer. It therefore does not prove that the original reserve/reward source rows persist an authoritative release ID, or that future reversal rows are loaded from the authoritative source and stored atomically.
+- The helper accepts a string named `currencyDefinitionVersion`; the future schema contract should settle the canonical identifier field name and ensure it references an immutable approved registry release, rather than an arbitrary version label supplied by a caller. The writer must load the release ID from the source row, never trust client input.
+- Amounts are parsed as exact decimal strings with up to 18 fractional places and up to 256 integer digits; the helper enforces equal amount scale across original, prior reversals, and candidate. This is a high-precision ledger representation, distinct from source currency minor digits. The future writer must define which amount-scale values are valid for each ledger family and prevent a reversal amount from exceeding the original after all prior compensations.
+- The existing TAHAWY aggregation reversal remains a separate legacy full-compensation mechanism (migration 0072 unique one-reversal-per-claim; migration 0079 terminal-state guard requires the legacy reversal row). A future partial TAHAWY compensation table must bridge the terminal-state guards deliberately; it cannot be assumed to satisfy them.
+
+### FX and TAHAWY precision context
+
+- `src/lib/commerce/tahawy-fx-conversion.ts` uses BigInt arithmetic and requires explicit source/target minor digits, but its input has no currency-definition release IDs. The helper assumes the caller has already validated a frozen quote; its type does not itself bind the digits to an immutable definition release.
+- `src/lib/commerce/gold-reference-conversion.ts` uses BigInt for the ratio but accepts source/target gold price amounts and source/target currencies without source/target currency-definition release IDs or explicit minor-digit inputs. It returns a JavaScript Number after a MAX_SAFE_INTEGER check. Its result is safe-integer bounded, but it still needs an explicit source/target precision provenance contract before becoming a multi-currency path.
+- `src/lib/commerce/referral-settlement-snapshot.ts` snapshots currency code and financial amounts for referral settlement attribution but not the currency precision/release tuple. The snapshot is immutable evidence of attribution, not a substitute for a source currency definition snapshot.
+- The current referral settlement writer remains reserve reclassification / reward-ledger settlement evidence, not external payout. No live-money transfer is performed by this writer.
+
+### Owner-only Budget Surplus query — exact defect boundary
+
+- The endpoint `getOwnerBudgetSurplusLedger` is server-side owner-gated and returns at most 500 individual entries, but separately requests all grouped totals using SQLite `SUM(amount_minor)` without a bound on the aggregate. SQLite integer SUM can raise integer overflow when the mathematical total exceeds signed 64-bit; if a result is returned within SQLite's range but above JavaScript's safe integer range, the API's declared `number` type cannot preserve every integer exactly.
+- The correct remediation is not to cap or truncate the financial ledger. Read canonical integer amounts in a bounded/pageable form, group by currency/bucket in application code using BigInt, explicitly reject or serialize totals that exceed the supported database/API contract, and preserve exact text end-to-end. A query-side SUM replacement must be designed against D1 row limits and pagination consistency.
+- Preserve the existing server-side owner authorization and separate TAHAWY text ledger. Do not combine different currencies or TAHAWY with minor-unit amounts.
+
+### Revised ordered completion gates
+
+1. Finish the schema/writer/reader map including referral settlement snapshots, FX/gold conversion, TAHAWY FX, partial reversal helper/schema gap, owner totals, and all UI consumers.
+2. Complete the registry-release model and exact tuple contract. Normalize naming to `currency_definition_release_id`; keep commission rate/split/rounding/FX versions independent.
+3. Design the Budget Surplus exact aggregate read API (pagination/snapshot consistency, BigInt grouping, exact serialized result) and boundary tests before changing the endpoint.
+4. Design source-specific partial reversal tables/writers only after source rows carry immutable precision release IDs; separately bridge TAHAWY legacy full-reversal terminal guards.
+5. Only then prepare a single coordinated additive precision migration and request explicit owner authorization. No partial migration, activation, backfill, payout, or deployment is included in this audit.
+
+No code, migration, test, fixture, or database state was changed or executed in this pass.
