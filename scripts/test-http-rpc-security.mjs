@@ -15,6 +15,7 @@ const persistDir = mkdtempSync(join(tmpdir(), "swenetr-rpc-security-"));
 const seedSqlPath = join(persistDir, "seed.sql");
 let worker;
 let responseDropProxy;
+const d1BatchFaultTestEnabled = process.env.SWENETR_TEST_D1_BATCH_FAULT === "1";
 
 function runWrangler(args) {
   return execFileSync("bunx", ["wrangler", ...args], {
@@ -62,13 +63,14 @@ function decodeOkValue(wire) {
   return okIndex >= 0 && Array.isArray(values) ? values[okIndex] : undefined;
 }
 
-async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42" } = {}) {
+async function postServerFunction(id, data, { endpoint = baseUrl, origin = baseUrl, includeOrigin = true, includeReferer = true, cookie, clientIp = "198.51.100.42", d1BatchFault = false } = {}) {
   const headers = {
     "content-type": "application/json",
     "x-tsr-serverFn": "true",
     accept: "application/json",
   };
   if (clientIp !== null) headers["cf-connecting-ip"] = clientIp;
+  if (d1BatchFault) headers["x-swenetr-test-d1-batch-fault"] = "commit-then-throw";
   if (includeOrigin && origin) headers.origin = origin;
   if (includeReferer) headers.referer = baseUrl + "/";
   if (cookie) headers.cookie = cookie;
