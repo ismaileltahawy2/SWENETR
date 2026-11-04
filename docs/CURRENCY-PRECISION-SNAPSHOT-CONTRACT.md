@@ -142,3 +142,22 @@ The exact branch source confirms the missing snapshot begins before the previous
 - Association minor-unit Budget Surplus is derived from the allocation's `association_pool_minor` and currency; the writer currently copies currency only. Association TAHAWY reward and remainder rows copy the order currency and allocation identity but no original-sale precision/version.
 
 This confirms that the fix must start at product creation and propagate atomically through order placement and fulfillment. Adding precision only to the claim book or downstream settlement writer would preserve an incomplete provenance chain and would not be accepted.
+
+### Exact read-model and conversion checks — 2026-11-04
+
+The follow-up read confirmed these concrete implementation details:
+
+- `summarizeTahawyAggregationByCurrencyContext` currently validates currency and exponent, then uses only `currency:minorDigits` as its map key. Two definitions with the same currency code and exponent would be silently combined. Its returned context also has no definition-version field.
+- `getMyTahawyAggregationLedgerStatus` selects only `source_currency` and `source_minor_digits`; the response does not expose or verify a definition version. The SWENETR issuance/settlement switches remain explicitly disabled, so this is a provenance/read-model defect, not evidence of live issuance.
+- `getOwnerBudgetSurplusLedger` returns the latest 500 minor-unit rows and groups lifetime totals by `currency,bucket_key`. Its TAHAWY view returns decimal text without SQLite SUM (correct for arbitrary precision), but its count grouping is only `currency,component_key`. Neither query selects a stored source exponent/version. Owner-only authorization remains fail-closed.
+- `createOrderReportingConversion` derives source amount/currency from the authenticated merchant's fulfilled order and validates the exact exchange-rate snapshot's source currency. However, it obtains source and target exponents from `getCurrencyMinorDigits` at request time. It then delegates to `persistCurrencyConversion`, which independently re-resolves both exponents from the same current registry and stores only the numeric exponents, not their definition versions.
+- The conversion writer is deliberately restricted to `reporting` and `comparison`; it rejects `settlement`. That boundary must remain intact. A target-currency precision/version snapshot must be bound to the exact exchange-rate snapshot before the reporting path is upgraded.
+- The authenticated TAHAWY claim path rejects unfulfilled orders and rewards not in `held` state, and it rejects direct-live-currency choice. Those safety gates must be preserved while replacing runtime-registry precision with allocation-sourced immutable precision/version.
+
+### Reversal validator alignment
+
+The pure partial-reversal validator now treats currency definition version as part of the immutable source context, alongside currency code and source minor digits. The corresponding tests cover candidate-version mismatch, malformed original version, and prior-reversal version drift. This is validation-only: there is still no append-only reversal evidence table, database writer, transactional source lock, or integration with reserve/reward state transitions. It does not authorize refunds, chargebacks, releases, or payouts.
+
+### Remaining audit boundary
+
+This source pass has not yet proved every owner/dashboard reader, every non-API FX snapshot creator, or every reversal consumer across the full repository. The next audit must enumerate those paths from the exact PR branch before any migration is drafted. The migration gate remains closed.
