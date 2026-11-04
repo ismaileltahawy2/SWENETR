@@ -574,3 +574,32 @@ The combined migration and application audit supports the following implementati
 - The owner-approved legacy policy applies to all these surfaces: keep authorized historical records visible, show an explicit unverified-precision/definition warning, and block operations requiring exact provenance. Never silently assume two digits or infer from current Intl/ICU.
 - The owner-approved currency governance policy applies to any future registry implementation: documented official source evidence, immutable releases, owner-only approval/activation, and no autonomous AI/automation activation. No particular official dataset/provider has yet been selected.
 - No UI code, schema, runtime metadata, currency support, financial data, or conversion behavior was changed by this audit.
+
+
+
+## 2026-11-04 — Server read-model and claim/conversion boundary audit
+
+**Scope:** exact source inspection of `listProducts`, `getMerchantDashboard`, `getOwnerBudgetSurplusLedger`, `recordMyTahawyAggregationChoice`, and `createOrderReportingConversion` in `src/lib/api/commerce.functions.ts` at PR #72. No runtime behavior was changed.
+
+### Read-model findings
+
+1. **Public products:** `listProducts` selects `price_minor` and `currency` only. It does not return a stored minor-unit exponent or currency-definition release. The storefront therefore cannot render from source-time precision.
+2. **Merchant products:** `getMerchantDashboard` selects product price/currency only. Its order list uses `orders.*`, but the current order schema has no immutable precision/version fields. The merchant dashboard sales statistic sums `orders.total_minor` across all fulfilled orders without grouping by currency. This is consistent only with the current EGP-only product writer; it must be replaced by currency + exponent + definition-release scoped totals before multiple currencies are supported.
+3. **Owner minor-unit surplus:** `getOwnerBudgetSurplusLedger` selects amount/currency but not precision/version, and aggregates with `GROUP BY currency,bucket_key`. Future grouping must include the immutable exponent and definition release. This does not permit SQLite SUM for arbitrary-precision TAHAWY text; the existing TAHAWY text path correctly avoids SQL numeric SUM.
+4. **Owner TAHAWY surplus:** the current read model returns amount text, currency, and component but omits source precision/version context. Its count grouping is by currency/component. Future read models must preserve the allocation's exact source definition context without converting TAHAWY strings to SQLite numbers.
+
+### Claim and reporting-conversion findings
+
+5. **TAHAWY referral claim:** the source query joins `referral_tree_rewards` to `orders`, but does not join the exact `commission_allocations` row referenced by `allocation_id`. The Association branch joins the minor-unit pool by order/allocation/merchant/currency, but does not select an immutable precision/version snapshot.
+6. Both claim branches call `getCurrencyMinorDigits(source.currency)` at claim time. The claim book persists `source_minor_digits`, but no currency-definition release. Initial idempotency lookup and retry readback compare request identity, not all immutable source amount/currency/precision/version facts.
+7. **Reporting conversion:** `createOrderReportingConversion` reads a fulfilled merchant-owned order's amount/currency and a stored exchange-rate snapshot, then derives source and target exponents from runtime Intl. It writes only reporting-purpose conversion facts and does not enable settlement. The current order query has no immutable source precision/version; the rate snapshot query does not provide a project-owned target definition release. Keep this path fail-closed for legacy/unverified precision and reporting-only until both sides have approved, immutable context.
+
+### Coordinated acceptance gates
+
+- Extend product, order, allocation, and all descendant source/child records with server-owned currency exponent + definition release, with DB equality and immutability guards.
+- Extend public/merchant/owner read models and API types to return stored context; format amounts and aggregate totals only within identical currency + exponent + release groups.
+- Include definition release in TAHAWY claim source joins, inserted claim context, retry/replay equality, and aggregation grouping. Reject legacy NULL provenance for claims.
+- Derive reporting conversion source precision from the immutable order snapshot and target precision from an approved target definition bound to the rate snapshot. Preserve the reporting/comparison-only restriction.
+- Preserve owner-approved legacy visibility with an explicit unverified warning; do not infer missing historical digits/version from runtime metadata.
+
+This remains an evidence inventory and design gate. No migration, code, schema, currency expansion, FX provisioning, claim, reversal, payout, reserve release, or financial movement was implemented.
