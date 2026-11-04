@@ -173,3 +173,15 @@ The exact PR #71 branch tree was enumerated and 55 TypeScript/TSX files under `s
 - The owner Budget Surplus backend remains the only inspected source projection for the dedicated minor-unit and TAHAWY surplus ledgers; its missing persisted precision/version fields and grouping dimensions remain as listed above. TAHAWY amount strings must remain exact text/BigInt and must not pass through SQLite numeric aggregation or JavaScript Number.
 
 **Boundary:** this is a bounded scan of 55 application source files on the named PR branch, not a claim about external provisioning, generated code, production data, or connected services. No tests were executed and no runtime/schema/financial behavior changed.
+
+
+### FX snapshot provisioning audit — 2026-11-04
+
+A focused follow-up checked the schema and test setup after the application-source sweep:
+
+- `migrations/0018_currency_conversion_snapshots.sql` creates `exchange_rate_snapshots`, its pair/time index, immutable update/delete triggers, and the conversion-to-snapshot currency-pair guard. It does not seed a production rate or define an application-facing snapshot provisioning workflow.
+- Later inspected FX migrations (including `0073_currency_conversion_canonical_identity.sql` and `0074_tahawy_aggregation_fx_snapshot_consistency.sql`) add identity/evidence guards; they do not create exchange-rate snapshots.
+- `tests/currency-conversion-writer.test.ts` explicitly inserts USD/EGP and USD identity snapshots as test fixtures before exercising the conversion writer. Those fixtures are not production provisioning evidence.
+- The exact-branch application source scan found the reporting handler and persistence writer only reading `exchange_rate_snapshots`; no production insert/creator was found in the scanned 55 application files.
+
+**Conclusion:** the reporting conversion path is code-present and guarded, but the repository evidence inspected so far does not establish how trusted FX snapshots are populated in a deployed environment. Do not add a guessed public/admin writer. Before considering this path operational, identify the owner-approved quote source, authorized capture actor/service, quote validation/freshness policy, audit evidence, and isolated D1 integration tests. Settlement remains blocked independently.
