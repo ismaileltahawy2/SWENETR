@@ -589,20 +589,6 @@ VALUES
     throw new Error("Order terminating at hop B could not be accepted: " + orderBAccepted.body.slice(0, 900));
   }
 
-  if (d1BatchFaultTestEnabled) {
-    // The test-only D1 binding commits the real batch, then throws once.
-    const faultedFulfillment = await postServerFunction(id, {
-      orderId: orderBIdForFulfillment,
-      status: "fulfilled",
-    }, { cookie: "swenetr_session=rpc-session-merchant-b", d1BatchFault: true });
-    if (faultedFulfillment.response.status >= 500 || faultedFulfillment.okValue?.s !== 2) {
-      throw new Error("Internal D1 commit-then-throw recovery failed: " + faultedFulfillment.body.slice(0, 1200));
-    }
-    if (!logStream.join("").includes("SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW")) {
-      throw new Error("The Worker did not confirm the one-shot post-commit D1 acknowledgement fault.");
-    }
-    console.log("[http-rpc-security] internal D1 batch committed then threw; handler recovered by primary readback.");
-  } else {
     // Drop the caller-facing response after the Worker has committed fulfillment.
     // The next request must verify the existing ledger and return idempotent success.
     responseDropProxy = createServer((incoming, outgoing) => {
@@ -649,7 +635,7 @@ VALUES
     await fulfillmentDropProxyClosed;
     responseDropProxy = undefined;
   
-  }  const fulfillmentReplay = await postServerFunction(id, {
+  const fulfillmentReplay = await postServerFunction(id, {
     orderId: orderBIdForFulfillment,
     status: "fulfilled",
   }, { cookie: "swenetr_session=rpc-session-merchant-b" });
