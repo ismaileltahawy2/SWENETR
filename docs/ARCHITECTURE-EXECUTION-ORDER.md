@@ -352,3 +352,18 @@ Do not reuse this path as a generic owner correction mechanism. Keep these contr
 - future manual financial correction by new compensating entry.
 
 The last item remains undesigned and unauthorized. Preserve all current immutable/no-delete controls.
+
+## 2026-11-05 — Prioritize unbounded owner aggregate separately
+
+The SQL migration cross-check found that the principal monetary `SUM` guards in the referral and Association ledgers are scoped to one allocation/reserve/settlement/reward and capped by a safe-integer source share. The TAHAWY Association cap uses digit-wise text arithmetic. These are not the same issue as a global reporting total.
+
+The confirmed reporting risk is the owner Budget Surplus endpoint: it sums every `amount_minor` row by currency/bucket in SQLite and returns the result as JavaScript Number. Safe individual rows do not prove an exact all-time aggregate. The 500-row detail limit has no pagination metadata, and the aggregate is not grouped by immutable currency-definition release.
+
+Before implementation, define one coordinated read contract:
+1. Return paginated source rows with an opaque cursor and explicit `has_more`.
+2. Keep exact minor-unit amounts as canonical integer text at the API boundary; aggregate with BigInt, never Number/REAL.
+3. Group totals by currency, immutable definition release and bucket; preserve unknown legacy release as an explicit unknown group.
+4. Keep all-time totals independent of the currently loaded page.
+5. Add boundary tests for JS safe-integer and SQLite signed-64-bit aggregate limits, multiple pages, multiple currencies/releases, empty groups and legacy unknown precision.
+
+Do not alter the immutable ledger or transaction-level conservation triggers as part of this read-model fix. This is an architecture gate only; no implementation or test execution is claimed.
