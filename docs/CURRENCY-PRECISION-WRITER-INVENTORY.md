@@ -1640,3 +1640,50 @@ Baseline: exact PR #72 head `882f3dc29cc29b7a119c4b6afabee9c5c4a58c32`. The recu
 - Combined bounded reads now cover all 155 SQL migration files in the current tree: 0001–0030, 0031–0061, 0062–0076, 0077–0091, 0092–0106, 0107–0121, 0122–0136, and 0137–0151 (with documented gaps and duplicate historical prefixes).
 - This is complete file coverage by source-text inspection, not a full SQL AST, dependency graph, schema replay, or clean/populated database migration test. All trigger bodies, table rebuilds, foreign-key dependencies, D1/SQLite behavior, and writer/read-model alignment still require structured validation and test execution.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## Runtime writer/read-model audit — current branch source review (2026-11-04)
+
+Baseline: exact PR #72 head `546b8768783110a9d9d1fe280468d4f20335d7e8`. This is a static source review of the current TypeScript implementation and existing tests; no tests were executed in this pass.
+
+### Commission rate and split: runtime writer correction
+
+- `src/lib/commerce/commission-allocation.ts` calculates the current gross-sale fee at 250 basis points using BigInt numerator arithmetic and half-up rounding. It also calculates the 50/20/20/10 split with deterministic largest-remainder conservation.
+- `src/lib/api/commerce.functions.ts` fulfillment writer calls `calculateCurrentCommissionFee`, `calculateFixedCommissionComponents`, and the exact TAHAWY calculator, then explicitly inserts `commission_rate_basis_points` and `commission_rate_version` from the fee result. Therefore, the current fulfillment path explicitly writes 250bp/v2; it does not rely on migration 0151's 100bp defaults.
+- Correction to the migration-only observation above: 0151's SQL defaults remain 100bp/v1 for omitted/legacy inserts, but the inspected current application writer explicitly populates 250bp/v2. Migration defaults alone do not describe the current runtime writer.
+- `tests/commission-basis-invariants.test.ts` contains legacy-default and explicit 250bp/v2 acceptance checks. `tests/commission-allocation.test.ts` and `tests/commission-fixed-split-v2.test.ts` cover deterministic split conservation. These are existing test sources, not evidence that tests passed in this session.
+- The SQL rate guard multiplies a safe-integer gross amount by at most 250. Under the current `MAX_SAFE_INTEGER` gross bound, this product is below SQLite's signed 64-bit maximum; the earlier generic intermediate-overflow concern is therefore not established for this bounded schema. Keep explicit boundary tests as a requirement.
+
+### Referral plan and settlement writer alignment
+
+- `src/lib/commerce/referral-settlement-plan.ts` implements the separate 20% registration-tree and 20% transaction-referral pools. The tree component is split equally between customer and merchant ancestry sides when both exist; if one side is absent, the remaining side receives the full tree component. Merchant ancestry chains are split equally, and each verified root-to-leaf chain uses geometric weights 1:2:4:8… with deterministic largest-remainder apportionment.
+- `src/lib/commerce/referral-distribution.ts` uses BigInt for weighted numerators and exact conservation. Transaction-referral beneficiaries are distinct verified original/receiving merchants and are split equally; indivisible minor-unit remainders are retained for Budget Surplus.
+- `src/lib/commerce/referral-tree-path-contributions.ts` materializes every independent customer/merchant path under one aggregate beneficiary reward, validates depth/weight, and checks path amount totals exactly equal the aggregate reward. The SQL commit guard also enforces path-to-aggregate equality. This resolves the prior uncertainty about whether the runtime calculates weighted path amounts: the planner does calculate them; SQL preserves and reconciles the resulting evidence.
+- `src/lib/commerce/transaction-referral-target.ts` resolves the direct next merchant from the first outgoing hop and returns NULL for a receiver-only/terminal merchant. It separately emits source/receiver role evidence per exact hop; these rows are explanatory evidence, not extra monetary destinations.
+- `src/lib/commerce/referral-settlement-writer.ts` builds the settlement from verified attribution, appends held reward/Surplus destinations and reclassification rows, writes actor audit evidence, commits in a D1 batch, and performs exact readback of header, destinations, path contributions, route roles, reserve balance, and totals. It accepts a server-authenticated merchant actor and does not perform payout or live-money movement.
+- Existing tests include planner distribution, path contribution materialization, transaction role/target behavior, SQLite migration guards, rollback/retry, and exact settlement readback. The full writer SQLite test currently exposes only a small set of end-to-end scenarios (unattributed reserve, rollback on audit failure, lost acknowledgement/readback, actor authorization); complete multi-path customer+merchant plus multi-hop route settlement coverage should be checked against the broader attribution/migration suites and expanded if gaps remain.
+
+### Currency precision: confirmed live-code policy conflict
+
+- Product creation in `src/lib/api/commerce.functions.ts` still hardcodes currency `EGP` and calls `majorToMinorUnits(data.price, 2)`. This is EGP-only creation, not an internal currency registry or a currency-definition release writer.
+- Order creation copies the product currency and stores unit/total/commission-basis minor amounts, but does not persist `minor_digits` or an immutable currency-definition release ID. The order snapshot guard protects the existing commercial fields, but the snapshot remains incomplete for the required precision tuple.
+- `src/lib/commerce/currency-minor-units.ts` resolves exponent from runtime ICU/Intl `supportedValuesOf('currency')` and `Intl.NumberFormat().resolvedOptions()`. `tests/currency-minor-units.test.ts` explicitly expects USD/JPY/KWD digits from runtime metadata.
+- `src/lib/commerce/currency-conversion-writer.ts` and the conversion endpoint in `commerce.functions.ts` use that ICU/Intl helper for source/target precision, then persist the resulting digits on reporting/comparison conversion rows. The writer correctly excludes settlement and performs immutable FX snapshot/readback checks, but ICU/Intl remains the precision authority in this runtime path.
+- This conflicts with the approved SIX/internal-registry architecture and the explicit legacy rule: runtime ICU/Intl must not infer missing historical currency precision. SIX is source evidence only; an immutable, owner-approved internal definition release must supply precision. Unknown legacy precision must remain visible with warning and block precision-dependent FX/TAHAWY/settlement until authoritative evidence or audited correction exists.
+- The FX conversion record stores source/target minor digits but not independent source/target currency-definition release IDs. Commission allocation and its referral/Association/TAHAWY descendants store currency code but not the complete `(currency_code, minor_digits, definition_release_id)` tuple. The existing order commercial snapshot is immutable but lacks the tuple too.
+
+### Test-source inventory and verification boundary
+
+- Relevant test files exist for currency conversion arithmetic/idempotency/writer, runtime minor-unit metadata, commission split/rate invariants, referral attribution/plan/path contributions, reserve reclassification, transaction-referral roles/target, TAHAWY aggregation, and stockout routes.
+- Some migration tests create an in-memory SQLite database and execute all migration files in sorted filename order, but that does not establish that the current CircleCI run passed or that D1/Worker production semantics are proven.
+- No test command was run in this pass. The current PR head's CircleCI status is checked separately in the execution register. Static source review must not be reported as tested runtime behavior.
+
+### Ordered remediation gates (design/review only; not implemented here)
+
+1. Replace runtime ICU/Intl precision authority with the immutable internal currency-definition registry sourced from reviewed SIX artifacts; preserve release evidence and owner activation gates.
+2. Add the precision tuple at product creation and immutable order snapshot time, then propagate and guard it through allocations, FX conversions, reserves, referral/Association/Surplus, TAHAWY source contexts, settlement/reclassification, and read models.
+3. Define explicit legacy unknown-precision handling and audited correction/backfill; do not infer exponents from currency code, ICU, locale, or current registry state.
+4. Reconcile the current 250bp writer and 50/20/20/10 split with migration defaults and historical 100bp/v1 rows; retain explicit version fields and immutable snapshots.
+5. Run clean and populated SQLite/D1 migration suites, exact-arithmetic boundaries, transaction rollback/retry, and end-to-end multi-path/multi-hop settlement tests only in an authorized environment.
+
+No source code, migration, fixture, or test was changed or executed in this static audit. No currency release, activation, backfill, payout, deployment, or money movement occurred.
