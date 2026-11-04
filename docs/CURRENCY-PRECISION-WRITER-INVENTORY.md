@@ -498,3 +498,23 @@ Focused source review of the current commerce API confirms the remaining propaga
 **Required follow-up before schema implementation:** define a single immutable source-context contract for the order/allocation, propagate it to every monetary descendant, make claim joins bind to the exact allocation, include the definition release in aggregation grouping and replay equality, and make reporting conversion use the order's persisted source exponent plus a pinned target definition release. Historical rows without provable provenance must remain explicitly legacy/unresolved; no backfill may infer a release from current `Intl`.
 
 No runtime code or schema was changed by this source audit.
+
+## Precision-related test coverage matrix — 2026-11-04
+
+Reviewed the focused test suites for currency metadata, TAHAWY aggregation, reversal integrity, and conversion persistence.
+
+**Covered today:**
+- `currency-minor-units.test.ts` verifies runtime Intl results for USD/JPY/KWD and rejects malformed/unsupported codes. It does not verify a project-owned, pinned definition release.
+- `tahawy-aggregation-context-integrity.test.ts` and `tahawy-currency-context-reversals.test.ts` verify exact source amount/currency/exponent preservation and prevent reversals crossing currency or exponent contexts.
+- `tahawy-aggregation-book.test.ts` verifies claim/reversal ledger invariants, ownership, status, exact source amount/currency, and immutable original precision metadata.
+- `currency-conversion-writer.test.ts` verifies persistence, runtime-precision agreement, idempotency/readback, and rejection of settlement-purpose conversions.
+- `currency-conversion-idempotency-sqlite.test.ts` verifies database uniqueness, conflict rejection for changed amounts/currencies/exponents/rules, and immutable conversion/snapshot rows.
+
+**Not yet covered / blocked by the missing contract:**
+- A pinned currency-definition version carried from product to order, allocation, every financial descendant, claim, aggregation read model, and conversion.
+- Claim endpoint tests proving both referral and Association claims join the exact allocation snapshot and derive precision from it rather than current runtime Intl.
+- Claim replay/concurrent-readback tests where the same entitlement identity is returned with altered source amount, currency, exponent, or definition version; current source code's replay predicate does not compare these facts.
+- Aggregation grouping and reversal tests for two definition releases sharing the same currency code and exponent.
+- Reporting conversion tests that bind source precision to the immutable order snapshot and target precision to a versioned approved registry release.
+
+This is a coverage assessment from the named test files, not a claim that no other test indirectly exercises these cases. Do not add tests that encode a guessed currency-definition authority or version lifecycle before that owner-level contract is approved.
