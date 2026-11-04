@@ -457,6 +457,18 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                       AND e.actor_user_id=?)
             AND (SELECT COUNT(*) FROM commission_component_accruals ca
                  WHERE ca.allocation_id=a.id)=4
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                        WHERE ca.allocation_id=a.id AND ca.component_key='project'
+                          AND ca.amount_tahawy=a.project_share_tahawy)
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                        WHERE ca.allocation_id=a.id AND ca.component_key='referral_tree'
+                          AND ca.amount_tahawy=a.referral_tree_share_tahawy)
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                        WHERE ca.allocation_id=a.id AND ca.component_key='transaction_referral'
+                          AND ca.amount_tahawy=a.transaction_referral_share_tahawy)
+            AND EXISTS (SELECT 1 FROM commission_component_accruals ca
+                        WHERE ca.allocation_id=a.id AND ca.component_key='association'
+                          AND ca.amount_tahawy=a.association_share_tahawy)
             AND COALESCE((SELECT SUM(b.pending_minor) FROM commission_referral_reserve_balances b
                           JOIN commission_reserves r ON r.id=b.reserve_id
                           WHERE r.allocation_id=a.id AND r.bucket_key='referral'),0)
