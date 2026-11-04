@@ -345,3 +345,19 @@ D. Only after A–C and migration/Worker/D1 regressions pass should a reserve-sp
 The user-approved registry governance exists, but no official source dataset/evidence package has been selected and no registry release has been provisioned. Therefore A cannot yet be implemented by inventing a registry row or silently assuming that current EGP/2 metadata is a production-approved release. This audit identifies the exact writer insertion points and the missing schema chain; it does not authorize registry provisioning, new currency activation, FX, financial movement, or production reversal.
 
 Read-only source/schema audit. No code, migration, test, registry seed, reserve, claim, payout, status, or financial record was changed; no tests were run in this documentation step.
+
+
+## Exact-head CI result and partial-reversal coverage boundary — 2026-11-05
+
+The CircleCI combined status for PR #72 head `30d3d8f1fc725c0012f6651a2f4e490cb1416300` was rechecked and returned **Success**. The exact branch is present in the Worker-build allow-list in `.circleci/config.yml`. The configured verify job includes dependency installation, UI/adaptation checks, lint, typecheck, the complete `bun run test` suite, local D1 migration smoke test, Cloudflare Worker build, server-transport check, and `bun run test:http-rpc-security` for this branch. No GitHub Actions workflow run was returned for this SHA.
+
+This CI success establishes that the configured branch pipeline completed successfully at this exact head. It does **not** establish operational partial-reversal persistence or coverage of its required database invariants:
+
+- `partial-ledger-reversal.ts` remains a pure validator; its unit tests validate exact arithmetic and context matching only.
+- The current HTTP/RPC security harness seeds and tests existing commerce, fulfillment, referral settlement and rollback paths. It does not create partial-reversal tables or execute source-specific partial reversal direct-SQL, idempotency, concurrency, or fault-injection scenarios.
+- The local D1 migration smoke test applies migrations and checks selected migration state; it does not seed partial-reversal sources or prove reversal-specific cumulative caps.
+- Therefore no CI result currently proves source-specific reversal persistence, direct SQL bypass resistance, or the TAHAWY partial-compensation bridge.
+
+**Next test-design task:** before a production reversal migration, add disposable harness-only source fixtures and prove the first bounded minor-unit source trigger (candidate: commission reserve) under direct SQL, exact-boundary/one-unit-over, same-key exact replay/conflict, distinct-key concurrent over-cap requests, and injected rollback/readback. Then repeat the proof per source family. TAHAWY remains blocked pending an exact decimal database enforcement strategy. This is a test-harness/design task, not permission to create production ledger tables.
+
+No code, schema, migration, reversal row, status, payout, merge or deployment changed in this checkpoint.
