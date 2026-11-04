@@ -3155,3 +3155,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Recorded exact reader/display findings and the dependent implementation/test contract in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit: `95759bb8bf2752878ec8bbb4745d6acebabc68f3`. No runtime/UI/schema/migration/registry/ledger/claim/reversal/payout/reserve/FX/deployment behavior changed.
 - CircleCI for the preceding head `a8be1d35a1c6604f96e01d7af71f3b424c841a22` returned Failure. Its CircleCI job page requires login through the available read-only retrieval route; no job-step log was exposed and no root cause is claimed. The current documentation head requires its own exact-SHA status check.
+
+
+## 2026-11-04 — FX reporting conversion and TAHAWY aggregation API audit
+
+- Inspected `createOrderReportingConversion`, `persistCurrencyConversion`, `currency-conversion-idempotency.ts`, `currency-minor-units.ts`, and their Bun SQLite tests on exact branch head `a83fd067e2df0c93cef57b3cdfd78c5af35d46f1`.
+- Confirmed the reporting-only FX conversion path resolves source/target precision from runtime Intl/ICU and persists exponent values but no immutable source/target currency-definition version. Its existing tests cover SQLite behavior and several retry/concurrency/readback cases, not Worker/D1 or historical definition reproducibility.
+- Confirmed settlement conversions remain blocked in both the reporting/comparison writer and database tests; preserve this guard.
+- Confirmed the TAHAWY aggregation API reads currency + minor digits without definition version, and the pure grouping helper keys only those two fields. Existing tests do not cover distinct definition versions sharing the same currency/exponent.
+- Recorded the required version-aware FX and TAHAWY contracts in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`. No runtime or database behavior changed.
+- Documentation commit: `4b9649708ba5be83353cd6a45a0753cfaba25546`.
+- CircleCI status on the preceding head `a83fd067e2df0c93cef57b3cdfd78c5af35d46f1` was subsequently observed as **Success** (`ci/circleci: verify`). The new documentation-only head requires its own exact-SHA check.
