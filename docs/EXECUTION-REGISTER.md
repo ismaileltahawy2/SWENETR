@@ -3198,3 +3198,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added the findings and legacy-NULL display guardrail to `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit: `425c604eaa14034617d1a8e3f2789497d216c3d5`. No UI, schema or runtime behavior changed.
 - CircleCI success was confirmed on the preceding exact head `5c6b6dc33a1e633dc13bde062aae0e35264ad3e2`; the new documentation head must be checked separately.
+
+
+## 2026-11-04 — Financial-descendant ledger schema inventory
+
+- Inspected migrations `0063`, `0064`, `0066`–`0069`, `0072`, `0122`, `0143), `0148), `0149), `0150), and `0151` on exact head `645b928a0c546962f9542d23c5cf5beefa873c67`.
+- Confirmed Association minor-unit rewards, reserves, Budget Surplus, referral beneficiary rewards, referral settlements/reclassifications, and path contribution rows carry currency/minor amounts but no immutable currency minor-digits + definition-version pair.
+- Confirmed TAHAWY component/Association/surplus rows retain exact text amounts and currency but omit the source currency definition version; the aggregation book stores source minor digits but not source definition version, including in its reversal equality guard.
+- Confirmed commission rate version (migration 0151), component split version, and currency definition version must remain three separate immutable dimensions.
+- Recorded the complete descendant propagation set, exact parent-child tuple guard requirement, and legacy fail-closed policy in `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation commit: `c598f64ccb1124b9c071f1f93d44475cf469bfe4`. No code/schema/migration/trigger/fixture or financial behavior changed.
+- CI for this new exact head must be checked separately.
