@@ -64,3 +64,17 @@ This document is a design contract only. It does not authorize production migrat
 ## Currency definition version requirement — 2026-11-04
 
 Every original earning, prior reversal, and candidate reversal must carry the same immutable source currency definition version in addition to currency code and minor-digit exponent. A precision exponent match alone is insufficient: two different currency/rounding definitions may share the same exponent. The pure validator now rejects a missing, malformed, or mismatched version. The future source-specific database writer must load this value from the authoritative allocation/source snapshot, copy it into each append-only reversal fact, and compare it during idempotent replay. It must never accept the version as caller-authoritative input or reconstruct it from the current currency registry.
+
+## Legacy TAHAWY full-reversal compatibility gate — 2026-11-04
+
+The current database behavior makes partial TAHAWY compensation a separate compatibility problem, not merely a new table:
+
+- Migration `0072` stores both claims and reversals in `tahawy_aggregation_book_entries`, requires a reversal to reference one claim, enforces exact source/amount/precision/FX-context equality, and creates a unique partial index on `compensates_entry_id`. Therefore one claim can have only one legacy reversal row.
+- Migration `0079` blocks referral/Association TAHAWY source terminal-state changes until a matching legacy `entry_kind='reversal'` row exists for each claim. A row in a future partial-compensation table will not satisfy this guard.
+- The current legacy row is a full exact compensation, not a partial amount. Reusing it for the first partial amount, dropping its unique index, or weakening its exact-equality trigger would silently change historical ledger semantics and is prohibited.
+
+**Required bridge design before implementation:** a separately versioned source-state guard must define when a set of append-only partial-compensation facts fully extinguishes a claim, while preserving the legacy full-reversal path unchanged. It must prove that the cumulative exact TAHAWY compensation equals—not merely approaches or exceeds—the claim amount before allowing a source terminal-state transition. The bridge must use exact bounded integer-string arithmetic and a serialized transaction; SQLite numeric `SUM`/casts are not acceptable. The design must also specify how direct SQL writes are prevented from bypassing the writer's cumulative check. Until that enforcement strategy is proven with Worker/D1 tests, partial compensation must not authorize source cancellation/reversal or any downstream action.
+
+**Test gates for the bridge:** legacy full reversal still succeeds; legacy partial reversal still fails; multiple partial rows below the full amount leave source terminal transition blocked; exact cumulative completion allows the transition once; over-compensation and concurrent over-cap attempts fail atomically; duplicate-key exact replay reconciles; duplicate-key payload conflict fails; and any failure between append and terminal transition rolls back without orphaned state.
+
+This is an additional design gate only. No legacy index, trigger, schema, source status, or claim behavior was changed.
