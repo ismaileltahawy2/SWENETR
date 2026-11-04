@@ -263,3 +263,15 @@ The project owner explicitly approved the prospective-only model:
 This resolves owner decision 2 in the implementation-boundary review. It does **not** approve a currency registry authority/activation process, adding currencies, changing currency exponents, or any FX provisioning. It also does not resolve the separate policy for displaying or restricting legacy rows whose precision/version is NULL. Those remain explicit gates.
 
 Implementation is still not authorized by this decision alone: the complete migration, writer propagation, immutable guards, replay/readback, legacy behavior, and Worker/D1 test plan must be reviewed as one coordinated change. No runtime/schema/financial behavior was changed by recording this decision.
+
+
+## Owner decision — legacy financial rows with unverified precision — 2026-11-04
+
+The project owner approved the following fail-closed treatment for historical records whose currency minor-unit exponent or currency-definition release/version is NULL, missing, or cannot be established from reliable historical evidence:
+
+- Keep the historical order/record visible to its authorized user and relevant administrative views.
+- Display an explicit warning that historical currency precision/definition is unverified; do not silently infer an exponent from current runtime Intl/ICU metadata or assume two decimal places.
+- Block the affected legacy source from financial operations that require verified precision provenance, including TAHAWY claims, FX/reporting conversions that depend on that precision, and reversals/compensations whose exact amount interpretation cannot be proven.
+- Do not invent, backfill, or silently normalize historical precision/version. Any future remediation requires separate evidence-backed review and an auditable correction path.
+
+This resolves the legacy NULL display/eligibility policy gate only. It does not approve a currency-definition authority/activation process, add currencies, change exponents, provision FX snapshots, or authorize a partial migration/runtime rollout. Implementation remains coordinated across schema, writers, descendants, claims, replay/readback, display consumers, and Worker/D1 tests.
