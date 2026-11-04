@@ -3281,3 +3281,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - No GitHub Actions workflow runs are associated with this SHA.
 - The commit contains documentation updates only: the migration monetary-provenance first-pass scan and execution-register notes. No runtime code, SQL migration, schema, fixture, registry release, activation, backfill, financial writer, FX/TAHAWY operation, payout, deployment, or money movement changed.
 - Do not label this failure as caused by the documentation or by a particular test without the job log. Keep PR #72 Draft/unmerged while investigating the exact CI failure through an authorized CircleCI log view.
+
+
+## 2026-11-04 — TypeScript money-path cross-reference
+
+- Re-opened 99 finance-related TypeScript/TSX candidate paths on exact pre-audit head `1fb2cfa5cbe78baf17a99d98b1f416c8dc4e95a1`, including the money helpers, primary commerce API, FX writer/idempotency, referral settlement snapshot/writer, dashboard/public/owner routes, and partial-ledger-reversal helper.
+- Confirmed runtime Intl/ICU remains the precision authority for current conversion and FX writer validation; product creation still hard-codes EGP/2. BigInt arithmetic is present in conversion, commission, TAHAWY, and reversal validation helpers, but arithmetic exactness does not establish source precision provenance.
+- Confirmed product/order types, stock CAS, order idempotent replay, fulfilment descendants, referral settlement snapshot, and FX source/target idempotency do not yet carry the complete immutable currency-definition release tuple.
+- Confirmed TAHAWY aggregation groups by currency + exponent only; same-code/same-exponent distinct definition releases are not isolated. The partial reversal helper validates a definition-version field in memory, but this is not a persisted global registry or a completed reversal writer.
+- Added a detailed call-site and test-gap cross-reference to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation-only commit: `d32b6882b279872d975e6f9fa85378cf840f9f42`. No tests were run and no runtime code, schema, migration, fixture, registry, activation, backfill, FX/TAHAWY operation, payout, reserve release, deployment, or money movement changed.
+- Exact-head CI for the new documentation commit must be checked independently. PR #72 remains Draft and unmerged; PR #71 remains separate.
+- Next: normalize the parent/child precision tuple matrix and review all API writer/readback contracts against it. The raw SIX binary evidence and owner approval gates remain open.
