@@ -2884,3 +2884,9 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - `0031`–`0049` harden ledger facts and eligibility without adding product price/currency immutability or currency-definition versioning.
 - Full findings and bounded conclusion recorded in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `2b3f089bb88815c5ec2fbdb310df95378f41f9f9`.
 - No runtime code or migration changed. CI must be checked on the new documentation commit.
+
+## 2026-11-04 — Currency-definition lifecycle design gate (not implemented)
+
+- Added a proposal-only lifecycle boundary to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`: immutable project-owned definition releases; prospective listing changes; immutable order snapshot propagation; exact allocation joins and claim replay equality; explicit unresolved treatment for historical rows; owner-controlled activation and audit.
+- Recorded three owner approvals still needed: registry authority/activation role, prospective-only product price/currency edits, and handling of historical rows without provable precision provenance.
+- No migration, runtime writer, product edit route, currency activation process, FX provider, historical backfill, claim behavior, or payout path was changed.
