@@ -2741,3 +2741,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] No migration filenames were renumbered or changed; this is a test-contract correction only.
 - [x] CircleCI `ci/circleci: verify` passed on exact head `09e46becd29450a8a3b7946c7374fcb918d377e8`, including the corrected migration inventory test.
 - No schema, runtime, financial state, payout, reserve release, deployment, or merge changed/performed.
+
+
+
+## TAHAWY claim precision provenance trace — 2026-11-04
+
+- [x] Traced the exact authenticated claim endpoint for both referral-tree and Association rewards.
+- [x] Confirmed both claim paths resolve source precision through the runtime currency registry rather than the immutable source allocation; the referral path does not join its exact allocation row.
+- [x] Confirmed initial/retry idempotency reads and equality checks omit a currency-definition version and do not fully compare current source amount/currency/precision facts on replay.
+- [x] Confirmed the aggregation read model groups by currency + exponent only, and the order-reporting conversion path similarly resolves source/target exponents from runtime metadata.
+- [x] Recorded required dependency order in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`: product → order → allocation → all descendants/readbacks → claim/replay/read models; FX target precision additionally depends on an owner-approved snapshot provisioning contract.
+- [ ] No migration or runtime fix authored: upstream product/order/allocation snapshot propagation and complete descendant inventory remain prerequisites. Legacy NULL provenance must continue to fail closed.
+- No financial claim, entitlement, reward status, reserve, payout, FX provisioning, deployment, or merge changed/performed.
