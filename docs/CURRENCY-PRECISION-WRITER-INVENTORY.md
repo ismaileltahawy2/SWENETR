@@ -1521,3 +1521,40 @@ Baseline: exact PR #72 head `11f4def225cdfbf31841c23d5d375096ac9ecffa`; all 15 f
 - This remains bounded source-text inspection, not a complete SQL AST, migration execution, or populated-database verification. Trigger ordering and the complete cross-table write matrix remain to be reconciled.
 - Continue with the next actual migration files after 0106. Preserve historical migration filenames; do not assume numeric prefix continuity.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## SQL migration inventory — batch 6 (0107–0121; 20 actual files)
+
+Baseline: exact PR #72 head `fdb147a06b272751b48276e8e6568cccc6dedd97`. The actual tree has 20 files in this numeric range because historical prefixes 0116, 0117, 0118, and 0119 each contain multiple distinct migrations. All actual paths were inspected; no prefix was treated as a unique file number.
+
+### Owner policy audit and stockout route evidence
+
+- 0107 requires an owner-policy audit event to match the setting's current enabled state and version before the audit event can be inserted, complementing the audit-before-setting-update guard from 0106.
+- 0108 creates an append-only stockout route record with max three attempts, idempotency, product/merchant/canonical-identity snapshots, zero origin stock, receiving stock, and route-status transition constraints. Its insert guard checks active matching products and zero origin stock.
+- 0109 enforces sequential non-repeating receiving merchants; 0110 verifies the persisted canonical identity row; 0111 derives the three fulfilled-sale threshold and manufacturing year from persisted product/order/canonical identity evidence rather than trusting caller-supplied snapshots.
+- 0112 permits hiding the original listing only after notification on attempt three; 0113 requires notification of the previous attempt before another reroute.
+- 0114 adds durable route-linked notifications. 0115 pauses/hides the original zero-stock listing after the third route is marked hidden. 0116 (stockout recipient guard) requires the receiving account to have merchant role.
+- 0117 (stockout notification status guard) requires durable route-linked notifications for both original and receiving merchants before a route can be marked notified. 0118/0119 notification migrations narrow append-only identity/deletion guards to stockout notifications, preserving unrelated notification types' lifecycle.
+- 0120 adds append-only route-to-pending-order intent and fulfilled-order/allocation evidence tables. The insert guards bind route, merchant, product, canonical identity, pending/fulfilled order, and commission allocation. These are attribution/evidence records, not permission to release referral payouts.
+
+### TAHAWY source reservation and Association remainder accounting
+
+- 0116 (TAHAWY reservation migration) requires a held source entitlement for aggregation claims and prevents the same claimed source from progressing through the legacy eligible/payable/paid reward workflow. This is a route-choice lock, not a payout or conversion.
+- 0117 (fulfilled-order claim guard) requires the aggregation source order to be fulfilled.
+- 0118 (Association floor/remainder migration) extends the exact arbitrary-precision decimal-string aggregate cap to include both Association TAHAWY rewards and Association TAHAWY Budget Surplus entries. It installs matching pool guards on both write paths so awards plus remainder cannot exceed the immutable Association component pool.
+- 0119 (source-amount migration) requires new aggregation claims to preserve the exact source minor-unit amount and currency. For Association TAHAWY rewards it cross-checks the corresponding legacy `association_pool_rewards` amount; for referral tree rewards it checks the reward's minor amount.
+- 0121 rebuilds `budget_surplus_entries` to allow the `referral_minor_unit_remainder` reason and multiple reasons per allocation/bucket. It copies existing rows, swaps the table, then recreates dependent triggers because SQLite validates trigger references during the rebuild. The recreated guards include Association and aggregate referral conservation across reward ledgers, reserves, and Budget Surplus.
+
+### Trigger/schema evidence and precision gaps
+
+- The inspected files contain 49 explicit trigger declarations across these 20 actual files. This count includes the trigger recreation declarations in 0121, not the DROP statements; it is a bounded batch count only.
+- 0120 adds two evidence tables with order/allocation FKs and immutable/no-delete controls. 0114 adds notification storage. 0121 rebuilds the existing Budget Surplus table while preserving rows and expands its reason/uniqueness contract.
+- None of these migrations adds a complete immutable currency precision tuple to product, order, allocation, route intent, route fulfillment evidence, or TAHAWY aggregation source snapshots. TAHAWY aggregation has source currency and minor digits, but still no currency-definition release ID.
+- The route/fulfilled-evidence joins bind order and allocation identity, but the inspected guard does not compare a currency exponent/release tuple. Route financial attribution therefore remains a precision-lineage descendant requiring the planned parent-child contract.
+- 0121 contains a substantial trigger teardown/recreation set around a table rebuild. This is a high-risk migration interaction point and must be exercised on both clean and populated databases, including preservation of every existing Budget Surplus row and trigger behavior after the swap.
+
+### Limits and next step
+
+- This remains bounded source-text review, not SQL AST validation, migration execution, or populated-database verification. The table rebuild, duplicate historical prefixes, route state machine, and exact TAHAWY remainder paths require database-level tests.
+- Continue with the next actual migration files after 0121. Preserve exact paths and reconcile all recreated trigger bodies against their prior versions and current table definitions.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
