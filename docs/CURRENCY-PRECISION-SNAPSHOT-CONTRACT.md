@@ -304,3 +304,20 @@ The official SIX standards page was fetched again and its current List One XLS/X
 Accordingly, the exact official artifact is not yet acquired in a byte-preserving form. No checksum, byte length, parsed dataset, row count, selected EGP row, registry entry, or currency-definition release is asserted. This is a retrieval limitation only; SIX remains the owner-approved authority. The next evidence step is to obtain original bytes through a binary-preserving route, hash and parse them locally, validate schema and currency-vs-fund/precious-metal classification, and submit a reviewed proposal. No third-party mirror may replace the official artifact.
 
 No registry migration/seed, EGP/2 release, product/order writer, historical backfill, FX provisioning, claim/reversal/payout behavior, or financial movement is authorized by this acquisition status.
+
+## 2026-11-04 — Official SIX List One XML content extraction (not byte acquisition)
+
+A second retrieval route successfully fetched the official XML endpoint through a content-extraction service:
+
+- Canonical URL: `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`
+- Final URL: unchanged.
+- Response Last-Modified: `Wed, 04 Nov 2026 04:00:42 GMT`.
+- Response ETag: `"b983-65f6b6c3f4208-gzip"`.
+- The extracted XML text contains the row sequence: `EGYPT / Egyptian Pound / EGP / 818 / 2`.
+- The same extracted List One text contains entries with `N.A.` minor units and explicitly non-currency designations (for example, testing/no-currency codes and precious metals). This confirms the import filter must not treat every listed code as an enabled transactional currency.
+
+**Evidence limitation:** the service returned a normalized text extraction, not the original XML byte stream. The response does not expose original bytes or a verifiable content digest. The ETag is server response metadata, not a SHA-256 checksum and not proof of the extracted text's byte identity. The XML source's encoding/whitespace/element structure cannot be validated from the flattened extraction. This is therefore stronger source-content evidence than the prior failed content-type route, but it does not close the byte-preserving artifact gate.
+
+**Permitted conclusion:** the official source currently presents EGP with numeric code 818 and minor unit 2 in the extracted view. This is research evidence only. It does not create an internal SWENETR registry row or `egp-v2`, does not independently validate the existing `egp-v1` release, and does not authorize any migration, seed, currency activation, historical backfill, or runtime writer change.
+
+**Next evidence step:** obtain the exact original XML response bytes from an origin-preserving download path; preserve headers and retrieval timestamp; compute SHA-256 locally; parse with an XML parser; validate schema and selected/excluded rows against the raw artifact; then submit the evidence package for separate owner review/activation. Do not substitute this normalized extraction for the raw source artifact.
