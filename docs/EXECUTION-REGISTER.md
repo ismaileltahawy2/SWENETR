@@ -3227,3 +3227,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Documentation-only commit: `c2c8ee7daab6cdc4a34f8ca63f730977d65f4535`.
 - No runtime/schema/migration/fixture/financial behavior changed. No registry release, currency activation, backfill, FX settlement, payout, or deployment.
 - Verification must be checked against this exact commit; prior success does not establish this new commit's CI result.
+
+
+## 2026-11-04 — Actual SQL migration inventory reconciliation
+
+- Reconciled the recursive Git tree at baseline `8c2ad076e182a0f7e6faae9d39e24b172239b29c`: 155 SQL migrations through `0151`.
+- Documented actual migration anchors and confirmed object names for Association, commission/reserve, Budget Surplus, referral settlement/reclassification, TAHAWY aggregation, and FX/gold reference ledgers.
+- Recorded duplicate historical migration prefix `0122`; historical filenames must remain unchanged and new migrations must follow the schema test's lexical ordering.
+- Updated `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md` in commit `d781f6a81f76bd5134cc3776ef600a0a5f8f918c`.
+- This is not yet a complete parsed inventory of every SQL statement in all 155 migrations; full deterministic extraction and clean/populated migration execution remain gates.
+- No runtime/schema/migration/fixture/financial behavior changed.
