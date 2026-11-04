@@ -1409,3 +1409,43 @@ Baseline: exact PR #72 head `6d7f36e97978f861f468134debaad46d8642f559`. The recu
 - This is bounded source-text inspection of the actual migration files, not a complete SQL AST or database execution. Trigger interactions, trigger ordering, indirect foreign-key effects, and populated-database compatibility still require structured review and clean/populated migration tests.
 - Continue with the next actual migration files after 0061, preserving exact filenames and duplicate historical prefixes. Do not assume numeric prefixes are contiguous.
 - No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
+
+
+## SQL migration inventory — batch 3 (0062–0076; 15 files)
+
+Baseline: exact PR #72 head `38fdb2f91848a107d30f1e79eee0892e6738fb7a`. This batch was fetched from the recursive tree by exact path; the overall tree still contains 155 SQL migrations.
+
+### Commercial snapshots and fixed commission/referral ledgers
+
+- 0062 freezes the order commercial snapshot (product, merchant, quantity, unit price, total, currency, commission basis, canonical product, referral code), with a narrowly permitted legacy commission-basis initialization. It does not add a currency precision-definition tuple.
+- 0063 creates an append-only `budget_surplus_entries` ledger with allocation FK, amount/currency, reason/bucket constraints, idempotency, allocation-currency matching, and referral/Association pool caps. It extends existing pool-cap triggers so Budget Surplus entries count against finite component pools. The schema does not by itself prove owner-only read access; access-control/read-model review remains necessary.
+- 0064 adds fixed commission v2 component fields and TAHAWY snapshots to `commission_allocations`, preserving the v1 historical allocation facts. It creates separate `referral_tree_rewards` and `transaction_referral_rewards` ledgers with allocation/order/beneficiary evidence, immutable financial facts, no-delete guards, and allocation-currency matching.
+- 0065 replaces the legacy split guard with a version-aware rule: v1 50/40/10 remains supported for historical facts, while v2 50/20/20/10 is validated using deterministic largest-remainder allocation. This is a database rule version, not a currency-definition version.
+- 0066 creates referral-code and registration ancestry structures, with immutable ancestry evidence and explicit fail-closed payout guards for both referral reward ledgers. The migration states that ancestry must come from authenticated server-side code validation, not an order's arbitrary referral code.
+- 0067 caps the two referral reward ledgers independently against their respective v2 component shares and prevents self-beneficiary/identical-merchant referral records.
+
+### TAHAWY and aggregation books
+
+- 0068 creates `commission_component_accruals` with TAHAWY amounts stored as digit-validated decimal TEXT, immutable accrual facts, source allocation snapshot matching, and a separate `budget_surplus_tahawy_entries` ledger. This avoids SQLite signed-64-bit integer limits for the stored TAHAWY values; exact application arithmetic and aggregation behavior still require writer-level proof.
+- 0069 creates `association_reward_tahawy` with immutable entitlement/eligibility evidence and payout fail-closed triggers. 0076 later binds each reward to a fulfilled order and its v2 Association pool, using decimal-string length/lexical comparison to avoid integer overflow. The migration explicitly says this is an individual-reward ceiling, not aggregate equal-split reconciliation.
+- 0070 adds `orders.customer_user_id` with a user FK, index, customer-role/distinct-merchant guard, and immutable customer identity.
+- 0071 adds exact TAHAWY decimal TEXT to referral-tree rewards and makes it immutable.
+- 0072 creates the append-only `tahawy_aggregation_book_entries` claim/reversal book. It stores source currency and `source_minor_digits`, source amount, route choice, policy version, optional FX snapshot metadata, idempotency, and a compensating-entry FK. A unique partial index permits only one claim per source entitlement and one reversal per original claim. Reversal must exactly match the original claim's account, route, source identity, TAHAWY amount, source amount/currency/digits, FX evidence, and policy version.
+- 0074 verifies the FX snapshot's source currency, rate source, and effective timestamp. It does not independently bind the target currency or an immutable currency-definition release.
+- 0075 verifies that a claim references an existing beneficiary-owned Association/referral entitlement with matching TAHAWY amount and source currency; referral source amount, when supplied, must match the minor amount.
+- 0073 canonicalizes conversion reference identity by rejecting surrounding whitespace.
+
+### Precision-lineage gaps and trigger/schema evidence
+
+- The inspected files contain 56 explicit trigger declarations across 0062–0076. This is a bounded batch count, not a repository-wide total.
+- Explicit ALTER TABLE additions include commission v2 referral subcomponents and TAHAWY snapshot columns (0064), customer account link (0070), and referral-tree TAHAWY amount (0071). New tables include Budget Surplus, referral ledgers/ancestry, TAHAWY component accruals, Association TAHAWY rewards, and TAHAWY aggregation book.
+- The aggregation book persists a minor-digit snapshot but still lacks a currency-definition release ID. Commission/referral/Association/TAHAWY descendants in this batch match currency codes to parents, but do not propagate the complete immutable `(currency_code, minor_digits, definition_release_id)` tuple.
+- FX snapshot validation in 0074 covers source currency and selected metadata, not full source/target currency-definition provenance. The existing FX snapshot lineage requirements remain in force.
+- The exact decimal TEXT pattern is relevant to TAHAWY; it must not be confused with proof that all ordinary money paths, SQLite aggregates, API serializers, or UI formatters are arbitrary-precision safe.
+- Existing payout gates remain fail-closed in these migrations. Creating entitlement rows does not authorize payable/paid transitions, live-currency settlement, SWENETR issuance, or money movement.
+
+### Limits and next step
+
+- This remains bounded source-text review, not complete AST/dependency analysis, migration execution, or populated-database verification. It does not prove current runtime writers satisfy the new schema contracts.
+- Continue with the next actual migration files after 0076, then reconcile each schema object against every writer, retry path, trigger interaction, read model, and test fixture.
+- No migration was changed or executed; no tests were run; no runtime/schema/fixture/financial behavior changed in this inventory step.
