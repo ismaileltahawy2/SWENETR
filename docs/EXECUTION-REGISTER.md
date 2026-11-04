@@ -2927,3 +2927,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Defined fail-closed source states for evidence-only partial reversal: commission reserve `reserved`; referral-tree, transaction-referral, Association minor-unit, and Association TAHAWY rewards `held`; TAHAWY aggregation claim only when no legacy full reversal or partial set exists.
 - Explicitly reject released/terminal/payout/unknown source states and prohibit mixing a legacy full TAHAWY reversal with partial compensation.
 - Added to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `abb3387e663532c97276c222701e5b08df52c76e`. No code or schema changed.
+
+## 2026-11-04 — D1 trust-boundary and CI coverage audit
+
+- Inspected `app.manifest.json`, `src/lib/bindings.server.ts`, `wrangler.jsonc`, local D1 test configs, `package.json`, and `.circleci/config.yml`.
+- Found `app.manifest.json` enables D1 and the repository config documents preview and production sharing one D1 database; environment labels separate code/configuration, not data. No repository evidence establishes an exclusive per-writer D1 permission boundary across Worker code, migrations, admin paths, or platform operations.
+- Conclusion: the production trust-boundary alternative for arbitrary-precision TAHAWY partial compensation is unproven. TAHAWY partial-compensation schema/writer remains blocked; no BigInt-only application check is accepted as a direct-SQL safeguard.
+- Found the current PR72 branch was missing from CircleCI's branch allow-list for the built Worker/RPC + isolated local D1 fault-injection suite. Added `feat/partial-reversal-on-referral-settlement-stack-20261104` to the allow-list in `.circleci/config.yml` (commit `8a4248eefce36b20d23203b83e64b56324e971cd`).
+- Documented both findings and the exact-head verification requirement in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md` (commit `6d97cce3a2672910b50268ca102a03262e6f8056`).
+- No production D1 access, schema, reversal writer, payout, reserve release, source status, or financial balance changed.
