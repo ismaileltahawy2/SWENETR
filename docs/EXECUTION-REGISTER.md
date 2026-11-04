@@ -3578,3 +3578,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed the branch is included in the CircleCI Cloudflare Worker build allow-list. The successful configured job includes full `bun run test`, local D1 migration smoke test, Worker build, server-transport check and HTTP/RPC security harness.
 - Coverage limitation: current tests/harness do not persist or execute partial reversals; no source-specific reversal tables, direct-SQL cumulative-cap tests, concurrent reversal tests or TAHAWY partial-compensation bridge are present. CI success must not be reported as proof of these absent scenarios.
 - No runtime/schema/financial change, reversal execution, payout, merge or deployment occurred.
+
+
+## 2026-11-05 — Typed source-unit boundary for partial reversal
+
+- Re-read the pure BigInt reversal validator and its focused tests. It enforces canonical positive decimal strings, bounded integer/fraction lengths, matching currency code, source minor digits, currency-definition version, and matching amount scale across original/prior/candidate rows.
+- New integration gap: the generic input does not identify the source ledger family or amount unit. The fixtures exercise both EGP-style decimal strings and TAHAWY integer-unit strings through the same helper. Matching currency metadata and decimal scale cannot by themselves prove that coefficients represent the same source unit or entitlement.
+- Required gate: source-specific server adapters must load the exact source row and bind a closed source-family/unit representation; caller input cannot select the unit or supply authoritative original amount/context. Preserve separate FK-backed reversal tables and per-source database guards.
+- Static source/test inspection only. Tests were not run. No code, migration, reversal writer/table, financial record, payout, reserve release, merge, or deployment changed.
