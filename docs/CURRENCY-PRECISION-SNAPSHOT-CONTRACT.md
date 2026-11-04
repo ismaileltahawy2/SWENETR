@@ -161,3 +161,15 @@ The pure partial-reversal validator now treats currency definition version as pa
 ### Remaining audit boundary
 
 This source pass has not yet proved every owner/dashboard reader, every non-API FX snapshot creator, or every reversal consumer across the full repository. The next audit must enumerate those paths from the exact PR branch before any migration is drafted. The migration gate remains closed.
+
+
+### Repository-wide source consumer sweep — 2026-11-04
+
+The exact PR #71 branch tree was enumerated and 55 TypeScript/TSX files under `src/lib/` plus the storefront, merchant dashboard, and owner/developer routes were fetched and scanned for currency precision, FX snapshot, ledger, Budget Surplus, TAHAWY aggregation, and reversal references.
+
+- No production `INSERT`/update creator for `exchange_rate_snapshots` was found in those 55 source files. The only production source references found are reads: the authenticated order-reporting API reads a selected snapshot, and `persistCurrencyConversion` reads it again. Snapshot provisioning/administration therefore remains outside the inspected application source and must be identified before a versioned target-precision contract can be implemented end-to-end.
+- No production database writer or source-specific partial-reversal persistence path was found in the scanned source. `partial-ledger-reversal.ts` remains a pure validator. TAHAWY aggregation has a read-side ledger summarizer for rows whose `entry_kind` is claim/reversal, but this is not a general reserve/reward reversal workflow. Do not infer that partial reversals are operationally enabled.
+- Presentation consumers found in the scanned routes: storefront and merchant dashboard format minor amounts by dividing by 100 and cap display precision at two digits; the owner/developer route derives display digits from runtime `Intl`. These are presentation paths, not accounting authority. Before enabling non-EGP product/order currencies, replace fixed-100 formatting with the stored source exponent and provide a graceful invalid/legacy-context state; owner formatting must not be mistaken for the accounting registry.
+- The owner Budget Surplus backend remains the only inspected source projection for the dedicated minor-unit and TAHAWY surplus ledgers; its missing persisted precision/version fields and grouping dimensions remain as listed above. TAHAWY amount strings must remain exact text/BigInt and must not pass through SQLite numeric aggregation or JavaScript Number.
+
+**Boundary:** this is a bounded scan of 55 application source files on the named PR branch, not a claim about external provisioning, generated code, production data, or connected services. No tests were executed and no runtime/schema/financial behavior changed.
