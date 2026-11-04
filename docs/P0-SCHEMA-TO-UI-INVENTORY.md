@@ -544,3 +544,15 @@ No historical migration was edited. No production migration, payout, reserve rel
 - [ ] Do not edit historical migrations or backfill legacy precision by assuming EGP has two minor digits. Legacy NULL precision/version must remain readable but fail closed for precision-dependent claims and reversals.
 
 No code, schema, migration, ledger row, reserve, reward, payout, production data, or deployment was changed in this audit checkpoint.
+
+
+### Focused migration DML and historical-data review — 2026-11-04
+
+- [x] Performed a focused source scan of the 47 migration files matching the 0110–0151 sequence on the current PR #71 tree. This is a scoped recent-migration review, not the full 155-file census; DML tokens inside trigger bodies were distinguished from top-level migration data movement during follow-up inspection.
+- [x] `0121_budget_surplus_referral_remainder_reason.sql` performs a real table rebuild of `budget_surplus_entries`: it copies existing rows with `INSERT ... SELECT`, swaps the table, then recreates the associated caps, immutability, no-delete, and amount guards. The preservation contract is exact row-field copying; this migration must be exercised against populated pre-migration fixtures, not only an empty schema.
+- [x] `0146_stockout_route_chains_and_order_snapshots.sql` is additive for the new chain/order-snapshot evidence and explicitly does not backfill legacy product-level route attempts because they cannot prove source-to-previous-receiver lineage.
+- [x] `0150_transaction_referral_target_and_route_roles.sql` rebuilds `transaction_referral_rewards` to permit NULL terminal targets while preserving historical reward values, then adds append-only route-role evidence and guards. `tests/transaction-referral-target-migration.test.ts` checks historical row preservation, target semantics, route-role objects, and foreign-key integrity.
+- [x] `0151_commission_rate_250bp_versioned.sql` adds independent rate-basis-point and rate-version snapshots with legacy-compatible defaults (100bp / v1) and insert-time consistency plus immutability guards. It does not recalculate historical commission amounts; the new 250bp rate remains a distinct version for new allocations.
+- [x] `0116_tahawy_aggregation_source_reservation.sql` adds claim/source-release guards only; it does not backfill source precision or establish a currency-definition version. This confirms the precision provenance gap cannot be considered solved by the existing reservation migration.
+- [ ] The 47-file scan does not close the remaining 108 migration files or replace populated-database migration testing. Continue the full census before creating any new currency snapshot migration.
+
