@@ -912,6 +912,46 @@ test("the third notified referral may hide the listing and no fourth attempt is 
 });
 
 
+test("0115 final-route listing pause failure rolls back the route terminal transition", () => {
+  const db = createDatabase();
+
+  try {
+    insertRoute(db, {
+      id: "route-0115-rollback",
+      attemptNo: 3,
+      idempotencyKey: "route-0115-rollback-key",
+    });
+    markRouteNotified(db, "route-0115-rollback");
+
+    db.exec(`
+      CREATE TRIGGER test_abort_origin_listing_pause
+      BEFORE UPDATE OF status, deleted_at ON products
+      WHEN OLD.id = 'origin-product'
+      BEGIN
+        SELECT RAISE(ABORT, 'injected origin listing pause failure');
+      END;
+    `);
+
+    expect(() => db.query(`
+      UPDATE stockout_referral_routes
+      SET route_status='listing_hidden'
+      WHERE id='route-0115-rollback'
+    `).run()).toThrow(/injected origin listing pause failure/);
+
+    expect(db.query(`
+      SELECT route_status FROM stockout_referral_routes
+      WHERE id='route-0115-rollback'
+    `).get()).toEqual({ route_status: "restock_notified" });
+
+    expect(db.query(`
+      SELECT status, deleted_at FROM products WHERE id='origin-product'
+    `).get()).toEqual({ status: "active", deleted_at: null });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("route order intent requires the exact receiving product and is append-only", () => {
   const db = createDatabase();
 
