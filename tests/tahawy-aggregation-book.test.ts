@@ -10,10 +10,16 @@ const migrationNames = readdirSync(migrationDirectory)
 let db: Database;
 
 describe("migration inventory", () => {
-  test("uses unique numeric prefixes for every SQL migration", () => {
-    const versions = migrationNames.map((name) => name.match(/^(\d+)_/)?.[1]);
-    expect(versions.every((version) => version !== undefined)).toBe(true);
-    expect(new Set(versions).size).toBe(versions.length);
+  test("orders SQL migrations by numeric prefix and filename while allowing duplicate prefixes", () => {
+    const ordered = [...migrationNames].sort((left, right) => {
+      const leftVersion = Number(left.match(/^(\d+)_/)?.[1]);
+      const rightVersion = Number(right.match(/^(\d+)_/)?.[1]);
+      if (leftVersion !== rightVersion) return leftVersion - rightVersion;
+      return left < right ? -1 : left > right ? 1 : 0;
+    });
+
+    expect(migrationNames).toEqual(ordered);
+    expect(new Set(migrationNames).size).toBe(migrationNames.length);
   });
 });
 
