@@ -2704,3 +2704,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Existing positive coverage already verifies that a successfully notified third legacy attempt pauses and soft-deletes the original listing; this new case covers the failure/atomicity side.
 - [x] CircleCI `ci/circleci: verify` passed on successor head `73b2b18b0ae5318f72d059bd91dcf2604e1eedfe`, after this regression was added. This verifies the complete configured pipeline for that branch head.
 - No production migration, writer, financial state, or deployment was changed.
+
+
+## Historical migration fixture — Association merchant backfill (0005) — 2026-11-04
+
+- [x] Added `tests/migration-historical-backfill.test.ts`, applying migrations 0001–0004, inserting merchant/customer/supplier rows before 0005, then applying `0005_merchant_association_pool.sql`.
+- [x] The fixture asserts that only pre-existing merchants are backfilled with the expected active membership/policy version, and that a merchant created after 0005 is enrolled by the new-user trigger while a new customer is not.
+- [ ] The test is committed but not yet verified by this branch's CI.
+- No production migration was modified; this is a historical-upgrade regression fixture only.
