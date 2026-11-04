@@ -3543,3 +3543,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - TAHAWY aggregation records source currency + digits and groups by that pair, but no definition-release identity; two releases with the same exponent cannot be distinguished.
 - Migration `0050` validates code shape only. No registry activation or expanded currency support found.
 - Required: immutable definition-release IDs propagated through source order snapshots, FX conversion rows, TAHAWY source claims, and reports; validate exact tuple equality and preserve legacy unknowns. No code/migration/backfill/test changes; tests not executed.
+
+
+## 2026-11-05 — Exact PR #72 head recheck
+
+- Rechecked PR #72: open, Draft, unmerged, base `feat/automatic-referral-settlement-after-fulfillment-20261103`; exact head at the start of this checkpoint was `308bb376711fbec2a996f45bfd050ada6f77628a`.
+- CircleCI `ci/circleci: verify` reports **success** for that exact head. No GitHub Actions workflow runs were returned for it. This is configured-CI evidence for that SHA, not proof of every financial, Worker/D1, populated-upgrade, legal, or production acceptance gate.
+- Exact-head source reread reconfirmed merchant dashboard mixed-currency scalar aggregation, fixed-two-digit merchant/public formatters, owner Budget Surplus unbounded SQLite SUM-to-Number and 500-row unpaginated detail windows, TAHAWY claim-time runtime-Intl precision resolution, and FX reporting conversion's runtime precision resolution without source/target definition-release IDs. Public stats are counts only; allocation-scoped conservation SUM guards remain bounded by their source allocation/reserve/reward and must not be weakened.
+- No tests were run separately; no runtime code, schema, migration, fixture, registry activation, backfill, payout, merge or deployment occurred in this checkpoint.
+- PR #72 remains Draft and unmerged; PR #71 remains independent and untouched. Documentation updates on this branch will produce a new head and require a fresh exact-SHA CI check.
