@@ -2921,3 +2921,9 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Bounded SQLite SUM safety to one source row capped at 9,007,199,254,740,991; this is not a claim about cross-source aggregate sums.
 - Added Worker/D1 concurrency, replay, direct-SQL, rollback, and over-cap test gates. No DDL, migration, writer, or runtime change was made.
 - Full proposal recorded in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `d493e27a7134d6cafc74d3149cbb16fdf24e7f04`.
+
+## 2026-11-04 — Reversal source-state allow-list
+
+- Defined fail-closed source states for evidence-only partial reversal: commission reserve `reserved`; referral-tree, transaction-referral, Association minor-unit, and Association TAHAWY rewards `held`; TAHAWY aggregation claim only when no legacy full reversal or partial set exists.
+- Explicitly reject released/terminal/payout/unknown source states and prohibit mixing a legacy full TAHAWY reversal with partial compensation.
+- Added to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `abb3387e663532c97276c222701e5b08df52c76e`. No code or schema changed.
