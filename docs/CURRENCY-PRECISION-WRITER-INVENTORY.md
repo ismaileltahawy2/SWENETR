@@ -1875,3 +1875,17 @@ Inspected current branch source at ffb82472fdf79b7b988df6efab1c6666ad6e1fce; fin
 - Confirmed writer sites: product creation, order placement, fulfillment allocation and component accrual, association/reserve/surplus writes, referral settlement bulk writer, currency conversion writer, TAHAWY claim writer, reporting conversion path.
 - Not yet exhaustively proven: any additional writer outside these inspected paths, test-only fixture inserts, administrative correction paths, or raw SQL migrations that create financial rows. Complete repository-wide writer inventory is still required before implementation.
 - No application code, migration, registry seed, historical backfill, test execution, payout or deployment was performed by this trace.
+
+
+## Additional reader/aggregate trace — 2026-11-05
+
+Inspected the merchant dashboard query and the corresponding UI formatter at the current PR head `c70718421abe392eb86b2f3386a9a15753e00aa2`.
+
+| Reader | Current behavior | Precision / aggregation issue | Required correction |
+|---|---|---|---|
+| Merchant dashboard sales KPI — `getMerchantDashboard` | One `SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END)` across all fulfilled orders for the merchant; returned as JS `number` in `stats.salesMinor` | Query does not group by currency or definition release. It is currently masked by EGP-only product creation, but would combine unlike minor-unit amounts if multi-currency orders are admitted. The all-time aggregate is also not bounded by the per-order safe-integer check and has SQLite signed-64-bit / JS safe-integer aggregate boundaries. | Return sales totals grouped by currency + immutable definition release; calculate exact totals with bounded/pageable source rows and BigInt, serialize canonical integer strings, and make UI format from the verified tuple. Keep legacy/unverified rows out of precision-dependent sums or expose them separately as unverified. |
+| Merchant dashboard money formatter | `money(minor, currency)` formats with `maximumFractionDigits: 2` and divides by 100; used for fulfilled-sales KPI and order totals. | It has no minor-digit or release-ID input. Current behavior is consistent only with the EGP/2 writer. | Replace only after reader tuple propagation; do not infer digits from currency/Intl. |
+
+The core `orders.total_minor` definition in migration 0002 has no explicit upper-bound CHECK. The order writer has row-level safe-integer validation, but this does not establish a safe all-time aggregate bound. This is an aggregate-boundary risk, not evidence that an overflow has already occurred in production. The dashboard query's cross-currency aggregation is a definite future multi-currency correctness blocker, not a current EGP-only mismatch.
+
+No code, migration, tests, database state, registry activation, backfill, payout, merge or deployment changed in this review.
