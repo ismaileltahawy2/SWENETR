@@ -3178,3 +3178,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Added the exact writer findings, required propagation, and regression cases to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - Documentation commit: `dc9145de8d086cb266da7b99ec617a6d18b309a2`. No code/schema/migration or financial behavior changed.
 - CircleCI success on prior exact head `04ca1b7a604c79f00932b568be77a7495fe94cd5` does not establish status for this new documentation head; check the exact SHA separately.
+
+
+## 2026-11-04 — Historical migration and financial fixture coverage audit
+
+- Refreshed PR #72 before continuing. Exact head at start of this round was `43be3bdf26243795e3adf241706a735c8c3c1ce7`; CircleCI `ci/circleci: verify` reported Success on that exact SHA. No GitHub Actions workflow runs were associated with it.
+- Inspected migration ordering in `tests/schema.test.ts`: numbered migrations are applied in lexical filename order; duplicate historical numeric prefixes are explicitly tracked and must not be renamed.
+- Inspected `tests/migration-historical-backfill.test.ts`: existing regression coverage preserves 0064 legacy aggregate referral allocations without inventing v2 split fields and preserves 0071 legacy referral reward facts through its historical TAHAWY compatibility migration.
+- Inspected current schema/financial fixtures and TAHAWY context integrity tests. They cover currency and minor digits in selected TAHAWY claim contexts, but not the immutable currency-definition version across product → order → allocation → descendants, nor two definition releases with the same currency/exponent.
+- Recorded the required fixture split (new authoritative EGP/2/egp-v1, legacy NULL, mismatched child, same exponent/different definition version) and the regression matrix in `CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Documentation commit: `bfaa62cbefccce73e31a30036ba634c3ee34fecf`. No schema, migration, fixture, application code or financial behavior changed. CI for this new exact head must be checked separately.
