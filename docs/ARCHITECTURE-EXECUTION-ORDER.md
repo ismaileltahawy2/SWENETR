@@ -227,3 +227,13 @@ GitHub API inventory returned 26 open pull requests, all drafts. Base/head branc
 - Confirmed currency precision blocker: product/order/commission/referral/FX/TAHAWY descendants do not yet carry the complete immutable currency tuple; runtime ICU/Intl still supplies conversion precision. SIX Group is the approved external evidence source, but the raw byte-preserving artifact/checksum and an owner-approved internal release/activation are still outstanding.
 - Next ordered P0 work: reconcile the full currency-bearing source/read/write matrix; design the immutable internal registry and legacy-unknown handling; then propose one additive precision migration only after impact review and explicit owner authorization. Do not perform partial schema rollout, backfill, registry activation, settlement payout, merge, or deployment.
 - Keep PR #72 Draft/unmerged and PR #71 independent.
+
+
+## 2026-11-05 — P0 currency read-model and regression-test reconciliation
+
+- Read-model review added to the P0 currency work: catalog/order modal and merchant dashboard formatters remain EGP/2-only; owner Budget Surplus formatter derives digits from ICU/Intl; owner grouped totals use SQLite SUM and JavaScript Number without aggregate-boundary proof.
+- Preserve EGP-only product/order creation until a reviewed internal currency-definition release is separately approved. Reporting/comparison FX support is not authorization for multi-currency checkout.
+- Next ordered subtask: define a single precision-aware display contract taking amount-minor, currency code, minor digits, definition-release ID/status, and locale. Legacy unknown precision must display the stored minor integer plus a warning; it must not be converted to a major-unit amount.
+- In the same subtask, replace unsafe grouped Budget Surplus SUM/Number handling with exact BigInt aggregation and explicit database-range behavior; add tests for totals crossing MAX_SAFE_INTEGER and signed-64-bit boundaries.
+- Rewrite ICU/Intl precision tests around immutable internal registry fixtures only when that registry contract is implemented. Add order-to-descendant tuple equality, formatter, legacy-unknown, FX, TAHAWY, reversal, and populated-ledger regression tests.
+- No source-code or schema implementation is authorized by this documentation checkpoint. Complete the full read/write/consumer matrix and registry contract before proposing one additive migration; do not seed, activate, or backfill yet.
