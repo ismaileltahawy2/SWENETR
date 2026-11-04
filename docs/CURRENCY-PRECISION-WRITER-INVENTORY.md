@@ -806,3 +806,38 @@ The partial-reversal validator's required provenance tuple is not yet available 
 ### Implementation dependency
 
 These are source gaps, not isolated formatting defects. Do not patch runtime Intl use or add optional version fields without the coordinated schema and authoritative source writers. New records must capture the approved immutable definition at source creation; legacy NULL/missing context remains unresolved and fail-closed for precision-dependent operations. No code, schema, migration, ledger, FX, claim, reversal, payout, or deployment behavior changed in this audit.
+
+
+## 2026-11-04 — Product → order → commission allocation source-writer audit
+
+**Reviewed exact head:** `04ca1b7a604c79f00932b568be77a7495fe94cd5`. Static source inspection only.
+
+### Product creation
+
+- `createProduct` validates the submitted major-unit price by calling `majorToMinorUnits(price, 2)`, and persists the product with hard-coded `currency='EGP'`.
+- The product insert does not persist `currency_minor_digits` or `currency_definition_version`.
+- The API does not accept a client currency, which is consistent with current EGP-only scope; however, the server-side EGP definition is implicit in the conversion call rather than persisted as an immutable snapshot.
+- Required after coordinated schema approval: resolve the enabled EGP definition on the server, persist the explicit exponent/version, and keep the client unable to override them. Do not expand currency support as part of this work.
+
+### Order creation
+
+- `placeOrder` reads product `price_minor` and `currency`, calculates the order amount, and atomically inserts the order with the product currency.
+- The order insert does not copy product precision/version because neither field exists on the current product row. The order snapshot therefore freezes amount/currency but not the currency definition.
+- The stock update's compare-and-swap currently rechecks price, currency, owner, status and canonical product identity. The future writer must also compare the product's precision/version in that same conditional batch and insert those exact values into the order.
+- Existing idempotent replay compares request/product/amount/currency facts but must be extended to verify the persisted precision/version snapshot when those columns are introduced.
+
+### Fulfillment / commission allocation
+
+- The fulfillment writer derives the commission from the accepted order and inserts `commission_allocations` with `currency`, gross and component minor amounts, rate metadata and rule version.
+- The allocation insert currently omits `currency_minor_digits` and `currency_definition_version`; no order-to-allocation precision equality is possible yet.
+- The allocation creation and all component accrual / reserve / reward descendants are in one batch. Once the schema is approved, the exact order snapshot must flow into the allocation and every descendant in that same atomic operation, with DB guards comparing the complete currency/exponent/version tuple to the parent allocation.
+- The current fulfillment replay readback checks allocation, component accruals, referral/Association conservation and route evidence; extend the readback to reject missing or mismatched precision/version before treating a replay as fully verified.
+
+### Fixture and migration implications
+
+- Base migration `0002_commerce_core.sql` defines product and order currency columns but no precision/version columns. Later schema evolution is represented by subsequent migrations and must be handled additively; historical migrations must not be rewritten.
+- Existing source/fixture guidance in `P0-SCHEMA-TO-UI-INVENTORY.md` and `CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` already specifies the intended propagation order. This checkpoint confirms the current production writer has not implemented that contract.
+- Required tests: new product gets server-owned EGP/2/egp-v1; client cannot override; order copies exact product tuple; concurrent product currency/price/precision change causes order batch to fail without stock loss; allocation copies exact order tuple; mismatched/NULL legacy order cannot create a precision-dependent allocation; idempotent replay verifies the tuple; every monetary descendant matches allocation.
+- No backfill of legacy products/orders/allocations. No current-registry or Intl inference for historical records.
+
+**No code, schema, migration, ledger, commission, FX, TAHAWY, reversal, payout, or deployment behavior changed in this audit.**
