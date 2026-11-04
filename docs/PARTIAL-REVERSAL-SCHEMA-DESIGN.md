@@ -263,3 +263,35 @@ TAHAWY amounts are canonical decimal TEXT and may exceed SQLite integer range. N
 - For both families: assert all pre-existing reward/claim/reserve state remains unchanged on rejection and that no partial ledger facts remain after injected failure.
 
 No new D1 test, migration, table, trigger, writer, or financial transition was implemented in this audit. Existing CI Success at the current PR head is the repository's reported pipeline result; this note does not imply these newly specified scenarios ran.
+
+
+## Cloudflare D1 serialization evidence and source-scoped minor-unit candidate — 2026-11-04
+
+### Platform guarantee verified against Cloudflare D1 Worker Binding documentation
+
+The current Cloudflare D1 Database documentation (last updated 2026-09-01) states that `D1Database.batch()` executes each statement sequentially and non-concurrently, and that the batch is a SQL transaction: if a statement fails, the entire batch aborts or rolls back. Cloudflare's D1 limits documentation additionally describes each individual D1 database as inherently single-threaded, processing queries one at a time; concurrent requests are queued and may be rejected as overloaded if the queue fills. This is stronger evidence than a generic assumption about SQLite locking, and it is specific to the deployed D1 service model.
+
+References reviewed: Cloudflare D1 Database, https://developers.cloudflare.com/d1/worker-api/d1-database/ (batch and session methods); Cloudflare D1 Limits, https://developers.cloudflare.com/d1/platform/limits/ (single-threaded database and request queue).
+
+### Candidate enforcement pattern for a future minor-unit reversal source
+
+For each reversal source family, a database `BEFORE INSERT` trigger can validate a candidate row against the immutable source row and calculate the already committed reversal total scoped to that exact source identity, then reject when `existing_total + NEW.amount_minor` exceeds the source's original amount. The trigger must also reject non-INTEGER storage classes, zero/negative values, values above the safe-integer ceiling, wrong source identity, wrong allocation, and any currency/exponent/definition-release mismatch. A unique idempotency key and exact replay readback remain required; an `INSERT OR IGNORE` alone is not proof that a reused key carries the same payload.
+
+Because D1 serializes operations against one database and each trigger check plus insert is one SQL statement, competing inserts should observe a serial order: after the first valid insert commits, the next trigger evaluates against the committed row and rejects an aggregate over-cap. This is a reasoned candidate based on documented D1 execution guarantees, **not yet an SWENETR test result**. It must be demonstrated with two distinct-key concurrent Worker requests, repeated enough to expose scheduling/race mistakes, and final exact source-scoped readback. The test must also prove that the trigger itself rejects direct SQL writes, not only the application endpoint.
+
+The existing 0082–0085 migrations establish exact-safe-integer storage-class checks on selected source/reward tables; 0090 and 0099 extend relevant update bounds; 0103 demonstrates source/allocation-scoped shared-pool SUM caps across the existing referral ledgers. Those are useful precedent, but do not automatically enforce a future reversal table's own source identity, immutable precision provenance, or cumulative cap. A new reversal table needs independent insert and update/delete policy, and the trigger must be installed before any row is admitted.
+
+### TAHAWY arbitrary-precision boundary remains unresolved
+
+The D1 single-threaded and batch guarantees solve execution ordering/atomicity, not arbitrary-precision decimal addition. `amount_tahawy` is canonical decimal TEXT and may exceed signed 64-bit range. SQLite `SUM`, numeric casts, and ordinary integer arithmetic remain unsuitable. A database trigger cannot call the application's JavaScript `BigInt` validator through the normal D1 binding. Therefore D1 serialization alone does **not** make the existing application-only BigInt check safe against direct SQL inserts. A database-enforceable exact decimal accumulator/write boundary must be designed and tested before any partial TAHAWY reversal table or writer is introduced.
+
+### Explicit test gate before implementation
+
+1. Build an isolated Worker/D1 fixture for one bounded minor-unit source and a disposable reversal table/trigger in the test harness only; do not add a production migration yet.
+2. Submit two concurrent distinct-idempotency-key requests whose combined total exceeds the source. Exactly one may commit; final sum must equal no more than the source amount.
+3. Attempt equivalent direct SQL inserts through the test harness, including fractional REAL, numeric TEXT, zero, negative, unsafe integer, source mismatch, and precision-release mismatch. The database must reject them without invoking application validation.
+4. Verify exact-boundary success, one-unit-over rejection, same-key/same-payload replay, same-key/different-payload conflict, and fault injection after the candidate append with atomic rollback or exact readback.
+5. Repeat independently for every eligible minor-unit source family; do not generalize one source trigger to another.
+6. Keep TAHAWY partial reversal blocked until a distinct exact-decimal database enforcement design passes direct SQL and concurrency tests.
+
+No production migration, table, trigger, reversal writer, financial state transition, reserve release, payout, or FX behavior was changed by this audit. This section records a platform-backed candidate and test gate only.
