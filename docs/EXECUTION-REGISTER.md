@@ -2912,3 +2912,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Confirmed that TypeScript BigInt validation alone cannot prove protection against direct SQL writes if SQLite cannot independently verify the cumulative decimal addition.
 - Added a hard design gate to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `d6c97e773555d9f4c5525da8056a77d7cb09e3c8`: prove database-enforced exact decimal arithmetic with D1 tests, or prove a production trust boundary that prevents all non-writer writes. If neither can be demonstrated, TAHAWY partial compensation remains design-only and disabled.
 - No schema, runtime, trigger, index, source status, or financial movement changed.
+
+## 2026-11-04 — Minor-unit reversal persistence contract (proposal only)
+
+- Defined a source-specific table contract for the four integer-minor-unit source families: commission reserves, registration-referral rewards, transaction-referral rewards, and Association minor-unit rewards.
+- Required exact source FKs, copied currency/exponent/definition release checked by DB triggers, positive safe-integer amount, source-scoped idempotency, append-only guards, and per-source cumulative cap.
+- Recorded the reserve-specific schema nuance: `commission_reserves` inherits currency from its exact commission allocation and must validate the allocation's immutable precision context.
+- Bounded SQLite SUM safety to one source row capped at 9,007,199,254,740,991; this is not a claim about cross-source aggregate sums.
+- Added Worker/D1 concurrency, replay, direct-SQL, rollback, and over-cap test gates. No DDL, migration, writer, or runtime change was made.
+- Full proposal recorded in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `d493e27a7134d6cafc74d3149cbb16fdf24e7f04`.
