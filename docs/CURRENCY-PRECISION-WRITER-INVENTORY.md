@@ -688,3 +688,15 @@ SIX's official page identifies SIX as the ISO 4217 Maintenance Agency, publishes
 **Artifact acquisition status:** the official List One XML URL was resolved from the SIX page during this review. The artifact itself has not yet been downloaded, checksum-verified, parsed, or committed as evidence. The attempted retrieval through the available download path failed; therefore no artifact hash, dataset row count, EGP row, or release contents are asserted here.
 
 **Explicit scope boundary:** this source-authority approval does not authorize a registry migration/seed, a first EGP/2 release, currency expansion, changes to the current EGP product writer, FX provider/snapshot provisioning, historical backfill, claim/reversal/payout changes, or any financial movement. Those require a separate evidence review and the applicable explicit owner activation decision. No runtime code, schema, migration, seed, financial record, deployment, or merge was changed by this decision entry.
+
+## 2026-11-04 — SIX List One artifact endpoint verification (metadata only)
+
+Follow-up acquisition check after owner approval:
+- Re-fetched the official SIX standards page and confirmed its current List One XLS and XML links are linked directly from the official page.
+- The official List One XLS endpoint responded successfully to a content fetch. Response metadata: ETag `W/"17c00-65f6b7aefe918"`; Last-Modified `Wed, 04 Nov 2026 04:04:48 GMT`.
+- The fetch interface exposed the XLS payload as a lossy text rendering of binary BIFF data, not as the original byte stream. A separate direct download attempt was unsuccessful. Consequently the exact bytes are not available in the repository workspace and no SHA-256, file size, workbook parse, row count, EGP row, or artifact integrity assertion can be made.
+- This supersedes the earlier wording that the source endpoint itself could not be reached: the XLS endpoint was reached and returned metadata/payload, but a verifiable byte-for-byte artifact was not acquired.
+- The XML endpoint remains unsupported by the page fetcher as `application/xml`; that is a tooling/content-type limitation, not evidence that SIX's source is invalid.
+- No artifact has been committed. No row has been selected, no EGP/2 release or registry row has been created, and no migration/seed or runtime behavior is authorized by this acquisition check.
+
+**Next safe acquisition path:** obtain the original XLS/XML bytes through a binary-preserving download mechanism, then calculate SHA-256 locally, parse with a format-aware parser, validate the workbook/XML schema, record exact source metadata, and produce a reviewed currency-only selection proposal. Do not substitute a third-party mirror or derived dataset for SIX's original artifact.
