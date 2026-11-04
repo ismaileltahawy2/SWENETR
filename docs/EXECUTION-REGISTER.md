@@ -2767,3 +2767,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] No runtime or schema change was made. Registry source/version approval, product-to-order-to-allocation propagation, full descendant/readback inventory, populated legacy tests, and owner-approved FX snapshot provisioning remain prerequisites.
 - [ ] Documentation update only; CircleCI verification is pending on the resulting exact branch head.
 - No historical financial rows, claims, rewards, reserves, FX snapshots, payouts, deployment, or merge changed/performed.
+
+## Product/order currency snapshot guard review — PR #72 — 2026-11-04
+
+- [x] Reviewed migration 0050: product/order currency triggers enforce uppercase three-letter shape only; they do not validate approved currency support or precision provenance.
+- [x] Reviewed migration 0013: product owner becomes immutable after order history, but product price/currency do not receive equivalent immutability protection from this migration.
+- [x] Traced the current product API: `createProduct` writes EGP and uses literal precision 2. No product price/currency update statement was found in the inspected commerce server-function module; this is not a database-level guarantee and future writers/imports/admin paths remain in scope.
+- [x] Reviewed migrations 0062 and 0098: order commercial snapshot fields, including price, total, currency and commission basis, are immutable except the narrowly scoped legacy commission-basis initialization before allocation.
+- [x] Reviewed migration 0052: direct settlement-purpose currency conversion inserts are database-blocked, complementing the reporting/comparison-only writer.
+- [x] Appended the exact product/order immutability boundary and additional implementation gate to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- [ ] No runtime or schema change was made. Product snapshot edit/import policy and owner-approved registry source/version remain unresolved prerequisites.
+- [ ] CircleCI verification is pending on the resulting documentation-only head.
