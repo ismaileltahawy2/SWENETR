@@ -540,3 +540,27 @@ test("stockout route database guard independently requires three persisted sales
   expect(migration).toContain(") >= 3");
   expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
 });
+
+test("ambiguous fulfillment batch acknowledgement retries held referral settlement only after exact primary readback", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const submitPublicMessage", start + 1);
+  const handler = api.slice(start, end);
+  const batchStart = handler.indexOf("results = await db.batch(statements)");
+  const catchStart = handler.indexOf("} catch {", batchStart);
+  const nextGuard = handler.indexOf("if (!results[0]?.meta?.changes)", catchStart);
+  const ambiguousAckBranch = handler.slice(catchStart, nextGuard);
+
+  expect(batchStart).toBeGreaterThanOrEqual(0);
+  expect(catchStart).toBeGreaterThan(batchStart);
+  expect(nextGuard).toBeGreaterThan(catchStart);
+  expect(ambiguousAckBranch).toContain("SELECT a.id AS allocation_id,a.referral_share_minor,CASE WHEN");
+  expect(ambiguousAckBranch).toContain("e.id=? AND e.event_type='commission_allocated'");
+  expect(ambiguousAckBranch).toContain("a.id=?");
+  expect(ambiguousAckBranch).toContain("o.status='fulfilled'");
+  expect(ambiguousAckBranch).toContain("settleHeldReferralReserve(db,user,committed.allocation_id)");
+  expect(ambiguousAckBranch).toContain("settlementPending: true as const");
+  expect(ambiguousAckBranch).toContain("settlementPending: false as const");
+  expect(ambiguousAckBranch).toContain("دون صرف");
+  expect(ambiguousAckBranch).not.toContain("releaseReferralReserve");
+  expect(ambiguousAckBranch).not.toContain("payReferralReward");
+});
