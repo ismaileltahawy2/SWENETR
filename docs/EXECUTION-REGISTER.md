@@ -3525,3 +3525,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - The same owner endpoint returns only 500 recent minor entries and 500 recent TAHAWY entries without cursor/has-more metadata; all-time totals therefore cannot be reconciled from the displayed page alone.
 - Remediation remains design-only: exact decimal-string inputs + BigInt application aggregation, release-aware currency grouping, cursor pagination, and all-time totals independent of page size. Do not weaken transaction-scoped SQL guards or use REAL/Number for financial totals.
 - Static review only. No tests executed; no runtime/schema/fixture/registry/backfill/payout/merge/deploy changes.
+
+## 2026-11-05 — Merchant and public read-model precision trace
+
+- Exact-head review confirms `getMerchantDashboard` returns one `salesMinor` scalar computed by summing all fulfilled `orders.total_minor` values without grouping by currency/release. The dashboard formats this scalar using the default EGP formatter. This can combine unlike currency minor units and mislabel the result if a merchant has multi-currency orders.
+- Dashboard and public catalog `money` helpers divide minor units by 100 and display at most two decimals. Current product creation remains EGP/2, so no present EGP-only defect is inferred; the readers lack the planned release-aware contract for other currencies or historical snapshots.
+- Owner developer view formats using runtime Intl currency digits, but its amount is already returned as JS Number and has no immutable currency-definition release ID. This does not satisfy registry authority or exact aggregation.
+- `getPublicStats` exposes counts only; no public financial sum found there. Merchant latest-50 order detail rows preserve currency code but not precision-definition release.
+- Required read contract: grouped exact merchant totals by currency/release, immutable order snapshot, registry-backed formatter context, legacy unknown release visibly unverified, and no cross-currency scalar. No code/schema/UI/test changed; no tests executed.
