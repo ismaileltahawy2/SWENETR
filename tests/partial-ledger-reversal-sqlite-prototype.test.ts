@@ -8,10 +8,18 @@ const schema = `
 
   CREATE TABLE reversal_sources (
     id TEXT PRIMARY KEY,
-    amount_tahawy TEXT NOT NULL,
-    currency TEXT NOT NULL,
-    source_minor_digits INTEGER NOT NULL,
-    currency_definition_version TEXT NOT NULL,
+    amount_tahawy TEXT NOT NULL CHECK (
+      length(amount_tahawy) > 0
+      AND amount_tahawy NOT GLOB '*[^0-9]*'
+      AND substr(amount_tahawy, 1, 1) GLOB '[1-9]'
+    ),
+    currency TEXT NOT NULL CHECK (
+      length(currency) = 3 AND currency GLOB '[A-Z][A-Z][A-Z]'
+    ),
+    source_minor_digits INTEGER NOT NULL CHECK (source_minor_digits BETWEEN 0 AND 4),
+    currency_definition_version TEXT NOT NULL CHECK (
+      length(trim(currency_definition_version)) > 0
+    ),
     status TEXT NOT NULL
   );
 
@@ -332,6 +340,11 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       .toThrow(/source financial facts are immutable/);
     expect(() => db.query("UPDATE reversal_sources SET currency_definition_version = 'egp-v2' WHERE id = 'source-1'").run())
       .toThrow(/source financial facts are immutable/);
+  });
+
+  test("source amount and precision provenance must be canonical at creation", () => {
+    expect(() => seedSource("0100", "leading-zero-source")).toThrow();
+    expect(() => seedSource("0", "zero-source")).toThrow();
   });
 
   test("rejects update and delete of an appended reversal fact", () => {
