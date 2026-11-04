@@ -26,6 +26,37 @@ const schema = `
     UNIQUE(source_id, idempotency_key)
   );
 
+  -- Minimal model of the existing legacy claim/full-reversal contract.
+  -- Partial reversal rows intentionally do not satisfy this terminal-state guard.
+  CREATE TABLE legacy_claims (
+    id TEXT PRIMARY KEY,
+    source_id TEXT NOT NULL REFERENCES reversal_sources(id),
+    amount_tahawy TEXT NOT NULL
+  );
+
+  CREATE TABLE legacy_full_reversals (
+    id TEXT PRIMARY KEY,
+    claim_id TEXT NOT NULL UNIQUE REFERENCES legacy_claims(id),
+    amount_tahawy TEXT NOT NULL
+  );
+
+  CREATE TRIGGER trg_source_terminal_requires_legacy_full_compensation
+  BEFORE UPDATE OF status ON reversal_sources
+  WHEN NEW.status = 'reversed'
+    AND OLD.status <> NEW.status
+    AND EXISTS (
+      SELECT 1 FROM legacy_claims claim
+      WHERE claim.source_id = OLD.id
+        AND NOT EXISTS (
+          SELECT 1 FROM legacy_full_reversals reversal
+          WHERE reversal.claim_id = claim.id
+            AND reversal.amount_tahawy = claim.amount_tahawy
+        )
+    )
+  BEGIN
+    SELECT RAISE(ABORT, 'legacy TAHAWY claim requires its exact full compensation');
+  END;
+
   CREATE TRIGGER trg_partial_reversal_source_context
   BEFORE INSERT ON source_partial_reversals
   WHEN
@@ -293,5 +324,43 @@ describe("isolated TAHAWY source-scoped partial reversal SQL prototype", () => {
       .toThrow(/immutable/);
     expect(() => db.query("DELETE FROM source_partial_reversals WHERE id = 'immutable'").run())
       .toThrow(/cannot be deleted/);
+  });
+
+  test("keeps cumulative caps isolated per source entitlement", () => {
+    seedSource("50", "source-2");
+    insertReversal("source-1-a", "900");
+    insertReversal("source-2-a", "50", "source-2-key", { sourceId: "source-2" });
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 2 });
+    expect(() => insertReversal("source-2-over", "1", "source-2-over-key", { sourceId: "source-2" }))
+      .toThrow(/exceed original TAHAWY amount/);
+  });
+
+  test("rolls back an appended reversal when a later transaction step fails", () => {
+    const appendThenFail = db.transaction(() => {
+      insertReversal("rollback-row", "10");
+      throw new Error("simulated audit/readback failure");
+    });
+    expect(() => appendThenFail()).toThrow(/simulated audit\/readback failure/);
+    expect(db.query("SELECT COUNT(*) AS count FROM source_partial_reversals").get())
+      .toEqual({ count: 0 });
+  });
+
+  test("partial reversals do not satisfy the legacy full-reversal terminal-state guard", () => {
+    db.query("INSERT INTO legacy_claims (id, source_id, amount_tahawy) VALUES ('legacy-claim', 'source-1', '1000')").run();
+    insertReversal("partial-a", "600");
+    insertReversal("partial-b", "400");
+    expect(() => db.query("UPDATE reversal_sources SET status = 'reversed' WHERE id = 'source-1'").run())
+      .toThrow(/legacy TAHAWY claim requires its exact full compensation/);
+    expect(db.query("SELECT status FROM reversal_sources WHERE id = 'source-1'").get())
+      .toEqual({ status: "held" });
+  });
+
+  test("legacy full compensation remains a distinct route to terminal state", () => {
+    db.query("INSERT INTO legacy_claims (id, source_id, amount_tahawy) VALUES ('legacy-claim', 'source-1', '1000')").run();
+    db.query("INSERT INTO legacy_full_reversals (id, claim_id, amount_tahawy) VALUES ('legacy-reversal', 'legacy-claim', '1000')").run();
+    db.query("UPDATE reversal_sources SET status = 'reversed' WHERE id = 'source-1'").run();
+    expect(db.query("SELECT status FROM reversal_sources WHERE id = 'source-1'").get())
+      .toEqual({ status: "reversed" });
   });
 });
