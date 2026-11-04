@@ -2249,3 +2249,13 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [x] Existing SQLite acceptance tests cover valid A→B→C snapshots, forged chain/hop/sequence identities, missing hops, reordered hops, wrong order/allocation, and terminal-B route snapshots.
 - [x] CircleCI `ci/circleci: verify` passed on exact resolver head `78bf823780e9fed494302a63ae552bc572d22c0a`.
 - [ ] No local Bun execution is claimed. Migration 0150/0151 creates schema guards and evidence tables only; no authenticated runtime participant writer, atomic settlement writer, reserve release, or payout is active.
+
+
+## Referral target approval record reconciliation and idempotency scope — 2026-11-04
+
+- [x] Reconciled the historical Issue #63 entries above: the earlier "owner decision required / approval remains open" checkboxes are superseded by the explicit owner approval recorded on 2026-11-02 and implemented in migration 0150. The approved mapping is direct receiver on the beneficiary's first ordered outgoing hop; NULL for a terminal-only receiver; retain every source/receiver role in the append-only participant ledger.
+- [x] Rechecked the pure participant materializer against migration 0150's identity constraint. Its serialized identity is exactly `[settlementId, allocationId, beneficiaryMerchantId, chainId, orderSnapshotId, hopId, participantRole]`; `idempotencyKey` equals that identity, matching SQLite `json_array(...)` and the unique constraint.
+- [x] Added a regression test proving identical route evidence under two distinct settlement IDs produces distinct participant identities and idempotency keys, and that an untrimmed settlement ID is rejected.
+- [x] CircleCI `ci/circleci: verify` reports **success** on exact pre-test head `b6b28d212d0aa2c15c8b5520bbd050cee90e3df9`. The new identity-scope test is committed separately and its CI result must be checked on the resulting head before it is marked passing.
+- [ ] No participant/reward database writer is implemented. The pure helper still only prepares deterministic rows; mapping to aggregate reward IDs and inserting all participant rows in the same authenticated Worker/D1 atomic settlement batch remains outstanding.
+- **Safety:** PR #65 remains Draft/unmerged. No live settlement writer, reserve reclassification, reserve release, payout, remote migration, production deployment, or public financial activation.
