@@ -69,7 +69,7 @@ test("0064 preserves legacy aggregate referral allocations without inventing v2 
 
   try {
     const migrationNames = readdirSync(migrationDirectory)
-      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
       .sort();
 
     for (const name of migrationNames) {
