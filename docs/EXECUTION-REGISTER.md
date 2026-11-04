@@ -2982,3 +2982,15 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Do not infer historical precision from runtime Intl/ICU, assume two decimal places, invent a version, or silently backfill. Any future correction requires reliable evidence and an auditable review.
 - Contract recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`, commit `19bb8da640cdd461fbe8451799baf326447b6611`.
 - This resolves the legacy display/eligibility decision only. Currency-definition authority and release activation permissions remain unresolved. No schema, runtime, financial, deployment, payout, reserve-release, or merge action was performed.
+
+
+
+## 2026-11-04 — Owner approval: currency-definition authority and activation
+
+- The project owner approved an internal, versioned, immutable SWENETR currency-definition registry backed by documented official sources. Each release must retain source evidence, approval evidence, effective interval, and an immutable version identifier.
+- The project owner alone may approve and authorize activation of a new currency-definition release or a future change to a currency definition. The server-side activation path must enforce that approval and record the authorized actor/process and audit evidence.
+- AI agents and automated workflows may research, validate, and prepare proposals, but must never independently approve, alter, or activate currency definitions or expand supported currencies. Runtime Intl/ICU metadata is not the financial source of truth.
+- No specific external dataset/provider was selected. The exact official source and evidence format must be documented before the first registry release is provisioned.
+- This resolves the currency-definition governance/authority decision only. It does not authorize new currencies, changes to the current EGP / 2 / egp-v1 definition, FX provisioning, registry seed/migration/runtime implementation, or any financial movement. Those require a separate coordinated implementation review and Worker/D1 tests.
+- Recorded in `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md`. Documentation only; no schema, runtime, historical data, claims, reversals, payout, reserve release, deployment, or merge changed.
+- PR #72 was open and Draft when this approval was recorded. Recheck exact-head CI and mergeability after the documentation commit.
