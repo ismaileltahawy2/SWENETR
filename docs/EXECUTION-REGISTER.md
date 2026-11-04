@@ -2897,3 +2897,11 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - A future partial-compensation table would not satisfy the existing source-state guards. Weakening the legacy index/trigger would alter historical semantics.
 - Added a separate compatibility/bridge design gate and Worker/D1 test matrix to `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `60c18ca85d5a12d30a1683e1c29bb2ade2d5d76a`.
 - No schema, trigger, index, runtime writer, source status, claim behavior, or financial movement changed.
+
+## 2026-11-04 — Partial-reversal source ownership matrix
+
+- Audited the source schemas for commission reserves, registration-referral rewards, transaction-referral rewards, Association minor-unit rewards, Association TAHAWY rewards, TAHAWY aggregation claims, and their associated allocation/projection/evidence ledgers.
+- Recorded exact source row, amount unit, immutable lineage, and dedicated reversal family for each beneficiary/source type in `docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md`, commit `2405dced2dc555d7352c94a8f171760f2e802272`.
+- Explicitly excluded allocation snapshots, component accrual projections, Budget Surplus destinations, referral path-contribution children, reserve reclassification evidence, and settlement evidence from being treated as duplicate independent entitlements.
+- Confirmed that minor-unit reversal precision release is currently missing on reserve/reward sources, while TAHAWY-native reversal quantities must use canonical integer-string TAHAWY units and preserve source currency/exponent/FX provenance.
+- No migration, runtime writer, ledger row, status, reserve, payout, or financial balance changed.
