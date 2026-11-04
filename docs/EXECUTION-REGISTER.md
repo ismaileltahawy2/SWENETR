@@ -3004,3 +3004,14 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - Recorded the exact display gaps and coordinated implementation gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `347c332be737e37632f1d26fef0dcee2d17af44f`.
 - Required future implementation to carry product/order/allocation source precision and release through server read models, use those exact values for display and grouping, and show the owner-approved warning for legacy rows with unverified provenance.
 - This was a bounded source-inspection/documentation step. No UI code, schema, runtime currency behavior, currency support, financial data, FX, claims, reversals, payout, reserve release, deployment, or merge changed. Tests were not run in this documentation-only step; verify CI on the exact resulting PR head.
+
+
+
+## 2026-11-04 — Server read-model and claim/conversion boundary audit
+
+- Inspected the exact PR #72 application read paths for public products, merchant dashboard products/orders/sales statistics, owner Budget Surplus ledgers, TAHAWY claim source/replay, and reporting conversion.
+- Confirmed public and merchant product read models expose currency and amount but no persisted exponent/definition release. Merchant fulfilled-sales statistics currently aggregate minor units without currency grouping; safe only under the current EGP-only product writer.
+- Confirmed owner minor-unit surplus totals group by currency/bucket only and omit exponent/release; TAHAWY owner reads omit release context while correctly preserving arbitrary-precision TAHAWY amount text without SQLite SUM.
+- Confirmed referral TAHAWY claim lookup does not join its exact allocation; claim precision is resolved from runtime Intl and replay equality omits definition release. Reporting conversion similarly derives both exponents from runtime Intl and has no source-order or target-rate definition release; its purpose remains reporting-only.
+- Recorded exact findings and coordinated schema/read-model/claim/conversion gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`, commit `2b4576bac2472a416c4eb8b4a8ede853d2e744ca`.
+- Read-only source inspection and documentation only. No code, schema, currency support, FX provisioning, claims, reversals, payout, reserve release, deployment, or merge changed. Tests were not run in this documentation-only step; verify CI on the exact resulting head.
