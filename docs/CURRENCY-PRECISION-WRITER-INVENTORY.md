@@ -757,3 +757,28 @@ The partial-reversal validator's required provenance tuple is not yet available 
 - Do not enable payout, refund, chargeback, reserve release, or any real-money movement through this work.
 
 **Status:** confirmed static integration gap; no production persistence exists for partial reversals. This is an implementation blocker, not a passing integration test. No runtime/schema/migration/financial state changed by this audit.
+
+
+## 2026-11-04 — Owner read-model and display precision follow-through
+
+**Reviewed exact head:** `a8be1d35a1c6604f96e01d7af71f3b424c841a22`. Static source inspection only.
+
+### Confirmed read-model/display findings
+
+1. `getOwnerBudgetSurplusLedger` returns minor-unit entries without `currency_minor_digits` or `currency_definition_version`.
+2. Its minor-unit totals currently use `GROUP BY currency,bucket_key` and SQLite `SUM(amount_minor)`. This grouping is not safe once one currency has multiple immutable definition releases or precision contexts. The grouped result must include both precision and definition version, and its SQL sum must remain within the schema's proven safe-integer bound. If the source amount domain is widened beyond that bound, replace the SQL aggregation with exact text/BigInt aggregation rather than numeric coercion.
+3. The same endpoint's TAHAWY entries/counts omit the source precision/version context. The exact amount text is correctly returned without SQL SUM; preserve that property and extend the grouping identity only.
+4. `getMyTahawyAggregationLedgerStatus` reads `source_currency` and `source_minor_digits` but no definition version. `summarizeTahawyAggregationByCurrencyContext` keys contexts as `currency:minorDigits`, so distinct immutable releases with the same currency/exponent would currently collapse into one context. The summary type, validation, key, ordering, and API output must include definition version.
+5. The owner UI's `formatMinor` helper derives the exponent from `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits` at render time and divides the stored amount by that derived exponent. This is not a historical financial source of truth. The API must return the stored source exponent/version and the UI must format using the stored exponent; the version should remain available in row details/audit even if not printed in every cell.
+6. The owner table row key currently uses only currency + bucket. Once versioned precision contexts are exposed, include the complete context in stable keys and labels so visually identical currency codes do not silently collapse.
+7. The server-side owner authorization is fail-closed through `canReadBudgetSurplus(actor.id, SWENETR_OWNER_USER_ID)`. This access guard should be preserved; precision changes must not broaden the endpoint or move owner-only data into public/dashboard APIs.
+
+### Required follow-up
+
+- Extend minor-unit and TAHAWY owner read models with persisted precision/version; group by the complete immutable context.
+- Extend the pure TAHAWY grouping helper to partition by currency + minor digits + definition version and add tests proving two releases of the same currency/exponent remain separate.
+- Replace UI-time `Intl` exponent inference with the stored row exponent. Keep formatting presentation-only; never use formatted output to calculate or persist amounts.
+- Add API/read-model tests for mixed versions, legacy NULL context, malformed context, and owner-only authorization.
+- Do not make these changes until the coordinated schema/writer migration can supply the immutable values. Legacy NULL rows must be shown as unresolved/legacy where safe, not silently formatted using current runtime metadata.
+
+**No runtime, UI, schema, migration, registry, ledger, claim, reversal, payout, reserve, FX, or deployment behavior changed in this audit.**
