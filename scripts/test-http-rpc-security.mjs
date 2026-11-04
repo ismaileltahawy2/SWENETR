@@ -223,6 +223,10 @@ VALUES
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
+  ('rpc-order-ack-loss','rpc-product-fulfill','rpc-merchant-a','RPC Ack Loss Customer','01000000999','Local Worker integration test',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
   ('rpc-order-fulfill-failure','rpc-product-fulfill-failure','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
@@ -598,7 +602,7 @@ VALUES
     // through the test-only binding. The route order below still exercises
     // the existing caller-facing response-loss scenario.
     const faultedFulfillment = await postServerFunction(id, {
-      orderId: "rpc-order-fulfill",
+      orderId: "rpc-order-ack-loss",
       status: "fulfilled",
     }, { cookie: "swenetr_session=rpc-session-merchant-a", d1BatchFault: true });
     if (faultedFulfillment.response.status >= 500 || faultedFulfillment.okValue?.s !== 2) {
@@ -607,7 +611,7 @@ VALUES
     if (!logStream.join("").includes("SWENETR_TEST_D1_BATCH_COMMIT_THEN_THROW")) {
       throw new Error("The Worker did not confirm the one-shot post-commit D1 acknowledgement fault.");
     }
-    const integrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-fulfill')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-fulfill')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-fulfill' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-fulfill')||'|'||(SELECT COUNT(DISTINCT ca.component_key) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-fulfill')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-fulfill' AND ((ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy)))||'|'||(SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill'))||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND status<>'held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND status<>'held') AS state;";
+    const integrityQuery = "SELECT (SELECT status FROM orders WHERE id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM order_events WHERE order_id='rpc-order-ack-loss' AND event_type='commission_allocated')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(DISTINCT ca.component_key) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss')||'|'||(SELECT COUNT(*) FROM commission_component_accruals ca JOIN commission_allocations a ON a.id=ca.allocation_id WHERE a.order_id='rpc-order-ack-loss' AND ((ca.component_key='project' AND ca.amount_tahawy<>a.project_share_tahawy) OR (ca.component_key='referral_tree' AND ca.amount_tahawy<>a.referral_tree_share_tahawy) OR (ca.component_key='transaction_referral' AND ca.amount_tahawy<>a.transaction_referral_share_tahawy) OR (ca.component_key='association' AND ca.amount_tahawy<>a.association_share_tahawy)))||'|'||(SELECT COUNT(*) FROM commission_referral_settlements WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss'))||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss') AND status<>'held')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE allocation_id IN (SELECT id FROM commission_allocations WHERE order_id='rpc-order-ack-loss') AND status<>'held') AS state;";
     const readIntegrity = () => runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", integrityQuery]);
     const extractIntegrity = (output) => output.match(/fulfilled\\|1\\|1\\|4\\|4\\|0\\|\\d+\\|\\d+\\|\\d+\\|\\d+\\|0\\|0/)?.[0];
     const beforeReplay = extractIntegrity(readIntegrity());
@@ -615,7 +619,7 @@ VALUES
       throw new Error("Commit-then-throw readback did not preserve one allocation, four distinct exact TAHAWY components, and held-only rewards.");
     }
     const replay = await postServerFunction(id, {
-      orderId: "rpc-order-fulfill",
+      orderId: "rpc-order-ack-loss",
       status: "fulfilled",
     }, { cookie: "swenetr_session=rpc-session-merchant-a" });
     if (replay.response.status >= 500 || replay.okValue?.s !== 2) {
