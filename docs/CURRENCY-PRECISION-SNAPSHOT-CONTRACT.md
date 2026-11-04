@@ -130,3 +130,15 @@ The referral settlement writer's exact readback currently selects currency and a
 6. Add populated historical fixtures and negative tests for legacy NULL, mismatched exponent/version, idempotent replay, atomic rollback, and display grouping.
 
 **No migration should be authored yet.** The product/order/allocation snapshot writer inventory and all production descendants still need a complete exact-branch trace, including Association fulfillment writers, component accrual writers, reversal readers, and every owner/dashboard consumer. Historical rows with missing source context remain readable where safe but must fail closed for precision-dependent claims or reversals; never backfill a version by assumption.
+
+### Product → order → allocation source-chain trace — 2026-11-04
+
+The exact branch source confirms the missing snapshot begins before the previously documented claim/read-model gaps:
+
+- `createProduct` validates and converts the submitted major-unit price with `majorToMinorUnits(price, 2)`, then inserts `price_minor` and hard-coded `currency='EGP'`. It does not persist a currency exponent or definition version.
+- `placeOrder` reads product `price_minor` and `currency`, conditionally decrements stock, and inserts `unit_price_minor`, `total_minor`, `commission_basis_minor`, and `currency` in the same D1 batch. It does not copy precision/version because the product has no such snapshot.
+- The fulfillment path inserts `commission_allocations` from the accepted order's currency and `commission_basis_minor`, with commission-rate and rule-version snapshots, but no currency precision/version. The order status transition and allocation creation are guarded in the same batch.
+- The same fulfillment batch writes `commission_component_accruals`, referral reserve rows, Association minor-unit rewards, Association TAHAWY rewards, and Association TAHAWY Budget Surplus. These rows are linked to `allocation_id`, but their current insert column lists do not carry the source precision/version.
+- Association minor-unit Budget Surplus is derived from the allocation's `association_pool_minor` and currency; the writer currently copies currency only. Association TAHAWY reward and remainder rows copy the order currency and allocation identity but no original-sale precision/version.
+
+This confirms that the fix must start at product creation and propagate atomically through order placement and fulfillment. Adding precision only to the claim book or downstream settlement writer would preserve an incomplete provenance chain and would not be accepted.
