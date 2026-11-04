@@ -353,3 +353,40 @@ Total confirmed literal INSERT statements in this subset: **385**. Counts are st
 5. The nine-file sweep does not close P0-A. The remaining test files, shared helpers, dynamic SQL, production readers/writers, and migration seed paths still require review before the first schema migration is authored.
 
 No migration, runtime writer, financial state, production data, payout, reserve release, or deployment changed in this checkpoint.
+
+
+
+## Complete test-directory literal INSERT census — 2026-11-04 00:45 UTC
+
+The exact PR #71 branch test directory was enumerated through GitHub Contents API: **70 test/spec files** were present. Each of the 70 files was fetched at the same branch ref and scanned for literal `INSERT [OR ...] INTO <table>` statements.
+
+- Literal INSERT statement occurrences across all 70 files: **913**.
+- Files containing at least one matching INSERT: 31.
+- Files with no literal matching INSERT: 39.
+- The earlier nine-file subset (385 occurrences) is included in the 913 total, not added again.
+- Counts are lexical SQL statement occurrences, not distinct rows, not unique fixtures, and not a count of production writes.
+
+### Important high-volume fixture files found in the complete pass
+
+| Test file | Literal INSERT occurrences |
+|---|---:|
+| `tests/commerce-ledger-sqlite.test.ts` | 187 |
+| `tests/commission-reserve-terminal-states.test.ts` | 165 |
+| `tests/stockout-referral-routes-migration.test.ts` | 116 |
+| `tests/schema.test.ts` | 86 |
+| `tests/referral-reserve-reclassification-migration.test.ts` | 64 |
+| `tests/referral-settlement-attribution-sqlite.test.ts` | 37 |
+| `tests/order-fulfillment-idempotency.test.ts` | 29 |
+| `tests/budget-surplus-ledger.test.ts` | 21 |
+| `tests/commerce-security.test.ts` | 21 |
+| `tests/currency-conversion-idempotency-sqlite.test.ts` | 20 |
+| `tests/association-tahawy-pool-guard.test.ts` | 18 |
+| `tests/tahawy-aggregation-book.test.ts` | 16 |
+| `tests/included-price-commission-basis-migration.test.ts` | 14 |
+| `tests/referral-tree-path-contributions-migration.test.ts` | 14 |
+
+### Scope boundary
+
+This closes the **test-directory literal INSERT inventory only**. It does not close P0-A as a whole. Dynamic SQL assembled through string interpolation/helpers, UPDATE/DELETE/UPSERT paths, shared fixture modules outside `tests/`, migration seed data, and production read/write call sites still need separate inspection. The 39 files with no literal INSERT may still exercise migrations, query builders, or production functions and must not be treated as irrelevant.
+
+No test was executed by this lexical census. No schema migration, runtime code, production data, reserve state, payout, or deployment changed.
