@@ -168,3 +168,15 @@ The evidence-only partial writer must use a closed state allow-list, not a gener
 The reward allow-list reflects the current payout gates: payout states are intentionally blocked. A historical row found in a payout/terminal state is not automatically eligible for a compensating writer; it requires a separate reviewed recovery path. A TAHAWY claim that already has its legacy full reversal must not also accept partial compensation, and a claim with partial rows must not later receive a legacy full reversal. Mixed models would permit double compensation unless a separately approved bridge reconciles both ledgers.
 
 These checks must be enforced at the source-specific database boundary and repeated in the TypeScript writer. They do not authorize changing source status after a partial amount. Full completion and terminal-state integration remain separate design work.
+
+## Production D1 trust-boundary audit — 2026-11-04
+
+Repository configuration currently sets `app.manifest.json` to `"db": true`, and `src/lib/bindings.server.ts` exposes the Worker-bound `DB` D1 binding to server-side application code. The repository's `wrangler.jsonc` explicitly documents that the platform provisions one D1 database shared by preview and production; `HF_ENV` separates code/configuration, not data. The local test configurations use separate dummy database IDs and `--local`, which is appropriate for tests but does not establish production write isolation.
+
+The repository evidence does **not** establish a database permission model that restricts D1 writes to one audited reversal writer, nor does it prove that migrations, deployed Worker code, platform operators, admin tooling, or other server functions cannot write the same tables. A D1 binding available to the Worker is not, by itself, a per-table/per-function authorization boundary. Therefore option 2 in the arbitrary-precision gate (a technically enforced exclusive writer trust boundary) is currently **unproven**.
+
+Decision for this branch: do not implement TAHAWY partial-compensation persistence or a writer. Do not treat application-level `BigInt` checks as database-level protection. Continue only with design and isolated test preparation until an exact database-enforced arithmetic mechanism or independently evidenced production access-control boundary is available.
+
+## CI execution scope correction — 2026-11-04
+
+The CircleCI workflow's Cloudflare Worker/D1 integration step is branch-allow-listed. This branch was not previously in that allow-list, so a green general `verify` job did not prove that the built Worker/RPC and local D1 fault-injection suite ran on this branch. The branch has now been added to the allow-list in `.circleci/config.yml`. The next CI run must be checked on its exact head before claiming Worker/D1 integration coverage for this branch.
