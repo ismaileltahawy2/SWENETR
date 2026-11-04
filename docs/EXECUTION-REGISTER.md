@@ -2376,3 +2376,12 @@ This checkpoint reconciles the latest Issue #58 comments and the current draft P
 - [ ] These are deterministic helper-level tests of the exact recovery orchestrator used by the production handler. They are not a full Worker/D1 binding fault-injection test of the exported RPC handler. Keep that integration-level distinction explicit.
 - [ ] Await CircleCI for the exact implementation/test head before marking verified. No local Bun run is claimed.
 - No schema/migration change, payout, reserve release, deployment, merge, or production data change.
+
+
+### Fulfillment recovery CI confirmation — 2026-11-04
+
+- [x] CircleCI `ci/circleci: verify` passed on exact PR #70 head `4d1f15a5a5ecec2989b2abc8a5b40a4ae41b8334`, including the production handler integration, extracted recovery helper, deterministic commit-then-throw tests, and execution-register update.
+- [x] The helper and test commits `44aa56420d75c3a4395af79eab5ff64a609c104d` and `1ffd40107aa8a11a4db421042e0b8887763a85eb` also report success individually.
+- [x] PR #70 remains Draft, but GitHub currently reports it mergeable against its current base `ce2d3611926b707bb619c73e85e5b028a1e272ac`. This does not waive the independent finance/legal/payment-provider gates.
+- [ ] The helper-level recovery tests do not replace a full Worker/D1 binding fault-injection test; retain that as a remaining integration verification item.
+- No payout, reserve release, migration, deployment, merge, or production data change.
