@@ -61,6 +61,12 @@ describe("exact partial ledger reversal validation", () => {
     })).toThrow(/currency definition version/);
 
     expect(() => validatePartialLedgerReversal({
+      original,
+      priorReversals: [{ amount: "1.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionVersion: "egp-v2" }],
+      candidate: { amount: "1.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionVersion: "egp-v1" },
+    })).toThrow(/currency definition version/);
+
+    expect(() => validatePartialLedgerReversal({
       original: { amount: "100.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionVersion: " " },
       priorReversals: [],
       candidate: { amount: "1.00", currency: "EGP", sourceMinorDigits: 2, currencyDefinitionVersion: "egp-v1" },
