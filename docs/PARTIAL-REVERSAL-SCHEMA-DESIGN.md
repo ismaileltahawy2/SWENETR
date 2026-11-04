@@ -295,3 +295,22 @@ The D1 single-threaded and batch guarantees solve execution ordering/atomicity, 
 6. Keep TAHAWY partial reversal blocked until a distinct exact-decimal database enforcement design passes direct SQL and concurrency tests.
 
 No production migration, table, trigger, reversal writer, financial state transition, reserve release, payout, or FX behavior was changed by this audit. This section records a platform-backed candidate and test gate only.
+
+
+## Commission-reserve source guard audit — 2026-11-04
+
+Reviewed the exact reserve-related migrations at this PR head: 0014–0017, 0029, 0033, 0040–0041, 0047, 0082, and 0090, plus settlement conversion fail-closed migration 0052.
+
+Verified existing reserve protections:
+- New reserve rows must begin in `reserved` state (0015); terminal states are immutable (0014/0040), and unreviewed transition to `reversed` is blocked (0029).
+- Allocation/bucket identity is immutable (0033); reason/bucket consistency is guarded (0041); amounts must be positive and exact safe integers on insert/update (0047/0082/0090).
+- Existing allocation bucket capacity is enforced with source-scoped `SUM(amount_minor)` checks on reserve insert/update (0016). This is a pool-allocation cap, not a partial-reversal cap; it does not create reversal evidence or prove cumulative compensation against one reserve row.
+- Migration 0052 blocks direct insertion of settlement-purpose FX conversions despite the broader purpose enum in 0018. Reporting/comparison conversions remain distinct from settlement.
+
+Implications for implementation order:
+1. Commission reserves remain the best first minor-unit candidate because their amounts already have positive safe-integer database guards and each reserve has immutable allocation/bucket identity. However, no source minor-digit or currency-definition release is stored on the reserve/allocation today. The source precision must be added to newly created reserve facts from the authoritative order/allocation snapshot before automated reversal eligibility; legacy rows without proven precision remain blocked.
+2. A future reserve-reversal table needs its own FK to the exact reserve, append-only policy, source-scoped idempotency, and a `BEFORE INSERT` cumulative cap against that reserve's immutable original amount. Do not repurpose the existing allocation bucket SUM trigger: its grouping key and invariant are different.
+3. The reversal insert trigger must independently enforce integer storage class, positive safe-integer amount, source identity and precision-release equality. Update/delete of reversal facts must be blocked. The direct SQL and concurrent Worker/D1 cases remain mandatory before a production migration.
+4. Do not change reserve status as part of appending reversal evidence. The existing no-unreviewed-reversal gate remains intact; any later terminal-state workflow needs separate finance/legal approval.
+
+This is an exact migration-source audit and design refinement only. No source precision columns, reversal table, trigger, writer, tests, payout, reserve release, or financial transition were added or executed.
