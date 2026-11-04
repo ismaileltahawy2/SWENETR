@@ -185,3 +185,22 @@ A focused follow-up checked the schema and test setup after the application-sour
 - The exact-branch application source scan found the reporting handler and persistence writer only reading `exchange_rate_snapshots`; no production insert/creator was found in the scanned 55 application files.
 
 **Conclusion:** the reporting conversion path is code-present and guarded, but the repository evidence inspected so far does not establish how trusted FX snapshots are populated in a deployed environment. Do not add a guessed public/admin writer. Before considering this path operational, identify the owner-approved quote source, authorized capture actor/service, quote validation/freshness policy, audit evidence, and isolated D1 integration tests. Settlement remains blocked independently.
+
+
+
+### Exact TAHAWY claim endpoint trace — 2026-11-04
+
+A line-level trace of `src/lib/api/commerce.functions.ts` confirms the claim-side provenance defect and a separate replay-contract gap:
+
+- Referral claim source query (around lines 1092–1095) joins `referral_tree_rewards` to `orders`, but not to the exact `commission_allocations` row referenced by the reward's `allocation_id`.
+- Association claim source query (around lines 1097–1099) joins the Association TAHAWY reward to its minor-unit pool row and order using allocation/order/merchant/currency identity, but does not join that allocation to read a persisted precision definition.
+- Both paths obtain `sourceMinorDigits` by calling `getCurrencyMinorDigits(source.currency)` at claim time. This is mutable runtime metadata, not an immutable snapshot of the source sale.
+- Initial idempotency lookup and concurrent retry readback select account, route, source identity, TAHAWY amount, source currency, numeric exponent, and key, but no currency-definition version. The replay equality predicate compares account, route, and source identity; it does not compare the persisted amount/currency/exponent to the current source facts.
+- The claim INSERT persists `source_minor_digits` but has no definition-version column to persist. The database's append-only and source-eligibility guards remain useful; they do not supply the missing precision provenance.
+- The read-only aggregation status endpoint selects currency and exponent and delegates to `summarizeTahawyAggregationByCurrencyContext`, whose grouping key is currently `currency:minorDigits`. A future versioned definition must be part of the type, validation, grouping key, deterministic sort, response, and replay comparison—not merely an extra display field.
+
+The order-reporting conversion endpoint independently confirms the FX side of the same issue: it selects source order amount/currency and rate snapshot identity/rate, but obtains both source and target exponents from the runtime currency registry. Its writer persists numeric exponents but not source/target definition versions. The existing purpose restriction to `reporting` must remain; this audit does not authorize settlement conversions.
+
+**Required implementation sequence remains unchanged:** first establish the server-owned immutable definition at product creation; propagate it through order placement and fulfillment allocation; then extend every reward/accrual/surplus/settlement descendant and exact batch readback; only after that extend TAHAWY claims, idempotency/replay, ledger summaries, and owner views. Target FX precision must be bound to an owner-approved rate-snapshot provisioning contract. Legacy NULL provenance remains fail-closed.
+
+No schema, runtime code, claim behavior, FX provisioning, financial state, or payout behavior was changed by this source trace.
