@@ -176,3 +176,14 @@ Implemented migration `0136_stockout_route_journey_sessions.sql`:
 Added SQLite migration regressions for independent sessions sharing one route edge, invalid handoff rejection, and append-only session/event behavior. CircleCI `ci/circleci: verify` succeeded for commit [`4de6bcca8daf9237903a08f3200b0a324228ab4e`](https://github.com/ismaileltahawy2/SWENETR/commit/4de6bcca8daf9237903a08f3200b0a324228ab4e).
 
 **Scope boundary:** this is schema plus SQLite migration-test coverage only. No `placeOrder` journey binding, cancellation/fulfillment session writer, path resolver, Worker/D1 RPC lifecycle test, or production migration has been implemented or run. Existing one-edge order flow remains the runtime path.
+
+
+## Single-edge runtime lifecycle checkpoint — 2026-11-05
+
+The current route-aware checkout now creates a one-hop journey session in the same D1 batch as stock reservation, pending order, creation event, route intent, and immutable one-hop JSON/hash snapshot. The same batch verifies the resolved and order_pending journey events and exact route/hop/order binding. Existing ordinary orders and legacy route intents without journey IDs remain unchanged.
+
+The existing merchant cancellation batch now transitions only the order-bound journey to cancelled after stock restoration and the cancellation event; it appends the journey event and includes that fact in the final rollback sentinel. The existing fulfillment batch now copies journey identity/terminal hop/snapshot hash into fulfilled evidence, transitions the same session to fulfilled after allocation/evidence, appends the journey event, and requires those facts in the final fulfillment sentinel. Fulfillment replay also requires the terminal journey evidence for journey-bound orders.
+
+Worker/D1 RPC coverage now exercises the new one-hop binding, a second customer reusing the same route edge, cancellation of only the second customer's session with exact stock restoration, fulfillment of the first session, and journey terminal-state replay evidence. CircleCI `ci/circleci: verify` succeeded for commit [`17902a5d8d141dd9f802d9ea921a905c505c0ff5`](https://github.com/ismaileltahawy2/SWENETR/commit/17902a5d8d141dd9f802d9ea921a905c505c0ff5).
+
+**Remaining boundary:** this is one-edge journey runtime integration. Multi-hop server resolution, downstream append authorization, path extension, concurrent fork prevention, full-path snapshots, injected failure at each journey write boundary, and remote/production D1 concurrency remain unimplemented/unverified. No referral rewards, reserve release, payout, or production migration was performed.
