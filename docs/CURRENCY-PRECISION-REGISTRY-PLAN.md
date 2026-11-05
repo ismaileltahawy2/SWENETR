@@ -134,3 +134,17 @@ The ISO 4217 XML download is linked from the SIX data-standards page and is a da
 **Required gate:** before SWENETR vendors, redistributes, republishes, or uses the SIX-derived row set as a commercial in-product registry, obtain a written licence/permission or a documented legal opinion confirming the permitted use, attribution, update, storage, and redistribution scope. Until then, keep the SIX file as internal audit evidence only; do not commit the full dataset as a vendored runtime registry, seed it into production, or activate a registry release. If commercial reuse is not permitted, evaluate an independently licensed data source or a legally reviewed minimal factual-code implementation without copying protected presentation material.
 
 This is a legal evidence flag, not a conclusion that reuse is definitively prohibited. No legal advice or permission has been obtained, and no data was seeded, published, or activated.
+
+
+## List One row-to-definition normalization audit — 2026-11-05
+
+A separate classification pass was run over the exact uploaded candidate XML bytes (SHA-256 remains `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`). This is an input-normalization audit, not a release approval.
+
+- 280 country/entity rows contain 277 rows with an alphabetic currency/fund code and 3 rows with no code.
+- Those 277 coded rows reduce to 178 unique alphabetic codes; 99 rows are additional country/entity mappings for codes already present.
+- Grouping by alphabetic code found **zero metadata conflicts** across currency name, numeric code, minor-unit value, and the `IsFund` flag. This confirms that country/entity rows must be normalized into one release-scoped definition per code, with the many-to-one country/entity mapping retained separately as provenance/coverage evidence.
+- Unique-code minor-unit distribution: 139 codes with 2 digits, 17 with 0, 7 with 3, 2 with 4, and 13 with `N.A.`.
+- Ten codes are explicitly marked `IsFund="true"`; the 13 `N.A.` entries include fund/special-purpose/commodity-style units (including XDR, XUA, XSU, XBA–XBD, XTS, XXX, XAU, XPD, XPT, XAG). Three country/entity rows have no code at all.
+- This leaves 155 coded, non-fund, numeric-minor-unit entries as a *candidate review set only*. That count is not an eligibility decision: business-currency classification, legal use, special monetary/accounting units, and SWENETR's supported-currency policy still require review before any definition can be marked eligible.
+
+**Disposition:** parsed and grouped locally from the uploaded candidate file. No row was imported into application code or a database; no migration, registry seed/release, activation, product/order, or financial behavior changed. The prior raw-byte and commercial-reuse gates remain in force.
