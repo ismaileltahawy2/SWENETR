@@ -2737,3 +2737,15 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added regression coverage for horizontal merchant present, verified absent, and unverified states in ordinary minor units, plus TAHAWY conservation.
 - [x] GitHub combined status reports `ci/circleci: verify = success` for exact code/test commit `0a14281bb0bb05f418c6f9e85515119083891446`.
 - [ ] This confirms the pure policy composition, three-path evidence contract, and pure settlement planner/tests only. V3 writer/replay/ledger persistence and production financial activation remain blocked; no production migration, reserve release, settlement, payout, historical restatement, or deployment was performed.
+
+
+### V3 persistence design and real horizontal-evidence reader — 2026-11-06
+
+- [x] Added `docs/P1-REFERRAL-V3-PERSISTENCE-AND-SETTLEMENT-SCHEMA.md` as a design-only migration/ledger contract. It maps V3 vertical and horizontal mechanisms onto the existing 20% allocation columns while preserving the 50/20/20/10 split and the aggregate 40% referral envelope.
+- [x] Specified immutable three-path evidence snapshots, V3 settlement lines, mechanism-specific reserve caps, V3-specific settlement/reclassification guards, held-value conservation, and V1/V2 replay compatibility.
+- [x] Documented the full allocation-table rebuild hazard, the attached/external trigger inventory, Budget Surplus uniqueness constraint, and mandatory populated disposable-database verification.
+- [x] Added `loadReferralV3HorizontalMerchantEvidence`, a single-query D1 reader that binds fulfilled order, allocation, route intent, journey session, fulfilled evidence, fulfillment event, ordered hops, terminal merchant/product, and path digest. A complete zero-intent/zero-journey result is verified absence; partial/mismatched/error results fail closed as unverified.
+- [x] Added regression tests for the reader's verified-absence, verified-present, and partial-evidence fail-closed outcomes.
+- [ ] Exact-head CircleCI verification for the latest reader/test changes is pending; no test success is claimed until the exact commit reports success.
+- [ ] The reader is not yet called by the fulfillment writer. Vertical ancestry role semantics still require a product-level resolution: current `referral_tree_edges` do not snapshot roles, and the V3 loader currently requires every ancestor to have the same current role as the order principal. Do not activate until this is either confirmed as policy or replaced with immutable edge-role evidence.
+- [ ] V3 schema remains design-only. No allocation-table rebuild, production migration, V3 writer/replay activation, reserve reclassification, settlement, payout, historical restatement, or deployment was performed.
