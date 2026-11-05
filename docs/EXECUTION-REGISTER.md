@@ -1789,3 +1789,9 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - The design keeps historical 40% referral as one aggregate source pool. It does not fabricate a split into new referral-tree and transaction-referral beneficiaries.
 - Buyer receivables are not cash collected. Association eligibility, paid/held states, TAHAWY precision and currency-registry provenance remain explicit review gates.
 - **Status:** design only. The restatement schema/writer, receivable posting, cash collection, beneficiary distribution, and production reconciliation are not implemented. No historical financial rows or production balances were changed.
+
+## New commission writes restricted to current policy — 2026-11-05
+
+- Migration 0133 now rejects every new allocation that does not use the approved 50/20/20/10 split. Its independent rate guard requires 250bp for that split. The former 1%/50-40-10 policy remains only as immutable historical source data.
+- Historical 1% invariant fixtures were isolated to the pre-0133 schema. The dedicated migration tests now cover the upgrade boundary, preservation of source facts and dependent reserve references, acceptance of 2.5% current allocations, and rejection of new legacy-policy inserts.
+- CI for the latest branch head is pending. Production balances and historical financial rows remain untouched.
