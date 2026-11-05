@@ -725,3 +725,18 @@ The terms state that website information is provided for personal and informatio
 A separate SIX Exfeed market-data licensing agreement also contains prior-permission requirements for redistribution of covered information. Its scope is not assumed to govern List One automatically; it is evidence that the applicable product-specific terms must be identified rather than generalized.
 
 **Disposition:** do not commit the XML, extracted full currency table, or a generated registry seed. Before a project-owned bundled registry can be created, obtain a clear applicable licence/permission or document a legally reviewed basis for using only independently stated standard facts. The technical source is authoritative; the reuse permission remains unresolved. This is an explicit legal/owner gate, not an implementation blocker for non-redistributive local validation tooling.
+
+
+## Full List One parser audit — 2026-11-05
+
+
+A non-vendoring local inspector was added at `scripts/inspect-currency-list-one.mjs`. It accepts a caller-supplied XML path, validates List One row structure and code/number/minor-unit shapes, rejects conflicting duplicate mappings, and emits only a summary plus SHA-256/runtime comparison; it does not copy the XML into the repository.
+
+The retained 2026-09-17 artifact was parsed locally with Node.js 22.16.0 / ICU 77.1:
+- 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- 280 rows: 277 coded and 3 no-code; 178 unique codes and 99 repeated country rows. No conflicting duplicate code→numeric-code/minor-unit/fund mappings were found.
+- 10 fund rows; 13 unique codes have minor unit `N.A.`. The numeric precision distribution across the remaining 165 codes is 17 at 0 digits, 139 at 2, 7 at 3, and 2 at 4.
+- Node's `Intl.supportedValuesOf("currency")` reports 162 codes. Eleven coded List One entries are absent from that runtime supported list: BOV, CHE, CHW, CLF, COU, MXV, USN, UYI, UYW, VED, XAD. For the 154 source-listed numeric-precision codes that pass that runtime support check, 13 precision mismatches are observed: AFN, ALL, IRR, IQD, KPW, LAK, LBP, MGA, MMK, RSD, SOS, SYP, YER. The helper currently fails closed for the 11 unsupported entries, but returns the mismatched runtime digits for the 13 listed codes.
+- The inspector's Node smoke assertions passed against the actual retained file. Bun unit tests and the full CI run for the new inspector test are pending; this parser result is not a Bun/Workerd measurement.
+
+This is an artifact-local diagnostic only. The source file remains user-supplied, not byte-authenticated against a fresh SIX origin response, and not approved for bundling/redistribution. No data rows were committed, no registry was seeded, and no runtime resolver or financial record was changed.
