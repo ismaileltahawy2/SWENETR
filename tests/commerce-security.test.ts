@@ -174,6 +174,27 @@ test("fulfillment requires the complete immutable buyer-paid commission snapshot
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
 });
 
+test("legacy order snapshot gap preview is owner-only, paginated, and read-only", () => {
+  const start = api.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
+  const end = api.indexOf("/** Owner-only view of Budget Surplus", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('createServerFn({ method: "GET" })');
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("commission_snapshot_required=0");
+  expect(handler).toContain("LIMIT ? OFFSET ?");
+  expect(handler).toContain("statusCounts");
+  expect(handler).toContain('snapshotProvenance: "legacy_unknown"');
+  expect(handler).toContain("requiresManualReview");
+  expect(handler).toContain("commissionRecalculated: false as const");
+  expect(handler).toContain("cashCollectedMinor: null");
+  expect(handler).toContain("fulfillmentEnabled: false as const");
+  expect(handler).toContain("settlementEnabled: false as const");
+  expect(handler).not.toContain("customer_phone");
+  expect(handler).not.toContain("delivery_address");
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\\s+orders|DELETE FROM/);
+});
+
 test("persisted historical restatement preview writes only immutable preview rows", () => {
   const start = api.indexOf("export const createOwnerCommissionRateRestatementPreview");
   const end = api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", start + 1);
