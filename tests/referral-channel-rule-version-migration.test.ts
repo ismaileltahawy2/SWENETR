@@ -756,6 +756,7 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   expect(result.evidence.state).toBe("verified_present");
   expect(result.recipientIdsInJourneyOrder).toEqual(["db-origin"]);
   expect(result.evidence.beneficiaryIds).not.toContain("db-executor");
+  expect(result.evidence.evidenceIds).toContain("db-fulfilled-event");
   expect(result.journeyId).toBe("db-journey");
 
   const wrongRoleDb = {
