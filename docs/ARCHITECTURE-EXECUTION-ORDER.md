@@ -418,3 +418,17 @@ Preserve these constraints:
 5. Propagate the exact source tuple to commission allocation, FX evidence, TAHAWY claims/reversals and financial reports under the integrated registry design.
 
 This is an architecture requirement derived from static source inspection, not implementation authorization. No order writer, schema, test, registry, or historical row changed.
+
+## 2026-11-05 — Product/order/fulfillment currency-provenance workstream refinement
+
+The latest source trace extends the atomic order precision requirement into the complete fulfillment financial batch:
+
+1. Product creation remains EGP-only and hard-codes exponent 2; product schema has no precision/release tuple. Do not add currency selection or infer an activated egp-v1 registry row.
+2. Order placement copies product amount/currency into the immutable order snapshot and conditionally claims stock in the same batch. Extend that compare-and-swap to the complete product tuple; include the stored tuple in initial/concurrent idempotent readbacks. Existing orders keep their own tuple after future listing edits.
+3. Fulfillment copies the order sale basis/currency into commission_allocations, then writes component accruals, reserves, Association rewards, referral rewards, Budget Surplus, route evidence and audit evidence atomically. Propagate the same source tuple to every amount-bearing source/destination and enforce exact parent-child equality.
+4. Preserve all existing allocation-scoped conservation caps. The 2026-11-05 arithmetic review confirms their per-allocation SUMs are bounded by safe-integer allocation amounts; do not replace correct capped triggers merely because they use SUM. Unbounded all-time owner/merchant aggregates remain a separate exact-text/BigInt/pagination workstream.
+5. Extend the existing SQLite test harnesses: hand-built stock-claim tests, migration-running fulfillment/commerce/settlement tests, and staged legacy backfill tests. New post-migration writes need a valid test tuple; pre-migration history must remain NULL/unknown.
+
+**Hard dependency:** SIX is the owner-approved external evidence authority, but the byte-preserved source artifact and reviewed internal registry release/activation are still missing. Until that evidence and separate owner release approval exist, keep current EGP-only runtime behavior unchanged. The tuple migration may be designed, not activated or applied.
+
+This workstream remains P0-A/P1 financial correctness. The exact source trace, arithmetic qualification, fixture inventory and release hard gate are recorded in docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md and docs/EXECUTION-REGISTER.md. No production code, schema, migration, currency registry, financial state, merge or deployment is authorized by this plan entry.
