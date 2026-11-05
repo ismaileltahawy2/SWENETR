@@ -9,6 +9,7 @@ import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "..
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
+import { calculateBuyerPaidCommissionOrderPrice } from "../commerce/buyer-paid-commission-pricing";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import type { CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
@@ -306,7 +307,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // A retry reuses the client-generated key. Resolve an already committed order
   // before rate limiting or touching inventory so a lost response cannot
   // reserve stock twice.
-  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,COALESCE((SELECT s.starting_route_id FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id),(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS journey_id,(SELECT s.idempotency_key FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id) AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;journey_id:string|null;journey_session_key:string|null;has_created_event:number}>();
+  const prior = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.commission_snapshot_required,o.commission_policy_version,o.buyer_commission_minor,o.seller_commission_minor,o.buyer_payable_total_minor,o.currency,o.referral_code,o.customer_user_id,COALESCE((SELECT s.starting_route_id FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id),(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id)) AS stockout_route_id,(SELECT i.journey_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS journey_id,(SELECT s.idempotency_key FROM stockout_route_order_intents i JOIN stockout_route_chain_sessions s ON s.id=i.journey_id WHERE i.order_id=o.id) AS journey_session_key,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;commission_snapshot_required:number;commission_policy_version:string|null;buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;journey_id:string|null;journey_session_key:string|null;has_created_event:number}>();
   if (prior) {
     const sameRequest = matchesOrderPlacementRequest(prior, {
       productId: data.productId,
@@ -323,7 +324,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب أو رحلة ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
     }
     if (!prior.merchant_id || prior.has_created_event !== 1) return { ok: false as const, message: "تعذر تأكيد سجل الطلب السابق؛ لا تعِد الإرسال بهذا المفتاح قبل مراجعة حالة الطلب." };
-    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+    return { ok: true as const, orderId: prior.id, totalMinor: prior.total_minor, buyerCommissionMinor: prior.buyer_commission_minor, buyerPayableTotalMinor: prior.buyer_payable_total_minor, commissionPolicyVersion: prior.commission_policy_version, currency: prior.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
   }
   // Existing idempotent retries can be reconciled without an IP-based rate-limit key.
   // New order attempts still fail closed when the request IP cannot be established.
@@ -383,6 +384,15 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   const unitPayableMinor = orderPrice.payableUnitMinor;
   const total = orderPrice.payableTotalMinor;
   const commissionBasis = orderPrice.commissionBasisMinor;
+  let buyerCommissionPrice: ReturnType<typeof calculateBuyerPaidCommissionOrderPrice>;
+  try {
+    buyerCommissionPrice = calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity);
+  } catch {
+    return { ok: false as const, message: "تعذر حساب عمولة المشتري بصورة آمنة. تواصل مع التاجر." };
+  }
+  if (buyerCommissionPrice.grossSaleMinor !== commissionBasis) {
+    return { ok: false as const, message: "تعذر مطابقة أساس العمولة مع إجمالي سعر التاجر." };
+  }
   if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis < 1 || commissionBasis > total) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
@@ -458,7 +468,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   try {
     const statements = [
       db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
-      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId),
+      db.prepare("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) SELECT ?,?,?,?,?,?,?,?,?,?,?,'pending',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,? WHERE changes()=1").bind(orderId,product.id,product.owner_id,data.customerName,data.phone,data.address,data.quantity,unitPayableMinor,total,commissionBasis,product.currency,data.referralCode || null,data.referralCode ? "pending" : "not_applicable",product.canonical_product_id ?? null,data.idempotencyKey,customerUserId,1,buyerCommissionPrice.commissionPolicyVersion,buyerCommissionPrice.commissionTransactionKind,buyerCommissionPrice.commissionRateRuleVersion,buyerCommissionPrice.commissionRateBasisPoints,buyerCommissionPrice.payerRuleVersion,"buyer",buyerCommissionPrice.commissionSplitRuleVersion,buyerCommissionPrice.commissionMinor,buyerCommissionPrice.buyerCommissionMinor,buyerCommissionPrice.sellerCommissionMinor,buyerCommissionPrice.buyerPayableTotalMinor,total),
       db.prepare("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)").bind(creationEventId,orderId,orderId),
     ];
     if (routeIntent && journeySessionId && journeyHopId && journeySnapshotHash && journeyIdempotencyKey && journeySnapshotJson) {
@@ -497,20 +507,20 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   // request's exact creation event and merchant-owned order before reporting success.
   let created: { id: string } | null;
   try {
-    created = await db.prepare("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string}>();
+    created = await db.prepare("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?").bind(creationEventId,orderId,product.owner_id).first<{id:string;buyer_commission_minor:number;buyer_payable_total_minor:number;commission_policy_version:string}>();
   } catch {
     // If reconciliation itself is unavailable, the commit outcome is unknown.
     // Do not encourage an immediate retry that could create a duplicate order.
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
   if (created) {
-    return { ok: true as const, orderId, totalMinor: total, currency: product.currency, message: "تم تسجيل الطلب. سيظل في حالة انتظار التأكيد من البائع؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
+    return { ok: true as const, orderId, totalMinor: total, buyerCommissionMinor: created.buyer_commission_minor, buyerPayableTotalMinor: created.buyer_payable_total_minor, commissionPolicyVersion: created.commission_policy_version, currency: product.currency, message: "تم تسجيل الطلب. عمولة SWENETR ظاهرة كبند منفصل يتحمله المشتري؛ الدفع الإلكتروني غير مفعّل في هذه النسخة." };
   }
   // A concurrent retry may have won the unique-key race while this batch rolled
   // back. Reconcile by the stable client key and verify the full request payload.
-  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_created_event: number } | null;
+  let concurrent: { id: string; product_id: string; merchant_id: string | null; customer_name: string; customer_phone: string; delivery_address: string; quantity: number; total_minor: number; commission_policy_version: string | null; buyer_commission_minor: number | null; buyer_payable_total_minor: number | null; currency: string; referral_code: string | null; customer_user_id: string | null; stockout_route_id: string | null; has_created_event: number } | null;
   try {
-    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
+    concurrent = await db.prepare("SELECT o.id,o.product_id,o.merchant_id,o.customer_name,o.customer_phone,o.delivery_address,o.quantity,o.total_minor,o.commission_policy_version,o.buyer_commission_minor,o.buyer_payable_total_minor,o.currency,o.referral_code,o.customer_user_id,(SELECT i.route_id FROM stockout_route_order_intents i WHERE i.order_id=o.id) AS stockout_route_id,EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created') AS has_created_event FROM orders o WHERE o.idempotency_key=?").bind(data.idempotencyKey).first<{id:string;product_id:string;merchant_id:string|null;customer_name:string;customer_phone:string;delivery_address:string;quantity:number;total_minor:number;commission_policy_version:string|null;buyer_commission_minor:number|null;buyer_payable_total_minor:number|null;currency:string;referral_code:string|null;customer_user_id:string|null;stockout_route_id:string|null;has_created_event:number}>();
   } catch {
     return { ok: false as const, message: "تعذر التحقق من نتيجة تسجيل الطلب مؤقتًا؛ لا تعِد إرسال الطلب قبل مراجعة حالة الطلب." };
   }
@@ -526,7 +536,7 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
       stockoutRouteId: data.stockoutRouteId ?? null,
     });
     if (sameRequest && concurrent.merchant_id && concurrent.has_created_event === 1) {
-      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
+      return { ok: true as const, orderId: concurrent.id, totalMinor: concurrent.total_minor, buyerCommissionMinor: concurrent.buyer_commission_minor, buyerPayableTotalMinor: concurrent.buyer_payable_total_minor, commissionPolicyVersion: concurrent.commission_policy_version, currency: concurrent.currency, message: "تم تأكيد الطلب المسجل سابقًا؛ لم يُخصم المخزون مرة أخرى." };
     }
     if (!sameRequest) return { ok: false as const, message: "مفتاح المحاولة مرتبط بطلب ببيانات مختلفة؛ لم يتم إنشاء طلب جديد. راجع حالة الطلب السابق قبل بدء محاولة جديدة." };
   }
