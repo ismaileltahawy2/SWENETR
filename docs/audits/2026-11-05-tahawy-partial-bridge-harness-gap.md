@@ -184,3 +184,8 @@ The test-only bridge harness was strengthened to require the exact claim to matc
 The fixture now carries these fields solely to exercise the guard contract. This is **test-only** and is not evidence that deployed source schemas currently persist an immutable currency-definition release ID. FX snapshot fields and choice-policy version remain immutable claim facts rather than duplicated partial-row inputs; the partial row stores only the exact claim FK and its compensation amount.
 
 The focused harness still executes real migrations 0072 and 0079, then installs test-only bridge DDL. It does not apply 0116/0117/0119 or prove Worker/D1 concurrency, transaction serialization, or authoritative primary readback. No production migration, writer, source state, claim, compensation record, payout, reserve release, or money movement was changed.
+
+
+### Source-schema alignment correction
+
+A follow-up comparison against the actual source schema showed that `referral_tree_rewards` does not persist a TAHAWY amount column; it stores the live-currency minor amount and currency. The harness was corrected not to invent that field for referral sources or compare a converted claim TAHAWY amount against a nonexistent source fact. For Association, the source reward does carry its TAHAWY amount, so the fixture retains that comparison. The fixture's `minor_digits` value remains an explicit test contract only: production source rows do not currently carry the immutable precision-release tuple, and this harness cannot close that blocker.
