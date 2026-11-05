@@ -257,7 +257,7 @@ test("V3 unverified evidence cannot claim completeness and duplicate evidence ID
 
   const duplicateIds = validV3OrderEvidence();
   duplicateIds.verticalMerchant = {
-    ...v3Evidence("verified_present", "v3-merchant"),
+    ...v3Evidence("verified_present", "v3-merchant", ["v3-merchant-referrer"], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
     evidenceIds: ["same", "same"],
   };
   expect(() => validateReferralV3OrderEvidence(duplicateIds)).toThrow(/unique/);
@@ -307,8 +307,8 @@ test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:
 test("V3 settlement plan holds an uncertain mechanism and never cross-transfers its pool", () => {
   const evidence = {
     ...validV3OrderEvidence(),
-    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
-    verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
+    verticalCustomer: v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
     horizontalMerchant: v3Evidence("unverified", "v3-merchant", [], "stockout_route_chain_sessions.accepted_order_preflight"),
   };
   const plan = buildReferralV3SettlementPlan({
@@ -330,8 +330,8 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
 test("V3 verified absence sends only its own mechanism pool to Budget Surplus", () => {
   const evidence = {
     ...validV3OrderEvidence(),
-    verticalMerchant: v3Evidence("verified_absent", "v3-merchant"),
-    verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
+    verticalMerchant: v3Evidence("verified_absent", "v3-merchant", [], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
+    verticalCustomer: v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
     horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"], "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
   const plan = buildReferralV3SettlementPlan({
