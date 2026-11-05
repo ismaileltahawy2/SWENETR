@@ -8,7 +8,7 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 ## Current commission rate — owner-approved 2026-10-30
 
 - The current rate for new eligible sales is **2.5% (250 basis points)** of eligible gross sale value.
-- The fee is calculated separately from the merchant-listed sale price. It is not added automatically to the buyer's displayed checkout price and is not calculated from merchant profit.
+- The fee is calculated separately from the merchant-listed sale price; it is not embedded in the product price and is not calculated from merchant profit. Under the approved buyer-pays policy, checkout must disclose it as a separate line item and include it in the buyer's payable total.
 - The buyer bears the commission under the approved checkout policy; the merchant-listed price remains unchanged.
 - The rate is versioned independently from the component split. New allocations snapshot `commission-rate-v2-250bp`; historical allocations retain their original rate/version and are never recalculated.
 - Minor-unit commission uses exact integer arithmetic and half-up rounding. TAHAWY commission accrual uses exact 2.5% arithmetic without rounding.
@@ -82,7 +82,7 @@ For a SWENETR balance, the account holder may choose:
 7. Do not enable real-money payouts until migrations, authorization, legal/policy review, and reconciliation tests pass.
 
 ## Mandatory acceptance tests
-- A 1,000 EGP qualifying sale with 10 EGP commission allocates 5 EGP project, 2 EGP tree, 2 EGP transaction referral and 1 EGP Association.
+- A 1,000 EGP qualifying sale with 25 EGP commission allocates 12.50 EGP project, 5 EGP referral tree, 5 EGP transaction referral and 2.50 EGP Association.
 - Multi-level tree tests verify every parent receives half the child entitlement and the tree sums exactly to its 20% component.
 - Transaction-referral tests prove equal distribution among eligible distinct merchants.
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
