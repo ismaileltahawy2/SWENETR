@@ -1,0 +1,133 @@
+# SWENETR Retroactive Commission Rate Restatement — Design Gate
+
+**Status:** Design only. No restatement writer, migration, receivable posting, cash collection, payout, or production data mutation is enabled by this document.
+
+## 1. Objective
+
+Apply the owner-approved 2.5% gross eligible sale commission retroactively to eligible historical completed orders while preserving the original financial source records. Historical 1% allocations remain immutable evidence. The difference is represented only through separate append-only restatement records.
+
+The source rate and target rate are distinct from component split versions:
+
+- Historical source rate: `commission-rate-v1-100bp` (1%).
+- Current target rate: `commission-rate-v2-250bp` (2.5%).
+- Historical split: `commission-split-v1-50-40-10`.
+- Current split: `commission-split-v2-50-20-20-10`.
+
+## 2. Exact arithmetic
+
+For each eligible historical allocation, use its immutable gross minor-unit basis (G) and currency (C):
+
+```text
+sourceCommission = roundHalfUp(G * 100 / 10_000)
+targetCommission = roundHalfUp(G * 250 / 10_000)
+totalDelta       = targetCommission - sourceCommission
+```
+
+- Use integer/BigInt arithmetic only. Never use JavaScript floating point.
+- The source amount must match the stored historical allocation and its `commission-rate-v1-100bp` snapshot.
+- The target amount must match `commission-rate-v2-250bp`.
+- The target delta must be non-negative. If the source rate/version or amount does not match the historical 1% rule, quarantine it for review instead of forcing a calculation.
+- A v2 source allocation already calculated at 2.5% has no rate delta and must not receive a duplicate restatement.
+- Do not recalculate gross basis from current product price. Use the immutable order/allocation snapshot.
+
+## 3. Component reconciliation across split versions
+
+Historical 50/40/10 and current 50/20/20/10 are different split identities. Do not compare component amounts as though the two splits had the same semantics.
+
+For a valid historical v1 source row:
+
+- Historical project source = 50% of the source commission.
+- Historical referral source = 40% aggregate referral pool.
+- Historical Association source = 10% of the source commission.
+
+For the target v2 amount:
+
+- Project target = 50%.
+- Referral-tree target = 20%.
+- Transaction-referral target = 20%.
+- Association target = 10%.
+
+The restatement reconciliation must first conserve the aggregate delta:
+
+```text
+projectDelta
++ aggregateReferralDelta
++ associationDelta
+= totalDelta
+```
+
+The old referral amount is a single aggregate pool. It must not be fabricated into historical tree and transaction-referral amounts. Record the old aggregate referral source and the new two-channel target plan separately. Create beneficiary-level deltas only when the original referral path, role, and beneficiary are proven by immutable source evidence. Unresolved portions remain held/quarantined.
+
+## 4. Separate receivable from cash
+
+The buyer bears the commission, but a retrospective delta is not proof that the buyer paid it.
+
+- Record the additional buyer amount as a **receivable** linked to the original order and source allocation.
+- Initial collected cash is zero unless a separately verified collection event exists.
+- A receivable must never be included in cash balances, Budget Surplus, or beneficiary payable totals.
+- Any future collection event must be append-only, idempotent, currency-matched, evidence-backed, and capped by the outstanding receivable.
+- A waiver or cancellation of a receivable requires its own owner-authorized, audited event; do not silently delete or overwrite the receivable.
+- Do not change historical order totals or the merchant-listed price to represent the retrospective fee.
+
+## 5. Association and beneficiary eligibility
+
+- Re-evaluate Association entitlement only from the exact canonical product identity and verified historical eligibility evidence required by the Association policy.
+- The Association threshold remains three confirmed fulfilled sales of the same exact product/specification; do not infer eligibility from similar descriptions or current listings alone.
+- Stockout does not create Association entitlement.
+- Where the historical eligibility snapshot is absent or insufficient, keep the Association delta held until evidence is verified. If no eligible recipient is established, route only through the already-approved unearned-pool/Surplus rules after their guards are satisfied.
+- Project share, referral-tree share, transaction-referral share, Association share, cash reserves, TAHAWY accruals, and Budget Surplus remain separate accounting components. Do not combine TAHAWY units with live-currency minor units.
+
+## 6. Precision and currency provenance
+
+The current allocation stores currency code and integer minor units but does not yet preserve an immutable currency-registry release and digit exponent on the allocation itself.
+
+- Rate arithmetic can be performed on the stored integer minor-unit gross amount without changing its exponent.
+- Any display, settlement, cross-currency comparison, or payment of a restatement still requires a verified currency precision context.
+- Do not infer historical precision from the current runtime's `Intl`/ICU metadata or silently label legacy rows with an unverified registry release.
+- Mark missing precision provenance explicitly as legacy/unknown. Such a row may be included in a read-only minor-unit preview, but it cannot pass a settlement/collection gate until its currency precision context is evidenced.
+- Currency registry work remains a separate P0 gate and must not be bypassed by this restatement design.
+
+## 7. Proposed append-only schema boundaries
+
+The eventual migration should add separate ledgers rather than mutate `commission_allocations`, orders, rewards, reserves, or TAHAWY accruals:
+
+1. **Restatement header** — one row per source allocation and target rate version; source order/allocation IDs, idempotency key, source/target rate versions, source gross/currency snapshot, source and target commission totals, total delta, precision-provenance state, attribution state, evidence snapshot, and preview/committed/reversed lifecycle.
+2. **Restatement component snapshots** — project, aggregate referral, referral-tree target, transaction-referral target, and Association source/target/delta amounts with separate evidence/eligibility states. The aggregate referral delta must not be duplicated as two channel deltas.
+3. **Buyer receivable ledger** — additional amount due, currency and source order/allocation, idempotency key, outstanding/waived state, with no assumption of cash receipt.
+4. **Collection events** — append-only verified cash collection events linked to a receivable, with payment evidence, idempotency, and an outstanding-balance cap.
+5. **Beneficiary distribution/reclassification ledger** — only after referral/Association evidence is complete; exact destination IDs, component caps, beneficiary identity, reserve source, and compensating reversal linkage.
+6. **Reversal/compensation events** — append-only, linked to the exact original restatement/event, with exact currency and amount matching.
+
+Every header/component/receivable/collection/distribution fact must be immutable and non-deletable. Any correction is a compensating event. Unique keys must prevent one source allocation from being restated twice for the same target policy.
+
+## 8. Execution gates
+
+No historical write may run until all gates pass:
+
+1. Full source inventory of every v1 allocation and fulfilled source order.
+2. Verified production backup and restore rehearsal.
+3. Read-only preview with per-order source/target/delta, currency, precision provenance, beneficiary/Association evidence, prior paid amounts, reserves, and receivable/collection separation.
+4. Reconciliation proving the total delta equals the sum of component deltas and the aggregate referral delta is not double-counted.
+5. Idempotency, duplicate replay, concurrency, rollback, partial collection, waiver, reversal, and missing-attribution tests.
+6. Exact-head CI success and full local D1 migration rehearsal.
+7. Explicit operational authorization before any production write or cash/beneficiary movement.
+
+## 9. Required acceptance tests
+
+- Historical v1 source allocation is preserved byte-for-byte and receives one idempotent restatement.
+- Target 2.5% amount matches the approved half-up calculation at zero-, two-, three-, and four-digit currency contexts without floating-point arithmetic.
+- A source row with a mismatched rate version/amount is quarantined.
+- A current v2 source row is not restated twice.
+- Source and target split versions remain separate; total delta is conserved.
+- Old aggregate referral share is not arbitrarily divided between tree and transaction beneficiaries.
+- Missing Association evidence remains held; exact three-sale evidence passes, and stockout fails.
+- Buyer receivable remains separate from collected cash; collection cannot exceed the outstanding amount.
+- Duplicate collection/restatement attempts are idempotent; reversals append compensation without rewriting the source.
+- Unknown currency precision cannot enter collection or settlement.
+- All historical orders, allocations, rewards, reserves, TAHAWY records, and source timestamps remain unchanged.
+
+## 10. Current implementation boundary
+
+Migration `0133_versioned_commission_rate_rebuild.sql` now allows new 250bp allocations and preserves historical 100bp source snapshots. The active fulfillment writer explicitly records the v2 rate identity. Exact-head CircleCI passed for commit `262e9acc3dd63fb044803c3fc5d1457c63f5e2a1`.
+
+The retroactive restatement ledgers and writer described above are **not implemented**. No production database is connected or changed, no buyer receivable has been posted, and no cash or beneficiary balance has been moved.
