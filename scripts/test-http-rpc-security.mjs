@@ -420,7 +420,9 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const merchantDashboard = await getServerFunction(merchantDashboardId, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (merchantDashboard.response.status >= 500
     || !merchantDashboard.body.includes('"fulfilledOrders"')
-    || merchantDashboard.body.includes('"salesMinor"')) {
+    || merchantDashboard.body.includes('"salesMinor"')
+    || !merchantDashboard.body.includes('"total_minor":"1000"')
+    || !merchantDashboard.body.includes('"currency":"USD"')) {
     throw new Error("Merchant dashboard must return fulfilled-order counts without summing currency minor units: " + merchantDashboard.body.slice(0, 1200));
   }
   console.log("[http-rpc-security] merchant dashboard exposes fulfilled-order count and no cross-currency monetary scalar.");
