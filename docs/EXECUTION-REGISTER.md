@@ -2510,3 +2510,12 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Applied consistently to live-currency minor units and TAHAWY component accruals; fulfillment and replay validate the persisted route snapshot and recompute the same allocation.
 - [x] Worker/D1 tests cover tree-only, one-hop route-only, multi-hop A→B→C (A/B rewarded, final C excluded), both paths absent, and the configured split when both paths exist.
 - [x] Exact commit `c1ef6f1222a4d84992ab3187b026c98d1cbda88d` passed CircleCI `ci/circleci: verify`.
+
+
+## Referral channel rule versioning — 2026-11-05
+
+- [x] Added additive migration `0155_referral_channel_rule_version.sql` after existing 0153–0154 migrations; removed the initially drafted out-of-order 0137 filename before finalizing.
+- [x] Existing allocations default to immutable V1 fixed 10% + 10%; new fulfillment allocations explicitly persist V2 full-share-to-sole-verified-path.
+- [x] Fulfillment replay and settlement evidence validation honor the stored rule version rather than applying current policy to historical allocations.
+- [x] Local D1 smoke test checks the new column and V1 default; Worker RPC test checks the V2 value on a newly fulfilled allocation.
+- [ ] Remote/production D1 migration and historical-row sampling remain unverified; no payout/release or retroactive financial restatement enabled.
