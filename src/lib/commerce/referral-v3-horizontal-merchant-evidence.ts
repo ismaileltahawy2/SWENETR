@@ -12,6 +12,8 @@ export type ReferralV3PersistedMerchantJourney =
       resolutionPolicyVersion: string;
       pathSnapshotSha256: string;
       queryEvidenceId: string;
+      routeIntentCount: 1;
+      journeyCount: 1;
       fulfilledEvidenceId: string;
       fulfilledEvidenceOrderId: string;
       fulfilledEvidenceAllocationId: string;
@@ -97,6 +99,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
   if (requiredIds.some((value) => typeof value !== "string" || value.length === 0 || value.trim() !== value)
     || !digestPattern.test(input.pathSnapshotSha256)
     || typeof input.resolutionPolicyVersion !== "string" || !input.resolutionPolicyVersion.trim()
+    || input.routeIntentCount !== 1 || input.journeyCount !== 1
     || input.fulfilledEventCount !== 1
     || input.fulfilledEvidenceOrderId !== input.orderId
     || input.fulfilledEvidenceAllocationId !== input.allocationId
