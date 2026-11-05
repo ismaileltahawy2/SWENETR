@@ -2119,3 +2119,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 
 - [x] Extended Worker/local-D1 RPC coverage to corrupt a multi-hop snapshot and remove a terminal fulfillment event; the reader must reject both. Added repeat-preview digest determinism assertion and no-financial-write state comparison.
 - [ ] Extend adversarial coverage to tampered reserve rows and invalid registration ancestry states; then review the complete preview/settlement boundary before any writer work.
+
+- [x] Evidence reader now cross-checks route-intent, journey-session and fulfilled-evidence counts against the joined intent row; orphan journey/evidence records or an intent without its joined journey fail closed instead of being treated as an ordinary sale.
