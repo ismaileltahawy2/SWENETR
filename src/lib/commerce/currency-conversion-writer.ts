@@ -179,8 +179,12 @@ export async function persistCurrencyConversion(
     throw new Error("Currency minor-unit precision does not match runtime currency metadata");
   }
 
-  const existing = await readExisting(db, requested);
-  const decision = validateCurrencyConversionWrite(requested, snapshot, existing);
+  // Re-check immediately before validation/insertion: another request may
+  // have committed the immutable row after the first retry-first lookup.
+  const existing = await findExistingCurrencyConversionForRetry(db, requested);
+  if (existing) return { outcome: "reused", record: existing };
+
+  const decision = validateCurrencyConversionWrite(requested, snapshot, null);
   if (decision.outcome === "reuse") {
     return { outcome: "reused", record: decision.record };
   }
@@ -229,16 +233,11 @@ export async function persistCurrencyConversion(
     // immutable match may be treated as a successful retry; never overwrite.
     let winner: ExistingCurrencyConversion | null;
     try {
-      winner = await readExisting(db, requested);
+      winner = await findExistingCurrencyConversionForRetry(db, requested);
     } catch (readError) {
       throw new Error("Currency conversion write outcome is indeterminate; retry safely after checking the record", { cause: readError });
     }
     if (!winner) throw insertError;
-
-    const retry = validateCurrencyConversionWrite(requested, snapshot, winner);
-    if (retry.outcome !== "reuse") {
-      throw new Error("Currency conversion conflict could not be reconciled safely", { cause: insertError });
-    }
-    return { outcome: "reused", record: retry.record };
+    return { outcome: "reused", record: winner };
   }
 }
