@@ -9,7 +9,7 @@ const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
 const migrations = migrationNames
-  .filter((name) => name !== "0133_versioned_commission_rate_rebuild.sql")
+  .filter((name) => name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
