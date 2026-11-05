@@ -1,9 +1,13 @@
 /**
- * Current SWENETR order-pricing contract.
+ * Merchant-listed gross/basis calculation only.
  *
- * The customer pays the merchant-listed price multiplied by quantity. SWENETR
- * commission is calculated separately from the immutable gross sale basis.
- * This module intentionally has no dependency on the legacy included-price helper.
+ * This helper preserves the merchant's unit price and calculates the immutable
+ * gross sale basis. It does NOT calculate the buyer's final fee-inclusive
+ * payable total. The buyer-paid 2.50% commission is a separate amount and must
+ * be added through the versioned buyer-commission snapshot contract.
+ *
+ * The legacy payable* property names below are retained for compatibility;
+ * they represent merchant gross only, not the final buyer payable total.
  */
 export type MerchantListedOrderPrice = {
   baseUnitMinor: number;
