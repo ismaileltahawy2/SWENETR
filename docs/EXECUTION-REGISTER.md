@@ -1941,3 +1941,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Add Worker/D1 tests for shared-edge reuse, A → B → C, separate upstream paths sharing B → C, intermediate stockout, multiple candidate selection, tampered path, same-key/different-path, and injected rollback.
 - [ ] Add populated-upgrade and database trigger tests; retain legacy single-edge evidence without inferred backfill.
 - **Boundary:** documentation and source-map correction only. No migration, backfill, API writer, route resolution, reward insertion, reserve reclassification, payout, historical restatement, or deployment was performed.
+
+
+## Storefront-to-journey source review — 2026-11-05
+
+- [x] Inspected `src/routes/index.tsx` and `tests/stockout-route-storefront-contract.test.ts`.
+- [x] Confirmed the storefront currently exposes an optional single-edge `stockoutRouteId` dropdown and passes one route ID to `placeOrder`; it does not render or submit a multi-hop journey.
+- [x] Confirmed `listPublicStockoutRouteOptions` filters for `receiving.stock>0`, so it cannot by itself surface an upstream edge whose receiver has since become out of stock and should be traversed through a downstream edge.
+- [x] Added storefront and static-contract-test impact to `docs/P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md`.
+- [ ] Design a server-resolved journey receipt and checkout retry contract before changing the storefront selector.
+- **Boundary:** source review and documentation only; no UI, API, migration, or runtime behavior changed.
