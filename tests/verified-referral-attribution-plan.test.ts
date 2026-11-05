@@ -45,8 +45,8 @@ test("composes independent verified tree and horizontal route channels without r
 test("only a positively identified missing ancestry may be treated as no tree attribution", () => {
   const plan = buildVerifiedReferralAttributionPlan({
     allocationReferralShareMinor: 40,
-    referralTreeShareMinor: 20,
-    transactionReferralShareMinor: 20,
+    referralTreeShareMinor: 0,
+    transactionReferralShareMinor: 40,
     ancestry: {
       ok: false, reason: "no_referral_attribution",
       rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
@@ -54,8 +54,10 @@ test("only a positively identified missing ancestry may be treated as no tree at
     fulfilledJourneyHops: journey,
   });
   expect(plan.treeRewards).toEqual([]);
-  expect(plan.treeSurplusMinor).toBe(20);
-  expect(plan.transactionRewards.map((item) => item.merchantId)).toEqual(["merchant-a", "merchant-b"]);
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.transactionRewards.map((item) => [item.merchantId,item.amountMinor])).toEqual([
+    ["merchant-a",20],["merchant-b",20],
+  ]);
 });
 
 test("held, reversed, malformed, or cyclic ancestry fails closed rather than becoming surplus", () => {
