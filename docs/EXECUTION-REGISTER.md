@@ -2198,3 +2198,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Added `tests/buyer-paid-commission-order-snapshot-migration.test.ts`; updated commerce security and adaptation checks. Styling distinguishes the fee line.
 - Exact working-branch head `241b1c3713a0b174442da1abda6a1f8e6949a89f`: CircleCI `ci/circleci: verify = success`.
 - **Evidence boundary:** this is CI evidence for the current branch, not a local Bun run, live Worker/D1 concurrency test, production schema migration, payment collection, payout, or financial restatement. Those remain unverified/disabled.
+
+
+## 2026-11-05 — Owner-only paginated historical commission batch preview
+
+- Added `getOwnerCommissionRateRestatementBatchPreview` as a GET-only owner endpoint with stable offset pagination (1–250 rows/page), exact BigInt page aggregates, and per-source preview rows.
+- It filters eligible fulfilled orders, quarantines non-fulfilled/terminal/mismatched source rows, and marks source allocations already present in the preview ledger. It does not write preview rows or financial records.
+- Financial boundary is explicit: no receivable/payable writes by this endpoint, cash collection is `null`/unverified rather than falsely asserted as zero, and posting/collection/settlement are disabled.
+- Added static security coverage and adaptation checks for authorization, pagination, filtering, and read-only behavior. Exact-head CircleCI was pending at the time of this register update.
+- Full-project totals require walking every page; current response aggregates are page-scoped only.
