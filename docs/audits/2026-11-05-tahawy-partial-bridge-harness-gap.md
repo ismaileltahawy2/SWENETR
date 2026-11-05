@@ -63,7 +63,7 @@ The real schema/source contracts are materially stronger:
 
 - Migration 0064 defines referral-tree rewards with `beneficiary_user_id`, `order_id`, `allocation_id`, `amount_minor`, `currency`, and immutable attribution facts.
 - Migration 0069 defines Association TAHAWY rewards with `merchant_id`, `order_id`, `allocation_id`, `amount_tahawy`, and `currency`.
-- Migration 0116 binds a new aggregation claim to the correct held source beneficiary/account.
+- Migration 0116 contains a source-status predicate, but direct SQL review and the new realistic harness show it does **not** reject a source/account beneficiary mismatch; it also permits claims against already-cancelled/reversed sources because those statuses are excluded from its rejection predicate.
 - Migration 0117 requires the source order to be fulfilled.
 - Migration 0119 requires the claim's source minor amount and currency to match the source entitlement (for Association, via its matching `association_pool_rewards` row).
 - Migration 0072 binds a legacy full reversal to its claim across account, route, source family/id, full TAHAWY amount, source amount, currency, minor digits, FX snapshot tuple, and choice-policy version.
@@ -77,7 +77,7 @@ This is a harness limitation, not evidence that a live financial row was corrupt
 1. Build disposable source fixtures with the real columns and required foreign-key parents for referral-tree and Association rewards. Do not silently substitute reduced source tables.
 2. Apply the actual prerequisite schema and guards needed by migrations 0072, 0079, 0116, 0117, and 0119. If the complete migration chain is too large for this focused harness, create a separate explicitly named integration harness that applies the real prerequisite migrations in order; do not label a stubbed harness as equivalent.
 3. Insert valid claims only through fixtures that satisfy beneficiary/account, source family/id, fulfilled order, source amount, and currency checks.
-4. Add direct-SQL negative cases for beneficiary/account mismatch, source amount mismatch, currency mismatch, missing/unfulfilled order, and wrong source family. Confirm each rejection is caused by the database boundary.
+4. Correct migration 0116 in a new, separately reviewed migration: require an exact source row whose beneficiary/account equals `NEW.account_user_id`, whose status is exactly `held`, and whose source family matches. Reject missing, cancelled, or reversed sources. Add direct-SQL regression tests proving each rejection.
 5. Keep the partial compensation table bound by FK to one exact claim. If future schema copies any claim context into partial rows, compare every copied field against the referenced claim in SQL; never accept caller-provided context as authority.
 6. Preserve tests for exact cumulative cap, exact completion, legacy/partial mutual exclusion, malformed canonical TAHAWY strings, idempotency replay/conflict, append-only behavior, and rollback.
 7. Add a Worker/D1 integration test for distinct-key concurrent attempts against the same claim, followed by authoritative readback. A serial in-memory SQLite test is not a concurrency proof.
@@ -87,7 +87,8 @@ This is a harness limitation, not evidence that a live financial row was corrupt
 
 - CI: passed on the exact reviewed head `8a1e53a0e87b0352c79b5b8abcb010f51a7ed7a4`.
 - Prototype tests: present in the test suite; no separate local test command was run during this audit.
-- Harness equivalence to real source schema and 0116/0117/0119: not proven.
+- Focused 0072/0079/0116/0117/0119 source-context harness: added; it uses realistic relevant source columns but is not a full clean migration replay.
+- Migration 0116 beneficiary and terminal-source guards: defect reproduced; corrective migration not implemented.
 - Production partial-compensation schema/writer: not implemented or authorized.
 - D1 concurrency and exact primary readback: not proven.
 - Currency precision release provenance: remains a blocker.
