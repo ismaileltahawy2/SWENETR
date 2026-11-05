@@ -2137,3 +2137,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added Worker/local-D1 RPC coverage that inserts an existing held transaction-referral reward and verifies the preview fails closed without writing.
 
 - [x] Expanded the materialization guard to include both referral reward ledgers and both minor-unit/TAHAWY referral-surplus ledgers for the same allocation. The RPC test now compares complete financial snapshots before and after the rejected preview.
+
+- [x] Expanded the owner evidence-preview materialization guard to reject pre-existing `commission_referral_settlements` headers and `commission_reserve_reclassifications`, including an interrupted `preparing` settlement, in addition to reward and surplus destinations.
+- [x] Replaced the prior direct reward-row fixture with a schema-valid `preparing` settlement fixture. The test snapshots settlement/reclassification ledgers before and after preview to prove the reader does not mutate them.
