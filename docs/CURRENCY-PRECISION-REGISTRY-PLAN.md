@@ -633,3 +633,13 @@ Official SIX ISO 4217 page review confirms SIX is the ISO 4217 Maintenance Agenc
 The separate SIX Exfeed Market Data Licensing Agreement contains prior-permission and licensed-redistribution provisions for Information Products under that agreement. Its applicability to the public ISO 4217 List One service is not established by the reviewed page and must not be treated as a definitive license ruling for List One. Record the legal question as unresolved and seek written clarification from SIX if SWENETR will redistribute a copied dataset or expose a raw list endpoint.
 
 Recommended interim design: keep only the minimum reviewed attributes needed for internal precision validation; retain source URL, publication date, retrieval timestamp, parser version and SHA-256; do not expose or redistribute the raw source file; and keep the supported-currency allowlist as a separate SWENETR policy decision.
+## Runtime metadata drift diagnostic — 2026-11-05
+
+Compared all coded List One rows with numeric minor units against a local diagnostic runtime (Node.js v22.16.0, ICU 77.1). This is not the production Bun/Cloudflare runtime and is not a CI test; it is evidence that a runtime Intl lookup can disagree with a dated authoritative release.
+
+- Compared 264 source rows representing 165 distinct codes with numeric minor units.
+- Found 13 distinct code mismatches: AFN, ALL, IRR, IQD, KPW, LAK, LBP, MGA, MMK, RSD, SOS, SYP, and YER.
+- For these codes the uploaded List One specifies 2 digits except IQD (3), while this runtime's Intl currency formatter resolved 0 digits.
+- No source code in this list failed to construct an Intl formatter in this diagnostic.
+
+Conclusion: runtime `Intl.NumberFormat().resolvedOptions().maximumFractionDigits` is not a suitable source of record for immutable financial precision. The current resolver may silently encode ICU version drift into persisted conversion/ledger snapshots. A future registry must bind an explicit source release and must not auto-correct old rows. Before changing the active resolver, reproduce this comparison against the exact Bun and Cloudflare/Workers runtime versions used by the project, and add deterministic regression tests for these 13 codes. This diagnostic does not justify a blanket override until upstream source authenticity and the intended ISO List One interpretation are approved.
