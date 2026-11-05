@@ -76,11 +76,11 @@ describe("referral settlement destination projection", () => {
 
   test("keeps different surplus reasons as separate destinations", () => {
     const plan = buildReferralSettlementPlan({
-      allocationReferralShareMinor: 7,
+      allocationReferralShareMinor: 8,
       referralTreeShareMinor: 3,
-      transactionReferralShareMinor: 4,
+      transactionReferralShareMinor: 5,
       verifiedRootToLeafUserIds: [],
-      verifiedEligibleMerchantIds: ["merchant-a","merchant-b","merchant-c"],
+      verifiedEligibleMerchantIds: ["merchant-a","merchant-b"],
     });
     const result = buildReferralSettlementDestinations({
       orderId: "order-mixed", allocationId: "allocation-mixed", currency: "EGP",
@@ -94,7 +94,7 @@ describe("referral settlement destination projection", () => {
       { reason: "no_referral_attribution", amountMinor: 3, componentAmounts: [{ componentKey: "referral_tree", amountMinor: 3 }] },
       { reason: "referral_minor_unit_remainder", amountMinor: 1, componentAmounts: [{ componentKey: "transaction_referral", amountMinor: 1 }] },
     ]);
-    expect(result.totalReclassifiedMinor).toBe(7);
+    expect(result.totalReclassifiedMinor).toBe(8);
   });
 
   test("rejects unverified ancestry and mismatched journey executor", () => {
