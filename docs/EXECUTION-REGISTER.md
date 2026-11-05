@@ -2104,3 +2104,9 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added a pure order-bound referral settlement evidence validator matching the existing reserve schema (`commission_reserves`, `held_for_review`, `reserved`), two held referral component accruals, and same-order journey fulfillment evidence.
 - [x] Added tests for cross-binding, reserve mismatch, non-held accruals, journey mismatch, unfulfilled order and referral-pool mismatch.
 - [ ] Implement trusted D1 evidence loader and same-order ancestry/journey reads; no database writer or financial mutation is enabled.
+
+
+- [x] Added owner-only read-only D1 evidence preview keyed only by order ID; binds exactly one fulfilled allocation, both held referral TAHAWY accruals, referral reserve, server-loaded ancestry, and order-bound journey snapshot/hops/evidence.
+- [x] Bound preview to commission-rate-v2-250bp and commission-split-v2-50-20-20-10; validated stored path snapshot reconstruction and terminal product/merchant.
+- [ ] Run and pass CI; add D1 integration tests for forged/missing hops, ancestry status tampering, allocation/reserve cross-binding and repeated preview determinism.
+- [ ] Keep the settlement writer and payout disabled until the read-only evidence gate and rollback/replay tests pass.
