@@ -321,3 +321,34 @@ A second retrieval route successfully fetched the official XML endpoint through 
 **Permitted conclusion:** the official source currently presents EGP with numeric code 818 and minor unit 2 in the extracted view. This is research evidence only. It does not create an internal SWENETR registry row or `egp-v2`, does not independently validate the existing `egp-v1` release, and does not authorize any migration, seed, currency activation, historical backfill, or runtime writer change.
 
 **Next evidence step:** obtain the exact original XML response bytes from an origin-preserving download path; preserve headers and retrieval timestamp; compute SHA-256 locally; parse with an XML parser; validate schema and selected/excluded rows against the raw artifact; then submit the evidence package for separate owner review/activation. Do not substitute this normalized extraction for the raw source artifact.
+
+
+## Exact referral-settlement writer review — 2026-11-05 00:57Z
+
+**Scope:** static inspection of `src/lib/commerce/referral-settlement-writer.ts` and `src/lib/commerce/referral-settlement-sql.ts` at the reviewed PR branch. No code or schema changed in this review.
+
+### Confirmed writer facts
+
+- `buildExpectedSettlement` loads verified referral attribution, then independently reads the fulfilled order and allocation currency/referral share. Its source query selects `a.currency` and `a.referral_share_minor`; it does not select or validate `currency_minor_digits` or `currency_definition_version` because those fields are not yet present in the production schema.
+- The expected settlement header stores allocation/order/reserve identity, idempotency key, currency, and attribution snapshot. It has no source precision tuple.
+- The writer materializes these amount-bearing destinations from the same allocation context: `commission_reserve_reclassifications`, `referral_tree_rewards`, `referral_tree_reward_path_contributions`, `transaction_referral_rewards`, and referral-bucket `budget_surplus_entries`. Each currently carries `amount_minor` and `currency`, but not a precision exponent or definition release.
+- The `commission_referral_settlements` header carries currency but no monetary amount; nevertheless its currency must be bound to the exact allocation tuple once that tuple exists.
+- `transaction_referral_reward_route_participants` has no amount column. It should remain identity/role evidence linked to its reward and settlement; it does not need duplicate precision columns unless its schema later gains a monetary amount.
+- `exactReadback` selects and compares amount/currency and identity fields for the header and each destination family. It currently cannot compare exponent/release ID. Once tuple columns are introduced, merely adding them to inserts is insufficient: every SELECT projection, expected row, `sameRows` key list, header equality check, and retry/readback identity must include both values.
+- `referral-settlement-sql.ts` owns the bulk insert column allow-list for the destination families. The coordinated change must update that allow-list and its serialized row objects together; a partial update can silently omit tuple fields from bulk inserts.
+
+### Required atomic propagation contract
+
+When implementation is approved, the writer must obtain the immutable tuple only from the exact `commission_allocations` row already verified against the fulfilled order. It must carry `(currency, currency_minor_digits, currency_definition_version)` unchanged into the settlement header, reserve reclassifications, tree rewards, tree path contributions, transaction rewards, and referral Budget Surplus entries. All child writes must be guarded against the same allocation; route-role evidence remains linked by reward/settlement identity. The D1 batch must preserve its current all-or-nothing settlement header, destination, reserve-consumption and audit behavior. Retry/readback must compare the complete tuple, not just currency and amount.
+
+### Missing acceptance cases now explicit
+
+1. A valid allocation tuple is copied unchanged to all five amount-bearing destination families and the settlement header.
+2. Each destination family independently rejects NULL precision, NULL definition version, wrong exponent, wrong definition version, and a tuple that differs from the parent allocation.
+3. A settlement header with a mismatched tuple is rejected even when all child rows match.
+4. An exact retry with the same tuple succeeds through primary readback; a retry with a changed release ID or exponent conflicts.
+5. Injected failure after any destination insert rolls back the header, all destination rows, reserve consumption, and audit together.
+6. A legacy allocation with unknown precision cannot start a new precision-dependent referral settlement; historical rows remain unchanged and are not assigned a guessed tuple.
+7. The test must exercise the actual Worker/D1 writer and database guards. Pure helper tests or isolated trigger fixtures alone do not prove the production batch path.
+
+**Disposition:** this closes a source-review detail, not implementation. No migration, handler, settlement, payout, or financial record changed. Existing local D1 tuple prototypes do not yet prove referral-settlement tuple propagation or hosted D1 concurrency. The registry/source tuple approval gates remain in force.
