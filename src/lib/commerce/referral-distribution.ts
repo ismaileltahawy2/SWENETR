@@ -43,7 +43,7 @@ export function distributeReferralTreePool(
   const weights = verifiedRootToLeafUserIds.map((userId, index) => ({
     userId,
     depthFromRoot: index,
-    weight: 1n << BigInt(index),
+    weight: 1n << BigInt(verifiedRootToLeafUserIds.length - index - 1),
   }));
   const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0n);
   const parts = weights.map((item) => {
@@ -111,7 +111,7 @@ export function distributeReferralTreePoolTahawy(
   const weights = verifiedRootToLeafUserIds.map((userId, index) => ({
     userId,
     depthFromRoot: index,
-    weight: 1n << BigInt(index),
+    weight: 1n << BigInt(verifiedRootToLeafUserIds.length - index - 1),
   }));
   const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0n);
   const parts = weights.map((item) => {
