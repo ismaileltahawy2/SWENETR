@@ -2215,3 +2215,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Deterministic source/target idempotency plus unique constraints protect duplicate/concurrent calls. Success requires the reconciliation view to report five components and `balanced`; incomplete existing previews are never overwritten.
 - The endpoint writes only to the two preview tables. It creates no buyer receivable, cash collection, commission allocation, reserve, reward, beneficiary payable, TAHAWY accrual, payout, or settlement. Cash evidence remains unverified/null.
 - Added static security and adaptation checks for the owner gate, source eligibility, atomicity, idempotency and preview-only write boundary. Exact-head CI pending at this checkpoint.
+
+
+## 2026-11-05 — Legacy commission PR compatibility review
+
+- Reviewed changed-file lists and policy/runtime source for open Draft PRs #50, #51, #52, #29, #30 and #35.
+- #50/#51/#52 form a superseded commission snapshot chain: PR #50 computes a 50/50 buyer/seller fee split, contradicting the approved buyer-pays-full-fee decision. PR #51 adds a competing snapshot migration; PR #52 integrates that incompatible policy into runtime.
+- #29 is a standalone uplift calculator; #30 implements the obsolete 1% project price uplift and must not be merged into the separate-fee model. #35 is an older broad baseline and requires isolated requirement-level porting only.
+- Recorded the compatibility matrix in `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md`. No PR was merged/closed and no branch was deleted.
