@@ -584,7 +584,7 @@ This checkpoint narrows and updates several earlier observations. It is not a cl
 ### Acceptance work still required
 
 - Complete repository-wide import/call graph and database writer inventory, including indirect imports and scripts.
-- Record deployed Bun/Cloudflare runtime ICU/CLDR metadata from the actual execution environment; a local Node diagnostic is not a substitute.
+- Record pinned Bun and local Workerd ICU/CLDR metadata from CI, then separately establish whether the deployed Cloudflare runtime reports the same metadata; local Workerd is not proof of production runtime identity.
 - Select an authoritative dataset and document source, version, update cadence, licensing/redistribution permission, and effective-date policy.
 - Design additive immutable release/entry tables and source-time provenance only after the source decision; preserve legacy rows as `legacy_unknown`.
 - Add clean-install and populated pre-migration upgrade tests, writer/read-path compatibility, retry equality, and mismatch/fail-closed tests before any activation.
@@ -593,3 +593,13 @@ This checkpoint narrows and updates several earlier observations. It is not a cl
 ### Raw-byte revalidation note — 2026-11-05
 
 The same Library artifact was materialized without conversion and re-hashed in the current audit. SHA-256 and byte length match the prior record exactly. XML parsing confirms no conflicting code→numeric-code or code→minor-unit mappings. This closes the retained-file integrity/reproducibility check, but not independent origin authentication, licensing, or activation. The 13 Node v22.16.0 / ICU 77.1 mismatches remain diagnostic-only; Bun and the Cloudflare Worker runtime must be measured separately before any resolver replacement.
+
+
+### Pinned Bun and local Workerd diagnostic — 2026-11-05
+
+- Added a source-labelled 18-code regression vector extracted from the retained List One XML, including EGP, zero-/three-/four-digit examples, and fund examples. The fixture has unique codes and bounded precision; it is a diagnostic vector, not an activated registry.
+- Pinned CircleCI to Bun `1.4.4`; the project lockfile pins Wrangler `4.151.1`. The Cloudflare build branch now runs `bun run test:currency-precision-runtime` after `build:cloudflare` and `check:server-transport`.
+- The diagnostic compares the pinned Bun runtime with Wrangler local development / local Workerd, records reported Node/ICU/Workerd versions where exposed, validates exact code coverage, and stores `test-results/currency-precision-runtime.json` as a CircleCI artifact.
+- Added unit coverage for the diagnostic vector and collector. CircleCI `ci/circleci: verify` passed for exact commit `578c95f4a9efb88121de8692a44348b7701355c6` ([workflow/job](https://app.circleci.com/workflow/33d1161b-cf30-4b0d-8254-ba76b93058e2/job/51851f68-f1d3-4cd0-bc09-b4deac891264)).
+- The job page requires CircleCI login in the available inspection session, so the JSON artifact's measured precision values have not been independently read back here. CI success proves the diagnostic command completed and wrote its artifact; it does not prove that Bun and Workerd match the XML or each other. No mismatch count or runtime precision outcome is asserted.
+- This is local Workerd evidence, not deployed Cloudflare production-runtime evidence. The current Intl resolver remains unchanged; no registry release, non-EGP activation, conversion settlement, or historical precision rewrite was performed.
