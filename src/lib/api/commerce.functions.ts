@@ -1103,7 +1103,14 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
       status:x.status,amountTahawy:x.amount_tahawy,ruleVersion:x.rule_version,
     })),
-    referralReserve:reserves[0],journey,attribution,
+    referralReserve:{
+      id:reserves[0].id,
+      allocationId:reserves[0].allocation_id,
+      bucketKey:reserves[0].bucket_key,
+      reason:reserves[0].reason,
+      status:reserves[0].status,
+      amountMinor:reserves[0].amount_minor,
+    },journey,attribution,
   };
   const validation = validateReferralSettlementEvidence(evidence);
   if (!validation.ok) return { ok:false as const,reason:validation.reason };
