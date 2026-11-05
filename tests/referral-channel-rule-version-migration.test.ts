@@ -61,7 +61,7 @@ function insertAllocation(db: Database, orderId: string, id: string, channelRule
     "transaction_referral_share_tahawy", "association_share_tahawy", "tahawy_rule_version",
     "rule_version",
   ];
-  const values: unknown[] = [
+  const values: (string | number)[] = [
     id, orderId, "commission:" + orderId, "EGP", 8_000, 200,
     "commission-rate-v2-250bp", 100, 80, 20, 40, 40,
     "20000000000", "10000000000", "4000000000", "4000000000", "2000000000",
