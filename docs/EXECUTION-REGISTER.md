@@ -2649,3 +2649,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added tests for verified present, verified absent, executor exclusion, and digest mismatch rejection.
 - [ ] Adapter is not a database loader and is not wired into fulfillment, V3 persistence, replay, or financial writes. Inputs must come only from the server-side persisted journey verifier.
 - [ ] Horizontal customer remains without an independently persisted source; V3 cannot activate until that fourth path is defined and loaded.
+
+
+### Horizontal merchant adapter hardening — 2026-11-06
+
+- [x] Expanded the V3 adapter to verify the session's fulfilled order, starting route, terminal hop, journey ID on every hop, predecessor sequence, intent ID/route/path digest, fulfilled-evidence route/intent/terminal-hop IDs, and terminal product/canonical-product match to the order.
+- [x] The adapter now recomputes the canonical route snapshot SHA-256 before returning verified-present evidence; no client-supplied hop data is trusted by this adapter.
+- [ ] These newest hardening changes require a fresh exact-head CI result. The prior successful CI status applies only to its recorded SHA.
