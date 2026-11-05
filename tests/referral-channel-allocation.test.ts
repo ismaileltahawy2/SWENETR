@@ -6,6 +6,8 @@ import { join } from "node:path";
 import {
   resolveReferralChannelMinorShares,
   resolveReferralChannelTahawyShares,
+  resolveIndependentReferralMechanismMinorShares,
+  resolveIndependentReferralMechanismTahawyShares,
 } from "../src/lib/commerce/referral-channel-allocation";
 
 describe("referral channel allocation", () => {
@@ -81,4 +83,47 @@ test("migration 0155 preserves legacy fixed-channel version for existing allocat
   } finally {
     db.close();
   }
+});
+
+
+describe("V3 independent vertical and horizontal referral mechanisms", () => {
+  test("does not transfer a missing horizontal pool into the vertical pool", () => {
+    expect(resolveIndependentReferralMechanismMinorShares(10, 0, true)).toEqual({
+      referralTreeShareMinor: 10,
+      transactionReferralShareMinor: 0,
+    });
+  });
+
+  test("does not transfer a missing vertical pool into the horizontal pool", () => {
+    expect(resolveIndependentReferralMechanismMinorShares(0, 10, true)).toEqual({
+      referralTreeShareMinor: 0,
+      transactionReferralShareMinor: 10,
+    });
+  });
+
+  test("keeps both independent 20% mechanisms unchanged when both are present", () => {
+    expect(resolveIndependentReferralMechanismMinorShares(10, 10, true)).toEqual({
+      referralTreeShareMinor: 10,
+      transactionReferralShareMinor: 10,
+    });
+  });
+
+  test("unverified evidence is not interpreted as absence or reallocated", () => {
+    expect(resolveIndependentReferralMechanismMinorShares(10, 10, false)).toEqual({
+      referralTreeShareMinor: 10,
+      transactionReferralShareMinor: 10,
+    });
+  });
+
+  test("preserves exact independent TAHAWY mechanism pools", () => {
+    expect(resolveIndependentReferralMechanismTahawyShares(100n, 200n, true)).toEqual({
+      referralTreeShareTahawy: 100n,
+      transactionReferralShareTahawy: 200n,
+    });
+  });
+
+  test("rejects invalid independent mechanism amounts", () => {
+    expect(() => resolveIndependentReferralMechanismMinorShares(-1, 0, true)).toThrow(RangeError);
+    expect(() => resolveIndependentReferralMechanismTahawyShares(-1n, 0n, true)).toThrow(RangeError);
+  });
 });
