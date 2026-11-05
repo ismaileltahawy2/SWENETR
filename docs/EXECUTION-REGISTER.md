@@ -1888,3 +1888,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added the corresponding scope and evidence note to `docs/REAL-WORKER-D1-INTEGRATION-TEST-PLAN.md`.
 - [ ] Documentation-only execution-register update is on the current branch; verify its resulting head CI before treating that exact head as green.
 - **Boundary:** local disposable D1 only. Remote D1 concurrency, production behavior, payout, and financial settlement remain unverified/unauthorized.
+
+
+## Currency precision writer-boundary revalidation — 2026-11-05
+
+- [x] Rechecked the active branch-head source paths for product creation, TAHAWY aggregation claims, fulfilled-order reporting conversion, and the immutable conversion writer.
+- [x] Corrected the inventory: product creation is currently EGP-only at two minor digits; TAHAWY aggregation-choice claims now explicitly reject non-EGP sources and persist two digits; neither path currently uses runtime Intl precision lookup.
+- [x] Confirmed the reporting-only FX conversion path still resolves precision from runtime Intl and persists the digits without a currency-registry release/version. Retry logic reuses immutable stored digits and amount after source/rate identity checks.
+- [x] Recorded the bounded evidence and remaining source/licensing/runtime/call-graph gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- [ ] Complete exhaustive indirect-writer/call-graph inventory and identify/pin actual deployed ICU/CLDR metadata before designing or seeding a currency registry.
+- **Boundary:** documentation-only audit. No schema migration, currency enablement, FX execution, TAHAWY issuance, settlement, or historical rewrite was performed.
