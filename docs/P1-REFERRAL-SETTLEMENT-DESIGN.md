@@ -354,3 +354,11 @@ Source review of `src/lib/api/commerce.functions.ts` and migrations `0010`, `001
 - Journey expiry, customer-initiated cancellation, merchant rejection, return eligibility/windows, refund amounts, and post-fulfillment referral reversal remain unresolved product/accounting decisions. No migration or runtime writer is authorized by this source review.
 
 Acceptance tests required before journey lifecycle implementation: cancel pending journey; cancel accepted journey; reject cancellation after allocation; exact-once stock restoration and cancellation event; same reusable route edge used by a second independent journey after the first is cancelled; fulfilled journey terminal replay; no invented rejected/returned transition; no route-edge mutation; and compensation-only handling for any future post-fulfillment return.
+
+### Journey-session lifecycle proposal — 2026-11-05
+
+The journey is order-scoped and must remain separate from reusable route edges. Proposed states for the currently supported order lifecycle only: resolved → order_pending → fulfilled or resolved → order_pending → cancelled. Fulfilled and cancelled are terminal. No rejected, returned, refunded, or expired state is proposed because the current order API/schema has no corresponding workflow; unresolved abandonment/expiry policy must not be invented.
+
+Order placement must bind one session to one order, terminal hop and immutable path snapshot in the same atomic batch as stock reservation, order creation/event and route intent. Pre-allocation merchant cancellation must atomically restore stock once, cancel the order, terminalize only that session and append its journey audit fact. Fulfillment must atomically persist allocation, immutable path evidence, session terminal-success state and audit fact. Both paths require exact compare-and-set/sentinel guards. Neither changes the reusable route edge; another session may reuse it. A cancelled or fulfilled session cannot be rebound or reopened. Returns/refunds require a separate authorized compensating-ledger design.
+
+This remains a design proposal. Add Worker/D1 failure-injection tests for every partial-write boundary, route reuse across two sessions, cancelled-session non-reuse, fulfilled replay and cancellation-after-allocation rejection before implementing the migration/writers.
