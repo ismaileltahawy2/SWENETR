@@ -512,3 +512,12 @@ The current evidence-based snapshot is recorded in `docs/REPOSITORY-INVENTORY-AN
 6. Keep payment collection, receivable posting, reserve release, beneficiary payouts, historical restatement execution and public deployment disabled until their separate approval/evidence gates pass.
 
 The historical 1% → 2.5% workstream now has a pure calculator, an owner-only paginated read preview, and an owner-only immutable preview-record writer. These are planning/evidence records only. They do not create receivables, cash collections, beneficiary payables or TAHAWY movements. Historical financial execution remains a separate blocked gate.
+
+
+## Fulfillment-to-order-snapshot binding — API checkpoint (2026-11-05)
+
+The fulfillment handler now loads the complete persisted buyer-paid commission snapshot and calls `hasValidBuyerPaidCommissionOrderSnapshot` before either a new fulfillment allocation or a fulfilled-order replay can proceed. The validator checks merchant unit price × quantity, merchant gross and commission basis, policy v4, ordinary-sale kind, 250bp rate version, buyer-full-fee payer version, buyer payer, 50/20/20/10 split version, fee totals, zero seller fee, buyer payable total and seller net. Missing/legacy/partial/mismatched snapshots fail closed before any financial allocation write.
+
+The Worker/D1 fixture orders that exercise fulfillment now carry the same explicit snapshot. The exact working-branch head `8f9a3182a992ece7c7bc6a904317b7df9a449ac9` passed CircleCI, including the complete test suite and actual local Worker/D1 RPC harness.
+
+**Still open:** add a database-level allocation/fulfillment trigger that cross-checks allocation rate/split/gross against the order snapshot (API validation exists; direct SQL bypass protection is not yet complete), and run production-like D1 concurrency tests. Legacy orders without a snapshot remain quarantined from new fulfillment until separately reconciled.
