@@ -1272,6 +1272,17 @@ VALUES
   if (missingEventStateAfter !== missingEventStateBefore) {
     throw new Error("Rejected missing-event preview changed financial facts.");
   }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_fulfilled_evidence_no_delete; DELETE FROM stockout_route_fulfilled_evidence WHERE order_id='" + routedOrderId + "';"]);
+  const missingEvidenceStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const missingFulfillmentEvidencePreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (missingFulfillmentEvidencePreview.response.status >= 500 || !missingFulfillmentEvidencePreview.body.includes("journey_mismatch")
+    || missingFulfillmentEvidencePreview.body.includes("readOnly")) {
+    throw new Error("Missing order-bound fulfillment evidence was not rejected: " + missingFulfillmentEvidencePreview.body.slice(0, 1200));
+  }
+  const missingEvidenceStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (missingEvidenceStateAfter !== missingEvidenceStateBefore) {
+    throw new Error("Rejected missing-evidence preview changed financial facts.");
+  }
   console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot and missing fulfillment event without financial writes.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status) SELECT 'rpc-preview-existing-settlement',a.id,o.id,cr.id,'rpc-preview-existing-settlement',a.currency,'test-only-existing-settlement','preparing' FROM commission_allocations a JOIN orders o ON o.id=a.order_id JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral' WHERE o.id='rpc-order-fulfill' AND o.status='fulfilled' AND a.rule_version='commission-split-v2-50-20-20-10';"]);
