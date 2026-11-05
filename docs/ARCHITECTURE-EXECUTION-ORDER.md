@@ -334,3 +334,6 @@ Added a pure calculator at `src/lib/commerce/commission-restatement-preview.ts`.
 ## Owner-only read-only restatement preview endpoint — 2026-11-05
 
 Added `getOwnerCommissionRateRestatementPreview` as a GET server function. It requires the configured owner identity, loads one source allocation by ID, and returns the pure 1%-to-2.5% preview only for a verified historical v1 rate/split snapshot. It does not persist the preview or create any receivable, collection, payout, or balance movement. Exact-head CI is pending.
+## Exact-head verification update — 2026-11-05
+
+CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dce281586ad2141a13e8f0a9`. The configured verification job passed after the owner-only GET preview endpoint and its static authorization/read-only contract test were added. This verifies that exact code/test SHA; later documentation-only commits must be checked independently.
