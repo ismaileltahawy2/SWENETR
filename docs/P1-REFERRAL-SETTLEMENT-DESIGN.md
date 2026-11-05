@@ -561,3 +561,10 @@ Applied the approved channel rule at commission allocation time, not as a post-h
 The same effective split is applied to minor-currency allocation fields and TAHAWY component accruals. Fulfillment validates the persisted route session/hop snapshot before recognizing a horizontal channel; the final executing merchant remains excluded. Fulfillment replay and settlement evidence loading recompute and verify the same path-aware split, preventing a fixed 10%/10% assumption from rejecting or misreading valid sole-path allocations.
 
 Added pure policy tests and updated Worker/D1 integration scenarios. The tests now prove: no verified paths → 5+5 components to surplus; tree-only → full 10 to the verified ancestor; one-hop merchant route only → full 10 to the origin merchant; A→B→C only → 5 to A and 5 to B, with C excluded; both channels present → the configured 5+5 split. Exact commit `c1ef6f1222a4d84992ab3187b026c98d1cbda88d` passed CircleCI `ci/circleci: verify`.
+
+
+### Append-only referral channel rule version — 2026-11-05
+
+Persisted the channel policy independently from the commission split/rate in `commission_allocations.referral_channel_rule_version`. The additive migration is `0155_referral_channel_rule_version.sql`, deliberately sequenced after the existing 0153–0154 migrations; it defaults existing rows to `referral-channel-v1-fixed-10-10` and permits new allocations to explicitly store `referral-channel-v2-full-share-to-sole-verified-path`. New fulfillment writes V2. Historical allocation replay and settlement evidence use the stored version, so old rows keep their original 10% + 10% interpretation and are never silently restated.
+
+Local D1 migration smoke checks now assert that the column exists and that the database default preserves V1. Worker RPC coverage asserts that a newly fulfilled V2 allocation persists the V2 identifier while its verified vertical path receives the full referral pool. The D1 harness remains strictly local-only; no remote or production migration has been applied.
