@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { collectCurrencyPrecision } from "./currency-precision-runtime-cases.mjs";
 
 if (!process.versions.bun) {
@@ -139,7 +139,10 @@ try {
     note: "The source values are a small regression vector extracted from the user-supplied List One XML. This local diagnostic does not authenticate the source file, activate a registry, or represent production Cloudflare runtime measurements.",
   };
 
-  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+  const serializedReport = `${JSON.stringify(report, null, 2)}\n`;
+  await mkdir("test-results", { recursive: true });
+  await writeFile("test-results/currency-precision-runtime.json", serializedReport);
+  process.stdout.write(serializedReport);
 } finally {
   await stopWorker();
 }
