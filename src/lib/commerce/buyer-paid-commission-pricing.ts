@@ -2,10 +2,13 @@ import {
   calculateCommissionMinor,
   COMMISSION_RATE_BASIS_POINTS,
   COMMISSION_RATE_RULE_VERSION,
+  FIXED_COMMISSION_RULE_VERSION,
 } from "./commission-allocation";
 
 export const BUYER_PAYS_COMMISSION_RULE_VERSION =
   "commission-payer-v1-buyer-full-fee" as const;
+export const BUYER_PAID_COMMISSION_POLICY_VERSION =
+  "commission-policy-v4-ordinary-250bp-buyer-pays" as const;
 
 export type BuyerPaidCommissionOrderPrice = {
   baseUnitMinor: number;
@@ -15,8 +18,11 @@ export type BuyerPaidCommissionOrderPrice = {
   buyerCommissionMinor: number;
   sellerCommissionMinor: 0;
   buyerPayableTotalMinor: number;
+  commissionTransactionKind: "ordinary_sale";
+  commissionPolicyVersion: typeof BUYER_PAID_COMMISSION_POLICY_VERSION;
   commissionRateBasisPoints: typeof COMMISSION_RATE_BASIS_POINTS;
   commissionRateRuleVersion: typeof COMMISSION_RATE_RULE_VERSION;
+  commissionSplitRuleVersion: typeof FIXED_COMMISSION_RULE_VERSION;
   payerRuleVersion: typeof BUYER_PAYS_COMMISSION_RULE_VERSION;
 };
 
@@ -59,8 +65,11 @@ export function calculateBuyerPaidCommissionOrderPrice(
     buyerCommissionMinor: commissionMinor,
     sellerCommissionMinor: 0,
     buyerPayableTotalMinor: Number(buyerPayable),
+    commissionTransactionKind: "ordinary_sale",
+    commissionPolicyVersion: BUYER_PAID_COMMISSION_POLICY_VERSION,
     commissionRateBasisPoints: COMMISSION_RATE_BASIS_POINTS,
     commissionRateRuleVersion: COMMISSION_RATE_RULE_VERSION,
+    commissionSplitRuleVersion: FIXED_COMMISSION_RULE_VERSION,
     payerRuleVersion: BUYER_PAYS_COMMISSION_RULE_VERSION,
   };
 }
