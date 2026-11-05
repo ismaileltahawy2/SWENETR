@@ -341,3 +341,21 @@ Do not treat this as activation or as an exhaustive commerce currency allowlist.
 ## Intl drift finding — 2026-11-05
 
 A local diagnostic comparison (Node.js v22.16.0 / ICU 77.1; not the project's production runtime or CI) compared 264 List One rows / 165 distinct numeric-precision currency codes and found 13 mismatches: AFN, ALL, IRR, IQD, KPW, LAK, LBP, MGA, MMK, RSD, SOS, SYP, YER. List One specifies 2 digits for each except IQD at 3; this runtime's Intl currency formatter returned 0 digits for all 13. This demonstrates version drift risk, not a production-runtime defect. Re-run against the exact Bun and Cloudflare runtimes and add fixed release-based regression tests before replacing the resolver.
+
+## Retry and read-context audit — 2026-11-05
+
+A focused read of the current branch implementation adds two concrete acceptance requirements before registry activation:
+
+- `src/lib/commerce/currency-conversion-writer.ts` resolves source and target digits through the *current* runtime resolver before it reads the existing conversion row. `currency-conversion-idempotency.ts` then requires the requested digits to equal the stored digits. If the runtime's ICU/Intl metadata changes after the original immutable conversion was written, a retry can be rejected even though the original row is valid under its historical precision context. A registry-aware retry must distinguish first-write resolution from replay: first writes bind the active approved release; exact retries load and validate against the persisted release and stored digits, without silently re-resolving the historical record against today's active release.
+- `tahawy-aggregation.ts` groups read-side balances by `source_currency:source_minor_digits` only. Once provenance exists, the aggregation context key must include the precision release identity (and preserve an explicit legacy-unknown bucket). Rows from two releases must not be merged merely because the currency code and digit count happen to match; likewise, equal release identity must not be inferred for pre-registry rows.
+- `commerce.functions.ts` checks for an existing TAHAWY aggregation idempotency key before resolving precision for a new claim. This is the safer replay ordering to preserve: a replay returns the original recorded digits/context and must not rewrite it using the active release. New claims alone resolve and persist the then-active approved release.
+
+Required deterministic tests before implementation:
+
+1. Persist an FX conversion under release A; change the active release to B with a different precision for a test currency; exact replay of the original identity returns the original immutable row and release A rather than recalculating under B.
+2. A new conversion under release B stores B and its digits; a payload that claims B but supplies A's digits is rejected.
+3. TAHAWY aggregation rows with identical currency/digits but distinct release IDs remain separate contexts.
+4. Legacy rows with no release ID remain isolated as `legacy_unknown`; no test or migration backfills them from current Intl or the current active release.
+5. TAHAWY claim idempotency replay returns the original row's provenance; it never updates or re-resolves that row.
+
+No code or schema was changed by this audit note. These are design and test requirements, not claims that registry-aware replay has been implemented.
