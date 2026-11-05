@@ -25,3 +25,22 @@ test("route-aware order retries must preserve the same route identity", () => {
   expect(api).toContain("prior.stockout_route_id === (data.stockoutRouteId ?? null)");
   expect(api).toContain("concurrent.stockout_route_id === (data.stockoutRouteId ?? null)");
 });
+
+
+test("journey APIs isolate each traversal and restrict downstream appends to the intermediate merchant", () => {
+  const api = readFileSync(join(import.meta.dir, "../src/lib/api/commerce.functions.ts"), "utf8");
+  const migration = readFileSync(join(import.meta.dir, "../migrations/0136_stockout_route_journey_sessions.sql"), "utf8");
+
+  expect(api).toContain("export const startStockoutRouteJourney");
+  expect(api).toContain("export const appendStockoutRouteJourneyHop");
+  expect(api).toContain("actor.role !== \"merchant\"");
+  expect(api).toContain("source.owner_id !== actor.id");
+  expect(api).toContain("source.stock !== 0");
+  expect(api).toContain("source.fulfilled_sales < 3");
+  expect(api).toContain("prior.receiving_product_id=r.original_product_id");
+  expect(api).toContain("prior.receiving_merchant_id=r.original_merchant_id");
+  expect(api).toContain("append_idempotency_key");
+  expect(migration).toContain("UNIQUE (journey_id, predecessor_hop_id)");
+  expect(migration).toContain("hop_index BETWEEN 1 AND 4");
+  expect(migration).toContain("journey hops are immutable");
+});
