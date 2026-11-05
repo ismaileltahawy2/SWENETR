@@ -2711,3 +2711,14 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added runtime validation that a verified-absent horizontal merchant path actually has zero route intents and zero journeys; compile-time literal types alone are not treated as runtime proof.
 - [ ] The later docs-only commit `bf987955c7f7e794536de22a6b2a56081aaca8a0` reported a CircleCI failure. A subsequent code/test commit `3830a0c...` passed; no failure root cause is claimed without accessible CircleCI logs.
 - [ ] Horizontal customer evidence source, V3 database persistence/reclassification, financial writer/replay wiring, and production gates remain incomplete.
+
+
+## Owner clarification implemented in the V3 pure model — 2026-11-06
+
+- [x] Recorded the owner's clarification that horizontal referrals are merchant-only; customers earn no commission for sharing links, suggesting products, or recommending purchases.
+- [x] Narrowed the V3 order-evidence contract to exactly three paths: vertical merchant, vertical customer, and horizontal merchant. The former horizontal-customer field is no longer part of the V3 input or canonical evidence snapshot.
+- [x] Updated the pure settlement planner so the complete horizontal 20% mechanism pool is apportioned equally among verified prior merchant-route participants; the final executing merchant remains excluded.
+- [x] Kept horizontal verified absence and unverified evidence distinct: authoritative absence routes only the horizontal pool to Budget Surplus; unverified evidence holds the horizontal pool. Vertical merchant/customer allocation remains independent.
+- [x] Updated the existing regression-test file for three-path evidence binding, no horizontal-customer snapshot field, merchant-only horizontal apportionment, and held/absence handling.
+- [ ] Exact-head CI for the code/test changes must be checked before marking these changes verified. No local test execution is claimed.
+- [ ] The V3 pure model is still not wired into the fulfillment writer, immutable allocation persistence, reserve/reclassification ledger, settlement replay, or production payout path. No migration, settlement, payout, historical restatement, or deployment was performed.
