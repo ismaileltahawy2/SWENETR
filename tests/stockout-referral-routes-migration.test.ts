@@ -1255,6 +1255,45 @@ test("public route options keep earlier alternatives after the third route hides
 });
 
 
+test("0121 permits one referral Budget Surplus destination per distinct reason", () => {
+  const db = createDatabase(120);
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  try {
+    db.exec(readFileSync(join(migrationDir, "0121_budget_surplus_referral_remainder_reason.sql"), "utf8"));
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('tree-no-attribution','allocation-1','referral',10,'EGP',
+         'no_referral_attribution','tree-no-attribution-key')`,
+    ).run();
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('transaction-remainder','allocation-1','referral',30,'EGP',
+         'referral_minor_unit_remainder','transaction-remainder-key')`,
+    ).run();
+
+    expect(db.query(
+      "SELECT id,amount_minor,reason FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral' ORDER BY reason",
+    ).all()).toEqual([
+      { id: "transaction-remainder", amount_minor: 30, reason: "referral_minor_unit_remainder" },
+      { id: "tree-no-attribution", amount_minor: 10, reason: "no_referral_attribution" },
+    ]);
+    expect(db.query(
+      "SELECT SUM(amount_minor) AS amount_minor,COUNT(*) AS entries FROM budget_surplus_entries WHERE allocation_id='allocation-1' AND bucket_key='referral'",
+    ).get()).toEqual({ amount_minor: 40, entries: 2 });
+    expect(() => db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('duplicate-reason','allocation-1','referral',1,'EGP',
+         'no_referral_attribution','duplicate-reason-key')`,
+    ).run()).toThrow(/UNIQUE constraint failed/);
+  } finally {
+    db.close();
+  }
+});
+
+
 test("0121-0123 preserve populated legacy referral surplus and reserve without treating v1 as v2 settlement", () => {
   const db = createDatabase(120);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
