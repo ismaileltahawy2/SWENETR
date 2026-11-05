@@ -14,16 +14,16 @@ describe("TAHAWY commission arithmetic", () => {
     expect(() => minorUnitsToTahawy(-1n)).toThrow(RangeError);
   });
 
-  test("calculates 1% and splits a 1,000 EGP sale into 5/2/2/1 EGP", () => {
-    // EGP 1,000 = 100,000 piastres; 1% = 1,000 piastres.
+  test("calculates 2.5% and splits a 1,000 EGP sale into 12.5/5/5/2.5 EGP", () => {
+    // EGP 1,000 = 100,000 piastres; 2.5% = 2,500 piastres.
     const commission = calculateCommissionTahawy(100_000n);
-    expect(commission).toBe(1_000n * TAHAWY_PER_MINOR_UNIT);
+    expect(commission).toBe(2_500n * TAHAWY_PER_MINOR_UNIT);
     expect(splitCommissionTahawy(commission)).toMatchObject({
-      commissionTahawy: 100_000_000_000n,
-      projectTahawy: 50_000_000_000n,
-      referralTreeTahawy: 20_000_000_000n,
-      transactionReferralTahawy: 20_000_000_000n,
-      associationTahawy: 10_000_000_000n,
+      commissionTahawy: 250_000_000_000n,
+      projectTahawy: 125_000_000_000n,
+      referralTreeTahawy: 50_000_000_000n,
+      transactionReferralTahawy: 50_000_000_000n,
+      associationTahawy: 25_000_000_000n,
     });
   });
 
