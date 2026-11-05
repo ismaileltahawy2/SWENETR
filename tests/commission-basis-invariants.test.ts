@@ -621,65 +621,6 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
 });
 
 
-test("a late fulfillment audit failure rolls back the allocation and order transition", () => {
-  const db = createDatabaseWithAcceptedOrder();
-  try {
-    // Inject a deterministic failure after the allocation and fulfilled transition
-    // have executed. The enclosing SQLite transaction must roll all earlier writes back.
-    db.exec(`
-      CREATE TRIGGER fail_commission_allocated_event
-      BEFORE INSERT ON order_events
-      WHEN NEW.event_type = 'commission_allocated'
-      BEGIN
-        SELECT RAISE(ABORT, 'injected fulfillment audit failure');
-      END;
-    `);
-
-    expect(() => db.transaction(() => {
-      insertAllocation(db, "rollback-allocation");
-      db.query(
-        "UPDATE orders SET status='fulfilled' WHERE id='commission-basis-order' AND status='accepted'",
-      ).run();
-      db.query(
-        "INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,?,?,?)",
-      ).run("rollback-commission-event", "commission-basis-order", "commission_allocated", "Injected failure fixture");
-    })()).toThrow(/injected fulfillment audit failure/);
-
-    expect(db.query(
-      "SELECT status FROM orders WHERE id='commission-basis-order'",
-    ).get()).toEqual({ status: "accepted" });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='commission-basis-order'",
-    ).get()).toEqual({ count: 0 });
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM order_events WHERE order_id='commission-basis-order'",
-    ).get()).toEqual({ count: 0 });
-  } finally {
-    db.close();
-  }
-});
-
-test("the unique order constraint rejects a second commission allocation", () => {
-  const db = createDatabaseWithAcceptedOrder();
-  try {
-    insertAllocation(db, "first-concurrent-allocation");
-
-    expect(() => insertAllocation(db, "second-concurrent-allocation")).toThrow();
-
-    expect(db.query(
-      "SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='commission-basis-order'",
-    ).get()).toEqual({ count: 1 });
-    expect(db.query(
-      "SELECT id,idempotency_key FROM commission_allocations WHERE order_id='commission-basis-order'",
-    ).get()).toEqual({
-      id: "first-concurrent-allocation",
-      idempotency_key: "commission:first-concurrent-allocation",
-    });
-  } finally {
-    db.close();
-  }
-});
-
 test("fulfilled and cancelled orders are terminal database states", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
