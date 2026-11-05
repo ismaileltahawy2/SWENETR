@@ -177,6 +177,16 @@ test("a supplied referral string is not treated as verified referral attribution
   expect(handler).not.toContain("commission_status=CASE WHEN referral_code IS NOT NULL THEN 'eligible'");
 });
 
+test("TAHAWY aggregation does not derive historical order precision from runtime Intl metadata", () => {
+  const start = api.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain('if (source.currency !== "EGP")');
+  expect(handler).toContain("const sourceMinorDigits = 2;");
+  expect(handler).not.toContain("getCurrencyMinorDigits(");
+  expect(handler).toContain("source.amount_minor");
+});
+
 test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and market trading disabled", () => {
   const start = api.indexOf("export const getMyTahawyAggregationLedgerStatus");
   const end = api.indexOf("export const ", start + 1);
