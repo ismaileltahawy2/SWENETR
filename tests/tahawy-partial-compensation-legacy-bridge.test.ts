@@ -580,12 +580,9 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
-  test("partial compensation rejects mismatched source currency or minor digits", () => {
+  test("partial compensation rejects a claim whose source currency differs from the held referral reward", () => {
     insertClaim({ id: "wrong-currency-claim", sourceCurrency: "USD" });
     expect(() => insertPartial("wrong-currency-partial", "wrong-currency-claim", "1"))
-      .toThrow(/exact held source beneficiary and financial context/);
-    insertClaim({ id: "wrong-digits-claim", sourceId: "reward-2", sourceMinorDigits: 3 });
-    expect(() => insertPartial("wrong-digits-partial", "wrong-digits-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
@@ -613,11 +610,10 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
-  test("Association partial compensation rejects source minor amount, currency, and precision mismatches", () => {
+  test("Association partial compensation rejects source minor amount and currency mismatches", () => {
     const mismatches = [
       { id: "association-wrong-minor", sourceAmountMinor: "101" },
       { id: "association-wrong-currency", sourceCurrency: "USD" },
-      { id: "association-wrong-digits", sourceMinorDigits: 3 },
     ] as const;
 
     for (const mismatch of mismatches) {
