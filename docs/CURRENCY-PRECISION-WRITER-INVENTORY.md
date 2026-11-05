@@ -610,3 +610,13 @@ The same Library artifact was materialized without conversion and re-hashed in t
 The owner-only historical 1%→2.5% batch preview previously summed minor-unit amounts across currencies despite marking source precision `legacy_unknown`. This has been corrected: the endpoint now groups eligible record counts by currency, does not produce monetary aggregate totals, and retains per-allocation amounts only. The local Worker RPC security test seeds both EGP and USD historical allocations and checks both groups plus the explicit no-total boundary. A pure helper test and adaptation guard protect this rule.
 
 CircleCI passed on exact commit `00464a278ff5678838d061a5c4dce262650bf6a8`. This is a read-only preview correction; no receivable, collection, beneficiary payout, or historical financial mutation was introduced.
+
+
+### Financial read-model aggregation and display correction — 2026-11-05
+
+- Merchant dashboard previously summed fulfilled `orders.total_minor` into one scalar without a currency partition. It now reports the count of fulfilled orders instead; individual new EGP buyer-paid snapshots may use the EGP formatter, while legacy or non-EGP order amounts are displayed as raw minor units with an explicit precision warning.
+- Public and merchant product price formatters now fail closed for non-EGP currencies by showing raw minor units and a warning rather than dividing by 100 or relying on host `Intl` precision.
+- Owner Budget Surplus summary no longer sums `amount_minor`; it reports entry counts by currency/bucket only. Individual amounts are displayed as raw minor units, with a visible warning that historical precision provenance is unverified. `Intl.NumberFormat` was removed from that owner ledger view.
+- Added adaptation checks that prevent cross-currency dashboard totals, owner Budget Surplus minor-unit sums, and unverified precision formatting from being reintroduced.
+- Exact CircleCI passes: API change `b655e8209553677f7eaa4752454c880818102862`; merchant dashboard change `15ae09402bfdc17a63a67a7a0e1ca667fde18fd2`; public formatter `b734c4a76b4def758fb56b2a3cbe367fa36f3e8c`; owner ledger formatter `b3693a0787976fd2d5ebaa51a8911c2d0538294c`; adaptation guard `7d466311fffcccd9ea130451c1553bb66bb76653`.
+- These changes do not add currency precision snapshots or registry release IDs. They prevent unsupported aggregation/formatting until that coordinated migration exists.
