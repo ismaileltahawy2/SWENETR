@@ -1,0 +1,117 @@
+export type ReferralV3Subpath =
+  | "vertical_merchant"
+  | "vertical_customer"
+  | "horizontal_merchant"
+  | "horizontal_customer";
+
+export type ReferralV3Evidence =
+  | {
+      state: "verified_present";
+      orderId: string;
+      subjectId: string;
+      source: string;
+      evidenceIds: readonly string[];
+      snapshotDigest: string;
+      authoritativeComplete: true;
+    }
+  | {
+      state: "verified_absent";
+      orderId: string;
+      subjectId: string;
+      source: string;
+      evidenceIds: readonly string[];
+      snapshotDigest: string;
+      authoritativeComplete: true;
+    }
+  | {
+      state: "unverified";
+      orderId: string;
+      subjectId: string;
+      source: string;
+      evidenceIds: readonly string[];
+      snapshotDigest: string | null;
+      authoritativeComplete: false;
+    };
+
+export type ReferralV3OrderEvidence = {
+  orderId: string;
+  merchantId: string;
+  customerId: string;
+  verticalMerchant: ReferralV3Evidence;
+  verticalCustomer: ReferralV3Evidence;
+  horizontalMerchant: ReferralV3Evidence;
+  horizontalCustomer: ReferralV3Evidence;
+};
+
+export type ReferralV3VerifiedSnapshot = {
+  ruleVersion: "referral-channel-v3-independent-mechanisms";
+  orderId: string;
+  evidence: Record<ReferralV3Subpath, ReferralV3Evidence>;
+  snapshotDigest: string;
+};
+
+/**
+ * Validate the four independently sourced, order-bound evidence results.
+ * Absence is accepted only when the source explicitly certifies a complete
+ * authoritative query. An empty result or missing digest is never absence.
+ * This validator does not query storage and must only receive server-loaded facts.
+ */
+export function validateReferralV3OrderEvidence(
+  input: ReferralV3OrderEvidence,
+): ReferralV3VerifiedSnapshot {
+  const nonBlank = (value: unknown): value is string =>
+    typeof value === "string" && value.length > 0 && value.trim() === value;
+  if (!nonBlank(input.orderId) || !nonBlank(input.merchantId) || !nonBlank(input.customerId)) {
+    throw new TypeError("V3 order and principal identities are required");
+  }
+
+  const expected = {
+    verticalMerchant: input.merchantId,
+    verticalCustomer: input.customerId,
+    horizontalMerchant: input.merchantId,
+    horizontalCustomer: input.customerId,
+  } as const;
+
+  const keys = Object.keys(expected) as (keyof typeof expected)[];
+  const evidence = {} as Record<ReferralV3Subpath, ReferralV3Evidence>;
+  for (const key of keys) {
+    const item = input[key];
+    if (!item || item.orderId !== input.orderId || item.subjectId !== expected[key]) {
+      throw new TypeError(`V3 ${key} evidence is not bound to this order and principal`);
+    }
+    if (!nonBlank(item.source) || !Array.isArray(item.evidenceIds)) {
+      throw new TypeError(`V3 ${key} evidence source or evidence IDs are invalid`);
+    }
+    if (item.evidenceIds.some((id) => !nonBlank(id)) || new Set(item.evidenceIds).size !== item.evidenceIds.length) {
+      throw new TypeError(`V3 ${key} evidence IDs must be non-empty and unique`);
+    }
+    if (item.state === "unverified") {
+      if (item.authoritativeComplete !== false) {
+        throw new TypeError(`V3 ${key} unverified evidence cannot claim completeness`);
+      }
+    } else {
+      if (
+        item.authoritativeComplete !== true
+        || !nonBlank(item.snapshotDigest)
+        || item.evidenceIds.length === 0
+      ) {
+        throw new TypeError(`V3 ${key} verified evidence requires authoritative completeness, evidence IDs, and a snapshot digest`);
+      }
+    }
+    evidence[key] = item;
+  }
+
+  const digestMaterial = keys.map((key) => {
+    const item = evidence[key];
+    return [key, item.state, item.orderId, item.subjectId, item.source,
+      item.evidenceIds.join(","), item.snapshotDigest ?? "unverified"].join("|");
+  }).join("\n");
+  // Stable, deterministic snapshot identity material. Cryptographic hashing is
+  // intentionally delegated to the persistence adapter, not simulated here.
+  return {
+    ruleVersion: "referral-channel-v3-independent-mechanisms",
+    orderId: input.orderId,
+    evidence,
+    snapshotDigest: digestMaterial,
+  };
+}
