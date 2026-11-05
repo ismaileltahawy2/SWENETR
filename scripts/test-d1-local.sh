@@ -127,6 +127,24 @@ for TABLE in commission_referral_settlements commission_reserve_reclassification
   }
 done
 
+for COLUMN in id allocation_id order_id reserve_id idempotency_key currency attribution_snapshot status created_at committed_at; do
+  COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_referral_settlements') WHERE name='$COLUMN';")"
+  printf '%s\n' "$COLUMN_CHECK"
+  printf '%s' "$COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: commission_referral_settlements.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
+for COLUMN in id settlement_id allocation_id reserve_id component_key destination_kind destination_id amount_minor currency idempotency_key created_at; do
+  COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_reserve_reclassifications') WHERE name='$COLUMN';")"
+  printf '%s\n' "$COLUMN_CHECK"
+  printf '%s' "$COLUMN_CHECK" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: commission_reserve_reclassifications.$COLUMN is missing" >&2
+    exit 1
+  }
+done
+
 for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification; do
   SETTLEMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$SETTLEMENT_TRIGGER_CHECK"
