@@ -1278,10 +1278,15 @@ VALUES
   if (!fulfilledAllocationId) throw new Error("Could not resolve the fulfilled allocation for existing-reward guard test.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES ('rpc-preview-existing-reward','" + fulfilledAllocationId + "','rpc-order-fulfill','rpc-merchant-b','rpc-merchant-a',1,'EGP','transaction-referral-v1','test-only-existing-held-reward','held');"]);
+  const existingRewardStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const existingRewardPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (existingRewardPreview.response.status >= 500 || !existingRewardPreview.body.includes("settlement_already_materialized")
     || existingRewardPreview.body.includes("readOnly")) {
     throw new Error("Preview did not fail closed when a referral reward was already materialized: " + existingRewardPreview.body.slice(0, 1200));
+  }
+  const existingRewardStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (existingRewardStateAfter !== existingRewardStateBefore) {
+    throw new Error("Preview against an already materialized referral ledger changed financial facts.");
   }
   console.log("[http-rpc-security] referral preview refuses to produce a fresh plan when reward ledger rows already exist.");
 
