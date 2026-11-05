@@ -27,8 +27,8 @@ export type TreeReferralShare = {
 /**
  * Distributes a fixed tree pool by geometric weights. The verified root-to-leaf
  * list is ordered from oldest/origin ancestor to the account nearest the sale.
- * Each lower level receives half the immediately higher level's entitlement.
- * Root-to-leaf integer weights therefore descend as 4:2:1 for three levels.
+ * Each lower level receives twice the immediately higher level's entitlement.
+ * Root-to-leaf integer weights therefore ascend as 1:2:4 for three levels.
  * Largest remainder conserves
  * every minor unit; tie order is root-to-leaf, making results deterministic.
  */
@@ -45,7 +45,7 @@ export function distributeReferralTreePool(
   const weights = verifiedRootToLeafUserIds.map((userId, index) => ({
     userId,
     depthFromRoot: index,
-    weight: 1n << BigInt(verifiedRootToLeafUserIds.length - index - 1),
+    weight: 1n << BigInt(index),
   }));
   const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0n);
   const parts = weights.map((item) => {
@@ -113,7 +113,7 @@ export function distributeReferralTreePoolTahawy(
   const weights = verifiedRootToLeafUserIds.map((userId, index) => ({
     userId,
     depthFromRoot: index,
-    weight: 1n << BigInt(verifiedRootToLeafUserIds.length - index - 1),
+    weight: 1n << BigInt(index),
   }));
   const totalWeight = weights.reduce((sum, item) => sum + item.weight, 0n);
   const parts = weights.map((item) => {
