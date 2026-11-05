@@ -2436,3 +2436,12 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Budget Surplus API casts row `amount_minor` to decimal text; owner UI displays the exact string without floating-point/locale conversion.
 - [x] HTTP RPC test verifies a legacy USD order is returned with text minor units and the dashboard has no cross-currency `salesMinor` scalar. Exact commit `4dee37423c6f359149eb4ccfef90a1365448cf66` passed CircleCI.
 - [ ] These are read-path precision safeguards; no registry release or source-time tuple was introduced and no financial records were changed.
+
+
+## Referral destination payload projection — 2026-11-05
+
+- [x] Added pure `buildReferralSettlementDestinations` to map the verified planner into exact held-destination payloads. Registration-tree rows bind beneficiary to immediate child and depth; horizontal rows bind each prior merchant to its next merchant and exclude the executing merchant; Budget Surplus destinations group by reason and preserve component-level amount provenance.
+- [x] Added per-component and aggregate conservation checks, snapshot payload construction, and tests for A→B→C, same-reason coalescing, mixed reasons, invalid ancestry and executor mismatch.
+- [x] Verified migration 0121's `UNIQUE(allocation_id,bucket_key,reason)` contract and added a populated test allowing separate referral surplus reasons under the same allocation while preserving the 40-minor-unit cap.
+- [x] Exact commit `17412890e654d2717e34ad16c4aea69e59135c31` passed CircleCI.
+- [ ] No deterministic IDs, D1 writes, settlement header, reclassification, reward, reserve change, payout, or live balance movement was added. The atomic writer and replay/failure/race acceptance matrix remain open.
