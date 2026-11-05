@@ -436,14 +436,22 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),
         ).first<{id:string}>();
         if (replay?.id === order.id) {
-          const [associationRewards, associationSurplus] = await Promise.all([
-            db.prepare("SELECT order_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
-              .bind(order.id).all<{order_id:string;amount_tahawy:string;currency:string;rule_version:string;status:string}>(),
+          const [associationRewards, associationSurplus, associationMinorRewards] = await Promise.all([
+            db.prepare("SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
+              .bind(order.id).all<{order_id:string;merchant_id:string;matched_product_id:string;amount_tahawy:string;currency:string;rule_version:string;status:string}>(),
             db.prepare("SELECT amount_tahawy,currency,reason,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'")
               .bind(order.id).all<{amount_tahawy:string;currency:string;reason:string;idempotency_key:string}>(),
+            db.prepare("SELECT merchant_id,matched_product_id FROM association_pool_rewards WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
+              .bind(order.id).all<{merchant_id:string;matched_product_id:string}>(),
           ]);
           const rewardRows = associationRewards.results ?? [];
           const surplusRows = associationSurplus.results ?? [];
+          const minorRewardRows = associationMinorRewards.results ?? [];
+          const minorRewardProducts = new Map(minorRewardRows.map((row) => [row.merchant_id, row.matched_product_id]));
+          const rewardIdentityMatch = rewardRows.every((row) =>
+            !minorRewardProducts.has(row.merchant_id)
+            || minorRewardProducts.get(row.merchant_id) === row.matched_product_id
+          );
           let associationDistributionValid = rewardRows.length === 0 && surplusRows.length === 0;
           if (rewardRows.length > 0) {
             const rewardCount = BigInt(rewardRows.length);
@@ -463,8 +471,9 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
                 && surplusRows[0].currency === order.currency
                 && surplusRows[0].reason === "fractional_settlement_remainder"
                 && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + replay.id + ":association-floor-remainder";
-            associationDistributionValid = rewardsMatch && surplusMatch;
+            associationDistributionValid = rewardsMatch && surplusMatch && rewardIdentityMatch;
           }
+          associationDistributionValid = associationDistributionValid && rewardIdentityMatch;
           if (associationDistributionValid) {
             return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وتوزيع الجمعية وسجل التدقيق. لم تُنشأ قيود جديدة." };
           }
