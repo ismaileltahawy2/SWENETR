@@ -80,6 +80,13 @@ printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_
   exit 1
 }
 
+CURRENT_REFERRAL_INSERT_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocations_require_current_referral_channel_rule';")"
+printf '%s\\n' "$CURRENT_REFERRAL_INSERT_GUARD_CHECK"
+printf '%s' "$CURRENT_REFERRAL_INSERT_GUARD_CHECK" | grep -Fq "trg_commission_allocations_require_current_referral_channel_rule" || {
+  echo "D1 smoke check failed: new allocations are not restricted to the current referral channel rule" >&2
+  exit 1
+}
+
 GUARD_NAME="trg_commission_allocation_matches_accepted_order"
 GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
 printf '%s\n' "$GUARD_CHECK"
