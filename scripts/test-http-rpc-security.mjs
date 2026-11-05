@@ -317,6 +317,8 @@ END;
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", `
 INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
 VALUES ('rpc-settlement-customer','Referral Settlement Fixture Customer','rpc-settlement-customer@example.invalid','unused','unused','customer');
+INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-settlement-customer','rpc-settlement-customer',datetime('now','+1 day'));
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
 VALUES ('rpc-product-referral-settlement','rpc-merchant-a','RPC referral settlement fixture',1000,'EGP',4,'active');
 INSERT INTO orders
@@ -1630,6 +1632,51 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Positive tree settlement replay did not return the exact committed result: " + positiveTreeReplay.body.slice(0, 1000));
   }
   console.log("[http-rpc-security] verified vertical referral beneficiary was materialized as a held reward with immediate-child identity; transaction component was separately conserved to Budget Surplus.");
+
+  const routedSettlementCheckout = await postServerFunction(placeOrderId, {
+    productId: "rpc-product-stockout-receiver",
+    stockoutRouteId: persistedRouteId,
+    customerName: "Routed Referral Settlement Customer",
+    phone: "01000000040",
+    address: "Local routed settlement test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000040",
+  }, { cookie: "swenetr_session=rpc-session-settlement-customer" });
+  if (routedSettlementCheckout.response.status >= 500 || routedSettlementCheckout.okValue?.s !== 2) {
+    throw new Error("Routed settlement order was not created through the real checkout path: " + routedSettlementCheckout.body.slice(0, 1000));
+  }
+  const routedSettlementOrderOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000040';"]);
+  const routedSettlementOrderId = routedSettlementOrderOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!routedSettlementOrderId) throw new Error("Could not recover the routed settlement order ID: " + routedSettlementOrderOutput);
+  const routedSettlementFulfillment = await postServerFunction(id,
+    { orderId: routedSettlementOrderId, status: "fulfilled" },
+    { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (routedSettlementFulfillment.response.status >= 500 || routedSettlementFulfillment.okValue?.s !== 2) {
+    throw new Error("Receiving merchant could not fulfill the routed settlement order: " + routedSettlementFulfillment.body.slice(0, 1000));
+  }
+  const routedSettlementMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: routedSettlementOrderId },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (routedSettlementMaterialization.response.status >= 500
+    || !routedSettlementMaterialization.body.includes('"heldTransactionRewardCount":1')
+    || !routedSettlementMaterialization.body.includes('"heldTreeRewardCount":0')) {
+    throw new Error("Verified one-hop route attribution did not produce one horizontal held reward: " + routedSettlementMaterialization.body.slice(0, 1200));
+  }
+  const routedSettlementState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "')||'|'||(SELECT COUNT(*) FROM referral_tree_rewards WHERE order_id='" + routedSettlementOrderId + "')||'|'||(SELECT beneficiary_merchant_id||':'||referred_to_merchant_id||':'||amount_minor||':'||status FROM transaction_referral_rewards WHERE order_id='" + routedSettlementOrderId + "')||'|'||(SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + routedSettlementOrderId + "' AND r.bucket_key='referral') AS state;"]);
+  if (!routedSettlementState.includes("committed|2|0|rpc-merchant-a:rpc-merchant-b:5:held|5:no_referral_attribution|10:reserved")) {
+    throw new Error("Horizontal route reward did not credit the origin merchant, exclude the executing merchant, or conserve the remaining tree pool: " + routedSettlementState);
+  }
+  const routedSettlementReplay = await postServerFunction(referralMaterializeId,
+    { orderId: routedSettlementOrderId },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (routedSettlementReplay.response.status >= 500 || !routedSettlementReplay.body.includes('"repeated":true')) {
+    throw new Error("Routed horizontal referral settlement replay was not idempotent: " + routedSettlementReplay.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] one-hop route settlement credited the original merchant, excluded the executing merchant, held the reward, and conserved the separate tree pool.");
+
 
 
 
