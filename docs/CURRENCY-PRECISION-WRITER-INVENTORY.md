@@ -416,3 +416,26 @@ Reviewed migrations `0018_currency_conversion_snapshots.sql`, `0022_currency_con
 - Neither migration provides a registry table or an FK proving a currency/digit pair against an approved release. Existing digit range checks (0–4) are structural bounds only, not canonical precision validation.
 
 Implementation consequence: do not weaken or replace existing unique/immutable/reversal triggers. Any registry migration must be additive, retain old rows without fabricated provenance, bind new records to an immutable release/code entry, extend the TAHAWY reversal equality contract, and test populated-database migration plus exact replay under a changed active release. No migration or data change was made during this audit.
+
+## Order snapshot and replay boundary — 2026-11-05
+
+A focused trace of the active order-placement path and the historical snapshot migrations confirms the following:
+
+- `migrations/0002_commerce_core.sql` initially defines `products.price_minor`, `products.currency`, and the corresponding `orders.unit_price_minor`, `orders.total_minor`, and `orders.currency`. The order row therefore captures the commercial price and currency at placement; it does not contain a precision-digit field or registry-release identifier.
+- The current `placeOrder` handler reads the product's stored integer price/currency, calculates the order total in integer minor units, then inserts the unit amount, total, and currency into `orders` in the same guarded stock/order/event batch. Its idempotency branch returns the already stored order before re-reading the product or recalculating the amount. This preserves the order's original amount/currency on retry, but does not supply missing historical precision provenance.
+- Product creation remains EGP-only and converts the entered major amount with an explicit two-digit argument. This supports the current EGP path only; it is not a general multi-currency precision contract.
+- `migrations/0009_order_snapshot_integrity.sql` enforces quantity × unit-price arithmetic. `migrations/0062_order_snapshot_immutable.sql`, corrected by `0098_order_snapshot_guard_exception.sql`, protects the order's commercial snapshot including currency. These controls make the existing amount/currency snapshot durable; they do not prove which currency dataset or precision release was used.
+- `migrations/0050_commerce_currency_code_shape.sql` validates only a three-letter uppercase code. Its own comment explicitly leaves supported currency and precision responsibility to the runtime currency registry. Code-shape validation is not ISO membership or precision validation.
+- The FX reporting conversion handler loads the immutable order amount/currency, then calls `getCurrencyMinorDigits` for the source currency and target currency before calculating the target amount and invoking the persistence writer. The writer's own idempotency check therefore cannot alone make a replay independent of current runtime metadata: the API caller can fail or recalculate before the writer gets a chance to return the existing conversion.
+- The TAHAWY aggregation-choice handler has a safer replay ordering in the inspected path: it looks up the idempotency key and validates the stored request/beneficiary before calling `getCurrencyMinorDigits` for a new choice. A matching retry returns the stored source currency and digits without consulting current runtime metadata. Preserve this ordering when adding registry provenance.
+- The order snapshot should be the source of truth for historical sale amount/currency. A future precision registry must not retroactively assign today's registry release or today's runtime digits to existing orders. If the historical release cannot be proven, preserve it as `legacy_unknown`; new orders should bind an approved release and matching currency entry at creation.
+- Do not add a precision column and then populate old orders from current `Intl`. Any schema addition must be nullable/additive for legacy rows, immutable for newly bound snapshots, and coordinated with every order creation/import/replay path and its tests.
+
+### Acceptance tests required before registry activation
+
+1. Place an order, change the product price/currency afterward, and prove the historical order amount/currency remain unchanged.
+2. Replay the same order idempotency key after product edits and prove the exact stored order is returned without recalculation.
+3. Replay an existing FX conversion after changing the active precision release/runtime metadata; prove the API returns the exact immutable stored conversion before resolving current precision.
+4. Create a new FX conversion and prove both source and target currency/digits/release references are validated and stored atomically.
+5. Replay an existing TAHAWY aggregation choice after changing the active release; prove the stored row is returned without runtime precision lookup.
+6. Upgrade a populated database with legacy orders/conversions and prove their unknown provenance remains null/legacy rather than being inferred.
