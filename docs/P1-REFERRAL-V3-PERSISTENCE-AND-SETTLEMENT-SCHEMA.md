@@ -1,0 +1,131 @@
+# Referral V3 persistence and settlement schema
+
+Status: design-only; not an executable migration. Owner approval of the three-path policy is recorded separately. No V3 writer, replay, settlement, reserve reclassification, payout, or production activation is authorized by this document.
+
+## 1. Immutable policy boundary
+
+V3 has exactly three evidence paths:
+
+1. `vertical_merchant`: verified registration ancestry for the fulfilled order's executing merchant.
+2. `vertical_customer`: verified registration ancestry for the fulfilled order's purchasing customer.
+3. `horizontal_merchant`: verified merchant-only stockout-rescue journey. The final executing merchant is excluded from beneficiaries.
+
+There is no `horizontal_customer` path, customer link-sharing attribution, product-suggestion attribution, or customer horizontal reward. Customer purchase is not a commission-generating referral event.
+
+The commission split remains `commission-split-v2-50-20-20-10` and the rate remains the separately versioned 250bp policy. The referral-channel version is an independent snapshot. For V3, the existing allocation component columns map as follows:
+
+- `referral_tree_share_minor` and `referral_tree_share_tahawy` = the complete vertical mechanism pool (20% of total commission).
+- `transaction_referral_share_minor` and `transaction_referral_share_tahawy` = the complete horizontal merchant mechanism pool (20% of total commission).
+- `referral_share_minor` remains the aggregate of those two pools (40% of total commission).
+
+This preserves the immutable allocation's 50/20/20/10 arithmetic and the existing aggregate 40% referral envelope. The channel V3 policy determines attribution inside the two independent pools; it does not change the commission rate or top-level split.
+
+## 2. Required append-only evidence snapshot
+
+Create a dedicated `commission_referral_v3_evidence_snapshots` table, one row per V3 allocation, with:
+
+- primary key, allocation ID (unique FK), order ID (unique FK), immutable rule version;
+- canonical JSON evidence material and SHA-256 digest;
+- explicit states for vertical merchant, vertical customer, and horizontal merchant only;
+- per-path source digest, evidence IDs, ordered beneficiary IDs, and authoritative-completeness marker;
+- created timestamp and writer idempotency key.
+
+Insert guard requirements:
+
+- allocation and order are fulfilled and their identities match;
+- allocation is V3 and its two 20% mechanism columns are non-negative and sum to the 40% aggregate referral share;
+- snapshot order/principal identities match the immutable order and allocation;
+- exactly the three approved path keys exist; reject unknown keys and specifically reject `horizontal_customer`;
+- `verified_present` requires ordered, unique beneficiaries and a valid source digest;
+- `verified_absent` requires authoritative complete query evidence, a durable query-evidence identity, zero beneficiaries, and a digest;
+- `unverified` has no beneficiary IDs, no trusted digest, and cannot be represented as absence;
+- horizontal beneficiaries are merchants from the persisted journey before the executing merchant; the executing merchant cannot appear in the beneficiary list.
+
+No update or delete is permitted. A replay must compare the exact canonical snapshot and digest; it must not silently rebuild attribution from current referral codes or mutable profile data.
+
+## 3. V3 settlement-line ledger
+
+Create an append-only `commission_referral_v3_settlement_lines` table. Each line is bound to the V3 evidence snapshot and contains:
+
+- allocation ID, order ID, evidence snapshot ID and digest;
+- mechanism: `vertical` or `horizontal`;
+- subpath: `vertical_merchant`, `vertical_customer`, or `horizontal_merchant` only;
+- disposition: `reward`, `budget_surplus`, or `held`;
+- recipient ID for reward lines only; null for surplus/held lines;
+- exact minor-unit amount, exact TAHAWY amount, currency, and rule version;
+- vertical depth/weight where applicable; horizontal journey order for merchant recipients;
+- deterministic line key and idempotency key.
+
+CHECK constraints must enforce the mechanism/subpath pairing, prohibit customer-horizontal lines, require positive reward amounts and valid recipients, and prohibit recipient IDs on held/surplus lines. Use integer minor units and decimal-string/bigint handling for TAHAWY; never coerce TAHAWY through JavaScript Number.
+
+The pure planner's conservation contract is applied independently to each mechanism:
+
+- vertical merchant + vertical customer rewards + vertical surplus + vertical held = vertical 20% pool;
+- horizontal merchant rewards + horizontal surplus + horizontal held = horizontal 20% pool.
+
+Within the vertical pool, two verified-present paths split 10%/10%; if one path is authoritatively absent, the other gets the full vertical 20%; if both are authoritatively absent, the vertical pool goes to Budget Surplus; any unverified path holds the entire vertical pool. The horizontal pool goes only to verified prior merchant-route participants, equally; verified route absence sends it to Budget Surplus; unverified route evidence holds it. No value crosses between vertical and horizontal mechanisms.
+
+## 4. V3 settlement and reclassification
+
+Do not reuse the V2 settlement/reclassification triggers unchanged. Their source guards explicitly require V2 allocations, and their component vocabulary only expresses the old referral-tree/transaction-referral interpretation.
+
+Add V3-specific settlement and reclassification tables:
+
+- one settlement header per V3 allocation, linked to its single aggregate `commission_reserves` referral reserve;
+- append-only reclassification rows linked to a V3 settlement line;
+- mechanism/component key constrained to `vertical` or `horizontal`;
+- destination kinds constrained to the existing appropriate reward ledger or Budget Surplus;
+- unique idempotency keys and destination identities; no duplicate line settlement;
+- each row amount is capped by its own mechanism pool and by the aggregate source reserve.
+
+Map vertical merchant and vertical customer reward lines to the existing referral-tree reward ledger only after its attribution schema can preserve the path, role, evidence snapshot, and recipient identity. Map horizontal merchant reward lines to the transaction-referral reward ledger only after it can preserve the persisted journey/hop attribution. If either existing destination table cannot store and enforce those facts without ambiguity, add a V3-specific destination ledger and retain the legacy destination tables for V1/V2. Do not overload an existing table with implicit semantics.
+
+Commit guard must reconcile each mechanism independently against the immutable V3 settlement-line plan. Reward and Budget Surplus reclassifications must match their destination rows exactly. Held lines remain in the reserve and must be included in the conservation equation; they are not treated as paid, payable, or reclassified. A committed V3 settlement must never make a held amount spendable.
+
+The reserve-balance view and all aggregate cap triggers must become version-aware. V1/V2 calculations and replay remain byte-for-byte semantically stable. V3 balances must include only V3 reclassifications for V3 rows, and V1/V2 rows must continue to use their original ledger. No cross-version aggregation or reclassification is allowed.
+
+## 5. Allocation-table migration hazard
+
+Migration 0155 currently permits only referral-channel V1/V2, and migration 0157 requires V2 for every new allocation. Adding V3 requires an append-only table rebuild or equivalent fully tested schema replacement; merely changing the application constant is invalid.
+
+The existing allocation rebuild precedent is migration 0133. A new rebuild must preserve all allocation columns, historical values, unique constraints, indexes, foreign keys, and every attached trigger. In particular, re-inventory and preserve the financial immutability, no-delete, no-payout, accepted-order, terminal-status, split-rule, current-policy, currency/minor-unit safety, V2 referral-component, immutable channel-version, and current-channel-version guards.
+
+Also preserve external triggers on other tables that reference `commission_allocations`, including:
+
+- `trg_allocated_order_financial_basis_immutable`
+- `trg_commission_referral_settlement_source_guard`
+- `trg_commission_reserve_reclassification_valid_insert`
+- `trg_commission_referral_settlement_commit_guard`
+- `trg_commission_rate_restatement_preview_source_matches`
+- `trg_stockout_route_chain_session_update_guard`
+- `trg_stockout_route_fulfilled_evidence_journey_insert_guard`
+- `trg_fulfilled_order_requires_matching_buyer_paid_snapshot`
+
+Preserve `idx_commission_allocations_status_created`, all dependent foreign keys, and verify `PRAGMA foreign_key_check` is empty. No FK may acquire `ON DELETE CASCADE` as a side effect.
+
+## 6. Existing schema compatibility constraints
+
+- Migration 0123's `commission_referral_reserve_balances` view and aggregate caps know only the V2 reclassification ledger. V3 requires a version-aware replacement view and guards, with explicit V1/V2 compatibility tests.
+- Migration 0122's reclassification table has only `referral_tree` and `transaction_referral` components and V2-only source guards. Keep it for V1/V2; use V3-specific rows for mechanism/subpath evidence.
+- Migration 0121's Budget Surplus uniqueness/reason model cannot distinguish multiple V3 mechanism surplus rows under the same reason for one allocation. V3 settlement lines must preserve separate mechanism surplus amounts, while the existing Budget Surplus aggregate destination receives a single correctly reconciled amount per allocation/mechanism policy or a tested schema extension.
+- Migration 0136's immutable stockout journey, hop, intent, and fulfilled-evidence records are the authoritative horizontal merchant source. A V3 reader must bind the complete hop chain, predecessor order, terminal hop, order, allocation, receiving merchant/product, canonical product, journey status, and path digest.
+- Migration 0066's referral edges do not snapshot roles. The V3 role loader currently checks current `users.role` for every edge; a role change or cross-role ancestry makes evidence unverified. Before activation, either prove that ancestry is same-role by product rule or add immutable role snapshots to referral edges. Never infer role from referral_code alone.
+
+## 7. Mandatory disposable-database verification before activation
+
+Build a populated disposable SQLite/D1-compatible database from the complete migration chain, then run the candidate migration with foreign keys enabled. The test suite must prove:
+
+1. all historical V1/V2 allocation rows and snapshots are unchanged;
+2. all allocation triggers and external referencing triggers remain attached;
+3. every foreign key still resolves and `PRAGMA foreign_key_check` returns zero rows;
+4. V1/V2 inserts, replay, reserve reclassification, aggregate caps, and historical reads retain their prior semantics;
+5. V3 insert accepts only V3 with the immutable 50/20/20/10 and 250bp snapshots;
+6. V3 rejects horizontal-customer evidence/lines and every unverified-as-absent downgrade;
+7. all three V3 evidence sources are bound to the exact fulfilled order and principals;
+8. vertical 1:2:4… weights and horizontal equal splits conserve each pool including indivisible minor-unit remainders;
+9. each mechanism's reward + surplus + held totals exactly equal its source pool in both minor units and TAHAWY;
+10. reserve reclassification cannot exceed either mechanism cap or the aggregate reserve;
+11. duplicate/replayed writes are idempotent and cannot create duplicate rewards or release held funds;
+12. no payout, payable status, production migration, historical restatement, or deployment is enabled by the schema work.
+
+Until every item passes on a populated disposable database and the writer/replay/settlement code is independently reviewed, V3 remains design-only. The active fulfillment writer must continue to use the guarded V2 path; do not partially activate V3.
