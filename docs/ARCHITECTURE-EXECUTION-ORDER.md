@@ -530,3 +530,10 @@ Added migration `0154_commission_allocation_order_snapshot_guard.sql`. For snaps
 Regression coverage now includes a valid allocation/fulfillment path and a database-level tamper attempt that bypasses the snapshot immutability trigger in a disposable SQLite fixture, then proves the allocation guard still rejects the mismatch. Local D1 smoke checks assert both new triggers exist. Exact head `d31b3353b0446e897e40f3fb0e7668a61ab18226` passed CircleCI.
 
 Remaining: live/production D1 concurrency, upgrade against a populated copy of production data, and a human-reviewed reconciliation path for legacy accepted orders without snapshots. No payout or payment collection is enabled.
+
+
+## Legacy snapshot-gap inventory — owner-only reader (2026-11-05)
+
+Added `getOwnerLegacyOrderCommissionSnapshotGapPreview`, a paginated owner-only read-only endpoint over legacy orders whose `commission_snapshot_required=0`. It returns status counts and privacy-minimized order/gross/allocation metadata without customer phone/address. It marks pending/accepted rows for manual review, leaves provenance as `legacy_unknown`, and performs no recalculation, financial write, fulfillment, collection or settlement. Cash evidence is null/unverified.
+
+Exact branch head `4100b99ef1770c2a8a3bd6fb69c274afd28d5c9b` passed CircleCI, including full tests, adaptation checks and local Worker/D1 integration. This reader only inventories legacy gaps; it does not resolve them. Any legacy accepted order must be reviewed individually before fulfillment or financial treatment.
