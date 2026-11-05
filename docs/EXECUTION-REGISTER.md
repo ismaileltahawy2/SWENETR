@@ -2792,3 +2792,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added regression cases for mismatched intent terminal hop and required fulfilled-event identity.
 - [x] `ci/circleci: verify = success` for code/test commit `6ea79a70beb01c4ed94ccf28ce9cb20727c5c0c6`.
 - [ ] The reader remains a post-fulfillment evidence loader and is not yet wired into the V2 fulfillment writer. V3 persistence/settlement remains inactive.
+
+
+### Accepted-order vertical ancestry preflight — 2026-11-06
+
+- [x] Added explicit `loadVerifiedReferralV3RoleAncestryPreflight` for read-only evidence collection while the order is still `accepted`.
+- [x] Preserved the existing post-fulfillment reader default; both modes bind the exact order principal and role and validate the full ancestry chain.
+- [x] Added SQLite-backed coverage that reads merchant and customer ancestry before fulfillment, then verifies the same ancestry after the order transitions to fulfilled.
+- [x] Documented that preflight is not authorization: the future V3 evidence-snapshot insert guard must revalidate the exact edge chain and digest in the same atomic fulfillment batch.
+- [ ] This reader is not wired into the fulfillment writer. No V3 allocation, evidence snapshot, settlement line, reserve release, payout, or production migration was activated.
