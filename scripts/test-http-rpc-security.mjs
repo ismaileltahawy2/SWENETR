@@ -1283,7 +1283,7 @@ VALUES
   if (missingEvidenceStateAfter !== missingEvidenceStateBefore) {
     throw new Error("Rejected missing-evidence preview changed financial facts.");
   }
-  console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot and missing fulfillment event without financial writes.");
+  console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot, missing fulfillment event and missing fulfillment evidence without financial writes.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status) SELECT 'rpc-preview-existing-settlement',a.id,o.id,cr.id,'rpc-preview-existing-settlement',a.currency,'test-only-existing-settlement','preparing' FROM commission_allocations a JOIN orders o ON o.id=a.order_id JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral' WHERE o.id='rpc-order-fulfill' AND o.status='fulfilled' AND a.rule_version='commission-split-v2-50-20-20-10';"]);
   const seededSettlement = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
