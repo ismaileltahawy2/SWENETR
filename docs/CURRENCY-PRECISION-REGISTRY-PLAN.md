@@ -273,3 +273,48 @@ The previously recorded business-policy proposal specifies a 2.5% gross-sale com
 ### Required next gate
 
 The next implementation gate is blocked on one business-policy clarification: the final gross-sale commission rate (1%, 2.5%, or another explicitly stated value). No code or schema write is authorized by this audit. After the rate is confirmed, prepare a versioned policy specification and test matrix covering cash-vs-TAHAWY reconciliation, rounding boundaries, zero/three/four minor digits, legacy order immutability, and reserve conservation.
+
+
+## 17. Owner confirmation — 2.5% commission policy and implementation delta — 2026-11-05
+
+The project owner explicitly confirmed **2.5%** as the final gross-sale commission rate in the conversation dated 2026-11-05. This section supersedes the unresolved-rate question in Section 16. It records an approved policy decision; it does not claim that the code has been updated.
+
+### Approved policy parameters
+
+- Total commission rate: **2.5% (250 basis points / 10,000)** of eligible gross sale value.
+- Split of the commission amount: **50% project, 20% referral tree, 20% transaction referral, 10% Association**.
+- Equivalent rates against eligible gross sale value: **1.25%, 0.50%, 0.50%, and 0.25%**, respectively. These sum to 2.5%.
+- The merchant-listed product price remains separate from commission; the buyer-pays-commission policy remains the applicable charging choice. Do not silently add commission into or rewrite the merchant's listed price.
+- The implementation currently derives the commission basis from the order's frozen `commission_basis_minor`. The precise business definition of eligible gross sale value (including treatment of delivery, taxes, discounts, refunds, and partial fulfillment) must remain explicit in the commission contract; do not change that basis by inference in this documentation update.
+- The 50/20/20/10 component split is already represented by `commission-split-v2-50-20-20-10` in the inspected code. That split version does not encode the gross commission rate and is not sufficient on its own to identify the approved 2.5% rule.
+
+### Verified implementation delta — not yet implemented
+
+- `src/lib/commerce/commission-allocation.ts` still declares `COMMISSION_RATE_BASIS_POINTS = 100` (1%) and its legacy helper carries the 50/40/10 rule identifier. The fulfillment path uses its calculated cash commission total, then applies the separate fixed 50/20/20/10 component split.
+- `src/lib/commerce/commission-tahawy.ts` still declares `COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n`, which represents 1% at the existing 100,000,000-TAHAWY-per-minor-unit scale. The fulfillment path therefore still accrues TAHAWY at 1%, not the newly approved 2.5%.
+- The required exact TAHAWY rate factor for 2.5% at the current scale is mathematically 2,500,000 TAHAWY per one source minor unit. This is a design target only; no constant was changed.
+- A new immutable commission rule identifier must encode both the gross rate and component split (for example, a versioned 250-basis-point / 50-20-20-10 rule). A corresponding TAHAWY rule identifier must be versioned in lockstep. The example naming is not yet a code contract.
+- Existing 1% calculations and legacy 50/40/10 allocations must remain readable and unchanged. The new 2.5% rule applies prospectively only after its implementation, migration compatibility, tests, and activation are explicitly completed. Do not recalculate existing orders, allocations, reserves, rewards, surplus entries, or TAHAWY accruals.
+
+### Required implementation and verification sequence
+
+1. Add a new immutable rate-and-split rule version; do not mutate the meaning of existing rule-version strings.
+2. Update cash and TAHAWY commission calculations together, retaining integer/BigInt arithmetic, explicit rounding, safe-integer/storage bounds, and exact component conservation.
+3. Define and test the commission basis contract, including the treatment of discounts, delivery, taxes, refunds, cancellations, and partial fulfillment before changing any basis calculation.
+4. Add tests proving 2.5% cash calculations at ordinary and boundary values, half-up rounding, all four component shares, and conservation of every minor unit.
+5. Add tests proving TAHAWY calculates exactly 2.5% without floating-point arithmetic and conserves all four component amounts, including fractional minor-unit equivalents.
+6. Add cross-ledger reconciliation tests proving the cash commission and TAHAWY commission represent the same 2.5% policy while preserving their distinct precision/rounding semantics. Any cash-vs-TAHAWY remainder must be accounted for once only and must not be double-counted in Budget Surplus.
+7. Preserve referral reserve reclassification and Association reward/reserve/surplus conservation under the new commission amount; verify idempotent retries and terminal-state guards.
+8. Keep old allocations and historical order snapshots immutable. New policy version applies only to newly eligible orders after explicit activation.
+9. Run the repository's prescribed Bun test, adapted checks, lint/build, and CircleCI verification against the exact implementation commit. No such tests were run as part of this documentation-only update.
+
+### Scope boundary
+
+This owner confirmation resolves the gross commission percentage only. It does not approve multi-currency product entry, a SIX/ISO data redistribution licence, a new currency registry, FX settlement, wallet payout, TAHAWY redemption, SWENETR issuance, or changes to historical financial records. Those remain separate approval and implementation gates.
+
+### Verification status
+
+- Source and test files were inspected read-only after the owner's 2.5% confirmation.
+- The code still implements 1% in both cash and TAHAWY paths at the inspected branch head.
+- No runtime code, migration, database row, or financial behavior was changed by this section.
+- No local Bun tests were run.
