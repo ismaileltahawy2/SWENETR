@@ -171,11 +171,12 @@ function v3Evidence(
   state: "verified_present" | "verified_absent" | "unverified",
   subjectId: string,
   beneficiaryIds: readonly string[] = state === "verified_present" ? [`${subjectId}-referrer`] : [],
+  source = "authoritative-order-bound-query",
 ): ReferralV3Evidence {
   const common = {
     orderId: "v3-order",
     subjectId,
-    source: "authoritative-order-bound-query",
+    source,
   };
   if (state === "unverified") {
     return {
@@ -197,9 +198,9 @@ function validV3OrderEvidence() {
     orderId: "v3-order",
     merchantId: "v3-merchant",
     customerId: "v3-customer",
-    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
-    verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"]),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"], "referral_tree_edges.role_bound.merchant.fulfilled_order"),
+    verticalCustomer: v3Evidence("verified_absent", "v3-customer", [], "referral_tree_edges.role_bound.customer.fulfilled_order"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"], "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
 }
 
@@ -272,9 +273,9 @@ function allPresentV3Evidence(
 ) {
   return {
     ...validV3OrderEvidence(),
-    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ids.verticalMerchant),
-    verticalCustomer: v3Evidence("verified_present", "v3-customer", ids.verticalCustomer),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ids.horizontalMerchant),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ids.verticalMerchant, "referral_tree_edges.role_bound.merchant.fulfilled_order"),
+    verticalCustomer: v3Evidence("verified_present", "v3-customer", ids.verticalCustomer, "referral_tree_edges.role_bound.customer.fulfilled_order"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ids.horizontalMerchant, "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
 }
 
@@ -308,7 +309,7 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
     ...validV3OrderEvidence(),
     verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("unverified", "v3-merchant"),
+    horizontalMerchant: v3Evidence("unverified", "v3-merchant", [], "stockout_route_chain_sessions.accepted_order_preflight"),
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
@@ -331,7 +332,7 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     ...validV3OrderEvidence(),
     verticalMerchant: v3Evidence("verified_absent", "v3-merchant"),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"]),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"], "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
@@ -352,7 +353,7 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
 test("V3 verified absence of a horizontal merchant route sends only the horizontal pool to Budget Surplus", () => {
   const evidence = {
     ...validV3OrderEvidence(),
-    horizontalMerchant: v3Evidence("verified_absent", "v3-merchant"),
+    horizontalMerchant: v3Evidence("verified_absent", "v3-merchant", [], "stockout_route_chain_sessions.order_bound_fulfillment_evidence"),
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
