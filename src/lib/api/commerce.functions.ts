@@ -927,6 +927,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
       a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,a.commission_rate_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count,
+      (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id) AS component_accrual_count,
       (SELECT COUNT(*) FROM stockout_route_order_intents ri WHERE ri.order_id=o.id) AS route_intent_count,
       (SELECT COUNT(*) FROM stockout_route_chain_sessions rs WHERE rs.order_id=o.id) AS route_session_count,
       (SELECT COUNT(*) FROM stockout_route_fulfilled_evidence re WHERE re.order_id=o.id) AS route_fulfilled_evidence_count
