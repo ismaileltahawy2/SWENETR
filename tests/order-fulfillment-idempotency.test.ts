@@ -177,11 +177,11 @@ test("a zero-row fulfillment transition aborts the ledger batch instead of leavi
       db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
         .run("order-1", "merchant-1", "allocation-guard");
       // Same sentinel invariant as the production batch: fail the transaction if either side is missing.
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)")
-        .run("guard-event", "order-1", "merchant-1", "order-1", "merchant-1", "allocation-guard");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)")
+        .run("guard-event", "merchant-1", "order-1", "merchant-1", "allocation-guard");
     });
 
-    expect(() => attempt()).toThrow();
+    expect(() => attempt()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ count: 0 });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE allocation_id='allocation-guard' AND bucket_key='referral'").get()).toEqual({ count: 0 });
