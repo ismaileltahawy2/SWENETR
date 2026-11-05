@@ -7,6 +7,7 @@ export type OrderPlacementRequestIdentity = {
   referralCode: string | null;
   customerUserId: string | null;
   stockoutRouteId: string | null;
+  stockoutJourneyId: string | null;
 };
 
 export type StoredOrderPlacementIdentity = {
@@ -18,6 +19,7 @@ export type StoredOrderPlacementIdentity = {
   referral_code: string | null;
   customer_user_id: string | null;
   stockout_route_id: string | null;
+  stockout_journey_id: string | null;
 };
 
 /**
@@ -36,5 +38,6 @@ export function matchesOrderPlacementRequest(
     && stored.quantity === request.quantity
     && stored.referral_code === request.referralCode
     && stored.customer_user_id === request.customerUserId
-    && stored.stockout_route_id === request.stockoutRouteId;
+    && stored.stockout_route_id === request.stockoutRouteId
+    && (request.stockoutJourneyId === null || stored.stockout_journey_id === request.stockoutJourneyId);
 }
