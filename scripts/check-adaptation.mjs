@@ -205,6 +205,18 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
   failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
 }
 
+const buyerCommissionAllocationGuard = read("migrations/0154_commission_allocation_order_snapshot_guard.sql");
+if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_buyer_paid_order_snapshot") ||
+    !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
+    !buyerCommissionAllocationGuard.includes("o.commission_payer='buyer'") ||
+    !buyerCommissionAllocationGuard.includes("o.commission_rate_basis_points=250") ||
+    !buyerCommissionAllocationGuard.includes("o.commission_split_rule_version=NEW.rule_version") ||
+    !buyerCommissionAllocationGuard.includes("o.buyer_payable_total_minor=o.total_minor+o.commission_total_minor") ||
+    !buyerCommissionAllocationGuard.includes("NEW.status='fulfilled'") ||
+    !buyerCommissionPricingTests.includes("commission allocation must match the immutable buyer-paid order snapshot")) {
+  failures.push("Database allocation and fulfillment writes must match the immutable buyer-paid order snapshot for all snapshot-required orders");
+}
+
 const persistedRestatementStart = commerceApi.indexOf("export const createOwnerCommissionRateRestatementPreview");
 const persistedRestatementEnd = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", persistedRestatementStart + 1);
 const persistedRestatementHandler = persistedRestatementStart >= 0
