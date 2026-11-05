@@ -38,7 +38,12 @@ export type ReferralV3PersistedMerchantJourney =
       queryEvidenceId?: string;
     };
 
-export function buildReferralV3HorizontalMerchantEvidence(input: ReferralV3PersistedMerchantJourney): {
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV3PersistedMerchantJourney): {
   evidence: ReferralV3Evidence;
   recipientIdsInJourneyOrder: string[];
   journeyId: string | null;
@@ -74,7 +79,7 @@ export function buildReferralV3HorizontalMerchantEvidence(input: ReferralV3Persi
       evidence: {
         state: "verified_absent", orderId: input.orderId, subjectId: input.executingMerchantId,
         source, evidenceIds: [input.queryEvidenceId],
-        snapshotDigest: null, authoritativeComplete: true,
+        snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
       },
       recipientIdsInJourneyOrder: [],
       journeyId: null,
