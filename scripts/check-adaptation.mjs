@@ -217,6 +217,24 @@ if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_
   failures.push("Database allocation and fulfillment writes must match the immutable buyer-paid order snapshot for all snapshot-required orders");
 }
 
+const legacySnapshotGapStart = commerceApi.indexOf("export const getOwnerLegacyOrderCommissionSnapshotGapPreview");
+const legacySnapshotGapEnd = commerceApi.indexOf("/** Owner-only view of Budget Surplus", legacySnapshotGapStart + 1);
+const legacySnapshotGapHandler = legacySnapshotGapStart >= 0
+  ? commerceApi.slice(legacySnapshotGapStart, legacySnapshotGapEnd > legacySnapshotGapStart ? legacySnapshotGapEnd : undefined)
+  : "";
+if (!legacySnapshotGapHandler.includes('createServerFn({ method: "GET" })') ||
+    !legacySnapshotGapHandler.includes("canReadBudgetSurplus(actor.id, ownerId)") ||
+    !legacySnapshotGapHandler.includes("commission_snapshot_required=0") ||
+    !legacySnapshotGapHandler.includes("LIMIT ? OFFSET ?") ||
+    !legacySnapshotGapHandler.includes('snapshotProvenance: "legacy_unknown"') ||
+    !legacySnapshotGapHandler.includes("commissionRecalculated: false as const") ||
+    !legacySnapshotGapHandler.includes("cashCollectedMinor: null") ||
+    legacySnapshotGapHandler.includes("customer_phone") ||
+    legacySnapshotGapHandler.includes("delivery_address") ||
+    /INSERT INTO|UPDATE\\s+orders|DELETE FROM/.test(legacySnapshotGapHandler)) {
+  failures.push("Legacy snapshot gap review must be owner-only, paginated, read-only, privacy-minimized, and must not recalculate or settle historical orders");
+}
+
 const persistedRestatementStart = commerceApi.indexOf("export const createOwnerCommissionRateRestatementPreview");
 const persistedRestatementEnd = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", persistedRestatementStart + 1);
 const persistedRestatementHandler = persistedRestatementStart >= 0
