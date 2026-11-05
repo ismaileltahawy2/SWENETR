@@ -2639,3 +2639,13 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Tightened the V3 ancestry loader to require the fulfilled order's `merchant_id` or `customer_user_id` to match the queried principal before accepting any ancestry evidence.
 - [x] CircleCI `ci/circleci: verify` reported **success** for exact branch HEAD `774bd3df356ff512fd9bd71303c30b09df35f796`, which includes the role-bound ancestry loader and tests.
 - [ ] Subsequent documentation commits require a fresh exact-head status; this success is not inherited by later commits.
+
+
+## V3 horizontal merchant evidence adapter checkpoint — 2026-11-06
+
+- [x] Added `src/lib/commerce/referral-v3-horizontal-merchant-evidence.ts` to adapt the already-verified stockout journey into the independent horizontal-merchant evidence result.
+- [x] Present attribution requires exactly one order route intent, one journey, one fulfilled event, matching order/allocation/journey IDs, matching fulfillment evidence, and a recomputed SHA-256 of the canonical persisted hop snapshot.
+- [x] Beneficiaries are derived from prior hop origin merchants in journey order; the final executing merchant is explicitly excluded. Verified absence requires zero route intents and zero journeys plus an authoritative query evidence ID.
+- [x] Added tests for verified present, verified absent, executor exclusion, and digest mismatch rejection.
+- [ ] Adapter is not a database loader and is not wired into fulfillment, V3 persistence, replay, or financial writes. Inputs must come only from the server-side persisted journey verifier.
+- [ ] Horizontal customer remains without an independently persisted source; V3 cannot activate until that fourth path is defined and loaded.
