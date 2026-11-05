@@ -92,6 +92,17 @@ try {
     throw new Error("Local Workerd probe returned an incomplete or unexpected report.");
   }
 
+  const expectedCodes = new Set(bunReport.entries.map((entry) => entry.code));
+  const actualCodes = workerReport.entries.map((entry) => entry.code);
+  const actualCodeSet = new Set(actualCodes);
+  if (
+    actualCodeSet.size !== actualCodes.length
+    || actualCodeSet.size !== expectedCodes.size
+    || [...expectedCodes].some((code) => !actualCodeSet.has(code))
+  ) {
+    throw new Error("Local Workerd probe returned duplicate, missing, or unexpected currency codes.");
+  }
+
   const bunByCode = new Map(bunReport.entries.map((entry) => [entry.code, entry]));
   const workerdByCode = new Map(workerReport.entries.map((entry) => [entry.code, entry]));
   const comparison = bunReport.entries.map((bunEntry) => {
