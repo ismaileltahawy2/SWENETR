@@ -2248,3 +2248,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Updated isolated Worker/D1 fulfillment fixtures to carry explicit immutable snapshots; the existing Worker/D1 harness continues to test stockout and Association paths using these snapshots.
 - Exact head `8f9a3182a992ece7c7bc6a904317b7df9a449ac9`: CircleCI `ci/circleci: verify = success` (full Bun suite, lint/typecheck/adaptation, D1 migration smoke, Worker build and RPC harness).
 - Remaining: database-level allocation-to-order snapshot trigger, production-like D1 concurrency, and legacy accepted-order reconciliation. No payout/payment collection enabled.
+
+
+## 2026-11-05 — Database-level commission allocation snapshot guard passed
+
+- Added migration `0154_commission_allocation_order_snapshot_guard.sql`: allocation writes for snapshot-required orders must match the immutable buyer-paid order gross, currency, rate/payer/split versions, fee, buyer payable total and seller net. Fulfillment transition requires a matching allocation.
+- Added SQLite regression tests for a valid allocation/fulfillment and for a corrupted payer snapshot that is rejected by the allocation trigger even after a test-only bypass of the order immutability trigger.
+- Extended local D1 smoke checks to require both new triggers after migration apply-twice. Existing Worker/D1 fulfillment fixtures carry complete snapshots.
+- Exact head `d31b3353b0446e897e40f3fb0e7668a61ab18226`: CircleCI `ci/circleci: verify = success` (full suite, migration harness, Worker build and RPC tests).
+- Legacy orders with snapshot flag 0 remain unchanged; the API blocks new fulfillment for them. Populated production-data upgrade and D1 concurrency are still unverified.
