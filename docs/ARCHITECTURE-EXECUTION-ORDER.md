@@ -537,3 +537,15 @@ Remaining: live/production D1 concurrency, upgrade against a populated copy of p
 Added `getOwnerLegacyOrderCommissionSnapshotGapPreview`, a paginated owner-only read-only endpoint over legacy orders whose `commission_snapshot_required=0`. It returns status counts and privacy-minimized order/gross/allocation metadata without customer phone/address. It marks pending/accepted rows for manual review, leaves provenance as `legacy_unknown`, and performs no recalculation, financial write, fulfillment, collection or settlement. Cash evidence is null/unverified.
 
 Exact branch head `4100b99ef1770c2a8a3bd6fb69c274afd28d5c9b` passed CircleCI, including full tests, adaptation checks and local Worker/D1 integration. This reader only inventories legacy gaps; it does not resolve them. Any legacy accepted order must be reviewed individually before fulfillment or financial treatment.
+
+
+## Database-enforced fulfillment boundary — 2026-11-05
+
+Added a second enforcement layer for the buyer-paid commission snapshot:
+
+- API `updateOrderStatus` now validates every snapshot field against the merchant unit price, quantity, 2.5% gross fee, buyer payer, zero seller fee, split version, buyer payable total and seller net before the fulfilled path proceeds.
+- Migration `0153_buyer_paid_commission_order_snapshot.sql` now adds `trg_orders_fulfillment_requires_buyer_commission_snapshot`. A direct SQL status update cannot set an order to `fulfilled` unless its full immutable buyer-paid v4 snapshot is internally consistent.
+- Migration `0154_commission_allocation_order_snapshot_guard.sql` additionally binds the allocation row to the order's gross, currency, rate, payer, split, and fee snapshots, and blocks legacy accepted orders without a snapshot.
+- Migration tests exercise a valid snapshot, legacy snapshotless order, and deliberately corrupted payable-total row. The local D1 smoke harness and adaptation guard require the new trigger to remain present.
+
+The exact-head CircleCI result must be rechecked after these additions. Legacy accepted orders remain intentionally blocked pending a separately approved evidence-based reconciliation; no historical snapshots or money values are fabricated.
