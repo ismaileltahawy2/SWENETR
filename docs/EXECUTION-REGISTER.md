@@ -2775,3 +2775,11 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Specified the preferred safe activation sequence: preflight immutable ancestry/route reads, one atomic batch for V3 allocation + fulfillment + route evidence/event + V3 evidence snapshot, database insert guards revalidating the same source facts, then later guarded V3 line classification/reclassification.
 - [x] Kept the current V2 fulfillment writer active; no partial V3 activation or second-phase unprotected release is permitted.
 - [ ] Preflight readers and database revalidation triggers are not implemented yet.
+
+
+### CI exception log — documentation-only V3 sequencing update — 2026-11-06
+
+- [x] Code/test commit `27486e3fc62164738aea8c6b43176b915048e872` remains verified: `ci/circleci: verify = success`.
+- [x] The V3 schema design update commit `a36f27a9360f788774062aae2fbec09aafa7d59f` reported `ci/circleci: verify = success`.
+- [ ] Documentation-only branch-head commit `65c08a376d7bd84a4218de5a50f4816d5216b51d` reported `ci/circleci: verify = failure` (https://circleci.com/gh/ismaileltahawy2/SWENETR/4870). The available status contains no job-level failure detail, so the cause is unknown and is not attributed to the documentation change.
+- [ ] Do not mark the current branch head as CI-clean until a later exact-head successful run is observed. No CI retry, merge, deployment, or production action was performed.
