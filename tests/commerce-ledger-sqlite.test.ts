@@ -129,7 +129,7 @@ test("a duplicate allocation no-op cannot fulfill an accepted order", () => {
   }
 });
 
-test("fulfillment sentinel rolls back every side effect when a concurrent retry loses allocation ownership", () => {
+test("fulfillment sentinel rolls back every side effect when a retry loses allocation ownership", () => {
   const db = createMigratedDatabase();
   try {
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
