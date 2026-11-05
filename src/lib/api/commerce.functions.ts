@@ -9,7 +9,7 @@ import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "..
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
-import { calculateBuyerPaidCommissionOrderPrice } from "../commerce/buyer-paid-commission-pricing";
+import { calculateBuyerPaidCommissionOrderPrice, hasValidBuyerPaidCommissionOrderSnapshot } from "../commerce/buyer-paid-commission-pricing";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import type { CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
@@ -589,8 +589,39 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
   } else {
     // Enforce the state machine on the server, not only through the UI.
     if (data.status === "fulfilled") {
-      const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
+      const order = await db.prepare("SELECT id,total_minor,unit_price_minor,quantity,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{
+        id:string;total_minor:number;unit_price_minor:number;quantity:number;commission_basis_minor:number;currency:string;
+        referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null;
+        commission_snapshot_required:number;commission_policy_version:string|null;commission_transaction_kind:string|null;
+        commission_rate_rule_version:string|null;commission_rate_basis_points:number|null;commission_payer_rule_version:string|null;
+        commission_payer:string|null;commission_split_rule_version:string|null;commission_total_minor:number|null;
+        buyer_commission_minor:number|null;seller_commission_minor:number|null;buyer_payable_total_minor:number|null;seller_net_minor:number|null;
+      }>();
       if (!order) return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
+      if (!hasValidBuyerPaidCommissionOrderSnapshot({
+        unitPriceMinor: order.unit_price_minor,
+        quantity: order.quantity,
+        totalMinor: order.total_minor,
+        commissionBasisMinor: order.commission_basis_minor,
+        commissionSnapshotRequired: order.commission_snapshot_required,
+        commissionPolicyVersion: order.commission_policy_version,
+        commissionTransactionKind: order.commission_transaction_kind,
+        commissionRateRuleVersion: order.commission_rate_rule_version,
+        commissionRateBasisPoints: order.commission_rate_basis_points,
+        commissionPayerRuleVersion: order.commission_payer_rule_version,
+        commissionPayer: order.commission_payer,
+        commissionSplitRuleVersion: order.commission_split_rule_version,
+        commissionTotalMinor: order.commission_total_minor,
+        buyerCommissionMinor: order.buyer_commission_minor,
+        sellerCommissionMinor: order.seller_commission_minor,
+        buyerPayableTotalMinor: order.buyer_payable_total_minor,
+        sellerNetMinor: order.seller_net_minor,
+      })) {
+        return {
+          ok: false as const,
+          message: "لا يمكن إكمال الطلب ماليًا لأن لقطة عمولة المشتري غير موجودة أو لا تطابق سعر التاجر وسياسة 2.5% المعتمدة. تم إيقاف التخصيص للمراجعة دون إنشاء قيود مالية.",
+        };
+      }
       if (order.status === "fulfilled") {
         // A lost response may cause the client to retry after the original atomic
         // fulfillment batch committed. Verify the persisted financial and audit
