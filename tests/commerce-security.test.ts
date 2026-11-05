@@ -243,7 +243,7 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'");
   expect(fulfilledBranch).toContain("expectedTahawy.associationTahawy / rewardCount");
   expect(fulfilledBranch).toContain("expectedTahawy.associationTahawy % rewardCount");
-  expect(fulfilledBranch).toContain("associationDistributionValid = rewardsMatch && surplusMatch");
+  expect(fulfilledBranch).toContain("associationDistributionValid = rewardsMatch && surplusMatch && rewardIdentityMatch");
   expect(fulfilledBranch).toContain("row.status === \"held\"");
   expect(fulfilledBranch).toContain("SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy");
   expect(fulfilledBranch).toContain("SELECT merchant_id,matched_product_id FROM association_pool_rewards");
