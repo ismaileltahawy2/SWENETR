@@ -110,7 +110,7 @@ A candidate file named `list-one(1).xml` was found in the user's Library (47,491
 **Next evidence gate:** obtain an independently byte-preserved copy from the official SIX List One endpoint or a trusted user download directly from that endpoint, then compare its SHA-256 and byte length with this candidate. If they match, retain the acquisition metadata and proceed to licensing/reuse review and the separate internal release proposal. If they differ, preserve both hashes and investigate the source version; do not overwrite the candidate.
 
 
-## Official SIX List One semantic-row comparison — 2026-11-05 19:2x UTC
+## Official SIX List One semantic-row comparison — 2026-11-05
 
 A second, stronger comparison was completed against the official SIX List One XML endpoint linked from the SIX Financial Data Standards page. SIX identifies itself on that page as the official Maintenance Agency for ISO 4217 currency codes.
 
