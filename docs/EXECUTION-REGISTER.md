@@ -2538,3 +2538,14 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
 
 Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
+
+
+## Referral mechanism independence correction — 2026-11-06
+
+- [x] Added an explicitly named V3 policy identifier, `referral-channel-v3-independent-mechanisms`, and pure ordinary-currency/TAHAWY helpers that preserve the vertical and horizontal referral pools as separate components.
+- [x] Added regression tests proving a missing vertical pool cannot absorb the horizontal pool, a missing horizontal pool cannot absorb the vertical pool, both pools remain separate, and unverified evidence is not interpreted as absence.
+- [ ] **Not wired into financial writes or replay.** The current fulfillment path still writes V2, and V2 replay deliberately retains its historical full-share-to-sole-path behavior. Do not change V2 semantics because existing allocation snapshots are immutable.
+- [ ] **Migration blocker:** migration 0155 constrains the existing version column to V1/V2, and migration 0157 requires V2 for inserts. A migration-compatible append-only schema change must admit V3 and replace the V2-only insert guard before any new allocation can use V3. Preserve populated rows and the version immutability trigger.
+- [ ] **Four-subpath gap remains:** current evidence/planner models registration-tree users and horizontal merchant-route referrers; it does not yet model merchant/customer subpaths independently for both mechanisms. No customer-horizontal beneficiary may be inferred from the order referral-code field.
+- [ ] Latest code/test commits: `f4e2979431955807924dc40d055c428a3c4549f2`, `16d5ee673eb0665648cf58a5179c7a60fbf35f04`. CircleCI for the latest commit was pending at the time of this entry; do not mark these tests passed until the exact head reports success.
+- [ ] No production migration, settlement, reserve release, payout, retroactive restatement, or deployment was performed.
