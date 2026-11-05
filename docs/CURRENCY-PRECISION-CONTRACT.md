@@ -87,3 +87,44 @@ Migration design must therefore cover the source roots and preserve inherited li
 - The CircleCI base image remains `cimg/node:22.14`; this change pins Bun but does not claim a fully digest-pinned container image or an exposed production Workerd/ICU build identifier.
 
 No registry migration/seed, supported-currency expansion, resolver replacement, historical precision backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, or financial record mutation was performed.
+
+## Cross-domain source-time precision tuple — 2026-11-05
+
+The earlier TAHAWY-specific contract is extended to the full commerce and financial lineage. A verified new monetary source fact must preserve this tuple atomically:
+
+`currency` + `currency_minor_digits` + `currency_definition_release_id`
+
+The tuple is not interchangeable with commission-rate/split versions, FX quote versions, or TAHAWY conversion rules.
+
+### Immutable registry evidence model
+
+1. **Source artifact:** exact original bytes, source/final URL, UTC retrieval time, available HTTP headers, byte length, SHA-256, parser/importer version, and validation report. A decoded browser/text extraction is not a byte-preserving artifact.
+2. **Registry release:** immutable internal release ID linked to one or more reviewed source artifacts, parser/schema version, effective interval, approval evidence, and lifecycle state.
+3. **Definition row:** release-scoped currency code, numeric code, canonical name, minor digits, classification (ordinary currency/fund/precious metal/special-purpose/no-currency), source-row locator, and review state. Only explicitly eligible rows may be activated.
+4. **Activation event:** append-only owner action with actor, timestamp, selected release, reason, and evidence. Importing a source or publishing a new release never activates it automatically.
+
+A correction creates a new release and activation event; it never mutates an activated release or rewrites existing source facts.
+
+### Propagation and equality rules
+
+- Product creation/edit: server selects an active eligible definition; client cannot provide digits or release ID.
+- Order creation: copy the exact product tuple into the immutable order snapshot in the same stock/order transaction. A concurrent product tuple change rejects the order without consuming stock.
+- Commission allocation: copy the exact order tuple; preserve the commission rate basis-point/version and split version as separate facts.
+- Association, reserves, Budget Surplus, referral rewards/path contributions, referral settlement/reclassification, component accruals, TAHAWY claim/reversal and every amount-bearing descendant: copy the parent's tuple exactly. Child writes fail if parent tuple is missing, inactive, or mismatched.
+- FX reporting conversion: bind both source and target tuples to the immutable rate snapshot and conversion identity. Do not enable settlement FX through this precision migration.
+- Read models and display: return the tuple and provenance state. Do not infer historical digits from `Intl`, ICU, or a currently active registry. Unknown legacy amounts remain raw/unverified and cannot enter precision-dependent totals, settlement, reversal, collection, or payout.
+
+Any aggregate of monetary amounts must group by the complete context: currency + minor digits + definition release ID + ledger/component/bucket. If the tuple is missing or legacy-unknown, do not aggregate monetary values; counts and row-level raw amounts may still be shown with an explicit warning. A same-currency/same-exponent value from a different release remains a separate context unless a reviewed equivalence rule is approved.
+
+### Coordinated implementation order
+
+1. Close Stage 0 source evidence, exhaustive writer/read-model/schema inventory, license/update policy, and owner/legal/accounting review.
+2. Add immutable artifact/release/definition/activation schema only after separate approval; seed and activation are separate operations.
+3. Update product and order source writers together, then allocation/fulfillment and exact replay/readback.
+4. Add tuple propagation to all financial descendants with parent-child database guards; no mixed rollout where some descendants accept missing tuple data.
+5. Update FX, TAHAWY claim/reversal, owner/merchant/customer read models and formatters. Keep all financial movement disabled.
+6. Test clean and populated migrations, exact retries, stale parent changes, mismatched child tuples, concurrent stock reservation, rollback, D1/Worker parity, backup/restore and explicit owner activation.
+
+### Current state
+
+This is a design contract only. The active implementation still has no immutable currency-definition release ID on product/order/allocation or financial descendants. Current EGP-only writers and the diagnostic probe do not constitute a registry. The user-supplied List One raw file has a reproducible local hash but has not been independently authenticated byte-for-byte against the SIX origin; licensing/reuse and activation remain separate gates. No schema, seed, backfill, currency expansion, FX settlement, TAHAWY movement, or production deployment is authorized by this document.
