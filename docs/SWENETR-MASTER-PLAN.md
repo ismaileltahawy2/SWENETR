@@ -436,7 +436,7 @@ The full retrievable conversation/document audit is recorded in [COMPREHENSIVE-A
 
 **Immediate unresolved P0s:** Higgsfield anonymous 401 access failure; source archive CDN exposure/removal; review for accidental secrets; staging/preview and database backup/migration/rollback planning; end-to-end auth/order/product/mobile acceptance. Do not switch production hosting or modify production data before those gates.
 
-**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; 1% gross-sale commission model (not profit), route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
+**Approved items explicitly not to be forgotten:** global language selector and real translations; controlled welcome audio and later original Saidi/Egyptian-Arabic brand identity; homepage product and merchant search; merchant-only product deletion; category expansion; compact Store display; public counters and registration codes; footer links; validation error reproduction; 2.5% gross-sale commission model (not profit; retroactive restatement approved 2026-11-05), route safety/idempotency, and the full approved economic coordination / AI / Zero-Trust / legal / integration roadmap. Each remains in its documented status until individually verified.
 
 **Current CI definition:** install → UI contract → typecheck → automated tests → production build. A green result remains distinct from live-site acceptance.
 
@@ -721,7 +721,7 @@ The canonical change-intake and priority rules are now in [Architecture Governan
 1. **P0 — Governance/source-of-truth reconciliation:** reconcile the root `AGENTS.md` website-template instructions with the SWENETR commerce architecture; preserve the file until its intended scope is resolved rather than silently rewriting it. Align stale policy references and outdated work queues while preserving historical records.
 2. **P0 — Baseline and migration integrity:** verify exact branch head/CI status, migration ordering, immutable snapshots and local-only migration chain; do not claim an unknown CI failure cause.
 3. **P0 — Server security and transaction correctness:** authenticated Worker/RPC access, owner/tenant authorization, session/origin/CSRF protections, idempotency, concurrency, atomic rollback and order terminal states.
-4. **P1 — Financial invariants:** merchant-listed-price basis, 1% gross commission and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
+4. **P1 — Financial invariants:** merchant-listed-price basis, 2.5% gross commission and current 50/20/20/10 split, component ledger isolation, eligibility/reversal conservation, TAHAWY source integrity and Association gates.
 5. **P1 — Local Worker/D1 acceptance:** finish missing race, rollback, reversal-compensation, and wallet/ledger non-mutation assertions before closing the relevant foundation tasks.
 6. **P2 — Core commerce acceptance and operations:** product/order/stock workflows, privacy, reconciliation, backup/restore, support and legal/accounting gates.
 7. **P3 — Approved UI/Store OS modules:** only after stable contracts and tests; no UI may imply an unavailable integration is live.
@@ -760,3 +760,8 @@ Owner-approved requirements, in implementation priority order:
 - **Required tests:** mixed currencies and precision; ordinary-wallet vs SWENETR-wallet routing; idempotent claims; concurrency and reversal compensation; backing ledger no-double-counting; valid/stale FX; developer-only per-currency report; accurate USD aggregate; operational routes disabled until gates pass.
 
 This sequence is subordinate only to an active P0 security/migration/Worker-D1 regression, which must be fixed first. After the foundation is green, execute P0-A, P0-B, P0-C, P0-D in order, then resume the existing P1 commission/referral/Association invariants. Do not begin unrelated P2/P3 UI or integration work until these dependencies are accepted. The TAHAWY-per-live-currency-minor-unit scale does not establish a TAHAWY-to-SWENETR ratio. Preserve historical decisions and the 2026-10-01 project origin milestone.
+
+
+## Owner decision update — 2026-11-05: commission rate supersession
+
+The former 1% gross-sale commission rate is superseded by the owner-approved 2.5% rate, applied retroactively to all eligible historical transactions through append-only, auditable restatement entries. Earlier entries in this master plan describing 1% implementation are retained as historical implementation records only; they are not the current policy. The current split is 50% project / 20% referral tree / 20% transaction referral / 10% Association. Preserve original source orders, allocation snapshots and ledger entries; do not rewrite or delete them. Production restatement remains gated on a verified backup, idempotent correction ledger, dry-run reconciliation, unresolved attribution review and successful CI.
