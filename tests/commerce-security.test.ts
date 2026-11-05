@@ -172,6 +172,10 @@ test("fulfillment requires the complete immutable buyer-paid commission snapshot
   expect(handler).toContain("commission_basis_minor");
   expect(handler).toContain("لقطة عمولة المشتري غير موجودة");
   expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
+  const snapshotValidationIndex = handler.indexOf("hasValidBuyerPaidCommissionOrderSnapshot");
+  const allocationWriterIndex = handler.indexOf("const allocationId = uuid()");
+  expect(snapshotValidationIndex).toBeGreaterThanOrEqual(0);
+  expect(allocationWriterIndex).toBeGreaterThan(snapshotValidationIndex);
 });
 
 test("legacy order snapshot gap preview is owner-only, paginated, and read-only", () => {
