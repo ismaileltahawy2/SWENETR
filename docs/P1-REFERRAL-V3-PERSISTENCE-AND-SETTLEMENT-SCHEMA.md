@@ -129,3 +129,12 @@ Build a populated disposable SQLite/D1-compatible database from the complete mig
 12. no payout, payable status, production migration, historical restatement, or deployment is enabled by the schema work.
 
 Until every item passes on a populated disposable database and the writer/replay/settlement code is independently reviewed, V3 remains design-only. The active fulfillment writer must continue to use the guarded V2 path; do not partially activate V3.
+
+
+## 8. Fulfillment-writer sequencing constraint
+
+The current fulfillment writer creates the allocation while the order is still `accepted`, then updates the order to `fulfilled`, writes `stockout_route_fulfilled_evidence`, transitions the journey session, and appends its fulfillment event in one D1 batch. The current V3 horizontal DB reader intentionally requires that fully fulfilled post-batch state. The current V3 vertical ancestry reader also requires a fulfilled order.
+
+Therefore neither reader can simply be called as-is before the existing fulfillment batch. The writer integration needs separate preflight readers for the accepted/order-pending state, plus database insert guards that revalidate the preflight evidence against the immutable rows after the allocation/order/evidence statements execute in the same atomic batch. Alternatively, a carefully designed second phase may persist evidence only after fulfillment, but the allocation and reserve must remain held and unreleasable until the evidence snapshot is durably inserted and replay-verified. A missing second-phase snapshot must never be interpreted as verified absence or permit settlement.
+
+The preferred activation design is a single atomic fulfillment batch: pre-read and digest immutable ancestry/route inputs; insert V3 allocation with the vertical/horizontal 20% pool snapshots; transition the order; insert route fulfilled evidence and journey event; insert the V3 evidence snapshot under a trigger that proves the same order, allocation, principal identities, immutable route digest, complete hop chain, and role-bound ancestry. The V3 line planner then creates held/reward/surplus classifications in a later separately guarded settlement phase. Until this sequence is implemented and tested on a populated disposable database, the V2 writer remains active.
