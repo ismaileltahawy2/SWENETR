@@ -314,3 +314,11 @@ Important migration constraints:
 Created `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md` as the next architecture slice after the 250bp database-rate migration. It defines the exact 1% source-to-2.5% target arithmetic, the split-version reconciliation, the unallocated historical referral pool rule, buyer receivable versus collected-cash separation, Association evidence requirements, precision provenance gate, and the proposed append-only ledgers.
 
 The design explicitly does **not** authorize a production write. The next implementation task is a schema-only restatement ledger plus migration-level tests, after reviewing its source/evidence and precision fields against the existing ledger schema. No historical allocation, order, reserve, reward, TAHAWY, receivable, cash, or beneficiary row has been changed.
+
+## Retired commission policy write guard — 2026-11-05
+
+Migration 0133 now rejects every new `commission_allocations` insert unless it explicitly uses `commission-split-v2-50-20-20-10`. The existing rate guard independently requires `commission-rate-v2-250bp` whenever the active v2 split is used. Thus a new row cannot enter through the legacy 50/40/10 split or the old 100bp rate. Historical v1 rows remain readable and immutable; the migration's rebuild copies them without recalculating their amounts.
+
+Tests that intentionally exercise the historical 1%/50-40-10 database contract now run against the pre-0133 schema as legacy-source fixtures. The dedicated 0133 migration tests apply the migration and verify that legacy rows survive, current 250bp/50-20-20-10 rows are accepted, and new legacy-policy inserts are rejected. This separation prevents historical test fixtures from being mistaken for currently permitted writes.
+
+CI for the latest implementation commits is pending exact-head verification. No production database was connected or modified.
