@@ -2128,3 +2128,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 
 - [x] Evidence preview now requires the complete four-row commission component-accrual set for the allocation and verifies exact idempotency keys for both referral accruals (`commission:<allocation-id>:<component>`), in addition to amount, currency, held status and split-version binding.
 - [x] Added unit coverage rejecting a referral accrual replay key bound to another allocation.
+
+- [x] Added Worker/local-D1 tamper coverage for a referral component accrual idempotency key; the preview must reject the altered accrual and prove it did not mutate financial facts.
