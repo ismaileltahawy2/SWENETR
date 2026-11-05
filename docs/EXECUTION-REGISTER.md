@@ -1823,3 +1823,21 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 ## Exact-head verification update — 2026-11-05
 
 CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dce281586ad2141a13e8f0a9`. The configured verification job passed after the owner-only GET preview endpoint and its static authorization/read-only contract test were added. This verifies that exact code/test SHA; later documentation-only commits must be checked independently.
+## Currency precision continuation — 2026-11-05
+
+### Completed in this pass
+- Re-inspected the currency precision resolver, FX writer/idempotency contract, TAHAWY aggregation writer and read grouping, product creation path, and pure FX/TAHAWY arithmetic boundaries.
+- Extended `CURRENCY-PRECISION-WRITER-INVENTORY.md`, `CURRENCY-PRECISION-REGISTRY-PLAN.md`, `CURRENCY-PRECISION-CONTRACT.md`, and `ARCHITECTURE-EXECUTION-ORDER.md` with the verified source paths and the distinction between arithmetic validation and precision provenance.
+- Confirmed product creation remains EGP-only with a two-digit policy conversion; TAHAWY aggregation persists digits without registry version; FX writer resolves digits from runtime metadata; and aggregation grouping does not yet include precision provenance.
+
+### Verification
+- Exact branch-head commit: `74a9198ee7b1ab27aa072771caf069db7696cb87`.
+- CircleCI `ci/circleci: verify`: `success`.
+- This was a documentation/inventory change only. No currency registry seed, schema migration, financial writer change, production deployment, or ledger mutation was performed.
+
+### Remaining blockers
+1. Complete the repository-wide writer/reader/schema inventory, including every currency-bearing source and dependent ledger.
+2. Approve the authoritative precision source and its licensing/redistribution terms; the previously compared XML is diagnostic evidence, not an approved vendored dependency.
+3. Define immutable registry release and legacy-unknown provenance representation.
+4. Design clean-install and populated-database migrations plus exact writer/replay tests before any new registry-bound write is enabled.
+5. Keep reporting FX, TAHAWY aggregation, cash settlement, and SWENETR issuance separately gated; precision metadata alone does not authorize any conversion or settlement.
