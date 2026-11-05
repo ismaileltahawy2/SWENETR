@@ -133,6 +133,7 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(handler).toContain("results = await db.batch(statements)");
   expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
   expect(fulfillmentGuardSql).toContain("a.association_pool_minor");
+  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
   expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
   expect(fulfillmentGuardSql).toContain("ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy");
   expect(fulfillmentGuardSql).toContain("ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy");
