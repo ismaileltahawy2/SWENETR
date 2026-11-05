@@ -281,3 +281,30 @@ Required runtime/API contract before any multi-hop reward attribution:
 6. Update storefront contract tests, API retry tests, migration tests, and authenticated Worker/D1 integration tests together. Required cases include A→B→C, two customers sharing the same reusable edges, two unrelated journeys for the same canonical product, intermediate stockout, stale notification, ambiguous downstream choice, idempotency-key substitution, terminal merchant exclusion, and failure after an early D1 batch write.
 
 **Implementation status:** source inspection and design contract only. No journey tables, path resolver, storefront changes, order API changes, or multi-hop evidence writer have been implemented by this review. The existing single-edge path must remain the only accepted behavior until the new contract is implemented and verified end-to-end. No reward settlement or payout is authorized.
+
+
+### Additive schema design constraints — 2026-11-05
+
+The migration must model a customer/order journey separately from reusable route edges. The existing `stockout_referral_routes` row is an immutable merchant-to-merchant edge and may be referenced by more than one independent customer journey. Therefore, do **not** add a single `journey_id` column to that edge as its ownership key, and do not impose global uniqueness on `route_id` in the journey-hop relation.
+
+Proposed additive relations (names are design identifiers, not yet migration files):
+
+- `stockout_route_journeys`: one row per checkout journey; opaque ID, initial product and merchant, canonical product identity, manufacturing year, state, creation timestamp, and a unique journey-creation idempotency key. Journey identity and initial product facts are immutable.
+- `stockout_route_journey_hops`: one row per selected edge in a journey; journey ID, zero-based or one-based documented hop index, existing route ID, predecessor hop/route reference, original and receiving product/merchant IDs, canonical identity, manufacturing year, and creation timestamp. Enforce unique (journey_id, hop_index) and unique (journey_id, route_id); permit the same route_id in different journeys.
+- Order-intent linkage: one immutable intent per order, binding the journey ID, terminal hop, and a canonical serialization/hash of the ordered hop snapshot. Existing single-edge intent rows remain readable and must not be backfilled into journeys unless a complete historical path is provable from source evidence.
+- Fulfillment evidence: bind the order, commission allocation, journey, intent, terminal hop, and exact snapshot hash. A current route row or product listing must never be used to reconstruct historical participants.
+
+Database invariants to prove before migration acceptance:
+
+1. Hop indexes are contiguous and ordered; each hop's receiving product/merchant equals the next hop's original product/merchant.
+2. All hops preserve canonical product identity and manufacturing-year identity; product IDs may differ while the verified canonical identity remains the same.
+3. A journey cannot repeat a merchant or product in a way that forms a cycle. The maximum is three reroutes (four merchant positions including the origin), and this must be distinguished from the existing per-product `attempt_no` cap.
+4. A route edge is reusable across independent journeys; journey-specific participation and eligibility are not stored on the edge.
+5. Journey and hop identity are append-only. A journey may advance through explicit state transitions, but prior hop facts cannot be edited or deleted.
+6. A journey's terminal product must be the product on the final hop's receiving side. The final executing merchant is excluded from horizontal referrer rewards; only eligible preceding participants are considered.
+7. Legacy single-edge intents and evidence continue to pass existing guards unchanged. No inferred multi-hop backfill is permitted.
+8. Journey creation, hop append, order reservation, intent, and immutable snapshot must have a clearly defined transaction boundary. Because D1 batch semantics must be proven in Worker integration, schema-level design must not claim atomic rollback based on SQLite-only tests.
+
+**Open design question for implementation:** the current route creation API is authenticated as the original merchant and requires that merchant's original product to have zero stock. A downstream hop must be created by the merchant who owns the intermediate product after that product itself becomes out of stock, while the journey identity is carried forward server-side. The API must authenticate the current hop owner and validate the predecessor edge/session before appending; it must not permit the original merchant to impersonate a downstream merchant or restart the journey. The original merchant's existing prohibition on cancelling/changing a route remains intact.
+
+No schema or runtime code is changed by this design note. Existing single-edge order flow remains the only active behavior until the additive migration, writer, storefront contract, and Worker/D1 tests are implemented together.
