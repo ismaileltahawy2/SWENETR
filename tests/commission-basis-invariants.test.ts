@@ -2,7 +2,36 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { COMMISSION_RATE_RULE_VERSION, calculateCommissionAllocation, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+import { COMMISSION_RATE_RULE_VERSION, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+
+function calculateLegacyCommissionAllocation(grossMinor: number) {
+  const commissionMinor = Number((BigInt(grossMinor) + 50n) / 100n);
+  const weights = [50n, 40n, 10n];
+  const parts = weights.map((weight, order) => ({
+    order,
+    amount: Number((BigInt(commissionMinor) * weight) / 100n),
+    remainder: (BigInt(commissionMinor) * weight) % 100n,
+  }));
+  let left = commissionMinor - parts.reduce((sum, part) => sum + part.amount, 0);
+  const priority = [...parts].sort((a, b) =>
+    a.remainder === b.remainder ? a.order - b.order : a.remainder > b.remainder ? -1 : 1
+  );
+  for (let i = 0; left > 0; i += 1, left -= 1) priority[i].amount += 1;
+  const ordered = [...parts].sort((a, b) => a.order - b.order);
+  return {
+    grossMinor,
+    commissionMinor,
+    projectShareMinor: ordered[0].amount,
+    referralShareMinor: ordered[1].amount,
+    associationPoolMinor: ordered[2].amount,
+  };
+}
+
+function applyCommissionRateMigration(db: Database) {
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  const sql = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
+  db.transaction(() => db.exec(sql))();
+}
 
 function createDatabaseWithAcceptedOrder() {
   const db = new Database(":memory:");
@@ -10,7 +39,7 @@ function createDatabaseWithAcceptedOrder() {
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 
   for (const file of readdirSync(migrationDir)
-    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .filter((name) => /^\d+_.*\.sql$/.test(name) && name !== "0133_versioned_commission_rate_rebuild.sql")
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
@@ -210,7 +239,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
       const orderId = `split-rule-order-${commissionMinor}`;
       const grossMinor = commissionMinor * 100;
-      const allocation = calculateCommissionAllocation(grossMinor);
+      const allocation = calculateLegacyCommissionAllocation(grossMinor);
 
       db.query(
         "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
@@ -230,7 +259,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
       );
 
       expect(() => db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         `split-rule-allocation-${commissionMinor}`,
         orderId,
@@ -238,7 +267,6 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
         "EGP",
         allocation.grossMinor,
         allocation.commissionMinor,
-        COMMISSION_RATE_RULE_VERSION,
         allocation.projectShareMinor,
         allocation.referralShareMinor,
         allocation.associationPoolMinor,
@@ -257,7 +285,7 @@ test("database 50/40/10 split remains exact at the largest safe application gros
   const db = createDatabaseWithAcceptedOrder();
   try {
     const grossMinor = Number.MAX_SAFE_INTEGER;
-    const allocation = calculateCommissionAllocation(grossMinor);
+    const allocation = calculateLegacyCommissionAllocation(grossMinor);
     db.query(
       "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
@@ -276,7 +304,7 @@ test("database 50/40/10 split remains exact at the largest safe application gros
     );
 
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
     ).run(
       "split-rule-allocation-max-safe",
       "split-rule-order-max-safe",
@@ -284,7 +312,6 @@ test("database 50/40/10 split remains exact at the largest safe application gros
       "EGP",
       allocation.grossMinor,
       allocation.commissionMinor,
-      COMMISSION_RATE_RULE_VERSION,
       allocation.projectShareMinor,
       allocation.referralShareMinor,
       allocation.associationPoolMinor,
@@ -311,7 +338,7 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
       const orderId = `invalid-split-order-${commissionMinor}`;
       const grossMinor = commissionMinor * 100;
-      const allocation = calculateCommissionAllocation(grossMinor);
+      const allocation = calculateLegacyCommissionAllocation(grossMinor);
       db.query(
         "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
@@ -335,7 +362,7 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
         allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor,
       ).toBe(allocation.commissionMinor);
       expect(() => db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
       ).run(
         `invalid-split-allocation-${commissionMinor}`,
         orderId,
@@ -343,7 +370,6 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
         "EGP",
         allocation.grossMinor,
         allocation.commissionMinor,
-        COMMISSION_RATE_RULE_VERSION,
         allocation.projectShareMinor - 1,
         allocation.referralShareMinor + 1,
         allocation.associationPoolMinor,
@@ -492,6 +518,7 @@ test("commercial order snapshot cannot be rewritten before commission allocation
 test("database versioned split guard accepts helper-matched 50/20/20/10 allocations", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
+    applyCommissionRateMigration(db);
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
       const orderId = `fixed-split-order-${commissionMinor}`;
       const grossMinor = commissionMinor * 100;
@@ -515,7 +542,7 @@ test("database versioned split guard accepts helper-matched 50/20/20/10 allocati
       );
 
       db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         `fixed-split-allocation-${commissionMinor}`,
         orderId,
@@ -523,6 +550,7 @@ test("database versioned split guard accepts helper-matched 50/20/20/10 allocati
         "EGP",
         grossMinor,
         commissionMinor,
+        COMMISSION_RATE_RULE_VERSION,
         components.projectShareMinor,
         components.referralTreeShareMinor + components.transactionReferralShareMinor,
         components.associationPoolMinor,
@@ -543,6 +571,7 @@ test("database versioned split guard accepts helper-matched 50/20/20/10 allocati
 test("database versioned split guard rejects policy-invalid 50/20/20/10 allocations", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
+    applyCommissionRateMigration(db);
     const commissionMinor = 10;
     const grossMinor = 1000;
     const components = calculateFixedCommissionComponents(commissionMinor);
@@ -566,7 +595,7 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
 
     // Preserve the total while shifting one minor unit away from the protected project share.
     expect(() => db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "fixed-split-invalid-allocation",
       "fixed-split-invalid-order",
@@ -574,6 +603,7 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
       "EGP",
       grossMinor,
       commissionMinor,
+      COMMISSION_RATE_RULE_VERSION,
       components.projectShareMinor - 1,
       components.referralTreeShareMinor + components.transactionReferralShareMinor + 1,
       components.associationPoolMinor,
