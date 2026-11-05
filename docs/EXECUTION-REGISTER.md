@@ -3882,3 +3882,9 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - The exact SIX List One artifact still lacks a byte-preserving original, checksum, parser validation and reviewed EGP row evidence. Existing EGP/2/egp-v1 references do not authorize creating or activating a database release.
 - Added an explicit gate to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md: no registry seed/release assignment, product/order tuple activation, currency expansion, or runtime switch from the existing EGP-only path until the source artifact and separate internal release approval are complete.
 - Documentation commit: a2cb1e634ba015636e672f706f23d1266b60decf. No code, migration, registry, currency, product/order, financial record, or deployment changed.
+
+## 2026-11-05 — architecture queue synchronized with currency provenance audit
+
+- Added the product/order/fulfillment tuple-propagation workstream, bounded aggregate qualification, test-fixture impacts, and SIX/internal-release hard dependency to docs/ARCHITECTURE-EXECUTION-ORDER.md.
+- Updated docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md: P0-A remains partially complete; the next safe sequence is source-artifact verification, separate internal release approval, then one coordinated migration/writer/test plan. No product-only or settlement-only production patch.
+- No runtime code, migration, registry, test, financial state, merge or deployment changed.
