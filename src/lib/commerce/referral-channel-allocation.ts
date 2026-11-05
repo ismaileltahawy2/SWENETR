@@ -170,3 +170,59 @@ export function resolveReferralSubpathTahawyShares(
     heldTahawy: 0n,
   };
 }
+
+
+/** Compose both 20% mechanisms without permitting cross-mechanism transfers. */
+export function resolveReferralPolicyV3Minor(
+  verticalPoolMinor: number,
+  horizontalPoolMinor: number,
+  evidence: {
+    verticalMerchant: ReferralSubpathEvidenceState;
+    verticalCustomer: ReferralSubpathEvidenceState;
+    horizontalMerchant: ReferralSubpathEvidenceState;
+    horizontalCustomer: ReferralSubpathEvidenceState;
+  },
+) {
+  const vertical = resolveReferralSubpathMinorShares(
+    verticalPoolMinor, evidence.verticalMerchant, evidence.verticalCustomer,
+  );
+  const horizontal = resolveReferralSubpathMinorShares(
+    horizontalPoolMinor, evidence.horizontalMerchant, evidence.horizontalCustomer,
+  );
+  const totalInput = verticalPoolMinor + horizontalPoolMinor;
+  const totalAccounted = vertical.merchantShareMinor + vertical.customerShareMinor
+    + vertical.surplusMinor + vertical.heldMinor
+    + horizontal.merchantShareMinor + horizontal.customerShareMinor
+    + horizontal.surplusMinor + horizontal.heldMinor;
+  if (!Number.isSafeInteger(totalInput) || totalAccounted !== totalInput) {
+    throw new Error("V3 referral mechanism conservation invariant failed");
+  }
+  return { vertical, horizontal, totalInputMinor: totalInput, totalAccountedMinor: totalAccounted };
+}
+
+export function resolveReferralPolicyV3Tahawy(
+  verticalPoolTahawy: bigint,
+  horizontalPoolTahawy: bigint,
+  evidence: {
+    verticalMerchant: ReferralSubpathEvidenceState;
+    verticalCustomer: ReferralSubpathEvidenceState;
+    horizontalMerchant: ReferralSubpathEvidenceState;
+    horizontalCustomer: ReferralSubpathEvidenceState;
+  },
+) {
+  const vertical = resolveReferralSubpathTahawyShares(
+    verticalPoolTahawy, evidence.verticalMerchant, evidence.verticalCustomer,
+  );
+  const horizontal = resolveReferralSubpathTahawyShares(
+    horizontalPoolTahawy, evidence.horizontalMerchant, evidence.horizontalCustomer,
+  );
+  const totalInput = verticalPoolTahawy + horizontalPoolTahawy;
+  const totalAccounted = vertical.merchantShareTahawy + vertical.customerShareTahawy
+    + vertical.surplusTahawy + vertical.heldTahawy
+    + horizontal.merchantShareTahawy + horizontal.customerShareTahawy
+    + horizontal.surplusTahawy + horizontal.heldTahawy;
+  if (totalAccounted !== totalInput) {
+    throw new Error("V3 TAHAWY referral mechanism conservation invariant failed");
+  }
+  return { vertical, horizontal, totalInputTahawy: totalInput, totalAccountedTahawy: totalAccounted };
+}
