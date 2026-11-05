@@ -2289,3 +2289,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Added actual Worker/D1 tests for the persisted preview endpoint: non-owner denied; owner request with a nonexistent allocation fails closed; preview/financial ledger counts remain unchanged.
 - The disposable fixture currently contains no legacy v1 allocation, so this verifies access and no-write boundaries only, not historical amount reconciliation.
 - Exact head `d9933d2e16109693de4d992fd1cf8fe4f724108e`: CircleCI `ci/circleci: verify = success`.
+
+
+## 2026-11-05 — Populated historical restatement preview passed Worker/D1
+
+- Extended `scripts/test-http-rpc-security.mjs` with a synthetic pre-migration v1 allocation and exercised the actual batch GET and persisted POST through the built Worker.
+- Reconciliation proved one header + five components, state `balanced`, and exact amounts: gross 1,000, source 1% commission 10, target 2.5% commission 25, delta 15.
+- Repeated POST reused the existing preview (one header/five components). Financial ledgers were unchanged across preview creation and replay.
+- Exact head `dcfb13936833e0537bb86787df33d59a33aec6de`: CircleCI `ci/circleci: verify = success`.
+- This is a synthetic EGP preview test only; no production historical allocation, cash collection, receivable, beneficiary payable, TAHAWY, reserve, or payout was changed.
