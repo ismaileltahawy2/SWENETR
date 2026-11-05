@@ -31,3 +31,12 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 - Restatement must separately identify additional buyer receivables, cash actually collected, beneficiary entitlements, held reserves, amounts already paid, Association eligibility, referral-tree versus transaction-referral attribution, and TAHAWY precision. Never count an uncollected retrospective receivable as cash received.
 - Where legacy records do not contain sufficient evidence to assign the revised referral channels or beneficiaries, quarantine the affected delta for review rather than inventing attribution.
 - Production restatement requires a verified backup, full dry-run reconciliation, duplicate/replay protection, exact-SHA CI success, and explicit operational authorization.
+
+
+## Database rate provenance
+
+- Migration `0133_versioned_commission_rate_rebuild.sql` introduces `commission_rate_rule_version` separately from the existing component-split `rule_version`.
+- Historical allocation rows are preserved as `commission-rate-v1-100bp` source facts. New fulfillment writes explicitly persist `commission-rate-v2-250bp`.
+- The active `commission-split-v2-50-20-20-10` allocation is rejected unless paired with the 250bp rate version. This prevents the current component split from silently using the former 1% rate.
+- The legacy v1 rate identifier remains only to preserve and audit historical source facts and legacy fixtures. It is not the current policy and must not be used by new production writers.
+- The migration must pass the full SQLite/D1 migration chain, `PRAGMA foreign_key_check`, local D1 smoke test, and exact-head CI before it is considered verified or release-ready.
