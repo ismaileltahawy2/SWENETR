@@ -147,11 +147,11 @@ test("fulfillment sentinel rolls back every side effect when a concurrent retry 
       db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'commission_allocated','test retry',? WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
         .run("event-loser", "order-1", "merchant-1", "allocation-loser");
       // Match the production fail-closed sentinel: a conditional zero-row result must abort the batch.
-      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,?,'fulfillment_guard',NULL,? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)")
-        .run("sentinel-loser", "order-1", "merchant-1", "order-1", "merchant-1", "allocation-loser");
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) SELECT ?,NULL,'fulfillment_guard','',? WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id=? AND o.merchant_id=? AND o.status='fulfilled' AND a.id=?)")
+        .run("sentinel-loser", "merchant-1", "order-1", "merchant-1", "allocation-loser");
     });
 
-    expect(() => retry()).toThrow();
+    expect(() => retry()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
     expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
     expect(db.query("SELECT id FROM commission_allocations WHERE order_id='order-1'").get()).toEqual({ id: "allocation-winner" });
     expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='reserve-loser'").get()).toEqual({ count: 0 });
