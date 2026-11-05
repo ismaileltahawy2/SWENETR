@@ -1388,6 +1388,20 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (tamperedAccrualStateAfter !== tamperedAccrualStateBefore) {
     throw new Error("Rejected tampered-accrual preview changed financial facts.");
   }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':referral_tree' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree'; UPDATE commission_component_accruals SET idempotency_key='tampered-project-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
+  const tamperedNonReferralAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedNonReferralAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (tamperedNonReferralAccrualPreview.response.status >= 500 || !tamperedNonReferralAccrualPreview.body.includes("component_accrual_mismatch")
+    || tamperedNonReferralAccrualPreview.body.includes("readOnly")) {
+    throw new Error("Tampered project commission accrual was not rejected by the evidence preview: " + tamperedNonReferralAccrualPreview.body.slice(0, 1200));
+  }
+  const tamperedNonReferralAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (tamperedNonReferralAccrualStateAfter !== tamperedNonReferralAccrualStateBefore) {
+    throw new Error("Rejected tampered non-referral accrual preview changed financial facts.");
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE commission_component_accruals SET idempotency_key='commission:' || allocation_id || ':project' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='project';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_session_update_guard;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "UPDATE stockout_route_chain_sessions SET path_snapshot_json='{}' WHERE order_id='" + multiHopOrderId + "';"]);
   const corruptedSnapshotStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
