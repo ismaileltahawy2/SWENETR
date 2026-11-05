@@ -239,14 +239,39 @@ This dated clarification governs over any earlier sentence in this document that
 - This is an approved policy rule, **not activation authorization**. Because denomination and valuation remain unresolved, do not calculate or post a real fee, debit a user, credit project income, or enable the conversion until the denomination, valuation/FX, accounting, legal disclosure, rounding, reconciliation, security and explicit owner activation gates pass.
 
 
-## Referral channel availability rule — owner-approved implementation clarification, 2026-11-05
+## Owner-approved referral model clarification — 2026-11-05
 
-This rule does not change the fixed 50/20/20/10 commission split or the protected 50% project share. It governs only the allocation of the existing 20% referral component:
+The referral portion of total commission is **40%**, made of two independent mechanisms. This preserves the fixed overall commission split of **50% project / 20% vertical referral / 20% horizontal referral / 10% Merchant Association**. The 50% project share remains protected.
 
-- When both registration-tree ancestry and the horizontal transaction/reroute path are independently verified, retain 10% for each channel.
-- When exactly one channel is verified and available, that channel receives the complete 20% referral component.
-- When neither channel is available, preserve the two 10% component identities and account each unearned amount separately to Budget Surplus under its evidence/reason rules.
-- Invalid or incomplete evidence is not proof that a channel is absent. Do not reallocate on an unverified path; keep settlement fail-closed for review.
-- The horizontal path must be a complete order-bound journey snapshot. Divide its entitlement equally among prior eligible merchants; the final executing merchant is excluded.
+### Vertical referral — 20% of total commission
 
-New allocations use `referral-channel-v2-full-share-to-sole-verified-path`. Historical allocations retain `referral-channel-v1-fixed-10-10` and are never reinterpreted or restated by this channel rule. The stored version is immutable.
+The vertical referral mechanism has two independent subpaths:
+- 10% for the merchant referral path.
+- 10% for the customer referral path.
+
+If both subpaths have verified eligible participants, each receives its configured 10%. If only one subpath exists and is verified, that available subpath receives the complete vertical 20%. If neither subpath has an eligible participant, the complete vertical 20% is recorded to SWENETR Budget Surplus with the correct no-beneficiary reason. Invalid, incomplete, or unverified evidence is not proof of absence and must remain held for review rather than being reallocated or sent to surplus.
+
+Vertical-chain distribution preserves the owner's prior weighting rule: each lower level receives twice the immediately higher level's weight (1:2:4:8… from the oldest/root participant toward the newest eligible participant), using deterministic integer apportionment and exact conservation. The account whose own registration is being attributed is not its own referrer.
+
+### Horizontal referral — 20% of total commission
+
+The horizontal referral mechanism has two independent subpaths:
+- 10% for the merchant referral path.
+- 10% for the customer referral path.
+
+If both subpaths have verified eligible participants, each receives its configured 10%. If only one subpath exists and is verified, that available subpath receives the complete horizontal 20%. If neither subpath has an eligible participant, the complete horizontal 20% is recorded to SWENETR Budget Surplus. Invalid, incomplete, or unverified evidence is not proof of absence and must remain held for review.
+
+The merchant subpath follows the verified order-bound route. Its 10% is shared equally among the eligible prior participating merchants; the final executing merchant is excluded. The customer subpath must be independently evidenced and attributed; it must not be inferred from merchant route events or from the vertical registration chain.
+
+### Isolation and accounting invariants
+
+- Reallocation occurs **only between the merchant and customer subpaths inside the same mechanism**. Vertical and horizontal pools never transfer value to one another.
+- The vertical pool always reconciles to exactly 20%; the horizontal pool always reconciles to exactly 20%; their combined referral entitlement is exactly 40%.
+- If a subpath has eligible beneficiaries, distribute its assigned amount according to that subpath's rule. If it has no eligible beneficiary, its confirmed unearned amount goes to Budget Surplus. Minor-unit remainders are separately and deterministically accounted.
+- An absent path is distinguishable from invalid or incomplete evidence. Only confirmed absence invokes within-mechanism redistribution; uncertain evidence fails closed.
+- Preserve separate component identities, beneficiary evidence, attribution snapshots, rule versions, held states, idempotency keys and reversal links. No double counting between reserve, reward, and surplus ledgers.
+- This clarification supersedes earlier wording that treated the two 20% mechanisms as one combined 40% pool or moved the vertical pool into the horizontal mechanism (or vice versa). It does not alter the 2.5% gross commission rate, the project share, Association share, buyer-pays-commission rule, or historical immutable order snapshots.
+
+### Implementation status
+
+The existing implementation has a customer registration ancestry resolver and a merchant stockout-route attribution resolver. It does not yet prove separate merchant/customer subpaths for both vertical and horizontal referral. The current V2 channel helper also incorrectly reallocates between the vertical and horizontal 20% components. Treat that implementation as superseded and blocked: no new production allocations, settlement, payout, or migration may rely on it until the four-subpath evidence model, independent within-mechanism allocation, database snapshots, tests, and rule-version migration are implemented and verified.
