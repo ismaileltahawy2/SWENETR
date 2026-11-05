@@ -1793,3 +1793,149 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
     db.close();
   }
 });
+
+
+test("journey sessions are independent traversals over reusable route edges", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+
+    for (const [journeyId, key] of [
+      ["journey-customer-one", "journey-key-one"],
+      ["journey-customer-two", "journey-key-two"],
+    ] as const) {
+      db.query(
+        "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES (?,?,?,'route-resolution-v1')",
+      ).run(journeyId, "route-1", key);
+      db.query(
+        "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) VALUES (?,?, 'resolved', ?, 'journey resolved')",
+      ).run(`${journeyId}-resolved-event`, journeyId, `${key}:resolved`);
+      db.query(
+        `INSERT INTO stockout_route_chain_hops
+          (id,journey_id,hop_index,route_id,predecessor_hop_id,
+           original_product_id,original_merchant_id,receiving_product_id,
+           receiving_merchant_id,canonical_product_id,manufacturing_year,
+           route_status_snapshot)
+         VALUES (? ,?,1,'route-1',NULL,'origin-product','merchant-a',
+           'receiver-product','merchant-b','canonical-1','2025','restock_notified')`,
+      ).run(`${journeyId}-hop-1`, journeyId);
+    }
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE route_id='route-1'",
+      ).get(),
+    ).toEqual({ count: 2 });
+    expect(
+      db.query(
+        "SELECT route_status FROM stockout_referral_routes WHERE id='route-1'",
+      ).get(),
+    ).toEqual({ route_status: "restock_notified" });
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_route_chain_sessions SET status='cancelled' WHERE id='journey-customer-one'",
+      ).run(),
+    ).toThrow(/invalid or incomplete stockout journey state transition/);
+    expect(
+      db.query(
+        "SELECT status FROM stockout_route_chain_sessions WHERE id='journey-customer-one'",
+      ).get(),
+    ).toEqual({ status: "resolved" });
+    expect(
+      db.query(
+        "SELECT status FROM stockout_route_chain_sessions WHERE id='journey-customer-two'",
+      ).get(),
+    ).toEqual({ status: "resolved" });
+  } finally {
+    db.close();
+  }
+});
+
+test("journey hop insertion requires a contiguous exact predecessor handoff", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product-c'").run();
+    insertRoute(db, {
+      id: "route-wrong-handoff",
+      originalProductId: "receiver-product-c",
+      originalMerchantId: "merchant-c",
+      receivingProductId: "receiver-product-d",
+      receivingMerchantId: "merchant-d",
+      attemptNo: 1,
+      idempotencyKey: "route-wrong-handoff-key",
+    });
+    markRouteNotified(db, "route-wrong-handoff");
+
+    db.query(
+      "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES ('journey-handoff','route-1','journey-handoff-key','route-resolution-v1')",
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-handoff-hop-1','journey-handoff',1,'route-1',NULL,
+         'origin-product','merchant-a','receiver-product','merchant-b',
+         'canonical-1','2025','restock_notified')`,
+    ).run();
+
+    expect(() =>
+      db.query(
+        `INSERT INTO stockout_route_chain_hops
+          (id,journey_id,hop_index,route_id,predecessor_hop_id,
+           original_product_id,original_merchant_id,receiving_product_id,
+           receiving_merchant_id,canonical_product_id,manufacturing_year,
+           route_status_snapshot)
+         VALUES ('journey-handoff-hop-2','journey-handoff',2,
+           'route-wrong-handoff','journey-handoff-hop-1',
+           'receiver-product-c','merchant-c','receiver-product-d','merchant-d',
+           'canonical-1','2025','restock_notified')`,
+      ).run(),
+    ).toThrow(/exact same-session predecessor and route snapshot/);
+
+    expect(
+      db.query(
+        "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-handoff'",
+      ).get(),
+    ).toEqual({ count: 1 });
+  } finally {
+    db.close();
+  }
+});
+
+test("journey hop identity and journey events are append-only", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES ('journey-immutable','route-1','journey-immutable-key','route-resolution-v1')",
+    ).run();
+    db.query(
+      "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) VALUES ('journey-immutable-event','journey-immutable','resolved','journey-immutable-event-key','resolved')",
+    ).run();
+
+    expect(() =>
+      db.query(
+        "UPDATE stockout_route_chain_events SET note='rewritten' WHERE id='journey-immutable-event'",
+      ).run(),
+    ).toThrow(/journey events are append-only/);
+    expect(() =>
+      db.query(
+        "DELETE FROM stockout_route_chain_events WHERE id='journey-immutable-event'",
+      ).run(),
+    ).toThrow(/journey events are append-only/);
+    expect(() =>
+      db.query(
+        "DELETE FROM stockout_route_chain_sessions WHERE id='journey-immutable'",
+      ).run(),
+    ).toThrow(/journey sessions are append-only/);
+  } finally {
+    db.close();
+  }
+});
