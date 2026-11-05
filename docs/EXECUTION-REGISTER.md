@@ -2501,21 +2501,19 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [ ] Remote/production D1 migration and concurrency verification remains open; payout/release remain disabled.
 
 
-## Path-aware referral 20% allocation — 2026-11-05
+## Provisional referral-channel availability implementation — owner decision pending — 2026-11-05
 
-- [x] Both verified channels present: retain 10% registration-tree + 10% horizontal merchant-route split.
-- [x] Exactly one verified channel present: allocate the complete 20% referral pool to that channel.
-- [x] Neither channel present: preserve both component identities and account both to Budget Surplus.
-- [x] Invalid/unverified ancestry is not treated as an absent path; no reallocation is performed and settlement remains fail-closed.
-- [x] Applied consistently to live-currency minor units and TAHAWY component accruals; fulfillment and replay validate the persisted route snapshot and recompute the same allocation.
-- [x] Worker/D1 tests cover tree-only, one-hop route-only, multi-hop A→B→C (A/B rewarded, final C excluded), both paths absent, and the configured split when both paths exist.
-- [x] Exact commit `c1ef6f1222a4d84992ab3187b026c98d1cbda88d` passed CircleCI `ci/circleci: verify`.
+- [x] Branch code preserves the configured component amounts when both channels exist and combines the two configured referral component amounts when exactly one channel exists.
+- [x] Branch code preserves both component identities when neither channel exists; invalid/unverified evidence does not trigger reallocation.
+- [x] Pure and Worker/D1 tests cover tree-only, one-hop route-only, multi-hop A→B→C (A/B rewarded, final C excluded), both paths absent, both paths present, and unverified evidence.
+- [ ] **Financial policy approval remains blocked:** the canonical commission core defines separate 20% registration-tree and 20% transaction-referral components (50/20/20/10) and prohibits combining them into a discretionary 40% pool. The provisional single-path behavior combines those components. Earlier notes also describe a 20%-total referral component. Owner decision required before V2 is considered approved or activated.
+- [ ] Do not merge, deploy, migrate production, settle, pay, or restate financial records under V2 until policy, code, tests, and documentation are reconciled.
 
 
 ## Referral channel rule versioning — 2026-11-05
 
 - [x] Added additive migration `0155_referral_channel_rule_version.sql` after existing 0153–0154 migrations; removed the initially drafted out-of-order 0137 filename before finalizing.
-- [x] Existing allocations default to immutable V1 fixed 10% + 10%; new fulfillment allocations explicitly persist V2 full-share-to-sole-verified-path.
+- [x] Existing allocations default to immutable V1 fixed 10% + 10%; new fulfillment allocations on this branch explicitly persist provisional V2 full-share-to-sole-verified-path. This is implementation evidence, not financial approval.
 - [x] Fulfillment replay and settlement evidence validation honor the stored rule version rather than applying current policy to historical allocations.
 - [x] Local D1 smoke test checks the new column and V1 default; Worker RPC test checks the V2 value on a newly fulfilled allocation.
 - [ ] Remote/production D1 migration and historical-row sampling remain unverified; no payout/release or retroactive financial restatement enabled.
