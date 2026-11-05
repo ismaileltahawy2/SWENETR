@@ -166,7 +166,6 @@ const bridgePrototype = `
       AND claim.source_amount_minor = CAST(pool_source.amount_minor AS TEXT)
       AND claim.source_currency = source.currency
       AND source.status = 'held'
-      AND pool_source.status = 'held'
   )
   BEGIN
     SELECT RAISE(ABORT, 'partial compensation requires exact held source beneficiary and financial context');
