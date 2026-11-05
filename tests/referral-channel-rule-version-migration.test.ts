@@ -44,16 +44,16 @@ function createDatabaseBeforeChannelMigrations() {
   return db;
 }
 
-function insertOrder(db: Database, id: string) {
+function insertOrder(db: Database, id: string, customerUserId?: string) {
   const fields = Object.keys(SNAPSHOT);
   const values = fields.map((field) => SNAPSHOT[field as keyof typeof SNAPSHOT]);
   const columns = [
-    "id", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "id", "product_id", "merchant_id", ...(customerUserId ? ["customer_user_id"] : []), "customer_name", "customer_phone",
     "delivery_address", "quantity", "unit_price_minor", "total_minor",
     "commission_basis_minor", "currency", "status", ...fields,
   ];
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${columns.map(() => "?").join(",")})`).run(
-    id, "channel-product", "channel-merchant", "Referral Channel Buyer",
+    id, "channel-product", "channel-merchant", ...(customerUserId ? [customerUserId] : []), "Referral Channel Buyer",
     "01000000000", "Test address", 2, 4_000, 8_000, 8_000, "EGP", "accepted", ...values,
   );
 }
@@ -568,6 +568,59 @@ async function sha256ForTest(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+test("V3 role-bound ancestry loader reads verified merchant and customer trees from the migrated database", async () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    const users = [
+      ["channel-merchant", "Channel Merchant", "merchant"],
+      ["merchant-parent", "Merchant Parent", "merchant"],
+      ["channel-customer", "Channel Customer", "customer"],
+      ["customer-parent", "Customer Parent", "customer"],
+    ] as const;
+    for (const [id, name, role] of users) {
+      db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+        .run(id, name, id + "@example.invalid", "hash", "salt", role);
+    }
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+      .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
+    insertOrder(db, "v3-ancestry-order", "channel-customer");
+    insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v3-ancestry-order");
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?, 'verified',?)")
+      .run("merchant-edge", "merchant-parent", "channel-merchant", "MERCHANT-PARENT", "tree-v1");
+    db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?, 'verified',?)")
+      .run("customer-edge", "customer-parent", "channel-customer", "CUSTOMER-PARENT", "tree-v1");
+
+    const adapter = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+              },
+            };
+          },
+        };
+      },
+    } as ReferralV3AncestryReader;
+    const merchant = await loadVerifiedReferralV3RoleAncestry(
+      adapter, "v3-ancestry-order", "channel-merchant", "merchant",
+    );
+    const customer = await loadVerifiedReferralV3RoleAncestry(
+      adapter, "v3-ancestry-order", "channel-customer", "customer",
+    );
+    expect(merchant.evidence.state).toBe("verified_present");
+    expect(merchant.beneficiaryIdsRootToLeaf).toEqual(["merchant-parent"]);
+    expect(customer.evidence.state).toBe("verified_present");
+    expect(customer.beneficiaryIdsRootToLeaf).toEqual(["customer-parent"]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
 
 test("V3 horizontal merchant SQL reader executes against the migrated SQLite schema for a fulfilled no-route order", async () => {
   const db = createDatabaseBeforeChannelMigrations();
