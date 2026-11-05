@@ -1199,7 +1199,7 @@ export const getOwnerCommissionRateRestatementPreview = createServerFn({ method:
   }
   const db = requireDb();
   const source = await db.prepare(
-    "SELECT id,order_id,currency,gross_minor,commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE id=?"
+    "SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=?"
   ).bind(data.allocationId).first<{
     id: string;
     order_id: string;
@@ -1208,8 +1208,16 @@ export const getOwnerCommissionRateRestatementPreview = createServerFn({ method:
     commission_minor: number;
     commission_rate_rule_version: string;
     rule_version: string;
+    allocation_status: string;
+    order_status: string;
   }>();
   if (!source) return { ok: false as const, message: "سجل العمولة التاريخي غير موجود." };
+  if (source.order_status !== "fulfilled") {
+    return { ok: false as const, message: "لا يمكن معاينة طلب غير مكتمل؛ تم عزله للمراجعة." };
+  }
+  if (!["eligible", "held", "payable", "paid"].includes(source.allocation_status)) {
+    return { ok: false as const, message: "حالة سجل العمولة غير نهائية أو ملغاة؛ تم عزله للمراجعة." };
+  }
   try {
     const preview = calculateCommissionRateRestatementPreview({
       allocationId: source.id,
@@ -1255,8 +1263,8 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
   if (source.order_status !== "fulfilled") {
     return { ok: false as const, message: "لا يمكن تسجيل معاينة لطلب غير مكتمل؛ تم عزله للمراجعة." };
   }
-  if (source.allocation_status === "cancelled" || source.allocation_status === "reversed") {
-    return { ok: false as const, message: "سجل العمولة ملغى أو معكوس؛ لا يمكن إنشاء معاينة له." };
+  if (!["eligible", "held", "payable", "paid"].includes(source.allocation_status)) {
+    return { ok: false as const, message: "حالة سجل العمولة غير نهائية أو ملغاة؛ لا يمكن إنشاء معاينة له." };
   }
   let preview: ReturnType<typeof calculateCommissionRateRestatementPreview>;
   try {
@@ -1429,7 +1437,7 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
   const quarantinedRows: Array<{
     allocationId: string;
     orderId: string;
-    reason: "order_not_fulfilled" | "allocation_terminal" | "source_snapshot_mismatch";
+    reason: "order_not_fulfilled" | "allocation_not_finalized" | "source_snapshot_mismatch";
   }> = [];
   let grossMinor = 0n;
   let sourceCommissionMinor = 0n;
@@ -1443,8 +1451,8 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
       quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "order_not_fulfilled" });
       continue;
     }
-    if (row.allocation_status === "cancelled" || row.allocation_status === "reversed") {
-      quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "allocation_terminal" });
+    if (!["eligible", "held", "payable", "paid"].includes(row.allocation_status)) {
+      quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "allocation_not_finalized" });
       continue;
     }
     try {
