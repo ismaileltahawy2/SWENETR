@@ -2519,3 +2519,7 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Fulfillment replay and settlement evidence validation honor the stored rule version rather than applying current policy to historical allocations.
 - [x] Local D1 smoke test checks the new column and V1 default; Worker RPC test checks the V2 value on a newly fulfilled allocation.
 - [ ] Remote/production D1 migration and historical-row sampling remain unverified; no payout/release or retroactive financial restatement enabled.
+
+
+- [x] Added migration `0156_commission_referral_channel_rule_version_immutable.sql` to prohibit changing the channel rule version after allocation creation.
+- [x] D1 schema smoke check asserts the immutability trigger exists; Worker RPC integration test attempts a direct SQL rewrite of a committed V2 allocation and requires rejection.
