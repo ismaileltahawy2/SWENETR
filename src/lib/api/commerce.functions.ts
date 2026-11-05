@@ -929,8 +929,9 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   const db = requireDb();
   const source = await db.prepare(`
     SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
-      o.merchant_id AS executing_merchant_id,o.currency AS order_currency,
-      a.id AS allocation_id,a.order_id AS allocation_order_id,a.currency AS allocation_currency,
+      o.merchant_id AS executing_merchant_id,o.currency AS order_currency,o.commission_basis_minor,
+      a.id AS allocation_id,a.order_id AS allocation_order_id,a.idempotency_key,a.currency AS allocation_currency,
+      a.gross_minor,a.commission_minor,a.project_share_minor,a.association_pool_minor,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
       a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,a.commission_rate_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count
@@ -939,7 +940,8 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     WHERE o.id=?
   `).bind(data.orderId).first<{
     order_id:string;order_product_id:string;order_canonical_product_id:string|null;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
-    order_currency:string;allocation_id:string|null;allocation_order_id:string|null;
+    order_currency:string;commission_basis_minor:number;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
+    gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
     transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;
@@ -948,6 +950,18 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   if (source.allocation_count !== 1 || !source.allocation_id) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
   }
+  const expectedCommission = calculateFixedCommissionComponents(calculateCommissionMinor(source.commission_basis_minor));
+  if (
+    source.allocation_order_id !== source.order_id
+    || source.idempotency_key !== "commission:" + source.order_id
+    || source.gross_minor !== source.commission_basis_minor
+    || source.commission_minor !== expectedCommission.commissionMinor
+    || source.project_share_minor !== expectedCommission.projectShareMinor
+    || source.referral_tree_share_minor !== expectedCommission.referralTreeShareMinor
+    || source.transaction_referral_share_minor !== expectedCommission.transactionReferralShareMinor
+    || source.referral_share_minor !== expectedCommission.referralTreeShareMinor + expectedCommission.transactionReferralShareMinor
+    || source.association_pool_minor !== expectedCommission.associationPoolMinor
+  ) return { ok: false as const, reason: "allocation_mismatch" as const };
 
   const [accrualResult,reserveResult,journeyResult,edgeResult] = await Promise.all([
     db.prepare(`SELECT component_key,allocation_id,order_id,currency,status,amount_tahawy,rule_version
