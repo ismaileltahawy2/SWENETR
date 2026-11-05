@@ -282,3 +282,34 @@ Static review of the exact PR #72 head's src/lib/commerce/referral-settlement-wr
 **Acceptance requirements:** derive one immutable (currency, minor_digits, currency_definition_release) tuple from the source order/allocation; propagate it to every amount-bearing settlement descendant; enforce parent-child tuple equality in database guards; include the tuple in exact readback and retry identity; and replace unsafe aggregate conversion with an overflow-safe exact conservation method. Identity-only route-role evidence may omit the tuple while it contains no monetary amount.
 
 No production writer, migration, schema, test fixture, reserve, reward, surplus row, payout, or financial state was changed by this audit.
+
+
+## D1 acceptance matrix — settlement precision and partial-reversal boundary — 2026-11-05
+
+This matrix is the minimum test contract for the coordinated implementation. The current PR contains useful settlement Worker/D1 tests and disposable partial-compensation D1 trigger fixtures, but does not yet contain a production currency-tuple propagation migration or production partial-reversal writer. Passing the existing suite must not be reported as passing these future cases.
+
+| Area | Setup / operation | Required result | Evidence boundary |
+|---|---|---|---|
+| Source tuple | Create a new supported product with one active (currency, minor_digits, release_id) | Product, order, allocation and reserve persist the identical tuple atomically | Actual Worker + disposable D1; real production-shaped migrations |
+| Legacy unknown | Place/settle/claim from a historical source with NULL precision or release | Precision-dependent operation fails closed; historical row and amount remain unchanged | Actual Worker endpoint + direct DB readback |
+| Release mismatch | Same currency code and exponent but a different release ID on a child | Database guard rejects insert/update; no descendant is written | Direct SQL and Worker writer |
+| Settlement descendants | Settle one held referral reserve into reclassification, tree reward, path contribution, transaction reward, surplus and audit rows | Every amount-bearing child has exact source tuple; identity-only route roles remain amount-free; all expected row sets match exact readback | Actual settlement writer endpoint, first-primary D1 session |
+| Settlement conservation | Use multiple individually safe rows whose combined total approaches/exceeds JS safe integer range | Exact source reserve = reward + transaction referral + surplus; tree paths = tree aggregate; no SQLite integer overflow, REAL coercion, or JS Number rounding | D1 exact aggregate/readback implementation plus boundary tests |
+| Settlement retry | Same allocation submitted twice; simulate commit-then-throw acknowledgement | One durable settlement only; retry returns exact existing result from primary readback | Actual Worker/D1, same allocation and deterministic idempotency |
+| Settlement concurrency | Two concurrent same-allocation requests | Exactly one committed settlement; loser reconciles to exact committed result or safe conflict; reserve consumed once | Actual Worker + D1 concurrency harness |
+| Partial reversal source gate | Request reversal against one exact reserve/reward/claim source | Source family, source ID, beneficiary, allocation/order linkage, closed eligible state and complete precision tuple all match | Source-specific writer and database guards; direct SQL negative tests |
+| Partial reversal cap | Two distinct idempotency keys compete for the same remaining source amount | Cumulative compensation never exceeds immutable source amount; over-cap write is rejected atomically | Actual Worker/D1 concurrent requests, not a serial SQLite-only test |
+| Partial reversal replay | Same source/key/same payload, then same source/key/changed payload; repeat same key on another source | Exact replay returns original row; changed payload conflicts; key scope follows the approved source/key contract | Actual API writer + primary readback |
+| Partial reversal atomicity | Inject failure after evidence insert is staged but before source terminal transition | Neither evidence nor terminal transition remains committed; retry can reconcile without duplication | Actual Worker/D1 batch/fault injection |
+| TAHAWY exact decimal | Use a 256-digit claim cap, exact completion, one-unit over-cap, legacy full reversal collision | Decimal-string arithmetic remains exact; over-cap and mixed legacy/partial models are rejected; legacy 0072/0079 semantics remain unchanged | Real 0072/0079 migrations plus separately versioned disposable bridge; direct SQL |
+| Terminal transition | Partial compensation remains below cap, then reaches exact cap | Below cap blocks terminal transition; exact cap permits only the approved transition once; no over-compensation | Source-specific DB guard and atomic Worker operation |
+
+### Test classification and release gates
+
+1. Existing coverage: current settlement tests exercise the production settlement writer through a Worker/D1 harness for selected authorization, concurrency, rollback and lost-ack paths. Current partial-compensation D1 cases exercise disposable rpc_test_* cap and source-lineage triggers only.
+2. Not yet proven: settlement tuple propagation, release mismatch enforcement, overflow-safe aggregate conservation, actual partial-reversal API idempotency, concurrent source caps, and append-plus-terminal-transition atomicity.
+3. Required before production implementation: approve the coordinated tuple schema and source hierarchy; define source-specific reversal table/key scope; preserve NULL legacy provenance; and implement only after the migration and test design is reviewed.
+4. Required before activation: all relevant matrix rows pass against the actual Worker and disposable D1 database using production migrations and writer entry points; exact-head CI is green; finance/legal review and explicit owner approval are recorded.
+5. No row in this matrix authorizes payout, reserve release, claim cancellation/reversal, wallet movement, currency activation, production migration, merge, or deployment.
+
+This matrix records acceptance criteria only. No test was run and no production behavior, schema, migration, or financial state changed while adding it.
