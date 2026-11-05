@@ -285,6 +285,17 @@ END;
 `);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", seedSqlPath]);
 
+  const restoredLegacyGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name IN ('trg_commission_allocations_new_rows_require_current_policy','trg_fulfilled_order_requires_buyer_paid_snapshot','trg_commission_allocation_matches_buyer_paid_order_snapshot');"]);
+  if (!restoredLegacyGuardState.includes("3")) {
+    throw new Error("Legacy v1 test fixture did not restore all current commission/snapshot guards before Worker startup: " + restoredLegacyGuardState);
+  }
+  const legacyFixtureState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.status||'|'||a.commission_rate_rule_version||'|'||a.rule_version||'|'||a.commission_minor FROM orders o JOIN commission_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-legacy-restatement';"]);
+  if (!legacyFixtureState.includes("fulfilled|commission-rate-v1-100bp|commission-split-v1-50-40-10|10")) {
+    throw new Error("Historical v1 fixture is not a valid fulfilled 1% source allocation: " + legacyFixtureState);
+  }
+
   const status = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "SELECT CASE WHEN COUNT(*)=8 THEN 'expected-order-fixtures' ELSE 'wrong-count' END AS state FROM orders;"]);
   if (!status.includes("expected-order-fixtures")) {
     throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
