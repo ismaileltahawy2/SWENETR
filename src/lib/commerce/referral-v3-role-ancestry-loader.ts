@@ -151,7 +151,7 @@ export async function loadVerifiedReferralV3RoleAncestry(
         state,
         orderId,
         subjectId: subjectUserId,
-        source: `referral_tree_edges.role_bound.${requiredRole}`,
+        source: `referral_tree_edges.role_bound.${requiredRole}.${expectedOrderStatus === "accepted" ? "accepted_preflight" : "fulfilled_order"}`,
         evidenceIds,
         beneficiaryIds: beneficiaryIdsRootToLeaf,
         snapshotDigest,
