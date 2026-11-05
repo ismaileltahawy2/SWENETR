@@ -254,19 +254,15 @@ export async function loadVerifiedReferralSettlementAttribution(
 
   const source = rawSource as SourceRow;
 
-  let ancestry: VerifiedReferralAncestry = {
+  // Customer ancestry is intentionally not loaded: customer accounts are buyers only
+  // and can never become referral beneficiaries or affect the vertical pool.
+  const ancestry: VerifiedReferralAncestry = {
     ok: false,
     reason: "no_referral_attribution",
     rootToLeafUserIds: [],
     edgeIdsRootToLeaf: [],
     ruleVersions: [],
   };
-  if (source.customer_user_id !== null) {
-    ancestry = await loadVerifiedReferralAncestry(db, source.customer_user_id);
-  }
-  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
-    return fail(ancestry.reason === "unverified_ancestry" ? "unverified_ancestry" : "invalid_ancestry");
-  }
 
 
 
@@ -355,7 +351,7 @@ export async function loadVerifiedReferralSettlementAttribution(
       eligibleMerchantIds: [],
       routeIds: [],
       routeParticipants: [],
-      hasRegistrationAttribution: ancestry.ok,
+      hasRegistrationAttribution: false,
       hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
       hasTransactionAttribution: false,
     };
@@ -521,7 +517,7 @@ export async function loadVerifiedReferralSettlementAttribution(
     eligibleMerchantIds: [...merchantIds].sort(),
     routeIds: [...routeIds].sort(),
     routeParticipants,
-    hasRegistrationAttribution: ancestry.ok,
+    hasRegistrationAttribution: false,
     hasMerchantRegistrationAttribution: merchantAncestryResult.ancestries.some((item) => item.rootToLeafUserIds.length > 0),
     hasTransactionAttribution: merchantIds.size > 0,
   };
