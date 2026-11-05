@@ -434,3 +434,14 @@ The latest Worker/D1 test checkpoint is commit `e908469cd6933dd3246b9a6a2ea4a4ab
 - Journey hop insert SQL now repeats critical ownership, stockout, identity, eligibility and terminal stock checks at the write boundary.
 
 These tests use local Wrangler D1 only. Remote/production D1 concurrency remains a separate gate. Remaining work: expand failure injection across cancellation/fulfillment write boundaries and implement full-path referral attribution/settlement without releasing held reserves or paying rewards prematurely.
+
+
+### Referral attribution implementation order
+
+1. Compose verified registration ancestry and persisted full-path merchant attribution in a pure planner.
+2. Add a server-side settlement evidence loader that binds both sources to the same fulfilled order, allocation, reserve, customer and final executing merchant.
+3. Add read-only reconciliation preview and deterministic idempotency key derivation.
+4. Implement reward + surplus rows and reserve reclassification in one guarded D1 batch, preserving the shared 40% cap.
+5. Inject failures at each write boundary; verify complete rollback and duplicate replay before considering any payout workflow.
+
+Pure planning is not financial settlement. Payout remains a separate approval gate.
