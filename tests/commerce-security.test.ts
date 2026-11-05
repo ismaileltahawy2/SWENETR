@@ -117,6 +117,10 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   expect(handler).toContain("calculateCurrentCommissionFee(order.commission_basis_minor)");
   expect(handler).toContain("calculateFixedCommissionComponents(commissionFee.commissionMinor)");
   expect(handler).toContain("splitCommissionTahawy(calculateCurrentCommissionTahawy(BigInt(order.commission_basis_minor)))");
+  expect(handler).not.toContain("calculateCommissionAllocation(");
+  expect(handler).not.toContain("calculateCommissionTahawy(");
+  expect(handler).toContain("commission_rate_basis_points,commission_rate_version");
+  expect(handler).toContain("commissionFee.rateBasisPoints,commissionFee.rateVersion");
   expect(handler).toContain("commission_basis_minor=?");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
