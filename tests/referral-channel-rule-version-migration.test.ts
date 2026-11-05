@@ -309,3 +309,69 @@ test("V3 TAHAWY settlement conserves bigint pools and uses the same four indepen
   expect(plan.totalAccountedTahawy).toBe("200");
   expect(plan.lines.reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(200n);
 });
+
+
+test("commission allocation schema inventory captures rebuild dependencies and active guards", () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    for (const name of migrationNames) {
+      db.exec(readFileSync(join(migrationDir, name), "utf8"));
+    }
+    const triggers = new Set(
+      db.query("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='commission_allocations'")
+        .all().map((row) => (row as { name: string }).name),
+    );
+    const requiredTriggers = [
+      "trg_commission_allocations_financial_facts_immutable",
+      "trg_commission_allocations_no_delete",
+      "trg_commission_allocations_no_payout_insert",
+      "trg_commission_allocations_no_payout_update",
+      "trg_commission_allocation_matches_accepted_order",
+      "trg_commission_allocations_identity_and_financial_facts_immutable_v2",
+      "trg_commission_allocations_terminal_status_immutable",
+      "trg_commission_allocations_no_terminal_insert",
+      "trg_commission_allocation_split_rule",
+      "trg_commission_allocations_new_rows_require_current_policy",
+      "trg_commission_v2_split_requires_250bp_rate",
+      "trg_commission_allocations_currency_code_insert",
+      "trg_commission_allocations_minor_amount_safe_insert",
+      "trg_commission_v2_referral_components_match",
+      "trg_commission_v2_referral_components_immutable",
+      "trg_commission_allocations_amounts_exact_safe_integers",
+      "trg_commission_allocations_referral_components_immutable",
+      "trg_commission_allocation_matches_buyer_paid_order_snapshot",
+      "trg_commission_referral_channel_rule_version_immutable",
+      "trg_commission_allocations_require_current_referral_channel_rule",
+    ];
+    for (const name of requiredTriggers) expect(triggers.has(name)).toBe(true);
+
+    const indexes = new Set(
+      db.query("SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='commission_allocations' AND sql IS NOT NULL")
+        .all().map((row) => (row as { name: string }).name),
+    );
+    expect(indexes.has("idx_commission_allocations_status_created")).toBe(true);
+
+    const dependentTables = new Set(
+      db.query("SELECT name FROM sqlite_master WHERE type='table' AND sql LIKE '%REFERENCES commission_allocations%'")
+        .all().map((row) => (row as { name: string }).name),
+    );
+    for (const name of [
+      "commission_reserves",
+      "association_pool_rewards",
+      "referral_tree_rewards",
+      "transaction_referral_rewards",
+      "commission_referral_settlements",
+      "commission_reserve_reclassifications",
+    ]) expect(dependentTables.has(name)).toBe(true);
+
+    const tableSql = db.query(
+      "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_allocations'",
+    ).get() as { sql: string };
+    expect(tableSql.sql).toContain("commission-rate-v1-100bp");
+    expect(tableSql.sql).toContain("commission-rate-v2-250bp");
+    expect(tableSql.sql).toContain("referral_channel_rule_version");
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
