@@ -459,3 +459,24 @@ The 2.5% policy is active for new eligible sales, and the sole production alloca
 A read-only scan of all 76 `tests/*.test.ts` files found 20 test files with `INSERT INTO commission_allocations` statements. The line-level inventory identified at least 143 insert statement sites; only one of those lines explicitly supplies both `commission_rate_basis_points` and `commission_rate_version`. The remaining sites omit the rate fields and currently inherit migration 0151's 100bp/v1 defaults. This is why the new-row guard must not be added as an isolated migration: the fixtures first need classification into (a) genuine pre-0151 historical rows, (b) ordinary post-0151 ledger fixtures that should explicitly use 250bp/v2, and (c) intentional negative tests for omitted/legacy rates.
 
 The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928ca1b764c170d11157a5b6` reports `ci/circleci: verify = success`. This validates the currently configured branch workflow; it does not mean the proposed new-row 250bp database guard has been implemented. No production migration or commission behavior changed in this fixture inventory.
+
+
+## 2026-11-05 — Buyer-paid commission presentation and collection boundary
+
+**Approved policy:** the buyer bears the 2.5% commission, disclosed as a separate checkout line item; the merchant-listed product price remains unchanged.
+
+**Current implementation evidence:**
+- `src/routes/index.tsx` explicitly states that no electronic amount is collected and submits a request-only order. The product listing displays the merchant's recorded price; no separate commission line item is rendered in the inspected checkout flow.
+- `placeOrder` stores `orders.total_minor` as the merchant-listed subtotal and `commission_basis_minor` as the eligible gross basis. The order schema has no commission-fee amount or buyer-payable-total snapshot.
+- The 2.5% fee is calculated later in fulfillment when the commission allocation is created. This proves an accounting allocation, not a charge, receipt, invoice, payment capture, or offline collection.
+
+**Ordered work before claiming buyer collection is implemented:**
+1. Preserve three separate concepts in the order contract: merchant-listed subtotal, separately calculated buyer commission, and buyer-payable total. Do not overwrite the merchant-listed amount with a fee-inclusive amount.
+2. Decide the fee due point: order placement, merchant acceptance, or confirmed fulfillment. Define the cancellation/return/refund/partial-completion treatment and how fee snapshots are reversed without recalculating historical orders.
+3. Decide the collection channel while electronic payments are disabled (for example, a separately recorded offline collection workflow or a later payment integration). Do not assume a payment provider, cash flow, or collection authority that has not been approved.
+4. Add bilingual checkout disclosure and a separate fee line item only when the amount, currency/precision snapshot, payer, and due point are authoritative. Idempotent order replay must return the original fee/total snapshot, not recompute from a changed product or policy.
+5. Add acceptance tests for fee arithmetic, buyer total, no merchant-price mutation, duplicate checkout retries, cancelled/unfulfilled orders, refunds/reversals, and the explicit “not collected” state when no collection evidence exists.
+
+**Owner decision required before implementation:** confirm when the buyer's 2.5% fee becomes due and how it is collected while electronic payments are disabled. Until then, keep the policy recorded as buyer-pays but the collection feature marked NOT IMPLEMENTED; never display a paid/collected status or treat the commission ledger allocation as proof of buyer payment.
+
+No payment integration, checkout fee, order field, invoice, receipt, collection record, or financial movement was added in this checkpoint.
