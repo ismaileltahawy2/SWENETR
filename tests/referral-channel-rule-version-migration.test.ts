@@ -569,6 +569,42 @@ async function sha256ForTest(value: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+test("V3 horizontal merchant SQL reader executes against the migrated SQLite schema for a fulfilled no-route order", async () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("channel-merchant", "Channel Merchant", "channel-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+      .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
+    insertOrder(db, "v3-sql-reader-order");
+    insertAllocation(db, "v3-sql-reader-order", "v3-sql-reader-allocation");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v3-sql-reader-order");
+
+    const adapter = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+              },
+            };
+          },
+        };
+      },
+    } as ReferralV3HorizontalMerchantDb;
+    const result = await loadReferralV3HorizontalMerchantEvidence(
+      adapter, "v3-sql-reader-order", "v3-sql-reader-allocation", "channel-merchant",
+    );
+    expect(result.evidence.state).toBe("verified_absent");
+    expect(result.evidence.authoritativeComplete).toBe(true);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
 test("V3 horizontal merchant database reader proves route absence only from a complete order-bound query", async () => {
   const row = {
     orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
