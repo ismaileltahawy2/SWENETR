@@ -69,6 +69,11 @@ test("0133 rebuild preserves immutable 1% source facts and admits new 2.5% alloc
         rule_version: "commission-split-v2-50-20-20-10",
       });
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+
+    seedAcceptedOrder(db, "wrong-rate");
+    expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("rate-wrong-active-split", "rate-order-wrong-rate", "rate-wrong-active-key", "EGP", 100_000, 1_000, "commission-rate-v1-100bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10"))
+      .toThrow(/active 50\/20\/20\/10 split requires the 250bp commission rate/);
   } finally {
     db.close();
   }
