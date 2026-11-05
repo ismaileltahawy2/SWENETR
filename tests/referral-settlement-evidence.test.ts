@@ -8,13 +8,16 @@ const base: ReferralSettlementEvidenceBundle = {
   order: { id: "order-1", status: "fulfilled", customerUserId: "customer-1", executingMerchantId: "merchant-c", currency: "EGP" },
   allocation: {
     id: "allocation-1", orderId: "order-1", currency: "EGP",
-    referralShareMinor: 40, referralTreeShareMinor: 20,
-    transactionReferralShareMinor: 20, referralTreeShareTahawy: "2000000000",
-    transactionReferralShareTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10",
+    projectShareMinor: 100, referralShareMinor: 40, referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20, associationShareMinor: 10,
+    projectShareTahawy: "10000000000", referralTreeShareTahawy: "2000000000",
+    transactionReferralShareTahawy: "2000000000", associationShareTahawy: "1000000000", ruleVersion: "commission-split-v2-50-20-20-10",
   },
   componentAccruals: [
+    { componentKey: "project", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "10000000000", idempotencyKey: "commission:allocation-1:project", ruleVersion: "commission-split-v2-50-20-20-10" },
     { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", idempotencyKey: "commission:allocation-1:referral_tree", ruleVersion: "commission-split-v2-50-20-20-10" },
     { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", idempotencyKey: "commission:allocation-1:transaction_referral", ruleVersion: "commission-split-v2-50-20-20-10" },
+    { componentKey: "association", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "1000000000", idempotencyKey: "commission:allocation-1:association", ruleVersion: "commission-split-v2-50-20-20-10" },
   ],
   referralReserve: { id: "reserve-1", allocationId: "allocation-1", bucketKey: "referral", reason: "held_for_review", status: "reserved", amountMinor: 40 },
   journey: {
@@ -125,4 +128,31 @@ test("accepts an ordinary fulfilled sale with zero referral pool and no reserve 
     reserveId: null,
     journeySessionId: null,
   });
+});
+
+
+test("requires exactly one held accrual for each of the four immutable commission components", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    componentAccruals: base.componentAccruals.filter((item) => item.componentKey !== "association"),
+  })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
+
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    componentAccruals: [
+      ...base.componentAccruals,
+      { ...base.componentAccruals[0], idempotencyKey: "commission:allocation-1:project:duplicate" },
+    ],
+  })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
+});
+
+test("rejects project or association accruals that differ from their allocation snapshots", () => {
+  for (const componentKey of ["project", "association"] as const) {
+    expect(validateReferralSettlementEvidence({
+      ...base,
+      componentAccruals: base.componentAccruals.map((item) =>
+        item.componentKey === componentKey ? { ...item, amountTahawy: "1" } : item
+      ),
+    })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
+  }
 });
