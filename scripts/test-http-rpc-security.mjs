@@ -224,6 +224,19 @@ VALUES
   ('rpc-legacy-commission-allocation','rpc-order-legacy-restatement','commission:rpc-order-legacy-restatement',
    'EGP',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
 UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement';
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-legacy-restatement-usd','rpc-merchant-a','RPC legacy USD restatement fixture',1000,'USD',1,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-legacy-restatement-usd','rpc-product-legacy-restatement-usd','rpc-merchant-a','Legacy USD Restatement Customer','01000000031','Local legacy USD restatement test',1,1000,1000,1000,'USD','accepted','pending');
+INSERT INTO commission_allocations
+  (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,
+   project_share_minor,referral_share_minor,association_pool_minor,rule_version,status)
+VALUES
+  ('rpc-legacy-commission-allocation-usd','rpc-order-legacy-restatement-usd','commission:rpc-order-legacy-restatement-usd',
+   'USD',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
+UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement-usd';
 CREATE TRIGGER trg_commission_allocations_new_rows_require_current_policy
 BEFORE INSERT ON commission_allocations
 WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
@@ -412,7 +425,11 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const configuredOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (configuredOwnerBatchPreview.response.status >= 500 || configuredOwnerBatchPreview.okValue?.s !== 2
     || !configuredOwnerBatchPreview.body.includes("rpc-legacy-commission-allocation")
-    || !configuredOwnerBatchPreview.body.includes("targetCommissionMinor")) {
+    || !configuredOwnerBatchPreview.body.includes("targetCommissionMinor")
+    || !configuredOwnerBatchPreview.body.includes('"byCurrency"')
+    || !configuredOwnerBatchPreview.body.includes('"minorUnitTotalsAvailable":false')
+    || !configuredOwnerBatchPreview.body.includes('"currency":"EGP"')
+    || !configuredOwnerBatchPreview.body.includes('"currency":"USD"')) {
     throw new Error("Configured owner could not read the populated historical commission batch preview: " + configuredOwnerBatchPreview.body.slice(0, 1200));
   }
   const batchPreviewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
