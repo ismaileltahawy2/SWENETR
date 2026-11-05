@@ -57,6 +57,21 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   );
 }
 
+function insertCurrentCommissionAllocation(db: Database, orderId: string, id: string) {
+  db.query(
+    `INSERT INTO commission_allocations
+      (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+       commission_rate_rule_version,project_share_minor,referral_share_minor,
+       association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+       commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,
+       transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,
+       rule_version)
+     VALUES (?,?,?,'EGP',8000,200,'commission-rate-v2-250bp',100,80,20,40,40,
+       '20000000000','10000000000','4000000000','4000000000','2000000000',
+       'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10')`,
+  ).run(id, orderId, "commission:" + orderId);
+}
+
 test("new ordinary order persists a complete buyer-paid 250bp snapshot without changing merchant gross", () => {
   const db = createDatabase();
   try {
@@ -97,6 +112,45 @@ test("database rejects partial or policy-invalid buyer commission snapshots", ()
     expect(db.query(
       "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-seller-fee'",
     ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("commission allocation must match the immutable buyer-paid order snapshot", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "buyer-fee-allocation-valid");
+    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-allocation-valid'").run();
+    insertCurrentCommissionAllocation(db, "buyer-fee-allocation-valid", "buyer-fee-allocation-valid-row");
+    expect(db.query(
+      "SELECT gross_minor,commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE order_id='buyer-fee-allocation-valid'",
+    ).get()).toEqual({
+      gross_minor: 8_000,
+      commission_minor: 200,
+      commission_rate_rule_version: "commission-rate-v2-250bp",
+      rule_version: "commission-split-v2-50-20-20-10",
+    });
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='buyer-fee-allocation-valid'").run();
+    expect(db.query("SELECT status FROM orders WHERE id='buyer-fee-allocation-valid'").get()).toEqual({ status: "fulfilled" });
+  } finally {
+    db.close();
+  }
+});
+
+test("database rejects a commission allocation when the order payer snapshot is inconsistent", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "buyer-fee-allocation-tampered");
+    db.query("UPDATE orders SET status='accepted' WHERE id='buyer-fee-allocation-tampered'").run();
+    // Simulate a corrupted row below the application boundary. The allocation
+    // trigger must still reject it even if the order immutability guard is bypassed.
+    db.query("DROP TRIGGER trg_orders_buyer_commission_snapshot_immutable").run();
+    db.query("UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-allocation-tampered'").run();
+    expect(() => insertCurrentCommissionAllocation(db, "buyer-fee-allocation-tampered", "buyer-fee-allocation-tampered-row"))
+      .toThrow(/commission allocation must match the immutable buyer-paid order snapshot/);
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE order_id='buyer-fee-allocation-tampered'").get())
+      .toEqual({ count: 0 });
   } finally {
     db.close();
   }
