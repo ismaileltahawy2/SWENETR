@@ -1630,6 +1630,7 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
          JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved'
          JOIN products origin ON origin.id=r.original_product_id AND origin.owner_id=r.original_merchant_id
            AND origin.status='active' AND origin.deleted_at IS NULL
+           AND origin.canonical_product_id=r.canonical_product_id
            AND (r.route_status='listing_hidden' OR origin.stock=0)
          JOIN users origin_owner ON origin_owner.id=r.original_merchant_id AND origin_owner.role='merchant'
          JOIN products receiving ON receiving.id=r.receiving_product_id
