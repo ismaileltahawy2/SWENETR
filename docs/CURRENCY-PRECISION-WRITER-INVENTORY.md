@@ -620,3 +620,8 @@ CircleCI passed on exact commit `00464a278ff5678838d061a5c4dce262650bf6a8`. This
 - Added adaptation checks that prevent cross-currency dashboard totals, owner Budget Surplus minor-unit sums, and unverified precision formatting from being reintroduced.
 - Exact CircleCI passes: API change `b655e8209553677f7eaa4752454c880818102862`; merchant dashboard change `15ae09402bfdc17a63a67a7a0e1ca667fde18fd2`; public formatter `b734c4a76b4def758fb56b2a3cbe367fa36f3e8c`; owner ledger formatter `b3693a0787976fd2d5ebaa51a8911c2d0538294c`; adaptation guard `7d466311fffcccd9ea130451c1553bb66bb76653`.
 - These changes do not add currency precision snapshots or registry release IDs. They prevent unsupported aggregation/formatting until that coordinated migration exists.
+
+
+### Final read-model guard verification — 2026-11-05
+
+The merchant dashboard, public catalogue, and owner Budget Surplus read paths now fail closed rather than formatting unsupported non-EGP amounts using the runtime's default exponent. The merchant dashboard shows a fulfilled-order count rather than a monetary scalar; legacy order rows and non-EGP product prices render raw minor units with a warning. Budget Surplus summaries are count-only by currency/bucket and detailed entries remain raw minor units. The exact adaptation-guard commit `7d466311fffcccd9ea130451c1553bb66bb76653` passed CircleCI, as did the corresponding API/UI commits `b655e8209553677f7eaa4752454c880818102862`, `b3693a0787976fd2d5ebaa51a8911c2d0538294c`, `15ae09402bfdc17a63a67a7a0e1ca667fde18fd2`, and `b734c4a76b4def758fb56b2a3cbe367fa36f3e8c`.
