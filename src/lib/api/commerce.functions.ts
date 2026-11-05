@@ -20,7 +20,10 @@ import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-reso
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
 import { buildVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
 import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
-import { resolveReferralChannelMinorShares, resolveReferralChannelTahawyShares } from "../commerce/referral-channel-allocation";
+import {
+  REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
+  resolveReferralChannelMinorShares,resolveReferralChannelTahawyShares,
+} from "../commerce/referral-channel-allocation";
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "../commerce/stockout-route-referral-attribution";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
@@ -769,25 +772,35 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
         const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
         const replayAllocation = await db.prepare(
-          "SELECT id FROM commission_allocations WHERE order_id=?",
-        ).bind(order.id).first<{id:string}>();
+          "SELECT id,referral_channel_rule_version FROM commission_allocations WHERE order_id=?",
+        ).bind(order.id).first<{id:string;referral_channel_rule_version:string}>();
+        if (!replayAllocation || ![
+          REFERRAL_CHANNEL_RULE_VERSION_V1,REFERRAL_CHANNEL_RULE_VERSION_V2,
+        ].includes(replayAllocation.referral_channel_rule_version)) {
+          return { ok:false as const, message:"إصدار توزيع الإحالة غير معروف؛ أوقفنا إعادة اعتماد القيود للمراجعة." };
+        }
         const channelAvailability = await loadOrderReferralChannelAvailability(
-          db,order,user.id,"fulfilled",replayAllocation?.id,
+          db,order,user.id,"fulfilled",replayAllocation.id,
         );
         if (!channelAvailability.routeValid) {
           return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
         }
+        const versionedChannelAvailability = {
+          ...channelAvailability,
+          evidenceVerified:channelAvailability.evidenceVerified
+            && replayAllocation.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2,
+        };
         const expected = {
           ...baseExpected,
           ...resolveReferralChannelMinorShares(
-            baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,channelAvailability,
+            baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,versionedChannelAvailability,
           ),
         };
         const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
         const expectedTahawy = {
           ...baseExpectedTahawy,
           ...resolveReferralChannelTahawyShares(
-            baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,channelAvailability,
+            baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,versionedChannelAvailability,
           ),
         };
         const replay = await db.prepare(`
@@ -930,7 +943,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const statements = [
         // Create the unique ledger entry while the order is still accepted.
         // The database trigger then prevents fulfillment unless this entry exists.
-        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,COMMISSION_RATE_RULE_VERSION,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
+        db.prepare("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,commission_tahawy,project_share_tahawy,referral_tree_share_tahawy,transaction_referral_share_tahawy,association_share_tahawy,tahawy_rule_version,referral_user_id,status,rule_version,referral_channel_rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',?,? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=? AND canonical_product_id IS ? AND referral_code IS ?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)").bind(allocationId,order.id,"commission:"+order.id,order.currency,order.commission_basis_minor,allocation.commissionMinor,COMMISSION_RATE_RULE_VERSION,allocation.projectShareMinor,referralShareMinor,allocation.associationPoolMinor,allocation.referralTreeShareMinor,allocation.transactionReferralShareMinor,tahawyAllocation.commissionTahawy.toString(),tahawyAllocation.projectTahawy.toString(),tahawyAllocation.referralTreeTahawy.toString(),tahawyAllocation.transactionReferralTahawy.toString(),tahawyAllocation.associationTahawy.toString(),TAHAWY_COMMISSION_RULE_VERSION,allocation.ruleVersion,REFERRAL_CHANNEL_RULE_VERSION_V2,order.id,user.id,order.commission_basis_minor,order.canonical_product_id ?? null,order.referral_code,order.id),
         db.prepare("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)").bind(data.orderId,user.id,allocationId),
         db.prepare("INSERT INTO stockout_route_fulfilled_evidence (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,receiving_product_id,receiving_merchant_id,journey_id,terminal_hop_id,path_snapshot_sha256) SELECT ?,i.route_id,o.id,?,i.id,i.canonical_product_id,i.receiving_product_id,i.receiving_merchant_id,i.journey_id,i.terminal_hop_id,i.path_snapshot_sha256 FROM orders o JOIN stockout_route_order_intents i ON i.order_id=o.id WHERE o.id=? AND o.status='fulfilled' AND o.merchant_id=i.receiving_merchant_id AND o.product_id=i.receiving_product_id AND o.canonical_product_id=i.canonical_product_id AND EXISTS (SELECT 1 FROM commission_allocations a WHERE a.id=? AND a.order_id=o.id) AND NOT EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=o.id)").bind(uuid(),allocationId,order.id,allocationId),
         db.prepare("UPDATE stockout_route_chain_sessions SET status='fulfilled' WHERE order_id=? AND status='order_pending' AND EXISTS (SELECT 1 FROM stockout_route_fulfilled_evidence e WHERE e.order_id=? AND e.allocation_id=? AND e.journey_id=stockout_route_chain_sessions.id AND e.terminal_hop_id=stockout_route_chain_sessions.terminal_hop_id AND e.path_snapshot_sha256=stockout_route_chain_sessions.path_snapshot_sha256)").bind(order.id,order.id,allocationId),
@@ -1146,7 +1159,7 @@ async function loadReferralSettlementPreviewEvidence(
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.idempotency_key,a.currency AS allocation_currency,
       a.gross_minor,a.commission_minor,a.project_share_minor,a.association_pool_minor,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
-      a.project_share_tahawy,a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.association_share_tahawy,a.rule_version,a.commission_rate_rule_version,
+      a.project_share_tahawy,a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.association_share_tahawy,a.rule_version,a.commission_rate_rule_version,a.referral_channel_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count,
       (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id) AS component_accrual_count,
       (SELECT COUNT(*) FROM referral_tree_rewards rr WHERE rr.allocation_id=a.id) AS existing_tree_reward_count,
@@ -1167,7 +1180,7 @@ async function loadReferralSettlementPreviewEvidence(
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
-    transaction_referral_share_tahawy:string|null;association_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;component_accrual_count:number;existing_tree_reward_count:number;existing_transaction_reward_count:number;existing_referral_surplus_count:number;existing_referral_tahawy_surplus_count:number;existing_referral_settlement_count:number;existing_referral_reclassification_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
+    transaction_referral_share_tahawy:string|null;association_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;referral_channel_rule_version:string|null;allocation_count:number;component_accrual_count:number;existing_tree_reward_count:number;existing_transaction_reward_count:number;existing_referral_surplus_count:number;existing_referral_tahawy_surplus_count:number;existing_referral_settlement_count:number;existing_referral_reclassification_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (source.allocation_count !== 1 || !source.allocation_id) {
@@ -1345,7 +1358,7 @@ async function loadReferralSettlementPreviewEvidence(
   const channelAvailability = {
     treeAvailable:ancestry.ok && ancestry.rootToLeafUserIds.length>0,
     transactionAvailable:fulfilledJourneyHops.length>0,
-    evidenceVerified:true,
+    evidenceVerified:source.referral_channel_rule_version===REFERRAL_CHANNEL_RULE_VERSION_V2,
   };
   const expectedReferralChannels = resolveReferralChannelMinorShares(
     expectedCommission.referralTreeShareMinor,expectedCommission.transactionReferralShareMinor,channelAvailability,
@@ -1394,7 +1407,9 @@ async function loadReferralSettlementPreviewEvidence(
   };
   const validation = validateReferralSettlementEvidence(evidence);
   if (!validation.ok) return { ok:false as const,reason:validation.reason };
-  if (source.rule_version !== "commission-split-v2-50-20-20-10" || source.commission_rate_rule_version !== "commission-rate-v2-250bp") {
+  if (source.rule_version !== "commission-split-v2-50-20-20-10" || source.commission_rate_rule_version !== "commission-rate-v2-250bp"
+    || (source.referral_channel_rule_version !== REFERRAL_CHANNEL_RULE_VERSION_V1
+      && source.referral_channel_rule_version !== REFERRAL_CHANNEL_RULE_VERSION_V2)) {
     return { ok:false as const,reason:"unsupported_rule_version" as const };
   }
   try {
@@ -1415,6 +1430,7 @@ async function loadReferralSettlementPreviewEvidence(
         projectShareMinor: source.project_share_minor,
         associationPoolMinor: source.association_pool_minor,
         commissionRateRuleVersion: source.commission_rate_rule_version,
+        referralChannelRuleVersion: source.referral_channel_rule_version,
         commissionIdempotencyKey: source.idempotency_key,
       },
       componentAccruals: accrualRows,
@@ -1820,6 +1836,7 @@ export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" }
         reserveId:committedHeader.reserve_id,idempotencyKey:committedHeader.idempotency_key,
         currency:committedHeader.currency,status:committedHeader.status,committedAt:committedHeader.committed_at,
         evidenceSha256:preview.evidenceSha256,
+        referralChannelRuleVersion:preview.internal.source.referral_channel_rule_version,
       },
       reserve:{id:reserve.id,amountMinor:reserve.amount_minor,reason:reserve.reason,status:reserve.status},
       reconciliation:{
