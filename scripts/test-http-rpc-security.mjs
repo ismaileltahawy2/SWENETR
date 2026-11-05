@@ -2037,6 +2037,101 @@ VALUES
   }
   console.log("[http-rpc-security] Association membership changed during allocation; fulfillment rolled back with no reward/reserve and membership state restored.");
 
+  // Test-only proof: SQLite/D1 can enforce arbitrary-precision TAHAWY claim caps
+  // with decimal-string digit addition inside a database trigger. No production
+  // table, migration, source status, or financial row is modified by this fixture.
+  const partialDecimalSqlPath = join(persistDir, "partial-decimal-guard.sql");
+  const partialDecimalSchema = `
+    CREATE TABLE rpc_test_tahawy_claim_caps (
+      id TEXT PRIMARY KEY,
+      amount_tahawy TEXT NOT NULL CHECK (
+        typeof(amount_tahawy)='text' AND length(amount_tahawy)>0
+        AND amount_tahawy NOT GLOB '*[^0-9]*'
+        AND substr(amount_tahawy,1,1) GLOB '[1-9]'
+      )
+    );
+    CREATE TABLE rpc_test_tahawy_partial_rows (
+      id TEXT PRIMARY KEY,
+      claim_id TEXT NOT NULL REFERENCES rpc_test_tahawy_claim_caps(id),
+      amount_tahawy TEXT NOT NULL CHECK (
+        typeof(amount_tahawy)='text' AND length(amount_tahawy)>0
+        AND amount_tahawy NOT GLOB '*[^0-9]*'
+        AND substr(amount_tahawy,1,1) GLOB '[1-9]'
+      ),
+      idempotency_key TEXT NOT NULL,
+      UNIQUE(claim_id,idempotency_key)
+    );
+    CREATE VIEW rpc_test_tahawy_partial_totals AS
+    WITH RECURSIVE
+    items AS (
+      SELECT claim_id,row_number() OVER(PARTITION BY claim_id ORDER BY id) AS rn,amount_tahawy AS amount
+      FROM rpc_test_tahawy_partial_rows
+    ),
+    sum_state(claim_id,rn,digit_pos,sum_text,carry,partial_text) AS (
+      SELECT claim_id,1,1,'0',0,'' FROM items GROUP BY claim_id
+      UNION ALL
+      SELECT state.claim_id,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN state.rn+1 ELSE state.rn END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN 1 ELSE state.digit_pos+1 END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN state.partial_text ELSE state.sum_text END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN 0 ELSE (
+            CAST(COALESCE(NULLIF(substr(state.sum_text,length(state.sum_text)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(item.amount,length(item.amount)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + state.carry
+          )/10 END,
+        CASE WHEN state.digit_pos>max(length(state.sum_text),length(item.amount)) AND state.carry=0
+          THEN '' ELSE CAST((
+            CAST(COALESCE(NULLIF(substr(state.sum_text,length(state.sum_text)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + CAST(COALESCE(NULLIF(substr(item.amount,length(item.amount)-state.digit_pos+1,1),''),'0') AS INTEGER)
+            + state.carry
+          )%10 AS TEXT)||state.partial_text END
+      FROM sum_state state JOIN items item
+        ON item.claim_id=state.claim_id AND item.rn=state.rn
+    )
+    SELECT claim_id,sum_text AS amount_tahawy
+    FROM sum_state
+    WHERE rn=(SELECT count(*)+1 FROM items WHERE items.claim_id=sum_state.claim_id)
+      AND digit_pos=1 AND carry=0 AND partial_text='';
+    CREATE TRIGGER rpc_test_tahawy_partial_cap
+    AFTER INSERT ON rpc_test_tahawy_partial_rows
+    WHEN EXISTS (
+      SELECT 1 FROM rpc_test_tahawy_claim_caps claim
+      JOIN rpc_test_tahawy_partial_totals total ON total.claim_id=claim.id
+      WHERE claim.id=NEW.claim_id AND (
+        length(total.amount_tahawy)>length(claim.amount_tahawy)
+        OR (length(total.amount_tahawy)=length(claim.amount_tahawy)
+          AND total.amount_tahawy>claim.amount_tahawy)
+      )
+    )
+    BEGIN SELECT RAISE(ABORT,'test TAHAWY exact decimal cap exceeded'); END;
+  `;
+  const maxClaimAmount = "9".repeat(256);
+  const nearCapAmount = "9".repeat(255) + "8";
+  writeFileSync(partialDecimalSqlPath, partialDecimalSchema + "\\n" +
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','" + maxClaimAmount + "');\\n" +
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-a','rpc-decimal-claim','" + nearCapAmount + "','decimal-a');\\n" +
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-b','rpc-decimal-claim','1','decimal-b');\\n");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", partialDecimalSqlPath]);
+  const exactDecimalTotal = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-claim';"]);
+  if (!exactDecimalTotal.includes(maxClaimAmount)) {
+    throw new Error("D1 exact decimal-string accumulation did not preserve a 256-digit boundary: " + exactDecimalTotal);
+  }
+  expectSqlRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-over','rpc-decimal-claim','1','decimal-over');",
+    "direct SQL TAHAWY partial compensation above a 256-digit claim cap",
+  );
+  const decimalGuardState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-claim');"]);
+  if (!decimalGuardState.includes("2|" + maxClaimAmount)) {
+    throw new Error("D1 exact-decimal cap trigger did not roll back the over-cap direct SQL insert: " + decimalGuardState);
+  }
+  console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation and rejected direct-SQL over-cap insertion.");
+
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
