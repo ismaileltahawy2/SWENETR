@@ -26,7 +26,8 @@ export type ReferralV3SettlementInput = {
 };
 
 export type ReferralV3SettlementLine = {
-  subpath: ReferralV3Subpath;
+  mechanism: "vertical" | "horizontal";
+  subpath: ReferralV3Subpath | null;
   recipientId: string | null;
   disposition: "reward" | "budget_surplus" | "held";
   amountMinor: number;
@@ -85,6 +86,7 @@ function validateRecipients(
 }
 
 function buildPathLines(
+  mechanism: "vertical" | "horizontal",
   subpath: ReferralV3Subpath,
   recipients: readonly ReferralV3Recipient[],
   amountMinor: number,
@@ -92,13 +94,14 @@ function buildPathLines(
 ): ReferralV3SettlementLine[] {
   if (amountMinor === 0) return [];
   if (disposition !== "reward") {
-    return [{ subpath, recipientId: null, disposition, amountMinor, depthFromRoot: null }];
+    return [{ mechanism, subpath, recipientId: null, disposition, amountMinor, depthFromRoot: null }];
   }
   const weights = subpath.startsWith("vertical_")
     ? recipients.map((_, index) => 2n ** BigInt(index))
     : recipients.map(() => 1n);
   const amounts = allocateByWeights(BigInt(amountMinor), weights);
   return recipients.map((recipient, index) => ({
+    mechanism,
     subpath,
     recipientId: recipient.id,
     disposition: "reward" as const,
@@ -108,6 +111,7 @@ function buildPathLines(
 }
 
 function planMechanism(
+  mechanism: "vertical" | "horizontal",
   pool: number,
   merchantKey: ReferralV3Subpath,
   customerKey: ReferralV3Subpath,
@@ -122,19 +126,19 @@ function planMechanism(
   validateRecipients(customerKey, customerState, customerRecipients);
   if (shares.heldMinor > 0) {
     return [{
-      subpath: merchantState === "unverified" ? merchantKey : customerKey,
+      mechanism, subpath: null,
       recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null,
     }];
   }
   if (shares.surplusMinor > 0) {
     return [{
-      subpath: merchantKey, recipientId: null, disposition: "budget_surplus",
+      mechanism, subpath: null, recipientId: null, disposition: "budget_surplus",
       amountMinor: shares.surplusMinor, depthFromRoot: null,
     }];
   }
   return [
-    ...buildPathLines(merchantKey, merchantRecipients, shares.merchantShareMinor, "reward"),
-    ...buildPathLines(customerKey, customerRecipients, shares.customerShareMinor, "reward"),
+    ...buildPathLines(mechanism, merchantKey, merchantRecipients, shares.merchantShareMinor, "reward"),
+    ...buildPathLines(mechanism, customerKey, customerRecipients, shares.customerShareMinor, "reward"),
   ];
 }
 
@@ -151,11 +155,11 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
   const verticalLines = planMechanism(
-    input.verticalPoolMinor, "vertical_merchant", "vertical_customer",
+    "vertical", input.verticalPoolMinor, "vertical_merchant", "vertical_customer",
     input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients,
   );
   const horizontalLines = planMechanism(
-    input.horizontalPoolMinor, "horizontal_merchant", "horizontal_customer",
+    "horizontal", input.horizontalPoolMinor, "horizontal_merchant", "horizontal_customer",
     input.orderEvidence, input.horizontalMerchantRecipients, input.horizontalCustomerRecipients,
   );
   const lines = [...verticalLines, ...horizontalLines];
@@ -207,11 +211,12 @@ export function buildReferralV3SettlementPlanTahawy(input: {
       disposition: "reward" | "budget_surplus" | "held",
     ) => {
       if (amount === 0n) return [];
-      if (disposition !== "reward") return [{ subpath, recipientId: null, disposition, amountTahawy: amount.toString(), depthFromRoot: null }];
+      if (disposition !== "reward") return [{ mechanism: subpath.startsWith("vertical_") ? "vertical" as const : "horizontal" as const, subpath, recipientId: null, disposition, amountTahawy: amount.toString(), depthFromRoot: null }];
       const weights = subpath.startsWith("vertical_")
         ? recipients.map((_, index) => 2n ** BigInt(index))
         : recipients.map(() => 1n);
       return allocateByWeights(amount, weights).map((value, index) => ({
+        mechanism: subpath.startsWith("vertical_") ? "vertical" as const : "horizontal" as const,
         subpath, recipientId: recipients[index].id, disposition: "reward" as const,
         amountTahawy: value.toString(),
         depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
@@ -220,12 +225,13 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     const held = shares.heldTahawy > 0n;
     const surplus = shares.surplusTahawy > 0n;
     if (held) return [{
-      subpath: merchantEvidence.state === "unverified" ? merchantKey : customerKey,
-      recipientId: null, disposition: "held" as const,
+      mechanism: merchantKey.startsWith("vertical_") ? "vertical" as const : "horizontal" as const,
+      subpath: null, recipientId: null, disposition: "held" as const,
       amountTahawy: shares.heldTahawy.toString(), depthFromRoot: null,
     }];
     if (surplus) return [{
-      subpath: merchantKey, recipientId: null, disposition: "budget_surplus" as const,
+      mechanism: merchantKey.startsWith("vertical_") ? "vertical" as const : "horizontal" as const,
+      subpath: null, recipientId: null, disposition: "budget_surplus" as const,
       amountTahawy: shares.surplusTahawy.toString(), depthFromRoot: null,
     }];
     return [
