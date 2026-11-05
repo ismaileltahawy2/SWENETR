@@ -1987,3 +1987,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Documented separate journey-scoped maximum-three-reroute enforcement, predecessor-terminal compare-and-set, intermediate merchant ownership, stock/identity eligibility revalidation, and journey-bound idempotency.
 - [ ] Keep legacy product-scoped `attempt_no` unchanged for existing single-edge records and behavior; do not reinterpret historical values.
 - [ ] Implement the journey-aware append endpoint and tests only after schema contract and transaction boundaries are finalized. No runtime behavior changed in this review.
+
+
+## Journey authorization and counter boundary — 2026-11-05
+
+- [x] Confirmed legacy `attempt_no` and SQL uniqueness/sequence/notification guards are scoped to each original product, not a customer's multi-hop journey.
+- [x] Confirmed current edge creator authenticates the origin-product owner and has no predecessor/session input; it cannot authorize a downstream continuation.
+- [x] Reconciled existing local Worker/D1 coverage: one-edge route creation, paired notifications, idempotent replay and mismatch rejection, routed checkout/stock reservation, receiving-merchant fulfillment, commission allocation, immutable route evidence and terminal replay are covered.
+- [ ] Add journey-specific downstream-merchant authorization, separate journey reroute limit, no-fork concurrency, shared-edge reuse and injected rollback tests before implementing journey tables/writers.
+- [ ] Do not treat local single-edge Worker/D1 coverage as multi-hop or remote/production D1 verification.
+- **Boundary:** documentation and architecture sequencing only; no runtime, schema, storefront, reward or settlement changes.
