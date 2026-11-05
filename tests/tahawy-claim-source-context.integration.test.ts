@@ -172,7 +172,10 @@ function createSourceFixtureSchema() {
        'commission-split-v2-50-20-20-10', '{}', 'held'),
       ('association-reversed', 'allocation-association', 'order-fulfilled',
        'association-beneficiary', 'product-1', '2500', 'EGP',
-       'commission-split-v2-50-20-20-10', '{}', 'reversed');
+       'commission-split-v2-50-20-20-10', '{}', 'reversed'),
+      ('association-eligible', 'allocation-association', 'order-fulfilled',
+       'association-beneficiary', 'product-1', '2500', 'EGP',
+       'commission-split-v2-50-20-20-10', '{}', 'eligible');
   `);
 }
 
@@ -393,6 +396,19 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     expect(() => insertClaim({ sourceId: "referral-cancelled" })).toThrow(
       /exact held source beneficiary/,
     );
+  });
+
+  test("rejects an Association claim whose source has already entered an eligible state", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-eligible",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-eligible",
+        amountTahawy: "2500",
+        account: "association-beneficiary",
+        sourceAmountMinor: "200",
+      }),
+    ).toThrow(/exact held source beneficiary/);
   });
 
   test("rejects a claim against an already-reversed Association source", () => {
