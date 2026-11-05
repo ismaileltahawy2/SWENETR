@@ -275,3 +275,10 @@ The merchant subpath follows the verified order-bound route. Its 10% is shared e
 ### Implementation status
 
 The existing implementation has a customer registration ancestry resolver and a merchant stockout-route attribution resolver. It does not yet prove separate merchant/customer subpaths for both vertical and horizontal referral. The current V2 channel helper also incorrectly reallocates between the vertical and horizontal 20% components. Treat that implementation as superseded and blocked: no new production allocations, settlement, payout, or migration may rely on it until the four-subpath evidence model, independent within-mechanism allocation, database snapshots, tests, and rule-version migration are implemented and verified.
+
+
+### V3 subpath arithmetic implementation checkpoint — 2026-11-06
+
+A pure V3 arithmetic layer now models merchant and customer subpaths independently inside a single mechanism (vertical or horizontal): two verified-present subpaths split that mechanism's pool equally; one verified-present plus one verified-absent subpath receives the full mechanism pool; two verified-absent subpaths send only that mechanism's pool to Budget Surplus; any unverified subpath holds the entire mechanism pool. This rule is implemented for ordinary-currency minor units and TAHAWY, including deterministic odd-unit conservation (the customer side receives the indivisible half-unit remainder).
+
+This arithmetic layer is not yet connected to trusted merchant/customer evidence loaders, fulfillment writers, allocation snapshots, replay, or ledger destination rows. Existing V1/V2 historical interpretations remain unchanged. V3 cannot be activated until a migration-compatible version constraint/insert guard, four independent evidence subpaths, and end-to-end persisted-ledger tests are completed. Do not describe the new helper tests as proof of financial activation.
