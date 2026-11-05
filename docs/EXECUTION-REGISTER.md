@@ -2801,3 +2801,13 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added SQLite-backed coverage that reads merchant and customer ancestry before fulfillment, then verifies the same ancestry after the order transitions to fulfilled.
 - [x] Documented that preflight is not authorization: the future V3 evidence-snapshot insert guard must revalidate the exact edge chain and digest in the same atomic fulfillment batch.
 - [ ] This reader is not wired into the fulfillment writer. No V3 allocation, evidence snapshot, settlement line, reserve release, payout, or production migration was activated.
+
+
+### V3 path allowlist and customer-horizontal prohibition — 2026-11-06
+
+- [x] Hardened the V3 order-evidence validator to reject every unknown attribution key. The only accepted subpaths are vertical merchant, vertical customer, and horizontal merchant.
+- [x] Added a regression case that injects a customer horizontal link-share attribution and confirms the validator rejects the whole snapshot.
+- [x] `ci/circleci: verify = success` for validator implementation commit `6385e1940661107dd210025d8461de31bd00e0c0`.
+- [ ] Test-only commit `e8f34f9d5db5f64a9c9d01d2c3add65ef1d92c19` reported `ci/circleci: verify = failure` (https://circleci.com/gh/ismaileltahawy2/SWENETR/4887). Job-level details were not available in the repository status response; cause remains undetermined. Do not mark the latest branch head as CI-clean until a later exact-head success is confirmed.
+- [x] The accepted-order vertical ancestry preflight is implemented and its code/test commit `22cc16169f9d354328c02b371eed1f75133871a9` reported `ci/circleci: verify = success`.
+- [ ] Neither change is wired into the fulfillment writer. V3 remains inactive; no financial release, settlement, payout, migration, or deployment was performed.
