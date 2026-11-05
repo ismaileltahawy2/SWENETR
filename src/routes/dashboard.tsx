@@ -353,8 +353,8 @@ function DashboardPage() {
                 </article>
                 <article>
                   <span>المبيعات المكتملة</span>
-                  <strong>{money(data.stats.salesMinor)}</strong>
-                  <small>الطلبات المنفذة فقط</small>
+                  <strong>{data.stats.fulfilledOrders}</strong>
+                  <small>عدد الطلبات المنفذة؛ لا نجمع وحدات عملات مختلفة في إجمالي واحد</small>
                 </article>
                 <article>
                   <span>وحدات المخزون</span>
@@ -572,7 +572,9 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {money(o.total_minor, o.currency)}
+                          {o.customer_name} · {o.quantity} قطعة · {o.commission_snapshot_required === 1 && o.currency === "EGP"
+                    ? money(o.total_minor, "EGP")
+                    : `${o.currency} ${o.total_minor.toLocaleString("ar-EG")} (وحدة صغرى؛ دقة تاريخية غير موثقة)`}
                         </span>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
