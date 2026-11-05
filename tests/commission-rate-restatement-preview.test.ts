@@ -1,0 +1,116 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+const migrationFiles = readdirSync(migrationDir)
+  .filter((name) => /^\d+_.*\.sql$/.test(name))
+  .sort();
+
+function createDatabaseWithHistoricalAllocation() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  for (const file of migrationFiles.filter((name) =>
+    name !== "0133_versioned_commission_rate_rebuild.sql" &&
+    name !== "0134_commission_rate_restatement_preview.sql"
+  )) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+  }
+  db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+    .run("restatement-merchant", "Restatement Merchant", "restatement@example.test", "hash", "salt", "merchant");
+  db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+    .run("restatement-product", "restatement-merchant", "Restatement Product", 100_000, "EGP", 2);
+  db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
+    .run("restatement-order", "restatement-product", "restatement-merchant", "Buyer", "0000000000", "Test", 1, 100_000, 100_000, 100_000, "EGP");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+    .run("restatement-source", "restatement-order", "restatement-source-key", "EGP", 100_000, 1_000, 500, 400, 100);
+  const rateMigration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
+  db.transaction(() => db.exec(rateMigration))();
+  const previewMigration = readFileSync(join(migrationDir, "0134_commission_rate_restatement_preview.sql"), "utf8");
+  db.transaction(() => db.exec(previewMigration))();
+  return db;
+}
+
+function insertPreview(db: Database, id = "restatement-preview") {
+  db.query("INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run(id, "restatement-source", "restatement-order", id + "-key", "commission-rate-v1-100bp", "commission-rate-v2-250bp", "commission-split-v1-50-40-10", "commission-split-v2-50-20-20-10", "EGP", 100_000, 1_000, 2_500, 1_500);
+}
+
+test("0134 records a 2.5% preview without rewriting the 1% source allocation", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    insertPreview(db);
+    const row = db.query("SELECT source_allocation_id,source_commission_minor,target_commission_minor,total_delta_minor,precision_provenance FROM commission_rate_restatement_previews").get();
+    expect(row).toEqual({
+      source_allocation_id: "restatement-source",
+      source_commission_minor: 1_000,
+      target_commission_minor: 2_500,
+      total_delta_minor: 1_500,
+      precision_provenance: "legacy_unknown",
+    });
+    expect(db.query("SELECT commission_minor,commission_rate_rule_version FROM commission_allocations WHERE id='restatement-source'").get())
+      .toEqual({ commission_minor: 1_000, commission_rate_rule_version: "commission-rate-v1-100bp" });
+  } finally {
+    db.close();
+  }
+});
+
+test("0134 reconciliation view keeps aggregate referral source separate from target detail", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    insertPreview(db);
+    const values = [
+      ["project", "aggregate", 500, 1_250, 750],
+      ["referral_aggregate", "aggregate", 400, 1_000, 600],
+      ["association", "aggregate", 100, 250, 150],
+      ["referral_tree_target", "target_detail", null, 500, null],
+      ["transaction_referral_target", "target_detail", null, 500, null],
+    ];
+    for (const [key, role, source, target, delta] of values) {
+      db.query("INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) VALUES (?,?,?,?,?,?,?)")
+        .run("component-" + key, "restatement-preview", key, role, source, target, delta);
+    }
+    expect(db.query("SELECT component_count,aggregate_source_minor,aggregate_target_minor,aggregate_delta_minor,referral_target_detail_minor,reconciliation_state FROM commission_rate_restatement_preview_reconciliation").get())
+      .toEqual({
+        component_count: 5,
+        aggregate_source_minor: 1_000,
+        aggregate_target_minor: 2_500,
+        aggregate_delta_minor: 1_500,
+        referral_target_detail_minor: 1_000,
+        reconciliation_state: "balanced",
+      });
+  } finally {
+    db.close();
+  }
+});
+
+test("0134 rejects a preview not backed by an immutable historical v1 allocation", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    expect(() => db.query("INSERT INTO commission_rate_restatement_previews (id,source_allocation_id,source_order_id,idempotency_key,source_rate_rule_version,target_rate_rule_version,source_split_rule_version,target_split_rule_version,currency,gross_minor,source_commission_minor,target_commission_minor,total_delta_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("bad-preview", "missing-allocation", "restatement-order", "bad-preview-key", "commission-rate-v1-100bp", "commission-rate-v2-250bp", "commission-split-v1-50-40-10", "commission-split-v2-50-20-20-10", "EGP", 100_000, 1_000, 2_500, 1_500))
+      .toThrow(/restatement preview must match an immutable historical v1 allocation/);
+  } finally {
+    db.close();
+  }
+});
+
+test("0134 makes preview headers and components immutable and idempotent", () => {
+  const db = createDatabaseWithHistoricalAllocation();
+  try {
+    insertPreview(db);
+    expect(() => insertPreview(db)).toThrow();
+    expect(() => db.query("UPDATE commission_rate_restatement_previews SET total_delta_minor=1 WHERE id='restatement-preview'").run())
+      .toThrow(/commission restatement previews are immutable/);
+    db.query("INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) VALUES (?,?,?,?,?,?,?)")
+      .run("component-project", "restatement-preview", "project", "aggregate", 500, 1_250, 750);
+    expect(() => db.query("UPDATE commission_rate_restatement_preview_components SET delta_minor=0 WHERE id='component-project'").run())
+      .toThrow(/commission restatement preview components are immutable/);
+    expect(() => db.query("DELETE FROM commission_rate_restatement_previews WHERE id='restatement-preview'").run())
+      .toThrow(/commission restatement previews cannot be deleted/);
+  } finally {
+    db.close();
+  }
+});
