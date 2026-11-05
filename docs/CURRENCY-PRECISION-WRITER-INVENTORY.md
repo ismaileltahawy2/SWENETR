@@ -371,3 +371,15 @@ Inspected the current currency precision and retry test files on this branch:
 - `tests/tahawy-aggregation.test.ts` already separates currencies and conflicting digit counts. It does not separate two provenance releases with the same currency/digits, nor does it model a legacy-unknown provenance context.
 
 This is a coverage-gap inventory, not evidence that the existing tests fail. Keep current runtime tests intact as baseline behavior; add release-fixture tests only with the approved registry model. No tests were run during this read-only inspection.
+
+
+## API and presentation path audit — 2026-11-05
+
+A further read of `src/lib/api/commerce.functions.ts` and the two current route formatters identifies these boundaries:
+
+- The order-to-FX path resolves `sourceMinorDigits` from `order.currency` and `targetMinorDigits` from the selected immutable FX snapshot's target currency at conversion time. The resulting target amount is calculated from the frozen rate snapshot. For a registry rollout, the target precision must be bound to an approved release and the conversion row must persist that release identity. The source side must use the order's historical precision provenance when multi-currency orders are introduced; it must never infer a historical order's precision from a later active release.
+- Current product creation explicitly writes `currency='EGP'` and converts the entered price with `majorToMinorUnits(price, 2)`. This is an intentional current EGP-only commerce boundary, not evidence of general multi-currency product support. Do not expand it as part of the precision registry task.
+- `src/routes/index.tsx` and `src/routes/dashboard.tsx` both format minor amounts by dividing by 100 and cap display precision at two fractional digits. This matches the current EGP-only product and dashboard scenarios, but is not a generic multi-currency formatter. Before exposing products/orders in other currencies, presentation must receive the same explicit precision context as the stored amount; merely passing a currency code to `Intl.NumberFormat` while dividing by 100 is insufficient for zero-, three-, or four-digit currencies.
+- `tahawy-fx-conversion.ts`, `gold-reference-conversion.ts`, and `currency-conversion-arithmetic.ts` are pure arithmetic helpers accepting explicit digit counts. Their validation bounds the digits but does not prove where those digits came from. Provenance and release authorization belong at the server boundary and immutable snapshot/ledger record, not inside arithmetic helpers by inference.
+
+The currently verified commerce path remains EGP-only. These findings are rollout constraints for any future currency expansion; they are not a recommendation to change current price entry, historical order snapshots, or UI formatting in this task. No code or data was changed by this audit note.
