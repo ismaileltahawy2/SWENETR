@@ -290,7 +290,7 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 |---|---|---|---|---|
 | TRIAGE-012 | P0 | Settlement/route PR stack is not merge-ready | Exact-head combined statuses and base/head comparisons: #60 CircleCI failure; #64 failure; #65 success; #66 failure and diverged 33 ahead / 43 behind; #67 success but diverged 22 ahead / 5 behind; #68 success; #69 success but diverged 11 ahead / 40 behind; #70 failure; #71 success but superseded/diverged; #72 success but stacked on failed #70. Inspect failed CircleCI runs #3146, #3204, #3316, and #3574; reconcile migration 0150 variants and route evidence before any merge. | OPEN — integration blocked |
 | TRIAGE-013 | P0 | Inventory/documentation count drift | Current tree has 142 numbered migrations, not the older 135/128 counts in historical docs; 69 branches and 53 open Draft PRs. Current snapshot recorded in repository inventory; historical observations remain dated and are not silently rewritten. | IN PROGRESS — inventory recorded; branch-by-branch disposition remains open |
-| TRIAGE-014 | P0 | Current documentation checkpoint CI | Inventory and execution-plan/register commits were made on the working branch. Exact current head `0e3b809458e48c7700d7602f2ede2b9a598432e9` reports `ci/circleci: verify = success` (checked 2026-11-05). This verifies the documentation checkpoint only; it is not a full-project or production acceptance result. | IN PROGRESS — CircleCI pending |
+| TRIAGE-014 | P0 | Current documentation checkpoint CI | Inventory and execution-plan/register commits were made on the working branch. Inventory documentation checkpoint commit `0e3b809458e48c7700d7602f2ede2b9a598432e9` reported `ci/circleci: verify = success` on 2026-11-05. This is a historical checkpoint, not the current branch head or a full-project/production acceptance result. | IN PROGRESS — CircleCI pending |
 
 
 ## P0 — Referral settlement migration 0150 collision across stacked PRs (2026-11-05)
@@ -330,3 +330,11 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 - **Prefixes 0014 and 0015 also collide:** PR #30 adds `0014_order_price_uplift_snapshot.sql` and `0015_order_separate_commission.sql`; PR #21 adds `0014_order_commission_status_consistency.sql` and `0015_commission_reserve_amount_guards.sql`. These migrations have different purposes and cannot be treated as alternate filenames for the same schema change.
 - **Branch context:** PR #9, #21, #24, and #30 are separate histories/base lines. PR #21 is 508 commits ahead / 15 behind its reported base and has exact-head CI success; PR #9 has no reported exact-head status; PR #24 and #30 are failing. PR #21's green result does not establish compatibility with the other branch histories.
 - **Required resolution:** establish the canonical ancestry and migration ledger for the target integration branch; determine which migration bodies are already present/applied; combine their SQL changes in dependency order under unique new prefixes only where safe; preserve deployed migration names; add populated-database upgrade fixtures and exact-prefix tests; then run the local Wrangler D1 harness twice. Do not simply renumber all old migrations or merge these PRs as a batch.
+
+
+## Latest working-branch verification — 2026-11-05
+
+- Exact branch head: `b6f44548859d3bf42ad04f6656c5a8c1a1161f84`.
+- Exact-head combined status: CircleCI `ci/circleci: verify = success`.
+- This commit contains documentation-only reconciliation updates for PR migration collisions and commission-policy/order-pricing gaps. It does not change application runtime, schema, migration files, financial balances, or deployment state.
+- The PR matrix is a point-in-time snapshot. Recheck every PR head/base and status before any integration decision.
