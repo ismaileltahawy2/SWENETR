@@ -1808,3 +1808,9 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Removed `calculateCommissionAllocation` and the 50/40/10 helper constants/types from the production commission module. The supported path is now `calculateCommissionMinor` plus `calculateFixedCommissionComponents`.
 - Updated unit and contract tests to use 2.5% half-up gross arithmetic and the 50/20/20/10 split. Historical 1% / 50-40-10 calculations remain only in explicitly historical test fixtures and migration preservation checks.
 - Exact-head CircleCI passed for `013c39a6f6eaaf4eab577aaf9e4d243f4dd3b352` (`ci/circleci: verify` = success).
+## Pure historical commission preview calculator
+
+- Added `src/lib/commerce/commission-restatement-preview.ts`. It accepts only explicit historical v1 100bp / 50-40-10 snapshots, validates source amount, calculates the 250bp target and delta using integer/BigInt half-up arithmetic, and returns a conserved component preview.
+- Historical aggregate referral remains one source component. Target tree and transaction-referral shares are details only; the calculator does not fabricate historical beneficiary attribution.
+- Precision provenance remains `legacy_unknown`. The calculator performs no DB writes and creates no receivable, collection, payout, or settlement.
+- Added tests for source validation, rounding boundaries, invalid inputs, and component conservation. Exact-head CircleCI is pending.
