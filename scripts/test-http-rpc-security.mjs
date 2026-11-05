@@ -1193,6 +1193,12 @@ VALUES
     || !ownerReferralPreview.body.includes("settlementExecuted")) {
     throw new Error("Configured owner could not read the read-only referral evidence preview: " + ownerReferralPreview.body.slice(0, 1200));
   }
+  const ownerReferralPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  const previewDigest = ownerReferralPreview.body.match(/"evidenceSha256":"([0-9a-f]{64})"/)?.[1];
+  const retryPreviewDigest = ownerReferralPreviewRetry.body.match(/"evidenceSha256":"([0-9a-f]{64})"/)?.[1];
+  if (!previewDigest || retryPreviewDigest !== previewDigest) {
+    throw new Error("Repeated read-only referral preview was not deterministic: first=" + ownerReferralPreview.body.slice(0, 900) + " retry=" + ownerReferralPreviewRetry.body.slice(0, 900));
+  }
   const oneHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (oneHopReferralPreview.response.status >= 500 || !oneHopReferralPreview.body.includes("readOnly")) {
     throw new Error("Configured owner could not verify a one-hop stockout journey: " + oneHopReferralPreview.body.slice(0, 1200));
