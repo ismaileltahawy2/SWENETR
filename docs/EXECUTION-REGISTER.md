@@ -2460,3 +2460,12 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Recorded SIX Website Terms of Use at `https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html`, including the restriction on reproducing/reusing website content or using it commercially. This is a conservative legal hold; no definitive legal interpretation of List One's dataset status is asserted.
 - [x] Exact contract consistency commit `a4521991bb9415d7e31b40874fb37a2ed131c9c0` passed CircleCI `ci/circleci: verify`.
 - [ ] No XML or derived full dataset was added to the repository; no registry was activated and no financial code path changed.
+
+## Full List One inspector and test acceptance — 2026-11-05
+
+- [x] Added `scripts/inspect-currency-list-one.mjs`, a non-vendoring validator for a locally supplied SIX List One XML file. It validates country/name presence, code/numeric/minor-unit shapes, duplicate mappings (including fund classification), and reports a compact runtime comparison without copying source rows into the repository.
+- [x] Parsed the retained user Library artifact locally: 280 rows, 277 coded, 3 no-code, 178 unique codes, 99 duplicate country rows, 10 fund rows, 13 N.A. minor-unit codes, precision distribution 17×0 / 139×2 / 7×3 / 2×4. No conflicting duplicate mappings were found. Artifact SHA-256 remains `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- [x] Node 22.16.0 / ICU 77.1 comparison: 11 coded source entries absent from Intl's supported list and 13 wrong minor-unit results among 154 numeric-precision entries passing that support check. Exact code sets and caveats are in the Registry Plan.
+- [x] Added synthetic parser unit tests for duplicate rows, no-code rows, fund rows, invalid shape, and conflicting duplicates. Exact test commit `f39a216ecb8592e494aab88bbb702b20388b2ca0` passed CircleCI.
+- [x] Parser hardening commit `fe5de6a9772a31e78c17aae0335a0b60f0d7b49c` passed CircleCI.
+- [ ] The local full-file run used Node 22.16.0; the CI Bun/Workerd probe still tests the bounded 18-code vector, not all 178 codes. The retained XML is not bundled or redistributed, not byte-matched to a fresh origin download, and not approved as a production registry.
