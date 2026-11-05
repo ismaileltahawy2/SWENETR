@@ -150,3 +150,16 @@ Added `getOwnerCommissionRateRestatementPreview` in `src/lib/api/commerce.functi
 ## Exact-head verification update — 2026-11-05
 
 CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dce281586ad2141a13e8f0a9`. The configured verification job passed after the owner-only GET preview endpoint and its static authorization/read-only contract test were added. This verifies that exact code/test SHA; later documentation-only commits must be checked independently.
+
+## Owner-only paginated historical batch preview — 2026-11-05
+
+Added `getOwnerCommissionRateRestatementBatchPreview` as a GET-only, owner-authorized, read-only endpoint. It pages historical v1-rate allocations in stable `created_at,id` order (maximum 250 rows per page), joins the source order, and passes each source snapshot through the pure 100bp → 250bp calculator.
+
+- Only fulfilled orders with non-cancelled/non-reversed source allocations are preview-eligible. Non-fulfilled orders, terminal allocations, and source/version/amount mismatches are returned as quarantined rows with reason codes.
+- The page summary uses BigInt aggregation and returns exact decimal strings for gross, source/target commission, total delta, and project/referral/Association component deltas. It distinguishes already-previewed source allocations without creating another preview record.
+- Each row retains `legacy_unknown` precision provenance. This is an integer minor-unit planning view only; it does not assert a verified currency exponent.
+- The financial boundary explicitly reports zero receivable/payable writes performed by this preview, `cashCollectedMinor: null` because historical cash evidence is not queried/verified, and all posting/collection/settlement flags false.
+- No SQL INSERT/UPDATE/DELETE occurs. No receivable, cash, beneficiary entitlement, TAHAWY accrual, payout, or settlement is created.
+- Added a static security regression test for owner authorization, pagination, fulfilled-order filtering, terminal quarantine, and no-write boundary; the adaptation check enforces the same contract.
+
+The endpoint's aggregates are **page-scoped**, not a full-project total. Continue through `nextOffset` and reconcile all pages before using any total in an operational decision. A complete historical write remains gated by verified currency precision, beneficiary/Association evidence, cash-versus-receivable reconciliation, backup/restore rehearsal, idempotent writer/reversal design, exact-head CI, D1 tests, and explicit operational authorization.
