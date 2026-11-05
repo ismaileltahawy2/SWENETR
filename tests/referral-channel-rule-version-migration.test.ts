@@ -126,14 +126,22 @@ function v3Evidence(
   state: "verified_present" | "verified_absent" | "unverified",
   subjectId: string,
 ): ReferralV3Evidence {
-  return {
-    state,
+  const common = {
     orderId: "v3-order",
     subjectId,
     source: "authoritative-order-bound-query",
-    evidenceIds: state === "unverified" ? [] : [`evidence-${subjectId}-${state}`],
-    snapshotDigest: state === "unverified" ? null : `snapshot-${subjectId}-${state}`,
-    authoritativeComplete: state !== "unverified",
+  };
+  if (state === "unverified") {
+    return {
+      ...common, state, evidenceIds: [], snapshotDigest: null,
+      authoritativeComplete: false,
+    };
+  }
+  return {
+    ...common, state,
+    evidenceIds: [`evidence-${subjectId}-${state}`],
+    snapshotDigest: `snapshot-${subjectId}-${state}`,
+    authoritativeComplete: true,
   };
 }
 
