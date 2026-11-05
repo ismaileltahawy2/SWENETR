@@ -26,6 +26,22 @@ function runWrangler(args) {
   });
 }
 
+function runWranglerAsync(args) {
+  return new Promise((resolve) => {
+    const child = spawn("bunx", ["wrangler", ...args], {
+      cwd: root,
+      env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.on("data", (chunk) => { stdout += chunk.toString(); });
+    child.stderr.on("data", (chunk) => { stderr += chunk.toString(); });
+    child.on("error", (error) => resolve({ code: -1, stdout, stderr: stderr + error.message }));
+    child.on("close", (code) => resolve({ code, stdout, stderr }));
+  });
+}
+
 function findRpcId(functionName) {
   const files = [];
   function walk(dir) {
@@ -2131,6 +2147,41 @@ VALUES
     throw new Error("D1 exact-decimal cap trigger did not roll back the over-cap direct SQL insert: " + decimalGuardState);
   }
   console.log("[http-rpc-security] disposable D1 trigger enforced exact 256-digit TAHAWY decimal accumulation and rejected direct-SQL over-cap insertion.");
+
+  // Two independent Wrangler/D1 processes race with distinct idempotency keys.
+  // A local SQLite lock is retried only after both contenders settle; lock errors
+  // are never counted as successful cap enforcement.
+  const concurrentClaimSeed = "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-race-claim','1000');";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", concurrentClaimSeed]);
+  const concurrentInsert = (id, key) =>
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('" +
+    id + "','rpc-decimal-race-claim','600','" + key + "');";
+  const raceArgs = (sql) => ["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sql];
+  const raceCommands = [
+    concurrentInsert("rpc-decimal-race-a", "race-key-a"),
+    concurrentInsert("rpc-decimal-race-b", "race-key-b"),
+  ];
+  const raceResults = await Promise.all(raceCommands.map((sql) => runWranglerAsync(raceArgs(sql))));
+  const isSqliteLock = (result) => /SQLITE_BUSY|database is locked|database table is locked/i.test(result.stderr + result.stdout);
+  const raceSettled = await Promise.all(raceResults.map(async (result, index) =>
+    result.code !== 0 && isSqliteLock(result)
+      ? await runWranglerAsync(raceArgs(raceCommands[index]))
+      : result
+  ));
+  const raceSuccesses = raceSettled.filter((result) => result.code === 0).length;
+  const raceCapRejections = raceSettled.filter((result) =>
+    result.code !== 0 && /test TAHAWY exact decimal cap exceeded/i.test(result.stderr + result.stdout)
+  ).length;
+  if (raceSuccesses !== 1 || raceCapRejections !== 1) {
+    throw new Error("Concurrent distinct-key D1 inserts did not serialize to one accepted row plus one cap-trigger rejection. Results: " +
+      JSON.stringify(raceSettled.map((result) => ({ code: result.code, stdout: result.stdout.slice(-1200), stderr: result.stderr.slice(-1200) }))));
+  }
+  const concurrentDecimalState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-race-claim');"]);
+  if (!/1\|600/.test(concurrentDecimalState)) {
+    throw new Error("Concurrent D1 cap enforcement left an unexpected row count or total: " + concurrentDecimalState);
+  }
+  console.log("[http-rpc-security] disposable D1 concurrent distinct-key inserts serialized: exactly one 600-unit row committed under a 1000-unit claim cap; the competing insert was rejected by the exact-decimal trigger.");
 
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
