@@ -4,6 +4,7 @@ import { z } from "zod";
 import { bindings } from "../bindings.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
+import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
@@ -623,6 +624,50 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
   return { registrations: row?.registrations ?? 0, products: row?.products ?? 0, orders: row?.orders ?? 0, completed: row?.completed ?? 0 };
 });
 
+
+/**
+ * Owner-only, read-only preview of a historical 1% allocation at the approved 2.5% rate.
+ * This endpoint does not write a preview row, post a receivable, collect cash, or settle a balance.
+ */
+export const getOwnerCommissionRateRestatementPreview = createServerFn({ method: "GET" }).validator(z.object({
+  allocationId: z.string().trim().min(1).max(120),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok: false as const, message: "معاينة التسوية التاريخية متاحة لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const source = await db.prepare(
+    "SELECT id,order_id,currency,gross_minor,commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE id=?"
+  ).bind(data.allocationId).first<{
+    id: string;
+    order_id: string;
+    currency: string;
+    gross_minor: number;
+    commission_minor: number;
+    commission_rate_rule_version: string;
+    rule_version: string;
+  }>();
+  if (!source) return { ok: false as const, message: "سجل العمولة التاريخي غير موجود." };
+  try {
+    const preview = calculateCommissionRateRestatementPreview({
+      allocationId: source.id,
+      orderId: source.order_id,
+      currency: source.currency,
+      grossMinor: source.gross_minor,
+      commissionMinor: source.commission_minor,
+      commissionRateRuleVersion: source.commission_rate_rule_version,
+      splitRuleVersion: source.rule_version,
+    });
+    return { ok: true as const, preview };
+  } catch {
+    return {
+      ok: false as const,
+      message: "هذا السجل لا يطابق مصدر العمولة التاريخي المعتمد للتسوية؛ تم إيقاف المعاينة للمراجعة.",
+    };
+  }
+});
 
 /**
  * Owner-only view of Budget Surplus. Authorization is enforced on the server;
