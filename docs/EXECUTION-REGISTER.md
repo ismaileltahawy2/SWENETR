@@ -2428,3 +2428,11 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] The design explicitly prohibits `Intl`/ICU inference for historical precision, requires raw/unverified treatment for legacy rows, keeps source/target FX tuples distinct, and sequences registry evidence, source writers, descendants, read models, and activation as separate gates.
 - [x] Exact commit `56a1bfe118660b2d7b024a7e1ef27d298d3c75ca` passed CircleCI.
 - [ ] Design only: no registry DDL, seed, activation, product/order/allocation tuple columns, financial descendant propagation, historical backfill, or financial movement was implemented.
+
+
+## Exact minor-unit text transport — 2026-11-05
+
+- [x] Merchant dashboard API casts order `total_minor` to decimal text and replaces the numeric projection before returning it. UI formatting converts only a safe, snapshot-required EGP value; legacy/non-EGP rows stay raw text.
+- [x] Budget Surplus API casts row `amount_minor` to decimal text; owner UI displays the exact string without floating-point/locale conversion.
+- [x] HTTP RPC test verifies a legacy USD order is returned with text minor units and the dashboard has no cross-currency `salesMinor` scalar. Exact commit `4dee37423c6f359149eb4ccfef90a1365448cf66` passed CircleCI.
+- [ ] These are read-path precision safeguards; no registry release or source-time tuple was introduced and no financial records were changed.
