@@ -1352,7 +1352,7 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
     rows: previewRows,
     financialBoundary: {
       buyerReceivablePostedMinor: "0",
-      cashCollectedMinor: "0",
+      cashCollectedMinor: null,
       beneficiaryPayablePostedMinor: "0",
       cashCollectionState: "not_verified_not_counted" as const,
       writesPerformed: false as const,
