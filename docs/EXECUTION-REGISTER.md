@@ -3865,3 +3865,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Corrected the currency migration contract: per-allocation SUM/Number may remain only with complete enforced caps, direct-SQL and concurrency tests, exact row-set readback, and one-tuple scope. Unbounded lifetime/dashboard aggregates still require exact bounded aggregation and must not be cast to Number.
 - The correction supersedes the earlier blanket prohibition in the 2026-11-05 v2 blueprint; BigInt remains an optional stronger implementation, not a mandatory replacement for proven bounded aggregates.
 - Documentation commit for arithmetic qualification: c76b0b03e19fdc97e75a6f0250aeed021747eb03. No tests or runtime/schema/financial changes were made.
+
+
+## 2026-11-05 — SQLite test fixture compatibility inventory
+
+- Scanned the order-placement stock-claim, order-fulfillment idempotency, commerce-ledger SQLite, referral-settlement writer SQLite, historical migration backfill, and currency minor-unit test files.
+- Identified the migration-runner fixtures that will need a valid test-owned tuple for new post-migration inserts, and the staged historical tests that must preserve NULL/unknown legacy provenance. Identified the hand-built order stock-claim schema that must gain tuple race predicates and mismatch cases.
+- Recorded that runtime Intl precision tests remain helper-only and must not become registry authority.
+- Added the exact test-harness/fixture compatibility gate to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md. No test was run and no test fixture or migration was changed.
+- Documentation commit: 2af0d4ec83caae7decb010baf9047fe7f13b529d.
