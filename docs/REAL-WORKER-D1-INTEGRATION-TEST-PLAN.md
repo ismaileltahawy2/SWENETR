@@ -121,3 +121,11 @@ Extended `scripts/test-http-rpc-security.mjs` to inspect the persisted row creat
 The local D1 migration smoke script now also asserts all 0153 order snapshot columns and both insert/immutability triggers exist after migrations are applied twice. The adaptation guard requires the Worker/D1 snapshot assertion to remain in the RPC suite.
 
 **Verification state:** authored on the working branch; latest exact-head CircleCI is pending at this checkpoint. Do not mark this new assertion as executed until that exact SHA reports success. Even after CI, this is local Worker/D1 evidence only, not production D1 concurrency or payment-collection proof.
+
+
+## Verification result — buyer-paid Worker/D1 snapshot assertion (2026-11-05)
+
+- Exact working-branch head `8788e428aece8fbfc65bda7f4d599cbc61469b74`: CircleCI `ci/circleci: verify = success`.
+- The successful CircleCI job runs the full Bun suite, adaptation/UI checks, lint, typecheck, local D1 migration apply-twice smoke test, Cloudflare Worker build, server transport check, and `test-http-rpc-security.mjs` on this branch.
+- Therefore the new Worker/D1 checkout snapshot assertion and 0153 D1 schema smoke checks passed in the isolated local test environment at this exact SHA.
+- This is not production D1 concurrency proof, a production migration, payment collection, payout, or historical restatement execution.
