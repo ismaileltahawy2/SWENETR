@@ -14,7 +14,7 @@ import type { CurrencyConversionDatabase } from "../commerce/currency-conversion
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { resolveFulfilledOrderReportingConversion } from "../commerce/fulfilled-order-reporting-conversion";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
-import { resolveVerifiedReferralAncestry } from "../commerce/referral-ancestry-resolver";
+import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { buildVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
@@ -1094,9 +1094,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     };
   }
 
-  const ancestry = source.customer_user_id
-    ? resolveVerifiedReferralAncestry(source.customer_user_id, edgeResult.results ?? [])
-    : { ok:false as const,reason:"invalid_ancestry" as const,rootToLeafUserIds:[] as [],edgeIdsRootToLeaf:[] as [],ruleVersions:[] as [] };
+  const ancestry = resolveOrderReferralAncestry(source.customer_user_id, edgeResult.results ?? []);
   const attribution = {
     allocationReferralShareMinor:source.referral_share_minor ?? -1,
     referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
