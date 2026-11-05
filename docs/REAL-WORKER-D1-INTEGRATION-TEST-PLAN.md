@@ -98,3 +98,12 @@ The passing suite exercises these cases through actual HTTP/RPC requests to the 
 - A membership suspension injected between candidate discovery and reward insertion causes fulfillment to fail closed and roll back without an incomplete Association ledger.
 
 **Boundaries:** This is local Worker/D1 integration evidence, not remote Cloudflare D1 verification, production acceptance, payout authorization, or permission to deploy. No production/preview database is used.
+
+## Verified response-loss replay checkpoint — 2026-11-05
+
+**Code commit:** [`2e04ee5`](https://github.com/ismaileltahawy2/SWENETR/commit/2e04ee5ed4ddaad8c13c0c69baf733990e625f37)  
+**CircleCI:** [successful verify job](https://app.circleci.com/workflow/08d49cc4-c5dd-4c92-830a-8db0b5614fe3/job/f014c50c-8e3b-4d22-8fc7-60578351a4ed)
+
+The local built-Worker HTTP/RPC suite now deliberately destroys the client connection only after the upstream Worker response has completed for a fulfillment request. It then retries the same fulfillment request and compares the persisted D1 state captured before and after replay. The compared snapshot includes order terminal status, event count, stock, allocation count and financial facts, currency, referral and Association reserves, Association Budget Surplus destination, and component-accrual count. The fixture also asserts the expected 2.5% commission split for its 1,000-minor-unit EGP basis.
+
+**Boundary:** this is a local disposable D1 response-loss/replay test. It does not establish remote D1 concurrency, production behavior, settlement authorization, or payout readiness.
