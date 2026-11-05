@@ -591,3 +591,14 @@ The following is a schema strategy for review; it is not an accepted registry so
 
 ### Unresolved source decision
 The schema shape does not select the data source. SIX ISO 4217 List One remains a candidate requiring licensing/redistribution clarification. The previously inspected XML comparison is diagnostic evidence only. Until the source and supported-currency scope are approved, do not seed a registry or activate any new write guard.
+## Official ISO 4217 source review — 2026-11-05
+
+Reviewed the official SIX Financial Data Standards page and ISO's currency-code page:
+
+- SIX identifies itself as the official Maintenance Agency for ISO 4217 and makes current List One available in XML and XLS formats online and free of charge: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- ISO states that use of ISO 4217 currency codes is free of charge: https://www.iso.org/iso-4217-currency-codes.html
+- SIX List One contains current currency and fund codes; it is not a pure list of consumer transaction currencies. A seed parser must classify rows and must not automatically enable every code for product checkout, FX reporting, or settlement.
+- The public pages establish source authority and free access/use of the codes, but do not by themselves provide a blanket redistribution license for mirroring the complete raw XML file. Prefer storing source URL, publication/effective date, retrieval timestamp, hash, and only the reviewed fields needed by SWENETR; do not vendor the full XML until its redistribution terms are clear.
+- ISO 4217 minor-unit digits describe the standard minor-unit relationship, not a payment provider's acceptance policy, merchant pricing permission, or SWENETR's approved currency scope. Those remain separate controls.
+
+Result: SIX List One is the strongest candidate for the precision data source, subject to a limited-scope seed and classification review. This review does not activate it or authorize a new currency for commerce/settlement.
