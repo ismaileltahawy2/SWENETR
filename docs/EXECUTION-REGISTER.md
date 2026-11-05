@@ -2130,3 +2130,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added unit coverage rejecting a referral accrual replay key bound to another allocation.
 
 - [x] Added Worker/local-D1 tamper coverage for a referral component accrual idempotency key; the preview must reject the altered accrual and prove it did not mutate financial facts.
+
+- [x] Added Worker/local-D1 fixture with a customer-bound held registration edge; the owner preview must reject unverified ancestry rather than silently treating it as no referral. The fixture removes only its test edge after asserting rejection.
