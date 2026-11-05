@@ -2685,3 +2685,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Extended the SQLite schema inventory test to cover triggers attached to other tables that query `commission_allocations`: allocated-order financial basis, V2 settlement/reclassification guards, rate-restatement source guard, stockout journey session/fulfillment guards, and fulfilled-order snapshot guard.
 - [x] The test now enumerates every table FK referencing `commission_allocations` and asserts none uses `ON DELETE CASCADE`, protecting financial history during any future table rebuild.
 - [ ] This is test coverage for the current schema only; a future migration must still prove that each enumerated external trigger survives the rebuild and that the populated-data foreign-key check remains clean.
+
+
+### V3 planner self-referral guard — 2026-11-06
+
+- [x] V3 recipient validation now rejects any beneficiary whose identity equals the order's merchant/customer principal for that subpath, in addition to duplicate beneficiary IDs and invalid chain depth.
+- [x] Added a regression test for order-principal self-referral.
+- [ ] Exact-head CI for this newest guard is pending; no V3 writer or financial settlement is active.
