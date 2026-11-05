@@ -777,6 +777,9 @@ VALUES
   const routedCheckoutEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM stockout_route_order_intents i JOIN orders o ON o.id=i.order_id WHERE i.route_id='" + persistedRouteId + "' AND i.idempotency_key='10000000-0000-4000-8000-000000000028' AND i.original_product_id='rpc-product-stockout-origin' AND i.receiving_product_id='rpc-product-stockout-receiver' AND o.product_id='rpc-product-stockout-receiver' AND o.status='pending' AND EXISTS(SELECT 1 FROM order_events e WHERE e.order_id=o.id AND e.event_type='created'))||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
   if (!routedCheckoutEvidence.includes("1|4")) throw new Error("Routed checkout did not persist one matching route intent, order creation event, and exactly one stock reservation: " + routedCheckoutEvidence);
+  const routedJourneyCheckoutEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN s.status='order_pending' AND s.path_snapshot_sha256=i.path_snapshot_sha256 THEN 1 ELSE 0 END),0)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='order_pending') FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id WHERE i.idempotency_key='10000000-0000-4000-8000-000000000028';"]);
+  if (!routedJourneyCheckoutEvidence.includes("1|1|1|1")) throw new Error("Route-aware checkout did not atomically bind one pending journey, immutable one-hop snapshot and state event: " + routedJourneyCheckoutEvidence);
   const routedCheckoutRetry = await postServerFunction(placeOrderId, routedCheckoutPayload);
   if (routedCheckoutRetry.response.status >= 500 || !(routedCheckoutRetry.okValue?.t === 2 && routedCheckoutRetry.okValue?.s === 2)) {
     throw new Error("Same-payload routed checkout retry did not reconcile idempotently: HTTP " + routedCheckoutRetry.response.status + " " + routedCheckoutRetry.body.slice(0, 800));
@@ -784,6 +787,26 @@ VALUES
   const routedCheckoutRetryEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='10000000-0000-4000-8000-000000000028')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver');"]);
   if (!routedCheckoutRetryEvidence.includes("1|1|4")) throw new Error("Routed checkout retry duplicated its order/route intent or reserved stock twice: " + routedCheckoutRetryEvidence);
+  const secondRoutedCheckout = await postServerFunction(placeOrderId, {
+    ...routedCheckoutPayload,
+    customerName: "Second Customer Reusing Same Route",
+    phone: "01000000029",
+    idempotencyKey: "10000000-0000-4000-8000-000000000029",
+  });
+  if (secondRoutedCheckout.response.status >= 500 || !(secondRoutedCheckout.okValue?.t === 2 && secondRoutedCheckout.okValue?.s === 2)) {
+    throw new Error("A second customer could not reuse the same eligible route edge: HTTP " + secondRoutedCheckout.response.status + " " + secondRoutedCheckout.body.slice(0, 800));
+  }
+  const secondRoutedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000029';"]);
+  const secondRoutedOrderId = secondRoutedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!secondRoutedOrderId) throw new Error("Could not recover the second routed order ID: " + secondRoutedOrderIdOutput);
+  const secondRoutedCancelled = await postServerFunction(id, { orderId: secondRoutedOrderId, status: "cancelled" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (secondRoutedCancelled.response.status >= 500 || !(secondRoutedCancelled.okValue?.t === 2 && secondRoutedCancelled.okValue?.s === 2)) {
+    throw new Error("Second journey cancellation failed: HTTP " + secondRoutedCancelled.response.status + " " + secondRoutedCancelled.body.slice(0, 800));
+  }
+  const sharedRouteJourneyIsolation = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE starting_route_id='" + persistedRouteId + "' AND status='order_pending')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE starting_route_id='" + persistedRouteId + "' AND status='cancelled')||'|'||(SELECT route_status FROM stockout_referral_routes WHERE id='" + persistedRouteId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE order_id='" + secondRoutedOrderId + "' AND to_status='cancelled');"]);
+  if (!sharedRouteJourneyIsolation.includes("1|1|restock_notified|4|1")) throw new Error("Cancelling one customer's journey affected a second session, reusable route edge, stock restoration or journey audit: " + sharedRouteJourneyIsolation);
   const routedOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000028';"]);
   const routedOrderId = routedOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
@@ -799,6 +822,9 @@ VALUES
   const routedFulfillmentEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM orders WHERE id='" + routedOrderId + "' AND status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND idempotency_key='commission:" + routedOrderId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence e JOIN stockout_route_order_intents i ON i.id=e.route_intent_id WHERE e.order_id='" + routedOrderId + "' AND e.route_id='" + persistedRouteId + "' AND e.receiving_product_id='rpc-product-stockout-receiver' AND e.receiving_merchant_id='rpc-merchant-b' AND e.canonical_product_id='rpc-canonical-stockout' AND i.order_id=e.order_id);"]);
   if (!routedFulfillmentEvidence.includes("1|1|1")) throw new Error("Fulfilled routed order lacks exactly one commission allocation or immutable fulfilled-route evidence: " + routedFulfillmentEvidence);
+  const fulfilledJourneyEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN s.status='fulfilled' AND s.path_snapshot_sha256=i.path_snapshot_sha256 THEN 1 ELSE 0 END),0)||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.to_status='fulfilled') FROM stockout_route_chain_sessions s JOIN stockout_route_order_intents i ON i.journey_id=s.id WHERE i.order_id='" + routedOrderId + "';"]);
+  if (!fulfilledJourneyEvidence.includes("1|1|1")) throw new Error("Fulfillment did not terminalize the exact journey with immutable evidence and one audit event: " + fulfilledJourneyEvidence);
   const routedCommissionBreakdown = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT commission_basis_minor||'|'||commission_minor||'|'||project_share_minor||'|'||referral_tree_share_minor||'|'||transaction_referral_share_minor||'|'||association_pool_minor FROM commission_allocations WHERE order_id='" + routedOrderId + "' AND currency='EGP';"]);
   if (!routedCommissionBreakdown.includes("1000|25|13|5|5|2")) {
