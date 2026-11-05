@@ -2154,3 +2154,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added Worker/local-D1 adversarial coverage deleting the order-bound fulfillment evidence row in the isolated test database; the preview must reject the route journey when evidence cardinality is zero and leave financial ledgers unchanged.
 
 - [x] Fixed verified-tree preview serialization: the pure splitter stores geometric weights as BigInt, which cannot be JSON-stringified directly. The endpoint now serializes weights as decimal strings for both the evidence digest and RPC response; Worker/D1 coverage verifies a real verified-ancestry preview and deterministic repeat output.
+
+- [x] Expanded the preview digest payload to bind the complete order/allocation financial snapshot, both referral component-accrual facts, the exact reserve identity/reason/status/amount, journey evidence, ancestry and the JSON-safe deterministic plan. The digest is no longer limited to reserve ID plus attribution/plan.
