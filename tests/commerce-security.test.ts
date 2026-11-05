@@ -213,6 +213,8 @@ test("historical commission restatement preview is owner-only and read-only", ()
   expect(handler).toContain('createServerFn({ method: "GET" })');
   expect(handler).toContain("SWENETR_OWNER_USER_ID");
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain('source.order_status !== "fulfilled"');
+  expect(handler).toContain('["eligible", "held", "payable", "paid"].includes(source.allocation_status)');
   expect(handler).toContain("SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=?");
   expect(handler).toContain("calculateCommissionRateRestatementPreview");
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+commission_|DELETE FROM/);
