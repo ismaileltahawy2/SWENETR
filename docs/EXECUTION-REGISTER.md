@@ -2508,7 +2508,7 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] If one subpath is absent, its 10% is reassigned only to the other available subpath within the same mechanism; if both subpaths are absent, that mechanism's 20% goes to Budget Surplus.
 - [x] Vertical and horizontal mechanisms remain separate; no cross-transfer of their 20% pools is allowed.
 - [x] Existing vertical weighting decision: each lower level receives twice the immediately higher level (root-to-leaf 1:2:4…); horizontal merchant-route shares remain equal among eligible prior merchants, excluding the final executing merchant and are derived from the persisted order journey, not a referral code.
-- [ ] Code discrepancy: `distributeReferralTreePool` currently applies the inverse 1:2:4… weighting and requires correction with regression tests.
+- [x] Vertical weighting correction: `distributeReferralTreePool` and its TAHAWY equivalent use root-to-leaf 1:2:4… weights; regression expectations updated. CircleCI verification is pending for the latest documentation/code sequence.
 - [ ] Implementation gap: current code has customer registration ancestry and horizontal merchant-route evidence only; it does not yet model all four subpaths.
 - [ ] Current V2 helper and 0157 insert guard encode the superseded cross-mechanism transfer behavior. Preserve old immutable rows; add a new append-only policy version and corrected evidence/writer/replay implementation before new production allocations.
 - [ ] No production migration, settlement, payout, or retroactive restatement is authorized by this clarification alone.
