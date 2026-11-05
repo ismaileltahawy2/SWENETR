@@ -19,7 +19,7 @@ const SNAPSHOT = {
   seller_net_minor: 8_000,
 };
 
-function createDatabase() {
+function createDatabase(maxMigration = Number.POSITIVE_INFINITY) {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
@@ -71,6 +71,63 @@ function insertCurrentCommissionAllocation(db: Database, orderId: string, id: st
        'commission-tahawy-v1-50-20-20-10','commission-split-v2-50-20-20-10')`,
   ).run(id, orderId, "commission:" + orderId);
 }
+
+test("0153/0154 preserve populated legacy orders and block unverified legacy fulfillment", () => {
+  const db = createDatabase(136);
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  try {
+    insertOrder(db, "legacy-fulfilled-before-snapshot-migration", {});
+    db.query("UPDATE orders SET status='accepted' WHERE id='legacy-fulfilled-before-snapshot-migration'").run();
+    insertCurrentCommissionAllocation(db, "legacy-fulfilled-before-snapshot-migration", "legacy-fulfilled-allocation");
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-fulfilled-before-snapshot-migration'").run();
+
+    insertOrder(db, "legacy-accepted-before-snapshot-migration", {});
+    db.query("UPDATE orders SET status='accepted' WHERE id='legacy-accepted-before-snapshot-migration'").run();
+
+    const allocationBefore = db.query(
+      "SELECT id,order_id,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status FROM commission_allocations WHERE id='legacy-fulfilled-allocation'",
+    ).get();
+    const fulfilledBefore = db.query(
+      "SELECT id,status,total_minor,commission_basis_minor,currency FROM orders WHERE id='legacy-fulfilled-before-snapshot-migration'",
+    ).get();
+
+    db.exec(readFileSync(join(migrationDir, "0153_buyer_paid_commission_order_snapshot.sql"), "utf8"));
+    db.exec(readFileSync(join(migrationDir, "0154_commission_allocation_order_snapshot_guard.sql"), "utf8"));
+
+    expect(db.query(
+      "SELECT id,status,total_minor,commission_basis_minor,currency,commission_snapshot_required,commission_policy_version,commission_rate_rule_version,commission_payer,commission_split_rule_version FROM orders WHERE id='legacy-fulfilled-before-snapshot-migration'",
+    ).get()).toEqual({
+      ...fulfilledBefore,
+      commission_snapshot_required: 0,
+      commission_policy_version: null,
+      commission_rate_rule_version: null,
+      commission_payer: null,
+      commission_split_rule_version: null,
+    });
+    expect(db.query(
+      "SELECT id,order_id,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,rule_version,status FROM commission_allocations WHERE id='legacy-fulfilled-allocation'",
+    ).get()).toEqual(allocationBefore);
+    expect(db.query(
+      "SELECT id,status,commission_snapshot_required,commission_policy_version,commission_rate_rule_version,commission_payer FROM orders WHERE id='legacy-accepted-before-snapshot-migration'",
+    ).get()).toEqual({
+      id: "legacy-accepted-before-snapshot-migration",
+      status: "accepted",
+      commission_snapshot_required: 0,
+      commission_policy_version: null,
+      commission_rate_rule_version: null,
+      commission_payer: null,
+    });
+    expect(() => db.query(
+      "UPDATE orders SET status='fulfilled' WHERE id='legacy-accepted-before-snapshot-migration'",
+    ).run()).toThrow(/fulfillment requires a complete immutable buyer-paid commission snapshot|legacy order without buyer-paid commission snapshot cannot be fulfilled/);
+    expect(db.query(
+      "SELECT status FROM orders WHERE id='legacy-accepted-before-snapshot-migration'",
+    ).get()).toEqual({ status: "accepted" });
+  } finally {
+    db.close();
+  }
+});
+
 
 test("new ordinary order persists a complete buyer-paid 250bp snapshot without changing merchant gross", () => {
   const db = createDatabase();
