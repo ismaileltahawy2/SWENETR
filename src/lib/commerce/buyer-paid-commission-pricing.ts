@@ -73,3 +73,58 @@ export function calculateBuyerPaidCommissionOrderPrice(
     payerRuleVersion: BUYER_PAYS_COMMISSION_RULE_VERSION,
   };
 }
+
+
+export type PersistedBuyerPaidCommissionOrderSnapshot = {
+  unitPriceMinor: number;
+  quantity: number;
+  totalMinor: number;
+  commissionBasisMinor: number;
+  commissionSnapshotRequired: number;
+  commissionPolicyVersion: string | null;
+  commissionTransactionKind: string | null;
+  commissionRateRuleVersion: string | null;
+  commissionRateBasisPoints: number | null;
+  commissionPayerRuleVersion: string | null;
+  commissionPayer: string | null;
+  commissionSplitRuleVersion: string | null;
+  commissionTotalMinor: number | null;
+  buyerCommissionMinor: number | null;
+  sellerCommissionMinor: number | null;
+  buyerPayableTotalMinor: number | null;
+  sellerNetMinor: number | null;
+};
+
+/**
+ * Fail closed unless the persisted order carries the complete, immutable
+ * buyer-pays-full-fee v4 snapshot that exactly matches its merchant gross.
+ * Legacy orders with NULL/unknown policy snapshots are intentionally rejected
+ * from new fulfillment allocation until separately reconciled.
+ */
+export function hasValidBuyerPaidCommissionOrderSnapshot(
+  snapshot: PersistedBuyerPaidCommissionOrderSnapshot,
+): boolean {
+  if (snapshot.commissionSnapshotRequired !== 1) return false;
+  try {
+    const expected = calculateBuyerPaidCommissionOrderPrice(
+      snapshot.unitPriceMinor,
+      snapshot.quantity,
+    );
+    return snapshot.totalMinor === expected.grossSaleMinor
+      && snapshot.commissionBasisMinor === expected.grossSaleMinor
+      && snapshot.commissionPolicyVersion === expected.commissionPolicyVersion
+      && snapshot.commissionTransactionKind === expected.commissionTransactionKind
+      && snapshot.commissionRateRuleVersion === expected.commissionRateRuleVersion
+      && snapshot.commissionRateBasisPoints === expected.commissionRateBasisPoints
+      && snapshot.commissionPayerRuleVersion === expected.payerRuleVersion
+      && snapshot.commissionPayer === "buyer"
+      && snapshot.commissionSplitRuleVersion === expected.commissionSplitRuleVersion
+      && snapshot.commissionTotalMinor === expected.commissionMinor
+      && snapshot.buyerCommissionMinor === expected.buyerCommissionMinor
+      && snapshot.sellerCommissionMinor === 0
+      && snapshot.buyerPayableTotalMinor === expected.buyerPayableTotalMinor
+      && snapshot.sellerNetMinor === expected.grossSaleMinor;
+  } catch {
+    return false;
+  }
+}
