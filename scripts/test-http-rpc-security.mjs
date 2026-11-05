@@ -353,6 +353,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
   const referralEvidencePreviewId = findRpcId("getOwnerReferralSettlementEvidencePreview");
+  const merchantDashboardId = findRpcId("getMerchantDashboard");
   const legacyOrderSnapshotGapPreviewId = findRpcId("getOwnerLegacyOrderCommissionSnapshotGapPreview");
   const batchRestatementPreviewId = findRpcId("getOwnerCommissionRateRestatementBatchPreview");
   const persistRestatementPreviewId = findRpcId("createOwnerCommissionRateRestatementPreview");
@@ -415,6 +416,14 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Legacy snapshot-gap preview changed order or financial ledgers: before=" + legacyGapStateBefore + " after=" + legacyGapStateAfter);
   }
   console.log("[http-rpc-security] legacy order snapshot-gap inventory denied non-owner, allowed configured owner, and performed no order or financial writes.");
+
+  const merchantDashboard = await getServerFunction(merchantDashboardId, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (merchantDashboard.response.status >= 500
+    || !merchantDashboard.body.includes('"fulfilledOrders"')
+    || merchantDashboard.body.includes('"salesMinor"')) {
+    throw new Error("Merchant dashboard must return fulfilled-order counts without summing currency minor units: " + merchantDashboard.body.slice(0, 1200));
+  }
+  console.log("[http-rpc-security] merchant dashboard exposes fulfilled-order count and no cross-currency monetary scalar.");
 
   const batchPreviewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
