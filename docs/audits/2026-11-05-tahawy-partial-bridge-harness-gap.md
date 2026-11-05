@@ -404,3 +404,13 @@ A source-level recheck of the live branch handler and migrations `0064`, `0069`,
 - Rejections are required to include the exact test-only source-guard error message, so an unrelated SQL failure cannot satisfy the assertion. A final readback confirms rejected rows were not inserted.
 - CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `b3117d47301ce810de69a55b30c95f8dac77cebe`. The configured job runs `bun run test`, `bun run test:d1:local`, and on this branch `bun run test:http-rpc-security` after Worker build/transport checks. This verifies the disposable D1 fixture on the exact head, not hosted D1 concurrency or production writer semantics.
 - Precision provenance remains unimplemented: fixtures do not invent a currency-definition release ID or source-time minor-digit snapshot. The current claim handler's runtime-`Intl` fallback for legacy unknown sources remains a separately documented production blocker. No production schema, handler, entitlement, claim, payout, merge, or deployment changed.
+
+
+## Immutable currency-tuple D1 prototype — 2026-11-05 00:49Z
+
+- Added a disposable local-D1 design prototype using only `rpc_test_*` tables. It models a supported server definition, nullable legacy product precision, product→order→allocation propagation, and immutable order/allocation financial snapshots.
+- Positive path: `EGP / 2 / egp-v1` is accepted at product creation and copied exactly to the order and allocation. Readback verifies the same tuple at all three levels.
+- Negative paths: an unsupported EGP exponent is rejected at product insertion; an order from a legacy product with unknown precision is rejected; an order with a different definition version is rejected; an allocation with a different exponent is rejected; and attempts to mutate order or allocation financial snapshot fields are rejected.
+- This is a D1 trigger/SQL semantics prototype only. It is not a production migration, does not prove the current production writers propagate the tuple, and does not activate a registry or enable any currency beyond the existing EGP policy. The legacy product row remains NULL and readable; only creation of a new precision-dependent order from it is blocked in the prototype.
+- CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `bf9e7d8cc2f3deab2b34360466c4755fb1d2f125`. This branch's job runs the full test suite, local D1 migration smoke test, Worker build/transport checks, and `bun run test:http-rpc-security`. The result validates the test harness on this exact head, not production migration semantics.
+- No production schema, writer, handler, product/order, allocation, currency definition, historical record, payout, merge, or deployment changed. PR #72 remains Draft and unmerged.
