@@ -66,7 +66,7 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
 
 
 # Commission-policy schema smoke checks. These run only against the local test D1.
-for COLUMN in referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version; do
+for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version; do
   COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='$COLUMN';")"
   printf '%s\n' "$COLUMN_CHECK"
   printf '%s' "$COLUMN_CHECK" | grep -Fq "$COLUMN" || {
@@ -74,6 +74,13 @@ for COLUMN in referral_tree_share_minor transaction_referral_share_minor commiss
     exit 1
   }
 done
+
+RATE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_allocations';")"
+printf '%s\\n' "$RATE_SCHEMA_CHECK"
+printf '%s' "$RATE_SCHEMA_CHECK" | grep -Fq 'commission-rate-v2-250bp' || {
+  echo "D1 smoke check failed: commission allocation table does not enforce the versioned 250bp rate" >&2
+  exit 1
+}
 
 for TABLE in referral_tree_rewards transaction_referral_rewards referral_tree_edges user_referral_codes budget_surplus_entries commission_component_accruals budget_surplus_tahawy_entries association_reward_tahawy; do
   TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
