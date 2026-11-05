@@ -23,11 +23,16 @@ export function inspectCurrencyListOneXml(xml, bytes = Buffer.byteLength(xml, "u
   if (blocks.length === 0) throw new Error("List One contains no currency entries");
 
   const rows = blocks.map((block, index) => {
+    const country = readTag(block, "CtryNm");
+    const currencyName = readTag(block, "CcyNm");
     const code = readTag(block, "Ccy");
     const numeric = readTag(block, "CcyNbr");
     const minor = readTag(block, "CcyMnrUnts");
     const isFund = /<CcyNm\s+IsFund="true"\s*>/.test(block);
 
+    if (!country || !currencyName) {
+      throw new Error(`Missing country or currency name at row ${index + 1}`);
+    }
     if (code === null && numeric === null && minor === null) {
       return { index, code: null, numeric: null, minor: null, isFund };
     }
@@ -58,9 +63,14 @@ export function inspectCurrencyListOneXml(xml, bytes = Buffer.byteLength(xml, "u
     else precisionCounts[row.minor] = (precisionCounts[row.minor] ?? 0) + 1;
   }
 
-  const supported = typeof Intl.supportedValuesOf === "function"
-    ? new Set(Intl.supportedValuesOf("currency"))
-    : null;
+  let supported = null;
+  if (typeof Intl.supportedValuesOf === "function") {
+    try {
+      supported = new Set(Intl.supportedValuesOf("currency"));
+    } catch {
+      supported = null;
+    }
+  }
   const runtimeMismatches = [];
   const runtimeUnsupported = [];
   for (const row of byCode.values()) {
