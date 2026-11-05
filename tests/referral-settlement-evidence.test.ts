@@ -9,13 +9,14 @@ const base: ReferralSettlementEvidenceBundle = {
   allocation: {
     id: "allocation-1", orderId: "order-1", currency: "EGP",
     referralShareMinor: 40, referralTreeShareMinor: 20,
-    transactionReferralShareMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10",
+    transactionReferralShareMinor: 20, referralTreeShareTahawy: "2000000000",
+    transactionReferralShareTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10",
   },
   componentAccruals: [
-    { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10" },
+    { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10" },
     { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10" },
   ],
-  referralReserve: { id: "reserve-1", allocationId: "allocation-1", bucketKey: "referral", reason: "held_for_review", status: "reserved", amountMinor: 40, currency: "EGP" },
+  referralReserve: { id: "reserve-1", allocationId: "allocation-1", bucketKey: "referral", reason: "held_for_review", status: "reserved", amountMinor: 40 },
   journey: {
     orderId: "order-1", sessionId: "journey-1", status: "fulfilled",
     terminalHopId: "hop-2", snapshotSha256: "a".repeat(64),
