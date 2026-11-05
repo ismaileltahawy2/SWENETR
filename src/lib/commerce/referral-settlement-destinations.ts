@@ -46,6 +46,9 @@ export type ReferralBudgetSurplusDestination = {
 };
 
 export type ReferralSettlementDestinations = {
+  allocationReferralShareMinor: number;
+  referralTreeShareMinor: number;
+  transactionReferralShareMinor: number;
   treeRewards: ReferralTreeRewardDestination[];
   transactionRewards: TransactionReferralRewardDestination[];
   budgetSurplusDestinations: ReferralBudgetSurplusDestination[];
@@ -237,6 +240,9 @@ export function buildReferralSettlementDestinations(
   }
 
   return {
+    allocationReferralShareMinor: input.plan.allocationReferralShareMinor,
+    referralTreeShareMinor: input.plan.referralTreeShareMinor,
+    transactionReferralShareMinor: input.plan.transactionReferralShareMinor,
     treeRewards,
     transactionRewards,
     budgetSurplusDestinations: [...surplusGroups.values()].sort((a, b) => a.reason.localeCompare(b.reason)),
