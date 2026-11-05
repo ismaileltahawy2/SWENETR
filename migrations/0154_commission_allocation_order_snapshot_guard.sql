@@ -54,3 +54,16 @@ WHEN NEW.status='fulfilled'
 BEGIN
   SELECT RAISE(ABORT, 'fulfilled order requires a commission allocation matching its immutable buyer-paid snapshot');
 END;
+
+
+-- A legacy accepted order has no trustworthy payer/rate snapshot. Do not
+-- allow any direct SQL path to mark it fulfilled under the current 250bp
+-- policy; it requires explicit reconciliation first.
+CREATE TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot
+BEFORE UPDATE OF status ON orders
+WHEN OLD.status='accepted'
+  AND NEW.status='fulfilled'
+  AND NEW.commission_snapshot_required=0
+BEGIN
+  SELECT RAISE(ABORT, 'legacy order without buyer-paid commission snapshot cannot be fulfilled');
+END;
