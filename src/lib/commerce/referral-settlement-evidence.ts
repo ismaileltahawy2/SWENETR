@@ -26,6 +26,7 @@ export type ReferralSettlementEvidenceBundle = {
     currency: string;
     status: string;
     amountTahawy: string;
+    idempotencyKey: string;
     ruleVersion: string;
   }>;
   referralReserve: {
@@ -80,6 +81,7 @@ export function validateReferralSettlementEvidence(
       || item.orderId !== order.id
       || item.currency !== allocation.currency
       || item.status !== "held"
+      || item.idempotencyKey !== "commission:" + allocation.id + ":" + item.componentKey
       || item.ruleVersion !== allocation.ruleVersion
       || !expectedComponents.has(item.componentKey)
       || item.amountTahawy !== (item.componentKey === "referral_tree" ? allocation.referralTreeShareTahawy : allocation.transactionReferralShareTahawy)
