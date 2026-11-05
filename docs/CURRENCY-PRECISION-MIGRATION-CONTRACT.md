@@ -255,3 +255,17 @@ The List One and List Three artifacts must be independently identified and hashe
 6. Add migration-level tests for NULL legacy source, mismatched currency, exponent and release, exact reversal, changed-release reversal, held-source identity mismatch, and source terminal transition atomicity.
 
 **Disposition:** database trigger review only. This identifies missing enforcement; it does not authorize altering migrations or handlers. No claims, rewards, reversals, balances, payouts or production schema were changed.
+
+
+## Financial descendant migration guard audit — 2026-11-05 01:11Z
+
+Static re-read of the exact branch migrations `0063_budget_surplus_unearned_commission.sql`, `0081_budget_surplus_exact_safe_integer.sql`, `0104_budget_surplus_referral_share_conservation.sql`, `0148_referral_tree_path_contributions.sql`, `0150_transaction_referral_target_and_route_roles.sql`, and `0151_commission_rate_250bp_versioned.sql` establishes:
+
+- Budget Surplus entries reference `commission_allocations`, enforce currency-code equality, positive integer/safe-integer amount, bucket/reason compatibility, append-only behavior and per-allocation referral/Association caps. They do not store or compare minor digits or a currency-definition release. The cap triggers use SQLite `SUM(amount_minor)` across rows.
+- Referral path contribution rows preserve detailed ancestry and role evidence and require matching held aggregate reward, allocation/order, currency and settlement snapshot. Their own amount is bounded as a safe integer, but no precision exponent or definition release is persisted on the contribution row or checked against its aggregate destination.
+- Transaction referral rewards preserve the nullable direct target and have append-only, amount, currency, allocation/order, component-cap and no-payout guards. Their currency identity is code-only; there is no minor-digit or definition-release tuple. The aggregate share caps use SQLite `SUM`.
+- Migration 0151 correctly snapshots commission rate (100bp legacy default vs 250bp current) separately from split-rule version and makes the rate fields immutable. This commission-rate version is not a currency-definition release and must not be conflated with it.
+
+**Coordinated requirement:** every amount-bearing financial descendant (including reserves, reclassifications, Budget Surplus, aggregate referral rewards, path contribution evidence, Association rewards, settlement headers and TAHAWY source claims) must inherit one exact currency precision tuple from its source allocation/order, with parent-child equality enforced by database triggers and writer readback. Identity-only route evidence may omit the tuple only while it carries no monetary amount. Existing safe-integer and conservation guards must remain intact, with overflow-safe aggregation designed separately. Legacy rows keep unknown precision/release as NULL; no inferred backfill.
+
+No migration or runtime behavior was changed; no database was migrated and no financial rows were written.
