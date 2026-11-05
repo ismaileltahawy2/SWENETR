@@ -425,3 +425,14 @@ The owner-only preview was exercised through the built Cloudflare Worker against
 ### Worker/D1 preview adversarial checks — 2026-11-05
 
 The local Worker + D1 RPC harness now exercises owner-only access, ordinary fulfilled orders, one-hop and multi-hop route journeys, a corrupted multi-hop snapshot, and removal of the terminal `order_pending` → `fulfilled` journey event. The preview must reject the two corrupted journey cases and preserve counts for orders, allocations, reserves, component accruals, rewards and Budget Surplus rows. A repeated identical preview must produce the same evidence SHA-256. These checks run against Wrangler's local D1 emulator; they are not production D1 concurrency evidence. The settlement writer remains disabled.
+
+
+### Preview evidence hardening — 2026-11-05
+
+The owner-only evidence reader now fails closed when any referral settlement header or reserve-reclassification row already exists for the allocation, including an interrupted preparing header. It also detects pre-existing referral reward rows and minor-unit/TAHAWY referral surplus rows, preventing a new preview from masking prior materialization.
+
+Registration ancestry loading is now bounded to the order customer's parent chain (maximum 64 edges) instead of scanning the entire referral-edge table. The loader includes non-verified statuses and rejects malformed/sentinel rows, duplicate parents, cycles, excessive depth, missing customer identity and database read errors. A known customer with no edge remains distinct from missing customer identity.
+
+For route-bound orders, the reader requires exactly one intent, one matching journey session and one fulfillment-evidence row; it rejects missing/extra journey evidence before reconstructing the hop snapshot. Worker/local-D1 adversarial tests now cover missing fulfillment evidence, tampered reserve/accrual facts, held ancestry, existing settlement headers, and complete before/after snapshots of financial, surplus, settlement and reclassification facts. CircleCI passed on 7484b9cb297e34c534418163f130d762fb93ed63.
+
+These are still disposable local D1 Worker tests, not production D1 concurrency evidence. The endpoint remains read-only; no settlement writer, reserve release, reward creation or payout is enabled.
