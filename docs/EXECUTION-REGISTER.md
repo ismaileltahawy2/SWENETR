@@ -2364,3 +2364,10 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] CircleCI `ci/circleci: verify` passed for exact head `691855bbc694a777432a48b66665c117ebfb408c` ([workflow/job](https://app.circleci.com/workflow/8b612599-6dae-4f5b-9cdd-797d47132dc3/job/2e155882-5cc3-42c1-b601-7a90d339bc77)).
 - [x] Extended the built-Worker/RPC adversarial suite to corrupt the Association accrual amount, verify the owner-only preview rejects it as `component_accrual_mismatch`, and compare complete financial snapshots before/after to prove the rejected read did not mutate financial state. CircleCI passed for exact commit `732a0fdf40cded284b8db7ef31371db62a1beda9` ([workflow/job](https://app.circleci.com/workflow/fded2c21-11d3-4a8e-8e60-5f1cbc622606/job/74ae88c4-90d6-4b04-96a5-afa2cfa1742e)).
 - [ ] Acceptance remains open: this hardens the read-only evidence contract; it does not add a settlement writer, historical restatement writer, reserve release, payout, remote D1 verification, or production activation.
+
+## Populated pre-0136 stockout-route migration acceptance — 2026-11-05
+
+- [x] Added a migration-upgrade fixture that stops at schema 0135, creates a real legacy one-edge route, order intent, fulfilled order, current-policy commission allocation, and fulfilled-route evidence, then applies migration 0136 against those populated tables.
+- [x] Verified all legacy intent/evidence identity fields remain unchanged; the new journey columns remain NULL; no route-chain session or hop is fabricated; and the original order/allocation states remain unchanged.
+- [x] CircleCI `ci/circleci: verify` passed for exact commit `0ebf326c1594d5063990bb2159ca62925f6e67ca` ([workflow/job](https://app.circleci.com/workflow/9ea0342b-52a6-46ff-9595-7afe2ac388ef/job/e8046504-4a27-4707-be50-923549a6f727)).
+- [ ] Scope remains local SQLite migration evidence. No populated production D1 upgrade, route backfill, financial settlement, reserve release, payout, or deployment was performed.
