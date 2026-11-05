@@ -223,6 +223,9 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("a.commission_rate_rule_version=?");
   expect(fulfilledBranch).toContain("a.commission_tahawy=?");
   expect(fulfilledBranch).toContain("a.tahawy_rule_version=?");
+  expect(fulfilledBranch).toContain("expectedTahawy.projectTahawy.toString(), expectedTahawy.referralTreeTahawy.toString()");
+  expect(fulfilledBranch).toContain("expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),");
+
   expect(fulfilledBranch).toContain("stockout_route_fulfilled_evidence");
   expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق");
   expect(fulfilledBranch).toContain("تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق");
