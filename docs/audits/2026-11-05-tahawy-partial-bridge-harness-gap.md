@@ -244,3 +244,35 @@ Do not create a fake concurrency test by running two promises against one in-mem
 - Cloudflare D1 concurrent-write proof: not established.
 - Production partial-compensation writer/schema: still absent and not authorized for implementation as a financial behavior change.
 - No migration, source row, claim, compensation entry, reserve, payout, wallet, or money balance was changed.
+
+
+## Follow-up: actual Worker binding, request entry points, and D1 test boundary
+
+A deeper trace of the current branch corrected and narrowed the earlier runtime uncertainty.
+
+### Actual Worker and D1 wiring
+
+- `app.manifest.json` opts this app into D1 with `"db": true`.
+- `src/lib/bindings.server.ts` imports `env` from `cloudflare:workers` and exposes the optional `DB?: D1Database` binding through `bindings()`.
+- `vite.config.ts` enables the Cloudflare Vite plugin using `wrangler.cloudflare.jsonc` when `SWENETR_CLOUDFLARE=1`; `wrangler.jsonc` is explicitly documented as local build/dev placeholder configuration, not the authoritative deploy config.
+- `src/server.ts` is the Worker entry and delegates each request to TanStack Start's server entry with the supplied `env` and execution context.
+- `src/lib/api/commerce.functions.ts` is the server-function request layer. `updateOrderStatus` obtains `requireDb().withSession("first-primary")`; its fulfillment flow calls `settleHeldReferralReserve` after the fulfillment/commission batch. The dedicated `settleMyFulfilledReferralReserve` endpoint also explicitly obtains `requireDb().withSession("first-primary")`, authenticates the actor, and calls the same writer.
+
+Therefore the direct settlement endpoint and the fulfillment handler do explicitly request a first-primary D1 session. The writer itself accepts only the prepare/batch subset and relies on the caller to supply the correct session; it does not acquire one internally. This narrows the prior concern: the dedicated endpoint's primary-session selection is present in source, but live Worker execution and session-consistent readback have not been exercised in this audit.
+
+### What the current D1 test script actually does
+
+- `wrangler.d1-test.jsonc` binds a local-only database named `swenetr-d1-test-only` with the all-zero placeholder ID.
+- `scripts/test-d1-local.sh` repeatedly applies migrations using Wrangler `--local`, checks the migration ledger, schema columns/tables/triggers/views, and owner-policy defaults.
+- This is a local D1 migration/schema smoke harness. It does not boot the Worker, invoke TanStack server functions, call the production settlement writer through the Worker binding, or issue concurrent D1 requests.
+- `tests/referral-settlement-writer-sqlite.test.ts` applies the full SQL migration directory to Bun's in-memory SQLite, then supplies a handwritten D1 adapter. Its `batch()` runs a synchronous SQLite transaction and can simulate a lost acknowledgement after commit. It tests useful writer behavior, but it is not Cloudflare D1 or workerd concurrency evidence.
+
+### Current conclusion after tracing the call path
+
+1. The settlement writer is reachable from real server-function code, and both observed entry points select `first-primary`.
+2. The existing writer's test is a SQLite adapter test, not a D1 Worker integration test.
+3. The existing `test:d1:local` script validates local D1 migrations/schema only; it does not test request routing, binding/session propagation, settlement writer behavior, or concurrent writes.
+4. No production partial-compensation writer or endpoint exists in the inspected branch. The pure BigInt validator remains non-persistent.
+5. A valid next test needs to boot the built Worker under workerd/Wrangler with the local test-only D1 binding and invoke the actual server-function endpoint. It must then exercise concurrent requests against the same claim using distinct idempotency keys and verify final rows via a first-primary readback. Until this exists and runs, D1 concurrency and transaction behavior remain unproven.
+
+No code path, migration, or financial behavior was changed by this inspection. No local D1 script or Worker test was executed.
