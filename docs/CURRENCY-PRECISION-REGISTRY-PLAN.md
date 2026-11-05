@@ -92,3 +92,24 @@ A user-supplied file named `list-one.xml` was parsed locally as an input candida
 - Do not infer that all 178 codes are fiat/transaction currencies. A reviewed classification and per-use allowlist are still required.
 - Existing product creation remains EGP-only. This audit does not enable additional product currencies, reporting conversions, wallet movement, TAHAWY settlement, SWENETR issuance, or any financial operation.
 - The next safe step is to reconcile this candidate against the exact currently used currency set and the current runtime helper, while separately resolving provenance/licensing and approving the initial supported-currency scope. Only then may a registry seed/schema proposal be prepared.
+
+
+## 10. Official-source and reuse review — 2026-11-05
+
+Official source pages were checked after the XML structural audit:
+
+- SIX identifies itself as the ISO 4217 Maintenance Agency and says it maintains the code lists and makes List One XML/XLS available online free of charge: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- ISO's ISO 4217 page says ISO allows free-of-charge use of its country, currency, and language codes: https://www.iso.org/iso-4217-currency-codes.html
+- However, ISO's currently published Terms and Conditions / End Customer Licence Agreement describe restrictions on posting, publishing, reselling, distributing, or otherwise making codes and collections available through public platforms, and describe additional licensing for some digital integrations: https://www.iso.org/terms-conditions-licence-agreement.html
+
+These pages do not provide a sufficiently unambiguous, dataset-specific permission determination for embedding the complete SIX List One XML or a derived 178-code collection in a public commercial platform. “Free of charge” access/use must not be treated as an open-data licence or as automatic permission to republish the source collection. Keep the source XML out of the repository and public product until the intended use (internal/private storage, transformed registry, and public runtime use) is confirmed with SIX/ISO or counsel. This is a licensing/provenance gate, not a reason to stop the technical audit.
+
+## 11. Runtime comparison finding — Node.js 22.16.0 diagnostic
+
+A local comparison used the XML's distinct non-empty codes against Node.js 22.16.0 `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits`:
+
+- Runtime supported list: 162 codes; XML distinct non-empty codes: 178; overlap: 156.
+- 13 overlapping codes with numeric XML minor units differed from Node's resolved fraction digits. Examples: AFN 2 vs 0, ALL 2 vs 0, IQD 3 vs 0, IRR 2 vs 0, LBP 2 vs 0, SYP 2 vs 0, YER 2 vs 0.
+- Six codes appeared in the runtime list but not in this XML candidate; several XML-only entries are funds, indexed units, or non-transaction instruments. This further supports explicit classification rather than treating all runtime-supported codes as transaction currencies.
+
+This is a diagnostic on Node.js only. It does not establish Bun or CircleCI behavior, nor does it authorize a code change. The runtime helper is used by the reporting-conversion action, conversion writer, and TAHAWY source-claim path. Current product creation is still EGP-only and uses two digits. Keep behavior unchanged until the supported use-cases, authoritative data source, licensing, immutable registry model, and historical migration plan are approved.
