@@ -140,11 +140,11 @@ test("referral settlement cannot commit before both referral components are full
     db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
       .run("settlement-merchant", "Settlement Merchant", "settlement-merchant@example.invalid", "hash", "salt", "merchant");
     db.query("INSERT INTO products (id,owner_id,title,price_minor,stock,status) VALUES (?,?,?,?,?,'active')")
-      .run("settlement-product", "settlement-merchant", "Settlement Fixture", 100_000, 10);
+      .run("settlement-product", "settlement-merchant", "Settlement Fixture", 40_000, 10);
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
-      .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer", "0000000000", "Fixture address", 1, 100_000, 100_000, 100_000, "EGP");
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
+      .run("settlement-order", "settlement-product", "settlement-merchant", "Test Customer", "0000000000", "Fixture address", 1, 40_000, 40_000, 40_000, "EGP");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("settlement-allocation", "settlement-order", "commission:settlement-order", "EGP", 40_000, 1_000, "commission-rate-v2-250bp", 500, 400, 100, 200, 200, "commission-split-v2-50-20-20-10");
     db.query("UPDATE orders SET status='fulfilled' WHERE id='settlement-order'").run();
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
       .run("settlement-other-order", "settlement-product", "settlement-merchant", "Other Customer", "0000000001", "Other fixture address", 1, 100_000, 100_000, 100_000, "EGP");
@@ -609,10 +609,10 @@ test("referral settlement cannot commit before both referral components are full
       FROM commission_referral_reserve_balances b WHERE b.reserve_id='settlement-reserve'`).get() as { accounted_minor: number }).accounted_minor)
       .toBe(400);
 
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")
-      .run("legacy-settlement-allocation", "settlement-other-order", "commission:settlement-other-order:legacy", "EGP", 100_000, 1_000, 500, 400, 100, 200, 200, "legacy-v1");
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("v2-cross-target-allocation", "settlement-other-order", "commission:settlement-other-order:v2", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10");
     db.query("INSERT INTO referral_tree_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("legacy-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
+      .run("v2-reward-crossing-boundary", "v2-cross-target-allocation", "settlement-merchant", 10, "EGP");
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-reward-crossing-boundary'").run())
       .toThrow(/v2 referral tree reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM referral_tree_rewards WHERE id='legacy-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
@@ -620,7 +620,7 @@ test("referral settlement cannot commit before both referral components are full
     expect(() => db.query("UPDATE referral_tree_rewards SET allocation_id='settlement-allocation' WHERE id='legacy-reward-crossing-boundary'").run())
       .toThrow(/v2 referral tree reward attribution is immutable/);
     db.query("INSERT INTO transaction_referral_rewards (id,allocation_id,recipient_user_id,amount_minor,currency) VALUES (?,?,?,?,?)")
-      .run("legacy-transaction-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
+      .run("v2-transaction-reward-crossing-boundary", "legacy-settlement-allocation", "settlement-merchant", 10, "EGP");
     expect(() => db.query("UPDATE transaction_referral_rewards SET allocation_id='settlement-allocation', order_id='settlement-order' WHERE id='legacy-transaction-reward-crossing-boundary'").run())
       .toThrow(/v2 transaction referral reward attribution is immutable/);
     expect((db.query("SELECT allocation_id, order_id FROM transaction_referral_rewards WHERE id='legacy-transaction-reward-crossing-boundary'").get() as { allocation_id: string; order_id: string }))
