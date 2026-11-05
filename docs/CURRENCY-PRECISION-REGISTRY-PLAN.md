@@ -713,3 +713,15 @@ It explicitly identifies SIX as the official ISO 4217 Maintenance Agency and lin
 The XML endpoint was reached through the official page, but the web retrieval layer rejected its `application/xml` content type. Therefore the retained user-supplied 2026-09-17 XML has not been byte-compared against a fresh origin download. The official page says the code lists are available online and free of charge; that statement is not treated as a blanket license for bundling/redistribution or derivative publication.
 
 **Decision status:** SIX is now the verified authoritative technical source candidate. This is not yet an owner-approved registry source, redistribution license, supported-currency policy, or activation. The safe next implementation step remains a local, non-production parser/validator and full-dataset QA against a newly retrievable official artifact; do not seed or activate until reuse terms and scope are resolved.
+
+
+## SIX website-use terms review — 2026-11-05
+
+SIX's published Website Terms of Use were inspected at:
+`https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html`
+
+The terms state that website information is provided for personal and informational use; the website content is protected by copyright; and reproduction, reuse, or commercial use of its content is restricted. This means the fact that SIX makes List One available online and free of charge must not be interpreted as blanket permission to vendor, bundle, redistribute, or commercially reuse its XML/XLS data.
+
+A separate SIX Exfeed market-data licensing agreement also contains prior-permission requirements for redistribution of covered information. Its scope is not assumed to govern List One automatically; it is evidence that the applicable product-specific terms must be identified rather than generalized.
+
+**Disposition:** do not commit the XML, extracted full currency table, or a generated registry seed. Before a project-owned bundled registry can be created, obtain a clear applicable licence/permission or document a legally reviewed basis for using only independently stated standard facts. The technical source is authoritative; the reuse permission remains unresolved. This is an explicit legal/owner gate, not an implementation blocker for non-redistributive local validation tooling.
