@@ -1841,3 +1841,8 @@ CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dc
 3. Define immutable registry release and legacy-unknown provenance representation.
 4. Design clean-install and populated-database migrations plus exact writer/replay tests before any new registry-bound write is enabled.
 5. Keep reporting FX, TAHAWY aggregation, cash settlement, and SWENETR issuance separately gated; precision metadata alone does not authorize any conversion or settlement.
+## SIX List One attachment inspection — 2026-11-05
+
+Inspected the user-supplied `list-one.xml` as source evidence (not yet an authenticated upstream download): publication date 2026-09-17; 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. XML parsed successfully: 280 rows, 277 with codes, 3 without codes, 178 unique codes, and no duplicate-code precision conflicts. Minor-unit distribution: 31 zero-digit rows, 224 two-digit rows, 7 three-digit rows, 2 four-digit rows, and 13 N.A. rows. Ten coded entries carry the IsFund marker. EGP is listed with numeric code 818 and 2 minor units.
+
+Do not treat this as activation or as an exhaustive commerce currency allowlist. Missing code, N.A., fund, precious-metal, testing, no-currency, bond/accounting and reference entries require explicit classification. The raw XML remains user-supplied evidence and is not committed to the repository pending redistribution clearance. No database or financial write occurred.
