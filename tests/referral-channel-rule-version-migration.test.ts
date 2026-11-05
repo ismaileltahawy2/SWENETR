@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
 import { loadVerifiedReferralV3RoleAncestry, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
-import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence, type ReferralV3HorizontalMerchantDb } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
@@ -568,6 +568,63 @@ async function sha256ForTest(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+test("V3 horizontal merchant database reader proves route absence only from a complete order-bound query", async () => {
+  const row = {
+    orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
+    orderProductId: "db-product", orderCanonicalProductId: "db-canonical",
+    allocationId: "db-allocation", routeIntentCount: 0, journeyCount: 0, fulfilledEventCount: 0,
+    journeyId: null, resolutionPolicyVersion: null, pathSnapshotSha256: null,
+    sessionOrderId: null, sessionStatus: null, sessionStartingRouteId: null, sessionTerminalHopId: null,
+    intentId: null, intentRouteId: null, intentSnapshotSha256: null,
+    fulfilledEvidenceId: null, fulfilledEvidenceOrderId: null, fulfilledEvidenceAllocationId: null,
+    fulfilledEvidenceJourneyId: null, fulfilledEvidenceRouteId: null, fulfilledEvidenceRouteIntentId: null,
+    fulfilledEvidenceTerminalHopId: null, fulfilledEvidenceSnapshotSha256: null,
+    hopId: null, hopIndex: null, routeId: null, predecessorHopId: null,
+    originalProductId: null, originalMerchantId: null, receivingProductId: null,
+    receivingMerchantId: null, canonicalProductId: null, manufacturingYear: null, routeStatus: null,
+  };
+  let sqlSeen = "";
+  const db = {
+    prepare(sql: string) {
+      sqlSeen = sql;
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [row as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    db, "db-order", "db-allocation", "db-executor",
+  );
+  expect(result.evidence.state).toBe("verified_absent");
+  expect(result.evidence.authoritativeComplete).toBe(true);
+  expect(result.evidence.beneficiaryIds).toEqual([]);
+  expect(sqlSeen).toContain("stockout_route_chain_hops");
+  expect(sqlSeen).toContain("stockout_route_fulfilled_evidence");
+});
+
+test("V3 horizontal merchant database reader fails closed on partial or mismatched journey evidence", async () => {
+  const row = {
+    orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
+    orderProductId: "db-product", orderCanonicalProductId: "db-canonical",
+    allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 0, fulfilledEventCount: 0,
+  };
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [row as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    db, "db-order", "db-allocation", "db-executor",
+  );
+  expect(result.evidence.state).toBe("unverified");
+  expect(result.evidence.authoritativeComplete).toBe(false);
+  expect(result.evidence.beneficiaryIds).toEqual([]);
+});
 
 test("V3 horizontal merchant evidence binds the verified persisted route and excludes the executor", async () => {
   const hops = [{
