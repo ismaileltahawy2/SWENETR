@@ -6,6 +6,7 @@ import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence,
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
 import { loadVerifiedReferralV3RoleAncestry, loadVerifiedReferralV3RoleAncestryPreflight, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence, type ReferralV3HorizontalMerchantDb } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { loadReferralV3HorizontalMerchantPreflight } from "../src/lib/commerce/referral-v3-horizontal-merchant-preflight";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
@@ -639,6 +640,85 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
   } finally {
     db.close();
   }
+});
+
+test("V3 horizontal merchant preflight executes against SQLite and proves accepted-order route absence", async () => {
+  const db = createDatabaseBeforeChannelMigrations();
+  try {
+    db.exec("PRAGMA foreign_keys = ON");
+    db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
+      .run("preflight-merchant", "Preflight Merchant", "preflight-merchant@example.invalid", "hash", "salt", "merchant");
+    db.query("INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status) VALUES (?,?,?,?,?,?,'active')")
+      .run("preflight-product", "preflight-merchant", "Preflight Product", 4_000, "EGP", 20);
+    insertOrder(db, "preflight-no-route-order");
+    const adapter = {
+      prepare(sql: string) {
+        return {
+          bind(...values: unknown[]) {
+            return {
+              async all<T>() {
+                return { results: db.query(sql).all(...(values as (string | number | null)[])) as T[] };
+              },
+            };
+          },
+        };
+      },
+    } as ReferralV3HorizontalMerchantDb;
+    const result = await loadReferralV3HorizontalMerchantPreflight(
+      adapter, "preflight-no-route-order", "preflight-merchant",
+    );
+    expect(result.evidence.state).toBe("verified_absent");
+    expect(result.evidence.authoritativeComplete).toBe(true);
+    expect(result.recipientIdsInJourneyOrder).toEqual([]);
+    expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally {
+    db.close();
+  }
+});
+
+test("V3 horizontal merchant preflight validates the pending journey and excludes the executor", async () => {
+  const hops = [{
+    hopIndex: 1, routeId: "preflight-route", originalProductId: "product-origin",
+    originalMerchantId: "merchant-origin", receivingProductId: "product-executor",
+    receivingMerchantId: "merchant-executor", canonicalProductId: "canonical-preflight",
+    manufacturingYear: "2025", routeStatus: "restock_notified" as const,
+  }];
+  const snapshot = buildStockoutRouteJourneySnapshot("preflight-policy-v1", hops);
+  const digest = await sha256ForTest(snapshot);
+  const row = {
+    orderId: "preflight-order", orderStatus: "accepted", orderMerchantId: "merchant-executor",
+    orderProductId: "product-executor", orderCanonicalProductId: "canonical-preflight",
+    routeIntentCount: 1, journeyCount: 1, fulfilledEvidenceCount: 0,
+    resolvedEventCount: 1, orderPendingEventCount: 1,
+    journeyId: "preflight-journey", sessionOrderId: "preflight-order",
+    sessionStatus: "order_pending", resolutionPolicyVersion: "preflight-policy-v1",
+    startingRouteId: "preflight-route", terminalHopId: "preflight-hop",
+    pathSnapshotJson: snapshot, pathSnapshotSha256: digest,
+    intentId: "preflight-intent", intentOrderId: "preflight-order",
+    intentRouteId: "preflight-route", intentJourneyId: "preflight-journey",
+    intentTerminalHopId: "preflight-hop", intentSnapshotSha256: digest,
+    hopId: "preflight-hop", hopIndex: 1, routeId: "preflight-route",
+    predecessorHopId: null, originalProductId: "product-origin",
+    originalMerchantId: "merchant-origin", originalMerchantRole: "merchant",
+    receivingProductId: "product-executor", receivingMerchantId: "merchant-executor",
+    receivingMerchantRole: "merchant", canonicalProductId: "canonical-preflight",
+    manufacturingYear: "2025", routeStatus: "restock_notified" as const,
+  };
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [row as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const result = await loadReferralV3HorizontalMerchantPreflight(
+    db, "preflight-order", "merchant-executor",
+  );
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-origin"]);
+  expect(result.evidence.beneficiaryIds).not.toContain("merchant-executor");
+  expect(result.pathSnapshotJson).toBe(snapshot);
 });
 
 test("V3 horizontal merchant SQL reader executes against the migrated SQLite schema for a fulfilled no-route order", async () => {
