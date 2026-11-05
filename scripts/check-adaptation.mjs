@@ -231,7 +231,7 @@ if (!legacySnapshotGapHandler.includes('createServerFn({ method: "GET" })') ||
     !legacySnapshotGapHandler.includes("cashCollectedMinor: null") ||
     legacySnapshotGapHandler.includes("customer_phone") ||
     legacySnapshotGapHandler.includes("delivery_address") ||
-    /INSERT INTO|UPDATE\\s+orders|DELETE FROM/.test(legacySnapshotGapHandler)) {
+    /INSERT INTO|UPDATE\s+orders|DELETE FROM/.test(legacySnapshotGapHandler)) {
   failures.push("Legacy snapshot gap review must be owner-only, paginated, read-only, privacy-minimized, and must not recalculate or settle historical orders");
 }
 
