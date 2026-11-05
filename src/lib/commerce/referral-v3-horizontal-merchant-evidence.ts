@@ -1,4 +1,5 @@
 import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "./stockout-route-referral-attribution";
+import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snapshot";
 import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
 
 export type ReferralV3PersistedMerchantJourney =
@@ -8,6 +9,7 @@ export type ReferralV3PersistedMerchantJourney =
       allocationId: string;
       executingMerchantId: string;
       journeyId: string;
+      resolutionPolicyVersion: string;
       pathSnapshotSha256: string;
       queryEvidenceId: string;
       fulfilledEvidenceId: string;
@@ -94,6 +96,7 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
   ];
   if (requiredIds.some((value) => typeof value !== "string" || value.length === 0 || value.trim() !== value)
     || !digestPattern.test(input.pathSnapshotSha256)
+    || typeof input.resolutionPolicyVersion !== "string" || !input.resolutionPolicyVersion.trim()
     || input.fulfilledEventCount !== 1
     || input.fulfilledEvidenceOrderId !== input.orderId
     || input.fulfilledEvidenceAllocationId !== input.allocationId
@@ -103,6 +106,19 @@ export async function buildReferralV3HorizontalMerchantEvidence(input: ReferralV
     throw new TypeError("V3 horizontal merchant journey is not bound to the fulfilled order, allocation, and immutable path digest");
   }
 
+  const canonicalSnapshot = buildStockoutRouteJourneySnapshot(
+    input.resolutionPolicyVersion,
+    input.hops.map((hop) => ({
+      hopIndex: hop.hopIndex, routeId: hop.routeId,
+      originalProductId: hop.originalProductId, originalMerchantId: hop.originalMerchantId,
+      receivingProductId: hop.receivingProductId, receivingMerchantId: hop.receivingMerchantId,
+      canonicalProductId: hop.canonicalProductId, manufacturingYear: hop.manufacturingYear,
+      routeStatus: hop.routeStatus,
+    })),
+  );
+  if (await sha256Hex(canonicalSnapshot) !== input.pathSnapshotSha256) {
+    throw new TypeError("V3 horizontal merchant path digest does not match its canonical persisted hops");
+  }
   const referrers = deriveHorizontalRouteReferrers(input.hops);
   if (input.hops[input.hops.length - 1]?.receivingMerchantId !== input.executingMerchantId
     || referrers.some((item) => item.merchantId === input.executingMerchantId)) {
