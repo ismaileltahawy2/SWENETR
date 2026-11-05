@@ -86,7 +86,6 @@ function validateRecipients(
 
 function buildPathLines(
   subpath: ReferralV3Subpath,
-  state: ReferralSubpathEvidenceState,
   recipients: readonly ReferralV3Recipient[],
   amountMinor: number,
   disposition: "reward" | "budget_surplus" | "held",
@@ -134,8 +133,8 @@ function planMechanism(
     }];
   }
   return [
-    ...buildPathLines(merchantKey, merchantState, merchantRecipients, shares.merchantShareMinor, "reward"),
-    ...buildPathLines(customerKey, customerState, customerRecipients, shares.customerShareMinor, "reward"),
+    ...buildPathLines(merchantKey, merchantRecipients, shares.merchantShareMinor, "reward"),
+    ...buildPathLines(customerKey, customerRecipients, shares.customerShareMinor, "reward"),
   ];
 }
 
