@@ -254,6 +254,15 @@ if (!legacySnapshotGapHandler.includes('createServerFn({ method: "GET" })') ||
   failures.push("Legacy snapshot gap review must be owner-only, paginated, read-only, privacy-minimized, and must not recalculate or settle historical orders");
 }
 
+const buyerPaidMigration = read("migrations/0153_buyer_paid_commission_order_snapshot.sql");
+const buyerPaidMigrationTest = read("tests/buyer-paid-commission-order-snapshot-migration.test.ts");
+if (!buyerPaidMigration.includes("trg_orders_fulfillment_requires_buyer_commission_snapshot") ||
+    !buyerPaidMigration.includes("NEW.status='fulfilled'") ||
+    !buyerPaidMigrationTest.includes("database fulfillment guard independently validates the complete buyer-paid snapshot") ||
+    !buyerPaidMigrationTest.includes("buyer-fee-fulfillment-corrupt")) {
+  failures.push("Buyer-paid commission snapshot must be enforced by a database-level fulfillment guard with valid, legacy, and corrupted-row tests");
+}
+
 const persistedRestatementStart = commerceApi.indexOf("export const createOwnerCommissionRateRestatementPreview");
 const persistedRestatementEnd = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", persistedRestatementStart + 1);
 const persistedRestatementHandler = persistedRestatementStart >= 0
