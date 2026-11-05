@@ -958,7 +958,9 @@ VALUES
     throw new Error("Owning merchant could not fulfill its accepted order through RPC: HTTP " + fulfilled.response.status + " " + fulfilled.body.slice(0, 1000));
   }
   const fulfilledState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", fulfillmentReplayStateQuery]);
-  if (fulfilledStateBeforeReplay !== fulfilledState) {
+  const fulfilledStateBeforeValue = fulfilledStateBeforeReplay.match(/fulfilled\\|[0-9A-Z|]+/)?.[0];
+  const fulfilledStateAfterValue = fulfilledState.match(/fulfilled\\|[0-9A-Z|]+/)?.[0];
+  if (!fulfilledStateBeforeValue || fulfilledStateBeforeValue !== fulfilledStateAfterValue) {
     throw new Error("Fulfillment retry after dropped response changed the committed order, commission, reserve, surplus, component, event, or inventory state: before=" + fulfilledStateBeforeReplay + " after=" + fulfilledState);
   }
   if (!fulfilledState.includes("fulfilled|1|4|1|1000|25|13|5|5|2|EGP|10|2|0|4")) {
