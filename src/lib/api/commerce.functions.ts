@@ -1096,7 +1096,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
 
   const ancestry = source.customer_user_id
     ? resolveVerifiedReferralAncestry(source.customer_user_id, edgeResult.results ?? [])
-    : { ok:false as const,reason:"no_referral_attribution" as const,rootToLeafUserIds:[] as [],edgeIdsRootToLeaf:[] as [],ruleVersions:[] as [] };
+    : { ok:false as const,reason:"invalid_ancestry" as const,rootToLeafUserIds:[] as [],edgeIdsRootToLeaf:[] as [],ruleVersions:[] as [] };
   const attribution = {
     allocationReferralShareMinor:source.referral_share_minor ?? -1,
     referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
