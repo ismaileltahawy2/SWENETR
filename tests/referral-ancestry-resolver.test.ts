@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { resolveVerifiedReferralAncestry, type ReferralTreeEdgeFact } from "../src/lib/commerce/referral-ancestry-resolver";
+import { resolveOrderReferralAncestry, resolveVerifiedReferralAncestry, type ReferralTreeEdgeFact } from "../src/lib/commerce/referral-ancestry-resolver";
 
 const edge = (
   id: string,
@@ -21,6 +21,16 @@ test("resolves only verified ancestors in root-to-leaf order and excludes the sa
     rootToLeafUserIds: ["root", "middle"],
     edgeIdsRootToLeaf: ["e1", "e2"],
     ruleVersions: ["referral-tree-v1-parent-half-child"],
+  });
+});
+
+test("treats a missing order customer identity as invalid evidence, not absent referral ancestry", () => {
+  expect(resolveOrderReferralAncestry(null, [])).toMatchObject({
+    ok: false, reason: "invalid_ancestry",
+    rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+  });
+  expect(resolveOrderReferralAncestry("customer", [])).toMatchObject({
+    ok: false, reason: "no_referral_attribution",
   });
 });
 
