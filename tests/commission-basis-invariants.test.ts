@@ -696,3 +696,26 @@ test("order event audit history is append-only", () => {
     db.close();
   }
 });
+
+
+test("deleting an order cannot cascade-delete its immutable audit events", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,?,?,?)",
+    ).run("retained-order-event", "commission-basis-order", "created", "Retained audit fixture");
+
+    expect(() => db.query(
+      "DELETE FROM orders WHERE id = 'commission-basis-order'",
+    ).run()).toThrow(/order events are append-only/);
+
+    expect(db.query(
+      "SELECT id FROM orders WHERE id = 'commission-basis-order'",
+    ).get()).toEqual({ id: "commission-basis-order" });
+    expect(db.query(
+      "SELECT event_type,note FROM order_events WHERE id = 'retained-order-event'",
+    ).get()).toEqual({ event_type: "created", note: "Retained audit fixture" });
+  } finally {
+    db.close();
+  }
+});
