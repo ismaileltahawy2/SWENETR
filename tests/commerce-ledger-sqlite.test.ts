@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
+import { COMMISSION_RATE_RULE_VERSION, calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
 
 type OrderFixtureOptions = {
   priceMinor?: number;
@@ -436,8 +436,8 @@ test("database split guard matches deterministic largest-remainder apportionment
       const allocation = calculateCommissionAllocation(grossMinor);
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .run(orderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted", grossMinor);
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-        .run(`allocation-split-rule-${commissionMinor}`, orderId, `commission:split-rule-${commissionMinor}`, "EGP", grossMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
+        .run(`allocation-split-rule-${commissionMinor}`, orderId, `commission:split-rule-${commissionMinor}`, "EGP", grossMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
     }
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'allocation-split-rule-%'").get())
       .toEqual({ count: 10 });
