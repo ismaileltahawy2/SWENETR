@@ -18,7 +18,7 @@ CREATE TABLE stockout_route_chain_sessions (
     OR
     (status IN ('order_pending','fulfilled','cancelled')
       AND order_id IS NOT NULL AND terminal_hop_id IS NOT NULL
-      AND path_snapshot_json IS NOT NULL AND length(path_snapshot_sha256) = 64)
+      AND path_snapshot_json IS NOT NULL AND json_valid(path_snapshot_json)\n      AND path_snapshot_sha256 IS NOT NULL AND length(path_snapshot_sha256) = 64\n      AND path_snapshot_sha256 NOT GLOB '*[^0-9a-f]*')
   )
 );
 
