@@ -820,17 +820,17 @@ test("referral settlement cannot commit before both referral components are full
       .toBe(100);
 
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='not-a-timestamp' WHERE id='settlement-record'").run())
-      .toThrow(/canonical commit timestamp/);
+      .toThrow(/referral settlement commit timestamp must be canonical/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
     // SQLite datetime() normalizes impossible dates such as February 30 instead of rejecting them.
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-02-30 00:00:00' WHERE id='settlement-record'").run())
-      .toThrow(/canonical commit timestamp/);
+      .toThrow(/referral settlement commit timestamp must be canonical/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
     // Fractional seconds are parseable but are not part of the canonical 19-character timestamp format.
     expect(() => db.query("UPDATE commission_referral_settlements SET status='committed', committed_at='2026-10-29 00:00:00.123' WHERE id='settlement-record'").run())
-      .toThrow(/canonical commit timestamp/);
+      .toThrow(/referral settlement commit timestamp must be canonical/);
     expect((db.query("SELECT status FROM commission_referral_settlements WHERE id='settlement-record'").get() as { status: string }).status)
       .toBe("preparing");
     db.query("UPDATE commission_referral_settlements SET status='committed', committed_at=datetime('now') WHERE id='settlement-record'").run();
