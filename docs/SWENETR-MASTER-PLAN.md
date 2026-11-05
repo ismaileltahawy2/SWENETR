@@ -776,3 +776,14 @@ The final guard now requires exactly one `commission_allocated` event, exact min
 The fulfilled-order retry path is read-only. It validates the unique allocation and audit event, current rate/split snapshots, exact TAHAWY component accrual identities and held statuses, referral and Association minor-unit conservation, stockout evidence, and the Association TAHAWY child distribution using arbitrary-precision integer arithmetic. It returns success only for a complete match; otherwise it stops and routes the case for review. It never recreates or edits a financial entry.
 
 Verification: CircleCI `ci/circleci: verify` succeeded on code/test commit `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`. This includes the full test suite and local D1 migration smoke test. No production D1 database was connected or modified, no payout/reclassification/settlement was executed, and live concurrent D1 request testing remains open.
+
+
+## 2026-11-05 — Horizontal stockout referral chain evidence (implementation gate)
+
+The approved horizontal rule remains: prior participating merchants on the verified route may share the transaction-referral component equally; the final executing merchant is excluded from its own horizontal referral reward. For A → B → C, the intended eligible referrers are A and B when C executes; for A → B, A is the referrer when B executes. This is a policy interpretation already present in the project decision record, not a newly approved rate or beneficiary class.
+
+**Current implementation finding:** migrations `0108` and `0120` persist individual stockout route edges and order/fulfilled evidence for one edge at a time. They do not persist a stable multi-hop chain identity, parent edge, hop index, or immutable complete path snapshot. Existing `attempt_no` is scoped to `original_product_id`; it is not a cross-product chain hop and cannot be repurposed as one.
+
+**Implementation contract:** `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md` now specifies a design-only candidate for `stockout_route_chains`, `route_chain_id`, `parent_route_id`, separate `hop_index`, and order-bound immutable path-prefix snapshots. A chain is one stockout-routing lineage; each order records the exact verified prefix ending at its selected executing merchant. Legacy rows remain unlinked and are not eligible for horizontal attribution. Never reconstruct ancestry from product/merchant matches, attempt numbers, timestamps, or order chronology.
+
+**Status:** DESIGN SPECIFIED / NOT MIGRATED. No route-chain schema, API writer, attribution resolver, reward writer, reserve release, payout, or financial restatement has been enabled. Required next evidence: additive populated-upgrade tests, adversarial chain/fork/replay tests, immutable order snapshots, and real Worker/D1 rollback/concurrency validation. Referral reserve settlement remains blocked until these gates pass.
