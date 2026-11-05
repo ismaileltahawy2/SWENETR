@@ -1978,3 +1978,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Identified downstream-hop authorization: the intermediate merchant must authenticate as owner of the newly out-of-stock product while the server carries forward and validates the existing journey and predecessor edge.
 - [ ] Migration and runtime implementation remain not started. Preserve all legacy single-edge rows; do not infer missing historical hops.
 - [ ] Worker/D1 transaction rollback, cross-journey edge reuse, cycle/fork prevention, and end-to-end fulfillment evidence remain acceptance gates.
+
+
+## Downstream-hop authorization and reroute counter audit — 2026-11-05
+
+- [x] Confirmed `attempt_no` is counted per original product across route rows, not per customer journey; candidate eligibility uses the same product-scoped count.
+- [x] Confirmed current route creation authenticates ownership of a fresh origin product but accepts no predecessor/session proof for downstream continuation.
+- [x] Documented separate journey-scoped maximum-three-reroute enforcement, predecessor-terminal compare-and-set, intermediate merchant ownership, stock/identity eligibility revalidation, and journey-bound idempotency.
+- [ ] Keep legacy product-scoped `attempt_no` unchanged for existing single-edge records and behavior; do not reinterpret historical values.
+- [ ] Implement the journey-aware append endpoint and tests only after schema contract and transaction boundaries are finalized. No runtime behavior changed in this review.
