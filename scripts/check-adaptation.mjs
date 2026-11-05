@@ -94,6 +94,7 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
 // the buyer pays the full 2.50% fee as a separate immutable snapshot.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
+    !orderHandler.includes('if (product.currency !== "EGP")') ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
@@ -109,7 +110,8 @@ if (home.includes("calculateIncludedPrice") ||
     !dashboard.includes("return priceMinor;") ||
     !home.includes("SWENETR commission 2.5% — paid by buyer") ||
     !home.includes("Buyer payable total") ||
-    !home.includes("calculateBuyerPaidCommissionOrderPrice")) {
+    !home.includes("calculateBuyerPaidCommissionOrderPrice") ||
+    !home.includes('selectedProduct.currency !== "EGP"')) {
   failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
 }
 
@@ -162,6 +164,16 @@ if (!orderHandler.includes("try {") ||
     !orderHandler.includes("matchesOrderPlacementRequest(concurrent") ||
     !orderHandler.includes("matchesOrderPlacementRequest(prior")) {
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
+}
+
+const buyerCommissionMigration = read("migrations/0153_buyer_paid_commission_order_snapshot.sql");
+const buyerCommissionMigrationTests = read("tests/buyer-paid-commission-order-snapshot-migration.test.ts");
+if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_insert_guard") ||
+    !buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_immutable") ||
+    !buyerCommissionMigration.includes("NEW.buyer_payable_total_minor IS NOT NEW.total_minor+NEW.commission_total_minor") ||
+    !buyerCommissionMigrationTests.includes("database rejects partial or policy-invalid buyer commission snapshots") ||
+    !buyerCommissionMigrationTests.includes("buyer-paid commission snapshot fields are immutable")) {
+  failures.push("Buyer-paid commission order snapshots must be validated and immutable at the database boundary with migration regression coverage");
 }
 
 const idempotencyMigration = read("migrations/0060_order_request_idempotency.sql");
