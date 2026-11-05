@@ -451,3 +451,10 @@ The 2.5% policy is active for new eligible sales, and the sole production alloca
 **Dependency and boundary:** do not implement the new trigger until the fixture inventory/refactor is prepared as one coordinated change; otherwise the existing legacy-default fixtures will fail for reasons unrelated to production policy. Preserve 100bp historical snapshots only as immutable history. This workstream does not authorize retroactive recalculation or any change to the 2.5% / 50-20-20-10 current policy.
 
 **Current evidence:** production writer explicitly passes 250bp/v2; schema-level new-row 1% rejection is not implemented. The exact-head CI status for the immediately preceding documentation checkpoint was pending at the time this queue addition was drafted; verify the new exact head before marking any implementation task tested.
+
+
+### Fixture inventory refinement — 2026-11-05
+
+A read-only scan of all 76 `tests/*.test.ts` files found 20 test files with `INSERT INTO commission_allocations` statements. The line-level inventory identified at least 143 insert statement sites; only one of those lines explicitly supplies both `commission_rate_basis_points` and `commission_rate_version`. The remaining sites omit the rate fields and currently inherit migration 0151's 100bp/v1 defaults. This is why the new-row guard must not be added as an isolated migration: the fixtures first need classification into (a) genuine pre-0151 historical rows, (b) ordinary post-0151 ledger fixtures that should explicitly use 250bp/v2, and (c) intentional negative tests for omitted/legacy rates.
+
+The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928ca1b764c170d11157a5b6` reports `ci/circleci: verify = success`. This validates the currently configured branch workflow; it does not mean the proposed new-row 250bp database guard has been implemented. No production migration or commission behavior changed in this fixture inventory.
