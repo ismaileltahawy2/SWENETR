@@ -147,3 +147,6 @@ Added `tests/commission-restatement-preview.test.ts` for 100bp-to-250bp arithmet
 ## Owner-only read-only preview endpoint — 2026-11-05
 
 Added `getOwnerCommissionRateRestatementPreview` in `src/lib/api/commerce.functions.ts`. It uses the protected `SWENETR_OWNER_USER_ID` binding through the existing owner authorization guard, reads one allocation by ID, and returns the pure calculator result only when the row is an exact historical v1 source. It is a GET endpoint and performs no insert/update/delete, receivable posting, collection, payout, or settlement. Current v2 rows and unknown/mismatched source versions fail closed. Exact-head CI is pending.
+## Exact-head verification update — 2026-11-05
+
+CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dce281586ad2141a13e8f0a9`. The configured verification job passed after the owner-only GET preview endpoint and its static authorization/read-only contract test were added. This verifies that exact code/test SHA; later documentation-only commits must be checked independently.
