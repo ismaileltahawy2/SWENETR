@@ -112,10 +112,10 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
       `SELECT
          (SELECT SUM(amount_minor) FROM commission_reserves
           WHERE allocation_id='upgrade-allocation' AND bucket_key='referral')
-         + (SELECT SUM(amount_minor) FROM referral_tree_rewards
-            WHERE allocation_id='upgrade-allocation')
-         + (SELECT SUM(amount_minor) FROM transaction_referral_rewards
-            WHERE allocation_id='upgrade-allocation')
+         + COALESCE((SELECT SUM(amount_minor) FROM referral_tree_rewards
+            WHERE allocation_id='upgrade-allocation'),0)
+         + COALESCE((SELECT SUM(amount_minor) FROM transaction_referral_rewards
+            WHERE allocation_id='upgrade-allocation'),0)
          + (SELECT SUM(amount_minor) FROM budget_surplus_entries
             WHERE allocation_id='upgrade-allocation' AND bucket_key='referral') AS accounted_minor`,
     ).get()).toEqual({ accounted_minor: 1000 });
