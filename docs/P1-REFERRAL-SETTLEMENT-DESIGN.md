@@ -578,3 +578,8 @@ Added migration `0156_commission_referral_channel_rule_version_immutable.sql`. T
 ### New-allocation policy enforcement — 2026-11-05
 
 Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`. V1 remains available only as the read/replay interpretation for pre-existing allocations; every newly inserted commission allocation must explicitly carry V2. This prevents an older or incomplete writer from silently creating new fixed-10/10 rows through the V1 database default. The local D1 migration smoke suite asserts the insert-guard trigger exists.
+
+
+### Route-to-order product binding — 2026-11-05
+
+Strengthened fulfillment-time route verification to require the terminal journey hop's receiving product and canonical product to match the exact product snapshot on the executing order, in addition to the terminal merchant, route intent, session, event, allocation, and path digest checks. A route that is internally consistent but attached to a different order product cannot activate the horizontal referral channel.
