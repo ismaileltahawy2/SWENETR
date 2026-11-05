@@ -529,3 +529,23 @@ The claim path now follows the currently enforced product/order creation contrac
 - A source-level security contract test ensures this handler no longer calls `getCurrencyMinorDigits`.
 
 This is a deliberately narrow compatibility guard, not a general multi-currency precision solution. Expanding product/order currency support requires adding immutable precision provenance to the order snapshot and its writers before enabling further currencies.
+
+## Follow-up call-site audit — 2026-11-05
+
+Branch-head evidence reviewed: `8b29e6a16f9ef2a5ba4bf5f58b3c4fac88c91d5e` (`fix/commission-reserve-terminal-states`). The combined CircleCI status for that exact head was **success** at the time of review. This audit note is a documentation update; it does not activate or authorize any financial path.
+
+### Additional verified boundaries
+
+- `recordMyTahawyAggregationChoice` currently accepts only `EGP` source entitlements and binds `source_minor_digits = 2`. This is consistent with the currently supported EGP-only order-creation contract, but is not a general multi-currency precision solution. Other currencies are rejected rather than inferred from `Intl`.
+- `summarizeTahawyAggregationByCurrencyContext` groups by the pair `source_currency + source_minor_digits`. It does not distinguish registry release, source dataset, or precision-evidence hash. This is safe only as a provisional display grouping; it must not be treated as a canonical valuation context once multiple precision releases or legacy-unknown records are present.
+- `convertCurrencyViaGoldReference` accepts source/target minor digits as caller-provided inputs and validates only their numeric range. The gold quote prices are expressed in those minor units, but the conversion helper itself cannot prove the currency/digit mapping or registry provenance. Callers must not persist or settle its output as a financially authoritative conversion without a trusted, versioned precision context and verified quote evidence.
+- `convertTahawyExact` and `convertTahawy` likewise accept caller-provided precision digits. They are arithmetic helpers over an already-validated FX quote, not quote validators or precision authorities. The exact helper preserves a fractional TAHAWY remainder, but that does not supply missing precision provenance.
+- The reporting/comparison FX writer's retry-first behavior preserves the precision and converted amount already stored in a matching historical row. For a new conversion, it still resolves precision from runtime `Intl`; this remains a temporary fail-closed limitation, not a registry-backed approval.
+
+### Required gates remain unchanged
+
+1. Do not expand TAHAWY aggregation beyond EGP until source-time precision provenance is available and validated.
+2. Do not enable gold-based financial conversion or settlement solely because the arithmetic helper passes its tests.
+3. Do not merge TAHAWY balances across contexts that differ by precision-release provenance.
+4. Do not backfill registry versions into historical rows using current runtime metadata.
+5. A registry migration remains blocked on complete writer/reader inventory, authoritative source/version evidence, licensing review, and explicit owner approval.
