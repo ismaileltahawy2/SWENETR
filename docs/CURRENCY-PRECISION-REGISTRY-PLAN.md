@@ -113,3 +113,31 @@ A local comparison used the XML's distinct non-empty codes against Node.js 22.16
 - Six codes appeared in the runtime list but not in this XML candidate; several XML-only entries are funds, indexed units, or non-transaction instruments. This further supports explicit classification rather than treating all runtime-supported codes as transaction currencies.
 
 This is a diagnostic on Node.js only. It does not establish Bun or CircleCI behavior, nor does it authorize a code change. The runtime helper is used by the reporting-conversion action, conversion writer, and TAHAWY source-claim path. Current product creation is still EGP-only and uses two digits. Keep behavior unchanged until the supported use-cases, authoritative data source, licensing, immutable registry model, and historical migration plan are approved.
+
+
+## 12. Repository call-site audit — 2026-11-05
+
+The branch source was inspected after the supplied XML audit. This section records concrete call-site evidence; it is not an approval to enable multi-currency commerce.
+
+### Confirmed current behavior
+
+- `src/lib/commerce/currency-minor-units.ts` validates uppercase three-letter code shape, then uses `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat(...).resolvedOptions().maximumFractionDigits` as the source of precision. It rejects missing runtime metadata, unsupported codes, and values outside 0–4 digits. It does not read the supplied ISO XML or pin a data release.
+- `src/lib/commerce/currency-conversion-writer.ts` independently resolves source and target precision through that runtime helper and rejects a payload whose digit counts differ. Its API is restricted to `reporting` and `comparison`; settlement is explicitly rejected. It verifies the referenced rate snapshot and preserves immutable/idempotent writes.
+- `src/lib/api/commerce.functions.ts` creates products with currency literal `EGP` and converts entered price with `majorToMinorUnits(data.price, 2)`. The validator also assumes two digits. This confirms product creation remains EGP-only in the inspected branch.
+- The public storefront formatter in `src/routes/index.tsx` and merchant dashboard formatter in `src/routes/dashboard.tsx` both divide stored minor units by 100 and set `maximumFractionDigits: 2`. These are correct only under the present EGP/two-digit product-creation constraint; they are not generic multi-currency formatters.
+- Migration `0050_commerce_currency_code_shape.sql` enforces only uppercase three-letter currency-code shape on products, orders, and commission allocations. It does not validate that a code is supported, classify the code, or verify precision.
+
+### Consequences and required safeguards
+
+1. Do not change the two-digit product path until product currency policy explicitly expands beyond EGP and the registry/source gates are resolved.
+2. Do not treat the runtime `Intl` helper as an accounting authority. A future registry adapter must be explicit, version-pinned, and independent of host ICU/CLDR updates.
+3. The reporting/comparison writer must receive the exact immutable precision-release provenance used to calculate its amounts; it must continue rejecting settlement.
+4. UI money formatters must consume an explicit currency context (minor digits and amount semantics) rather than divide by 100 or hardcode two display digits. This is a future compatibility requirement, not a current behavior change.
+5. Inventory and test every reader/writer for currency-bearing amounts before selecting schema columns. In particular, check storefront, dashboard, order snapshots, commission allocations, Association/Surplus ledgers, FX reporting, and TAHAWY source claims.
+6. The current design must preserve existing EGP order and ledger values byte-for-byte / integer-for-integer. No migration should rewrite amounts or retroactively assign a precision release to legacy rows.
+
+### Verification status
+
+- Read-only inspection completed for the helper, conversion arithmetic/writer, commerce product/order path, storefront/dashboard formatters, and migration 0050.
+- The combined GitHub status for inspected commit `5fc316ca80eec539a3a59c37047f6916a1680c9a` reports `ci/circleci: verify = success`. This is evidence for that exact commit only; it does not validate a future change or the local Bun test suite.
+- No runtime source, schema, product currency, financial record, or settlement behavior was modified by this audit.
