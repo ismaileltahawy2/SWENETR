@@ -90,3 +90,83 @@ export function resolveIndependentReferralMechanismTahawyShares(
   void evidenceVerified;
   return { referralTreeShareTahawy, transactionReferralShareTahawy };
 }
+
+
+export type ReferralSubpathEvidenceState = "verified_present" | "verified_absent" | "unverified";
+
+/**
+ * Apply the owner-approved merchant/customer split within one mechanism only.
+ * Any unverified subpath holds the entire mechanism pool: uncertainty is not
+ * absence and must not trigger redistribution to the other subpath.
+ */
+export function resolveReferralSubpathMinorShares(
+  mechanismPoolMinor: number,
+  merchantPath: ReferralSubpathEvidenceState,
+  customerPath: ReferralSubpathEvidenceState,
+) {
+  if (!Number.isSafeInteger(mechanismPoolMinor) || mechanismPoolMinor < 0) {
+    throw new RangeError("mechanismPoolMinor must be a non-negative safe integer");
+  }
+  const states = [merchantPath, customerPath];
+  if (states.some((state) => !["verified_present", "verified_absent", "unverified"].includes(state))) {
+    throw new TypeError("referral subpath evidence state is invalid");
+  }
+  if (states.includes("unverified")) {
+    return { merchantShareMinor: 0, customerShareMinor: 0, surplusMinor: 0, heldMinor: mechanismPoolMinor };
+  }
+  const presentCount = states.filter((state) => state === "verified_present").length;
+  if (presentCount === 0) {
+    return { merchantShareMinor: 0, customerShareMinor: 0, surplusMinor: mechanismPoolMinor, heldMinor: 0 };
+  }
+  if (presentCount === 1) {
+    return {
+      merchantShareMinor: merchantPath === "verified_present" ? mechanismPoolMinor : 0,
+      customerShareMinor: customerPath === "verified_present" ? mechanismPoolMinor : 0,
+      surplusMinor: 0,
+      heldMinor: 0,
+    };
+  }
+  const merchantShareMinor = Math.floor(mechanismPoolMinor / 2);
+  return {
+    merchantShareMinor,
+    customerShareMinor: mechanismPoolMinor - merchantShareMinor,
+    surplusMinor: 0,
+    heldMinor: 0,
+  };
+}
+
+export function resolveReferralSubpathTahawyShares(
+  mechanismPoolTahawy: bigint,
+  merchantPath: ReferralSubpathEvidenceState,
+  customerPath: ReferralSubpathEvidenceState,
+) {
+  if (typeof mechanismPoolTahawy !== "bigint" || mechanismPoolTahawy < 0n) {
+    throw new RangeError("mechanismPoolTahawy must be a non-negative bigint");
+  }
+  const states = [merchantPath, customerPath];
+  if (states.some((state) => !["verified_present", "verified_absent", "unverified"].includes(state))) {
+    throw new TypeError("referral subpath evidence state is invalid");
+  }
+  if (states.includes("unverified")) {
+    return { merchantShareTahawy: 0n, customerShareTahawy: 0n, surplusTahawy: 0n, heldTahawy: mechanismPoolTahawy };
+  }
+  const presentCount = states.filter((state) => state === "verified_present").length;
+  if (presentCount === 0) {
+    return { merchantShareTahawy: 0n, customerShareTahawy: 0n, surplusTahawy: mechanismPoolTahawy, heldTahawy: 0n };
+  }
+  if (presentCount === 1) {
+    return {
+      merchantShareTahawy: merchantPath === "verified_present" ? mechanismPoolTahawy : 0n,
+      customerShareTahawy: customerPath === "verified_present" ? mechanismPoolTahawy : 0n,
+      surplusTahawy: 0n,
+      heldTahawy: 0n,
+    };
+  }
+  const merchantShareTahawy = mechanismPoolTahawy / 2n;
+  return {
+    merchantShareTahawy,
+    customerShareTahawy: mechanismPoolTahawy - merchantShareTahawy,
+    surplusTahawy: 0n,
+    heldTahawy: 0n,
+  };
+}
