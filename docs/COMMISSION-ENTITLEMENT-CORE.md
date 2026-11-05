@@ -237,3 +237,16 @@ This dated clarification governs over any earlier sentence in this document that
 - Calculate and retain fee basis by original source-currency partition. Any aggregate valuation must use an approved, timestamped FX basis; never sum unlike nominal currencies. Fee precision, rounding and any indivisible remainder must be explicit, deterministic, auditable and tested.
 - Record the 2.5% rate/policy version, gross basis, fee amount, net conversion result, source claim, currency/precision and valuation evidence, idempotency key, timestamps and linked compensating reversal. Keep the fee ledger separate from the project's commission entitlement, ordinary Budget Surplus, Association/referral ledgers and restricted SWENETR backing ledger.
 - This is an approved policy rule, **not activation authorization**. Because denomination and valuation remain unresolved, do not calculate or post a real fee, debit a user, credit project income, or enable the conversion until the denomination, valuation/FX, accounting, legal disclosure, rounding, reconciliation, security and explicit owner activation gates pass.
+
+
+## Referral channel availability rule — owner-approved implementation clarification, 2026-11-05
+
+This rule does not change the fixed 50/20/20/10 commission split or the protected 50% project share. It governs only the allocation of the existing 20% referral component:
+
+- When both registration-tree ancestry and the horizontal transaction/reroute path are independently verified, retain 10% for each channel.
+- When exactly one channel is verified and available, that channel receives the complete 20% referral component.
+- When neither channel is available, preserve the two 10% component identities and account each unearned amount separately to Budget Surplus under its evidence/reason rules.
+- Invalid or incomplete evidence is not proof that a channel is absent. Do not reallocate on an unverified path; keep settlement fail-closed for review.
+- The horizontal path must be a complete order-bound journey snapshot. Divide its entitlement equally among prior eligible merchants; the final executing merchant is excluded.
+
+New allocations use `referral-channel-v2-full-share-to-sole-verified-path`. Historical allocations retain `referral-channel-v1-fixed-10-10` and are never reinterpreted or restated by this channel rule. The stored version is immutable.
