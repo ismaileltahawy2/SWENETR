@@ -1677,6 +1677,75 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] one-hop route settlement credited the original merchant, excluded the executing merchant, held the reward, and conserved the separate tree pool.");
 
+  const intermediateStockBeforeJourney = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT stock FROM products WHERE id='rpc-product-stockout-receiver';"]);
+  const intermediateStockValue = Number(intermediateStockBeforeJourney.match(/(?:^|\\n)\\s*(\\d+)\\s*(?:\\n|$)/)?.[1] ?? intermediateStockBeforeJourney.match(/\\b(\\d+)\\b/)?.[1]);
+  if (!Number.isSafeInteger(intermediateStockValue) || intermediateStockValue < 0) {
+    throw new Error("Could not capture the intermediate listing stock before the multi-hop settlement fixture: " + intermediateStockBeforeJourney);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
+  const settlementMultiHopStartKey = "10000000-0000-4000-8000-000000000042";
+  const settlementMultiHopStart = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: settlementMultiHopStartKey,
+  });
+  if (settlementMultiHopStart.response.status >= 500 || settlementMultiHopStart.okValue?.s !== 2) {
+    throw new Error("Could not create an independent A-to-B-to-C settlement journey: " + settlementMultiHopStart.body.slice(0, 1200));
+  }
+  const settlementMultiHopJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + settlementMultiHopStartKey + "';"]);
+  const settlementMultiHopJourneyId = settlementMultiHopJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!settlementMultiHopJourneyId) throw new Error("Could not recover the independent multi-hop journey ID: " + settlementMultiHopJourneyOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=" + intermediateStockValue + " WHERE id='rpc-product-stockout-receiver';"]);
+  const settlementMultiHopCheckout = await postServerFunction(placeOrderId, {
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: persistedRouteId,
+    journeyId: settlementMultiHopJourneyId,
+    customerName: "Multi-hop Referral Settlement Customer",
+    phone: "01000000041",
+    address: "Local multi-hop settlement test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: "10000000-0000-4000-8000-000000000043",
+  }, { cookie: "swenetr_session=rpc-session-settlement-customer" });
+  if (settlementMultiHopCheckout.response.status >= 500 || settlementMultiHopCheckout.okValue?.s !== 2) {
+    throw new Error("Multi-hop A-to-B-to-C settlement checkout failed: " + settlementMultiHopCheckout.body.slice(0, 1200));
+  }
+  const settlementMultiHopOrderOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000043';"]);
+  const settlementMultiHopOrderId = settlementMultiHopOrderOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!settlementMultiHopOrderId) throw new Error("Could not recover the multi-hop settlement order ID: " + settlementMultiHopOrderOutput);
+  const settlementMultiHopFulfillment = await postServerFunction(id,
+    { orderId: settlementMultiHopOrderId, status: "fulfilled" },
+    { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (settlementMultiHopFulfillment.response.status >= 500 || settlementMultiHopFulfillment.okValue?.s !== 2) {
+    throw new Error("Final merchant C could not fulfill the multi-hop settlement order: " + settlementMultiHopFulfillment.body.slice(0, 1000));
+  }
+  const settlementMultiHopMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: settlementMultiHopOrderId },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (settlementMultiHopMaterialization.response.status >= 500
+    || !settlementMultiHopMaterialization.body.includes('"heldTransactionRewardCount":2')
+    || !settlementMultiHopMaterialization.body.includes('"heldTreeRewardCount":0')) {
+    throw new Error("A-to-B-to-C settlement did not materialize exactly two prior-merchant rewards: " + settlementMultiHopMaterialization.body.slice(0, 1200));
+  }
+  const settlementMultiHopState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT group_concat(v,';') FROM (SELECT beneficiary_merchant_id||':'||referred_to_merchant_id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "' ORDER BY beneficiary_merchant_id))||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "' AND beneficiary_merchant_id='rpc-merchant-c')||'|'||(SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral') AS state;"]);
+  if (!settlementMultiHopState.includes("committed|3|rpc-merchant-a:rpc-merchant-b:3:held;rpc-merchant-b:rpc-merchant-c:2:held|0|5:no_referral_attribution|10:reserved")) {
+    throw new Error("A-to-B-to-C horizontal rewards were not split across A/B with C excluded, or the separate tree pool was not conserved: " + settlementMultiHopState);
+  }
+  const settlementMultiHopReplay = await postServerFunction(referralMaterializeId,
+    { orderId: settlementMultiHopOrderId },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (settlementMultiHopReplay.response.status >= 500 || !settlementMultiHopReplay.body.includes('"repeated":true')) {
+    throw new Error("Multi-hop referral settlement replay was not idempotent: " + settlementMultiHopReplay.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] multi-hop A-to-B-to-C settlement split the horizontal reward between A and B, excluded executing merchant C, and kept all entitlements held.");
+
+
 
 
 
