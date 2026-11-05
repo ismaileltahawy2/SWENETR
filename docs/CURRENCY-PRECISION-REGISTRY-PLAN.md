@@ -528,3 +528,16 @@ This directive unambiguously removes 1% from future policy and new-sale calculat
 ### Status
 
 Policy direction recorded. No source code, migration, database, payout, or historical ledger row has yet been changed. The 2.5% rate remains not implemented and not activated until the migration, code, tests, and CI verification are complete.
+
+## Superseding implementation update — 2026-11-05
+
+The historical implementation-status notes above predate the owner's 2.5% rate decision and migration 0133. They are retained as dated evidence, not as current commission instructions.
+
+- Cash gross-fee calculation now uses 250 basis points through `calculateCommissionMinor`; the TAHAWY gross-fee calculation uses the exact 2.5% BigInt scale.
+- New fulfillment allocations explicitly persist `commission-rate-v2-250bp`, independently of `commission-split-v2-50-20-20-10`.
+- Migration `0133_versioned_commission_rate_rebuild.sql` replaces the old 1% table CHECK with versioned rate arithmetic while preserving existing 1% allocations as immutable historical source facts.
+- The active v2 split is rejected by the database unless paired with the 250bp rate identity.
+- Exact-head CircleCI `ci/circleci: verify` succeeded on commit `262e9acc3dd63fb044803c3fc5d1457c63f5e2a1`, including the configured full test suite and local D1 migration smoke test. This is evidence for that SHA only.
+- The retroactive restatement ledger is design-only in `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md`. No historical financial amounts, buyer receivables, collected cash, or beneficiary balances have been adjusted.
+
+**Currency precision remains a separate unresolved P0 gate:** `currency-minor-units.ts` still uses runtime `Intl` metadata; the project-owned immutable currency registry, registry-version snapshot on new financial source records, and evidence-based treatment of historical precision provenance have not been implemented. The commission-rate migration does not authorize currency expansion, conversion, settlement, or any precision backfill.
