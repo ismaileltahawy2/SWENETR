@@ -177,6 +177,15 @@ if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_ins
   failures.push("Buyer-paid commission order snapshots must be validated and immutable at the database boundary with migration regression coverage");
 }
 
+const workerRpcSecurity = read("scripts/test-http-rpc-security.mjs");
+if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays") ||
+    !workerRpcSecurity.includes("commission-split-v2-50-20-20-10") ||
+    !workerRpcSecurity.includes("buyer_paid") && !workerRpcSecurity.includes("buyer-paid") ||
+    !workerRpcSecurity.includes("1000|1000|1|commission-policy-v4-ordinary-250bp-buyer-pays|buyer|250|commission-split-v2-50-20-20-10|25|25|0|1025|1000") ||
+    !workerRpcSecurity.includes("Worker/D1 checkout preserved merchant gross")) {
+  failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
+}
+
 const persistedRestatementStart = commerceApi.indexOf("export const createOwnerCommissionRateRestatementPreview");
 const persistedRestatementEnd = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", persistedRestatementStart + 1);
 const persistedRestatementHandler = persistedRestatementStart >= 0
