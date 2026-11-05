@@ -39,7 +39,7 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 6. Complete real local Worker + disposable D1 integration for order creation, final-stock concurrency, cancellation/fulfillment races, commission accrual, rollback, and ledger invariants.
 
 ### P1 — Close financial correctness and accounting invariants
-1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, 1% total commission, and exact 50/20/20/10 conservation including remainders and large values.
+1. Prove gross-sale basis, merchant-listed price, integer minor-unit arithmetic, currency precision, the current 2.5% total commission (superseding the historical 1% rate), and exact 50/20/20/10 conservation including remainders and large values.
 2. Prove eligibility and isolation for each component; verified referral ancestry and transaction reroute are separate evidence paths. Test reversal/compensation and no double consumption.
 3. Prove Association exact-product identity, three confirmed completed-sale threshold, seller exclusion, deduplication, eligibility races, and reserve conservation.
 4. Prove TAHAWY aggregation source ownership, source/terminal-state guards, idempotent retry, concurrent claims, reversal compensation, immutable records, and unchanged wallets/Budget Surplus.
