@@ -347,3 +347,12 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 - **Downstream dependency:** PR #65's migrations 0148–0151 and the PR #66 migration 0150 reference the PR #64 snapshot/hop model. They are not a drop-in extension of the current 0136 session/hop model. Their tests and writers must be ported or the target architecture explicitly changed before integration.
 - **Assessment:** these are two competing implementations of the same owner requirement to preserve the complete ordered stockout route and immutable fulfillment evidence. Do not install both models as parallel production systems merely to make the referral PR stack apply.
 - **Required resolution:** compare the current 0136 session/hop state machine with PR #64's normalized snapshot design; select one canonical model based on route immutability, three-reroute limit, order binding, fulfillment evidence, and readback completeness; port the missing guarantees into the selected model; then reconcile PR #65/#66 route-role evidence and the 0150 collision against that canonical schema. Require clean/populated migration tests and exact-head CI. No migration or runtime change was made in this audit.
+
+
+## P0 — Open PR histories are divergent from the working branch (2026-11-05)
+
+- Compared all 53 open PR head SHAs against working-branch baseline `5f45f84a54b64a5971bf024f362d9006cc1085b3`; the full per-PR table is in `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md`.
+- PRs #60–#72 are all divergent: their heads contain 293–905 commits not in that working baseline, while the working baseline contains 451 commits not in those PR heads. This is not a simple rebase or fast-forward situation.
+- Older histories are even more distant: #21/#35 are 2,475 working-only commits behind; #15 is 2,652 behind; several early PRs are 2,817 behind. PRs #17/#13/#12 are already behind the working baseline with zero PR-only commits in this comparison.
+- Working branch vs `main` at the same snapshot: 2,817 ahead / 28 behind, with merge base `b1e08979cee61f11e893c2d81a5cc980ea30956b`.
+- **Required resolution:** retain the working branch as the canonical line unless the owner explicitly changes branch strategy; do not merge main wholesale or merge Draft PRs. Port only individually reviewed requirements/patches into the canonical branch, resolve schema/migration/test conflicts, and re-run exact-head CI. The cross-branch comparison predates the later buyer-paid helper/docs commits and must be refreshed before any future integration.
