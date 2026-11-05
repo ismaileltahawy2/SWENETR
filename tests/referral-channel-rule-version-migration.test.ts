@@ -698,3 +698,16 @@ test("V3 combined evidence digest is deterministic and binds ordered beneficiary
   const changedDigest = await digestReferralV3OrderEvidenceSnapshot(validateReferralV3OrderEvidence(changed));
   expect(changedDigest).not.toBe(firstDigest);
 });
+
+
+test("V3 horizontal merchant adapter rejects forged verified-absence counts at runtime", async () => {
+  await expect(buildReferralV3HorizontalMerchantEvidence({
+    state: "verified_absent",
+    orderId: "bad-absence-order",
+    allocationId: "bad-absence-allocation",
+    executingMerchantId: "bad-absence-merchant",
+    routeIntentCount: 1,
+    journeyCount: 0,
+    queryEvidenceId: "bad-absence-query",
+  } as never)).rejects.toThrow(/requires zero route intents and zero journeys/);
+});
