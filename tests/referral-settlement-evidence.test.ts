@@ -78,3 +78,11 @@ test("rejects TAHAWY accrual values that differ from the immutable allocation sn
     ),
   })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
 });
+
+
+test("rejects TAHAWY snapshots that do not conserve against their live-currency minor units", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    allocation: { ...base.allocation, referralTreeShareTahawy: "1999999999" },
+  })).toEqual({ ok: false, reason: "referral_pool_mismatch" });
+});
