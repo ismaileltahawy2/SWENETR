@@ -197,3 +197,44 @@ Historical orders with no registry-context record remain explicitly classified a
 ### Implementation gate
 
 This proposal is architecture-only. It does not create a migration, alter an order, enable a new currency, change commission arithmetic, or authorize settlement. Before implementation, require a reviewed source/license decision, finalized currency eligibility policy, schema migration plan, and tests for both new versioned orders and unmodified legacy orders.
+
+
+## 15. Financial-ledger precision lineage audit — 2026-11-05
+
+Read-only source inspection traced the current commission fulfillment writer and the relevant ledger migrations. This section records schema and call-site evidence; it does not enable new currencies, alter historical amounts, or authorize settlement.
+
+### Confirmed commission and ledger behavior
+
+- Migration `0064_fixed_commission_components_and_referral_ledgers.sql` adds separate referral-tree and transaction-referral minor-unit components and dedicated reward tables. Both reward tables store `amount_minor` and `currency`, and database guards require the reward currency to match its commission allocation.
+- Migration `0065_versioned_commission_split_guard.sql` preserves the legacy `commission-split-v1-50-40-10` rule and validates the newer `commission-split-v2-50-20-20-10` rule using deterministic remainder allocation. Do not rewrite old allocation rows under the newer rule.
+- Migration `0068_exact_tahawy_component_accrual_ledger.sql` stores TAHAWY component amounts as decimal text, separately from live-currency minor-unit amounts. It binds each accrual to the allocation's immutable TAHAWY snapshot and stores a currency code, but no minor-digit or registry-release provenance on the accrual row.
+- Migration `0072_tahawy_aggregation_book.sql` stores source currency, `source_minor_digits`, source amount, and optional FX snapshot/rule/context. It is append-only and uses compensating reversals. It intentionally does not perform payout, minting, market conversion, or Budget Surplus movement.
+- Migrations `0081`–`0085` enforce exact positive safe-integer boundaries on the existing minor-unit ledgers. These are JavaScript safe-integer constraints, not a currency precision registry.
+- Migrations `0122` and `0123` implement append-only referral reserve reclassification and net-pool conservation. They ensure the held referral reserve is fully accounted for across tree rewards, transaction-referral rewards, and referral Budget Surplus. The reclassification rows store amount and currency but no minor-digit or registry-release identifier.
+
+### Fulfillment writer evidence
+
+In `src/lib/api/commerce.functions.ts` (branch source inspected on 2026-11-05):
+
+- The fulfillment transaction creates a commission allocation from the order's frozen `currency` and `commission_basis_minor`, and persists the four TAHAWY component snapshots.
+- It writes the four component accrual rows and reserves the aggregate referral share for review.
+- Association cash rewards, Association TAHAWY rewards, and Association Budget Surplus entries are created from the allocation's currency and its precomputed integer amounts. Remaining Association value may be reserved for review or routed to Budget Surplus according to the eligibility/reconciliation path.
+- The fulfillment guard checks that referral reserves plus referral surplus equal the referral allocation; Association rewards plus Association reserve plus Association surplus equal the Association pool; and exactly four TAHAWY component accruals match their allocation snapshots.
+- The same source file reads TAHAWY aggregation claims with source currency and source minor digits and validates those digits as an integer in the supported 0–4 range before grouping/processing.
+- The current inspected product/order path remains EGP/two-digit at creation. The above ledger structures do not by themselves establish multi-currency product support.
+
+### Precision-lineage gaps and required design constraints
+
+1. Commission allocations, commission reserves, Association cash rewards, referral rewards, Budget Surplus cash entries, and referral reserve reclassification rows carry currency codes and integer minor-unit amounts, but the inspected schemas do not attach an immutable precision-registry release or explicit minor-digit snapshot to each monetary root/derived row.
+2. TAHAWY component accruals are exact decimal-text units, not live-currency minor units. Their association with a currency is source context only; do not apply currency minor digits to the TAHAWY integer itself.
+3. TAHAWY aggregation records do retain source minor digits and source FX evidence, but no immutable registry-release identifier. The digits must not be treated as self-authenticating evidence of which authoritative currency definition was used.
+4. The order's frozen currency and amount facts must remain unchanged. A future registry integration should link new allocation and ledger records to the originating order/allocation precision context, rather than independently resolving digits at each downstream write.
+5. Preserve the existing exact-integer, pool-conservation, immutable-fact, idempotency, terminal-state, and fail-closed settlement guards. Any future schema change must prove that reserve reclassification remains atomic and that reward/surplus totals cannot exceed their source allocation.
+6. No new multi-currency pricing, payout, live-currency settlement, TAHAWY redemption, or SWENETR issuance is authorized by this audit.
+
+### Verification boundary
+
+- Read-only inspection only; no migration, runtime code, ledger row, or financial behavior was changed.
+- No local Bun test suite was run in this audit.
+- The previously checked CircleCI success for commit `875ab48d7938c391b9fb5fedf3dea3fd57cce7da` verifies that documentation commit only. It is not a test result for this new audit text until the resulting commit's CI status is checked.
+- Next required review: complete the reader/writer inventory for Association reward and Budget Surplus access paths, commission reserve lifecycle, and TAHAWY aggregation/reversal before designing a single shared precision-provenance contract.
