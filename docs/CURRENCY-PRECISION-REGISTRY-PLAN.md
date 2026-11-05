@@ -318,3 +318,49 @@ This owner confirmation resolves the gross commission percentage only. It does n
 - The code still implements 1% in both cash and TAHAWY paths at the inspected branch head.
 - No runtime code, migration, database row, or financial behavior was changed by this section.
 - No local Bun tests were run.
+
+
+## 18. Commission basis and ledger lifecycle follow-up — 2026-11-05
+
+### Current commission basis
+
+- `src/lib/commerce/merchant-listed-price.ts` defines the current commission basis as merchant-listed unit price multiplied by quantity. The same integer total is returned as customer payable total and commission basis; commission is not added to the listed price.
+- Multiplication uses BigInt and rejects totals outside the safe-integer range. Fulfillment calculates commission from the order's frozen `commission_basis_minor`.
+- This helper has no delivery, tax, discount, refund, or partial-fulfillment inputs. The evidenced current basis is therefore listed price × quantity. Do not add other checkout components to the 2.5% basis without a separately specified policy.
+
+### TAHAWY aggregation controls
+
+- Migration `0072_tahawy_aggregation_book.sql` records claims and compensating reversals with unique idempotency keys, source entitlement identity, source currency, minor digits, and source amount. A reversal must exactly match its original claim's amount and source context; only one reversal is allowed per claim.
+- The book rejects updates and deletes. Corrections use compensating entries.
+- Migrations `0116_tahawy_aggregation_source_reservation.sql` and `0117_tahawy_claim_requires_fulfilled_order.sql` prevent double release and require a fulfilled source order.
+- Migration `0119_tahawy_aggregation_source_amount_required.sql` requires exact source amount and currency linkage. It does not pin a currency-registry release.
+- The aggregation helper uses BigInt, nets reversals, rejects negative balances, and groups by currency plus minor digits without FX. It currently has no registry-release dimension in its grouping key.
+- `tests/tahawy-aggregation.test.ts` covers exact arithmetic, threshold boundaries, reversal netting, negative-net rejection, currency partitioning, and malformed contexts. Tests were inspected, not executed.
+
+### Association and surplus controls
+
+- The fulfillment writer rechecks Association eligibility at insertion: verified canonical identity, active membership/listing, seller exclusion, and at least three fulfilled sales.
+- Cash Association pool conservation is checked across actual rewards, held reserves, and cash Budget Surplus.
+- Association TAHAWY shares use floor division; the fractional remainder is routed to the separate TAHAWY Budget Surplus ledger only when the expected reward rows exist. Otherwise it remains held for review.
+- Cash Budget Surplus and TAHAWY Budget Surplus are separate units and ledgers. They must not be combined.
+- Migration `0068_exact_tahawy_component_accrual_ledger.sql` makes TAHAWY accrual and surplus facts immutable and prevents deletion. Component accruals must match allocation snapshots.
+- Migration `0118_tahawy_floor_remainder_surplus.sql` handles the TAHAWY Association floor remainder; this branch has other migrations with the same numeric prefix.
+
+### Referral reserve and FX controls
+
+- Migrations `0122_referral_reserve_reclassification_ledger.sql` and `0123_referral_reserve_net_pool_conservation.sql` use immutable/idempotent reclassification records. The settlement guard requires the original reserve to be fully represented by referral-tree rewards, transaction-referral rewards, and referral Budget Surplus; aggregate caps prevent over-allocation.
+- These monetary rows carry amount and currency but not a precision-release identifier. Future precision provenance should be inherited from the originating order/allocation.
+- The currency-conversion writer permits reporting/comparison only, validates a referenced rate snapshot and caller digits against runtime `Intl`, and reuses only exact immutable retries. It rejects settlement and does not provide payout or wallet transfer. Its precision source is not pinned to a registry release.
+
+### Design gates for the approved 2.5% rule
+
+1. Keep the evidenced listed-price × quantity basis unless separately changed by policy.
+2. Add a distinct immutable gross-rate version; do not overload the existing 50/20/20/10 split version.
+3. Store the rate version on the allocation and carry it into TAHAWY accruals. Review migration constraints that currently accept a specific split version.
+4. Update cash and TAHAWY calculations together; preserve old 1% allocations and legacy 50/40/10 history without recalculation.
+5. Add tests for 2.5% cash rounding, exact TAHAWY arithmetic, four-way conservation, idempotent retries, reserve reclassification, Association rewards/surplus, and old-row compatibility.
+6. Keep multi-currency pricing, FX settlement, payout, redemption, and SWENETR issuance disabled.
+
+### Verification status
+
+Read-only source, migration, and test inspection only. No runtime code, migration, or financial record was changed by this section. No local Bun tests were run.
