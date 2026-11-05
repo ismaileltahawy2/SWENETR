@@ -1322,6 +1322,185 @@ export const createStockoutReferral = createServerFn({ method: "POST" })
 
 
 
+/** Start an isolated customer traversal over one reusable, already-notified route edge. */
+export const startStockoutRouteJourney = createServerFn({ method: "POST" })
+  .validator(z.object({
+    routeId: z.string().trim().min(1).max(120),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const db = requireDb();
+    const ip = requestIp();
+    if (!ip) return { ok: false as const, message: "تعذر التحقق من اتصالك بشكل آمن. حاول مرة أخرى." };
+    const rateKey = await digestKey("stockout-journey-start:" + ip);
+    if (await incrementRateLimit(db, rateKey) > 30) {
+      return { ok: false as const, message: "تم تجاوز عدد محاولات بدء المسار مؤقتًا. حاول لاحقًا." };
+    }
+
+    const existing = await db.prepare(
+      "SELECT id,starting_route_id,status,(SELECT COUNT(*) FROM stockout_route_chain_hops h WHERE h.journey_id=s.id) AS hop_count,(SELECT COUNT(*) FROM stockout_route_chain_events e WHERE e.journey_id=s.id AND e.to_status='resolved') AS resolved_events FROM stockout_route_chain_sessions s WHERE idempotency_key=? LIMIT 1",
+    ).bind("stockout-journey-start:" + data.idempotencyKey).first<{
+      id:string; starting_route_id:string; status:string; hop_count:number; resolved_events:number;
+    }>();
+    if (existing) {
+      if (existing.starting_route_id !== data.routeId || existing.hop_count !== 1
+        || existing.resolved_events !== 1 || !["resolved","order_pending","fulfilled","cancelled"].includes(existing.status)) {
+        return { ok: false as const, message: "مفتاح بدء الرحلة مرتبط بمسار مختلف أو بسجل غير مكتمل." };
+      }
+      return { ok: true as const, journeyId: existing.id, repeated: true as const };
+    }
+
+    const route = await db.prepare(
+      `SELECT r.id,r.route_status
+       FROM stockout_referral_routes r
+       JOIN products receiving ON receiving.id=r.receiving_product_id
+         AND receiving.owner_id=r.receiving_merchant_id
+         AND receiving.status='active' AND receiving.deleted_at IS NULL AND receiving.stock>0
+       JOIN canonical_product_identities c ON c.id=r.canonical_product_id
+         AND c.verification_status='verified'
+       JOIN products origin ON origin.id=r.original_product_id
+       WHERE r.id=? AND r.route_status IN ('restock_notified','listing_hidden')
+         AND ((origin.status='active' AND origin.deleted_at IS NULL AND origin.stock=0)
+           OR r.route_status='listing_hidden')
+       LIMIT 1`,
+    ).bind(data.routeId).first<{id:string;route_status:string}>();
+    if (!route) return { ok: false as const, message: "المسار غير متاح أو لم يعد مستوفيًا لشروط الإحالة." };
+
+    const journeyId = uuid();
+    const hopId = uuid();
+    const journeyKey = "stockout-journey-start:" + data.idempotencyKey;
+    try {
+      await db.batch([
+        db.prepare(
+          "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) SELECT ?,?,?,? WHERE EXISTS (SELECT 1 FROM stockout_referral_routes r JOIN canonical_product_identities c ON c.id=r.canonical_product_id AND c.verification_status='verified' WHERE r.id=? AND r.route_status=?)",
+        ).bind(journeyId,data.routeId,journeyKey,"stockout-route-resolution-v1",data.routeId,route.route_status),
+        db.prepare(
+          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot) SELECT ?,?,1,r.id,NULL,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' WHERE r.id=? AND r.route_status=?",
+        ).bind(hopId,journeyId,journeyId,data.routeId,route.route_status),
+        db.prepare(
+          "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT ?,?,'resolved',?,'Customer traversal started from a verified reusable route edge' WHERE EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=?)",
+        ).bind(uuid(),journeyId,journeyKey + ":resolved",hopId,journeyId),
+        db.prepare(
+          "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey start fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_sessions s JOIN stockout_route_chain_hops h ON h.journey_id=s.id JOIN stockout_route_chain_events e ON e.journey_id=s.id AND e.to_status='resolved' WHERE s.id=? AND s.starting_route_id=? AND h.id=? AND h.hop_index=1)",
+        ).bind(journeyId,journeyKey + ":guard",journeyId,data.routeId,hopId),
+      ]);
+    } catch {
+      const committed = await db.prepare(
+        "SELECT id FROM stockout_route_chain_sessions WHERE id=? AND starting_route_id=? AND status='resolved' AND EXISTS (SELECT 1 FROM stockout_route_chain_hops h WHERE h.journey_id=stockout_route_chain_sessions.id AND h.id=?) AND EXISTS (SELECT 1 FROM stockout_route_chain_events e WHERE e.journey_id=stockout_route_chain_sessions.id AND e.to_status='resolved')",
+      ).bind(journeyId,data.routeId,hopId).first<{id:string}>();
+      if (!committed) return { ok: false as const, message: "لم يكتمل إنشاء جلسة المسار؛ لم يتم اعتماد جلسة جزئية." };
+    }
+    return { ok: true as const, journeyId, repeated: false as const };
+  });
+
+/** Append the next edge only when the authenticated merchant owns the prior receiving listing. */
+export const appendStockoutRouteJourneyHop = createServerFn({ method: "POST" })
+  .validator(z.object({
+    journeyId: z.string().trim().min(1).max(120),
+    predecessorHopId: z.string().trim().min(1).max(120),
+    routeId: z.string().trim().min(1).max(120),
+    idempotencyKey: z.string().uuid(),
+  }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    if (!actor || actor.role !== "merchant") {
+      return { ok: false as const, message: "إضافة مرحلة للمسار متاحة للتاجر الوسيط الموثق فقط." };
+    }
+    const db = requireDb();
+    const appendKey = "stockout-journey-hop:" + data.idempotencyKey;
+    const replay = await db.prepare(
+      "SELECT id,journey_id,route_id,predecessor_hop_id,hop_index FROM stockout_route_chain_hops WHERE append_idempotency_key=? LIMIT 1",
+    ).bind(appendKey).first<{id:string;journey_id:string;route_id:string;predecessor_hop_id:string|null;hop_index:number}>();
+    if (replay) {
+      if (replay.journey_id !== data.journeyId || replay.route_id !== data.routeId
+        || replay.predecessor_hop_id !== data.predecessorHopId) {
+        return { ok: false as const, message: "مفتاح إضافة المرحلة مرتبط برحلة أو مسار مختلف." };
+      }
+      return { ok: true as const, hopId: replay.id, hopIndex: replay.hop_index, repeated: true as const };
+    }
+
+    const session = await db.prepare(
+      "SELECT id,status,order_id FROM stockout_route_chain_sessions WHERE id=? LIMIT 1",
+    ).bind(data.journeyId).first<{id:string;status:string;order_id:string|null}>();
+    const predecessor = await db.prepare(
+      "SELECT id,journey_id,hop_index,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year FROM stockout_route_chain_hops WHERE id=? AND journey_id=? LIMIT 1",
+    ).bind(data.predecessorHopId,data.journeyId).first<{
+      id:string;journey_id:string;hop_index:number;receiving_product_id:string;
+      receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
+    }>();
+    if (!session || session.status !== "resolved" || session.order_id !== null || !predecessor) {
+      return { ok: false as const, message: "الرحلة غير مفتوحة لإضافة مرحلة أو أن المرحلة السابقة لا تتبعها." };
+    }
+    const last = await db.prepare(
+      "SELECT hop_index,id FROM stockout_route_chain_hops WHERE journey_id=? ORDER BY hop_index DESC LIMIT 1",
+    ).bind(data.journeyId).first<{hop_index:number;id:string}>();
+    if (!last || last.id !== predecessor.id || last.hop_index >= 4) {
+      return { ok: false as const, message: "يجب الإضافة إلى آخر مرحلة فقط، والحد الأقصى أربع نقاط تجارية شاملة نقطة البداية." };
+    }
+
+    const source = await db.prepare(
+      `SELECT p.id,p.owner_id,p.stock,p.status,p.deleted_at,p.canonical_product_id,
+              c.verification_status,json_extract(c.canonical_key,'$[2]') AS manufacturing_year,
+              (SELECT COUNT(*) FROM orders o WHERE o.merchant_id=p.owner_id
+                AND o.status='fulfilled' AND o.canonical_product_id=p.canonical_product_id) AS fulfilled_sales
+       FROM products p JOIN canonical_product_identities c ON c.id=p.canonical_product_id
+       WHERE p.id=? LIMIT 1`,
+    ).bind(predecessor.receiving_product_id).first<{
+      id:string;owner_id:string|null;stock:number;status:string;deleted_at:string|null;
+      canonical_product_id:string|null;verification_status:string;manufacturing_year:string|null;fulfilled_sales:number;
+    }>();
+    if (!source || source.owner_id !== actor.id || source.stock !== 0
+      || source.status !== "active" || source.deleted_at !== null
+      || source.verification_status !== "verified"
+      || source.canonical_product_id !== predecessor.canonical_product_id
+      || source.manufacturing_year !== predecessor.manufacturing_year
+      || source.fulfilled_sales < 3) {
+      return { ok: false as const, message: "لا يملك التاجر المرحلة السابقة أو أن المنتج الوسيط لا يستوفي شروط نفاد المخزون والهوية والمبيعات." };
+    }
+
+    const route = await db.prepare(
+      `SELECT r.id,r.original_product_id,r.original_merchant_id,r.receiving_product_id,
+              r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,
+              receiving.stock AS receiving_stock,receiving.status AS receiving_status,
+              receiving.deleted_at AS receiving_deleted_at
+       FROM stockout_referral_routes r
+       JOIN products receiving ON receiving.id=r.receiving_product_id
+       JOIN users receiver_owner ON receiver_owner.id=receiving.owner_id AND receiver_owner.role='merchant'
+       WHERE r.id=? LIMIT 1`,
+    ).bind(data.routeId).first<{
+      id:string;original_product_id:string;original_merchant_id:string;receiving_product_id:string;
+      receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;route_status:string;
+      receiving_stock:number;receiving_status:string;receiving_deleted_at:string|null;
+    }>();
+    if (!route || route.original_product_id !== source.id || route.original_merchant_id !== actor.id
+      || route.canonical_product_id !== predecessor.canonical_product_id
+      || route.manufacturing_year !== predecessor.manufacturing_year
+      || !["restock_notified","listing_hidden"].includes(route.route_status)
+      || route.receiving_stock < 1 || route.receiving_status !== "active"
+      || route.receiving_deleted_at !== null) {
+      return { ok: false as const, message: "حافة الإحالة الجديدة لا تطابق ملكية التاجر الوسيط أو هوية المنتج أو حالة المخزون." };
+    }
+
+    const hopId = uuid();
+    try {
+      await db.batch([
+        db.prepare(
+          "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,?,r.original_product_id,r.original_merchant_id,r.receiving_product_id,r.receiving_merchant_id,r.canonical_product_id,r.manufacturing_year,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' AND s.order_id IS NULL JOIN stockout_route_chain_hops prior ON prior.id=? AND prior.journey_id=s.id WHERE r.id=? AND r.route_status=? AND prior.hop_index=? AND prior.receiving_product_id=r.original_product_id AND prior.receiving_merchant_id=r.original_merchant_id AND r.original_merchant_id=?",
+        ).bind(hopId,data.journeyId,last.hop_index + 1,data.predecessorHopId,source.id,appendKey,data.journeyId,data.predecessorHopId,data.routeId,route.route_status,last.hop_index,actor.id),
+        db.prepare(
+          "INSERT INTO stockout_route_chain_events (id,journey_id,to_status,idempotency_key,note) SELECT NULL,?,NULL,?,'journey hop append fail-closed sentinel' WHERE NOT EXISTS (SELECT 1 FROM stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?)",
+        ).bind(data.journeyId,appendKey + ":guard",hopId,data.journeyId,data.routeId,data.predecessorHopId,appendKey),
+      ]);
+    } catch {
+      const committed = await db.prepare(
+        "SELECT id,hop_index FROM stockout_route_chain_hops WHERE id=? AND journey_id=? AND route_id=? AND predecessor_hop_id=? AND append_idempotency_key=?",
+      ).bind(hopId,data.journeyId,data.routeId,data.predecessorHopId,appendKey).first<{id:string;hop_index:number}>();
+      if (!committed) return { ok: false as const, message: "رفضت قاعدة البيانات إضافة المرحلة؛ لم يتم اعتماد مرحلة جزئية أو تغيير المسار السابق." };
+      return { ok: true as const, hopId: committed.id, hopIndex: committed.hop_index, repeated: false as const };
+    }
+    return { ok: true as const, hopId, hopIndex: last.hop_index + 1, repeated: false as const };
+  });
+
 /** Return only eligible matching receiver products for an authenticated merchant. */
 export const listStockoutReferralCandidates = createServerFn({ method: "POST" })
   .validator(z.object({ originalProductId: z.string().trim().min(1).max(120) }))
