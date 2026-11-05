@@ -1,0 +1,219 @@
+# SWENETR — Repository Inventory and Integration Reconciliation
+
+**Audit date:** 2026-11-05  
+**Audited branch:** `fix/commission-reserve-terminal-states`  
+**Audited HEAD:** `f6f53282d8564d7d60149f1aea2af956959f5bff`  
+**Purpose:** Current, evidence-based repository inventory and dependency-ordered work queue. This document supplements the Master Plan, Architecture Execution Order, Execution Register, and Error Triage; it does not replace their historical records.
+
+## 1. Snapshot
+
+| Measure | Observed |
+|---|---:|
+| Files in recursive Git tree | 906 |
+| `src/` files | 199 |
+| `tests/*.test.ts` files | 64 |
+| `docs/` files | 33 |
+| Numbered SQL migrations | 142 |
+| Repository branches returned by GitHub (including main and working branch) | 69 |
+| Open pull requests | 53 |
+| Open pull requests marked Draft | 53 |
+
+These are structural counts at the audited commit/API snapshot, not completion percentages. The recursive tree response was not truncated. A file's presence is not proof of runtime integration or acceptance.
+
+## 2. Branch and pull-request governance
+
+The working branch is not `main`. The branch comparison observed during this audit reported the working branch ahead by 2,797 commits and behind by 28 commits relative to `main`. Do not merge, rebase, force-push, close, or delete branches as a cleanup shortcut. First establish the graph, identify stacked PR bases, inspect exact diffs and CI at their exact heads, and preserve all source branches.
+
+### Open pull requests (snapshot)
+
+| PR | Title | Head branch | Base branch | State |
+|---:|---|---|---|---|
+| #72 | [Draft] Integrate partial reversal foundation on current referral settlement stack | `feat/partial-reversal-on-referral-settlement-stack-20261104` | `feat/automatic-referral-settlement-after-fulfillment-20261103` | Draft |
+| #71 | [Superseded Draft] Add exact partial ledger reversal validation foundation | `feat/immutable-partial-ledger-reversals-20261103` | `feat/automatic-referral-settlement-after-fulfillment-20261103` | Draft |
+| #70 | [DRAFT] Automatically settle held referral rewards after fulfillment | `feat/automatic-referral-settlement-after-fulfillment-20261103` | `feat/commission-250bp-referral-writer-integration-20261103` | Draft |
+| #69 | [DRAFT] Integrate held referral settlement writer with 2.5% commission | `feat/commission-250bp-referral-writer-integration-20261103` | `feat/referral-settlement-atomic-writer-20261103` | Draft |
+| #68 | [DRAFT] Add atomic referral settlement execution boundary | `feat/referral-settlement-atomic-writer-20261103` | `feat/transaction-referral-target-next-hop-20261103` | Draft |
+| #67 | [P1][Finance] Add atomic held referral settlement writer | `feat/referral-settlement-writer-20261103` | `feat/transaction-referral-target-next-hop-20261103` | Draft |
+| #66 | [P1][Finance] Implement approved next-hop transaction referral targets | `feat/transaction-referral-target-next-hop-20261103` | `feat/referral-tree-path-contributions-prstack-20261102` | Draft |
+| #65 | [P1][Finance] Persist immutable referral tree path contributions | `feat/referral-tree-path-contributions-prstack-20261102` | `feat/stockout-route-chain-snapshots-prstack-20261101` | Draft |
+| #64 | [P1][Commerce] Persist sequential stockout route chains and order snapshots | `feat/stockout-route-chain-snapshots-prstack-20261101` | `feat/referral-settlement-audit-ledger-20261031` | Draft |
+| #60 | [P1][Finance] Add append-only actor audit for referral settlement commits | `feat/referral-settlement-audit-ledger-20261031` | `fix/referral-beneficiary-both-roles-20261030` | Draft |
+| #57 | fix(finance): bind referral surplus reasons to verified attribution | `fix/referral-surplus-reason-guard-v2-20261030` | `feat/referral-settlement-audit-ledger-20261031` | Draft |
+| #56 | fix(finance): include original and receiving merchants in referral rewards | `fix/referral-beneficiary-both-roles-20261030` | `fix/referral-settlement-calendar-timestamp-20261029` | Draft |
+| #52 | feat: apply saved buyer and seller commission snapshots to orders | `feat/commission-order-runtime-20261030` | `feat/commission-order-snapshots-20261030` | Draft |
+| #51 | feat: add immutable order commission payer snapshots | `feat/commission-order-snapshots-20261030` | `feat/commission-policy-2p5-auction-20261030` | Draft |
+| #50 | feat: add owner-approved 2.5% sale and 10% auction commission policy | `feat/commission-policy-2p5-auction-20261030` | `feat/account-active-role-runtime-sync-20261030` | Draft |
+| #49 | feat: expose active account roles in authenticated sessions | `feat/account-active-role-runtime-sync-20261030` | `feat/multi-role-account-foundation-20261030` | Draft |
+| #48 | feat: add multi-role account assignment foundation | `feat/multi-role-account-foundation-20261030` | `feat/scoped-permission-evaluator-core-20261030` | Draft |
+| #47 | feat: add fail-closed scoped permission evaluator | `feat/scoped-permission-evaluator-core-20261030` | `test/referral-canonical-timestamp-error-20261030` | Draft |
+| #45 | docs: record approved near-term SWENETR architecture | `docs/architecture-decisions-20261030` | `test/referral-canonical-timestamp-error-20261030` | Draft |
+| #44 | test: assert canonical referral timestamp guard error | `test/referral-canonical-timestamp-error-20261030` | `fix/referral-settlement-calendar-timestamp-20261029` | Draft |
+| #42 | fix: reject impossible referral settlement commit timestamps | `fix/referral-settlement-calendar-timestamp-20261029` | `test/referral-settlement-timestamp-transition-20261029` | Draft |
+| #41 | test: cover referral settlement safe-integer boundary | `test/referral-settlement-safe-integer-boundary-20261029` | `fix/commission-reserve-terminal-states` | Draft |
+| #40 | test: prove malformed settlement timestamp is rejected | `test/referral-settlement-timestamp-transition-20261029` | `fix/commission-reserve-terminal-states` | Draft |
+| #39 | fix: validate referral settlement commit timestamp | `fix/referral-settlement-commit-timestamp-20261029` | `fix/commission-reserve-terminal-states` | Draft |
+| #38 | test: protect preparing referral settlement identity | `test/referral-settlement-preparing-immutability-20261029` | `fix/commission-reserve-terminal-states` | Draft |
+| #37 | docs: reconcile referral route evidence with migration 0120 | `docs/reconcile-referral-route-evidence-20261029` | `fix/commission-reserve-terminal-states` | Draft |
+| #36 | fix: validate canonical positive TAHAWY Association amounts | `fix/association-tahawy-amount-validation-20261029` | `fix/commission-reserve-terminal-states` | Draft |
+| #35 | Draft: integrate separate commission pricing with order ledger | `feat/separate-commission-ledger-integration` | `main` | Draft |
+| #31 | Add free GitHub Actions test, typecheck, and build workflow | `ci/free-validation-workflow` | `main` | Draft |
+| #30 | Apply SWENETR's 1% share in product pricing and order snapshots | `feat/integrate-project-price-uplift` | `fix/order-placement-snapshot-guard-minimal` | Draft |
+| #29 | Add exact SWENETR project price uplift calculator | `feat/project-price-uplift-calculation` | `main` | Draft |
+| #28 | [Draft] Define auditable commission ledger requirements | `docs/commission-ledger-design` | `main` | Draft |
+| #27 | [Draft] Align order commission status with sale lifecycle | `fix/order-commission-lifecycle` | `main` | Draft |
+| #26 | [Draft] Test idempotent order cancellation and stock restoration | `test/order-cancellation-stock-restore` | `main` | Draft |
+| #25 | [Draft] Reject stale product snapshots when placing orders | `fix/order-placement-snapshot-guard-minimal` | `main` | Draft |
+| #24 | [Draft] Preserve product ownership after order history exists | `fix/product-owner-history-guard-minimal` | `main` | Draft |
+| #23 | Draft: reject soft-deleted products during order placement | `fix/order-reject-soft-deleted-products` | `main` | Draft |
+| #21 | Draft: enforce commerce ledger and order lifecycle consistency | `fix/commission-order-ledger-consistency` | `main` | Draft |
+| #20 | [Draft] Document safe commerce ledger unification | `docs/commerce-ledger-unification-review` | `main` | Draft |
+| #19 | [Draft] Unify CI configuration from main | `chore/unify-ci-from-main` | `main` | Draft |
+| #18 | Guard order fulfillment with commission ledger invariant | `fix/fulfillment-ledger-invariant` | `fix/adaptation-check-regex` | Draft |
+| #17 | Fix SQL projection checks in adaptation guard | `fix/adaptation-check-regex` | `feat/merchant-association-pool` | Draft |
+| #15 | [Draft] Enforce fulfillment/allocation atomicity | `fix/fulfillment-allocation-atomicity` | `feat/merchant-association-pool` | Draft |
+| #13 | [Draft] Add SWENETR merchant association commission pool | `feat/merchant-association-pool` | `fix/minimum-product-price` | Draft |
+| #12 | Draft: Prevent product prices rounding down to zero | `fix/minimum-product-price` | `hosting/cloudflare-adapter-test` | Draft |
+| #11 | Draft: Keep IP-wide login throttling after successful auth | `security/login-ip-limit-base-sync` | `hosting/cloudflare-adapter-test` | Draft |
+| #10 | Draft: Preserve IP-wide login throttling after successful auth | `security/login-ip-limit-followup` | `hosting/cloudflare-adapter-test` | Draft |
+| #9 | [Draft] Harden auth and public commerce endpoints | `fix/p0-security-and-commerce` | `main` | Draft |
+| #8 | [Draft] Document account network, referral economics, and compliance gates | `feat/primary-secondary-accounts` | `fix/auth-role-redirect-2026-10-19` | Draft |
+| #7 | Fix role-aware auth redirect and verify pull requests | `fix/auth-role-redirect-2026-10-19` | `main` | Draft |
+| #5 | Add initial SWENETR agent governance core | `feat/agent-governance-core` | `docs/ai-agent-foundation` | Draft |
+| #4 | Define SWENETR AI agent architecture foundation | `docs/ai-agent-foundation` | `main` | Draft |
+| #2 | Draft: Verify isolated Cloudflare Workers adapter | `hosting/cloudflare-adapter-test` | `hosting/cloudflare-staging-prep` | Draft |
+
+### Known stacked finance/route chain
+
+The latest open chain is not a flat set of independent PRs:
+
+- #60 audit ledger → #64 route-chain snapshots → #65 referral path contributions → #66 next-hop transaction-referral target → #68 atomic settlement boundary → #69 2.5% writer integration → #70 automatic post-fulfillment settlement → #72 partial reversal integration.
+- #67 is an earlier writer candidate based on #66; do not merge it alongside the successor stack without a deliberate diff-level reconciliation.
+- #71 is explicitly marked superseded/historical in its description; retain as evidence and do not treat it as a parallel integration target.
+- #64/#65/#66/#68/#69/#70/#72 are Draft review vehicles. Draft status is not merge approval or production authorization.
+
+Other important stacks include:
+- Account permissions: #47 → #48 → #49.
+- Commission policy and order snapshots: #50 → #51 → #52.
+- Earlier commerce foundation: #12 → #13 → #17 → #18, with #15 and related fixes requiring dependency review.
+- Security/auth: #9, #10, #11 and #7.
+- CI/docs/architecture: #2, #4, #5, #19, #20, #28, #31, #45.
+
+## 3. Migration inventory
+
+There are 142 numbered SQL migration files. Six numeric prefixes collide:
+
+| Prefix | Files |
+|---|---:|
+| 0116 | 2 |
+| 0117 | 2 |
+| 0118 | 3 |
+| 0119 | 2 |
+| 0122 | 2 |
+| 0123 | 2 |
+
+The six duplicate prefixes account for seven additional filenames beyond one per prefix. The exact paths are:
+- `0116_stockout_receiver_must_be_merchant.sql`
+- `0116_tahawy_aggregation_source_reservation.sql`
+- `0117_stockout_route_notification_status_guard.sql`
+- `0117_tahawy_claim_requires_fulfilled_order.sql`
+- `0118_association_tahawy_floor_remainder_surplus.sql`
+- `0118_stockout_notification_identity_immutable.sql`
+- `0118_stockout_notifications_are_append_only.sql`
+- `0119_scope_notification_audit_guards.sql`
+- `0119_tahawy_aggregation_source_amount_required.sql`
+- `0122_association_requires_three_fulfilled_sales.sql`
+- `0122_referral_reserve_reclassification_ledger.sql`
+- `0123_referral_reserve_net_pool_conservation.sql`
+- `0123_stockout_route_requires_real_sales.sql`
+
+Do not rename or renumber historical migrations merely to make prefixes unique. Validate the full filenames, lexical application order, local D1 migration ledger, repeat-apply behavior, and populated-database compatibility before proposing forward-only cleanup.
+
+The older execution-plan text that says 135 migrations and older triage text that says 128 migrations are stale relative to this 142-file snapshot. Preserve those as dated observations; update the current inventory references rather than rewriting history.
+
+## 4. Latest verified source checkpoint
+
+At audit start, HEAD was `f6f53282d8564d7d60149f1aea2af956959f5bff`. The available status evidence for that exact commit was CircleCI success. This proves only the configured jobs for that SHA. It does not prove production D1 concurrency, a populated production upgrade, legal readiness, payout readiness, or public-release readiness.
+
+Current working tree contains recent commission evidence-preview hardening, immutable order event protection, and stockout route journey schema. The latest migrations inspected directly:
+- `0133_versioned_commission_rate_rebuild.sql`
+- `0134_commission_rate_restatement_preview.sql`
+- `0135_order_events_append_only.sql`
+- `0136_stockout_route_journey_sessions.sql`
+
+Their presence does not establish all corresponding writers/readers or runtime flows are complete.
+
+## 5. Dependency-ordered execution queue
+
+### P0-A — Establish one integration graph (BLOCKING)
+1. Capture all 69 branches and 53 open PR heads/bases.
+2. Build a branch-to-PR-to-commit graph and identify unreachable/unreferenced branches.
+3. Inspect each stacked PR diff against its declared base; identify duplicate patches and superseded candidates.
+4. Compare each candidate with the working branch and `main`; classify as already integrated, safe cherry-pick/reimplementation, blocked by dependency, superseded, or owner-review required.
+5. Preserve all branches and do not merge any Draft PR without exact-SHA checks and conflict review.
+
+**Exit evidence:** complete PR/branch matrix, dependency DAG, and per-PR disposition.
+
+### P0-B — Migration/schema integrity
+1. Reconcile all 142 migration files and six duplicate prefixes.
+2. Verify schema tests enumerate every duplicate-prefix group.
+3. Verify clean local D1 apply and second-apply no-op.
+4. Verify all migrations appear in the local Wrangler migration ledger.
+5. Review populated pre-migration compatibility and trigger interactions.
+6. Do not alter production D1 or renumber historical files.
+
+**Exit evidence:** exact-SHA CI, migration ledger output, and populated-database compatibility evidence or explicit blocked status.
+
+### P0-C — Commerce, identity, and security acceptance
+1. Trace registration, login, logout, sessions, role selection, and scoped authorization from UI to Worker to D1.
+2. Trace product ownership, stock reservation, order placement, cancellation, fulfillment, and immutable order snapshots.
+3. Prove idempotency, response-loss replay, rollback, and stock restoration.
+4. Test tenant isolation, CSRF/origin, IP rate limits, and owner-only endpoints.
+5. Separate local Worker/D1 integration evidence from remote/production concurrency evidence.
+
+### P1-A — Commission/referral settlement
+1. Finish the exact attribution evidence and route-chain verification.
+2. Reconcile #66/#68/#69/#70/#72 as one successor stack; compare #67 and #71 as non-parallel/historical candidates.
+3. Verify reserve conservation across tree, transaction referral, surplus, and TAHAWY destinations.
+4. Verify atomic settlement, idempotent retry, partial reversal, compensation, actor audit, and terminal-state guards.
+5. Keep payouts and all live money movement disabled until all gates pass and are separately authorized.
+
+### P1-B — Stockout route lifecycle
+1. Complete route creation, trusted receiver selection, notifications, and maximum-three-reroute rules.
+2. Link immutable journey hops and path snapshots to the actual fulfilled order.
+3. Prove canonical product/manufacturing-year match and participant-role records.
+4. Prove route evidence flows into transaction-referral attribution.
+
+### P1-C — Currency precision and TAHAWY
+1. Resolve source provenance/licensing and immutable currency-precision release design.
+2. Trace every amount/currency writer and persisted snapshot.
+3. Preserve legacy unknown precision; do not activate an unapproved registry.
+4. Keep live-currency conversion, SWENETR issuance/redemption, and payouts disabled pending legal/accounting approval.
+
+### P2 — Product/UI completion
+1. Build a route-to-screen inventory with authorization, data contract, loading/error states, and interaction tests.
+2. Close store/product/order/merchant dashboards.
+3. Close POS, barcode, supplier integrations, auction workflow, language coverage, and owner control center.
+4. Do not label screens operational until the full UI→API→DB→test path is evidenced.
+
+### P3 — Release acceptance
+1. Legal/privacy/terms review.
+2. Security and accessibility review.
+3. Full end-to-end acceptance and operational-cost review.
+4. Design/build completion.
+5. Explicit owner authorization before any public deployment or access enablement.
+
+## 6. Status vocabulary
+
+Use only: `NOT STARTED`, `IN PROGRESS`, `CODED`, `TESTED`, `PRODUCTION VERIFIED`, `BLOCKED`, or `SUPERSEDED`. Attach exact commit, test name, CI run, review, or runtime evidence to every status. Never infer tested or production-verified from code presence.
+
+## 7. Explicit safety boundary
+
+This audit and backlog update does not authorize:
+- merging Draft PRs or deleting branches;
+- force-pushing or rewriting migration history;
+- applying migrations to production;
+- commission restatement execution or historical ledger mutation;
+- reward settlement, payout, FX conversion, wallet transfer, or money movement;
+- production deployment or public access.
+
+The current owner-approved commission policy remains 2.5% of eligible gross sale value, borne separately by the buyer, split 50/20/20/10. Historical order/allocation facts remain immutable; any approved retroactive adjustment must be append-only, idempotent, auditable, and separately gated.
