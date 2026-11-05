@@ -2678,3 +2678,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Commit `6e6c08c7294d719febc17fe7b7210edf80f41b3e` reported `ci/circleci: verify = failure`.
 - [x] Its GitHub commit diff contains only this execution-register documentation update; the preceding code/test commit `774bd3df356ff512fd9bd71303c30b09df35f796` had a successful CircleCI status.
 - [ ] CircleCI job detail/logs were not accessible through the available public fetch route; no root cause is claimed. Treat that specific failed run as unresolved/possibly infrastructure or nondeterministic until a successful later exact-head run supersedes it.
+
+
+### External-trigger and FK inventory test expansion — 2026-11-06
+
+- [x] Extended the SQLite schema inventory test to cover triggers attached to other tables that query `commission_allocations`: allocated-order financial basis, V2 settlement/reclassification guards, rate-restatement source guard, stockout journey session/fulfillment guards, and fulfilled-order snapshot guard.
+- [x] The test now enumerates every table FK referencing `commission_allocations` and asserts none uses `ON DELETE CASCADE`, protecting financial history during any future table rebuild.
+- [ ] This is test coverage for the current schema only; a future migration must still prove that each enumerated external trigger survives the rebuild and that the populated-data foreign-key check remains clean.
