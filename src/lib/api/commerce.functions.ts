@@ -970,7 +970,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.idempotency_key,a.currency AS allocation_currency,
       a.gross_minor,a.commission_minor,a.project_share_minor,a.association_pool_minor,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
-      a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,a.commission_rate_rule_version,
+      a.project_share_tahawy,a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.association_share_tahawy,a.rule_version,a.commission_rate_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count,
       (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id) AS component_accrual_count,
       (SELECT COUNT(*) FROM referral_tree_rewards rr WHERE rr.allocation_id=a.id) AS existing_tree_reward_count,
@@ -990,8 +990,8 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     order_currency:string;commission_basis_minor:number;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
-    transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
-    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;component_accrual_count:number;existing_tree_reward_count:number;existing_transaction_reward_count:number;existing_referral_surplus_count:number;existing_referral_tahawy_surplus_count:number;existing_referral_settlement_count:number;existing_referral_reclassification_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
+    transaction_referral_share_minor:number|null;project_share_tahawy:string|null;referral_tree_share_tahawy:string|null;
+    transaction_referral_share_tahawy:string|null;association_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;component_accrual_count:number;existing_tree_reward_count:number;existing_transaction_reward_count:number;existing_referral_surplus_count:number;existing_referral_tahawy_surplus_count:number;existing_referral_settlement_count:number;existing_referral_reclassification_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (source.allocation_count !== 1 || !source.allocation_id) {
@@ -1029,9 +1029,9 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   const [accrualResult,reserveResult,journeyResult,loadedAncestry] = await Promise.all([
     db.prepare(`SELECT component_key,allocation_id,order_id,currency,status,amount_tahawy,rule_version,idempotency_key
       FROM commission_component_accruals
-      WHERE allocation_id=? AND component_key IN ('referral_tree','transaction_referral')
+      WHERE allocation_id=?
       ORDER BY component_key`).bind(source.allocation_id).all<{
-        component_key:"referral_tree"|"transaction_referral";allocation_id:string;order_id:string;
+        component_key:"project"|"referral_tree"|"transaction_referral"|"association";allocation_id:string;order_id:string;
         currency:string;status:string;amount_tahawy:string;rule_version:string;idempotency_key:string;
       }>(),
     db.prepare(`SELECT id,allocation_id,bucket_key,reason,status,amount_minor
@@ -1062,6 +1062,26 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       : Promise.resolve(resolveOrderReferralAncestry(null, [])),
   ]);
 
+  const accrualRows = accrualResult.results ?? [];
+  const expectedAccrualAmounts = new Map<string, string | null>([
+    ["project", source.project_share_tahawy],
+    ["referral_tree", source.referral_tree_share_tahawy],
+    ["transaction_referral", source.transaction_referral_share_tahawy],
+    ["association", source.association_share_tahawy],
+  ]);
+  if (accrualRows.length !== 4 || new Set(accrualRows.map((row) => row.component_key)).size !== 4
+    || accrualRows.some((row) => {
+      const expectedAmount = expectedAccrualAmounts.get(row.component_key);
+      return row.allocation_id !== source.allocation_id
+        || row.order_id !== source.order_id
+        || row.currency !== source.allocation_currency
+        || row.status !== "held"
+        || row.rule_version !== source.rule_version
+        || row.idempotency_key !== "commission:" + source.allocation_id + ":" + row.component_key
+        || typeof expectedAmount !== "string"
+        || !/^(0|[1-9][0-9]*)$/.test(expectedAmount)
+        || row.amount_tahawy !== expectedAmount;
+    })) return { ok: false as const, reason: "component_accrual_mismatch" as const };
   const reserves = reserveResult.results ?? [];
   if (reserves.length > 1 || (source.referral_share_minor === 0 ? reserves.length !== 0 : reserves.length !== 1)) return { ok: false as const, reason: "reserve_mismatch" as const };
   const journeys = journeyResult.results ?? [];
@@ -1158,7 +1178,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       referralTreeShareTahawy:source.referral_tree_share_tahawy ?? "",
       transactionReferralShareTahawy:source.transaction_referral_share_tahawy ?? "",
       ruleVersion:source.rule_version ?? ""},
-    componentAccruals:(accrualResult.results ?? []).map(x=>({
+    componentAccruals:accrualRows.filter(x=>x.component_key === "referral_tree" || x.component_key === "transaction_referral").map(x=>({
       componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
       status:x.status,amountTahawy:x.amount_tahawy,idempotencyKey:x.idempotency_key,ruleVersion:x.rule_version,
     })),
@@ -1196,7 +1216,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
         commissionRateRuleVersion: source.commission_rate_rule_version,
         commissionIdempotencyKey: source.idempotency_key,
       },
-      componentAccruals: evidence.componentAccruals,
+      componentAccruals: accrualRows,
       referralReserve: evidence.referralReserve,
       journey: evidence.journey,
       attribution,
