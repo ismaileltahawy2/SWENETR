@@ -504,3 +504,16 @@ Corrected `persistCurrencyConversion` to:
 Added an integration test rejecting a retry whose requested target currency differs from the immutable exchange-rate pair. Existing tests also cover historical precision drift and source-amount conflict.
 
 CircleCI passed for implementation commit `aa292a26c82ea5660c325fa6684efe550eaf6b0c`. The subsequent target-currency test commit `c0d76d687a63d8e6dc2b92a82f9975fd44520fcd` has not yet reported a status at documentation time. The dedicated API execution test remains outstanding; the existing API test is source-ordering coverage only.
+
+### Runtime-tested fulfilled-order reporting service boundary (2026-11-05)
+
+Extracted the post-authorization FX reporting workflow into `src/lib/commerce/fulfilled-order-reporting-conversion.ts`. The API handler remains responsible for authenticating the merchant and loading an order constrained by both merchant ID and `status='fulfilled'`; it passes only the persisted order ID, amount, currency, and requested snapshot ID to the service.
+
+The service loads and validates the exchange-rate snapshot, checks for an immutable historical conversion before resolving current runtime precision, and only calculates/persists a new reporting conversion when no prior row exists. It does not settle or pay funds.
+
+Added SQLite-backed runtime tests for:
+- reusing a historical row whose stored precision differs from current runtime metadata, with no duplicate write;
+- creating a new conversion from the persisted fulfilled-order amount and the stored rate snapshot;
+- source-level API boundary checks confirming authentication/ownership/fulfilled-state constraints remain in the handler and the handler delegates to the tested service.
+
+Commits `0333d8045eca1e02a10a2002076000634bd05d12` and `40963b21654426948065db997656a2ac8a0a6192` have CircleCI success. Runtime-test and API-contract commits `52e79e26169b7b4b0ba3e36ee712da0efa536334`, `967324b252717f5b74842aaaba5fae5079edc640`, and `32757a0af64f991c82ae05eda826da30e7e67a9d` were pending at the time of this note; their final statuses must be checked before treating the test additions as validated.
