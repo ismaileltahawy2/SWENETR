@@ -2062,3 +2062,16 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Implement/refine full-path referral participant attribution and entitlement calculation; no reward settlement or payout is claimed.
 - [ ] Verify remote/production D1 semantics separately; only local Wrangler D1 Worker integration was exercised.
 - [ ] No production migration, financial restatement, reserve release or payout performed.
+
+
+## Journey atomicity and concurrent append tests — 2026-11-05
+
+- [x] Injected failure at journey resolved-event insertion; verified session and hop rows roll back completely.
+- [x] Injected failure at order_pending journey-event insertion; verified order, route intent, session transition and stock reservation all roll back.
+- [x] Retried the same order idempotency key after removing the injected fault; checkout succeeded.
+- [x] Sent two concurrent authenticated downstream append requests against one predecessor; exactly one successor persisted and the competing append was rejected.
+- [x] Revalidated each resolved hop's origin/receiver ownership and status, stockout, exact identity, verified identity, fulfilled-sale eligibility and terminal receiver stock at the D1 insert boundary.
+- [x] CircleCI verify passed for `e908469cd6933dd3246b9a6a2ea4a4abcdc741f6`.
+- [ ] Remote/production D1 concurrency and rollback semantics remain unverified.
+- [ ] Failure injection across all remaining cancellation, fulfillment and reconciliation write boundaries remains incomplete.
+- [ ] Full-path horizontal referral participant attribution, reward calculation, reserve reclassification and payouts remain unimplemented; no financial writes were made.
