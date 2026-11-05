@@ -2549,3 +2549,15 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] **Four-subpath gap remains:** current evidence/planner models registration-tree users and horizontal merchant-route referrers; it does not yet model merchant/customer subpaths independently for both mechanisms. No customer-horizontal beneficiary may be inferred from the order referral-code field.
 - [ ] Latest code/test commits: `f4e2979431955807924dc40d055c428a3c4549f2`, `16d5ee673eb0665648cf58a5179c7a60fbf35f04`. CircleCI for the latest commit was pending at the time of this entry; do not mark these tests passed until the exact head reports success.
 - [ ] No production migration, settlement, reserve release, payout, retroactive restatement, or deployment was performed.
+
+
+## V3 referral subpath arithmetic checkpoint — 2026-11-06
+
+- [x] Added pure V3 ordinary-currency and TAHAWY arithmetic for the merchant/customer subpaths within one referral mechanism. Two verified-present subpaths split the mechanism pool; one verified-present plus one verified-absent subpath receives the complete mechanism pool; two verified-absent subpaths route only that mechanism's pool to its own Budget Surplus component; any unverified subpath holds the entire mechanism pool.
+- [x] Added tests for both-present, sole-present, both-absent, unverified evidence, odd-unit conservation, and invalid input.
+- [x] Updated docs/COMMISSION-ENTITLEMENT-CORE.md with the exact behavior and its activation boundary.
+- [ ] Not connected to trusted merchant/customer evidence, fulfillment writer, immutable allocation snapshots, replay, or ledger destinations. Existing runtime still uses V2 at fulfillment and replay. V2 rows must retain their historical interpretation; do not rewrite them.
+- [ ] V3 migration remains blocked pending full schema/index/trigger inventory and a populated-database migration test. Existing 0155 CHECK permits only V1/V2 and 0157 requires V2; no production-safe schema replacement has yet been proven.
+- [ ] The four evidence subpaths are not implemented: vertical merchant, vertical customer, horizontal merchant, horizontal customer. Existing resolver covers customer registration ancestry and merchant route attribution only. Do not infer missing customer subpaths.
+- [ ] Commits: a3ce83143b79f1f9bc431cf14d8da6599034eb5d (arithmetic), 2d12f99a53074be29530bf81ed5cf8ee2954da5c (tests), 97b4dce7e14dd023779379cd6430eb2f8490374e (policy documentation). CircleCI for the latest test commit was pending at checkpoint; verify the exact latest branch head before claiming success.
+- [ ] No production migration, settlement, reserve release, payout, historical restatement, or deployment was performed.
