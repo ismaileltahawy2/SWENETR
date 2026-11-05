@@ -644,22 +644,40 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
 
   test("Association partial compensation requires the exact pool projection lineage", () => {
     const cases = [
-      { id: "association-wrong-allocation-link", sql: "UPDATE association_pool_rewards SET allocation_id = 'allocation-other' WHERE id = 'association-pool-1'" },
-      { id: "association-wrong-order-link", sql: "UPDATE association_pool_rewards SET order_id = 'order-other' WHERE id = 'association-pool-1'" },
-      { id: "association-wrong-merchant-link", sql: "UPDATE association_pool_rewards SET merchant_id = 'merchant-other' WHERE id = 'association-pool-1'" },
+      {
+        id: "association-wrong-allocation-link",
+        sourceId: "association-reward-1",
+        poolId: "association-pool-1",
+        mismatchSql: "UPDATE association_pool_rewards SET allocation_id = 'allocation-other' WHERE id = 'association-pool-1'",
+        restoreSql: "UPDATE association_pool_rewards SET allocation_id = 'allocation-1' WHERE id = 'association-pool-1'",
+      },
+      {
+        id: "association-wrong-order-link",
+        sourceId: "association-wrong-minor",
+        poolId: "association-pool-wrong-minor",
+        mismatchSql: "UPDATE association_pool_rewards SET order_id = 'order-other' WHERE id = 'association-pool-wrong-minor'",
+        restoreSql: "UPDATE association_pool_rewards SET order_id = 'order-2' WHERE id = 'association-pool-wrong-minor'",
+      },
+      {
+        id: "association-wrong-merchant-link",
+        sourceId: "association-wrong-currency",
+        poolId: "association-pool-wrong-currency",
+        mismatchSql: "UPDATE association_pool_rewards SET merchant_id = 'merchant-other' WHERE id = 'association-pool-wrong-currency'",
+        restoreSql: "UPDATE association_pool_rewards SET merchant_id = 'association-beneficiary' WHERE id = 'association-pool-wrong-currency'",
+      },
     ] as const;
 
     for (const mismatch of cases) {
-      db.query(mismatch.sql).run();
+      db.query(mismatch.mismatchSql).run();
       insertClaim({
         id: mismatch.id,
         sourceType: "association_reward_tahawy",
-        sourceId: "association-reward-1",
+        sourceId: mismatch.sourceId,
         account: "association-beneficiary",
       });
       expect(() => insertPartial(`${mismatch.id}-partial`, mismatch.id, "1"))
         .toThrow(/exact held source beneficiary and financial context/);
-      db.query("UPDATE association_pool_rewards SET allocation_id = 'allocation-1', order_id = 'order-1', merchant_id = 'association-beneficiary' WHERE id = 'association-pool-1'").run();
+      db.query(mismatch.restoreSql).run();
     }
   });
 
