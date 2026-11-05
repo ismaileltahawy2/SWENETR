@@ -188,6 +188,7 @@ if (!batchRestatementHandler.includes('createServerFn({ method: "GET" })') ||
     !batchRestatementHandler.includes("row.order_status !== \"fulfilled\"") ||
     !batchRestatementHandler.includes("cashCollectedMinor: null") ||
     !batchRestatementHandler.includes("writesPerformed: false as const") ||
+    !batchRestatementHandler.includes("receivablePostingEnabled: false as const") ||
     !batchRestatementHandler.includes("settlementEnabled: false as const") ||
     /INSERT INTO|UPDATE\s+commission_|DELETE FROM/.test(batchRestatementHandler) ||
     !commerceSecurityTests.includes("historical batch restatement preview is owner-only, paginated, and never posts financial entries")) {
