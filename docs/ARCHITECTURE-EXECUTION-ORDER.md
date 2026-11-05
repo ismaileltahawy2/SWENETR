@@ -394,3 +394,11 @@ Before implementing journey schema or resolver:
 3. Terminalize only the bound session atomically with pre-allocation cancellation or successful fulfillment; preserve reusable route edges unchanged.
 4. Add Worker/D1 failure-injection and shared-edge reuse tests.
 5. Keep rejection, expiry/abandonment, return/refund and compensation out of scope until separately decided and designed.
+
+## Journey schema implementation checkpoint — 2026-11-05
+
+Migration `0136_stockout_route_journey_sessions.sql` now adds order-scoped journey sessions, ordered hops, append-only journey events, and nullable journey references on existing order-intent/fulfilled-evidence rows. It enforces same-session contiguous handoff, path identity continuity, max four merchant positions, immutable journey evidence, and guarded resolved → order_pending → fulfilled/cancelled transitions. Reusable route edges remain unchanged and can be shared by independent sessions.
+
+SQLite migration regressions cover shared-edge reuse, invalid handoff rejection, and append-only facts. CI passed on `4de6bcca8daf9237903a08f3200b0a324228ab4e`.
+
+**Next:** integrate session binding into route-aware order creation, then cancellation and fulfillment batches; add Worker/D1 failure-injection and lifecycle tests. The migration is not a runtime feature by itself, and no production migration was run.
