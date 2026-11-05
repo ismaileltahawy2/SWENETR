@@ -86,6 +86,43 @@ async function readExisting(
 }
 
 /**
+ * Reuse an existing conversion using only immutable business identity.
+ * Stored precision and target amount remain authoritative for historical rows.
+ */
+async function readExistingForRetry(
+  db: CurrencyConversionDatabase,
+  requested: Pick<CurrencyConversionPayload, "purpose" | "referenceType" | "referenceId" | "rateSnapshotId" | "sourceAmountMinor" | "sourceCurrency" | "targetCurrency">,
+): Promise<ExistingCurrencyConversion | null> {
+  const existing = await readExisting(db, {
+    ...requested,
+    targetAmountMinor: 0n,
+    sourceMinorDigits: 0,
+    targetMinorDigits: 0,
+    roundingRule: "half_up",
+    conversionRuleVersion: "fx-minor-units-v1",
+  });
+  if (!existing) return null;
+
+  const snapshot = await db.prepare(`
+    SELECT source_currency, target_currency
+    FROM exchange_rate_snapshots WHERE id = ? LIMIT 1
+  `).bind(requested.rateSnapshotId)
+    .first<{source_currency:string;target_currency:string}>();
+  if (!snapshot) throw new Error("Referenced exchange-rate snapshot does not exist");
+
+  if (
+    existing.sourceAmountMinor !== requested.sourceAmountMinor ||
+    existing.sourceCurrency !== requested.sourceCurrency ||
+    existing.targetCurrency !== requested.targetCurrency ||
+    snapshot.source_currency !== requested.sourceCurrency ||
+    snapshot.target_currency !== requested.targetCurrency
+  ) {
+    throw new Error("Existing conversion conflicts with the authorized business snapshot");
+  }
+  return existing;
+}
+
+/**
  * Persist an immutable FX conversion for reporting/comparison only.
  *
  * The caller must authenticate and authorize the business reference before
@@ -108,6 +145,9 @@ export async function persistCurrencyConversion(
   }
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
+
+  const prior = await readExistingForRetry(db, requested);
+  if (prior) return { outcome: "reused", record: prior };
 
   const snapshotRow = await db.prepare(`
     SELECT id, source_currency, target_currency,
