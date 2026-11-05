@@ -96,6 +96,7 @@ if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
     !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
     !orderHandler.includes('if (product.currency !== "EGP")') ||
     !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
+    !orderHandler.includes("AND o.commission_snapshot_required=1 AND o.buyer_payable_total_minor IS NOT NULL") ||
     !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
