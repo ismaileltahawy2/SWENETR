@@ -74,26 +74,25 @@ describe("referral settlement destination projection", () => {
     }]);
   });
 
-  test("keeps different surplus reasons as separate destinations", () => {
+  test("routes the complete referral pool to the only verified horizontal path", () => {
     const plan = buildReferralSettlementPlan({
       allocationReferralShareMinor: 8,
-      referralTreeShareMinor: 3,
-      transactionReferralShareMinor: 5,
+      referralTreeShareMinor: 0,
+      transactionReferralShareMinor: 8,
       verifiedRootToLeafUserIds: [],
       verifiedEligibleMerchantIds: ["merchant-a","merchant-b"],
     });
     const result = buildReferralSettlementDestinations({
-      orderId: "order-mixed", allocationId: "allocation-mixed", currency: "EGP",
+      orderId: "order-horizontal-only", allocationId: "allocation-horizontal-only", currency: "EGP",
       ruleVersion: "commission-split-v2-50-20-20-10",
-      customerUserId: "user-mixed", executingMerchantId: "merchant-c",
-      evidenceSha256: digest, journeySessionId: "journey-mixed", journeySnapshotSha256: digest,
+      customerUserId: "user-horizontal-only", executingMerchantId: "merchant-c",
+      evidenceSha256: digest, journeySessionId: "journey-horizontal-only", journeySnapshotSha256: digest,
       ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
       fulfilledJourneyHops: hops, plan,
     });
-    expect(result.budgetSurplusDestinations).toEqual([
-      { reason: "no_referral_attribution", amountMinor: 3, componentAmounts: [{ componentKey: "referral_tree", amountMinor: 3 }] },
-      { reason: "referral_minor_unit_remainder", amountMinor: 1, componentAmounts: [{ componentKey: "transaction_referral", amountMinor: 1 }] },
-    ]);
+    expect(result.transactionRewards.map(item=>[item.beneficiaryMerchantId,item.amountMinor]))
+      .toEqual([["merchant-a",4],["merchant-b",4]]);
+    expect(result.budgetSurplusDestinations).toEqual([]);
     expect(result.totalReclassifiedMinor).toBe(8);
   });
 
