@@ -381,6 +381,16 @@ test("commission allocation schema inventory captures rebuild dependencies and a
       "commission_referral_settlements",
       "commission_reserve_reclassifications",
     ]) expect(dependentTables.has(name)).toBe(true);
+    const allTables = db.query("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
+      .all().map((row) => (row as { name: string }).name);
+    for (const tableName of allTables) {
+      const escapedName = tableName.replace(/'/g, "''");
+      const foreignKeys = db.query("PRAGMA foreign_key_list('" + escapedName + "')")
+        .all() as Array<{ table: string; on_delete: string }>;
+      for (const foreignKey of foreignKeys.filter((item) => item.table === "commission_allocations")) {
+        expect(foreignKey.on_delete).not.toBe("CASCADE");
+      }
+    }
 
     const tableSql = db.query(
       "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_allocations'",
