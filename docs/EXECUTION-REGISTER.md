@@ -2146,3 +2146,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added a pure resolver boundary for order-customer ancestry and unit coverage distinguishing `customer_user_id = NULL` (invalid evidence) from a known customer with no referral edge (`no_referral_attribution`).
 
 - [x] Route-aware order previews now require exactly one order-bound journey session and exactly one fulfillment-evidence row whenever one route intent exists; a session/evidence count mismatch fails closed before hop/snapshot validation.
+
+- [x] Replaced the preview's unbounded full-table referral-edge scan with the bounded server-side ancestry loader. It follows only the order customer's parent chain (maximum depth 64), includes non-verified edge statuses, and fails closed on query errors, duplicate parents, malformed edges or cycles.
