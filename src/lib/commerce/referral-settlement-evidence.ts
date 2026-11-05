@@ -15,6 +15,8 @@ export type ReferralSettlementEvidenceBundle = {
     referralShareMinor: number;
     referralTreeShareMinor: number;
     transactionReferralShareMinor: number;
+    referralTreeShareTahawy: string;
+    transactionReferralShareTahawy: string;
     ruleVersion: string;
   };
   componentAccruals: Array<{
@@ -23,7 +25,7 @@ export type ReferralSettlementEvidenceBundle = {
     orderId: string;
     currency: string;
     status: string;
-    amountMinor: number;
+    amountTahawy: string;
     ruleVersion: string;
   }>;
   referralReserve: {
@@ -33,7 +35,6 @@ export type ReferralSettlementEvidenceBundle = {
     reason: string;
     status: string;
     amountMinor: number;
-    currency: string;
   };
   journey: {
     orderId: string;
@@ -69,7 +70,6 @@ export function validateReferralSettlementEvidence(
   if (
     allocation.currency !== order.currency
     || referralReserve?.allocationId !== allocation.id
-    || referralReserve.currency !== allocation.currency
   ) return fail("currency_mismatch");
 
   const expectedComponents = new Map([
@@ -85,13 +85,15 @@ export function validateReferralSettlementEvidence(
       || item.status !== "held"
       || item.ruleVersion !== allocation.ruleVersion
       || !expectedComponents.has(item.componentKey)
-      || item.amountMinor !== expectedComponents.get(item.componentKey)
+      || item.amountTahawy !== (item.componentKey === "referral_tree" ? allocation.referralTreeShareTahawy : allocation.transactionReferralShareTahawy)
     )
     || new Set(componentAccruals.map((item) => item.componentKey)).size !== 2
   ) return fail("component_accrual_mismatch");
 
   if (
-    !Number.isSafeInteger(allocation.referralShareMinor) || allocation.referralShareMinor < 0
+    !/^\\d+$/.test(allocation.referralTreeShareTahawy)
+    || !/^\\d+$/.test(allocation.transactionReferralShareTahawy)
+    || !Number.isSafeInteger(allocation.referralShareMinor) || allocation.referralShareMinor < 0
     || !Number.isSafeInteger(allocation.referralTreeShareMinor) || allocation.referralTreeShareMinor < 0
     || !Number.isSafeInteger(allocation.transactionReferralShareMinor) || allocation.transactionReferralShareMinor < 0
     || allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor !== allocation.referralShareMinor
