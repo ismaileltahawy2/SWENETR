@@ -3,6 +3,7 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -206,4 +207,105 @@ test("V3 unverified evidence cannot claim completeness and duplicate evidence ID
     evidenceIds: ["same", "same"],
   };
   expect(() => validateReferralV3OrderEvidence(duplicateIds)).toThrow(/unique/);
+});
+
+
+function allPresentV3Evidence() {
+  return {
+    ...validV3OrderEvidence(),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    verticalCustomer: v3Evidence("verified_present", "v3-customer"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalCustomer: v3Evidence("verified_present", "v3-customer"),
+  };
+}
+
+test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:4 weights", () => {
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: allPresentV3Evidence(),
+    verticalPoolMinor: 101,
+    horizontalPoolMinor: 99,
+    verticalMerchantRecipients: [
+      { id: "vm-root", depthFromRoot: 0 },
+      { id: "vm-middle", depthFromRoot: 1 },
+      { id: "vm-leaf", depthFromRoot: 2 },
+    ],
+    verticalCustomerRecipients: [
+      { id: "vc-root", depthFromRoot: 0 },
+      { id: "vc-leaf", depthFromRoot: 1 },
+    ],
+    horizontalMerchantRecipients: [{ id: "hm-first" }, { id: "hm-second" }],
+    horizontalCustomerRecipients: [{ id: "hc-first" }, { id: "hc-second" }],
+  });
+  expect(plan.totalInputMinor).toBe(200);
+  expect(plan.totalAccountedMinor).toBe(200);
+  const verticalMerchant = plan.lines.filter((line) => line.subpath === "vertical_merchant");
+  expect(verticalMerchant.map((line) => line.amountMinor)).toEqual([7, 14, 29]);
+  const horizontalMerchant = plan.lines.filter((line) => line.subpath === "horizontal_merchant");
+  expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([25, 24]);
+});
+
+test("V3 settlement plan holds an uncertain mechanism and never cross-transfers its pool", () => {
+  const evidence = {
+    ...validV3OrderEvidence(),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalCustomer: v3Evidence("unverified", "v3-customer"),
+  };
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: evidence,
+    verticalPoolMinor: 100,
+    horizontalPoolMinor: 200,
+    verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients: [{ id: "hm-one" }],
+    horizontalCustomerRecipients: [],
+  });
+  expect(plan.lines).toContainEqual({
+    subpath: "horizontal_customer", recipientId: null, disposition: "held",
+    amountMinor: 200, depthFromRoot: null,
+  });
+  expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
+  expect(plan.totalAccountedMinor).toBe(300);
+});
+
+test("V3 verified absence sends only its own mechanism pool to Budget Surplus", () => {
+  const evidence = {
+    ...validV3OrderEvidence(),
+    verticalMerchant: v3Evidence("verified_absent", "v3-merchant"),
+    verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalCustomer: v3Evidence("verified_absent", "v3-customer"),
+  };
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: evidence,
+    verticalPoolMinor: 71,
+    horizontalPoolMinor: 29,
+    verticalMerchantRecipients: [],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients: [{ id: "hm-only" }],
+    horizontalCustomerRecipients: [],
+  });
+  expect(plan.lines).toContainEqual({
+    subpath: "vertical_merchant", recipientId: null, disposition: "budget_surplus",
+    amountMinor: 71, depthFromRoot: null,
+  });
+  expect(plan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(29);
+  expect(plan.totalAccountedMinor).toBe(100);
+});
+
+test("V3 TAHAWY settlement conserves bigint pools and uses the same four independent paths", () => {
+  const plan = buildReferralV3SettlementPlanTahawy({
+    orderEvidence: allPresentV3Evidence(),
+    verticalPoolTahawy: 101n,
+    horizontalPoolTahawy: 99n,
+    verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }, { id: "vm-child", depthFromRoot: 1 }],
+    verticalCustomerRecipients: [{ id: "vc-root", depthFromRoot: 0 }],
+    horizontalMerchantRecipients: [{ id: "hm-one" }],
+    horizontalCustomerRecipients: [{ id: "hc-one" }],
+  });
+  expect(plan.totalInputTahawy).toBe("200");
+  expect(plan.totalAccountedTahawy).toBe("200");
+  expect(plan.lines.reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n)).toBe(200n);
 });
