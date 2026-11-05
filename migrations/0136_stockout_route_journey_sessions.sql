@@ -124,6 +124,16 @@ WHEN NOT EXISTS (
           AND prior.manufacturing_year = NEW.manufacturing_year
       ))
     )
+    AND NOT EXISTS (
+      SELECT 1 FROM stockout_route_chain_hops visited
+      WHERE visited.journey_id = NEW.journey_id
+        AND (
+          visited.original_product_id = NEW.receiving_product_id
+          OR visited.receiving_product_id = NEW.receiving_product_id
+          OR visited.original_merchant_id = NEW.receiving_merchant_id
+          OR visited.receiving_merchant_id = NEW.receiving_merchant_id
+        )
+    )
 )
 BEGIN
   SELECT RAISE(ABORT, 'journey hop requires exact same-session predecessor and route snapshot');
