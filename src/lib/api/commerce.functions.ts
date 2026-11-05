@@ -983,6 +983,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
         s.status AS session_status,s.id AS session_id,s.starting_route_id,
         s.resolution_policy_version,s.order_id AS session_order_id,
         s.terminal_hop_id AS session_terminal_hop_id,s.path_snapshot_json,s.path_snapshot_sha256,
+        (SELECT COUNT(*) FROM stockout_route_chain_events je WHERE je.journey_id=s.id AND je.order_id=s.order_id AND je.from_status='order_pending' AND je.to_status='fulfilled' AND je.idempotency_key='journey-fulfilled:' || s.order_id) AS fulfilled_event_count,
         fe.route_id AS evidence_route_id,fe.route_intent_id AS evidence_route_intent_id,fe.allocation_id AS evidence_allocation_id,fe.journey_id AS evidence_journey_id,
         fe.terminal_hop_id AS evidence_terminal_hop_id,
         fe.path_snapshot_sha256 AS evidence_snapshot_sha256
@@ -993,7 +994,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
         intent_id:string;intent_route_id:string;order_id:string;journey_id:string|null;intent_terminal_hop_id:string|null;intent_snapshot_sha256:string|null;
         session_status:string|null;session_id:string|null;starting_route_id:string|null;resolution_policy_version:string|null;
         session_order_id:string|null;session_terminal_hop_id:string|null;path_snapshot_json:string|null;
-        path_snapshot_sha256:string|null;evidence_route_id:string|null;evidence_route_intent_id:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
+        path_snapshot_sha256:string|null;fulfilled_event_count:number;evidence_route_id:string|null;evidence_route_intent_id:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
         evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
       }>(),
     source.customer_user_id
@@ -1002,7 +1003,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   ]);
 
   const reserves = reserveResult.results ?? [];
-  if (reserves.length !== 1) return { ok: false as const, reason: "reserve_mismatch" as const };
+  if (reserves.length > 1 || (source.referral_share_minor === 0 ? reserves.length !== 0 : reserves.length !== 1)) return { ok: false as const, reason: "reserve_mismatch" as const };
   const journeys = journeyResult.results ?? [];
   if (journeys.length > 1) return { ok: false as const, reason: "journey_mismatch" as const };
   let journey: {
@@ -1018,7 +1019,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     const j = journeys[0];
     if (!j.journey_id || !j.session_id || !j.path_snapshot_json || !j.path_snapshot_sha256
       || !j.session_order_id || j.session_order_id !== data.orderId
-      || j.session_status !== "fulfilled" || !j.session_terminal_hop_id
+      || j.session_status !== "fulfilled" || j.fulfilled_event_count !== 1 || !j.session_terminal_hop_id
       || j.intent_terminal_hop_id !== j.session_terminal_hop_id
       || j.evidence_route_intent_id !== j.intent_id
       || j.evidence_route_id !== j.intent_route_id
@@ -1103,14 +1104,14 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
       status:x.status,amountTahawy:x.amount_tahawy,ruleVersion:x.rule_version,
     })),
-    referralReserve:{
+    referralReserve:reserves.length === 1 ? {
       id:reserves[0].id,
       allocationId:reserves[0].allocation_id,
       bucketKey:reserves[0].bucket_key,
       reason:reserves[0].reason,
       status:reserves[0].status,
       amountMinor:reserves[0].amount_minor,
-    },journey,attribution,
+    } : null,journey,attribution,
   };
   const validation = validateReferralSettlementEvidence(evidence);
   if (!validation.ok) return { ok:false as const,reason:validation.reason };
