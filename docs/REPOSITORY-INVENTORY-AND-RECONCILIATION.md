@@ -241,3 +241,75 @@ The following results come from comparing each PR head against its declared base
 ### Current working branch documentation checkpoint
 
 After adding this inventory and updating the architecture/execution register, working branch HEAD is `7ac95c93f894630a554f6956731bbe0629377e3a`. CircleCI `ci/circleci: verify` reports success for this exact documentation checkpoint. This does not clear the failed PR heads above or certify production acceptance.
+
+
+## Exact open-PR reconciliation snapshot — 2026-11-05
+
+All 53 open Draft PRs were individually checked against their current PR base/head SHAs using GitHub compare and exact-head combined status. Ahead/behind are the GitHub compare result for the base SHA and head SHA returned by the PR at inspection time; they are not a merge recommendation. `no status` means no combined status was reported for that exact head, not that checks passed.
+
+| PR | Ahead | Behind | Exact-head CI |
+|---:|---:|---:|---|
+| #72 | 370 | 0 | success |
+| #71 | 72 | 0 | success |
+| #70 | 60 | 0 | failure |
+| #69 | 11 | 0 | success |
+| #68 | 68 | 0 | success |
+| #67 | 22 | 0 | success |
+| #66 | 33 | 0 | failure |
+| #65 | 96 | 0 | success |
+| #64 | 57 | 0 | failure |
+| #60 | 77 | 0 | failure |
+| #57 | 19 | 0 | success |
+| #56 | 16 | 0 | failure |
+| #52 | 26 | 0 | success |
+| #51 | 6 | 0 | failure |
+| #50 | 6 | 0 | failure |
+| #49 | 1 | 0 | failure |
+| #48 | 3 | 0 | failure |
+| #47 | 1 | 0 | failure |
+| #45 | 1 | 0 | failure |
+| #44 | 1 | 0 | failure |
+| #42 | 197 | 0 | failure |
+| #41 | 1 | 0 | success |
+| #40 | 3 | 0 | failure |
+| #39 | 2 | 0 | failure |
+| #38 | 1 | 0 | success |
+| #37 | 9 | 0 | success |
+| #36 | 4 | 0 | success |
+| #35 | 486 | 15 | failure |
+| #31 | 2 | 0 | no status |
+| #30 | 114 | 0 | failure |
+| #29 | 2 | 0 | no status |
+| #28 | 2 | 0 | no status |
+| #27 | 2 | 0 | no status |
+| #26 | 1 | 0 | no status |
+| #25 | 3 | 0 | no status |
+| #24 | 6 | 0 | failure |
+| #23 | 9 | 0 | no status |
+| #21 | 508 | 15 | success |
+| #20 | 15 | 0 | no status |
+| #19 | 3 | 0 | success |
+| #18 | 45 | 0 | success |
+| #17 | 21 | 0 | no status |
+| #15 | 461 | 0 | failure |
+| #13 | 80 | 0 | no status |
+| #12 | 18 | 0 | no status |
+| #11 | 4 | 0 | no status |
+| #10 | 6 | 0 | no status |
+| #9 | 120 | 0 | no status |
+| #8 | 45 | 0 | no status |
+| #7 | 35 | 0 | no status |
+| #5 | 145 | 0 | no status |
+| #4 | 4 | 0 | no status |
+| #2 | 64 | 0 | no status |
+
+### Disposition from this snapshot
+
+- **Do not mass-merge.** Every listed PR remains Draft. Exact-head green status is necessary evidence only; it does not prove integration safety, migration compatibility, or production acceptance.
+- **Explicit failing heads:** #60, #64, #66, #70, #15, #30, #35, #39, #40, #42, #44, #45, #47, #48, #49, #50, #51, #56, #24. (Other failing rows above are included in this exact-head list.)
+- **Large divergence / integration risk:** #21 (508 ahead / 15 behind), #35 (486 / 15), #72 (370 / 0), #15 (461 / 0), #42 (197 / 0), #9 (120 / 0), #30 (114 / 0), #13 (80 / 0), #60 (77 / 0), #71 (72 / 0), #2 (64 / 0), #18 (45 / 0), #8 (45 / 0), #7 (35 / 0). These need source-level ancestry and scope review before retargeting or merge.
+- **No exact-head status reported:** #31, #29, #28, #27, #26, #25, #23, #20, #17, #13, #12, #11, #10, #9, #8, #7, #5, #4, #2. A missing status is not a pass.
+- **Priority sequencing:** resolve security/auth and order lifecycle gates first; then the commerce/fulfillment atomicity lineage; then commission-policy/order snapshot lineage; then the referral/stockout settlement chain. Keep currency precision and reversal design gated until immutable source-version propagation and migration tests are complete.
+- **Known hard blocker:** PRs #65 and #66 both introduce distinct migration files numbered `0150`; they also create overlapping SQL object names. See TRIAGE-015 in `docs/ERROR-TRIAGE.md`. This cannot be fixed by merely changing the test's expected duplicate-prefix list.
+
+This snapshot does not alter any branch, PR, migration, financial record, or deployment. Refresh exact heads and statuses before any future disposition.
