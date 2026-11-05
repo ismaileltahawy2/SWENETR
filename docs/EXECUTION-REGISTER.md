@@ -2614,3 +2614,14 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added a SQLite migration-harness inventory test that asserts the required allocation-attached triggers, allocation index, key dependent foreign-key tables, current table constraints, and `PRAGMA foreign_key_check`.
 - [ ] The inventory assertion is a baseline, not proof that a future rebuild preserves every cross-table trigger or every FK. Before writing a rebuild migration, enumerate all `sqlite_master` triggers/indexes and every table FK referencing `commission_allocations`, including triggers attached to other tables that query it.
 - [ ] The V3 CHECK/insert-guard migration is still not authored. Do not run it against the shared D1 database. First prove a populated disposable migration sequence and preservation of all dependent objects.
+
+
+## V3 role-bound ancestry evidence loader checkpoint — 2026-11-06
+
+- [x] Added `src/lib/commerce/referral-v3-role-ancestry-loader.ts` for role-specific ancestry loading from `referral_tree_edges`. It requires a fulfilled order whose merchant/customer identity matches the requested principal, verifies the principal's `users.role`, and requires every parent/child edge to have that same role.
+- [x] The query keeps NULL-parent sentinel rows visible through LEFT JOIN. A complete empty chain becomes verified absence only after the order identity and principal role are verified; malformed edges, cross-role edges, non-verified statuses, cycles, depth overflow, and database failures remain unverified.
+- [x] Evidence snapshots include order/principal/role and ordered edge facts and are SHA-256 hashed before being returned. Root-to-leaf beneficiary IDs and edge IDs are returned separately.
+- [x] Added tests for merchant ancestry ordering, customer verified absence, cross-role rejection, order binding, and database read failure.
+- [ ] This loader is not wired into the V3 fulfillment or replay path. The existing V2 writer still uses the older customer ancestry loader; no V3 allocation is activated.
+- [ ] Horizontal customer journey still has no independently persisted source table/loader. Do not infer it from the merchant journey, registration ancestry, or `referral_code`; this remains a required source-design gate.
+- [ ] Exact-head CI execution remains pending/unverified. No settlement, payout, production migration, restatement, or deployment was performed.
