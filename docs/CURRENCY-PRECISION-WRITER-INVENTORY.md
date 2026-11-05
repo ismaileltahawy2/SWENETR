@@ -625,3 +625,10 @@ CircleCI passed on exact commit `00464a278ff5678838d061a5c4dce262650bf6a8`. This
 ### Final read-model guard verification — 2026-11-05
 
 The merchant dashboard, public catalogue, and owner Budget Surplus read paths now fail closed rather than formatting unsupported non-EGP amounts using the runtime's default exponent. The merchant dashboard shows a fulfilled-order count rather than a monetary scalar; legacy order rows and non-EGP product prices render raw minor units with a warning. Budget Surplus summaries are count-only by currency/bucket and detailed entries remain raw minor units. The exact adaptation-guard commit `7d466311fffcccd9ea130451c1553bb66bb76653` passed CircleCI, as did the corresponding API/UI commits `b655e8209553677f7eaa4752454c880818102862`, `b3693a0787976fd2d5ebaa51a8911c2d0538294c`, `15ae09402bfdc17a63a67a7a0e1ca667fde18fd2`, and `b734c4a76b4def758fb56b2a3cbe367fa36f3e8c`.
+
+
+### Exact minor-unit transport in owner and merchant views — 2026-11-05
+
+- Merchant dashboard order rows now carry `total_minor` as decimal text at the API boundary (`CAST(... AS TEXT)`), avoiding JSON/JavaScript number precision loss for legacy 64-bit integer values. The UI converts only a safe, snapshot-required EGP value for formatting; every other row remains raw text with a precision warning.
+- Owner Budget Surplus detail rows likewise return `amount_minor` as decimal text and render it without `Number` or locale conversion. Currency/bucket summaries remain count-only.
+- The local Worker/D1 RPC security harness now asserts the legacy USD order's `total_minor` is serialized as text and that no cross-currency `salesMinor` scalar is returned. Exact commit `4dee37423c6f359149eb4ccfef90a1365448cf66` passed CircleCI.
