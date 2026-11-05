@@ -421,3 +421,20 @@ When a listing-edit workflow is introduced, it must update price, currency, expo
 The public product list and merchant dashboard currently return/display price and currency without a stored exponent/release. The inspected dashboard formatter uses `Intl.NumberFormat` currency defaults, while the writer inventory separately records fixed-two-digit storefront/merchant formatting and runtime-Intl owner formatting. Before supporting any currency beyond the currently hard-coded EGP path, every product/order response and display consumer must receive the stored precision context; runtime ICU metadata is formatting fallback only for explicitly identified legacy display, never accounting authority.
 
 This follow-up is an API/UI inventory result only. It does not add a product-edit endpoint, change the owner's future-order-only policy, or enable additional currencies.
+
+
+### Arithmetic-bound correction after database-cap review — 2026-11-05
+
+The earlier v2 blueprint recommended removing every SQLite `SUM` and JavaScript `Number` from settlement conservation. A focused review of migrations `0067`, `0083`, `0103`, `0104`, `0122`, and `0148` narrows that statement:
+
+- Allocation minor-unit amounts are constrained to exact safe integers (maximum 9,007,199,254,740,991) by `0083`.
+- Referral-tree and transaction-referral rewards are individually safe-integer bounded and have component caps (`0067`); the aggregate reward/reserve/Surplus caps (`0103`/`0104`) constrain their combined per-allocation total to `commission_allocations.referral_share_minor`.
+- Referral reclassification rows are individually bounded and capped against both the source reserve and each allocation component (`0122`). Settlement commit requires the reclassification sum and destination sums to equal that same reserve/allocation cap.
+- Referral path rows are individually safe-integer bounded; the `0148` commit guard requires path totals to equal their aggregate rewards, which are themselves inside the referral allocation cap.
+- Therefore, for these correctly enforced **single-allocation** totals, the mathematical maximum is at most the safe-integer allocation cap: it is below SQLite's signed 64-bit SUM limit and within JavaScript's exact integer range. A blanket claim that these bounded per-allocation SUM/Number operations necessarily overflow would be inaccurate.
+
+Revised acceptance rule: the settlement writer may retain a bounded per-allocation SQL `SUM` and exact JavaScript number comparison only if every included row family is covered by an enforced source/component cap, every row remains an exact safe integer, and D1 tests prove direct-SQL attempts and concurrent inserts cannot bypass those caps. The readback must reject missing/extra rows and verify the cap source before trusting the aggregate. Prefer decimal-text + BigInt when it simplifies the proof, but it is not a mandatory replacement solely because `SUM` is used.
+
+This correction does **not** apply to unbounded lifetime/dashboard aggregates grouped across allocations, currencies, precision releases, or accounts. Those totals need bounded pagination/exact decimal-text + BigInt aggregation (or another explicitly bounded aggregation contract); they must not be silently cast to JavaScript Number. It also does not solve the separate currency-tuple propagation gap: every sum must first be scoped to one exact immutable currency/exponent/release tuple.
+
+The earlier blueprint's BigInt approach remains a valid stronger design option, but its absolute prohibition on all per-allocation `SUM`/safe-integer `Number` use is superseded by this source-cap qualification. This is a documentation correction only; no SQL, writer, migration, or test was changed.
