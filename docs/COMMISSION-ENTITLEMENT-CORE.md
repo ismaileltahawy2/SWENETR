@@ -14,7 +14,7 @@ This is a fixed financial policy. No code, agent, migration, test, or automated 
 The two referral mechanisms are separate components and ledgers. They must not be combined into a discretionary 40% pool or paid twice.
 
 ## Referral tree
-For each qualifying transaction, referral-code attribution must be verified. In the ancestry chain, each parent is entitled to half of the child account's referral-tree entitlement, recursively up the verified tree. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The whole tree must reconcile to the 20% tree component. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
+For each qualifying transaction, referral-code attribution must be verified. In the verified ancestry chain, each lower level receives half of the immediately higher level's entitlement (root-to-leaf relative weights 1 : 1/2 : 1/4 : 1/8 …). The older/higher referrer receives twice the next lower participant's share. Normalize these rational weights to integer weights for deterministic largest-remainder allocation. Store the ancestry snapshot and each participant's individual amount, depth, evidence, state and rule version. Prevent cycles, self-referrals, duplicate ancestry and duplicate payouts. The whole tree must reconcile to the 20% tree component. Ambiguous attribution is reserved for review; only confirmed unearned amounts go to the separate Budget Surplus ledger.
 
 ## Transaction referral
 The transaction-referral component is 20% of total commission, divided equally among verified distinct merchants entitled to the qualifying completed sale/reroute. Deduplicate merchants and exclude self-purchases, duplicate claims, cancelled/returned/reversed orders and fraud. Record indivisible remainders explicitly; never change the project's 50%.
@@ -251,7 +251,7 @@ The vertical referral mechanism has two independent subpaths:
 
 If both subpaths have verified eligible participants, each receives its configured 10%. If only one subpath exists and is verified, that available subpath receives the complete vertical 20%. If neither subpath has an eligible participant, the complete vertical 20% is recorded to SWENETR Budget Surplus with the correct no-beneficiary reason. Invalid, incomplete, or unverified evidence is not proof of absence and must remain held for review rather than being reallocated or sent to surplus.
 
-Vertical-chain distribution preserves the owner's prior weighting rule: each lower level receives twice the immediately higher level's weight (1:2:4:8… from the oldest/root participant toward the newest eligible participant), using deterministic integer apportionment and exact conservation. The account whose own registration is being attributed is not its own referrer.
+Vertical-chain distribution preserves the owner's prior weighting rule: each lower level receives half of the immediately higher level's entitlement (1:1/2:1/4:1/8… from the oldest/root participant toward the newest eligible participant). Normalize to integer weights (for a three-person chain: 4:2:1), then use deterministic integer apportionment and exact conservation. The account whose own registration is being attributed is not its own referrer.
 
 ### Horizontal referral — 20% of total commission
 
