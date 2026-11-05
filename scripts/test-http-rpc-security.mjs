@@ -1180,21 +1180,32 @@ VALUES
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
   console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
 
-  const previewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", fulfillmentReplayStateQuery]);
-  const nonOwnerReferralPreview = await getServerFunction(referralEvidencePreviewId, { cookie: "swenetr_session=rpc-session-merchant-b" });
-  if (nonOwnerReferralPreview.response.status >= 500 || nonOwnerReferralPreview.okValue?.s !== 3) {
+  const previewStateQuery = "SELECT (SELECT COUNT(*) FROM orders WHERE status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries);";
+  const previewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const nonOwnerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (nonOwnerReferralPreview.response.status >= 500
+    || !nonOwnerReferralPreview.body.includes("معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط")
+    || nonOwnerReferralPreview.body.includes("readOnly")) {
     throw new Error("Non-owner was not denied the private referral evidence preview: " + nonOwnerReferralPreview.body.slice(0, 900));
   }
-  const ownerReferralPreview = await getServerFunction(referralEvidencePreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (ownerReferralPreview.response.status >= 500 || ownerReferralPreview.okValue?.s !== 2
-    || !ownerReferralPreview.body.includes("readOnly") || !ownerReferralPreview.body.includes("settlementExecuted")) {
+  const ownerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerReferralPreview.response.status >= 500 || !ownerReferralPreview.body.includes("readOnly")
+    || !ownerReferralPreview.body.includes("settlementExecuted")) {
     throw new Error("Configured owner could not read the read-only referral evidence preview: " + ownerReferralPreview.body.slice(0, 1200));
   }
-  const previewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", fulfillmentReplayStateQuery]);
-  if (previewStateAfter !== previewStateBefore) {
-    throw new Error("Referral evidence preview mutated order, stock, commission, reserve or accrual state: before=" + previewStateBefore + " after=" + previewStateAfter);
+  const oneHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (oneHopReferralPreview.response.status >= 500 || !oneHopReferralPreview.body.includes("readOnly")) {
+    throw new Error("Configured owner could not verify a one-hop stockout journey: " + oneHopReferralPreview.body.slice(0, 1200));
   }
-  console.log("[http-rpc-security] referral evidence preview denied non-owners, allowed configured owner and preserved financial/order state.");
+  const multiHopReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (multiHopReferralPreview.response.status >= 500 || !multiHopReferralPreview.body.includes("readOnly")) {
+    throw new Error("Configured owner could not verify a multi-hop stockout journey: " + multiHopReferralPreview.body.slice(0, 1200));
+  }
+  const previewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (previewStateAfter !== previewStateBefore) {
+    throw new Error("Referral evidence previews mutated order, stock, commission, reserve, reward or accrual state: before=" + previewStateBefore + " after=" + previewStateAfter);
+  }
+  console.log("[http-rpc-security] referral evidence preview denied non-owners; owner verified ordinary, one-hop and multi-hop orders without financial writes.");
 
   const failedFulfillment = await postServerFunction(id, { orderId: "rpc-order-fulfill-failure", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (failedFulfillment.response.status >= 500 || !(failedFulfillment.okValue?.t === 2 && failedFulfillment.okValue?.s === 3)) {
