@@ -2414,3 +2414,10 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Owner Budget Surplus no longer sums minor-unit amounts by currency/bucket or formats them through `Intl`. The summary is count-only; detail rows show raw minor units with a provenance warning. API commit `b655e8209553677f7eaa4752454c880818102862` and UI commit `b3693a0787976fd2d5ebaa51a8911c2d0538294c` passed CircleCI.
 - [x] Adaptation checks now protect the merchant/public dashboard and owner ledger precision boundaries. Exact commit `7d466311fffcccd9ea130451c1553bb66bb76653` passed CircleCI.
 - [ ] No currency registry/source-time tuple was added in this slice. Historical rows remain unverified; no monetary backfill, FX settlement, receivable posting, payout, or production data change occurred.
+
+
+## Read-model precision guard verification — 2026-11-05
+
+- [x] Exact adaptation guard commit `7d466311fffcccd9ea130451c1553bb66bb76653` passed CircleCI. It requires the merchant dashboard to return fulfilled-order counts rather than cross-currency minor-unit sums; it also requires raw-minor warnings for legacy/non-EGP rows and rejects `Intl` formatting in the owner Budget Surplus ledger.
+- [x] The full local Worker/D1 RPC harness commit `873824c43b1adfe65c31d2634e58b65db8192e26` passed CircleCI and verifies the merchant dashboard response has a fulfilled-order count and no `salesMinor` monetary scalar.
+- [ ] This is a precision-safety UI/read-model boundary only. It does not supply immutable currency digits/release IDs; the registry/source-time tuple remains the next P0 implementation gate.
