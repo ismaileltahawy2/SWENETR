@@ -1320,8 +1320,8 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
       beneficiaryMerchantId: reward.beneficiaryMerchantId,
       referredToMerchantId: reward.referredToMerchantId,
       amountMinor: reward.amountMinor,
-      currency: source.allocation_currency,
-      ruleVersion: source.rule_version,
+      currency,
+      ruleVersion,
       eligibilitySnapshot: reward.eligibilitySnapshot,
     });
   }
