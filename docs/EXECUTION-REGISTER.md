@@ -2501,19 +2501,22 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [ ] Remote/production D1 migration and concurrency verification remains open; payout/release remain disabled.
 
 
-## Provisional referral-channel availability implementation — owner decision pending — 2026-11-05
+## Owner clarification: two independent 20% referral mechanisms — 2026-11-05
 
-- [x] Branch code preserves the configured component amounts when both channels exist and combines the two configured referral component amounts when exactly one channel exists.
-- [x] Branch code preserves both component identities when neither channel exists; invalid/unverified evidence does not trigger reallocation.
-- [x] Pure and Worker/D1 tests cover tree-only, one-hop route-only, multi-hop A→B→C (A/B rewarded, final C excluded), both paths absent, both paths present, and unverified evidence.
-- [ ] **Financial policy approval remains blocked:** the canonical commission core defines separate 20% registration-tree and 20% transaction-referral components (50/20/20/10) and prohibits combining them into a discretionary 40% pool. The provisional single-path behavior combines those components. Earlier notes also describe a 20%-total referral component. Owner decision required before V2 is considered approved or activated.
-- [ ] Do not merge, deploy, migrate production, settle, pay, or restate financial records under V2 until policy, code, tests, and documentation are reconciled.
+- [x] Owner confirmed vertical referral = 20% total, split 10% merchant path + 10% customer path.
+- [x] Owner confirmed horizontal referral = 20% total, split 10% merchant path + 10% customer path.
+- [x] If one subpath is absent, its 10% is reassigned only to the other available subpath within the same mechanism; if both subpaths are absent, that mechanism's 20% goes to Budget Surplus.
+- [x] Vertical and horizontal mechanisms remain separate; no cross-transfer of their 20% pools is allowed.
+- [x] Existing vertical weighting remains 1:2:4:8…; horizontal merchant-route shares remain equal among eligible prior merchants, excluding the final executing merchant.
+- [ ] Implementation gap: current code has customer registration ancestry and horizontal merchant-route evidence only; it does not yet model all four subpaths.
+- [ ] Current V2 helper and 0157 insert guard encode the superseded cross-mechanism transfer behavior. Preserve old immutable rows; add a new append-only policy version and corrected evidence/writer/replay implementation before new production allocations.
+- [ ] No production migration, settlement, payout, or retroactive restatement is authorized by this clarification alone.
 
 
 ## Referral channel rule versioning — 2026-11-05
 
 - [x] Added additive migration `0155_referral_channel_rule_version.sql` after existing 0153–0154 migrations; removed the initially drafted out-of-order 0137 filename before finalizing.
-- [x] Existing allocations default to immutable V1 fixed 10% + 10%; new fulfillment allocations on this branch explicitly persist provisional V2 full-share-to-sole-verified-path. This is implementation evidence, not financial approval.
+- [x] Existing allocations default to immutable V1; branch-created V2 snapshots are immutable but encode a now-superseded cross-mechanism transfer rule. They remain historical implementation evidence only; do not rewrite them.
 - [x] Fulfillment replay and settlement evidence validation honor the stored rule version rather than applying current policy to historical allocations.
 - [x] Local D1 smoke test checks the new column and V1 default; Worker RPC test checks the V2 value on a newly fulfilled allocation.
 - [ ] Remote/production D1 migration and historical-row sampling remain unverified; no payout/release or retroactive financial restatement enabled.
@@ -2522,7 +2525,7 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Added migration `0156_commission_referral_channel_rule_version_immutable.sql` to prohibit changing the channel rule version after allocation creation.
 - [x] D1 schema smoke check asserts the immutability trigger exists; Worker RPC integration test attempts a direct SQL rewrite of a committed V2 allocation and requires rejection.
 
-- [x] Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`: historical rows retain V1; all new allocations must explicitly persist V2. D1 smoke check asserts the insert guard.
+- [x] Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`; its V2-only insert guard is now a known blocker because the owner clarified a different four-subpath policy. A later append-only migration must replace this guard with the corrected rule version before new writes are enabled.
 
 - [x] Bound the terminal stockout-route hop to the exact executing order product and canonical product before treating the horizontal merchant channel as verified.
 
