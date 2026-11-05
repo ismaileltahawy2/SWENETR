@@ -398,6 +398,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
   const referralEvidencePreviewId = findRpcId("getOwnerReferralSettlementEvidencePreview");
   const referralMaterializeId = findRpcId("materializeOwnerReferralEntitlements");
+  const referralAuditId = findRpcId("getOwnerReferralSettlementAudit");
   const merchantDashboardId = findRpcId("getMerchantDashboard");
   const legacyOrderSnapshotGapPreviewId = findRpcId("getOwnerLegacyOrderCommissionSnapshotGapPreview");
   const batchRestatementPreviewId = findRpcId("getOwnerCommissionRateRestatementBatchPreview");
@@ -1744,6 +1745,55 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Multi-hop referral settlement replay was not idempotent: " + settlementMultiHopReplay.body.slice(0, 1000));
   }
   console.log("[http-rpc-security] multi-hop A-to-B-to-C settlement split the horizontal reward between A and B, excluded executing merchant C, and kept all entitlements held.");
+
+  const multiHopAuditStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
+  const nonOwnerReferralAudit = await postServerFunction(referralAuditId,
+    { orderId: settlementMultiHopOrderId },
+    { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (nonOwnerReferralAudit.response.status >= 500
+    || !nonOwnerReferralAudit.body.includes("مراجعة تسوية الإحالات متاحة لصاحب المشروع فقط")) {
+    throw new Error("Non-owner could read the private referral settlement audit: " + nonOwnerReferralAudit.body.slice(0, 1000));
+  }
+  const ownerReferralAudit = await postServerFunction(referralAuditId,
+    { orderId: settlementMultiHopOrderId },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (ownerReferralAudit.response.status >= 500 || !ownerReferralAudit.body.includes('"readOnly":true')
+    || !ownerReferralAudit.body.includes('"conserved":true')
+    || !ownerReferralAudit.body.includes('"expectedReferralShareMinor":10')
+    || !ownerReferralAudit.body.includes('"reclassifiedMinor":10')
+    || !ownerReferralAudit.body.includes('"transactionReferral":5')
+    || !ownerReferralAudit.body.includes('"referralTree":5')) {
+    throw new Error("Owner referral settlement audit did not report exact component conservation: " + ownerReferralAudit.body.slice(0, 1400));
+  }
+  const multiHopAuditStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
+  if (multiHopAuditStateAfter !== multiHopAuditStateBefore) {
+    throw new Error("Read-only referral settlement audit changed financial state: before=" + multiHopAuditStateBefore + " after=" + multiHopAuditStateAfter);
+  }
+
+  const immutableSettlementSql = [
+    "UPDATE commission_referral_settlements SET attribution_snapshot='tampered' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + settlementMultiHopOrderId + "');",
+    "UPDATE commission_reserve_reclassifications SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + settlementMultiHopOrderId + "');",
+    "DELETE FROM commission_reserve_reclassifications WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + settlementMultiHopOrderId + "');",
+    "DELETE FROM commission_referral_settlements WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='" + settlementMultiHopOrderId + "');",
+  ];
+  for (const sql of immutableSettlementSql) {
+    let rejected = false;
+    try {
+      runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sql]);
+    } catch {
+      rejected = true;
+    }
+    if (!rejected) throw new Error("Committed referral settlement immutability guard accepted a direct mutation: " + sql);
+  }
+  const multiHopAuditStateAfterTamperAttempts = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='" + settlementMultiHopOrderId + "')||'|'||(SELECT COALESCE(SUM(amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='" + settlementMultiHopOrderId + "' AND r.bucket_key='referral');"]);
+  if (multiHopAuditStateAfterTamperAttempts !== multiHopAuditStateBefore) {
+    throw new Error("Rejected direct mutation changed committed referral settlement facts.");
+  }
+  console.log("[http-rpc-security] owner-only read-only settlement audit proved component conservation; committed header/reclassification facts rejected direct update/delete attempts.");
+
 
 
 
