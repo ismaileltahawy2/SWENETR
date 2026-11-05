@@ -200,6 +200,7 @@ INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
   ('rpc-order-fulfill','rpc-product-fulfill','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending');
+UPDATE orders SET customer_user_id='rpc-customer-a' WHERE id='rpc-order-fulfill';
 INSERT INTO orders
   (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
 VALUES
@@ -1211,6 +1212,18 @@ VALUES
   if (previewStateAfterValidReads !== previewStateBefore) {
     throw new Error("Valid read-only referral previews changed financial facts: before=" + previewStateBefore + " after=" + previewStateAfterValidReads);
   }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-held-edge','rpc-merchant-b','rpc-customer-a','TEST-HELD','held','referral-tree-v1-parent-half-child');"]);
+  const heldAncestryStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const heldAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (heldAncestryPreview.response.status >= 500 || !heldAncestryPreview.body.includes("attribution_invalid")
+    || heldAncestryPreview.body.includes("readOnly")) {
+    throw new Error("Held registration ancestry was not rejected by the evidence preview: " + heldAncestryPreview.body.slice(0, 1200));
+  }
+  const heldAncestryStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (heldAncestryStateAfter !== heldAncestryStateBefore) throw new Error("Rejected held-ancestry preview changed financial facts.");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER trg_referral_tree_edge_no_delete; DELETE FROM referral_tree_edges WHERE id='rpc-preview-held-edge';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_commission_reserves_financial_facts_immutable; UPDATE commission_reserves SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND bucket_key='referral';"]);
   const tamperedReserveStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
