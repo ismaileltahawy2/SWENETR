@@ -1958,3 +1958,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Traced the exact filter interaction: when B stocks out, A → B is omitted by the public query's `receiving.stock>0` filter; B → C is not offered for selected product B because the storefront dropdown matches `receiving_product_id` to B, while B → C receives into C.
 - [x] Recorded the failure path and required terminal-product resolution in `docs/P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md`.
 - **Boundary:** confirmed by source inspection; no API/UI behavior changed. Multi-hop routing remains unimplemented.
+
+
+## Stockout multi-hop runtime contract review — 2026-11-05
+
+- [x] Rechecked the current branch source against the journey-session design. Confirmed that the public option API returns individual route edges, storefront submits one `stockoutRouteId`, `placeOrder` accepts/validates one edge, and pending/fulfilled evidence each bind one `route_id`.
+- [x] Added the runtime/API contract required before multi-hop attribution to `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`: server-resolved journey preview, opaque session binding, idempotency-bound immutable path snapshot, exact hop handoff validation, and same-session fulfillment evidence.
+- [ ] **P1 / implementation not started:** add journey/session schema and migration-compatible order-intent/evidence relations; update API, storefront, and worker flow as one ordered change set. Do not enable multi-hop reward attribution while single-edge contracts remain active.
+- [ ] **Acceptance open:** authenticated Worker/D1 tests for shared reusable edges across independent customers, A→B→C, stock and notification races, ambiguous downstream choices, path substitution on retry, immutable evidence, and atomic rollback after an early batch write.
+- [ ] Existing single-edge behavior remains unchanged; no route reward writer, settlement, payout, or production activation is authorized by this review.
+
