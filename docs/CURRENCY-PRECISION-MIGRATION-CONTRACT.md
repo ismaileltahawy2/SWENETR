@@ -438,3 +438,19 @@ Revised acceptance rule: the settlement writer may retain a bounded per-allocati
 This correction does **not** apply to unbounded lifetime/dashboard aggregates grouped across allocations, currencies, precision releases, or accounts. Those totals need bounded pagination/exact decimal-text + BigInt aggregation (or another explicitly bounded aggregation contract); they must not be silently cast to JavaScript Number. It also does not solve the separate currency-tuple propagation gap: every sum must first be scoped to one exact immutable currency/exponent/release tuple.
 
 The earlier blueprint's BigInt approach remains a valid stronger design option, but its absolute prohibition on all per-allocation `SUM`/safe-integer `Number` use is superseded by this source-cap qualification. This is a documentation correction only; no SQL, writer, migration, or test was changed.
+
+
+### Existing SQLite test harness and fixture compatibility inventory — 2026-11-05
+
+A test-source scan found the main compatibility points for a future additive tuple migration:
+
+- `tests/order-placement-stock-claim.test.ts` uses a compact hand-built SQLite schema and independently reproduces the product pre-read / conditional stock decrement. Its stale-snapshot scenarios currently cover owner, price, currency and canonical identity; add exponent and definition-release race cases there.
+- `tests/order-fulfillment-idempotency.test.ts` applies all numbered migrations lexically and directly seeds orders/allocations. Its existing historical snapshot and retry tests are the natural place to prove order tuple immutability, allocation propagation and lost-ack replay.
+- `tests/commerce-ledger-sqlite.test.ts` applies all migrations and contains broad direct-SQL fixtures for allocation, Association, currency shape, fulfillment and conservation. New-write tuple guards will require current fixtures to provide a valid server-owned test tuple; historical-compatibility cases must deliberately create legacy rows before applying the new migration.
+- `tests/referral-settlement-writer-sqlite.test.ts` also applies all migrations and directly creates the order/allocation/reserve/settlement fixture. It must prove exact tuple propagation into settlement headers, reclassifications, rewards, paths and Budget Surplus.
+- `tests/migration-historical-backfill.test.ts` explicitly stages migrations and seeds pre-migration rows. Preserve its ability to prove historical NULL provenance remains NULL; do not make a migration backfill old rows merely to satisfy newer insert guards.
+- `tests/currency-minor-units.test.ts` currently proves that runtime Intl can report USD/JPY/KWD exponents. Keep it as a metadata helper test only; add independent registry/release tests rather than treating these runtime values as authoritative definitions.
+
+Migration test design must distinguish **legacy rows already present before the tuple migration** from **new rows inserted after it**. Legacy rows may retain NULL/unknown tuple and remain readable under safe legacy paths; new product/order/allocation/financial descendant inserts must require a supported tuple. Existing fixture SQL that intentionally represents old history must seed before the migration boundary. Do not weaken production guards to make fixtures pass.
+
+This inventory is based on source inspection only. No test suite was run and no fixture or migration was changed.
