@@ -239,6 +239,13 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),");
 
   expect(fulfilledBranch).toContain("stockout_route_fulfilled_evidence");
+  expect(fulfilledBranch).toContain("FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)");
+  expect(fulfilledBranch).toContain("FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'");
+  expect(fulfilledBranch).toContain("expectedTahawy.associationTahawy / rewardCount");
+  expect(fulfilledBranch).toContain("expectedTahawy.associationTahawy % rewardCount");
+  expect(fulfilledBranch).toContain("associationDistributionValid = rewardsMatch && surplusMatch");
+  expect(fulfilledBranch).toContain("row.status === \"held\"");
+
   expect(fulfilledBranch).toContain("commission_referral_reserve_balances");
   expect(fulfilledBranch).toContain("referral_tree_rewards r WHERE r.allocation_id=a.id");
   expect(fulfilledBranch).toContain("transaction_referral_rewards r WHERE r.allocation_id=a.id");
