@@ -928,6 +928,8 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,a.commission_rate_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count,
       (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id) AS component_accrual_count,
+      (SELECT COUNT(*) FROM referral_tree_rewards rr WHERE rr.allocation_id=a.id) AS existing_tree_reward_count,
+      (SELECT COUNT(*) FROM transaction_referral_rewards tr WHERE tr.allocation_id=a.id) AS existing_transaction_reward_count,
       (SELECT COUNT(*) FROM stockout_route_order_intents ri WHERE ri.order_id=o.id) AS route_intent_count,
       (SELECT COUNT(*) FROM stockout_route_chain_sessions rs WHERE rs.order_id=o.id) AS route_session_count,
       (SELECT COUNT(*) FROM stockout_route_fulfilled_evidence re WHERE re.order_id=o.id) AS route_fulfilled_evidence_count
@@ -940,13 +942,16 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
-    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;component_accrual_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
+    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;component_accrual_count:number;existing_tree_reward_count:number;existing_transaction_reward_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (source.allocation_count !== 1 || !source.allocation_id) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
   }
   if (source.component_accrual_count !== 4) return { ok: false as const, reason: "component_accrual_mismatch" as const };
+  if (source.existing_tree_reward_count > 0 || source.existing_transaction_reward_count > 0) {
+    return { ok: false as const, reason: "settlement_already_materialized" as const };
+  }
   if (source.route_intent_count > 1
     || (source.route_intent_count === 0 && (source.route_session_count > 0 || source.route_fulfilled_evidence_count > 0))) {
     return { ok: false as const, reason: "journey_mismatch" as const };
