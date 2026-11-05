@@ -854,6 +854,88 @@ VALUES
   if (!routedFulfillmentReplayEvidence.includes("1|1|4")) throw new Error("Repeated fulfillment duplicated commission allocations, component accruals, or route evidence: " + routedFulfillmentReplayEvidence);
   console.log("[http-rpc-security] routed stockout checkout, idempotent inventory reservation, merchant fulfillment, commission allocation, and fulfilled-route evidence are covered through Worker RPC.");
 
+  // Resolve a complete A -> B -> C route path and bind the final product C order to the full immutable path.
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
+  const downstreamRoute = await postServerFunction(createStockoutReferralId, {
+    originalProductId: "rpc-product-stockout-receiver",
+    receivingProductId: "rpc-product-stockout-receiver-c",
+    idempotencyKey: "10000000-0000-4000-8000-000000000033",
+  }, { cookie: "swenetr_session=rpc-session-merchant-b" });
+  if (downstreamRoute.response.status >= 500 || !(downstreamRoute.okValue?.t === 2 && downstreamRoute.okValue?.s === 2)) {
+    throw new Error("Intermediate merchant B could not create its authenticated downstream B-to-C route: HTTP " + downstreamRoute.response.status + " " + downstreamRoute.body.slice(0, 800));
+  }
+  const downstreamRouteIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ROUTE_ID='||id||'=END' FROM stockout_referral_routes WHERE idempotency_key='10000000-0000-4000-8000-000000000033';"]);
+  const downstreamRouteId = downstreamRouteIdOutput.match(/ROUTE_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!downstreamRouteId) throw new Error("Could not recover downstream B-to-C route ID: " + downstreamRouteIdOutput);
+
+  const publicRouteOptionsId = findRpcId("listPublicStockoutRouteOptions");
+  const publicRouteOptions = await getServerFunction(publicRouteOptionsId);
+  if (publicRouteOptions.response.status >= 500 || !publicRouteOptions.body.includes(persistedRouteId)
+      || !publicRouteOptions.body.includes(downstreamRouteId) || !publicRouteOptions.body.includes("rpc-product-stockout-receiver-c")) {
+    throw new Error("Public route discovery did not expose the complete A-to-B-to-C option: HTTP " + publicRouteOptions.response.status + " " + publicRouteOptions.body.slice(0, 1200));
+  }
+
+  const startJourneyId = findRpcId("startStockoutRouteJourney");
+  const multiHopStartKey = "10000000-0000-4000-8000-000000000034";
+  const multiHopStart = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: multiHopStartKey,
+  });
+  if (multiHopStart.response.status >= 500 || !(multiHopStart.okValue?.t === 2 && multiHopStart.okValue?.s === 2)) {
+    throw new Error("Worker did not resolve the exact A-to-B-to-C journey: HTTP " + multiHopStart.response.status + " " + multiHopStart.body.slice(0, 1000));
+  }
+  const multiHopJourneyOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + multiHopStartKey + "';"]);
+  const multiHopJourneyId = multiHopJourneyOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!multiHopJourneyId) throw new Error("Could not recover the resolved multi-hop journey ID: " + multiHopJourneyOutput);
+  const multiHopPathEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||MIN(hop_index)||'|'||MAX(hop_index)||'|'||COALESCE(SUM(CASE WHEN predecessor_hop_id IS NULL THEN 1 ELSE 0 END),0)||'|'||(SELECT route_id FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "' ORDER BY hop_index DESC LIMIT 1) FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "';"]);
+  if (!multiHopPathEvidence.includes("2|1|2|1|" + downstreamRouteId)) {
+    throw new Error("Resolved route journey did not persist two contiguous A-to-B-to-C hops with the expected terminal route: " + multiHopPathEvidence);
+  }
+
+  const multiHopOrderKey = "10000000-0000-4000-8000-000000000035";
+  const multiHopCheckout = await postServerFunction(placeOrderId, {
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: persistedRouteId,
+    journeyId: multiHopJourneyId,
+    customerName: "Multi-hop Checkout Customer",
+    phone: "01000000035",
+    address: "Local multi-hop checkout test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: multiHopOrderKey,
+  });
+  if (multiHopCheckout.response.status >= 500 || !(multiHopCheckout.okValue?.t === 2 && multiHopCheckout.okValue?.s === 2)) {
+    throw new Error("Checkout did not bind the final C product to the complete A-to-B-to-C journey: HTTP " + multiHopCheckout.response.status + " " + multiHopCheckout.body.slice(0, 1000));
+  }
+  const multiHopOrderIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'ORDER_ID='||id||'=END' FROM orders WHERE idempotency_key='" + multiHopOrderKey + "';"]);
+  const multiHopOrderId = multiHopOrderIdOutput.match(/ORDER_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!multiHopOrderId) throw new Error("Could not recover multi-hop order ID: " + multiHopOrderIdOutput);
+  const multiHopOrderEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_order_intents i WHERE i.order_id='" + multiHopOrderId + "' AND i.route_id='" + downstreamRouteId + "' AND i.journey_id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops WHERE journey_id='" + multiHopJourneyId + "')||'|'||(SELECT json_array_length(path_snapshot_json) FROM stockout_route_chain_sessions WHERE id='" + multiHopJourneyId + "')||'|'||(SELECT receiving_product_id FROM stockout_route_order_intents WHERE order_id='" + multiHopOrderId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
+  if (!multiHopOrderEvidence.includes("1|2|2|rpc-product-stockout-receiver-c|4")) {
+    throw new Error("Multi-hop checkout lost the terminal route, full snapshot, or final product stock reservation: " + multiHopOrderEvidence);
+  }
+  const multiHopAccepted = await postServerFunction(id, { orderId: multiHopOrderId, status: "accepted" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (multiHopAccepted.response.status >= 500 || !(multiHopAccepted.okValue?.t === 2 && multiHopAccepted.okValue?.s === 2)) {
+    throw new Error("Final receiving merchant C could not accept the multi-hop order: HTTP " + multiHopAccepted.response.status + " " + multiHopAccepted.body.slice(0, 800));
+  }
+  const multiHopFulfilled = await postServerFunction(id, { orderId: multiHopOrderId, status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-c" });
+  if (multiHopFulfilled.response.status >= 500 || !(multiHopFulfilled.okValue?.t === 2 && multiHopFulfilled.okValue?.s === 2)) {
+    throw new Error("Final receiving merchant C could not fulfill the multi-hop order: HTTP " + multiHopFulfilled.response.status + " " + multiHopFulfilled.body.slice(0, 800));
+  }
+  const multiHopTerminalEvidence = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM stockout_route_chain_sessions WHERE id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_fulfilled_evidence WHERE order_id='" + multiHopOrderId + "' AND route_id='" + downstreamRouteId + "' AND journey_id='" + multiHopJourneyId + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_events WHERE journey_id='" + multiHopJourneyId + "' AND to_status='fulfilled')||'|'||(SELECT status FROM orders WHERE id='" + multiHopOrderId + "');"]);
+  if (!multiHopTerminalEvidence.includes("fulfilled|1|1|fulfilled")) {
+    throw new Error("Multi-hop fulfillment did not terminalize the exact journey and preserve terminal-edge evidence: " + multiHopTerminalEvidence);
+  }
+  console.log("[http-rpc-security] complete A-to-B-to-C route discovery, journey resolution, checkout snapshot binding, and terminal C fulfillment are covered through Worker RPC.");
+
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
     stockoutRouteId: "rpc-missing-stockout-route",
