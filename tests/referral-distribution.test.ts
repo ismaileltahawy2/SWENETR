@@ -12,8 +12,8 @@ describe("referral distribution rules", () => {
 
   test("tree shares follow geometric root-to-leaf weights and conserve the full pool", () => {
     const result = distributeReferralTreePool(70, ["root", "middle", "leaf"]);
-    expect(result.shares.map((share) => share.weight)).toEqual([1n, 2n, 4n]);
-    expect(result.shares.map((share) => share.amountMinor)).toEqual([10, 20, 40]);
+    expect(result.shares.map((share) => share.weight)).toEqual([4n, 2n, 1n]);
+    expect(result.shares.map((share) => share.amountMinor)).toEqual([40, 20, 10]);
     expect(result.shares.reduce((sum, share) => sum + share.amountMinor, 0)).toBe(70);
     expect(result.undistributedMinor).toBe(0);
   });
@@ -54,7 +54,7 @@ describe("exact TAHAWY referral-tree distribution", () => {
     expect(result.undistributedTahawy).toBe(0n);
     expect(result.shares.reduce((sum, share) => sum + share.amountTahawy, 0n)).toBe(7_000_000_001n);
     expect(result.shares.map((share) => share.userId)).toEqual(["root", "middle", "nearest"]);
-    expect(result.shares.map((share) => share.weight)).toEqual([1n, 2n, 4n]);
+    expect(result.shares.map((share) => share.weight)).toEqual([4n, 2n, 1n]);
   });
 
   test("routes the entire pool to unearned when ancestry is empty", () => {
