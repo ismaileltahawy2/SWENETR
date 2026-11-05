@@ -53,12 +53,12 @@ describe("referral channel allocation", () => {
 });
 
 
-test("migration 0137 preserves legacy fixed-channel version for existing allocations", () => {
+test("migration 0155 preserves legacy fixed-channel version for existing allocations", () => {
   const db = new Database(":memory:");
   try {
     const migrationDir = fileURLToPath(new URL("../migrations/", import.meta.url));
     const migrations = readdirSync(migrationDir)
-      .filter((name) => /^\\d+_.*\\.sql$/.test(name))
+      .filter((name) => /^\d+_.*\.sql$/.test(name))
       .sort();
     for (const migration of migrations) {
       db.exec(readFileSync(join(migrationDir,migration),"utf8"));
