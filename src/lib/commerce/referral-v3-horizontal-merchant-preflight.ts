@@ -143,7 +143,10 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       || first.orderMerchantId !== executingMerchantId
       || !Number.isSafeInteger(first.routeIntentCount)
       || !Number.isSafeInteger(first.journeyCount)
-      || !Number.isSafeInteger(first.fulfilledEvidenceCount)) return unverified();
+      || !Number.isSafeInteger(first.fulfilledEvidenceCount)
+      || !Number.isSafeInteger(first.resolvedEventCount)
+      || !Number.isSafeInteger(first.orderPendingEventCount)
+      || !Number.isSafeInteger(first.journeyEventCount)) return unverified();
 
     if (first.routeIntentCount === 0 && first.journeyCount === 0
       && first.fulfilledEvidenceCount === 0) {
@@ -181,6 +184,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
     const same = (selector: (row: PreflightRow) => string | null) =>
       new Set(rows.map(selector)).size === 1;
     if (!same((row) => row.journeyId) || !same((row) => row.intentId)
+      || !same((row) => row.resolvedEventId) || !same((row) => row.orderPendingEventId)
       || !same((row) => row.pathSnapshotSha256)
       || !same((row) => row.terminalHopId) || !same((row) => row.startingRouteId)) return unverified();
 
