@@ -11,9 +11,9 @@ import { createCanonicalProductKey } from "../commerce/canonical-product-identit
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
-import { findExistingCurrencyConversionForRetry, persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
+import type { CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
-import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
+import { resolveFulfilledOrderReportingConversion } from "../commerce/fulfilled-order-reporting-conversion";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 
 type UserRole = "customer" | "merchant" | "supplier";
@@ -525,66 +525,13 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
   if (sourceAmountMinor > maxSqliteInteger) {
     return { ok: false as const, message: "قيمة الطلب تتجاوز حد التخزين المدعوم؛ تم رفض التحويل." };
   }
-  const snapshot = await db.prepare("SELECT id,source_currency,target_currency,CAST(rate_scaled AS TEXT) AS rate_scaled,CAST(rate_scale AS TEXT) AS rate_scale FROM exchange_rate_snapshots WHERE id=? LIMIT 1")
-    .bind(data.rateSnapshotId).first<{id:string;source_currency:string;target_currency:string;rate_scaled:string;rate_scale:string}>();
-  if (!snapshot || snapshot.source_currency !== order.currency) {
-    return { ok: false as const, message: "لقطة سعر الصرف غير موجودة أو لا تطابق عملة الطلب الأصلية." };
-  }
   try {
-    const existing = await findExistingCurrencyConversionForRetry(
+    const saved = await resolveFulfilledOrderReportingConversion(
       db as unknown as CurrencyConversionDatabase,
-      {
-        purpose: "reporting",
-        referenceType: "order",
-        referenceId: order.id,
-        rateSnapshotId: snapshot.id,
-        sourceAmountMinor,
-        sourceCurrency: order.currency,
-        targetCurrency: snapshot.target_currency,
-      },
+      { id: order.id, totalMinor: sourceAmountMinor, currency: order.currency },
+      data.rateSnapshotId,
     );
-    if (existing) {
-      return {
-        ok: true as const,
-        outcome: "reused" as const,
-        conversionId: existing.id,
-        targetAmountMinor: existing.targetAmountMinor.toString(),
-        targetCurrency: existing.targetCurrency,
-      };
-    }
-  } catch {
-    return { ok: false as const, message: "يوجد تحويل سابق متعارض مع بيانات الطلب أو لقطة الصرف؛ يلزم فحصه دون إعادة احتساب." };
-  }
-  try {
-    const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
-    const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
-    const rateScaled = BigInt(snapshot.rate_scaled);
-    const rateScale = BigInt(snapshot.rate_scale);
-    if (sourceAmountMinor < 0n || rateScaled <= 0n || rateScale !== 100_000_000n) {
-      return { ok: false as const, message: "بيانات لقطة سعر الصرف غير صالحة؛ تم رفض التحويل." };
-    }
-    const targetAmountMinor = calculateTargetMinorUnits({
-      sourceAmountMinor,
-      sourceMinorDigits,
-      targetMinorDigits,
-      rateScaled,
-      rateScale,
-    });
-    const saved = await persistCurrencyConversion(db as unknown as CurrencyConversionDatabase, {
-      purpose: "reporting",
-      referenceType: "order",
-      referenceId: order.id,
-      rateSnapshotId: snapshot.id,
-      sourceAmountMinor,
-      sourceCurrency: order.currency,
-      targetAmountMinor,
-      targetCurrency: snapshot.target_currency,
-      sourceMinorDigits,
-      targetMinorDigits,
-      roundingRule: "half_up",
-      conversionRuleVersion: "fx-minor-units-v1",
-    });
-    return { ok: true as const, outcome: saved.outcome, conversionId: saved.record.id, targetAmountMinor: saved.record.targetAmountMinor.toString(), targetCurrency: saved.record.targetCurrency };
+    return { ok: true as const, ...saved };
   } catch {
     return { ok: false as const, message: "تعذر التحقق من لقطة الصرف أو حفظ التحويل بأمان. لم يتم تنفيذ أي تسوية مالية." };
   }
