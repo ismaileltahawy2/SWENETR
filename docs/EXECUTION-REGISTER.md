@@ -1916,3 +1916,15 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Add a route-chain identity and predecessor/hop model, then test multi-hop attribution and cross-chain isolation before any transaction-referral resolver or settlement writer.
 - [ ] Add a real Worker/D1 batch-failure integration test; current SQLite success does not prove D1 atomic rollback or concurrency.
 - **Boundary:** documentation and schema audit only. No route migration, reward writer, reserve release, payout, or production mutation was performed.
+
+
+## Horizontal route-chain schema contract and priority alignment — 2026-11-05
+
+- [x] Specified the candidate route-chain relational model in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`: one stockout lineage ID, parent route edge, separate cross-product hop index, unique chain/hop, no forks/cycles/cross-chain links, and order-bound immutable path-prefix snapshots.
+- [x] Distinguished existing local `attempt_no` (per original product) from the proposed `hop_index` (across A → B → C). A → B and B → C may each be local attempt 1 while representing hops 1 and 2 in one lineage.
+- [x] Preserved the horizontal reward rule: only prior merchants on the verified order path participate; the final executing merchant is excluded. For a sale executed by C on A → B → C, the eligible prior participants are A and B.
+- [x] Updated `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md` to place route-chain identity before the transaction-referral resolver/writer and reserve reclassification.
+- [x] Added the current evidence/implementation gate to `docs/SWENETR-MASTER-PLAN.md`; legacy route rows remain unlinked and cannot be backfilled by inference.
+- [ ] Prepare the additive schema change-impact note, legacy compatibility strategy, and chain-aware server writer design before any migration.
+- [ ] Implement adversarial A → B → C, same-product cross-chain isolation, fork/cycle, replay substitution, immutable path snapshot, populated-upgrade, and Worker/D1 rollback/concurrency tests.
+- **Boundary:** design and roadmap documentation only. No migration, historical backfill, runtime route writer, attribution resolver, reward insertion, reserve reclassification, payout, or deployment was performed.
