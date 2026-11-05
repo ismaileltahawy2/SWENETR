@@ -208,6 +208,24 @@ test("TAHAWY aggregation status is read-only and keeps issuance, settlement, and
 
 
 
+test("fulfilled-order retries verify persisted ledgers and never replay fulfillment writes", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  const fulfilledBranch = handler.slice(handler.indexOf('if (order.status === "fulfilled")'), handler.indexOf('if (order.status !== "accepted")'));
+
+  expect(fulfilledBranch).toContain("calculateCommissionMinor(order.commission_basis_minor)");
+  expect(fulfilledBranch).toContain("calculateFixedCommissionComponents(expectedCommissionMinor)");
+  expect(fulfilledBranch).toContain("splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)))");
+  expect(fulfilledBranch).toContain("COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1");
+  expect(fulfilledBranch).toContain("event_type='commission_allocated'");
+  expect(fulfilledBranch).toContain("COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
+  expect(fulfilledBranch).toContain("stockout_route_fulfilled_evidence");
+  expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق");
+  expect(fulfilledBranch).toContain("تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق");
+  expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\\s+|DELETE FROM/i);
+});
+
 test("fulfillment reports success only after both allocation and order transition succeed", () => {
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const ", start + 1);
