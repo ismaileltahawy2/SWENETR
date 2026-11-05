@@ -1898,3 +1898,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Recorded the bounded evidence and remaining source/licensing/runtime/call-graph gates in `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
 - [ ] Complete exhaustive indirect-writer/call-graph inventory and identify/pin actual deployed ICU/CLDR metadata before designing or seeding a currency registry.
 - **Boundary:** documentation-only audit. No schema migration, currency enablement, FX execution, TAHAWY issuance, settlement, or historical rewrite was performed.
+
+
+## Referral reserve migration-fixture policy alignment — 2026-11-05
+
+- [x] Corrected the primary referral-reserve migration fixture to use an EGP gross basis of 40,000 minor units and a 2.5% commission of 1,000 minor units, with explicit `commission-rate-v2-250bp` and 50/20/20/10 component amounts. The 400-minor-unit aggregate referral reserve and 200/200 component caps are therefore policy-consistent.
+- [x] Replaced a purported `legacy-v1` allocation inserted after the current-policy migration with a valid second v2 allocation; the test's intended assertion is v2 reward-attribution immutability across allocations, not creation of a new legacy allocation.
+- [x] Verified the updated test file and exact code commit `8a3910bb24bfa449ca2cc257d6e8797b3219a5da`; CircleCI `ci/circleci: verify` reported **success** ([job](https://app.circleci.com/workflow/22c0f226-6b9e-41a3-be60-2270db0a962b/job/b6912cd1-d221-48fd-ba26-a6bf8bab75c4)).
+- **Boundary:** this corrects migration-test fixtures and their policy consistency. It does not add a referral settlement runtime writer, enable reserve release, or authorize payout.
