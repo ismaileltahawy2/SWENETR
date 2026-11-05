@@ -11,7 +11,13 @@ const migrationFiles = readdirSync(migrationDir)
 function createDatabaseBeforeRateRebuild() {
   const db = new Database(":memory:");
   db.exec("PRAGMA foreign_keys = ON");
-  for (const file of migrationFiles.filter((name) => name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")) {
+  for (const file of migrationFiles.filter((name) => ![
+    "0133_versioned_commission_rate_rebuild.sql",
+    "0134_commission_rate_restatement_preview.sql",
+    "0155_referral_channel_rule_version.sql",
+    "0156_commission_referral_channel_rule_version_immutable.sql",
+    "0157_new_allocations_require_current_referral_channel_rule.sql",
+  ].includes(name))) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
     if (sql.replace(/--.*$/gm, "").trim()) {
       db.transaction(() => db.exec(sql))();
