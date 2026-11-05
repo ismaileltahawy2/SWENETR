@@ -238,3 +238,38 @@ In `src/lib/api/commerce.functions.ts` (branch source inspected on 2026-11-05):
 - No local Bun test suite was run in this audit.
 - The previously checked CircleCI success for commit `875ab48d7938c391b9fb5fedf3dea3fd57cce7da` verifies that documentation commit only. It is not a test result for this new audit text until the resulting commit's CI status is checked.
 - Next required review: complete the reader/writer inventory for Association reward and Budget Surplus access paths, commission reserve lifecycle, and TAHAWY aggregation/reversal before designing a single shared precision-provenance contract.
+
+
+## 16. Commission-rate and precision-path reconciliation — 2026-11-05
+
+This is a source-code audit, not a policy change.
+
+### Confirmed current implementation
+
+- `src/lib/commerce/commission-allocation.ts` declares `COMMISSION_RATE_BASIS_POINTS = 100` over a 10,000 denominator: the current cash commission helper therefore calculates **1.00%** of eligible gross sale value, rounds to the nearest minor unit with ties upward, then distributes that rounded amount under its legacy 50/40/10 helper.
+- The same module's newer `calculateFixedCommissionComponents` applies the 50/20/20/10 component split to a supplied commission amount. It does not choose the gross commission rate.
+- `src/lib/commerce/commission-tahawy.ts` declares `COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1,000,000`, i.e. 1% at the documented TAHAWY scale. The fulfillment writer calculates the cash allocation and the TAHAWY allocation separately from the same order gross basis.
+- `src/lib/api/commerce.functions.ts` fulfillment path uses `calculateCommissionAllocation(order.commission_basis_minor)`, then applies the 50/20/20/10 split to that cash result; separately it calls `calculateCommissionTahawy(BigInt(order.commission_basis_minor))` and writes four immutable component accruals.
+- The order-creation path inspected in this source still creates products/orders in EGP and converts product major units with a hard-coded two-digit precision. This is not yet a multi-currency input path.
+- Cash referral/Association/reserve/surplus amounts are minor-unit integers; TAHAWY amounts are stored as canonical decimal integer text and calculated with BigInt. The current fulfillment guard verifies component accrual presence and amount equality, referral reserve accounting, and Association reward/reserve/surplus conservation.
+
+### Material policy discrepancy — do not silently resolve
+
+The previously recorded business-policy proposal specifies a 2.5% gross-sale commission with a 50/20/20/10 split, while the inspected implementation still computes 1% in both the cash commission helper and TAHAWY commission helper. The available decision history does not contain a sufficiently explicit final replacement rate after the later request to change the total commission. Consequently:
+
+- Treat **1% as the verified code behavior**, not as confirmation that 1% remains the approved business policy.
+- Treat **2.5% as a previously proposed/recorded policy value**, not as authorization to edit the implementation now.
+- Do not change either constant, database rule version, historical allocation, or TAHAWY accrual until the final gross-sale rate is explicitly confirmed and a new immutable commission rule version is specified.
+- Any future rate change must update the cash and TAHAWY calculations consistently and preserve the old rule version for existing orders.
+
+### Precision and rounding risks to cover before a multi-currency rollout
+
+1. The cash helper uses BigInt for its multiplication and division intermediates, but returns JavaScript numbers. Its input and output are guarded as safe integers; this remains an intentional boundary that must be preserved or replaced with a fully BigInt API before raising supported monetary limits.
+2. The cash commission is rounded to a whole minor unit, whereas the TAHAWY commission path retains the fractional minor-unit equivalent. This is a deliberate difference in representation; it must be specified in the future accounting contract so that the cash ledger, TAHAWY ledger, and any later settlement/remainder ledger are reconciled without double-counting.
+3. The current commission rate is applied to `commission_basis_minor`; the order and allocation currency are preserved. No evidence in this path proves that the amount is normalized to a universal currency, and none should be introduced implicitly.
+4. A 0-, 3-, or 4-digit currency cannot safely use the current product-entry hard-coded two-digit conversion or display assumptions. The currency precision registry and order snapshot must become the sole versioned source before any such currency is enabled.
+5. The fixed 50/20/20/10 split is applied to the cash commission amount after cash rounding, while the TAHAWY split is applied to the exact TAHAWY amount. Their minor-unit outcomes may therefore differ by fractional units; settlement must reconcile this explicitly rather than forcing TAHAWY figures to mimic rounded cash shares.
+
+### Required next gate
+
+The next implementation gate is blocked on one business-policy clarification: the final gross-sale commission rate (1%, 2.5%, or another explicitly stated value). No code or schema write is authorized by this audit. After the rate is confirmed, prepare a versioned policy specification and test matrix covering cash-vs-TAHAWY reconciliation, rounding boundaries, zero/three/four minor digits, legacy order immutability, and reserve conservation.
