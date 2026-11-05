@@ -1820,3 +1820,6 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Reads a single allocation by ID and returns the pure restatement preview only when source rate/split and stored commission match the immutable historical v1 contract.
 - No database mutation, preview persistence, buyer receivable, collection, beneficiary payable, cash movement, TAHAWY accrual, or settlement is performed.
 - Exact-head CircleCI is pending.
+## Exact-head verification update — 2026-11-05
+
+CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dce281586ad2141a13e8f0a9`. The configured verification job passed after the owner-only GET preview endpoint and its static authorization/read-only contract test were added. This verifies that exact code/test SHA; later documentation-only commits must be checked independently.
