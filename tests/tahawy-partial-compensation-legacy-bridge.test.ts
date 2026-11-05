@@ -580,6 +580,26 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
+  test("Association partial compensation rejects source minor amount, currency, and precision mismatches", () => {
+    const mismatches = [
+      { id: "association-wrong-minor", sourceAmountMinor: "101" },
+      { id: "association-wrong-currency", sourceCurrency: "USD" },
+      { id: "association-wrong-digits", sourceMinorDigits: 3 },
+    ] as const;
+
+    for (const mismatch of mismatches) {
+      insertClaim({
+        id: mismatch.id,
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-reward-1",
+        account: "association-beneficiary",
+        ...mismatch,
+      });
+      expect(() => insertPartial(`${mismatch.id}-partial`, mismatch.id, "1"))
+        .toThrow(/exact held source beneficiary and financial context/);
+    }
+  });
+
   test("partial compensation rows are append-only and claim-scoped", () => {
     insertClaim();
     insertPartial("immutable", "claim-1", "10");
