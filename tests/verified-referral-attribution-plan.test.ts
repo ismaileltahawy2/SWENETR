@@ -82,3 +82,23 @@ test("malformed horizontal journey fails closed and cannot accept arbitrary merc
     fulfilledJourneyHops: [journey[0], { ...journey[1], originalMerchantId: "merchant-forged" }],
   })).toThrow(/exact canonical product handoff/);
 });
+
+
+test("ordinary fulfilled order without a stockout journey keeps the transaction-referral pool undistributed", () => {
+  const plan = buildVerifiedReferralAttributionPlan({
+    allocationReferralShareMinor: 40,
+    referralTreeShareMinor: 20,
+    transactionReferralShareMinor: 20,
+    ancestry: {
+      ok: false, reason: "no_referral_attribution",
+      rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [],
+    },
+    fulfilledJourneyHops: [],
+  });
+
+  expect(plan.treeRewards).toEqual([]);
+  expect(plan.transactionRewards).toEqual([]);
+  expect(plan.treeSurplusMinor).toBe(20);
+  expect(plan.transactionSurplusMinor).toBe(20);
+  expect(plan.totalReclassifiedMinor).toBe(40);
+});
