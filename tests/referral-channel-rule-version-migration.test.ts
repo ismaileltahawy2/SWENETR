@@ -129,6 +129,7 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
 function v3Evidence(
   state: "verified_present" | "verified_absent" | "unverified",
   subjectId: string,
+  beneficiaryIds: readonly string[] = state === "verified_present" ? [`${subjectId}-referrer`] : [],
 ): ReferralV3Evidence {
   const common = {
     orderId: "v3-order",
@@ -137,13 +138,14 @@ function v3Evidence(
   };
   if (state === "unverified") {
     return {
-      ...common, state, evidenceIds: [], snapshotDigest: null,
+      ...common, state, evidenceIds: [], beneficiaryIds, snapshotDigest: null,
       authoritativeComplete: false,
     };
   }
   return {
     ...common, state,
     evidenceIds: [`evidence-${subjectId}-${state}`],
+    beneficiaryIds,
     snapshotDigest: `snapshot-${subjectId}-${state}`,
     authoritativeComplete: true,
   };
@@ -213,13 +215,20 @@ test("V3 unverified evidence cannot claim completeness and duplicate evidence ID
 });
 
 
-function allPresentV3Evidence() {
+function allPresentV3Evidence(
+  ids = {
+    verticalMerchant: ["vm-root", "vm-middle", "vm-leaf"],
+    verticalCustomer: ["vc-root", "vc-leaf"],
+    horizontalMerchant: ["hm-first", "hm-second"],
+    horizontalCustomer: ["hc-first", "hc-second"],
+  },
+) {
   return {
     ...validV3OrderEvidence(),
-    verticalMerchant: v3Evidence("verified_present", "v3-merchant"),
-    verticalCustomer: v3Evidence("verified_present", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
-    horizontalCustomer: v3Evidence("verified_present", "v3-customer"),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ids.verticalMerchant),
+    verticalCustomer: v3Evidence("verified_present", "v3-customer", ids.verticalCustomer),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ids.horizontalMerchant),
+    horizontalCustomer: v3Evidence("verified_present", "v3-customer", ids.horizontalCustomer),
   };
 }
 
