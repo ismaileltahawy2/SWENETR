@@ -385,3 +385,14 @@ These are local Wrangler D1 Worker tests, not remote/production D1 concurrency p
 Added pure helper `deriveHorizontalRouteReferrers` and focused tests. It accepts ordered persisted-hop facts, validates contiguous hop indexes, exact product/merchant handoff, canonical identity and manufacturing-year continuity, supported route states, cycle/duplicate rejection, and the four-hop ceiling. It emits each hop's origin merchant as a `horizontal_route_referrer`; the final hop's receiving/executing merchant is excluded. CircleCI verify passed for `b686198a7d5a1968fc55bf75e92953a246b56c4c`.
 
 This is a deterministic attribution projection only. It does not query or authenticate the database, create referral reward rows, calculate/settle rewards, reclassify held reserves, or authorize payout. It must only be called with rows read from a persisted validated journey. Integration into fulfillment's held-referral settlement writer remains outstanding.
+
+
+### Verified attribution-plan composition — 2026-11-05
+
+Added a pure composition boundary that consumes the existing verified registration-ancestry result and ordered horizontal journey-hop facts. It derives horizontal merchant beneficiaries from hop origins, excludes the final executing merchant, and feeds both independent channels into the existing deterministic 20% + 20% settlement planner.
+
+The composition rejects held/reversed/invalid registration ancestry instead of misclassifying it as absent attribution and therefore avoids sending an unverified tree share to Budget Surplus. Only the explicit `no_referral_attribution` result may be treated as an empty tree. The existing planner continues to enforce component caps, safe-integer arithmetic, deterministic equal merchant apportionment, remainder accounting, and aggregate 40% conservation.
+
+Tests cover A→B→C attribution (A and B only), verified vertical ancestry, truly absent ancestry, invalid/unverified ancestry fail-closed behavior, malformed horizontal handoff rejection, and aggregate conservation.
+
+**Boundary:** this is still a pure planning layer. Its caller must obtain ancestry and journey facts from trusted server-side readers and bind them to the same fulfilled order/allocation. It does not itself prove order-to-journey binding, create reward rows, write attribution snapshots, reclassify the held reserve, or release funds. Those require one atomic, idempotent Worker/D1 writer and failure-injection coverage. No financial rows or balances were changed.
