@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
-import { loadVerifiedReferralV3RoleAncestry, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+import { loadVerifiedReferralV3RoleAncestry, loadVerifiedReferralV3RoleAncestryPreflight, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence, loadReferralV3HorizontalMerchantEvidence, type ReferralV3HorizontalMerchantDb } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
 import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
@@ -605,11 +605,11 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
         };
       },
     } as ReferralV3AncestryReader;
-    const merchantPreflight = await loadVerifiedReferralV3RoleAncestry(
-      adapter, "v3-ancestry-order", "channel-merchant", "merchant", "accepted",
+    const merchantPreflight = await loadVerifiedReferralV3RoleAncestryPreflight(
+      adapter, "v3-ancestry-order", "channel-merchant", "merchant",
     );
-    const customerPreflight = await loadVerifiedReferralV3RoleAncestry(
-      adapter, "v3-ancestry-order", "channel-customer", "customer", "accepted",
+    const customerPreflight = await loadVerifiedReferralV3RoleAncestryPreflight(
+      adapter, "v3-ancestry-order", "channel-customer", "customer",
     );
     expect(merchantPreflight.evidence.state).toBe("verified_present");
     expect(customerPreflight.evidence.state).toBe("verified_present");
