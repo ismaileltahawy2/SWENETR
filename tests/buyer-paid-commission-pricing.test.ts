@@ -13,8 +13,11 @@ test("buyer pays the full 2.50% fee separately while merchant-listed gross remai
     buyerCommissionMinor: 1_250,
     sellerCommissionMinor: 0,
     buyerPayableTotalMinor: 51_250,
+    commissionTransactionKind: "ordinary_sale",
+    commissionPolicyVersion: "commission-policy-v4-ordinary-250bp-buyer-pays",
     commissionRateBasisPoints: 250,
     commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
     payerRuleVersion: BUYER_PAYS_COMMISSION_RULE_VERSION,
   });
 });
