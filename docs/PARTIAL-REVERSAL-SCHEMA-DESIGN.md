@@ -432,3 +432,26 @@ Before any production migration, a disposable integration harness must execute t
 The current in-memory prototype is not this integration harness: its legacy guard is a minimal model and does not execute migrations `0072`/`0079`. The prototype file is also not yet run. D1/Worker concurrency, exact primary readback, and production trust-boundary evidence remain unproven.
 
 **Disposition:** design-only compatibility contract. No migration, trigger, claim, compensation row, source status, payout, or financial behavior changed.
+
+
+## D1 exact-decimal trigger prototype — 2026-11-05
+
+### Evidence obtained
+
+The disposable Worker/D1 HTTP harness now contains a test-only schema (not a production migration) for an append-only partial-TAHAWY table, an exact decimal-string totals view, and an `AFTER INSERT` cap trigger. The totals view adds one canonical decimal string to the running total digit by digit using a recursive CTE. Each arithmetic operation is limited to one decimal digit plus a carry; it does not cast a full TAHAWY amount to SQLite INTEGER/REAL and does not use SQLite `SUM` over TAHAWY amounts.
+
+The test seeds a 256-digit claim cap, inserts a 256-digit near-cap partial and a final one-unit partial, reads back the exact 256-digit total, then attempts one more unit through direct SQL. The D1 trigger rejects the over-cap insert and the final readback proves that only the two within-cap rows remain. The same harness commit passed the configured exact-head CircleCI verify job, which includes the Cloudflare Worker build and HTTP/RPC harness.
+
+### What this resolves — and what remains blocked
+
+This is executable evidence that the earlier database-enforcement blocker has at least one viable SQLite/D1 implementation path. It does not establish the production design or authorize a production table, migration, writer, or source-state transition.
+
+Remaining mandatory gates:
+
+1. Repeat direct-SQL tests for malformed/noncanonical values, wrong claim IDs, wrong source families, and immutable claim/source context.
+2. Exercise concurrent distinct-key inserts against one claim where their combined amounts exceed the remainder; verify one durable order of execution and no over-cap state. Also test same-key races and exact replay/conflict semantics.
+3. Integrate the cap trigger with the exact source-family/beneficiary/status guards and prove the partial evidence table cannot be mixed with the legacy full reversal path.
+4. Prove that a source terminal-state transition is allowed only at exact cumulative completion and that the append + transition roll back atomically on any injected failure.
+5. Review resource bounds and query cost for large row counts and 256-digit values on the actual Cloudflare D1 service, not only the local emulator.
+
+The test-only table and trigger are created and destroyed with the disposable HTTP harness. No production migration, production table, source entitlement, claim, balance, payout, merge, or deployment was changed. TAHAWY partial compensation remains design/test-only until all remaining gates pass and the implementation plan is reviewed.
