@@ -108,3 +108,18 @@ A candidate file named `list-one(1).xml` was found in the user's Library (47,491
 **Evidence limitation:** this checkpoint proves the byte length, SHA-256, XML well-formedness, parsed row count, and EGP row of the exact user-provided Library file. It does **not** independently prove that these bytes are identical to the official SIX download, because the byte-preserving official-origin download attempt failed and no authenticated response headers/ETag or source-side checksum was captured. Therefore this file is a checksum-identified candidate artifact, not yet a fully authenticated SIX raw-source artifact. Do not close the official-byte acquisition gate, create a registry release, seed currency rows, assign a new release ID, or activate EGP/2 based on this checkpoint alone.
 
 **Next evidence gate:** obtain an independently byte-preserved copy from the official SIX List One endpoint or a trusted user download directly from that endpoint, then compare its SHA-256 and byte length with this candidate. If they match, retain the acquisition metadata and proceed to licensing/reuse review and the separate internal release proposal. If they differ, preserve both hashes and investigate the source version; do not overwrite the candidate.
+
+
+## Official SIX List One semantic-row comparison — 2026-11-05 19:2x UTC
+
+A second, stronger comparison was completed against the official SIX List One XML endpoint linked from the SIX Financial Data Standards page. SIX identifies itself on that page as the official Maintenance Agency for ISO 4217 currency codes.
+
+- Official XML URL: https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml
+- Official page: https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html
+- Retrieved response metadata from the content-extraction route: Last-Modified `Thu, 05 Nov 2026 18:45:51 GMT`; ETag `"b983-65f8be7a8473c-gzip"`.
+- The uploaded `list-one(1).xml` was read from its original Library bytes (47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`) and parsed with Python ElementTree.
+- The official-origin XML text was independently parsed from the returned XML content. A field-by-field ordered comparison of all 280 records — country/entity name, currency name, alphabetic code, numeric code, and minor-unit value — found **280/280 exact normalized row matches, in the same order, with zero mismatches**.
+- EGP matches as `EGYPT / Egyptian Pound / EGP / 818 / 2` in both documents.
+- The candidate file's root is `ISO_4217` with `Pblshd="2026-09-17"`; the official endpoint currently returns lower-case `iso_4217` XML without that attribute. The raw byte sequences are therefore not claimed to be identical, and no official raw-byte SHA-256 or official response byte length was obtained. The official endpoint's decoded-text route is sufficient for this normalized row comparison but is not a byte-preserving acquisition.
+
+**Disposition:** the uploaded candidate's complete normalized currency row set now has exact content-level corroboration against the official SIX List One endpoint. This closes the full-row semantic comparison gap for the current endpoint snapshot, but it does **not** close raw-byte acquisition, original-file authenticity, licensing/reuse review, classification/exclusion review, the internal SWENETR registry release proposal, or owner activation approval. Preserve the candidate hash and published-date metadata; do not rewrite the file, seed a registry, create a release, or activate any currency from this comparison alone.
