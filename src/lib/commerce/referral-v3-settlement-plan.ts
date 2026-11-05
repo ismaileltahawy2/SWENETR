@@ -116,17 +116,23 @@ function planMechanism(
   const merchantState = evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].state;
   const customerState = evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].state;
   const shares = resolveReferralSubpathMinorShares(pool, merchantState, customerState);
+  if (shares.heldMinor > 0) {
+    return [{
+      subpath: merchantState === "unverified" ? merchantKey : customerKey,
+      recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null,
+    }];
+  }
+  if (shares.surplusMinor > 0) {
+    return [{
+      subpath: merchantKey, recipientId: null, disposition: "budget_surplus",
+      amountMinor: shares.surplusMinor, depthFromRoot: null,
+    }];
+  }
   validateRecipients(merchantKey, merchantState, merchantRecipients);
   validateRecipients(customerKey, customerState, customerRecipients);
   return [
-    ...buildPathLines(merchantKey, merchantState, merchantRecipients, shares.merchantShareMinor,
-      shares.heldMinor ? "held" : shares.surplusMinor ? "budget_surplus" : "reward"),
-    ...buildPathLines(customerKey, customerState, customerRecipients, shares.customerShareMinor,
-      shares.heldMinor ? "held" : shares.surplusMinor ? "budget_surplus" : "reward"),
-    ...(shares.heldMinor ? [{
-      subpath: merchantState === "unverified" ? merchantKey : customerKey,
-      recipientId: null, disposition: "held" as const, amountMinor: 0, depthFromRoot: null,
-    }] : []),
+    ...buildPathLines(merchantKey, merchantState, merchantRecipients, shares.merchantShareMinor, "reward"),
+    ...buildPathLines(customerKey, customerState, customerRecipients, shares.customerShareMinor, "reward"),
   ];
 }
 
@@ -211,11 +217,18 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     };
     const held = shares.heldTahawy > 0n;
     const surplus = shares.surplusTahawy > 0n;
+    if (held) return [{
+      subpath: merchantEvidence.state === "unverified" ? merchantKey : customerKey,
+      recipientId: null, disposition: "held" as const,
+      amountTahawy: shares.heldTahawy.toString(), depthFromRoot: null,
+    }];
+    if (surplus) return [{
+      subpath: merchantKey, recipientId: null, disposition: "budget_surplus" as const,
+      amountTahawy: shares.surplusTahawy.toString(), depthFromRoot: null,
+    }];
     return [
-      ...path(merchantKey, merchantRecipients, shares.merchantShareTahawy, held ? "held" : surplus ? "budget_surplus" : "reward"),
-      ...path(customerKey, customerRecipients, shares.customerShareTahawy, held ? "held" : surplus ? "budget_surplus" : "reward"),
-      ...(held ? [{ subpath: merchantEvidence.state === "unverified" ? merchantKey : customerKey, recipientId: null, disposition: "held" as const, amountTahawy: shares.heldTahawy.toString(), depthFromRoot: null }] : []),
-      ...(surplus ? [{ subpath: merchantKey, recipientId: null, disposition: "budget_surplus" as const, amountTahawy: shares.surplusTahawy.toString(), depthFromRoot: null }] : []),
+      ...path(merchantKey, merchantRecipients, shares.merchantShareTahawy, "reward"),
+      ...path(customerKey, customerRecipients, shares.customerShareTahawy, "reward"),
     ];
   };
   const lines = [
