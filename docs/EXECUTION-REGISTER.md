@@ -2783,3 +2783,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] The V3 schema design update commit `a36f27a9360f788774062aae2fbec09aafa7d59f` reported `ci/circleci: verify = success`.
 - [ ] Documentation-only branch-head commit `65c08a376d7bd84a4218de5a50f4816d5216b51d` reported `ci/circleci: verify = failure` (https://circleci.com/gh/ismaileltahawy2/SWENETR/4870). The available status contains no job-level failure detail, so the cause is unknown and is not attributed to the documentation change.
 - [ ] Do not mark the current branch head as CI-clean until a later exact-head successful run is observed. No CI retry, merge, deployment, or production action was performed.
+
+
+### Horizontal merchant evidence completeness hardening — 2026-11-06
+
+- [x] Bound the persisted route intent's `journey_id` and `terminal_hop_id` directly to the session and terminal hop, in addition to the existing route, order, allocation, and digest checks.
+- [x] Bound the unique fulfilled journey event identity into the V3 horizontal evidence IDs and canonical evidence snapshot; the reader requires exactly one matching fulfilled event for the same order and journey.
+- [x] Added regression cases for mismatched intent terminal hop and required fulfilled-event identity.
+- [x] `ci/circleci: verify = success` for code/test commit `6ea79a70beb01c4ed94ccf28ce9cb20727c5c0c6`.
+- [ ] The reader remains a post-fulfillment evidence loader and is not yet wired into the V2 fulfillment writer. V3 persistence/settlement remains inactive.
