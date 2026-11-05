@@ -2453,3 +2453,10 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Updated `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` and `docs/CURRENCY-PRECISION-CONTRACT.md`: source authority is now verified, while project adoption, redistribution permission, supported-for-commerce scope, and historical provenance remain unapproved.
 - [x] Exact commits `9ae4601a75fcc66fc30d3f7ff09d71a726fc8376`, `82ef5ac4622efc8f85fba8c77a98008978871e50`, and `8a1d3efaf71002219a9d0328f5f30e5baffeb280` passed CircleCI `ci/circleci: verify`.
 - [ ] The official XML endpoint could not be fetched by the current retrieval layer because it rejected `application/xml`; the retained 2026-09-17 user artifact has not been byte-compared to a fresh origin download. No XML or extracted full dataset was committed. No registry was seeded or activated, and no production resolver or financial record was changed.
+
+### Precision-contract consistency pass — 2026-11-05
+
+- [x] Reconciled the contract's earlier "source not approved as authoritative" wording with the later verified SIX Maintenance Agency finding. The remaining uncertainty is adoption/reuse permission and source-byte identity, not who maintains ISO 4217.
+- [x] Recorded SIX Website Terms of Use at `https://www.six-group.com/en/services/legal/terms-and-conditions/terms-of-use.html`, including the restriction on reproducing/reusing website content or using it commercially. This is a conservative legal hold; no definitive legal interpretation of List One's dataset status is asserted.
+- [x] Exact contract consistency commit `a4521991bb9415d7e31b40874fb37a2ed131c9c0` passed CircleCI `ci/circleci: verify`.
+- [ ] No XML or derived full dataset was added to the repository; no registry was activated and no financial code path changed.
