@@ -128,3 +128,10 @@ Any aggregate of monetary amounts must group by the complete context: currency +
 ### Current state
 
 This is a design contract only. The active implementation still has no immutable currency-definition release ID on product/order/allocation or financial descendants. Current EGP-only writers and the diagnostic probe do not constitute a registry. The user-supplied List One raw file has a reproducible local hash but has not been independently authenticated byte-for-byte against the SIX origin; licensing/reuse and activation remain separate gates. No schema, seed, backfill, currency expansion, FX settlement, TAHAWY movement, or production deployment is authorized by this document.
+
+
+## Source authority verification — 2026-11-05
+
+SIX's official Financial Data Standards page independently identifies SIX as the official ISO 4217 Maintenance Agency and links the current List One XML. The official XML endpoint is `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`. The endpoint was discoverable from the official page, but the retrieval layer rejected its XML content type, so the user-supplied 2026-09-17 file was not independently byte-matched to a fresh origin response.
+
+This upgrades the source-authority evidence, not the project approval state: redistribution/licensing terms, the exact supported-for-commerce subset, effective-date semantics, and owner approval remain open. No registry seed or runtime resolver replacement is authorized by this verification.
