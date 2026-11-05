@@ -2581,3 +2581,9 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] The contract is not a database loader and is not wired into fulfillment, reserve construction, settlement, replay, or any financial writes. Four authoritative data-source loaders and identity-bound SQL queries remain required.
 - [ ] A dedicated test-file creation attempt was blocked by the GitHub tool safety gate; no tests are claimed for this new validator yet. Run the relevant suite locally/CI after adding permitted tests.
 - [ ] Existing V1/V2 runtime and migration constraints remain unchanged. No V3 allocation is active; no production migration, settlement, reserve release, payout, restatement, or deployment was performed.
+
+
+### V3 evidence contract test coverage update — 2026-11-06
+
+- [x] Added tests to the existing referral-channel migration test file for four-subpath principal/order binding, rejection of cross-order and cross-principal evidence, proof requirements for verified absence, rejection of falsely complete unverified evidence, and duplicate evidence IDs.
+- [ ] These tests are committed but not yet executed in a confirmed successful CI run. The validator remains a pure input contract, not an authoritative database loader or financial writer integration.
