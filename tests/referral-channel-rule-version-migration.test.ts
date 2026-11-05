@@ -587,7 +587,6 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
       .run("channel-product", "channel-merchant", "Channel Product", 4_000, "EGP", 20);
     insertOrder(db, "v3-ancestry-order", "channel-customer");
     insertAllocation(db, "v3-ancestry-order", "v3-ancestry-allocation");
-    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v3-ancestry-order");
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?, 'verified',?)")
       .run("merchant-edge", "merchant-parent", "channel-merchant", "MERCHANT-PARENT", "tree-v1");
     db.query("INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES (?,?,?,?, 'verified',?)")
@@ -606,6 +605,18 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
         };
       },
     } as ReferralV3AncestryReader;
+    const merchantPreflight = await loadVerifiedReferralV3RoleAncestry(
+      adapter, "v3-ancestry-order", "channel-merchant", "merchant", "accepted",
+    );
+    const customerPreflight = await loadVerifiedReferralV3RoleAncestry(
+      adapter, "v3-ancestry-order", "channel-customer", "customer", "accepted",
+    );
+    expect(merchantPreflight.evidence.state).toBe("verified_present");
+    expect(customerPreflight.evidence.state).toBe("verified_present");
+    expect(merchantPreflight.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
+    expect(customerPreflight.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
+
+    db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run("v3-ancestry-order");
     const merchant = await loadVerifiedReferralV3RoleAncestry(
       adapter, "v3-ancestry-order", "channel-merchant", "merchant",
     );
