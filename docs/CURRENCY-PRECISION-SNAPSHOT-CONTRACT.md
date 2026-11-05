@@ -422,3 +422,31 @@ These checks are consistent with the existing ordered Stage 0–5 migration cont
 Build one actual Worker/D1 integration fixture with a versioned product definition, product/order/allocation tuple, four fulfillment accruals, referral/Association reserves, settlement destinations, TAHAWY claim and reversal. Assert exact tuple propagation end-to-end; then mutate one tuple member independently at each boundary and require fail-closed behavior. Include two valid releases with the same code/exponent to prove release identity is not collapsed. Exercise idempotent retry and lost acknowledgement on the same D1 path, and preserve all existing append-only/compensation invariants. Keep the current isolated tests as unit-level checks, not substitutes for this integration gate.
 
 **Disposition:** static test-source audit only. No tests were run. No code, schema, fixtures, balances, claims, payouts or deployments changed.
+
+
+## FX conversion writer and retry identity audit — 2026-11-05 01:05Z
+
+**Scope:** static inspection of `src/lib/commerce/currency-conversion-writer.ts`, `src/lib/commerce/currency-conversion-idempotency.ts`, and `src/lib/commerce/gold-reference-conversion.ts`. No FX code, schema, rate snapshot or conversion row changed.
+
+### Direct FX reporting/comparison writer
+
+- `persistCurrencyConversion` correctly rejects `purpose='settlement'`; its scope is reporting/comparison only. It uses BigInt and checks signed-64-bit storable bounds for amount values, reads the referenced rate snapshot, and verifies source/target currency pair identity.
+- Before persistence, it independently calls `getCurrencyMinorDigits` for source and target and rejects caller digits that differ from current runtime ICU/Intl metadata. This is not immutable currency-definition evidence and may not reproduce the definition used when an old order or quote was created.
+- `exchange_rate_snapshots` readback selects source/target currency and scaled rate/scale, but no source/target currency-definition release IDs. `currency_conversions` persists source/target digits and conversion-rule version, but no source/target definition release IDs.
+- Retry equality is otherwise appropriately strict for amounts, currencies, digits, rate snapshot, rounding rule and conversion-rule version. It cannot detect a change in currency-definition release where code/digits remain equal.
+
+### Gold-reference helper
+
+- `convertCurrencyViaGoldReference` takes source/target minor digits as inputs and validates their range, but its input model contains no source/target definition release IDs. The helper proves arithmetic consistency for supplied values, not the historical authority of those digits.
+- Gold-price snapshots and gold conversions must retain their own gold-source/effective-time evidence separately from currency-definition release identity; these are distinct provenance dimensions.
+
+### Required future contract
+
+1. Resolve source currency tuple from the immutable source order/product/allocation, not from runtime metadata at conversion time.
+2. Resolve target tuple from an approved immutable registry release tied to the target quote/reporting context.
+3. Extend rate snapshots and conversion rows with source/target release identity (or a reviewed immutable FK that proves each side), and include those identities in writer payload, row mapping, exact readback, retry equality and database guards.
+4. Keep `purpose='settlement'` prohibited in this reporting/comparison writer. This review does not authorize FX settlement or wallet conversion.
+5. Extend gold-reference price/conversion lineage with the same two currency-definition identities without conflating them with gold-price source, scale, or effective timestamp.
+6. Test same-code/same-exponent but different-release retries as conflicts; test unknown legacy source precision fails closed; retain BigInt arithmetic and signed-64-bit checks.
+
+**Disposition:** static FX source review only. No tests were run. No code, schema, rate snapshot, conversion, settlement, payout or live-currency movement changed.
