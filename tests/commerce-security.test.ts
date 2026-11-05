@@ -157,6 +157,33 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
 });
 
+test("persisted historical restatement preview writes only immutable preview rows", () => {
+  const start = api.indexOf("export const createOwnerCommissionRateRestatementPreview");
+  const end = api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('createServerFn({ method: "POST" })');
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain('source.order_status !== "fulfilled"');
+  expect(handler).toContain('source.allocation_status === "cancelled"');
+  expect(handler).toContain("calculateCommissionRateRestatementPreview");
+  expect(handler).toContain("commission_rate_restatement_preview_components");
+  expect(handler).toContain("await db.batch(statements)");
+  expect(handler).toContain("commission-rate-restatement-preview:");
+  expect(handler).toContain("financialWritesPerformed: false as const");
+  expect(handler).toContain("cashCollectedMinor: null");
+  expect(handler).toContain('buyerReceivableCreatedMinor: "0"');
+  expect(handler).toContain('beneficiaryPayableCreatedMinor: "0"');
+  expect(handler).toContain("receivablePostingEnabled: false as const");
+  expect(handler).toContain("settlementEnabled: false as const");
+  expect(handler).not.toContain("INSERT INTO commission_allocations");
+  expect(handler).not.toContain("INSERT INTO commission_reserves");
+  expect(handler).not.toContain("INSERT INTO association_pool_rewards");
+  expect(handler).not.toContain("INSERT INTO referral_tree_rewards");
+  expect(handler).not.toContain("UPDATE ");
+  expect(handler).not.toContain("DELETE FROM");
+});
+
 test("historical batch restatement preview is owner-only, paginated, and never posts financial entries", () => {
   const start = api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
   const end = api.indexOf("/** Owner-only view of Budget Surplus", start + 1);
