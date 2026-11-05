@@ -212,7 +212,11 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
     !workerRpcSecurity.includes("batchPreviewStateAfter !== batchPreviewStateBefore") ||
     !workerRpcSecurity.includes("persistRestatementPreviewId") ||
     !workerRpcSecurity.includes("Owner historical preview request did not fail closed for a missing source allocation") ||
-    !workerRpcSecurity.includes("missingRestatementPreviewStateAfter !== missingRestatementPreviewStateBefore")) {
+    !workerRpcSecurity.includes("missingRestatementPreviewStateAfter !== missingRestatementPreviewStateBefore") ||
+    !workerRpcSecurity.includes("rpc-legacy-commission-allocation") ||
+    !workerRpcSecurity.includes("1|5|balanced|1000|10|25|15") ||
+    !workerRpcSecurity.includes("persistedLegacyPreviewRetry") ||
+    !workerRpcSecurity.includes("historicalFinancialStateAfter !== historicalFinancialStateBefore")) {
   failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
 }
 
