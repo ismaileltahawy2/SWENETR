@@ -2836,3 +2836,11 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added regression tests proving both accepted-order preflight sources are rejected as settlement proof.
 - [x] Code commits `ae3deabd1226ad158bcdaffe8ad90d0c2fe523d1`, `38413bd5e654cf2ae2d2ec82754ac1031b5259da`, and `533ae51c1c7eab0914ae664ef6c052d61e19555c` reported `ci/circleci: verify = success`. The newest preflight-provenance test commit is awaiting exact-head CI.
 - [ ] No writer, V3 evidence snapshot table, settlement/reclassification ledger, payout, or production activation has been added.
+
+
+### Final exact-head verification — 2026-11-06
+
+- [x] `ci/circleci: verify = success` for the provenance regression test commit `29b2a397427c35a8d51c6935021c42697fb4d819`.
+- [x] `ci/circleci: verify = success` for the V3 evidence-provenance design/register commit `e8d31c1c77a93c5c828f79242991049bf2ca0a2a`.
+- [x] Confirmed branch head at the time of this record: `e8d31c1c77a93c5c828f79242991049bf2ca0a2a`.
+- [ ] The CI result covers configured repository checks only; the V3 writer, evidence-snapshot migration, database revalidation triggers, replay, reserve reclassification, and settlement are not implemented or tested as an integrated financial flow.
