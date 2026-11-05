@@ -1134,15 +1134,22 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   }
   try {
     const plan = buildVerifiedReferralAttributionPlan(attribution);
+    // Tree weights are BigInt in the pure arithmetic layer; convert them before
+    // hashing or returning the Worker RPC payload, both of which require JSON-safe values.
+    const serializableTreeRewards = plan.treeRewards.map(({ weight, ...reward }) => ({
+      ...reward,
+      weight: weight.toString(),
+    }));
+    const serializablePlan = { ...plan, treeRewards: serializableTreeRewards };
     const snapshot = JSON.stringify({
       orderId:validation.orderId,allocationId:validation.allocationId,reserveId:validation.reserveId,
-      ruleVersion:validation.ruleVersion,ancestry,fulfilledJourneyHops,plan,
+      ruleVersion:validation.ruleVersion,ancestry,fulfilledJourneyHops,plan:serializablePlan,
     });
     return {
       ok:true as const,orderId:validation.orderId,allocationId:validation.allocationId,
       reserveId:validation.reserveId,journeySessionId:validation.journeySessionId,
       evidenceSha256:await digestHex(snapshot),
-      preview:{treeRewards:plan.treeRewards,transactionRewards:plan.transactionRewards,
+      preview:{treeRewards:serializableTreeRewards,transactionRewards:plan.transactionRewards,
         treeSurplusMinor:plan.treeSurplusMinor,transactionSurplusMinor:plan.transactionSurplusMinor,
         totalReclassifiedMinor:plan.totalReclassifiedMinor},
       readOnly:true as const,settlementExecuted:false as const,
