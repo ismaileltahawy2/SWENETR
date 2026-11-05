@@ -2478,3 +2478,15 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Exact test commit `a604c3287c54136ac4fbf01afeb8bda47cc076f3` passed CircleCI `ci/circleci: verify`.
 - [ ] Scope remains disposable populated SQLite migration evidence only. Remote D1 upgrade/concurrency, the trusted runtime settlement writer, rollback/replay race proof, payout, reserve release, and historical restatement remain open/disabled.
 - **Next:** implement the deterministic held-beneficiary writer by reusing the owner-only evidence loader and current 0136 journey-session contract; test one-batch rollback, exact replay, and competing same-allocation requests before changing any settlement state.
+
+
+## Owner-only held referral entitlement materialization — 2026-11-05
+
+- [x] Implemented `materializeOwnerReferralEntitlements` using the trusted evidence loader and current 0136 journey evidence.
+- [x] Deterministic settlement/destination IDs and idempotency keys; one D1 batch orders header → reclassification facts → held destinations → committed header.
+- [x] Exact readback reconciles committed header, component reclassifications, tree rewards, transaction rewards, and referral Budget Surplus rows. Competing requests and retries return the same committed materialization only when every fact matches.
+- [x] Worker/D1 RPC tests passed CircleCI at `4dcf86c359da57a6da68fffeaa82b2b6d60b6a2c`: owner-only authorization, injected batch rollback, competing requests, exact replay, verified vertical ancestry, one-hop A→B, and multi-hop A→B→C horizontal rewards. A and B receive the merchant-path share; final executor C is excluded.
+- [x] Financial boundary verified in disposable D1 tests: source reserve remains `reserved`, entitlements remain `held`, no live-currency transfer, reserve release, or payout.
+- [ ] Remote/production D1 migration and concurrency verification remains open.
+- [ ] Add post-materialization read-only reconciliation/audit view and direct immutability assertions.
+- [ ] Reserve release and payout remain disabled pending separate approval and evidence.
