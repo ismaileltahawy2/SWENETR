@@ -491,3 +491,16 @@ Implemented on the feature branch:
 - `tests/commerce-security.test.ts` asserts that the actual reporting handler places the retry lookup before both precision lookups and returns the stored target amount for reuse.
 
 Verification boundary: CircleCI passed for the API-ordering test commit `77553803d498f6e2755ccb02595f22475a94dd2e`. The API ordering assertion is a source-level contract test, not a full invocation of the TanStack server function with a mocked D1 database and precision resolver. A dedicated service-level/API execution test remains a follow-up before declaring the entire FX retry path fully covered. No settlement, payout, or historical ledger mutation was introduced.
+
+### Concurrency-race precision-drift correction (2026-11-05)
+
+A second-order race was identified after the initial retry-first implementation: a historical conversion could be inserted by another request between the first lookup and the pre-insert read, or win the unique-key race. If either path used the strict new-row precision validator, a legitimate historical retry could still fail when runtime precision had drifted.
+
+Corrected `persistCurrencyConversion` to:
+- perform a second business-identity retry lookup immediately before new-row validation/insertion;
+- use the same precision-independent identity check when reconciling a unique-key race winner;
+- only validate current precision and arithmetic when no historical row exists.
+
+Added an integration test rejecting a retry whose requested target currency differs from the immutable exchange-rate pair. Existing tests also cover historical precision drift and source-amount conflict.
+
+CircleCI passed for implementation commit `aa292a26c82ea5660c325fa6684efe550eaf6b0c`. The subsequent target-currency test commit `c0d76d687a63d8e6dc2b92a82f9975fd44520fcd` has not yet reported a status at documentation time. The dedicated API execution test remains outstanding; the existing API test is source-ordering coverage only.
