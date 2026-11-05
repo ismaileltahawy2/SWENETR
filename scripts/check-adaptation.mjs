@@ -187,6 +187,8 @@ if (!batchRestatementHandler.includes('createServerFn({ method: "GET" })') ||
     !batchRestatementHandler.includes("LIMIT ? OFFSET ?") ||
     !batchRestatementHandler.includes("row.order_status !== \"fulfilled\"") ||
     !batchRestatementHandler.includes("cashCollectedMinor: null") ||
+    !batchRestatementHandler.includes('buyerReceivableCreatedByPreviewMinor: "0"') ||
+    !batchRestatementHandler.includes('beneficiaryPayableCreatedByPreviewMinor: "0"') ||
     !batchRestatementHandler.includes("writesPerformed: false as const") ||
     !batchRestatementHandler.includes("receivablePostingEnabled: false as const") ||
     !batchRestatementHandler.includes("settlementEnabled: false as const") ||
