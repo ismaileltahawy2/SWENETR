@@ -477,3 +477,16 @@ The current evidence-based snapshot is recorded in `docs/REPOSITORY-INVENTORY-AN
 - Exact-head CircleCI status for the audited working branch was success. This is not production D1 concurrency or production acceptance.
 
 **Revised Phase 0 exit gate:** complete branch/PR dependency graph with a per-PR disposition; exact-SHA checks; migration inventory; and one atomic work register. Do not publish whole-project percentages until this denominator is reconciled.
+
+
+## P0 follow-on — Buyer-paid commission snapshot integration (2026-11-05)
+
+1. Keep the new pure buyer-paid arithmetic helper isolated until its exact-head CI passes.
+2. Implement the immutable order snapshot using `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md`; do not repurpose `orders.total_minor` because migration 0009 binds it to merchant gross.
+3. Add database insert/immutability guards and legacy-null compatibility; add Worker/D1 tests for clean and populated upgrades and idempotent replay.
+4. Integrate storefront checkout display and order response fields without changing merchant-listed price.
+5. Bind fulfillment allocation to the immutable gross/rate/split snapshot; keep payment collection and payout disabled.
+6. Reconcile the historical 1% → 2.5% append-only restatement independently; do not rewrite existing allocation rows.
+7. Recheck exact-head CI and local D1 migration apply-twice behavior before marking this work complete.
+
+**Blocking policy details:** ordinary sale payer = buyer for the full 2.50% fee; internal split = 50/20/20/10. Auction rate/payer/allocation remain unconfirmed and outside this implementation sequence.
