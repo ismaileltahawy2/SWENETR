@@ -2187,3 +2187,14 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 
 - Exact working-branch head `d57f27c618b1d7207e5e8fe3a5d0a0ca08003322` reports CircleCI `ci/circleci: verify = success`.
 - This verifies the pure buyer-paid 2.50% arithmetic helper, its regression tests, and the accompanying documentation/comment clarification at that exact SHA. It does **not** verify order persistence, checkout UI, payment collection, D1 schema integration, fulfillment binding, historical restatement, or production behavior.
+
+
+## 2026-11-05 — Buyer-paid commission order snapshot integrated on working branch
+
+- Added migration `0153_buyer_paid_commission_order_snapshot.sql`. Legacy orders keep `commission_snapshot_required=0` and NULL payer/fee snapshots; new order writes set the flag and are checked by insert and immutability triggers. `orders.total_minor` remains merchant gross.
+- Added versioned pure calculation in `buyer-paid-commission-pricing.ts` and updated `placeOrder` to persist the 250-bps buyer-paid fee, zero seller fee, 50/20/20/10 split version, buyer payable total and seller gross net in the same stock/order/audit batch.
+- Idempotent prior-order and concurrent-retry paths now return the stored buyer fee/payable snapshot. They do not recalculate under a newer policy.
+- Storefront checkout displays merchant subtotal, separate 2.50% buyer commission, and buyer payable total. The UI and API fail closed for non-EGP until currency precision is approved.
+- Added `tests/buyer-paid-commission-order-snapshot-migration.test.ts`; updated commerce security and adaptation checks. Styling distinguishes the fee line.
+- Exact working-branch head `241b1c3713a0b174442da1abda6a1f8e6949a89f`: CircleCI `ci/circleci: verify = success`.
+- **Evidence boundary:** this is CI evidence for the current branch, not a local Bun run, live Worker/D1 concurrency test, production schema migration, payment collection, payout, or financial restatement. Those remain unverified/disabled.
