@@ -1299,7 +1299,23 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
     if (!reconciliation || reconciliation.reconciliation_state !== "balanced") {
       return { ok: false as const, message: "توجد معاينة سابقة غير مكتملة أو غير متوازنة؛ يلزم فحص يدوي ولا يجوز استبدالها.", previewId: existing.id };
     }
-    return { ok: true as const, created: false, previewId: existing.id, preview, reconciliation };
+    return {
+      ok: true as const,
+      created: false,
+      previewId: existing.id,
+      preview,
+      reconciliation,
+      financialBoundary: {
+        previewLedgerWritesPerformed: false as const,
+        financialWritesPerformed: false as const,
+        buyerReceivableCreatedMinor: "0",
+        cashCollectedMinor: null,
+        beneficiaryPayableCreatedMinor: "0",
+        receivablePostingEnabled: false as const,
+        collectionEnabled: false as const,
+        settlementEnabled: false as const,
+      },
+    };
   }
 
   const previewId = uuid();
@@ -1352,7 +1368,23 @@ export const createOwnerCommissionRateRestatementPreview = createServerFn({ meth
   if (!reconciliation || reconciliation.reconciliation_state !== "balanced") {
     return { ok: false as const, message: "تم العثور على سجل معاينة غير متوازن؛ تم إيقاف أي إجراء لاحق للمراجعة.", previewId: recorded.id };
   }
-  return { ok: true as const, created: recorded.id === previewId, previewId: recorded.id, preview, reconciliation };
+  return {
+    ok: true as const,
+    created: recorded.id === previewId,
+    previewId: recorded.id,
+    preview,
+    reconciliation,
+    financialBoundary: {
+      previewLedgerWritesPerformed: recorded.id === previewId,
+      financialWritesPerformed: false as const,
+      buyerReceivableCreatedMinor: "0",
+      cashCollectedMinor: null,
+      beneficiaryPayableCreatedMinor: "0",
+      receivablePostingEnabled: false as const,
+      collectionEnabled: false as const,
+      settlementEnabled: false as const,
+    },
+  };
 });
 
 export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ method: "GET" }).validator(z.object({
