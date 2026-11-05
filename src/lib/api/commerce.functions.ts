@@ -14,6 +14,9 @@ import type { CurrencyConversionDatabase } from "../commerce/currency-conversion
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { resolveFulfilledOrderReportingConversion } from "../commerce/fulfilled-order-reporting-conversion";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
+import { resolveVerifiedReferralAncestry } from "../commerce/referral-ancestry-resolver";
+import { buildVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
+import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -908,6 +911,201 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
   return { registrations: row?.registrations ?? 0, products: row?.products ?? 0, orders: row?.orders ?? 0, completed: row?.completed ?? 0 };
 });
 
+
+
+/**
+ * Owner-only, read-only referral settlement evidence preview.
+ * All facts are loaded from D1 by order ID; no client-supplied beneficiary IDs
+ * are accepted. This endpoint never inserts rewards or changes reserve state.
+ */
+export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "GET" }).validator(z.object({
+  orderId: z.string().trim().min(1).max(120),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok: false as const, message: "معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const source = await db.prepare(`
+    SELECT o.id AS order_id,o.status AS order_status,o.customer_user_id,
+      o.merchant_id AS executing_merchant_id,o.currency AS order_currency,
+      a.id AS allocation_id,a.order_id AS allocation_order_id,a.currency AS allocation_currency,
+      a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
+      a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,
+      (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count
+    FROM orders o
+    LEFT JOIN commission_allocations a ON a.order_id=o.id
+    WHERE o.id=?
+  `).bind(data.orderId).first<{
+    order_id:string;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
+    order_currency:string;allocation_id:string|null;allocation_order_id:string|null;
+    allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
+    transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
+    transaction_referral_share_tahawy:string|null;rule_version:string|null;allocation_count:number;
+  }>();
+  if (!source) return { ok: false as const, message: "الطلب غير موجود." };
+  if (source.allocation_count !== 1 || !source.allocation_id) {
+    return { ok: false as const, reason: "allocation_mismatch" as const };
+  }
+
+  const [accrualResult,reserveResult,journeyResult,edgeResult] = await Promise.all([
+    db.prepare(`SELECT component_key,allocation_id,order_id,currency,status,amount_tahawy,rule_version
+      FROM commission_component_accruals
+      WHERE allocation_id=? AND component_key IN ('referral_tree','transaction_referral')
+      ORDER BY component_key`).bind(source.allocation_id).all<{
+        component_key:"referral_tree"|"transaction_referral";allocation_id:string;order_id:string;
+        currency:string;status:string;amount_tahawy:string;rule_version:string;
+      }>(),
+    db.prepare(`SELECT id,allocation_id,bucket_key,reason,status,amount_minor
+      FROM commission_reserves WHERE allocation_id=? AND bucket_key='referral'`).bind(source.allocation_id).all<{
+        id:string;allocation_id:string;bucket_key:string;reason:string;status:string;amount_minor:number;
+      }>(),
+    db.prepare(`SELECT i.order_id,i.journey_id,i.terminal_hop_id AS intent_terminal_hop_id,
+        i.path_snapshot_sha256 AS intent_snapshot_sha256,
+        s.status AS session_status,s.id AS session_id,s.starting_route_id,
+        s.resolution_policy_version,s.order_id AS session_order_id,
+        s.terminal_hop_id AS session_terminal_hop_id,s.path_snapshot_json,s.path_snapshot_sha256,
+        fe.allocation_id AS evidence_allocation_id,fe.journey_id AS evidence_journey_id,
+        fe.terminal_hop_id AS evidence_terminal_hop_id,
+        fe.path_snapshot_sha256 AS evidence_snapshot_sha256
+      FROM stockout_route_order_intents i
+      LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
+      LEFT JOIN stockout_route_fulfilled_evidence fe ON fe.order_id=i.order_id
+      WHERE i.order_id=?`).bind(data.orderId).all<{
+        order_id:string;journey_id:string|null;intent_terminal_hop_id:string|null;intent_snapshot_sha256:string|null;
+        session_status:string|null;session_id:string|null;starting_route_id:string|null;resolution_policy_version:string|null;
+        session_order_id:string|null;session_terminal_hop_id:string|null;path_snapshot_json:string|null;
+        path_snapshot_sha256:string|null;evidence_allocation_id:string|null;evidence_journey_id:string|null;
+        evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
+      }>(),
+    source.customer_user_id
+      ? db.prepare("SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges WHERE child_user_id=?")
+          .bind(source.customer_user_id).all<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}>()
+      : Promise.resolve({ results: [] as Array<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}> }),
+  ]);
+
+  const reserves = reserveResult.results ?? [];
+  if (reserves.length !== 1) return { ok: false as const, reason: "reserve_mismatch" as const };
+  const journeys = journeyResult.results ?? [];
+  if (journeys.length > 1) return { ok: false as const, reason: "journey_mismatch" as const };
+  let journey: {
+    orderId:string;sessionId:string;status:string;terminalHopId:string;snapshotSha256:string;
+    fulfilledEvidenceAllocationId:string;fulfilledEvidenceTerminalHopId:string;fulfilledEvidenceSnapshotSha256:string;
+  } | null = null;
+  let fulfilledJourneyHops: Array<{
+    hopIndex:number;originalProductId:string;originalMerchantId:string;receivingProductId:string;
+    receivingMerchantId:string;canonicalProductId:string;manufacturingYear:string;routeStatus:"restock_notified"|"listing_hidden";
+  }> = [];
+
+  if (journeys.length === 1) {
+    const j = journeys[0];
+    if (!j.journey_id || !j.session_id || !j.path_snapshot_json || !j.path_snapshot_sha256
+      || !j.session_order_id || j.session_order_id !== data.orderId
+      || j.session_status !== "fulfilled" || !j.session_terminal_hop_id
+      || j.intent_terminal_hop_id !== j.session_terminal_hop_id
+      || j.intent_snapshot_sha256 !== j.path_snapshot_sha256
+      || j.evidence_allocation_id !== source.allocation_id
+      || j.evidence_journey_id !== j.session_id
+      || j.evidence_terminal_hop_id !== j.session_terminal_hop_id
+      || j.evidence_snapshot_sha256 !== j.path_snapshot_sha256) {
+      return { ok: false as const, reason: "journey_mismatch" as const };
+    }
+    const hopRows = await db.prepare(`SELECT id,journey_id,hop_index,route_id,predecessor_hop_id,
+        original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,
+        canonical_product_id,manufacturing_year,route_status_snapshot
+      FROM stockout_route_chain_hops WHERE journey_id=? ORDER BY hop_index`)
+      .bind(j.session_id).all<{
+        id:string;journey_id:string;hop_index:number;route_id:string;predecessor_hop_id:string|null;
+        original_product_id:string;original_merchant_id:string;receiving_product_id:string;
+        receiving_merchant_id:string;canonical_product_id:string;manufacturing_year:string;
+        route_status_snapshot:"restock_notified"|"listing_hidden";
+      }>();
+    const rows = hopRows.results ?? [];
+    if (rows.length < 1 || rows.length > 4 || rows[rows.length-1]?.id !== j.session_terminal_hop_id
+      || rows.some((h,i) => h.hop_index !== i+1 || h.journey_id !== j.session_id
+        || (i===0 ? h.predecessor_hop_id !== null : h.predecessor_hop_id !== rows[i-1]?.id
+          || rows[i-1]?.receiving_product_id !== h.original_product_id
+          || rows[i-1]?.receiving_merchant_id !== h.original_merchant_id
+          || rows[i-1]?.canonical_product_id !== h.canonical_product_id
+          || rows[i-1]?.manufacturing_year !== h.manufacturing_year))) {
+      return { ok: false as const, reason: "journey_mismatch" as const };
+    }
+    const snapshot = JSON.stringify({
+      policyVersion: j.resolution_policy_version,
+      hops: rows.map(h => ({
+        hopIndex:h.hop_index,routeId:h.route_id,originalProductId:h.original_product_id,
+        originalMerchantId:h.original_merchant_id,receivingProductId:h.receiving_product_id,
+        receivingMerchantId:h.receiving_merchant_id,canonicalProductId:h.canonical_product_id,
+        manufacturingYear:h.manufacturing_year,routeStatus:h.route_status_snapshot,
+      })),
+    });
+    if (snapshot !== j.path_snapshot_json || await digestHex(snapshot) !== j.path_snapshot_sha256
+      || !/^[0-9a-f]{64}$/.test(j.path_snapshot_sha256)) {
+      return { ok: false as const, reason: "journey_mismatch" as const };
+    }
+    fulfilledJourneyHops = rows.map(h => ({
+      hopIndex:h.hop_index,originalProductId:h.original_product_id,originalMerchantId:h.original_merchant_id,
+      receivingProductId:h.receiving_product_id,receivingMerchantId:h.receiving_merchant_id,
+      canonicalProductId:h.canonical_product_id,manufacturingYear:h.manufacturing_year,routeStatus:h.route_status_snapshot,
+    }));
+    journey = {
+      orderId:data.orderId,sessionId:j.session_id,status:j.session_status,
+      terminalHopId:j.session_terminal_hop_id,snapshotSha256:j.path_snapshot_sha256,
+      fulfilledEvidenceAllocationId:j.evidence_allocation_id,
+      fulfilledEvidenceTerminalHopId:j.evidence_terminal_hop_id,
+      fulfilledEvidenceSnapshotSha256:j.evidence_snapshot_sha256,
+    };
+  }
+
+  const ancestry = source.customer_user_id
+    ? resolveVerifiedReferralAncestry(source.customer_user_id, edgeResult.results ?? [])
+    : { ok:false as const,reason:"no_referral_attribution" as const,rootToLeafUserIds:[] as [],edgeIdsRootToLeaf:[] as [],ruleVersions:[] as [] };
+  const attribution = {
+    allocationReferralShareMinor:source.referral_share_minor ?? -1,
+    referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
+    transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
+    ancestry,fulfilledJourneyHops,
+  };
+  const evidence = {
+    order:{id:source.order_id,status:source.order_status,customerUserId:source.customer_user_id,
+      executingMerchantId:source.executing_merchant_id,currency:source.order_currency},
+    allocation:{id:source.allocation_id,orderId:source.allocation_order_id ?? "",currency:source.allocation_currency ?? "",
+      referralShareMinor:source.referral_share_minor ?? -1,referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
+      transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
+      referralTreeShareTahawy:source.referral_tree_share_tahawy ?? "",
+      transactionReferralShareTahawy:source.transaction_referral_share_tahawy ?? "",
+      ruleVersion:source.rule_version ?? ""},
+    componentAccruals:(accrualResult.results ?? []).map(x=>({
+      componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
+      status:x.status,amountTahawy:x.amount_tahawy,ruleVersion:x.rule_version,
+    })),
+    referralReserve:reserves[0],journey,attribution,
+  };
+  const validation = validateReferralSettlementEvidence(evidence);
+  if (!validation.ok) return { ok:false as const,reason:validation.reason };
+  if (source.rule_version !== "commission-split-v2-50-20-20-10") {
+    return { ok:false as const,reason:"unsupported_rule_version" as const };
+  }
+  try {
+    const plan = buildVerifiedReferralAttributionPlan(attribution);
+    const snapshot = JSON.stringify({
+      orderId:validation.orderId,allocationId:validation.allocationId,reserveId:validation.reserveId,
+      ruleVersion:validation.ruleVersion,ancestry,fulfilledJourneyHops,plan,
+    });
+    return {
+      ok:true as const,orderId:validation.orderId,allocationId:validation.allocationId,
+      reserveId:validation.reserveId,journeySessionId:validation.journeySessionId,
+      evidenceSha256:await digestHex(snapshot),
+      preview:{treeRewards:plan.treeRewards,transactionRewards:plan.transactionRewards,
+        treeSurplusMinor:plan.treeSurplusMinor,transactionSurplusMinor:plan.transactionSurplusMinor,
+        totalReclassifiedMinor:plan.totalReclassifiedMinor},
+      readOnly:true as const,settlementExecuted:false as const,
+    };
+  } catch {
+    return { ok:false as const,reason:"attribution_invalid" as const };
+  }
+});
 
 /**
  * Owner-only, read-only preview of a historical 1% allocation at the approved 2.5% rate.
