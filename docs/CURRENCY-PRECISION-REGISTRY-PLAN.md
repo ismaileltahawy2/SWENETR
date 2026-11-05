@@ -602,3 +602,27 @@ Reviewed the official SIX Financial Data Standards page and ISO's currency-code 
 - ISO 4217 minor-unit digits describe the standard minor-unit relationship, not a payment provider's acceptance policy, merchant pricing permission, or SWENETR's approved currency scope. Those remain separate controls.
 
 Result: SIX List One is the strongest candidate for the precision data source, subject to a limited-scope seed and classification review. This review does not activate it or authorize a new currency for commerce/settlement.
+## Uploaded SIX List One XML — structural validation, 2026-11-05
+
+An uploaded file named `list-one.xml` was inspected from the current conversation attachment. This validates the supplied bytes and XML structure; it does not cryptographically authenticate that SIX served these exact bytes because no signed checksum or independently retrieved source artifact was available in this pass.
+
+### Exact artifact facts
+- Root element: `ISO_4217`; publication attribute: `Pblshd="2026-09-17"`.
+- File size: 47,491 bytes.
+- SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
+- XML parser: Python standard-library ElementTree; parse completed successfully with no malformed XML.
+- Total `CcyNtry` records: 280; records with a currency code: 277; records without a currency code: 3.
+- Unique currency codes: 178; no code was observed with conflicting minor-unit values across duplicate country rows.
+- Minor-unit values among coded records: `0` = 31 rows, `2` = 224 rows, `3` = 7 rows, `4` = 2 rows, `N.A.` = 13 rows.
+- Ten coded rows are marked `IsFund="true"`; non-currency and special-purpose codes are present, including XAU, XAG, XPD, XPT, XDR, XTS, XXX and bond/accounting units.
+- EGP appears as Egyptian Pound, numeric code 818, minor units 2.
+
+### Parser and seed constraints
+- Parse the currency code, numeric code, currency name, country/territory label, minor-unit value, and `IsFund` marker independently. Preserve source-row multiplicity in the raw validation report, but normalize registry entries by code only after proving all rows for that code agree on precision.
+- A missing code is not a currency entry. `N.A.` is not a numeric digit count and must never be coerced to zero or enabled for ordinary money arithmetic.
+- Do not enable all 178 unique codes for commerce. Classify active transaction currencies separately from funds, precious metals, test/no-currency codes, bond units, SDR/accounting units, and other reference-only entries.
+- Keep the XML as user-supplied source evidence; do not commit or redistribute the raw XML until redistribution permission is established. Store its hash and publication date in provenance.
+- A production seed still requires the exact source terms/redistribution decision, reviewed currency scope, parser implementation/tests, deterministic generated seed, immutable release identity, and clean-install/populated-database migration tests.
+
+### Gate status
+This is structural validation of the uploaded copy, not proof of official-source authenticity, licensing clearance, registry activation, or authorization to expand checkout/FX/settlement currency support. No registry rows or financial data were written.
