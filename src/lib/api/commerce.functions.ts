@@ -1142,8 +1142,20 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     }));
     const serializablePlan = { ...plan, treeRewards: serializableTreeRewards };
     const snapshot = JSON.stringify({
-      orderId:validation.orderId,allocationId:validation.allocationId,reserveId:validation.reserveId,
-      ruleVersion:validation.ruleVersion,ancestry,fulfilledJourneyHops,plan:serializablePlan,
+      order: { ...evidence.order, commissionBasisMinor: source.commission_basis_minor },
+      allocation: {
+        ...evidence.allocation,
+        grossMinor: source.gross_minor,
+        commissionMinor: source.commission_minor,
+        projectShareMinor: source.project_share_minor,
+        associationPoolMinor: source.association_pool_minor,
+        commissionRateRuleVersion: source.commission_rate_rule_version,
+      },
+      componentAccruals: evidence.componentAccruals,
+      referralReserve: evidence.referralReserve,
+      journey: evidence.journey,
+      attribution,
+      plan: serializablePlan,
     });
     return {
       ok:true as const,orderId:validation.orderId,allocationId:validation.allocationId,
