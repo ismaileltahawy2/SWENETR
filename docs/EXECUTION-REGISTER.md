@@ -2625,3 +2625,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] This loader is not wired into the V3 fulfillment or replay path. The existing V2 writer still uses the older customer ancestry loader; no V3 allocation is activated.
 - [ ] Horizontal customer journey still has no independently persisted source table/loader. Do not infer it from the merchant journey, registration ancestry, or `referral_code`; this remains a required source-design gate.
 - [ ] Exact-head CI execution remains pending/unverified. No settlement, payout, production migration, restatement, or deployment was performed.
+
+
+### Exact-head CI confirmation — 2026-11-06
+
+- [x] GitHub combined status for branch HEAD `bc9b1c87562b4f075b067fe6f0625f1bb5389f9a` reports `ci/circleci: verify = success`.
+- [x] This confirms the repository's configured CircleCI verification completed successfully for that exact commit, including the newly added pure V3 planner, role-bound ancestry loader, and their tests as included at that HEAD.
+- [ ] Any subsequent commit requires its own exact-head CI result; this status must not be carried forward to later commits.
