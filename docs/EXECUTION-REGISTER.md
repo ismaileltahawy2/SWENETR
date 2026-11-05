@@ -1849,3 +1849,6 @@ Do not treat this as activation or as an exhaustive commerce currency allowlist.
 ## SIX source-use review — 2026-11-05
 
 Reviewed SIX's official ISO 4217 maintenance page and the separate SIX Exfeed MDLA. SIX confirms List One is available online/free and identifies itself as the ISO 4217 Maintenance Agency. The Exfeed MDLA has prior-permission/redistribution terms for licensed Information Products, but its applicability to public List One is not established. No blanket redistribution permission is assumed. Raw XML is not committed or exposed; internal minimal-field use and a separate SWENETR currency allowlist remain the recommended direction pending legal clarification.
+## Intl drift finding — 2026-11-05
+
+A local diagnostic comparison (Node.js v22.16.0 / ICU 77.1; not the project's production runtime or CI) compared 264 List One rows / 165 distinct numeric-precision currency codes and found 13 mismatches: AFN, ALL, IRR, IQD, KPW, LAK, LBP, MGA, MMK, RSD, SOS, SYP, YER. List One specifies 2 digits for each except IQD at 3; this runtime's Intl currency formatter returned 0 digits for all 13. This demonstrates version drift risk, not a production-runtime defect. Re-run against the exact Bun and Cloudflare runtimes and add fixed release-based regression tests before replacing the resolver.
