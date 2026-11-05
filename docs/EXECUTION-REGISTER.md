@@ -2757,3 +2757,13 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] `ci/circleci: verify = success` for exact branch-head documentation commit `78a5267bea87d6c23cdbd7f321b1ef737d72b58d`.
 - [x] The verified code change includes the single-query persisted horizontal merchant evidence reader and its verified-present, verified-absent, and fail-closed regression cases.
 - [ ] CI verifies the repository's configured pipeline only; no claim is made that a populated V3 migration or live writer/replay/settlement path has been tested.
+
+
+### V3 evidence readers: SQLite-backed regression coverage — 2026-11-06
+
+- [x] Added SQLite-backed execution coverage for the horizontal merchant reader against the complete migrated schema: a fulfilled order with no route is classified as verified absence only when both route-intent and journey counts are zero.
+- [x] Added SQLite-backed execution coverage for separate verified merchant and customer vertical ancestry chains, bound to the exact fulfilled order principal and role.
+- [x] Strengthened horizontal route verification: the persisted canonical `path_snapshot_json` must byte-match the recomputed ordered-hop snapshot; every origin and receiving account in the route must currently have merchant role; the fulfilled event count is bound to the same journey.
+- [x] Added fail-closed regression cases for partial route evidence, role mismatch, and altered persisted journey JSON.
+- [x] `ci/circleci: verify = success` for code/test commit `27486e3fc62164738aea8c6b43176b915048e872`.
+- [ ] These tests exercise the readers and pure planner only. No V3 evidence snapshot has yet been persisted by the fulfillment writer, and no V3 financial line/reserve/settlement ledger has been activated.
