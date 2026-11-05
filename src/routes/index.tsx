@@ -5,7 +5,7 @@ import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
-type PublicStockoutRoute = { route_id: string; receiving_product_id: string; original_product_title: string; original_merchant_name: string; attempt_no: number };
+type PublicStockoutRoute = { route_id: string; terminal_route_id: string; receiving_product_id: string; original_product_title: string; original_merchant_name: string; attempt_no: number; hop_count: number };
 function listedPriceMinor(priceMinor: number): number {
   // Display the merchant's recorded price without adding SWENETR commission.
   return priceMinor;
@@ -447,11 +447,14 @@ function HomePage() {
       return;
     }
     try {
-      const stockoutRouteId = String(form.get("stockoutRouteId") || "") || undefined;
+      const routeSelection = String(form.get("stockoutRouteId") || "");
+      const [stockoutRouteId, terminalRouteId] = routeSelection
+        ? routeSelection.split("::", 2)
+        : [undefined, undefined];
       let journeyId: string | undefined;
-      if (stockoutRouteId) {
+      if (stockoutRouteId && terminalRouteId) {
         const journey = await startStockoutRouteJourney({
-          data: { routeId: stockoutRouteId, idempotencyKey },
+          data: { routeId: stockoutRouteId, terminalRouteId, idempotencyKey },
         });
         if (!journey.ok) {
           setMessage(journey.message);
@@ -1030,8 +1033,8 @@ function HomePage() {
                     {stockoutRoutes
                       .filter((route) => route.receiving_product_id === selectedProduct.id)
                       .map((route) => (
-                        <option key={route.route_id} value={route.route_id}>
-                          {route.original_product_title} — {route.original_merchant_name} · {t("محاولة", "attempt")} {route.attempt_no}/3
+                        <option key={`${route.route_id}::${route.terminal_route_id}`} value={`${route.route_id}::${route.terminal_route_id}`}>
+                          {route.original_product_title} — {route.original_merchant_name} · {t("محاولة", "attempt")} {route.attempt_no}/3 · {route.hop_count} {t("مراحل", "hops")}
                         </option>
                       ))}
                   </select>
