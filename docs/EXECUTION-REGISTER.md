@@ -2156,3 +2156,16 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Fixed verified-tree preview serialization: the pure splitter stores geometric weights as BigInt, which cannot be JSON-stringified directly. The endpoint now serializes weights as decimal strings for both the evidence digest and RPC response; Worker/D1 coverage verifies a real verified-ancestry preview and deterministic repeat output.
 
 - [x] Expanded the preview digest payload to bind the complete order/allocation financial snapshot, both referral component-accrual facts, the exact reserve identity/reason/status/amount, journey evidence, ancestry and the JSON-safe deterministic plan. The digest is no longer limited to reserve ID plus attribution/plan.
+
+
+## Repository inventory and integration reconciliation — 2026-11-05
+
+- [x] Added `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` (commit `ee9af26d8e5de6484c4ddc873fa5fe46488f1e7aa`) with exact branch/PR/tree/migration counts, stacked PR dependencies, safety boundaries, and dependency-ordered backlog.
+- [x] Updated `docs/ARCHITECTURE-EXECUTION-ORDER.md` (commit `90744107f594e83dff13a16693bfa7303b18f0b9`) with the current inventory checkpoint.
+- [x] Current snapshot: 906 files; 199 `src/`; 64 TypeScript test files; 33 docs; 142 numbered migrations; 69 branches; 53 open Draft PRs.
+- [x] Reconciled current duplicate migration prefixes: 0116×2, 0117×2, 0118×3, 0119×2, 0122×2, 0123×2. Older 135/128 migration counts in historical docs are stale for this snapshot and are not silently rewritten.
+- [ ] **P0 remains open:** generate the full branch/PR dependency graph and disposition each PR after exact diff and check review. Do not mass merge or delete branches.
+- [ ] **P0 remains open:** populated pre-migration database compatibility and remote D1 concurrency evidence.
+- [ ] **P1 remains open:** reconcile settlement successor stack #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72; #67 is an earlier writer candidate and #71 is superseded historical evidence. No payout or live settlement enabled.
+- [ ] **P2/P3 remain queued:** full UI→API→DB acceptance, legal/security review, and owner-authorized release.
+- Exact audited working HEAD `f6f53282d8564d7d60149f1aea2af956959f5bff` had CircleCI success. The documentation commits above require their own exact-SHA CI checks; do not inherit the prior success claim.
