@@ -495,3 +495,31 @@ The production legacy aggregation book remains governed by migrations 0072/0079/
 **Gate before implementation:** approve a coordinated source/claim precision tuple design; define production table and key-scope semantics; implement a serialized D1 writer with exact replay/changed-payload conflict handling; enforce source identity, beneficiary, held state, currency tuple, cumulative cap, append-only evidence, and source terminal transition in one atomic operation; then validate Worker/D1 behavior and recovery on the production-shaped schema. No partial reversal, claim mutation, payout, or source terminal transition is authorized by this audit.
 
 This section records a static implementation-boundary review only. No production code, migration, financial row, or source status changed.
+
+
+## PR #72 implementation-surface verification — 2026-11-05 19:13Z
+
+An exact-head repository tree inspection at `f2a63d27ba50fa4f804aaec4804c823ae31f27db` found only the following partial-reversal artifacts:
+
+- `src/lib/commerce/partial-ledger-reversal.ts`: pure exact-decimal validation helper.
+- `tests/partial-ledger-reversal.test.ts`: unit tests for arithmetic, scale/context checks, definition-version equality, canonical formatting, and bounded BigInt parsing.
+- `tests/partial-ledger-reversal-sqlite-prototype.test.ts`: isolated SQLite prototype schema/triggers and direct-SQL guard tests.
+- `docs/TAHAWY-PARTIAL-REVERSAL-DECIMAL-GUARD-PROTOTYPE.md` and this design document.
+
+No production partial-reversal migration, production partial-reversal table, or application writer is present in the tracked tree at this head. The SQLite prototype's `reversal_sources` table is a test-owned synthetic schema; it is not a production ledger table and does not establish FK lineage to `commission_reserves`, `referral_tree_rewards`, `transaction_referral_rewards`, `association_pool_rewards`, `association_reward_tahawy`, or `tahawy_aggregation_book_entries`.
+
+### What the existing artifacts establish
+
+1. The pure helper validates positive canonical decimal strings, common amount scale, currency code, source minor-digit context, currency-definition version, and cumulative arithmetic using BigInt.
+2. The SQLite prototype validates source-context equality, held-source state, canonical TAHAWY integer strings, cumulative cap, source-scoped idempotency conflict, and append-only rows inside its own synthetic schema.
+3. Neither artifact resolves the real source row from an authenticated source-family discriminator and source ID, checks real beneficiary/account and order/allocation ancestry, or proves that source and compensation writes serialize under Cloudflare D1.
+4. The helper accepts caller-supplied original/prior/candidate objects; its own module comment correctly requires the future persistence writer to load authoritative rows and atomically enforce the same constraints. It must not be exposed as an authorization endpoint or treated as persistence evidence.
+5. The prototype does not prove production FK isolation between source families, real source-state transition guards, transaction rollback after D1 acknowledgement loss, or authoritative-primary readback.
+
+### Source-family implementation gate
+
+Before any production writer is proposed, create a separate source-family contract matrix covering each source table's primary key, beneficiary owner, original amount/unit, currency, precision/provenance tuple, eligible source states, existing reversal semantics, foreign-key parent, and downstream effects. The writer must be typed per source family (or use a rigorously discriminated dispatch whose SQL still enforces source-specific FKs); a generic `source_id` string without enforceable family lineage is insufficient.
+
+Implementation sequence remains: (i) settle currency precision provenance for newly written source facts and mark legacy unknowns honestly; (ii) add source-specific append-only schema with immutable facts and database guards; (iii) implement one source-family writer at a time with serialized read/validate/append and idempotency; (iv) prove D1/Worker concurrency, retries, commit-then-lost-ack, and authoritative readback; (v) independent finance/legal approval before any state transition or activation.
+
+**Verification disposition:** source-tree inspection and static reading only. The exact-head `ci/circleci: verify` status is `success` for this SHA, but that does not add production reversal persistence or D1 concurrency proof. No tests were executed locally in this review. No production migration, runtime writer, database, ledger, payout, reversal, reserve, or balance was changed. PR #72 remains Draft and unmerged.
