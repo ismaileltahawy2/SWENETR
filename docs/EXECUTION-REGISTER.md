@@ -3774,3 +3774,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Added explicit acceptance requirements for source/target release IDs in FX snapshots/conversions, retry/readback, and database guards. Reporting/comparison remains separate from settlement; no wallet/live-currency behavior is authorized.
 - Latest exact head: `033e3908c67224be11751fc609c91190a5761492`. PR #72 remains open, Draft, unmerged; base unchanged. `ci/circleci: verify` is Pending on this exact SHA at the latest check; no GitHub Actions runs were returned. Current PR metadata reports mergeable true (a separate status wrapper briefly returned false; treat mergeability as not a CI signal).
 - No test command was run. No application code, migration, schema, fixture, registry, FX rate, conversion, claim, reward, reserve, payout, deployment, or financial row changed. Changes in this checkpoint are documentation and static source/test inspection only.
+
+
+## 2026-11-05 01:10Z — read-model audit checkpoint
+
+- Re-checked PR #72 exact-head status before continuing: `b311f1b6d4d80cb0de5e1363cac674aa45744bde` had `ci/circleci: verify = Success`. This is the first confirmed success for that exact head; it does not establish success for later commits.
+- Static source verification of `getMerchantDashboard`, `dashboard.tsx`, `getOwnerBudgetSurplusLedger`, `developer.tsx`, and TAHAWY aggregation summarizer confirmed: merchant sales are still returned as one cross-currency `SUM(total_minor)` scalar and formatted as EGP; Budget Surplus totals group only by currency/bucket using SQLite `SUM` and JavaScript `number`; owner detail rows lack precision/release fields; TAHAWY grouping omits release identity.
+- Added these concrete findings and coordinated remediation gates to `docs/CURRENCY-PRECISION-WRITER-INVENTORY.md`.
+- Latest exact PR #72 head after this documentation update: `11ce2ff00b6572148739cc20941b1d055a1c52bd`. CircleCI `ci/circleci: verify` is Pending on this exact SHA; no GitHub Actions runs were returned. PR remains open Draft and unmerged; base unchanged. Mergeability metadata is not treated as a CI result.
+- No test command was run. No application code, migration, schema, fixture, currency registry, FX snapshot, claim, reward, reserve, payout, deployment, or money movement changed. This checkpoint consists of static source review and documentation only.
