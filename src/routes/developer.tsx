@@ -319,7 +319,7 @@ function DeveloperBudgetSurplusPage() {
                   {result.entries.map((entry) => (
                     <tr key={entry.id}>
                       <td>{entry.created_at}</td><td>{entry.bucket_key}</td>
-                      <td><code>{entry.amount_minor.toLocaleString("ar-EG")} {entry.currency} (وحدة صغرى)</code></td><td>{entry.reason}</td>
+                      <td><code>{entry.amount_minor} {entry.currency} (وحدة صغرى)</code></td><td>{entry.reason}</td>
                       <td><code>{entry.allocation_id}</code></td>
                     </tr>
                   ))}
