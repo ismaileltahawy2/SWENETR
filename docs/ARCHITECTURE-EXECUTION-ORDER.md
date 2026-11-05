@@ -348,3 +348,17 @@ Focused review verified the following implementation constraints for the next cu
 - Pure FX/TAHAWY arithmetic accepts caller-supplied precision; validation of digits alone does not prove an authoritative currency mapping.
 
 Registry source selection, licensing, full writer inventory, and populated-database migration design remain blocking gates. No production registry or schema migration is introduced by this review.
+
+## Currency precision registry — replay and verification gate update (2026-11-05)
+
+The currency precision work remains in the evidence/design stage. The latest code audit adds a required ordering constraint to the registry sequence:
+
+1. Authenticate and classify the SIX List One source, its exact permitted use, publication/retrieval identity, and reviewed SWENETR currency scope.
+2. Pin and record the exact Bun/Node/Workers runtime versions used by CI and production build/runtime; reproduce the supplied 13-code diagnostic against the actual supported server runtime before changing the resolver.
+3. Implement immutable registry releases and reviewed entries, with an explicit controlled active-release pointer. Historical rows without defensible provenance remain `legacy_unknown`.
+4. Update first-write and replay semantics: new FX conversions bind the active approved release; exact retries load the existing immutable record and validate against its stored release rather than today's active release. TAHAWY claim replay preserves its original release context.
+5. Expand TAHAWY aggregation context keys to include release identity and retain a separate legacy-unknown partition.
+6. Add deterministic tests for runtime drift, cross-release same-currency grouping, legacy isolation, and release-aware retry before applying additive nullable schema changes.
+7. Only after clean-install and populated-database migration tests, writer/reader coverage, worker-runtime verification, and financial-history reconciliation may a controlled release be activated.
+
+No active resolver, database schema, seed data, order snapshot, FX snapshot, TAHAWY ledger, or financial amount is changed by this planning update. Existing CI success on an earlier documentation commit does not establish success for later commits; each head must be checked independently.
