@@ -47,6 +47,7 @@ jobs:
       - run:
           name: Build Cloudflare Worker bundle on Cloudflare and ledger branches
           command: |
+            mkdir -p test-results
             case "$CIRCLE_BRANCH" in
               hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing)
                 bun run build:cloudflare
@@ -55,9 +56,13 @@ jobs:
                 bun run test:http-rpc-security
                 ;;
               *)
+                echo '{"diagnosticOnly":true,"skipped":true,"reason":"Worker diagnostic branch filter"}' > test-results/currency-precision-runtime.json
                 echo "Skipping Cloudflare Worker build on branch: $CIRCLE_BRANCH"
                 ;;
             esac
+      - store_artifacts:
+          path: test-results/currency-precision-runtime.json
+          destination: currency-precision-runtime.json
       - run:
           name: Build production bundle
           command: bun run build
