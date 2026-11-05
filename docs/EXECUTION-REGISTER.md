@@ -2490,3 +2490,12 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [ ] Remote/production D1 migration and concurrency verification remains open.
 - [ ] Add post-materialization read-only reconciliation/audit view and direct immutability assertions.
 - [ ] Reserve release and payout remain disabled pending separate approval and evidence.
+
+
+## Read-only referral settlement audit and immutability — 2026-11-05
+
+- [x] Added owner-only `getOwnerReferralSettlementAudit`, rebuilding the expected materialization and requiring exact readback before returning audit facts.
+- [x] Audit reports source reserve, per-component reclassification totals, held destinations, and conservation; explicitly read-only with no reserve release, payout, or live-currency movement.
+- [x] Worker/D1 RPC tests verify non-owner denial, owner access, no-write audit behavior, exact 5+5 component conservation, and rejection of direct update/delete against committed settlement and reclassification facts.
+- [x] Exact commit `17b29bfa9fdf4ee672d2854c0bd75f143f5dbe9e` passed CircleCI `ci/circleci: verify`.
+- [ ] Remote/production D1 migration and concurrency verification remains open; payout/release remain disabled.
