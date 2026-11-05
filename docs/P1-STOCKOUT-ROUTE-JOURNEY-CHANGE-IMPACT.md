@@ -202,3 +202,16 @@ This checkpoint supersedes the earlier one-edge-only runtime boundary above.
 - Worker RPC creates an authenticated B→C route after B has three fulfilled sales, discovers A→B→C, resolves both hops, orders final product C, and fulfills through merchant C. CircleCI verify passed for commit [`1305dc5b54babe756fe166794860089ea577d9ed`](https://github.com/ismaileltahawy2/SWENETR/commit/1305dc5b54babe756fe166794860089ea577d9ed).
 
 **Remaining P1 boundaries:** failure injection at each journey write, concurrent route-graph mutation and D1 race/fork behavior, remote/production D1 concurrency, and referral entitlement attribution/settlement over the full saved path remain unproven or unimplemented. Worker integration uses local Wrangler D1 only. No production migration, payout, reserve release, or financial restatement was performed.
+
+
+## Journey rollback and concurrent append verification — 2026-11-05
+
+Follow-up to the multi-hop resolver checkpoint:
+
+- Journey-start Worker test injects a failure at the resolved-event write after session and hop writes; D1 batch rollback leaves zero session and hop rows.
+- Checkout Worker test injects a failure at the order_pending journey-event write after order, stock reservation, route intent, and session update attempts; batch rollback leaves no order or route intent, keeps the session resolved, and preserves final-product stock. The same idempotency key succeeds after the injected trigger is removed.
+- Two concurrent authenticated downstream append requests against the same predecessor produce exactly one successor and one rejected attempt; no fork is persisted.
+- Every resolved hop insert now rechecks origin ownership, active state, stockout state (with the existing listing-hidden exception), exact canonical identity, merchant roles, verified identity, fulfilled-sale eligibility, receiving-product ownership/state, and final-hop stock at the D1 write boundary.
+- CircleCI verify passed for commit [`e908469cd6933dd3246b9a6a2ea4a4abcdc741f6`](https://github.com/ismaileltahawy2/SWENETR/commit/e908469cd6933dd3246b9a6a2ea4a4abcdc741f6). The branch's CircleCI config runs the Worker RPC security suite on this branch.
+
+**Still unproven:** concurrency and atomicity on remote/production D1, failure injection at every remaining cancellation/fulfillment/reconciliation write boundary, and referral participant attribution/reward settlement across the complete path. The tests above use the local Wrangler D1 Worker environment only. No production migration or financial settlement was performed.
