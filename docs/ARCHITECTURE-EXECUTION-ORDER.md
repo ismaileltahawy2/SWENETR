@@ -422,3 +422,15 @@ The one-edge runtime checkpoint above is superseded for route resolution and che
 4. Worker RPC exercises A→B→C through merchant B's authenticated route creation and final merchant C fulfillment. CircleCI passed for `1305dc5b54babe756fe166794860089ea577d9ed`.
 
 Next gates: inject failure at each journey write and prove batch rollback; test concurrent route changes/forks and idempotent replays; prove remote/production D1 semantics; then implement referral entitlement attribution over all saved hops. Route-path persistence is not proof that referral rewards are calculated or settled. No financial writes or production migration were run.
+
+
+## Journey atomicity and concurrent append verification — 2026-11-05
+
+The latest Worker/D1 test checkpoint is commit `e908469cd6933dd3246b9a6a2ea4a4abcdc741f6` (CircleCI passed).
+
+- Injected journey-start event failure proves session/hop batch rollback.
+- Injected checkout journey-event failure proves order, stock reservation, route intent and session state all roll back; retry with the same order key succeeds after fault removal.
+- Concurrent authenticated appends to one predecessor produce exactly one successor.
+- Journey hop insert SQL now repeats critical ownership, stockout, identity, eligibility and terminal stock checks at the write boundary.
+
+These tests use local Wrangler D1 only. Remote/production D1 concurrency remains a separate gate. Remaining work: expand failure injection across cancellation/fulfillment write boundaries and implement full-path referral attribution/settlement without releasing held reserves or paying rewards prematurely.
