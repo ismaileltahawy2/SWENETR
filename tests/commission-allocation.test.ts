@@ -62,7 +62,7 @@ describe("SWENETR 2.5% commission calculation", () => {
 });
 
 describe("owner-approved four-component 50/20/20/10 commission split", () => {
-  test("splits a 1,000-minor-unit commission into 500/200/200/100", () => {
+  test("splits a 2,500-minor-unit commission into 1,250/500/500/250", () => {
     expect(calculateFixedCommissionComponents(1_000)).toEqual({
       commissionMinor: 2_500,
       projectShareMinor: 1_250,
