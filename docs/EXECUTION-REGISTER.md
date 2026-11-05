@@ -2811,3 +2811,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] Test-only commit `e8f34f9d5db5f64a9c9d01d2c3add65ef1d92c19` reported `ci/circleci: verify = failure` (https://circleci.com/gh/ismaileltahawy2/SWENETR/4887). Job-level details were not available in the repository status response; cause remains undetermined. Do not mark the latest branch head as CI-clean until a later exact-head success is confirmed.
 - [x] The accepted-order vertical ancestry preflight is implemented and its code/test commit `22cc16169f9d354328c02b371eed1f75133871a9` reported `ci/circleci: verify = success`.
 - [ ] Neither change is wired into the fulfillment writer. V3 remains inactive; no financial release, settlement, payout, migration, or deployment was performed.
+
+
+### Accepted-order horizontal merchant route preflight — 2026-11-06
+
+- [x] Added a read-only reader for `accepted` orders with an order-bound `order_pending` stockout journey.
+- [x] It verifies authoritative route absence or, for a present route, intent/session/event counts, immutable canonical snapshot JSON and SHA-256, merchant roles, contiguous hop chain, terminal hop, and executing merchant/product identity.
+- [x] It derives horizontal beneficiaries only from prior merchant route participants and excludes the executing merchant. There is no customer horizontal path.
+- [x] Added tests for SQLite-backed verified route absence and a present route fixture with correct merchant-only attribution.
+- [ ] The preflight is not yet transactionally coupled to the fulfillment batch. The V3 evidence-snapshot insert guard and atomic writer integration remain outstanding; no V3 financial activation occurred.
