@@ -263,7 +263,7 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
     horizontalCustomerRecipients: [],
   });
   expect(plan.lines).toContainEqual({
-    subpath: "horizontal_customer", recipientId: null, disposition: "held",
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held",
     amountMinor: 200, depthFromRoot: null,
   });
   expect(plan.lines.filter((line) => line.subpath === "vertical_merchant").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(100);
@@ -288,7 +288,7 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     horizontalCustomerRecipients: [],
   });
   expect(plan.lines).toContainEqual({
-    subpath: "vertical_merchant", recipientId: null, disposition: "budget_surplus",
+    mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
     amountMinor: 71, depthFromRoot: null,
   });
   expect(plan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(29);
