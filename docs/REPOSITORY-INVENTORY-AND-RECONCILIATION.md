@@ -313,3 +313,74 @@ All 53 open Draft PRs were individually checked against their current PR base/he
 - **Known hard blocker:** PRs #65 and #66 both introduce distinct migration files numbered `0150`; they also create overlapping SQL object names. See TRIAGE-015 in `docs/ERROR-TRIAGE.md`. This cannot be fixed by merely changing the test's expected duplicate-prefix list.
 
 This snapshot does not alter any branch, PR, migration, financial record, or deployment. Refresh exact heads and statuses before any future disposition.
+
+
+## Cross-branch ancestry audit — all 53 open PRs vs working branch (2026-11-05)
+
+This is a separate comparison from the prior table. Each PR head was compared with the working branch baseline `fix/commission-reserve-terminal-states` at exact SHA `5f45f84a54b64a5971bf024f362d9006cc1085b3`. The first numeric column is commits unique to the PR head relative to that baseline; the second is commits unique to the working branch. This baseline predates the subsequent buyer-paid pricing helper and documentation commits, so refresh the counts before any integration.
+
+| PR | Relation | PR-only commits | Working-only commits |
+|---:|---|---:|---:|
+| #72 | diverged | 905 | 451 |
+| #71 | diverged | 566 | 451 |
+| #70 | diverged | 535 | 451 |
+| #69 | diverged | 475 | 451 |
+| #68 | diverged | 504 | 451 |
+| #67 | diverged | 453 | 451 |
+| #66 | diverged | 436 | 451 |
+| #65 | diverged | 446 | 451 |
+| #64 | diverged | 350 | 451 |
+| #60 | diverged | 293 | 451 |
+| #57 | diverged | 238 | 451 |
+| #56 | diverged | 216 | 451 |
+| #52 | diverged | 100 | 451 |
+| #51 | diverged | 74 | 451 |
+| #50 | diverged | 68 | 451 |
+| #49 | diverged | 62 | 451 |
+| #48 | diverged | 61 | 451 |
+| #47 | diverged | 58 | 451 |
+| #45 | diverged | 58 | 451 |
+| #44 | diverged | 57 | 451 |
+| #42 | diverged | 200 | 451 |
+| #41 | diverged | 1 | 451 |
+| #40 | diverged | 3 | 451 |
+| #39 | diverged | 2 | 451 |
+| #38 | diverged | 1 | 451 |
+| #37 | diverged | 9 | 451 |
+| #36 | diverged | 4 | 451 |
+| #35 | diverged | 144 | 2475 |
+| #31 | diverged | 17 | 2817 |
+| #30 | diverged | 132 | 2817 |
+| #29 | diverged | 17 | 2817 |
+| #28 | diverged | 17 | 2817 |
+| #27 | diverged | 17 | 2817 |
+| #26 | diverged | 16 | 2817 |
+| #25 | diverged | 18 | 2817 |
+| #24 | diverged | 21 | 2817 |
+| #23 | diverged | 24 | 2817 |
+| #21 | diverged | 166 | 2475 |
+| #20 | diverged | 30 | 2817 |
+| #19 | diverged | 18 | 2817 |
+| #18 | diverged | 8 | 2594 |
+| #17 | behind | 0 | 2631 |
+| #15 | diverged | 461 | 2652 |
+| #13 | behind | 0 | 2652 |
+| #12 | behind | 0 | 2732 |
+| #11 | diverged | 4 | 2750 |
+| #10 | diverged | 6 | 2750 |
+| #9 | diverged | 135 | 2817 |
+| #8 | diverged | 95 | 2817 |
+| #7 | diverged | 50 | 2817 |
+| #5 | diverged | 149 | 2817 |
+| #4 | diverged | 4 | 2817 |
+| #2 | diverged | 4 | 2750 |
+
+### Branch-lineage implications
+
+- Current working branch vs `main`: **2,817 commits ahead and 28 commits behind** at this same comparison snapshot; relation is diverged. The merge base is `b1e08979cee61f11e893c2d81a5cc980ea30956b`. Do not merge main wholesale.
+- Referral settlement stack #60–#72 is divergent from the working branch by 293–905 PR-only commits and 451 working-only commits. It must be ported/reconciled, not merged as a clean fast-forward chain.
+- Older PRs #21/#35 are 166/144 PR-only commits but 2,475 working-only commits; #15 is 461 PR-only and 2,652 working-only. These are separate historical lineages, not safe integration candidates.
+- PRs #17, #13 and #12 are behind the working baseline with zero PR-only commits; treat their content as already ancestral/superseded unless file-level review proves otherwise.
+- The within-PR-base matrix above remains useful for each PR's internal stack position, but it must not be mistaken for compatibility with the current working branch.
+
+**Disposition:** no branch retargeting, rebase, merge, cherry-pick, or deletion was performed. Select one canonical working branch and port only reviewed changes with migration/test reconciliation.
