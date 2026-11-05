@@ -461,3 +461,37 @@ Before writing that migration, build a complete dependency inventory of every tr
 ### Implementation status
 
 This audit found a migration blocker that was not captured in Section 19. No code or migration was changed. The 2.5% rate remains approved but not implemented or activated. The next safe step is a full SQLite schema dependency inventory and a migration rehearsal; do not alter the live/shared database or historical rows.
+
+
+## 21. Allocation dependency inventory — reserve and reward guardrails — 2026-11-05
+
+The follow-up inspection confirms that the commission allocation table is a central parent ledger. Its rebuild migration cannot be treated as a local table change.
+
+### Downstream contracts that read allocation amounts
+
+- `migrations/0057_association_reserve_pool_cap_update.sql` caps Association reserves against the allocation's Association pool after subtracting rewards, existing reserves, and Budget Surplus.
+- `migrations/0063_budget_surplus_unearned_commission.sql` ties surplus currency to the allocation and caps referral/Association surplus against the corresponding allocation pools. It also creates immutable/no-delete guards for cash Budget Surplus.
+- `migrations/0083_commission_allocation_exact_safe_integers.sql` validates all cash allocation amount fields as exact safe integers at insert.
+- `migrations/0089_commission_referral_components_immutable.sql` prevents rewriting the tree and transaction referral components.
+- `migrations/0103_referral_rewards_share_pool_conservation.sql` caps both referral reward types and referral reserves/surplus against the allocation's aggregate referral share.
+- `migrations/0104_budget_surplus_referral_share_conservation.sql` adds the corresponding referral Budget Surplus cap.
+- `migrations/0122_referral_reserve_reclassification_ledger.sql` requires a fulfilled v2 allocation and its full held referral reserve before a reclassification settlement can be committed. It also verifies destination identity and amount.
+- `migrations/0123_referral_reserve_net_pool_conservation.sql` requires exact reserve reclassification evidence for held referral rewards/surplus and enforces aggregate referral-pool conservation across destination rows.
+
+### Implication for the 2.5% migration
+
+These guards are amount-agnostic: if the new commission amount and component shares are correct, their pool caps should continue to operate without changing their business meaning. However, the rebuild must preserve the exact table and column names, row identities, foreign keys, and trigger semantics. Do not rewrite these guards to hard-code 2.5%; they should continue to enforce conservation against the immutable per-allocation pool values.
+
+The migration rehearsal must exercise at least these scenarios for both the legacy and new rate versions:
+
+1. Insert allocation, verify gross and commission-rate constraint.
+2. Reserve Association pool, insert Association reward and/or surplus, and reject any total above the Association allocation.
+3. Hold referral pool, reclassify to tree rewards, transaction-referral rewards, and/or referral Budget Surplus, and reject any total above the aggregate referral allocation.
+4. Reject a referral destination that lacks exact reserve-reclassification evidence.
+5. Reject duplicate idempotency keys and conflicting duplicate allocation attempts.
+6. Preserve terminal-state, immutable-fact, and no-delete protections.
+7. Verify every downstream row still references the same allocation ID after a schema rebuild.
+
+### Status
+
+The reserve/reward dependency inventory above is based on direct migration inspection. It is not yet a complete inventory of every trigger, index, foreign key, or application query referencing `commission_allocations`; that broader inventory remains a required pre-implementation gate. No runtime or schema changes were made.
