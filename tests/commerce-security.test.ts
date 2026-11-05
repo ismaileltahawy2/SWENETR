@@ -248,6 +248,9 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("SELECT order_id,merchant_id,matched_product_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy");
   expect(fulfilledBranch).toContain("SELECT merchant_id,matched_product_id FROM association_pool_rewards");
   expect(fulfilledBranch).toContain("const rewardIdentityMatch = rewardRows.every");
+  expect(fulfilledBranch).toContain("const minorRecipientsHaveTahawyMatch = minorRewardRows.every");
+  expect(fulfilledBranch).toContain("minorRewardRows.length === 0");
+
   expect(fulfilledBranch).toContain("associationDistributionValid = associationDistributionValid && rewardIdentityMatch");
 
 
