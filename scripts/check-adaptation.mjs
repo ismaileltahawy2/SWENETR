@@ -333,6 +333,21 @@ if (!batchRestatementHandler.includes('createServerFn({ method: "GET" })') ||
   failures.push("Historical commission restatement batch preview must be owner-only, paginated, read-only, and explicit that cash/receivables/settlement are not posted");
 }
 
+const ownerSurplusStart = commerceApi.indexOf("export const getOwnerBudgetSurplusLedger");
+const ownerSurplusEnd = commerceApi.indexOf("export const ", ownerSurplusStart + 1);
+const ownerSurplusHandler = ownerSurplusStart >= 0
+  ? commerceApi.slice(ownerSurplusStart, ownerSurplusEnd > ownerSurplusStart ? ownerSurplusEnd : undefined)
+  : "";
+const developerRoute = read("src/routes/developer.tsx");
+if (!ownerSurplusHandler.includes("COUNT(*) AS entries") ||
+    ownerSurplusHandler.includes("SUM(amount_minor)") ||
+    developerRoute.includes("Intl.NumberFormat") ||
+    developerRoute.includes("formatMinor(") ||
+    !developerRoute.includes("وحدة صغرى") ||
+    !developerRoute.includes("دقة الوحدات الصغرى التاريخية")) {
+  failures.push("Owner Budget Surplus must not aggregate or format historical minor units without immutable currency precision provenance");
+}
+
 const restatementCurrencySummary = read("src/lib/commerce/commission-restatement-batch-summary.ts");
 if (!batchRestatementHandler.includes("summarizeCommissionRestatementRowsByCurrency") ||
     !batchRestatementHandler.includes("monetaryTotalsAvailable: false as const") ||
