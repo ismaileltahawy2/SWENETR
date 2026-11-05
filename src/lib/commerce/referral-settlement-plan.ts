@@ -79,13 +79,12 @@ export type ReferralSettlementPlan = {
 /**
  * Build a pure, deterministic plan for a fully held referral pool.
  *
- * The vertical 20% is split between two sides. If customer ancestry and at
- * least one merchant ancestry exist, each side receives an equal integer half.
- * If only one side exists, it receives the full 20%. The seller side is then
- * split equally among all active merchant ancestry chains, and every chain is
- * distributed independently using root-to-leaf weights 1:2:4:8... .
+ * The vertical 20% is merchant-only. Customer ancestry is deliberately ignored,
+ * even if a caller supplies legacy customer-path data. If eligible merchant
+ * ancestry exists, it receives the full pool, split equally across active
+ * merchant chains and distributed with root-to-leaf weights 1:2:4:8... .
  *
- * The subject customer/merchant is never included in its own ancestry list.
+ * Customer accounts are never referral beneficiaries.
  * Any indivisible side/chain split remainder remains in Budget Surplus.
  * Inputs must already be resolved and verified by the server. No database
  * writes, eligibility resolution, settlement commit, reserve release, or payout.
@@ -97,7 +96,6 @@ export function buildReferralSettlementPlan(
     allocationReferralShareMinor,
     referralTreeShareMinor,
     transactionReferralShareMinor,
-    verifiedCustomerRootToLeafUserIds,
     verifiedMerchantAncestries,
     verifiedEligibleMerchantIds,
   } = input;
@@ -131,26 +129,12 @@ export function buildReferralSettlementPlan(
     .filter((item) => item.rootToLeafUserIds.length > 0)
     .sort((a, b) => a.merchantId.localeCompare(b.merchantId));
 
-  const hasCustomerPath = verifiedCustomerRootToLeafUserIds.length > 0;
   const hasMerchantPath = activeMerchantAncestries.length > 0;
-  let customerTreeShareMinor = 0;
-  let merchantTreeShareMinor = 0;
-  let sideRemainderMinor = 0;
+  const customerTreeShareMinor = 0;
+  const merchantTreeShareMinor = hasMerchantPath ? referralTreeShareMinor : 0;
+  const sideRemainderMinor = 0;
 
-  if (hasCustomerPath && hasMerchantPath) {
-    customerTreeShareMinor = Math.floor(referralTreeShareMinor / 2);
-    merchantTreeShareMinor = Math.floor(referralTreeShareMinor / 2);
-    sideRemainderMinor = referralTreeShareMinor - customerTreeShareMinor - merchantTreeShareMinor;
-  } else if (hasCustomerPath) {
-    customerTreeShareMinor = referralTreeShareMinor;
-  } else if (hasMerchantPath) {
-    merchantTreeShareMinor = referralTreeShareMinor;
-  }
-
-  const customerTreeDistribution = distributeReferralTreePool(
-    customerTreeShareMinor,
-    verifiedCustomerRootToLeafUserIds,
-  );
+  const customerTreeDistribution = distributeReferralTreePool(0, []);
 
   const merchantPathShareMinor = activeMerchantAncestries.length > 0
     ? Math.floor(merchantTreeShareMinor / activeMerchantAncestries.length)
@@ -235,7 +219,7 @@ export function buildReferralSettlementPlan(
   if (treeSurplusMinor > 0) {
     surplusReclassifications.push({
       componentKey: "referral_tree",
-      reason: hasCustomerPath || hasMerchantPath
+      reason: hasMerchantPath
         ? "referral_minor_unit_remainder"
         : "no_referral_attribution",
       amountMinor: treeSurplusMinor,
