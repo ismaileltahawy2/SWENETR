@@ -131,8 +131,9 @@ The corrected trigger must be applied after the existing 0116 migration and test
 - CI: passed on the exact reviewed head `8a1e53a0e87b0352c79b5b8abcb010f51a7ed7a4`.
 - Prototype tests: present in the test suite; no separate local test command was run during this audit.
 - Focused 0072/0079/0116/0117/0119 source-context harness: added; it uses realistic relevant source columns but is not a full clean migration replay.
-- Migration 0116 beneficiary and terminal-source guards: defect reproduced; corrective migration not implemented.
+- Migration 0116 beneficiary and terminal-source guards: defect reproduced and corrected prospectively by additive migration 0152; exact-held-source regression assertions added.
 - Production partial-compensation schema/writer: not implemented or authorized.
+- Migration 0152: committed to PR branch; not applied to any deployed database.
 - D1 concurrency and exact primary readback: not proven.
 - Currency precision release provenance: remains a blocker.
 - No migration was executed or changed; no claim, compensation row, reward status, reserve, payout, or money movement was changed.
