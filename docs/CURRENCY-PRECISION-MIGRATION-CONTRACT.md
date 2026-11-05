@@ -410,3 +410,14 @@ The current product/order/allocation chain is EGP-only in the creation API, but 
 8. Prove fulfillment lost-ack readback compares all tuple-bearing rows and remains atomic under injected failure; no SQL numeric aggregate or JavaScript Number is used for financial conservation.
 
 **Implementation gate:** this trace is now specific enough to draft a coordinated schema/writer/test proposal, but not enough to activate it. The exact definition source and supported-release approval remain prerequisites. No runtime code, migration, fixture, product, order, allocation, reserve, reward, payout, or production data was changed.
+
+
+### Product listing mutation and API presentation follow-up — 2026-11-05
+
+A full 1,648-line scan of the exact-branch `commerce.functions.ts` plus the merchant dashboard route found no production handler that updates a product's `price_minor` or `currency`; the only product update in that API file pauses/deletes the listing. The dashboard currently creates and deletes products. Therefore the owner rule that future price/currency edits affect new orders only remains a required future behavior contract, not an implemented edit workflow in the inspected API.
+
+When a listing-edit workflow is introduced, it must update price, currency, exponent, and definition release as one validated product tuple. Existing orders must remain unchanged because `orders` already has a commercial snapshot immutability guard. A new order must atomically copy one coherent product tuple; the retry path must return the prior order tuple even after a later listing edit.
+
+The public product list and merchant dashboard currently return/display price and currency without a stored exponent/release. The inspected dashboard formatter uses `Intl.NumberFormat` currency defaults, while the writer inventory separately records fixed-two-digit storefront/merchant formatting and runtime-Intl owner formatting. Before supporting any currency beyond the currently hard-coded EGP path, every product/order response and display consumer must receive the stored precision context; runtime ICU metadata is formatting fallback only for explicitly identified legacy display, never accounting authority.
+
+This follow-up is an API/UI inventory result only. It does not add a product-edit endpoint, change the owner's future-order-only policy, or enable additional currencies.
