@@ -1622,8 +1622,26 @@ export const startStockoutRouteJourney = createServerFn({ method: "POST" })
       const route=journeyRoutes[index];
       const priorHopId=index===0?null:hopIds[index-1];
       const appendKey=index===0?null:journeyKey+":hop:"+String(index+1);
+      const terminalStockGuard = index === journeyRoutes.length - 1 ? " AND receiving.stock>0" : "";
       statements.push(db.prepare(
-        "INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key) SELECT ?,?,?,r.id,?,?,?,?,?,?,?,r.route_status,? FROM stockout_referral_routes r JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved' WHERE r.id=? AND r.route_status=?",
+        `INSERT INTO stockout_route_chain_hops (id,journey_id,hop_index,route_id,predecessor_hop_id,original_product_id,original_merchant_id,receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,route_status_snapshot,append_idempotency_key)
+         SELECT ?,?,?,r.id,?,?,?,?,?,?,?,r.route_status,?
+         FROM stockout_referral_routes r
+         JOIN stockout_route_chain_sessions s ON s.id=? AND s.status='resolved'
+         JOIN products origin ON origin.id=r.original_product_id AND origin.owner_id=r.original_merchant_id
+           AND origin.status='active' AND origin.deleted_at IS NULL
+           AND (r.route_status='listing_hidden' OR origin.stock=0)
+         JOIN users origin_owner ON origin_owner.id=r.original_merchant_id AND origin_owner.role='merchant'
+         JOIN products receiving ON receiving.id=r.receiving_product_id
+           AND receiving.owner_id=r.receiving_merchant_id AND receiving.status='active'
+           AND receiving.deleted_at IS NULL AND receiving.canonical_product_id=r.canonical_product_id
+         JOIN users receiving_owner ON receiving_owner.id=r.receiving_merchant_id AND receiving_owner.role='merchant'
+         JOIN canonical_product_identities identity ON identity.id=r.canonical_product_id
+           AND identity.verification_status='verified'
+         WHERE r.id=? AND r.route_status=?
+           AND (SELECT COUNT(*) FROM orders eligible WHERE eligible.merchant_id=origin.owner_id
+             AND eligible.status='fulfilled' AND eligible.canonical_product_id=origin.canonical_product_id)>=3
+           ${terminalStockGuard}`,
       ).bind(hopIds[index],journeyId,index+1,priorHopId,route.original_product_id,route.original_merchant_id,route.receiving_product_id,route.receiving_merchant_id,route.canonical_product_id,route.manufacturing_year,appendKey,journeyId,route.id,route.route_status));
     }
     statements.push(
