@@ -376,3 +376,12 @@ A source-level recheck of the live branch handler and migrations `0064`, `0069`,
 - The current claim's `source_minor_digits` remains a claim-time runtime observation, not proof of the source sale's original precision. No source precision release ID exists to compare. Legacy claims and source rows must remain explicitly unverified; no backfill or reinterpretation.
 
 **Disposition:** static code/migration review and test-fixture alignment only. No production handler, schema, migration, source status, claim, financial amount, payout, merge, or deployment changed. Registry/source tuple propagation remains a prerequisite before partial-compensation persistence work can be treated as precision-safe.
+
+
+## Exact-head verification after Association source-lineage test expansion — 2026-11-05 00:43Z
+
+- Added test-only Association negative cases for mismatched pool projection `allocation_id`, `order_id`, and `merchant_id`. Each case uses a distinct Association TAHAWY source row and its corresponding pool projection, avoiding collisions with the source-claim uniqueness constraints.
+- The guard continues to require `association_reward_tahawy.status='held'` and exact claim beneficiary, TAHAWY amount, currency, and linked pool minor amount. It does not require a particular `association_pool_rewards.status`, because the production aggregation-choice handler does not currently impose that predicate. No new eligibility rule was introduced.
+- Corrected the prior wording that described the linked pool projection as a “held pool reward”; that phrase incorrectly implied a status requirement.
+- CircleCI `ci/circleci: verify` is **success** on exact current PR #72 head `b9e37490467f17ea023df1a9e85fb06bd98a6505` (workflow job `736d6824-1b5f-40df-858b-411f144d0ed5`). The configured branch job runs `bun run test` and the local D1 migration smoke test; this test-only change is therefore covered by the repository's configured unit suite at this exact head.
+- This does not establish Worker/D1 partial-compensation writer semantics, production schema compatibility for a future migration, hosted D1 concurrency, or precision-registry provenance. The test bridge remains disposable/in-memory SQLite. No production migration, API writer, payout, reserve release, merge, or deployment occurred.
