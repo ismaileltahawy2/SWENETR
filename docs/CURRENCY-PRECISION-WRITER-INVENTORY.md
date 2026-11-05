@@ -517,3 +517,15 @@ Added SQLite-backed runtime tests for:
 - source-level API boundary checks confirming authentication/ownership/fulfilled-state constraints remain in the handler and the handler delegates to the tested service.
 
 Commits `0333d8045eca1e02a10a2002076000634bd05d12`, `40963b21654426948065db997656a2ac8a0a6192`, `52e79e26169b7b4b0ba3e36ee712da0efa536334`, `967324b252717f5b74842aaaba5fae5079edc640`, and `32757a0af64f991c82ae05eda826da30e7e67a9d` all report CircleCI success. The documentation update was also rechecked after a transient failure and now reports CircleCI success.
+
+### TAHAWY aggregation precision provenance guard (2026-11-05)
+
+A further audit found that `recordMyTahawyAggregationChoice` was stamping `source_minor_digits` by calling runtime `Intl` metadata at claim time. That value is not a historical order snapshot and must not be presented as authoritative precision provenance.
+
+The claim path now follows the currently enforced product/order creation contract:
+- EGP orders use the explicit two-minor-digit contract already enforced by EGP-only product creation.
+- Non-EGP source currencies fail closed; no aggregation claim is written until an approved precision-registry release can prove their order-time precision.
+- Existing claims and reversals remain immutable. No historical precision is rewritten.
+- A source-level security contract test ensures this handler no longer calls `getCurrencyMinorDigits`.
+
+This is a deliberately narrow compatibility guard, not a general multi-currency precision solution. Expanding product/order currency support requires adding immutable precision provenance to the order snapshot and its writers before enabling further currencies.
