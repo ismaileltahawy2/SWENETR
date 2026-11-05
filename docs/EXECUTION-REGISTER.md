@@ -2525,3 +2525,5 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] D1 schema smoke check asserts the immutability trigger exists; Worker RPC integration test attempts a direct SQL rewrite of a committed V2 allocation and requires rejection.
 
 - [x] Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`: historical rows retain V1; all new allocations must explicitly persist V2. D1 smoke check asserts the insert guard.
+
+- [x] Bound the terminal stockout-route hop to the exact executing order product and canonical product before treating the horizontal merchant channel as verified.
