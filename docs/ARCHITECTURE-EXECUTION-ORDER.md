@@ -267,3 +267,22 @@ GitHub API inventory returned 26 open pull requests, all drafts. Base/head branc
 - Before any further commission writer or retroactive restatement work, design a verified SQLite/D1-compatible table rebuild or versioned replacement that removes the 1% CHECK for new allocations while preserving all existing rows, primary/unique identities, indexes, triggers, foreign-key relationships, and dependent ledgers. Inventory every FK referencing `commission_allocations`, every trigger attached to it, and every writer/query before selecting the migration strategy.
 - Add a migration-level regression that applies the full ordered migration set, inserts an accepted order with gross 100,000 minor units and commission 2,500 minor units using the 50/20/20/10 split, and confirms success; also verify that a legacy 1% row remains readable and unchanged. Include foreign-key checks and dependent-ledger insert/read tests after the migration.
 - Until this migration and its full CI suite pass on the exact branch head, the 2.5% production fulfillment path must be treated as **not database-compatible / not release-ready**. No live database was changed.
+
+
+## Commission-allocation table rebuild dependency inventory — 2026-11-05
+
+The legacy CHECK cannot be dropped with an ordinary SQLite `ALTER TABLE`. A replacement-table migration must account for the following verified dependent records discovered in the migration chain:
+
+- `association_pool_rewards.allocation_id` and `commission_reserves.allocation_id` (foundation schema).
+- `referral_tree_rewards.allocation_id` and `transaction_referral_rewards.allocation_id` (migration 0064).
+- `commission_component_accruals.allocation_id` and the associated TAHAWY surplus/component ledger relationships (migration 0068).
+- `association_reward_tahawy.allocation_id` (migration 0069).
+- `commission_referral_settlements.allocation_id` and `commission_reserve_reclassifications.allocation_id` (migration 0122).
+- Additional source guards, immutable-fact triggers, currency/amount guards, versioned split validation, and order-basis consistency triggers are attached to or depend on `commission_allocations`. Their definitions are distributed across migrations 0005, 0008, 0028, 0034–0035, 0043–0046, 0050, 0055, 0064–0065, 0083, and 0089.
+
+Important migration constraints:
+- The schema test runner applies every SQL migration in lexical filename order with SQLite foreign keys enabled in the migration-specific test helpers. Duplicate numeric prefixes (0116–0123) are intentional historical filenames and must not be renamed as part of this change.
+- A naïve `CREATE TABLE new; INSERT; DROP TABLE old; ALTER TABLE new RENAME` fails when child rows exist and foreign keys are enabled. `PRAGMA defer_foreign_keys=ON` alone does not make dropping the referenced parent safe; this was verified with a minimal SQLite parent/child reproduction.
+- Therefore no table-rebuild migration has been committed yet. A viable strategy must be proven against the exact SQLite/D1 migration execution model, not inferred from ordinary local SQLite behavior. It must preserve child FK targets, all indexes/triggers, existing row identities/statuses, and pass `PRAGMA foreign_key_check` after migration.
+- The existing migration tests still contain intentional legacy 1% allocation fixtures (for example, the three-sale Association fixture); these are historical compatibility cases and must remain valid. New v2 fixtures must explicitly use 2.5% and `commission-split-v2-50-20-20-10`.
+- Next implementation gate: create a disposable full-chain migration test that seeds representative rows in every dependent ledger, exercises the candidate table-replacement strategy, then verifies every row and relationship, all expected triggers/indexes, a valid 2.5% v2 insert, a retained 1% v1 row, and zero foreign-key violations. Only after that test is green should the production migration file be authored.
