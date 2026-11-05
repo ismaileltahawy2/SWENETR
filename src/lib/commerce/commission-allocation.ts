@@ -4,30 +4,9 @@
  *
  * This module deliberately does not settle money or infer referral/product eligibility.
  */
-export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
 export const COMMISSION_RATE_BASIS_POINTS = 250; // 2.50% of gross eligible sale value
 export const COMMISSION_RATE_RULE_VERSION = "commission-rate-v2-250bp" as const;
 export const BASIS_POINTS_DENOMINATOR = 10_000;
-
-export type CommissionAllocation = {
-  grossMinor: number;
-  commissionMinor: number;
-  projectShareMinor: number;
-  referralShareMinor: number;
-  associationPoolMinor: number;
-  ruleVersion: typeof COMMISSION_RULE_VERSION;
-};
-
-type Share = {
-  key: "projectShareMinor" | "referralShareMinor" | "associationPoolMinor";
-  weight: number;
-};
-
-const SHARES: readonly Share[] = [
-  { key: "projectShareMinor", weight: 50 },
-  { key: "referralShareMinor", weight: 40 },
-  { key: "associationPoolMinor", weight: 10 },
-] as const;
 
 function assertMinorAmount(value: number, label: string): void {
   if (!Number.isSafeInteger(value) || value < 0) {
@@ -35,7 +14,7 @@ function assertMinorAmount(value: number, label: string): void {
   }
 }
 
-/** Calculate only the 2.5% gross-sale fee; this has no split-rule identity. */
+/** Calculate only the approved 2.5% gross-sale fee; split identity is separate. */
 export function calculateCommissionMinor(grossMinor: number): number {
   assertMinorAmount(grossMinor, "grossMinor");
   const commissionMinor = Number(
@@ -45,53 +24,6 @@ export function calculateCommissionMinor(grossMinor: number): number {
   );
   assertMinorAmount(commissionMinor, "commissionMinor");
   return commissionMinor;
-}
-
-/**
- * Legacy 50/40/10 component helper. Do not use for new allocations; it is retained
- * only for compatibility with historical split fixtures and callers being migrated.
- */
-export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
-  assertMinorAmount(grossMinor, "grossMinor");
-  const commissionMinor = calculateCommissionMinor(grossMinor);
-
-  const allocated = SHARES.map((share, order) => {
-    // Keep intermediate apportionment arithmetic exact even near MAX_SAFE_INTEGER.
-    const numerator = BigInt(commissionMinor) * BigInt(share.weight);
-    return {
-      ...share,
-      order,
-      amount: Number(numerator / 100n),
-      remainder: Number(numerator % 100n),
-    };
-  });
-
-  // Largest-remainder apportionment guarantees exact conservation for odd minor units.
-  let unallocated = commissionMinor - allocated.reduce((sum, share) => sum + share.amount, 0);
-  const priority = [...allocated].sort(
-    (a, b) => b.remainder - a.remainder || a.order - b.order,
-  );
-  for (let i = 0; unallocated > 0; i += 1, unallocated -= 1) {
-    priority[i % priority.length].amount += 1;
-  }
-
-  const result = Object.fromEntries(
-    allocated.map((share) => [share.key, share.amount]),
-  ) as Pick<CommissionAllocation, Share["key"]>;
-
-  if (
-    result.projectShareMinor + result.referralShareMinor + result.associationPoolMinor !==
-    commissionMinor
-  ) {
-    throw new Error("Commission allocation conservation invariant failed");
-  }
-
-  return {
-    grossMinor,
-    commissionMinor,
-    ...result,
-    ruleVersion: COMMISSION_RULE_VERSION,
-  };
 }
 
 export type AssociationDistribution = {
