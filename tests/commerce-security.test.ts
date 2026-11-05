@@ -107,10 +107,11 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(api).toContain("calculateCommissionAllocation");
+  expect(api).toContain("calculateCommissionMinor");
   expect(api).toContain("calculateFixedCommissionComponents");
   expect(api).toContain("distributeAssociationPool");
-  expect(handler).toContain("calculateCommissionAllocation(order.commission_basis_minor)");
+  expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
+  expect(handler).toContain("calculateFixedCommissionComponents(commissionMinor)");
   expect(handler).toContain("commission_basis_minor=?");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
@@ -137,6 +138,19 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toContain("ca.component_key='referral_tree' AND ca.amount_tahawy=a.referral_tree_share_tahawy");
   expect(fulfillmentGuardSql).toContain("ca.component_key='transaction_referral' AND ca.amount_tahawy=a.transaction_referral_share_tahawy");
   expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
+});
+
+test("historical commission restatement preview is owner-only and read-only", () => {
+  const start = api.indexOf("export const getOwnerCommissionRateRestatementPreview");
+  const end = api.indexOf("export const getOwnerBudgetSurplusLedger", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('createServerFn({ method: "GET" })');
+  expect(handler).toContain("SWENETR_OWNER_USER_ID");
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("SELECT id,order_id,currency,gross_minor,commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE id=?");
+  expect(handler).toContain("calculateCommissionRateRestatementPreview");
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+commission_|DELETE FROM/);
 });
 
 test("canonical identity review is fail-closed and server-authorized", () => {
