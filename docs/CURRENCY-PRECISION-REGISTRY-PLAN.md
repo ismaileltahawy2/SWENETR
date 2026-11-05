@@ -141,3 +141,33 @@ The branch source was inspected after the supplied XML audit. This section recor
 - Read-only inspection completed for the helper, conversion arithmetic/writer, commerce product/order path, storefront/dashboard formatters, and migration 0050.
 - The combined GitHub status for inspected commit `5fc316ca80eec539a3a59c37047f6916a1680c9a` reports `ci/circleci: verify = success`. This is evidence for that exact commit only; it does not validate a future change or the local Bun test suite.
 - No runtime source, schema, product currency, financial record, or settlement behavior was modified by this audit.
+
+
+## 13. Currency precision test inventory — 2026-11-05
+
+Read-only inspection of the existing tests confirms meaningful coverage already exists:
+
+- `tests/currency-minor-units.test.ts`: checks USD=2, JPY=0, KWD=3, malformed code rejection, and unsupported-code rejection.
+- `tests/major-to-minor-units.test.ts`: checks decimal midpoint behavior, zero- and three-digit amounts, exponent notation, invalid inputs, and JavaScript safe-integer boundaries.
+- `tests/currency-conversion-arithmetic.test.ts`: checks exact BigInt conversion across different source/target precision, half-up ties, below/above-half behavior, zero amounts, invalid precision/rates, and SQLite signed-64-bit boundaries.
+- `tests/currency-conversion-writer.test.ts`: checks immutable/idempotent writes, concurrent retries, conflicting payloads, ambiguous insert acknowledgements, snapshot validation, caller-supplied precision mismatch, and explicit settlement blocking.
+
+### Coverage gaps confirmed by inspection
+
+1. No inspected precision test asserts a four-minor-digit ISO currency (for example, CLF if included and supported by the chosen authoritative registry). This remains an untested behavior, not a claim that the current helper necessarily resolves that code.
+2. Tests currently assert runtime `Intl` outcomes, not a pinned ISO 4217 release. They therefore cannot detect a host ICU/CLDR data change that alters a result while the test still passes on that host.
+3. No test currently checks the storefront/dashboard display conversion against currencies with 0, 3, or 4 minor digits. Both UI formatters still divide by 100 and hardcode two maximum fraction digits.
+4. No test establishes an explicit classification boundary between transactional currencies and other ISO 4217 codes such as funds, precious-metal codes, or units of account.
+5. No local Bun test execution was performed in this read-only review. Source inspection is not a passing test run.
+
+### Next safe test additions (before enabling multi-currency product entry)
+
+- Add a four-digit currency fixture only after the selected registry source confirms its code and precision for the pinned release.
+- Add registry-release and provenance assertions so host runtime metadata cannot silently redefine accounting precision.
+- Add formatter tests for 0/2/3/4 digits using explicit minor-unit context.
+- Add classification tests that reject non-transaction instruments from product pricing while preserving any separate reporting use-cases.
+- Add historical-order snapshot tests proving a later registry release cannot change existing order or ledger amounts.
+
+### CI status refresh
+
+The GitHub combined status for documentation commit `568ccff04076aeb73742140f4c0e8c7cf4497f5f` currently reports `ci/circleci: verify = success`. This supersedes the earlier transient failure response for the same commit. CircleCI's detailed run page requires login in the available read path, so the job log and individual step output remain unverified.
