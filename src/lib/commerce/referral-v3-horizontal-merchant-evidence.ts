@@ -197,6 +197,7 @@ type ReferralV3HorizontalMerchantDbRow = {
   journeyId: string | null;
   resolutionPolicyVersion: string | null;
   pathSnapshotSha256: string | null;
+  sessionPathSnapshotJson: string | null;
   sessionOrderId: string | null;
   sessionStatus: string | null;
   sessionStartingRouteId: string | null;
@@ -218,8 +219,10 @@ type ReferralV3HorizontalMerchantDbRow = {
   predecessorHopId: string | null;
   originalProductId: string | null;
   originalMerchantId: string | null;
+  originalMerchantRole: string | null;
   receivingProductId: string | null;
   receivingMerchantId: string | null;
+  receivingMerchantRole: string | null;
   canonicalProductId: string | null;
   manufacturingYear: string | null;
   routeStatus: "restock_notified" | "listing_hidden" | null;
@@ -280,6 +283,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         s.id AS journeyId,
         s.resolution_policy_version AS resolutionPolicyVersion,
         s.path_snapshot_sha256 AS pathSnapshotSha256,
+        s.path_snapshot_json AS sessionPathSnapshotJson,
         s.order_id AS sessionOrderId,
         s.status AS sessionStatus,
         s.starting_route_id AS sessionStartingRouteId,
@@ -301,8 +305,10 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         h.predecessor_hop_id AS predecessorHopId,
         h.original_product_id AS originalProductId,
         h.original_merchant_id AS originalMerchantId,
+        original_user.role AS originalMerchantRole,
         h.receiving_product_id AS receivingProductId,
         h.receiving_merchant_id AS receivingMerchantId,
+        receiving_user.role AS receivingMerchantRole,
         h.canonical_product_id AS canonicalProductId,
         h.manufacturing_year AS manufacturingYear,
         h.route_status_snapshot AS routeStatus
@@ -312,6 +318,8 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       LEFT JOIN stockout_route_order_intents i ON i.order_id=o.id
       LEFT JOIN stockout_route_fulfilled_evidence fe ON fe.order_id=o.id
       LEFT JOIN stockout_route_chain_hops h ON h.journey_id=s.id
+      LEFT JOIN users original_user ON original_user.id=h.original_merchant_id
+      LEFT JOIN users receiving_user ON receiving_user.id=h.receiving_merchant_id
       WHERE o.id=? AND o.status='fulfilled' AND o.merchant_id=?
       ORDER BY h.hop_index ASC, h.id ASC
     `).bind(allocationId, orderId, executingMerchantId).all<ReferralV3HorizontalMerchantDbRow>();
@@ -343,7 +351,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
 
     if (first.routeIntentCount !== 1 || first.journeyCount !== 1 || first.fulfilledEventCount !== 1
       || !first.journeyId || !first.resolutionPolicyVersion || !first.pathSnapshotSha256
-      || !first.sessionOrderId || !first.sessionStatus || !first.sessionStartingRouteId
+      || !first.sessionPathSnapshotJson || !first.sessionOrderId || !first.sessionStatus || !first.sessionStartingRouteId
       || !first.sessionTerminalHopId || !first.intentId || !first.intentRouteId
       || !first.intentSnapshotSha256 || !first.fulfilledEvidenceId
       || !first.fulfilledEvidenceOrderId || !first.fulfilledEvidenceAllocationId
@@ -363,7 +371,8 @@ export async function loadReferralV3HorizontalMerchantEvidence(
 
     const hops = rows.map((row) => {
       if (!row.hopId || !row.routeId || !row.originalProductId || !row.originalMerchantId
-        || !row.receivingProductId || !row.receivingMerchantId || !row.canonicalProductId
+        || row.originalMerchantRole !== "merchant" || !row.receivingProductId
+        || !row.receivingMerchantId || row.receivingMerchantRole !== "merchant" || !row.canonicalProductId
         || !row.manufacturingYear || !row.routeStatus || !Number.isSafeInteger(row.hopIndex)) {
         throw new TypeError("persisted route hop is incomplete");
       }
@@ -382,6 +391,15 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         routeStatus: row.routeStatus,
       };
     });
+
+    const canonicalSnapshot = buildStockoutRouteJourneySnapshot(first.resolutionPolicyVersion, hops.map((hop) => ({
+      hopIndex: hop.hopIndex, routeId: hop.routeId,
+      originalProductId: hop.originalProductId, originalMerchantId: hop.originalMerchantId,
+      receivingProductId: hop.receivingProductId, receivingMerchantId: hop.receivingMerchantId,
+      canonicalProductId: hop.canonicalProductId, manufacturingYear: hop.manufacturingYear,
+      routeStatus: hop.routeStatus,
+    })));
+    if (canonicalSnapshot !== first.sessionPathSnapshotJson) return unverifiedResult();
 
     return await buildReferralV3HorizontalMerchantEvidence({
       state: "verified_present",
