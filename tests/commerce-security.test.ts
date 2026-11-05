@@ -231,6 +231,11 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("referral_tree_rewards r WHERE r.allocation_id=a.id");
   expect(fulfilledBranch).toContain("transaction_referral_rewards r WHERE r.allocation_id=a.id");
   expect(fulfilledBranch).toContain("gross_minor-b.consumed_minor+b.pending_minor");
+  expect(fulfilledBranch).toContain("association_pool_rewards ar WHERE ar.allocation_id=a.id");
+  expect(fulfilledBranch).toContain("commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'");
+  expect(fulfilledBranch).toContain("budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'");
+  expect(fulfilledBranch).toContain("=a.association_pool_minor");
+
 
   expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق");
   expect(fulfilledBranch).toContain("تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق");
