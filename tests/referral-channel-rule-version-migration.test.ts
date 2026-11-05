@@ -612,3 +612,16 @@ test("V3 settlement planner rejects incomplete, duplicate, or misordered benefic
     verticalMerchantRecipients: [],
   })).toThrow(/verified presence requires recipients/);
 });
+
+
+test("V3 settlement planner rejects a beneficiary equal to the order principal", () => {
+  expect(() => buildReferralV3SettlementPlan({
+    orderEvidence: allPresentV3Evidence(),
+    verticalPoolMinor: 10,
+    horizontalPoolMinor: 0,
+    verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
+    verticalCustomerRecipients: [{ id: "v3-customer", depthFromRoot: 0 }],
+    horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
+    horizontalCustomerRecipients: [{ id: "horizontal-customer" }],
+  })).toThrow(/order principal itself/);
+});
