@@ -201,3 +201,10 @@ The additional Association precision-mismatch cases each use a distinct held sou
 The legacy-bridge harness now exercises an identical replay under a different row ID at the cap boundary: the first 600-unit append is replayed, then a 400-unit append must still reach exactly 1,000 rather than being rejected as over-cap. A changed payload under the same claim/key remains a conflict. A separate case confirms that the idempotency key is scoped to the exact claim, so the same client key can be used for two distinct claims without cross-claim collision.
 
 These are single-connection SQLite harness checks, not a concurrency proof. They do not establish Cloudflare D1/Worker transaction serialization, concurrent request behavior, or primary readback after a committed write. Those remain mandatory before any production writer or schema rollout.
+
+
+### Referral cancellation terminal-state coverage
+
+The test-only bridge now has a separate referral cancellation case. A 999/1,000 partial total must keep the source in `held` and reject `cancelled`; adding the final 1 TAHAWY permits the cancellation. This mirrors the existing `0079` referral trigger, which protects both `cancelled` and `reversed`. Association remains separately constrained by its actual `0079` trigger to `reversed` only. The focused harness contains 22 written cases.
+
+This is still a single-connection in-memory SQLite test. It is not a D1 concurrency, Worker transaction, production migration replay, or deployed writer verification.
