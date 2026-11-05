@@ -609,3 +609,15 @@ test("TAHAWY aggregation read path selects every FX context field and fails clos
   expect(handler).toContain("يحتاج إلى مراجعة قبل عرض الإجمالي");
   expect(handler).toContain("summarizeTahawyAggregationByCurrencyContext");
 });
+
+
+test("TAHAWY aggregation idempotent replay does not report a compensated claim as active", () => {
+  const start = api.indexOf("export const recordMyTahawyAggregationChoice");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end);
+  expect(handler).toContain("b.entry_kind='claim'");
+  expect(handler).toContain("NOT EXISTS (SELECT 1 FROM tahawy_aggregation_book_entries reversal");
+  expect(handler).toContain("reversal.compensates_entry_id=b.id");
+  expect(handler).toContain('source.status !== "held"');
+  expect(handler.match(/NOT EXISTS \(SELECT 1 FROM tahawy_aggregation_book_entries reversal/g)).toHaveLength(2);
+});
