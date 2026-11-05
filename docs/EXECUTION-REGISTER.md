@@ -3813,3 +3813,10 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Confirmed the CircleCI branch configuration includes this branch in the Worker build, server transport check, and HTTP/RPC D1 harness path. The pipeline also runs the full unit suite and local D1 migration smoke test.
 - Exact head at this check: e8d45f6c648f91c5ef030276f2b0957912cea2b4; CircleCI ci/circleci: verify Pending. PR #72 remains open, Draft, unmerged. This pending status is not a test result.
 - No tests were run manually. No production code, schema, migration, financial row, source status, payout, merge, or deployment changed. Documentation inventory correction only.
+
+
+## 2026-11-05 — active commission execution queue correction
+
+- Reconciled the active architecture execution phase and active P0.4/P1.1 queue with the binding current-sale policy: 2.5% (250bp) of eligible gross sale value, separate from the merchant-listed price and borne by the buyer, split 50/20/20/10. Historical 1%/100bp allocations remain immutable and are not recalculated.
+- The Phase 4 line in docs/ARCHITECTURE-EXECUTION-ORDER.md had retained a stale 1% instruction despite the same document's governing guardrails and later evidence sections correctly stating 250bp. The active execution register queue also contained stale 1% wording. These active instructions are now corrected; dated historical implementation records remain intact.
+- Documentation commits: architecture execution order 0f1784be4f2496fd0d246c8bc6466d5c4e6e7316; execution register 0c6a8cc4d0d76779a8f70afa93c0d5c16eeb5a3d. No commission calculation, allocation, schema, migration, financial row, or runtime behavior changed.
