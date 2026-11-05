@@ -77,6 +77,13 @@ export async function loadVerifiedReferralV3RoleAncestry(
   }
 
   try {
+    const order = await db.prepare(
+      "SELECT id FROM orders WHERE id=? AND status='fulfilled' AND ((?='merchant' AND merchant_id=?) OR (?='customer' AND customer_user_id=?)) LIMIT 2",
+    ).bind(orderId, requiredRole, subjectUserId, requiredRole, subjectUserId).all<{ id: string }>();
+    if (!Array.isArray(order.results) || order.results.length !== 1 || order.results[0].id !== orderId) {
+      return unverified(orderId, subjectUserId, requiredRole);
+    }
+
     const principal = await db.prepare(
       "SELECT id,role FROM users WHERE id=? LIMIT 2",
     ).bind(subjectUserId).all<{ id: string; role: string }>();
