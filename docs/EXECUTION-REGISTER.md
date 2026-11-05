@@ -2113,3 +2113,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 
 - [x] Corrected D1 reserve row mapping; handled zero referral share without fabricating a reserve; required the exact journey fulfillment event.
 - [ ] Add live Worker/D1 adversarial integration coverage for route intent/evidence/event tampering and duplicate preview; CI success alone is not live D1 concurrency proof.
+
+- [x] Worker/local-D1 RPC harness covers owner-only access and read-only previews for ordinary, one-hop and multi-hop fulfilled orders; asserts no order/commission/reserve/component/reward/surplus count changes.
+- [ ] Add adversarial D1 corruption tests for snapshot/hash, reserve and route-event evidence; do not enable settlement writes until these pass.
