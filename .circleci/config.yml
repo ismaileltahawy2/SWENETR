@@ -2,6 +2,8 @@ version: 2.1
 
 jobs:
   verify:
+    environment:
+      BUN_VERSION: "1.4.4"
     docker:
       - image: cimg/node:22.14
     working_directory: ~/project
@@ -10,9 +12,12 @@ jobs:
       - run:
           name: Install Bun
           command: |
-            curl -fsSL https://bun.sh/install | bash
+            curl -fsSL https://bun.com/install | bash -s "bun-v${BUN_VERSION}"
             echo 'export BUN_INSTALL="$HOME/.bun"' >> "$BASH_ENV"
             echo 'export PATH="$HOME/.bun/bin:$PATH"' >> "$BASH_ENV"
+            actual_version="$(bun --version)"
+            echo "Pinned Bun: ${actual_version}"
+            test "$actual_version" = "$BUN_VERSION"
       - run:
           name: Install dependencies
           command: bun install --frozen-lockfile
@@ -46,6 +51,7 @@ jobs:
               hosting/cloudflare-staging-prep|hosting/cloudflare-adapter-test|fix/fulfillment-ledger-invariant|fix/commission-order-ledger-consistency|fix/commission-reserve-terminal-states|fix/align-ledger-tests-with-current-guards|chore/enable-smarter-testing)
                 bun run build:cloudflare
                 bun run check:server-transport
+                bun run test:currency-precision-runtime
                 bun run test:http-rpc-security
                 ;;
               *)
