@@ -368,7 +368,11 @@ beforeEach(() => {
       ('reward-pending', 'beneficiary-1', 100, 'EGP', 2, 'pending');
     INSERT INTO association_reward_tahawy
       (id, merchant_id, amount_tahawy, amount_minor, currency, minor_digits, status)
-    VALUES ('association-reward-1', 'association-beneficiary', '25', 100, 'EGP', 2, 'held');
+    VALUES
+      ('association-reward-1', 'association-beneficiary', '25', 100, 'EGP', 2, 'held'),
+      ('association-wrong-minor', 'association-beneficiary', '25', 100, 'EGP', 2, 'held'),
+      ('association-wrong-currency', 'association-beneficiary', '25', 100, 'EGP', 2, 'held'),
+      ('association-wrong-digits', 'association-beneficiary', '25', 100, 'EGP', 2, 'held');
   `);
   db.exec(migration0072);
   db.exec(migration0079);
@@ -591,7 +595,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       insertClaim({
         id: mismatch.id,
         sourceType: "association_reward_tahawy",
-        sourceId: "association-reward-1",
+        sourceId: mismatch.id,
         account: "association-beneficiary",
         ...mismatch,
       });
