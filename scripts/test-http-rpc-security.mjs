@@ -1274,7 +1274,7 @@ VALUES
   }
   console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot and missing fulfillment event without financial writes.");
   const fulfilledAllocationId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill' LIMIT 1;"]).match(/"results"\\s*:\\s*\\[\\s*\\{\\s*"id"\\s*:\\s*"([^"]+)"/)?.[1];
+    "SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill' LIMIT 1;"]).match(/"results"\s*:\s*\[\s*\{\s*"id"\s*:\s*"([^"]+)"/)?.[1];
   if (!fulfilledAllocationId) throw new Error("Could not resolve the fulfilled allocation for existing-reward guard test.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES ('rpc-preview-existing-reward','" + fulfilledAllocationId + "','rpc-order-fulfill','rpc-merchant-b','rpc-merchant-a',1,'EGP','transaction-referral-v1','test-only-existing-held-reward','held');"]);
