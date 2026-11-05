@@ -1889,11 +1889,11 @@ test("journey hop insertion requires a contiguous exact predecessor handoff", ()
           (id,journey_id,hop_index,route_id,predecessor_hop_id,
            original_product_id,original_merchant_id,receiving_product_id,
            receiving_merchant_id,canonical_product_id,manufacturing_year,
-           route_status_snapshot)
+           route_status_snapshot,append_idempotency_key)
          VALUES ('journey-handoff-hop-2','journey-handoff',2,
            'route-wrong-handoff','journey-handoff-hop-1',
            'origin-product','merchant-a','receiver-product-c','merchant-c',
-           'canonical-1','2025','restock_notified')`,
+           'canonical-1','2025','restock_notified','wrong-handoff-key')`,
       ).run(),
     ).toThrow(/exact same-session predecessor and route snapshot/);
 
@@ -1934,6 +1934,52 @@ test("journey hop identity and journey events are append-only", () => {
         "DELETE FROM stockout_route_chain_sessions WHERE id='journey-immutable'",
       ).run(),
     ).toThrow(/journey sessions are append-only/);
+  } finally {
+    db.close();
+  }
+});
+
+
+test("journey hop schema requires append idempotency keys and caps the chain at four hops", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      "INSERT INTO stockout_route_chain_sessions (id,starting_route_id,idempotency_key,resolution_policy_version) VALUES ('journey-hop-limit','route-1','journey-hop-limit-key','route-resolution-v1')",
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-hop-limit-1','journey-hop-limit',1,'route-1',NULL,
+         'origin-product','merchant-a','receiver-product','merchant-b',
+         'canonical-1','2025','restock_notified')`,
+    ).run();
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-hop-limit-5','journey-hop-limit',5,'route-1',
+         'journey-hop-limit-1','origin-product','merchant-a',
+         'receiver-product','merchant-b','canonical-1','2025','restock_notified')`,
+    ).run()).toThrow(/CHECK constraint failed/);
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-hop-limit-2','journey-hop-limit',2,'route-1',
+         'journey-hop-limit-1','receiver-product','merchant-b',
+         'receiver-product-c','merchant-c','canonical-1','2025','restock_notified')`,
+    ).run()).toThrow(/CHECK constraint failed/);
   } finally {
     db.close();
   }
