@@ -2281,3 +2281,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - The RPC test snapshots order count and commission allocation/reserve/reward/surplus counts before and after the preview and requires exact equality.
 - Added an adaptation guard so this owner-only/no-write integration test remains in the Worker harness.
 - Exact head `8c4379c3823a8874839fee4092890770f02b4b47`: CircleCI `ci/circleci: verify = success`.
+
+
+## 2026-11-05 — Historical restatement preview Worker/D1 safety tests passed
+
+- Added actual Worker/D1 tests for the paginated batch preview: non-owner denied, configured owner allowed, no preview or financial writes.
+- Added actual Worker/D1 tests for the persisted preview endpoint: non-owner denied; owner request with a nonexistent allocation fails closed; preview/financial ledger counts remain unchanged.
+- The disposable fixture currently contains no legacy v1 allocation, so this verifies access and no-write boundaries only, not historical amount reconciliation.
+- Exact head `d9933d2e16109693de4d992fd1cf8fe4f724108e`: CircleCI `ci/circleci: verify = success`.
