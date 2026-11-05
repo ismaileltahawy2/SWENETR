@@ -2421,3 +2421,10 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Exact adaptation guard commit `7d466311fffcccd9ea130451c1553bb66bb76653` passed CircleCI. It requires the merchant dashboard to return fulfilled-order counts rather than cross-currency minor-unit sums; it also requires raw-minor warnings for legacy/non-EGP rows and rejects `Intl` formatting in the owner Budget Surplus ledger.
 - [x] The full local Worker/D1 RPC harness commit `873824c43b1adfe65c31d2634e58b65db8192e26` passed CircleCI and verifies the merchant dashboard response has a fulfilled-order count and no `salesMinor` monetary scalar.
 - [ ] This is a precision-safety UI/read-model boundary only. It does not supply immutable currency digits/release IDs; the registry/source-time tuple remains the next P0 implementation gate.
+
+## Currency source-time tuple design extension — 2026-11-05
+
+- [x] Extended `docs/CURRENCY-PRECISION-CONTRACT.md` from the TAHAWY-focused precision contract to the full source-time tuple: currency code + minor digits + immutable definition release ID. It distinguishes source artifacts, internal registry releases, definition rows, and append-only activation events; defines exact tuple propagation from product → order → allocation → every financial descendant; and requires full-context aggregation keys.
+- [x] The design explicitly prohibits `Intl`/ICU inference for historical precision, requires raw/unverified treatment for legacy rows, keeps source/target FX tuples distinct, and sequences registry evidence, source writers, descendants, read models, and activation as separate gates.
+- [x] Exact commit `56a1bfe118660b2d7b024a7e1ef27d298d3c75ca` passed CircleCI.
+- [ ] Design only: no registry DDL, seed, activation, product/order/allocation tuple columns, financial descendant propagation, historical backfill, or financial movement was implemented.
