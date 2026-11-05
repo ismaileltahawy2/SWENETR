@@ -2183,6 +2183,27 @@ VALUES
   }
   console.log("[http-rpc-security] disposable D1 concurrent distinct-key inserts serialized: exactly one 600-unit row committed under a 1000-unit claim cap; the competing insert was rejected by the exact-decimal trigger.");
 
+  // Database-level idempotency-key uniqueness: exact and changed-payload
+  // duplicate attempts are rejected without altering the committed row.
+  // This deliberately does not claim API replay semantics; there is no
+  // production partial-compensation writer in this branch yet.
+  expectSqlRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-race-replay','rpc-decimal-race-claim','600','race-key-a');",
+    "same-claim exact-payload idempotency-key duplicate",
+  );
+  expectSqlRejection(
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-race-conflict','rpc-decimal-race-claim','601','race-key-a');",
+    "same-claim changed-payload idempotency-key conflict",
+  );
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-other-claim','1000'); INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-other-scope','rpc-decimal-other-claim','50','race-key-a');"]);
+  const idempotencyScopeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-race-claim')||'|'||(SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-other-claim');"]);
+  if (!/1\|600\|50/.test(idempotencyScopeState)) {
+    throw new Error("D1 claim-scoped idempotency uniqueness changed an existing row or failed to allow the same key on another claim: " + idempotencyScopeState);
+  }
+  console.log("[http-rpc-security] disposable D1 enforces claim-scoped idempotency-key uniqueness: duplicate same-key attempts (same or changed payload) are rejected, while the same key is valid on a different claim. API replay behavior remains unimplemented/unproven.");
+
   const crossOrigin = await postServerFunction(id, { orderId: "rpc-order-own", status: "fulfilled" }, { origin: "https://attacker.invalid", includeReferer: false, cookie: "swenetr_session=rpc-session-merchant-a" });
   if (crossOrigin.response.status < 400 || crossOrigin.response.status >= 500) {
     throw new Error("Cross-origin server-function request was not rejected with a client error (HTTP " + crossOrigin.response.status + "): " + crossOrigin.body.slice(0, 800));
