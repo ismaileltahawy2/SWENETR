@@ -950,6 +950,9 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   if (source.allocation_count !== 1 || !source.allocation_id) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
   }
+  if (!Number.isSafeInteger(source.commission_basis_minor) || source.commission_basis_minor < 0) {
+    return { ok: false as const, reason: "allocation_mismatch" as const };
+  }
   const expectedCommission = calculateFixedCommissionComponents(calculateCommissionMinor(source.commission_basis_minor));
   if (
     source.allocation_order_id !== source.order_id
