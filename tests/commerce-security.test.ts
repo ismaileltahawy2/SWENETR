@@ -219,6 +219,7 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)))");
   expect(fulfilledBranch).toContain("COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id)=1");
   expect(fulfilledBranch).toContain("event_type='commission_allocated'");
+  expect(fulfilledBranch).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
   expect(fulfilledBranch).toContain("COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
   expect(fulfilledBranch).toContain("a.commission_rate_rule_version=?");
   expect(fulfilledBranch).toContain("a.commission_tahawy=?");
