@@ -6,6 +6,7 @@
  */
 export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
 export const COMMISSION_RATE_BASIS_POINTS = 250; // 2.50% of gross eligible sale value
+export const COMMISSION_RATE_RULE_VERSION = "commission-rate-v2-250bp" as const;
 export const BASIS_POINTS_DENOMINATOR = 10_000;
 
 export type CommissionAllocation = {
