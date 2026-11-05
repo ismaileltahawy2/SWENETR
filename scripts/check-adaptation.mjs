@@ -213,6 +213,8 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
 const buyerCommissionAllocationGuard = read("migrations/0154_commission_allocation_order_snapshot_guard.sql");
 if (!buyerCommissionAllocationGuard.includes("trg_commission_allocation_matches_buyer_paid_order_snapshot") ||
     !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_matching_buyer_paid_snapshot") ||
+    !buyerCommissionAllocationGuard.includes("trg_fulfilled_order_requires_buyer_paid_snapshot") ||
+    !buyerCommissionPricingTests.includes("legacy accepted orders without a payer snapshot cannot be fulfilled directly") ||
     !buyerCommissionAllocationGuard.includes("o.commission_payer='buyer'") ||
     !buyerCommissionAllocationGuard.includes("o.commission_rate_basis_points=250") ||
     !buyerCommissionAllocationGuard.includes("o.commission_split_rule_version=NEW.rule_version") ||
