@@ -28,6 +28,18 @@ function money(minor: number, currency = "EGP") {
     maximumFractionDigits: 2,
   }).format(minor / 100);
 }
+function orderAmount(order: {
+  total_minor: string;
+  currency: string;
+  commission_snapshot_required?: number;
+}) {
+  if (order.commission_snapshot_required === 1 && order.currency === "EGP") {
+    const minor = Number(order.total_minor);
+    if (Number.isSafeInteger(minor) && minor >= 0) return money(minor, "EGP");
+  }
+  return `${order.currency} ${order.total_minor} (وحدة صغرى؛ دقة تاريخية غير موثقة)`;
+}
+
 function stockoutRouteStatusLabel(status: string) {
   if (status === "listing_hidden") return "تم إخفاء العرض بعد المحاولة الثالثة";
   if (status === "restock_notified") return "تم إرسال الإشعار";
@@ -575,9 +587,7 @@ function DashboardPage() {
                       <div>
                         <strong>{o.product_title}</strong>
                         <span>
-                          {o.customer_name} · {o.quantity} قطعة · {o.commission_snapshot_required === 1 && o.currency === "EGP"
-                    ? money(o.total_minor, "EGP")
-                    : `${o.currency} ${o.total_minor.toLocaleString("ar-EG")} (وحدة صغرى؛ دقة تاريخية غير موثقة)`}
+                          {o.customer_name} · {o.quantity} قطعة · {orderAmount(o)}
                         </span>
                         <small>
                           #{o.id.slice(0, 8)} · {o.status}
