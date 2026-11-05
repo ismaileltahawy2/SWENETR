@@ -21,7 +21,7 @@ function createMigratedDatabase(options: OrderFixtureOptions = {}) {
 
   for (const file of files) {
     const migration = readFileSync(join(migrationDir, file), "utf8");
-    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.exec(migration);
+    if (migration.replace(/--.*$/gm, "").trim().length > 0) db.transaction(() => db.exec(migration))();
   }
 
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
