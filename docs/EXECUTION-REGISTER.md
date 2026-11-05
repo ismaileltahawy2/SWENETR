@@ -3838,3 +3838,13 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Added a coordinated v2 design section to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md: immutable product→order→allocation tuple, amount-bearing settlement descendants, no-backfill legacy behavior, v1 replay compatibility, v2 idempotency boundary, exact conservation, and source-specific reversal boundaries.
 - The design explicitly keeps commission rate 250bp/version 0151 independent from currency precision, preserves historical 100bp/1% records, and does not authorize migrations, production writer changes, currency activation, reversal, payout, reserve release, or financial movement.
 - Documentation commit: 0e0a2c53b1454b91fcc2795f862866ce436282b2. No tests were run; no runtime code, migration, schema, fixture, or financial data changed in this pass.
+
+
+## 2026-11-05 — product/order/fulfillment precision provenance trace
+
+- Before this documentation pass, exact PR #72 head 525c447f0a2ab9049034ed73c81de121acac19a0 was rechecked: CircleCI ci/circleci: verify = Success; PR remained open, Draft, and unmerged.
+- Inspected createProduct and placeOrder in src/lib/api/commerce.functions.ts plus migrations 0002, 0005, 0006, 0009, 0061, 0062, 0083, and 0151.
+- Confirmed product creation remains server-hardcoded EGP and exponent 2; products persist only price_minor/currency. Order placement snapshots unit/total/commission basis/currency and uses a conditional stock decrement, but no precision exponent/release is present. Existing order snapshot immutability and total/commission-basis guards provide the right extension points.
+- Confirmed fulfillment copies order currency and commission basis into the authoritative commission allocation, then atomically creates component accruals, referral reserve, Association minor-unit/TAHAWY rewards and reserves, Budget Surplus rows, route evidence and audit evidence. None of the amount-bearing descendants currently has the full precision tuple. Commission-rate version 0151 is independent and must remain separate from currency-definition release identity.
+- Added exact writer/guard trace and coordinated test requirements to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md. The plan preserves EGP-only behavior until a supported definition release is explicitly approved, requires the order retry to return its original immutable tuple after product edits, and requires atomic tuple propagation/readback through fulfillment.
+- Documentation commit: 4a98544db2e01d1cffe8e410ec8231a91a2b438b. No tests were run; no runtime code, migration, fixture, registry, product/order/allocation, reserve, reward, payout, or production data changed.
