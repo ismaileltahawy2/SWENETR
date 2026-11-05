@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { COMMISSION_RATE_RULE_VERSION, calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
+import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 type OrderFixtureOptions = {
   priceMinor?: number;
@@ -414,12 +414,12 @@ test("commission settlement and reserve release remain blocked until payout cont
   }
 });
 
-test("commission allocation writes must use the approved 50/40/10 split", () => {
+test("commission allocation writes reject the retired 50/40/10 split", () => {
   const db = createMigratedDatabase();
   try {
     expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
       .run("allocation-wrong-split", "order-1", "commission:wrong-split", "EGP", 1000, 10, 6, 3, 1))
-      .toThrow(/commission allocation does not match its versioned fixed split/);
+      .toThrow(/new commission allocations must use the approved 250bp 50\/20\/20\/10 policy/);
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-wrong-split'").get())
       .toEqual({ count: 0 });
   } finally {
@@ -427,17 +427,18 @@ test("commission allocation writes must use the approved 50/40/10 split", () => 
   }
 });
 
-test("database split guard matches deterministic largest-remainder apportionment", () => {
+test("database split guard matches deterministic 50/20/20/10 largest-remainder apportionment", () => {
   const db = createMigratedDatabase();
   try {
     for (let commissionMinor = 1; commissionMinor <= 10; commissionMinor += 1) {
-      const grossMinor = commissionMinor * 100;
+      const grossMinor = commissionMinor * 40;
       const orderId = `order-split-rule-${commissionMinor}`;
-      const allocation = calculateCommissionAllocation(grossMinor);
+      const feeMinor = calculateCommissionMinor(grossMinor);
+      const allocation = calculateFixedCommissionComponents(feeMinor);
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor) VALUES (?,?,?,?,?,?,?,?,?,?,?)")
         .run(orderId, "product-1", "merchant-1", "Test Customer", "0000000000", "Disposable test fixture", 1, grossMinor, grossMinor, "accepted", grossMinor);
-      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
-        .run(`allocation-split-rule-${commissionMinor}`, orderId, `commission:split-rule-${commissionMinor}`, "EGP", grossMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor);
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+        .run(`allocation-split-rule-${commissionMinor}`, orderId, `commission:split-rule-${commissionMinor}`, "EGP", grossMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion);
     }
     expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id LIKE 'allocation-split-rule-%'").get())
       .toEqual({ count: 10 });
