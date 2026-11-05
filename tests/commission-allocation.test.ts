@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
 import {
-  calculateCommissionAllocation,\n  calculateCommissionMinor,
+  calculateCommissionAllocation,
+  calculateCommissionMinor,
   calculateFixedCommissionComponents,
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
 
-describe("SWENETR 2.5% commission allocation", () => {\n  test("calculates the gross commission independently from any split rule", () => {\n    expect(calculateCommissionMinor(100_000)).toBe(2_500);\n    expect(calculateCommissionMinor(20)).toBe(1);\n    expect(calculateCommissionMinor(19)).toBe(0);\n    expect(() => calculateCommissionMinor(-1)).toThrow(RangeError);\n  });
+describe("SWENETR 2.5% commission allocation", () => {
+  test("calculates the gross commission independently from any split rule", () => {
+    expect(calculateCommissionMinor(100_000)).toBe(2_500);
+    expect(calculateCommissionMinor(20)).toBe(1);
+    expect(calculateCommissionMinor(19)).toBe(0);
+    expect(() => calculateCommissionMinor(-1)).toThrow(RangeError);
+  });
   test("splits a 1,000 EGP sale into 12.50 EGP project, 10 EGP referral and 2.50 EGP association", () => {
     // EGP uses piastres: gross 100,000 piastres; 2.5% commission = 2,500 piastres.
     expect(calculateCommissionAllocation(100_000)).toEqual({
