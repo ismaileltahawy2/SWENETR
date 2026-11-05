@@ -5,7 +5,7 @@
  * This module deliberately does not settle money or infer referral/product eligibility.
  */
 export const COMMISSION_RULE_VERSION = "commission-split-v1-50-40-10";
-export const COMMISSION_RATE_BASIS_POINTS = 100; // 1.00% of gross eligible sale value
+export const COMMISSION_RATE_BASIS_POINTS = 250; // 2.50% of gross eligible sale value
 export const BASIS_POINTS_DENOMINATOR = 10_000;
 
 export type CommissionAllocation = {
@@ -34,7 +34,7 @@ function assertMinorAmount(value: number, label: string): void {
   }
 }
 
-/** Round the 1% gross-sale commission to the nearest minor unit, ties upward. */
+/** Round the 2.5% gross-sale commission to the nearest minor unit, ties upward. */
 export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
   assertMinorAmount(grossMinor, "grossMinor");
   const commissionMinor = Number(
