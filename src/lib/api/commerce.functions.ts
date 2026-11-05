@@ -8,7 +8,6 @@ import { calculateCommissionRateRestatementPreview } from "../commerce/commissio
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
-import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
 import type { CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
@@ -898,12 +897,10 @@ export const recordMyTahawyAggregationChoice = createServerFn({ method: "POST" }
       return { ok: false as const, message: "لا يمكن تجميع الاستحقاق إلا وهو محجوز وغير مصروف؛ لم يُسجل أي اختيار." };
     }
 
-    let sourceMinorDigits: number;
-    try {
-      sourceMinorDigits = getCurrencyMinorDigits(source.currency);
-    } catch {
-      return { ok: false as const, message: "تعذر التحقق من دقة العملة الأصلية؛ لم يُسجل الاختيار." };
+    if (source.currency !== "EGP") {
+      return { ok: false as const, message: "Currency precision provenance is not approved for this order; no aggregation choice was recorded." };
     }
+    const sourceMinorDigits = 2;
 
     const entryId = uuid();
     const confirmedAt = new Date().toISOString();
