@@ -319,6 +319,18 @@ if (!batchRestatementHandler.includes('createServerFn({ method: "GET" })') ||
   failures.push("Historical commission restatement batch preview must be owner-only, paginated, read-only, and explicit that cash/receivables/settlement are not posted");
 }
 
+const restatementCurrencySummary = read("src/lib/commerce/commission-restatement-batch-summary.ts");
+if (!batchRestatementHandler.includes("summarizeCommissionRestatementRowsByCurrency") ||
+    !batchRestatementHandler.includes("monetaryTotalsAvailable: false as const") ||
+    !restatementCurrencySummary.includes("minorUnitTotalsAvailable: false as const") ||
+    !restatementCurrencySummary.includes('precisionProvenance: "legacy_unknown"') ||
+    batchRestatementHandler.includes("grossMinor +=") ||
+    batchRestatementHandler.includes("sourceCommissionMinor +=") ||
+    batchRestatementHandler.includes("targetCommissionMinor +=") ||
+    batchRestatementHandler.includes("totalDeltaMinor +=")) {
+  failures.push("Historical commission batch preview must not aggregate minor units without immutable currency precision provenance");
+}
+
 const idempotencyMigration = read("migrations/0060_order_request_idempotency.sql");
 const identityComparisons = [
   "stored.product_id === request.productId",
