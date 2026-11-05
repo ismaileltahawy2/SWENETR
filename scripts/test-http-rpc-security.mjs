@@ -235,6 +235,8 @@ VALUES ('rpc-session-merchant-a-logout','rpc-merchant-a',datetime('now','+1 day'
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-b','rpc-merchant-b',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
+VALUES ('rpc-session-merchant-c','rpc-merchant-c',datetime('now','+1 day'));
+INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-customer-a','rpc-customer-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-owner-policy','rpc-owner-policy',datetime('now','+1 day'));
