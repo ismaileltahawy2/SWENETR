@@ -352,3 +352,21 @@ When implementation is approved, the writer must obtain the immutable tuple only
 7. The test must exercise the actual Worker/D1 writer and database guards. Pure helper tests or isolated trigger fixtures alone do not prove the production batch path.
 
 **Disposition:** this closes a source-review detail, not implementation. No migration, handler, settlement, payout, or financial record changed. Existing local D1 tuple prototypes do not yet prove referral-settlement tuple propagation or hosted D1 concurrency. The registry/source tuple approval gates remain in force.
+
+
+## Focused source-chain confirmation — product, attribution, TAHAWY, owner ledger and FX — 2026-11-05 00:58Z
+
+The following exact-branch source reads confirm that the documented gaps remain in executable paths, not only in the design inventory:
+
+| Executable path | Confirmed current behavior | Required future gate |
+|---|---|---|
+| `createProduct` (`src/lib/api/commerce.functions.ts`) | Validates major-unit price with `majorToMinorUnits(price, 2)` and inserts currency literal `EGP`; no stored exponent or definition release is written. | Resolve a server-owned immutable definition and persist its tuple with the product price. |
+| `placeOrder` | Product lookup selects price/currency but no precision tuple; order idempotent retry projection likewise returns amount/currency only. | Copy the exact product tuple in the stock/order atomic write; include it in retry equality and response provenance. |
+| `loadVerifiedReferralSettlementAttribution` | Source query selects allocation currency and commission components, reserve currency/amount and order identities, but no exponent/release. | Resolve and validate the exact order/allocation/reserve tuple before attribution can be considered verified. |
+| `recordMyTahawyAggregationChoice` | Existing claim replay selects source currency and `source_minor_digits`; Referral source query joins reward to order but not exact allocation; Association query joins reward/pool/order but then resolves precision from current runtime metadata. | Resolve both source families through their exact allocation; reject missing source-time precision; persist and compare immutable release ID in claims and replay. |
+| `getOwnerBudgetSurplusLedger` | Minor-unit rows and totals group by currency/bucket only; TAHAWY rows/counts group by currency/component. TAHAWY amounts remain exact text, but source definition provenance is not selected. | Include exponent/release in returned rows and grouping keys; retain exact TAHAWY string arithmetic and add bounded integer checks for minor-unit totals. |
+| `createOrderReportingConversion` | Loads order currency and rate currencies, then obtains source/target digits from `getCurrencyMinorDigits` at request time. | Source tuple must come from immutable order; target tuple must be bound to a versioned target definition/rate snapshot; conversion persistence/readback must compare both release IDs. |
+
+These checks are consistent with the existing ordered Stage 0–5 migration contract. They do not justify an isolated handler patch: product/order/allocation, all descendants, retry/readback, legacy fail-closed behavior and read models must be changed as one coordinated, reviewed set. In particular, the current TAHAWY claim-time runtime precision lookup is a confirmed fail-closed policy mismatch for legacy sources, but no handler was changed in this pass.
+
+**Disposition:** exact-branch static source inspection only. No tests were run during this focused read. No application code, migration, database schema, financial record, claim, conversion, payout, merge, or deployment changed.
