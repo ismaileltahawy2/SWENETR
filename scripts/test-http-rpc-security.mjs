@@ -399,8 +399,10 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Non-owner was not denied historical commission batch preview: " + nonOwnerBatchPreview.body.slice(0, 900));
   }
   const configuredOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (configuredOwnerBatchPreview.response.status >= 500 || configuredOwnerBatchPreview.okValue?.s !== 2) {
-    throw new Error("Configured owner could not read historical commission batch preview: " + configuredOwnerBatchPreview.body.slice(0, 900));
+  if (configuredOwnerBatchPreview.response.status >= 500 || configuredOwnerBatchPreview.okValue?.s !== 2
+    || !configuredOwnerBatchPreview.body.includes("rpc-legacy-commission-allocation")
+    || !configuredOwnerBatchPreview.body.includes("targetCommissionMinor")) {
+    throw new Error("Configured owner could not read the populated historical commission batch preview: " + configuredOwnerBatchPreview.body.slice(0, 1200));
   }
   const batchPreviewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
@@ -425,6 +427,37 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Missing-source historical preview attempt wrote preview or financial records: before=" + missingRestatementPreviewStateBefore + " after=" + missingRestatementPreviewStateAfter);
   }
   console.log("[http-rpc-security] historical preview persistence denied non-owner and rejected missing source without any preview or financial writes.");
+
+  const historicalFinancialStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  const persistedLegacyPreview = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (persistedLegacyPreview.response.status >= 500
+    || !persistedLegacyPreview.body.includes("balanced")
+    || !persistedLegacyPreview.body.includes("targetCommissionMinor")
+    || !persistedLegacyPreview.body.includes("totalDeltaMinor")) {
+    throw new Error("Owner could not persist a balanced preview for the verified legacy v1 allocation: HTTP " + persistedLegacyPreview.response.status + " " + persistedLegacyPreview.body.slice(0, 1400));
+  }
+  const persistedLegacyPreviewState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE source_allocation_id='rpc-legacy-commission-allocation')||'|'||(SELECT gross_minor FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation')||'|'||(SELECT source_commission_minor FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation')||'|'||(SELECT target_commission_minor FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation')||'|'||(SELECT total_delta_minor FROM commission_rate_restatement_previews WHERE source_allocation_id='rpc-legacy-commission-allocation') AS state;"]);
+  if (!persistedLegacyPreviewState.includes("1|5|balanced|1000|10|25|15")) {
+    throw new Error("Persisted historical preview did not reconcile one 1% source into five balanced 2.5% components: " + persistedLegacyPreviewState);
+  }
+  const historicalFinancialStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM budget_surplus_tahawy_entries)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM association_pool_rewards) AS state;"]);
+  if (historicalFinancialStateAfter !== historicalFinancialStateBefore) {
+    throw new Error("Persisting a historical preview changed financial ledgers: before=" + historicalFinancialStateBefore + " after=" + historicalFinancialStateAfter);
+  }
+  const persistedLegacyPreviewRetry = await postServerFunction(persistRestatementPreviewId, { allocationId: "rpc-legacy-commission-allocation" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (persistedLegacyPreviewRetry.response.status >= 500 || !persistedLegacyPreviewRetry.body.includes("balanced")) {
+    throw new Error("Idempotent historical preview retry failed to reconcile the existing balanced record: " + persistedLegacyPreviewRetry.body.slice(0, 1200));
+  }
+  const persistedLegacyPreviewStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT reconciliation_state FROM commission_rate_restatement_preview_reconciliation WHERE source_allocation_id='rpc-legacy-commission-allocation') AS state;"]);
+  if (!persistedLegacyPreviewStateAfterRetry.includes("1|5|balanced")) {
+    throw new Error("Historical preview retry duplicated or damaged the immutable preview record: " + persistedLegacyPreviewStateAfterRetry);
+  }
+  console.log("[http-rpc-security] persisted a balanced 1% to 2.5% preview, proved five-component conservation, unchanged financial ledgers, and idempotent replay.");
+
 
 
   const ownerPolicyEnablePayload = {
