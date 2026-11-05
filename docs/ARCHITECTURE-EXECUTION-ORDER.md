@@ -454,3 +454,5 @@ The next implementation gate is an owner-only, read-only D1 reader accepting an 
 The read-only evidence reader must treat a zero referral pool as a valid no-reserve case, reject any reserve in that case, map persisted reserve fields explicitly, and verify the exact append-only journey fulfillment event. CI success is necessary but does not replace live D1 adversarial verification.
 
 The read-only evidence preview has now passed the Worker/local-D1 RPC harness for ordinary, one-hop and multi-hop orders, including non-owner denial and no-write state-count checks. Remaining before any settlement writer: adversarial evidence-corruption tests, deterministic replay checks and write-boundary rollback tests.
+
+The Worker/D1 local RPC verification gate now includes ordinary, one-hop and multi-hop order previews, tampered snapshot rejection, missing terminal fulfillment-event rejection, repeat-preview digest determinism, and before/after checks proving no financial table row counts change. Continue with reserve/ancestry tamper tests and independent review; do not implement or enable settlement writes until all read-only evidence gates pass.
