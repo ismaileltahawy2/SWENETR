@@ -1,0 +1,40 @@
+import { expect, test } from "bun:test";
+import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
+
+const firstHop = {
+  hopIndex: 1,
+  routeId: "route-a",
+  originalProductId: "product-a",
+  originalMerchantId: "merchant-a",
+  receivingProductId: "product-b",
+  receivingMerchantId: "merchant-b",
+  canonicalProductId: "canonical-1",
+  manufacturingYear: "2025",
+  routeStatus: "restock_notified" as const,
+};
+
+test("serializes one-hop and multi-hop journeys in the same canonical property order", () => {
+  expect(buildStockoutRouteJourneySnapshot("stockout-route-resolution-v1", [firstHop]))
+    .toBe(JSON.stringify({
+      policyVersion: "stockout-route-resolution-v1",
+      hops: [firstHop],
+    }));
+  const secondHop = {
+    ...firstHop,
+    hopIndex: 2,
+    routeId: "route-b",
+    originalProductId: "product-b",
+    originalMerchantId: "merchant-b",
+    receivingProductId: "product-c",
+    receivingMerchantId: "merchant-c",
+    routeStatus: "listing_hidden" as const,
+  };
+  expect(JSON.parse(buildStockoutRouteJourneySnapshot("policy-v2", [firstHop, secondHop])))
+    .toEqual({ policyVersion: "policy-v2", hops: [firstHop, secondHop] });
+});
+
+test("rejects empty policy versions and invalid journey lengths", () => {
+  expect(() => buildStockoutRouteJourneySnapshot(" ", [firstHop])).toThrow();
+  expect(() => buildStockoutRouteJourneySnapshot("policy", [])).toThrow();
+  expect(() => buildStockoutRouteJourneySnapshot("policy", [firstHop, firstHop, firstHop, firstHop, firstHop])).toThrow();
+});
