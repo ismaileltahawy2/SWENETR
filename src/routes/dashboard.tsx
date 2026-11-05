@@ -352,9 +352,9 @@ function DashboardPage() {
                   <small>تحتاج إلى مراجعة</small>
                 </article>
                 <article>
-                  <span>المبيعات المكتملة</span>
+                  <span>الطلبات المكتملة</span>
                   <strong>{data.stats.fulfilledOrders}</strong>
-                  <small>عدد الطلبات المنفذة؛ لا نجمع وحدات عملات مختلفة في إجمالي واحد</small>
+                  <small>عدد الطلبات المنفذة؛ لا يُعرض إجمالي مالي غير موثّق الدقة</small>
                 </article>
                 <article>
                   <span>وحدات المخزون</span>
