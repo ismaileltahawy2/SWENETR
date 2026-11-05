@@ -26,6 +26,10 @@ const migration0119 = readFileSync(
   join(migrationDirectory, "0119_tahawy_aggregation_source_amount_required.sql"),
   "utf8",
 );
+const migration0152 = readFileSync(
+  join(migrationDirectory, "0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql"),
+  "utf8",
+);
 
 /**
  * Focused source-context integration harness.
@@ -136,6 +140,9 @@ function createSourceFixtureSchema() {
       ('referral-already-reversed', 'allocation-referral', 'order-fulfilled',
        'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
        'referral-tree-v1', '{}', '{}', 'reversed', '100000'),
+      ('referral-cancelled', 'allocation-referral', 'order-fulfilled',
+       'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
+       'referral-tree-v1', '{}', '{}', 'cancelled', '100000'),
       ('referral-pending-state', 'allocation-referral', 'order-fulfilled',
        'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
        'referral-tree-v1', '{}', '{}', 'pending', '100000');
@@ -162,7 +169,10 @@ function createSourceFixtureSchema() {
        'commission-split-v2-50-20-20-10', '{}', 'held'),
       ('association-pending-order', 'allocation-association-pending', 'order-pending',
        'association-beneficiary', 'product-1', '2500', 'EGP',
-       'commission-split-v2-50-20-20-10', '{}', 'held');
+       'commission-split-v2-50-20-20-10', '{}', 'held'),
+      ('association-reversed', 'allocation-association', 'order-fulfilled',
+       'association-beneficiary', 'product-1', '2500', 'EGP',
+       'commission-split-v2-50-20-20-10', '{}', 'reversed');
   `);
 }
 
@@ -221,6 +231,7 @@ beforeEach(() => {
   db.exec(migration0116);
   db.exec(migration0117);
   db.exec(migration0119);
+  db.exec(migration0152);
 });
 
 afterEach(() => db.close());
@@ -240,13 +251,10 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     });
   });
 
-  test("documents current 0116 gap: a mismatched referral beneficiary is not rejected", () => {
-    // 0116 only raises when a matching beneficiary row has a disallowed status;
-    // it does not raise when the source ID exists but belongs to another account.
-    insertClaim({ account: "beneficiary-other" });
-    expect(
-      db.query("SELECT account_user_id FROM tahawy_aggregation_book_entries WHERE id = 'claim-referral'").get(),
-    ).toEqual({ account_user_id: "beneficiary-other" });
+  test("rejects a referral claim whose account does not match the source beneficiary", () => {
+    expect(() => insertClaim({ account: "beneficiary-other" })).toThrow(
+      /exact held source beneficiary/,
+    );
   });
 
   test("rejects a claim whose source minor amount differs from the referral reward", () => {
@@ -353,19 +361,17 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     ).toThrow(/fulfilled source order/);
   });
 
-  test("documents current 0116 gap: an Association account mismatch is not rejected", () => {
-    // The same predicate shape leaves a source/merchant mismatch unblocked.
-    insertClaim({
-      id: "claim-association-wrong-account",
-      sourceType: "association_reward_tahawy",
-      sourceId: "association-held",
-      amountTahawy: "2500",
-      account: "beneficiary-1",
-      sourceAmountMinor: "200",
-    });
-    expect(
-      db.query("SELECT account_user_id FROM tahawy_aggregation_book_entries WHERE id = 'claim-association-wrong-account'").get(),
-    ).toEqual({ account_user_id: "beneficiary-1" });
+  test("rejects an Association claim whose account does not match the source merchant", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-wrong-account",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-held",
+        amountTahawy: "2500",
+        account: "beneficiary-1",
+        sourceAmountMinor: "200",
+      }),
+    ).toThrow(/exact held source beneficiary/);
   });
 
   test("rejects a referral source that is neither held nor terminal", () => {
@@ -377,16 +383,29 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     ).toThrow(/held source entitlement/);
   });
 
-  test("documents current 0116 gap: a claim can be inserted against an already-reversed source", () => {
-    // 0116 excludes reversed/cancelled from its rejection predicate. 0117 and
-    // 0119 still pass because this fixture has a fulfilled order and matching amount/currency.
-    insertClaim({ sourceId: "referral-already-reversed" });
-    expect(
-      db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-already-reversed'").get(),
-    ).toEqual({ status: "reversed" });
-    expect(
-      db.query("SELECT count(*) AS count FROM tahawy_aggregation_book_entries WHERE id = 'claim-referral'").get(),
-    ).toEqual({ count: 1 });
+  test("rejects a claim against an already-reversed referral source", () => {
+    expect(() => insertClaim({ sourceId: "referral-already-reversed" })).toThrow(
+      /exact held source beneficiary/,
+    );
+  });
+
+  test("rejects a claim against an already-cancelled referral source", () => {
+    expect(() => insertClaim({ sourceId: "referral-cancelled" })).toThrow(
+      /exact held source beneficiary/,
+    );
+  });
+
+  test("rejects a claim against an already-reversed Association source", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-reversed",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-reversed",
+        amountTahawy: "2500",
+        account: "association-beneficiary",
+        sourceAmountMinor: "200",
+      }),
+    ).toThrow(/exact held source beneficiary/);
   });
 
   test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
