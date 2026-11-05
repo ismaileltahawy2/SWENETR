@@ -26,6 +26,9 @@
 
 ## Owner-approved pricing clarification — 2026-10-25
 
+> **Superseded rate notice — 2026-11-05:** The 1% rate and 50/40/10 distribution described in this historical section are retained only as dated decision/implementation history. They are not active policy and must not be used for new calculations, approvals, reserves, or tests. The current owner-approved policy is 2.5% of eligible gross sale value, borne separately by the buyer, with 50/20/20/10 distribution. Retroactive application is approved through append-only, auditable restatement entries; original orders, allocation snapshots, and historical ledger rows remain immutable. No live restatement or money movement is authorized by this documentation update.
+
+
 - [x] Customer-facing product prices remain exactly as listed by the merchant; do not automatically add SWENETR's 1% commission to the checkout price.
 - [x] Compute the 1% commission separately from the eligible sale basis and preserve isolated-ledger architecture. **Historical note:** the earlier 50/40/10 split reference is superseded for current implementation by the owner-approved 50/20/20/10 split dated 2026-10-26.
 - [x] External marketplace commission/display policies remain independent. The included-price helper is legacy compatibility only; current order placement and storefront/dashboard display use the merchant-listed price.
