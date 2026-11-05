@@ -227,6 +227,11 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),");
 
   expect(fulfilledBranch).toContain("stockout_route_fulfilled_evidence");
+  expect(fulfilledBranch).toContain("commission_referral_reserve_balances");
+  expect(fulfilledBranch).toContain("referral_tree_rewards r WHERE r.allocation_id=a.id");
+  expect(fulfilledBranch).toContain("transaction_referral_rewards r WHERE r.allocation_id=a.id");
+  expect(fulfilledBranch).toContain("gross_minor-b.consumed_minor+b.pending_minor");
+
   expect(fulfilledBranch).toContain("تم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق");
   expect(fulfilledBranch).toContain("تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق");
   expect(fulfilledBranch).not.toMatch(/INSERT INTO|UPDATE\\s+|DELETE FROM/i);
