@@ -54,3 +54,54 @@ test("rejects invalid prices, quantities, and unsafe gross or buyer-payable tota
   expect(() => calculateBuyerPaidCommissionOrderPrice(Number.MAX_SAFE_INTEGER, 2)).toThrow(RangeError);
   expect(() => calculateBuyerPaidCommissionOrderPrice(Number.MAX_SAFE_INTEGER, 1)).toThrow(RangeError);
 });
+
+
+test("accepts only a complete persisted buyer-paid order snapshot matching merchant gross", async () => {
+  const { hasValidBuyerPaidCommissionOrderSnapshot } = await import("../src/lib/commerce/buyer-paid-commission-pricing");
+  const valid = {
+    unitPriceMinor: 4_000,
+    quantity: 2,
+    totalMinor: 8_000,
+    commissionBasisMinor: 8_000,
+    commissionSnapshotRequired: 1,
+    commissionPolicyVersion: "commission-policy-v4-ordinary-250bp-buyer-pays",
+    commissionTransactionKind: "ordinary_sale",
+    commissionRateRuleVersion: "commission-rate-v2-250bp",
+    commissionRateBasisPoints: 250,
+    commissionPayerRuleVersion: "commission-payer-v1-buyer-full-fee",
+    commissionPayer: "buyer",
+    commissionSplitRuleVersion: "commission-split-v2-50-20-20-10",
+    commissionTotalMinor: 200,
+    buyerCommissionMinor: 200,
+    sellerCommissionMinor: 0,
+    buyerPayableTotalMinor: 8_200,
+    sellerNetMinor: 8_000,
+  };
+  expect(hasValidBuyerPaidCommissionOrderSnapshot(valid)).toBe(true);
+  for (const [key, value] of [
+    ["commissionSnapshotRequired", 0],
+    ["commissionPolicyVersion", "commission-policy-v3"],
+    ["commissionTransactionKind", "auction"],
+    ["commissionRateRuleVersion", "commission-rate-v1-100bp"],
+    ["commissionRateBasisPoints", 100],
+    ["commissionPayerRuleVersion", "legacy"],
+    ["commissionPayer", "seller"],
+    ["commissionSplitRuleVersion", "commission-split-v1-50-40-10"],
+    ["commissionTotalMinor", 199],
+    ["buyerCommissionMinor", 199],
+    ["sellerCommissionMinor", 1],
+    ["buyerPayableTotalMinor", 8_199],
+    ["sellerNetMinor", 7_999],
+    ["commissionBasisMinor", 7_999],
+    ["totalMinor", 8_001],
+  ] as const) {
+    expect(hasValidBuyerPaidCommissionOrderSnapshot({ ...valid, [key]: value })).toBe(false);
+  }
+  expect(hasValidBuyerPaidCommissionOrderSnapshot({
+    ...valid,
+    commissionPolicyVersion: null,
+    commissionRateBasisPoints: null,
+    commissionPayer: null,
+    buyerCommissionMinor: null,
+  })).toBe(false);
+});
