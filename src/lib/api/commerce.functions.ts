@@ -5,6 +5,7 @@ import { bindings } from "../bindings.server";
 import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents, distributeAssociationPool } from "../commerce/commission-allocation";
 import { calculateCommissionTahawy, splitCommissionTahawy, TAHAWY_COMMISSION_RULE_VERSION } from "../commerce/commission-tahawy";
 import { calculateCommissionRateRestatementPreview } from "../commerce/commission-restatement-preview";
+import { summarizeCommissionRestatementRowsByCurrency } from "../commerce/commission-restatement-batch-summary";
 import { distributeReferralTreePool, distributeReferralTreePoolTahawy } from "../commerce/referral-distribution";
 import { canReadBudgetSurplus } from "../commerce/budget-surplus-access";
 import { createCanonicalProductKey } from "../commerce/canonical-product-identity";
@@ -1494,13 +1495,7 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
     orderId: string;
     reason: "order_not_fulfilled" | "allocation_not_finalized" | "source_snapshot_mismatch";
   }> = [];
-  let grossMinor = 0n;
-  let sourceCommissionMinor = 0n;
-  let targetCommissionMinor = 0n;
-  let totalDeltaMinor = 0n;
-  let projectDeltaMinor = 0n;
-  let referralAggregateDeltaMinor = 0n;
-  let associationDeltaMinor = 0n;
+  const eligibleCurrencyRows: Array<{ currency: string; precisionProvenance: "legacy_unknown" }> = [];
   for (const row of rows.results ?? []) {
     if (row.order_status !== "fulfilled") {
       quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "order_not_fulfilled" });
@@ -1532,13 +1527,10 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
         alreadyPreviewed: row.already_previewed === 1,
         components: preview.components,
       });
-      grossMinor += BigInt(preview.grossMinor);
-      sourceCommissionMinor += BigInt(preview.sourceCommissionMinor);
-      targetCommissionMinor += BigInt(preview.targetCommissionMinor);
-      totalDeltaMinor += BigInt(preview.totalDeltaMinor);
-      projectDeltaMinor += BigInt(preview.components.find((part) => part.componentKey === "project")?.deltaMinor ?? 0);
-      referralAggregateDeltaMinor += BigInt(preview.components.find((part) => part.componentKey === "referral_aggregate")?.deltaMinor ?? 0);
-      associationDeltaMinor += BigInt(preview.components.find((part) => part.componentKey === "association")?.deltaMinor ?? 0);
+      eligibleCurrencyRows.push({
+        currency: preview.currency,
+        precisionProvenance: preview.precisionProvenance,
+      });
     } catch {
       quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "source_snapshot_mismatch" });
     }
@@ -1557,14 +1549,10 @@ export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ me
     eligible: {
       count: previewRows.length,
       alreadyPreviewedCount: previewRows.filter((row) => row.alreadyPreviewed).length,
-      grossMinor: grossMinor.toString(),
-      sourceCommissionMinor: sourceCommissionMinor.toString(),
-      targetCommissionMinor: targetCommissionMinor.toString(),
-      totalDeltaMinor: totalDeltaMinor.toString(),
-      projectDeltaMinor: projectDeltaMinor.toString(),
-      referralAggregateDeltaMinor: referralAggregateDeltaMinor.toString(),
-      associationDeltaMinor: associationDeltaMinor.toString(),
+      byCurrency: summarizeCommissionRestatementRowsByCurrency(eligibleCurrencyRows),
       precisionProvenance: "legacy_unknown" as const,
+      monetaryTotalsAvailable: false as const,
+      monetaryTotalsUnavailableReason: "Historical source precision is legacy_unknown; minor units are not aggregated across currencies or assumed to share one verified exponent.",
     },
     quarantined: {
       count: quarantinedRows.length,
