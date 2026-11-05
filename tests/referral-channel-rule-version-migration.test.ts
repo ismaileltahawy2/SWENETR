@@ -626,6 +626,49 @@ test("V3 horizontal merchant database reader fails closed on partial or mismatch
   expect(result.evidence.beneficiaryIds).toEqual([]);
 });
 
+test("V3 horizontal merchant database reader verifies and orders persisted route hops", async () => {
+  const hops = [{
+    hopIndex: 1, routeId: "db-route", originalProductId: "db-product-a",
+    originalMerchantId: "db-origin", receivingProductId: "db-product-b",
+    receivingMerchantId: "db-executor", canonicalProductId: "db-canonical",
+    manufacturingYear: "2025", routeStatus: "restock_notified" as const,
+  }];
+  const digest = await sha256ForTest(buildStockoutRouteJourneySnapshot("db-policy-v1", hops));
+  const row = {
+    orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
+    orderProductId: "db-product-b", orderCanonicalProductId: "db-canonical",
+    allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 1, fulfilledEventCount: 1,
+    journeyId: "db-journey", resolutionPolicyVersion: "db-policy-v1", pathSnapshotSha256: digest,
+    sessionOrderId: "db-order", sessionStatus: "fulfilled", sessionStartingRouteId: "db-route",
+    sessionTerminalHopId: "db-hop",
+    intentId: "db-intent", intentRouteId: "db-route", intentSnapshotSha256: digest,
+    fulfilledEvidenceId: "db-fulfilled-evidence", fulfilledEvidenceOrderId: "db-order",
+    fulfilledEvidenceAllocationId: "db-allocation", fulfilledEvidenceJourneyId: "db-journey",
+    fulfilledEvidenceRouteId: "db-route", fulfilledEvidenceRouteIntentId: "db-intent",
+    fulfilledEvidenceTerminalHopId: "db-hop", fulfilledEvidenceSnapshotSha256: digest,
+    hopId: "db-hop", hopIndex: 1, routeId: "db-route", predecessorHopId: null,
+    originalProductId: "db-product-a", originalMerchantId: "db-origin",
+    receivingProductId: "db-product-b", receivingMerchantId: "db-executor",
+    canonicalProductId: "db-canonical", manufacturingYear: "2025",
+    routeStatus: "restock_notified" as const,
+  };
+  const db = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [row as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const result = await loadReferralV3HorizontalMerchantEvidence(
+    db, "db-order", "db-allocation", "db-executor",
+  );
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.recipientIdsInJourneyOrder).toEqual(["db-origin"]);
+  expect(result.evidence.beneficiaryIds).not.toContain("db-executor");
+  expect(result.journeyId).toBe("db-journey");
+});
+
 test("V3 horizontal merchant evidence binds the verified persisted route and excludes the executor", async () => {
   const hops = [{
     hopId: "hop-1",
