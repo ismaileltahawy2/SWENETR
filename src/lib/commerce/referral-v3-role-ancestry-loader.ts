@@ -71,16 +71,18 @@ export async function loadVerifiedReferralV3RoleAncestry(
   orderId: string,
   subjectUserId: string,
   requiredRole: ReferralRole,
+  expectedOrderStatus: "accepted" | "fulfilled" = "fulfilled",
 ): Promise<ReferralV3RoleAncestryResult> {
   if (!isCleanId(orderId) || !isCleanId(subjectUserId)
-    || (requiredRole !== "customer" && requiredRole !== "merchant")) {
+    || (requiredRole !== "customer" && requiredRole !== "merchant")
+    || (expectedOrderStatus !== "accepted" && expectedOrderStatus !== "fulfilled")) {
     return unverified(orderId, subjectUserId, requiredRole);
   }
 
   try {
     const order = await db.prepare(
-      "SELECT id FROM orders WHERE id=? AND status='fulfilled' AND ((?='merchant' AND merchant_id=?) OR (?='customer' AND customer_user_id=?)) LIMIT 2",
-    ).bind(orderId, requiredRole, subjectUserId, requiredRole, subjectUserId).all<{ id: string }>();
+      "SELECT id FROM orders WHERE id=? AND status=? AND ((?='merchant' AND merchant_id=?) OR (?='customer' AND customer_user_id=?)) LIMIT 2",
+    ).bind(orderId, expectedOrderStatus, requiredRole, subjectUserId, requiredRole, subjectUserId).all<{ id: string }>();
     if (!Array.isArray(order.results) || order.results.length !== 1 || order.results[0].id !== orderId) {
       return unverified(orderId, subjectUserId, requiredRole);
     }
