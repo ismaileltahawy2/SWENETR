@@ -177,6 +177,26 @@ if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_ins
   failures.push("Buyer-paid commission order snapshots must be validated and immutable at the database boundary with migration regression coverage");
 }
 
+const persistedRestatementStart = commerceApi.indexOf("export const createOwnerCommissionRateRestatementPreview");
+const persistedRestatementEnd = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", persistedRestatementStart + 1);
+const persistedRestatementHandler = persistedRestatementStart >= 0
+  ? commerceApi.slice(persistedRestatementStart, persistedRestatementEnd > persistedRestatementStart ? persistedRestatementEnd : undefined)
+  : "";
+if (!persistedRestatementHandler.includes('createServerFn({ method: "POST" })') ||
+    !persistedRestatementHandler.includes("canReadBudgetSurplus(actor.id, ownerId)") ||
+    !persistedRestatementHandler.includes("await db.batch(statements)") ||
+    !persistedRestatementHandler.includes("INSERT INTO commission_rate_restatement_previews") ||
+    !persistedRestatementHandler.includes("commission_rate_restatement_preview_components") ||
+    !persistedRestatementHandler.includes("financialWritesPerformed: false as const") ||
+    !persistedRestatementHandler.includes("cashCollectedMinor: null") ||
+    persistedRestatementHandler.includes("INSERT INTO commission_allocations") ||
+    persistedRestatementHandler.includes("INSERT INTO commission_reserves") ||
+    persistedRestatementHandler.includes("INSERT INTO association_pool_rewards") ||
+    persistedRestatementHandler.includes("INSERT INTO referral_tree_rewards") ||
+    persistedRestatementHandler.includes("DELETE FROM")) {
+  failures.push("Persisted historical restatement preview must be owner-only, idempotent, atomic, and restricted to immutable preview rows without posting receivables or beneficiary/cash entries");
+}
+
 const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
 const batchRestatementEnd = commerceApi.indexOf("/** Owner-only view of Budget Surplus", batchRestatementStart + 1);
 const batchRestatementHandler = batchRestatementStart >= 0
