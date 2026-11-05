@@ -1,6 +1,6 @@
 # Buyer-Paid 2.50% Commission — Order Snapshot Contract
 
-**Status:** Partially implemented on the working branch: migration 0153, order API snapshot, checkout preview, and regression tests are present. Exact-head CI passed at the checkpoint recorded in the execution register; production/D1 acceptance remains unverified.  
+**Status:** Implemented on the working branch through API, database guards, checkout display, and local Worker/D1 regression coverage. Exact-head CircleCI passes; production D1 upgrade/concurrency and payment collection remain unverified.  
 **Scope:** Ordinary completed sales only. Auction policy remains separately gated.
 
 ## 1. Governing policy
@@ -95,3 +95,15 @@ The migration must:
 - Added database migration regression coverage for valid, partial, invalid-payer, invalid-rate, incorrect-fee, incorrect-total, immutable, legacy-null, and unsupported-currency cases.
 - Exact working-branch head `241b1c3713a0b174442da1abda6a1f8e6949a89f` reports CircleCI `ci/circleci: verify = success`.
 - **Still not done:** real payment collection, payment-provider integration, production D1 migration, live concurrency acceptance, seller payout, historical financial restatement execution, auction fee implementation, or FX/currency-registry activation.
+
+
+## Fulfillment binding implementation checkpoint — 2026-11-05
+
+- Added `hasValidBuyerPaidCommissionOrderSnapshot`, which validates the complete stored policy/payer/rate/split/gross/fee/payable/seller-net contract using the same pure arithmetic function as checkout.
+- The fulfillment API reads all snapshot fields and rejects missing, legacy, partial or mismatched snapshots before creating or replaying a commission allocation.
+- Added migration `0154_commission_allocation_order_snapshot_guard.sql`: for snapshot-required orders, commission allocation inserts must match the exact order gross, currency, 250bp rate version, buyer payer, split version, commission total, zero seller fee, buyer payable total and seller net. A second trigger requires a matching allocation before a snapshot-required order can become fulfilled.
+- The migration intentionally does not rewrite or initialize legacy orders whose snapshot flag is zero. The runtime fails closed for those orders pending separate owner-reviewed reconciliation.
+- Added tests for the complete snapshot validator, valid allocation/fulfillment, and a tampered order payer snapshot rejected at the allocation database boundary. Updated the Worker/D1 fixture orders and local D1 trigger smoke checks.
+- Exact head `d31b3353b0446e897e40f3fb0e7668a61ab18226`: CircleCI `ci/circleci: verify = success`, including full Bun tests, local D1 migration apply twice, Worker build and RPC integration harness.
+
+**Remaining gates:** test migration 0154 against a populated production-like copy, run D1 concurrency/rollback stress on the supported environment, reconcile legacy accepted orders without snapshots, and obtain approval before any production migration. No collection, payout, reserve release or historical restatement execution is enabled.
