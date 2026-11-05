@@ -167,6 +167,7 @@ test("V3 evidence contract binds the three approved paths to the order and the c
   expect(snapshot.ruleVersion).toBe("referral-channel-v3-independent-mechanisms");
   expect(snapshot.evidence.verticalMerchant.state).toBe("verified_present");
   expect(snapshot.evidence.verticalCustomer.state).toBe("verified_absent");
+  expect(Object.keys(snapshot.evidence)).toEqual(["verticalMerchant", "verticalCustomer", "horizontalMerchant"]);
   expect(snapshot.snapshotCanonicalMaterial).not.toContain("horizontal_customer");
 });
 
@@ -297,6 +298,27 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
   });
   expect(plan.lines.filter((line) => line.disposition === "reward").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(29);
   expect(plan.totalAccountedMinor).toBe(100);
+});
+
+test("V3 verified absence of a horizontal merchant route sends only the horizontal pool to Budget Surplus", () => {
+  const evidence = {
+    ...validV3OrderEvidence(),
+    horizontalMerchant: v3Evidence("verified_absent", "v3-merchant"),
+  };
+  const plan = buildReferralV3SettlementPlan({
+    orderEvidence: evidence,
+    verticalPoolMinor: 0,
+    horizontalPoolMinor: 30,
+    verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }],
+    verticalCustomerRecipients: [],
+    horizontalMerchantRecipients: [],
+  });
+  expect(plan.lines).toContainEqual({
+    mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus",
+    amountMinor: 30, depthFromRoot: null,
+  });
+  expect(plan.totalInputMinor).toBe(30);
+  expect(plan.totalAccountedMinor).toBe(30);
 });
 
 test("V3 TAHAWY settlement conserves bigint pools across the three approved paths", () => {
