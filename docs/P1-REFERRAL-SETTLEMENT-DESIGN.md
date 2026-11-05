@@ -331,3 +331,26 @@ Required authorization model for the new journey-aware operation:
 The current candidate API is merchant-origin/product scoped and cannot safely be reused as a journey continuation API without adding predecessor/session validation. Candidate discovery can remain advisory; the authoritative append operation must revalidate all facts server-side at commit time.
 
 **Implementation status:** confirmed from current source, documented as design constraints only. No counter semantics, permissions, or route creation behavior has been changed.
+
+
+## Order and route lifecycle boundary — 2026-11-05
+
+Source review of `src/lib/api/commerce.functions.ts` and migrations `0010`, `0012`, `0108`, `0112`, `0113`, `0117`, `0120`, `0129`, and `0135` establishes the following current contract:
+
+- The order state machine is exactly `pending → accepted → fulfilled` or `pending/accepted → cancelled`. There is no persisted `rejected` or `returned` order state in the reviewed schema/API.
+- Merchant cancellation is allowed only while pending or accepted. The handler batches the order transition, one-time stock restoration, and append-only cancellation event; a guard rejects a batch unless the exact event and cancelled order are present.
+- Migration `0012` prohibits cancellation after a commission allocation exists. Fulfillment creates the allocation and moves the order to fulfilled in one guarded batch. Fulfilled/cancelled are terminal under migration `0010`.
+- Order events are append-only under migration `0135`. No customer cancellation endpoint, rejection workflow, return workflow, refund workflow, or post-fulfillment compensation writer was identified in the reviewed commerce handler.
+- A stockout route edge has only `created`, `restock_notified`, and `listing_hidden` states. Its identity is immutable and it has no order-specific consumed/cancelled/expired state. Route intents are immutable and bind one pending order; fulfilled evidence is append-only and requires a fulfilled order plus allocation.
+- The public route-option query does not consume or disable an edge after an order is cancelled. This is consistent with reusable-edge semantics: cancelling one customer's order must not globally terminate a route that may serve another customer. Do not add a global terminal state to `stockout_referral_routes` to represent one customer's journey.
+
+### Required journey-session lifecycle (design gate; not implemented)
+
+- A future journey/session is per checkout attempt/customer path, distinct from the reusable route edge.
+- If the journey-bound order is cancelled before allocation, the same atomic cancellation boundary must also terminalize that exact journey/session and append its audit fact. The route edge remains reusable by other journeys.
+- If the journey-bound order is fulfilled, the journey becomes terminal-success only when the same atomic fulfillment commit proves allocation and journey-bound immutable path evidence.
+- Rejection is not an existing order state. Do not simulate it as cancellation without an explicit product decision and a defined actor/stock-restoration contract.
+- Returns/refunds are not supported by the reviewed state machine. After fulfillment/allocation, any future return/refund must use a separately designed, authorized, idempotent compensating-ledger workflow and append-only events; never rewrite the fulfilled order, allocation, reserve, or original evidence.
+- Journey expiry, customer-initiated cancellation, merchant rejection, return eligibility/windows, refund amounts, and post-fulfillment referral reversal remain unresolved product/accounting decisions. No migration or runtime writer is authorized by this source review.
+
+Acceptance tests required before journey lifecycle implementation: cancel pending journey; cancel accepted journey; reject cancellation after allocation; exact-once stock restoration and cancellation event; same reusable route edge used by a second independent journey after the first is cancelled; fulfilled journey terminal replay; no invented rejected/returned transition; no route-edge mutation; and compensation-only handling for any future post-fulfillment return.
