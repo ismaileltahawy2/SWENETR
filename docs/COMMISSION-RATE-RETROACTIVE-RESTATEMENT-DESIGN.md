@@ -184,3 +184,16 @@ This is a persisted **calculation record**, not execution of the historical 1% �
 Added owner-only GET `getOwnerLegacyOrderCommissionSnapshotGapPreview`. It pages orders with `commission_snapshot_required=0`, returns status counts and privacy-minimized order/merchant/gross/allocation metadata, and marks pending/accepted orders as requiring manual review. It does not expose customer phone/address, recalculate any fee, write a preview/financial ledger, or enable fulfillment, collection or settlement. Cash evidence is explicitly `null`/unverified.
 
 This is an inventory aid, not an automatic migration. Legacy orders remain unchanged and snapshot provenance remains `legacy_unknown`. Any decision to complete, cancel, or restate a legacy accepted order requires case-level evidence and owner approval; no bulk backfill is permitted by this endpoint.
+
+
+## Populated historical v1 → v2 preview verified through Worker/D1 — 2026-11-05
+
+The isolated Worker/D1 harness now seeds one synthetic, already-fulfilled legacy order/allocation under the historical 100bp / 50-40-10 rule. It temporarily bypasses the current-policy insert guard and snapshotless-fulfillment guard only while creating this pre-migration fixture, then restores both guards before the Worker starts.
+
+- Owner batch preview returns the exact historical source allocation; non-owner access remains denied and the read does not write.
+- Owner POST persists one immutable preview header and five component rows. Database reconciliation must equal `1|5|balanced|1000|10|25|15`: gross 1,000; source 1% commission 10; target 2.5% commission 25; delta 15; five aggregate/detail component rows balanced.
+- Repeated POST resolves to the existing balanced record; preview header/component counts remain one/five.
+- Financial ledger counts (allocations, reserves, budget surplus, TAHAWY surplus, component accruals, tree/transaction rewards, Association rewards) are identical before and after preview persistence. No receivable, cash collection, beneficiary payable, payout or settlement is created.
+- Exact head `dcfb13936833e0537bb86787df33d59a33aec6de`: CircleCI `ci/circleci: verify = success`, including complete tests and the actual local Worker/D1 RPC harness.
+
+This proves the preview path on one synthetic EGP minor-unit fixture only. It does not establish the total project-wide historical delta, verify historical cash collected, resolve beneficiary eligibility for every legacy sale, or authorize any financial posting.
