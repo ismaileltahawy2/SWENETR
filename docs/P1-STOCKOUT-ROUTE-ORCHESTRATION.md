@@ -128,3 +128,25 @@ This document records source review, not runtime proof. The current branch has r
 - Static review found that the idempotency replay and conflict-reconciliation queries counted notification rows, not distinct recipients. A corrupted/legacy state with two matching notifications for only one merchant could therefore satisfy the count check despite the other merchant having no notification.
 - Updated both replay queries in `createStockoutReferral` to count distinct `user_id` values among the original and receiving merchants. Because the handler rejects same-merchant receivers, the required count of two now represents both distinct recipients.
 - This is source-level hardening only. No local tests, lint, typecheck, or CI run are claimed; API-level replay, failure-atomicity, and concurrency tests remain the next verification work.
+
+
+## Local Worker/D1 one-edge acceptance checkpoint — 2026-11-05
+
+The built-Worker HTTP/RPC harness now exercises the one-edge lifecycle using disposable local D1:
+- three origin-merchant fulfilled sales are created through the actual fulfillment RPC and then independently counted from persisted rows;
+- an ineligible/self/foreign-origin route request is rejected without route or notification writes;
+- a valid route creates one edge and exactly two recipient notifications;
+- same-key/same-payload replay is idempotent; changed origin or receiver under the same key is rejected;
+- checkout using that route creates one order intent, creation event and one stock reservation;
+- checkout replay does not reserve stock twice;
+- receiving merchant accepts and fulfills the routed order; one commission allocation and one edge-level fulfilled-evidence row persist;
+- the fixture confirms the 2.5% commission and 50/20/20/10 component allocation;
+- terminal fulfillment replay does not duplicate allocation, component accruals or route evidence.
+
+This closes the earlier one-edge RPC coverage gap recorded in the 2026-10-27/28 notes. It does **not** prove notification-failure rollback, competing route-creation concurrency, multi-hop A → B → C journey identity, shared-edge reuse across customers, route-path selection, or remote/production D1 behavior. Those remain open. The exact CI commit and job must be recorded in the execution register before this checkpoint is called CI-verified.
+
+## Multi-hop journey design correction — 2026-11-05
+
+The route table stores reusable edges, not customer journeys. A route edge can be reused by multiple customers and can be shared by different upstream paths. Therefore, a global `route_chain_id` or `parent_route_id` on `stockout_referral_routes` would impose incorrect one-parent/one-journey cardinality and is superseded.
+
+The design now places journey identity in separate per-checkout session/hop relations. Each session composes reusable route edges, validates exact product/merchant handoffs, and freezes the path prefix into the order intent. See `docs/P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md` and the corrected model in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`. No migration or runtime writer has been added.
