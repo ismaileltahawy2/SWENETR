@@ -20,6 +20,7 @@ type PreflightRow = {
   journeyId: string | null;
   sessionOrderId: string | null;
   sessionStatus: string | null;
+  resolutionPolicyVersion: string | null;
   startingRouteId: string | null;
   terminalHopId: string | null;
   pathSnapshotJson: string | null;
@@ -103,6 +104,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
         s.id AS journeyId, s.order_id AS sessionOrderId, s.status AS sessionStatus,
+        s.resolution_policy_version AS resolutionPolicyVersion,
         s.starting_route_id AS startingRouteId, s.terminal_hop_id AS terminalHopId,
         s.path_snapshot_json AS pathSnapshotJson, s.path_snapshot_sha256 AS pathSnapshotSha256,
         i.id AS intentId, i.order_id AS intentOrderId, i.route_id AS intentRouteId,
@@ -159,7 +161,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       || first.fulfilledEvidenceCount !== 0 || first.resolvedEventCount !== 1
       || first.orderPendingEventCount !== 1 || !first.journeyId
       || first.sessionOrderId !== orderId || first.sessionStatus !== "order_pending"
-      || !first.startingRouteId || !first.terminalHopId
+      || !clean(first.resolutionPolicyVersion) || !first.startingRouteId || !first.terminalHopId
       || !first.pathSnapshotJson || !first.pathSnapshotSha256
       || !first.intentId || first.intentOrderId !== orderId
       || !first.intentRouteId || first.intentJourneyId !== first.journeyId
@@ -190,10 +192,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         manufacturingYear: row.manufacturingYear, routeStatus: row.routeStatus,
       };
     });
-    const canonical = buildStockoutRouteJourneySnapshot(first.sessionStatus === "order_pending"
-      ? (await db.prepare("SELECT resolution_policy_version AS version FROM stockout_route_chain_sessions WHERE id=?")
-          .bind(first.journeyId).all<{version:string}>()).results?.[0]?.version ?? ""
-      : "", hops.map((hop) => ({
+    const canonical = buildStockoutRouteJourneySnapshot(first.resolutionPolicyVersion!, hops.map((hop) => ({
         hopIndex: hop.hopIndex, routeId: hop.routeId,
         originalProductId: hop.originalProductId, originalMerchantId: hop.originalMerchantId,
         receivingProductId: hop.receivingProductId, receivingMerchantId: hop.receivingMerchantId,
