@@ -432,3 +432,22 @@ The latest source trace extends the atomic order precision requirement into the 
 **Hard dependency:** SIX is the owner-approved external evidence authority, but the byte-preserved source artifact and reviewed internal registry release/activation are still missing. Until that evidence and separate owner release approval exist, keep current EGP-only runtime behavior unchanged. The tuple migration may be designed, not activated or applied.
 
 This workstream remains P0-A/P1 financial correctness. The exact source trace, arithmetic qualification, fixture inventory and release hard gate are recorded in docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md and docs/EXECUTION-REGISTER.md. No production code, schema, migration, currency registry, financial state, merge or deployment is authorized by this plan entry.
+
+
+## 2026-11-05 — New commission-allocation rate guard (ordered hardening addition)
+
+**Priority:** P0 financial-policy enforcement, after the current exact-head CI checkpoint and before any new commission writer is introduced.
+
+The 2.5% policy is active for new eligible sales, and the sole production allocation writer found in the 190-file `src/` code inventory explicitly supplies 250bp / `commission-rate-v2-250bp`. Neither deprecated 1% helper has a production call site. However, migration `0151_commission_rate_250bp_versioned.sql` leaves the allocation columns with a 100bp/v1 default and its INSERT trigger accepts both 100bp/v1 and 250bp/v2. Since SQLite column defaults also apply to future inserts, a future writer that omits the rate fields—or a direct SQL insert that supplies the matching legacy pair—can still create a new 1% allocation. This is a schema-level fail-open gap even though the current application writer is explicit.
+
+**Ordered implementation tasks:**
+1. Inventory and classify every test fixture that inserts `commission_allocations` without rate columns. Separate true historical rows from generic post-migration ledger fixtures.
+2. Refactor the historical-default test to insert its 100bp row before migration 0151, then apply 0151 and prove that the pre-existing row retains 100bp/v1 unchanged.
+3. Convert ordinary post-0151 test fixtures to explicitly use 250bp/v2 and matching 2.5% fee arithmetic; do not use the legacy helper to create new allocations.
+4. Add a forward-only migration that rejects every new allocation unless it explicitly carries 250bp/v2. Existing 100bp/v1 rows must remain readable and immutable; no historical amount or rate snapshot is rewritten.
+5. Add database tests proving omitted fields (which would resolve to the old default) and explicit 100bp/v1 inserts fail, valid 250bp/v2 inserts pass, and pre-migration 100bp rows survive the upgrade.
+6. Run the complete CircleCI suite, local migration smoke test, Cloudflare Worker build/transport checks, and local Worker/D1 HTTP/RPC tests on the exact migration commit. No production migration, merge, payout, or deployment is implied.
+
+**Dependency and boundary:** do not implement the new trigger until the fixture inventory/refactor is prepared as one coordinated change; otherwise the existing legacy-default fixtures will fail for reasons unrelated to production policy. Preserve 100bp historical snapshots only as immutable history. This workstream does not authorize retroactive recalculation or any change to the 2.5% / 50-20-20-10 current policy.
+
+**Current evidence:** production writer explicitly passes 250bp/v2; schema-level new-row 1% rejection is not implemented. The exact-head CI status for the immediately preceding documentation checkpoint was pending at the time this queue addition was drafted; verify the new exact head before marking any implementation task tested.
