@@ -84,6 +84,7 @@ export function buildReferralSettlementDestinations(
   if (
     rootToLeaf.length !== edgeIds.length
     || (rootToLeaf.length > 0 && !input.customerUserId)
+    || (rootToLeaf.length > 0 && ancestryRuleVersions.length === 0)
     || new Set(rootToLeaf).size !== rootToLeaf.length
   ) {
     throw new TypeError("registration ancestry snapshot is incomplete or duplicated");
@@ -207,9 +208,15 @@ export function buildReferralSettlementDestinations(
     group.componentAmounts.push({ componentKey: item.componentKey, amountMinor: item.amountMinor });
     surplusGroups.set(item.reason, group);
   }
+  const treeRewardTotal = treeRewards.reduce((sum, item) => sum + item.amountMinor, 0);
+  const transactionRewardTotal = transactionRewards.reduce((sum, item) => sum + item.amountMinor, 0);
   if (
     treeSurplus !== input.plan.treeSurplusMinor
     || transactionSurplus !== input.plan.transactionSurplusMinor
+    || treeRewardTotal + treeSurplus !== input.plan.referralTreeShareMinor
+    || transactionRewardTotal + transactionSurplus !== input.plan.transactionReferralShareMinor
+    || input.plan.referralTreeShareMinor + input.plan.transactionReferralShareMinor
+      !== input.plan.allocationReferralShareMinor
     || [...surplusGroups.values()].reduce((sum, group) => sum + group.amountMinor, 0)
       !== treeSurplus + transactionSurplus
   ) {
