@@ -420,3 +420,8 @@ The read-only reader now also maps D1 reserve columns into the evidence contract
 ### Worker/D1 RPC verification — 2026-11-05
 
 The owner-only preview was exercised through the built Cloudflare Worker against the disposable local D1 database. The RPC harness verifies that a non-owner is denied, the configured owner can preview an ordinary fulfilled sale, a one-hop route journey and a multi-hop route journey, and aggregate order/commission/reserve/component/reward/surplus counts remain unchanged across the preview calls. The preview RPC uses POST with an order-ID validator. CircleCI passed commit `e53b15e8866c2a9381ac3f0e3928361dac884576`, including the Worker RPC security harness. This is local D1 integration evidence, not production D1 concurrency or settlement authorization.
+
+
+### Worker/D1 preview adversarial checks — 2026-11-05
+
+The local Worker + D1 RPC harness now exercises owner-only access, ordinary fulfilled orders, one-hop and multi-hop route journeys, a corrupted multi-hop snapshot, and removal of the terminal `order_pending` → `fulfilled` journey event. The preview must reject the two corrupted journey cases and preserve counts for orders, allocations, reserves, component accruals, rewards and Budget Surplus rows. A repeated identical preview must produce the same evidence SHA-256. These checks run against Wrangler's local D1 emulator; they are not production D1 concurrency evidence. The settlement writer remains disabled.
