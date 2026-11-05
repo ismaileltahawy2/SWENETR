@@ -821,6 +821,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             AND a.association_pool_minor=?
             AND a.commission_rate_rule_version=?
             AND a.rule_version=?
+            AND a.referral_channel_rule_version=?
             AND a.commission_tahawy=?
             AND a.project_share_tahawy=?
             AND a.referral_tree_share_tahawy=?
@@ -848,6 +849,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           order.id, user.id, expectedCommissionMinor, expected.projectShareMinor,
           expected.referralTreeShareMinor, expected.transactionReferralShareMinor,
           expected.associationPoolMinor, COMMISSION_RATE_RULE_VERSION, expected.ruleVersion,
+          replayAllocation.referral_channel_rule_version,
           expectedTahawy.commissionTahawy.toString(), expectedTahawy.projectTahawy.toString(),
           expectedTahawy.referralTreeTahawy.toString(), expectedTahawy.transactionReferralTahawy.toString(),
           expectedTahawy.associationTahawy.toString(), TAHAWY_COMMISSION_RULE_VERSION,
