@@ -91,8 +91,8 @@ export function validateReferralSettlementEvidence(
   ) return fail("component_accrual_mismatch");
 
   if (
-    !/^\\d+$/.test(allocation.referralTreeShareTahawy)
-    || !/^\\d+$/.test(allocation.transactionReferralShareTahawy)
+    !/^\d+$/.test(allocation.referralTreeShareTahawy)
+    || !/^\d+$/.test(allocation.transactionReferralShareTahawy)
     || !Number.isSafeInteger(allocation.referralShareMinor) || allocation.referralShareMinor < 0
     || !Number.isSafeInteger(allocation.referralTreeShareMinor) || allocation.referralTreeShareMinor < 0
     || !Number.isSafeInteger(allocation.transactionReferralShareMinor) || allocation.transactionReferralShareMinor < 0
