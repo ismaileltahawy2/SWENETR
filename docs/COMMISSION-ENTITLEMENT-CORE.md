@@ -251,7 +251,7 @@ The vertical referral mechanism has two independent subpaths:
 
 If both subpaths have verified eligible participants, each receives its configured 10%. If only one subpath exists and is verified, that available subpath receives the complete vertical 20%. If neither subpath has an eligible participant, the complete vertical 20% is recorded to SWENETR Budget Surplus with the correct no-beneficiary reason. Invalid, incomplete, or unverified evidence is not proof of absence and must remain held for review rather than being reallocated or sent to surplus.
 
-Vertical-chain distribution preserves the owner's prior weighting rule: each lower level receives half of the immediately higher level's entitlement (1:1/2:1/4:1/8… from the oldest/root participant toward the newest eligible participant). Normalize to integer weights (for a three-person chain: 4:2:1), then use deterministic integer apportionment and exact conservation. The account whose own registration is being attributed is not its own referrer.
+Vertical-chain distribution preserves the owner's prior weighting rule: each lower level receives twice the immediately higher level's entitlement (1:2:4:8… from the oldest/root participant toward the newest eligible participant). Normalize to integer weights (for a three-person chain: 1:2:4), then use deterministic integer apportionment and exact conservation. The account whose own registration is being attributed is not its own referrer.
 
 ### Horizontal referral — 20% of total commission
 
