@@ -2125,3 +2125,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added Worker/local-D1 adversarial test that alters the referral reserve amount after disabling only the test database's immutability trigger; the read-only preview must return `reserve_mismatch`.
 - [x] Strengthened no-write assertions from row counts to deterministic snapshots of order, allocation, reserve, component-accrual and reward financial facts, checking before/after each valid and rejected preview call.
 - [ ] Add a dedicated D1 fixture with a held/reversed registration edge and verify the ancestry reader rejects it; then rerun the complete CI gate.
+
+- [x] Evidence preview now requires the complete four-row commission component-accrual set for the allocation and verifies exact idempotency keys for both referral accruals (`commission:<allocation-id>:<component>`), in addition to amount, currency, held status and split-version binding.
+- [x] Added unit coverage rejecting a referral accrual replay key bound to another allocation.
