@@ -521,3 +521,12 @@ The fulfillment handler now loads the complete persisted buyer-paid commission s
 The Worker/D1 fixture orders that exercise fulfillment now carry the same explicit snapshot. The exact working-branch head `8f9a3182a992ece7c7bc6a904317b7df9a449ac9` passed CircleCI, including the complete test suite and actual local Worker/D1 RPC harness.
 
 **Still open:** add a database-level allocation/fulfillment trigger that cross-checks allocation rate/split/gross against the order snapshot (API validation exists; direct SQL bypass protection is not yet complete), and run production-like D1 concurrency tests. Legacy orders without a snapshot remain quarantined from new fulfillment until separately reconciled.
+
+
+## Database allocation-to-snapshot binding — implemented (2026-11-05)
+
+Added migration `0154_commission_allocation_order_snapshot_guard.sql`. For snapshot-required orders it rejects any commission allocation whose gross, currency, 250bp rate version, 50/20/20/10 split version, fee amount, buyer payer, seller-zero amount, buyer payable total, or seller net differs from the immutable order snapshot. A second trigger prevents a snapshot-required order from entering `fulfilled` unless a matching allocation exists. Legacy orders with flag 0 are not rewritten by this migration; the API continues to fail closed for them.
+
+Regression coverage now includes a valid allocation/fulfillment path and a database-level tamper attempt that bypasses the snapshot immutability trigger in a disposable SQLite fixture, then proves the allocation guard still rejects the mismatch. Local D1 smoke checks assert both new triggers exist. Exact head `d31b3353b0446e897e40f3fb0e7668a61ab18226` passed CircleCI.
+
+Remaining: live/production D1 concurrency, upgrade against a populated copy of production data, and a human-reviewed reconciliation path for legacy accepted orders without snapshots. No payout or payment collection is enabled.
