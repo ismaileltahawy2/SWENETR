@@ -1814,3 +1814,9 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Historical aggregate referral remains one source component. Target tree and transaction-referral shares are details only; the calculator does not fabricate historical beneficiary attribution.
 - Precision provenance remains `legacy_unknown`. The calculator performs no DB writes and creates no receivable, collection, payout, or settlement.
 - Added tests for source validation, rounding boundaries, invalid inputs, and component conservation. Exact-head CircleCI is pending.
+## Owner-only restatement preview read path
+
+- Added `getOwnerCommissionRateRestatementPreview` as a GET-only server function protected by the configured `SWENETR_OWNER_USER_ID` binding and existing owner access guard.
+- Reads a single allocation by ID and returns the pure restatement preview only when source rate/split and stored commission match the immutable historical v1 contract.
+- No database mutation, preview persistence, buyer receivable, collection, beneficiary payable, cash movement, TAHAWY accrual, or settlement is performed.
+- Exact-head CircleCI is pending.
