@@ -88,3 +88,23 @@ A byte-preserving download attempt from the execution environment failed. A sepa
 The counts above are counts of row-opening tags in the returned text extraction, not a signed or independently validated SIX row count. The extraction endpoint did not provide a raw-byte artifact handle. Therefore this checkpoint closes only the **official URL reachability and preliminary structure reconnaissance** subtask; it does not close artifact acquisition, checksum, byte-length, full XML parser validation, licensing/reuse review, EGP release proposal, or owner activation review.
 
 **Next required artifact step:** obtain both files through a byte-preserving download path (for example, direct browser download to a user-accessible file, then upload the original files without opening/resaving them). Compute SHA-256 and byte length locally from those exact bytes, parse the original XML with a real XML parser, record retrieval timestamp and available HTTP metadata, and compare parsed row counts against the extracted-text reconnaissance. Do not seed, vendor, activate, or change EGP/2/egp-v1 based on this text extraction.
+
+
+## Uploaded List One XML — local integrity and structural validation checkpoint (2026-11-05)
+
+A candidate file named `list-one(1).xml` was found in the user's Library (47,491 bytes; Library upload timestamp 2026-11-05T03:05:14Z) and materialized without text conversion to `/mnt/data/files/list-one(1).xml`. The SHA-256 below is computed over those exact materialized bytes:
+
+- Byte length: `47491`
+- SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`
+- XML declaration: UTF-8, standalone=yes; CRLF line endings observed in the byte prefix.
+- Root: `ISO_4217`; published-date attribute: `2026-09-17`.
+- XML parser: Python standard-library `xml.etree.ElementTree`; parse completed without error.
+- Parsed `CcyNtry` rows: `280`.
+- EGP row: `EGYPT / Egyptian Pound / EGP / 818 / 2`.
+- Minor-unit distribution: 224 rows with 2 digits, 31 with 0, 7 with 3, 2 with 4, 13 with `N.A.`, and 3 rows without currency code / numeric code / minor-unit value.
+- `IsFund="true"` rows: 10. Rows without a code: 3. Precious-metal codes XAU/XPD/XPT/XAG are present with `N.A.` precision. Additional special-purpose entries (including XTS and XXX) and funds must remain excluded from ordinary commerce-currency activation.
+- Repeated currency codes across countries/territories are expected in this country-to-currency list; they are not treated as duplicate currency-definition conflicts without a separate normalization/classification pass.
+
+**Evidence limitation:** this checkpoint proves the byte length, SHA-256, XML well-formedness, parsed row count, and EGP row of the exact user-provided Library file. It does **not** independently prove that these bytes are identical to the official SIX download, because the byte-preserving official-origin download attempt failed and no authenticated response headers/ETag or source-side checksum was captured. Therefore this file is a checksum-identified candidate artifact, not yet a fully authenticated SIX raw-source artifact. Do not close the official-byte acquisition gate, create a registry release, seed currency rows, assign a new release ID, or activate EGP/2 based on this checkpoint alone.
+
+**Next evidence gate:** obtain an independently byte-preserved copy from the official SIX List One endpoint or a trusted user download directly from that endpoint, then compare its SHA-256 and byte length with this candidate. If they match, retain the acquisition metadata and proceed to licensing/reuse review and the separate internal release proposal. If they differ, preserve both hashes and investigate the source version; do not overwrite the candidate.
