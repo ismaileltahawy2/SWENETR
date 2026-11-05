@@ -185,3 +185,12 @@ The migration suite now checks the additional `trg_orders_fulfillment_requires_b
 3. A deliberately corrupted buyer payable amount cannot pass fulfillment even if the immutability trigger is dropped inside the isolated test fixture.
 
 The local D1 apply-twice smoke test verifies the trigger exists. This adds database-level fail-closed protection in addition to the API validation; it does not authorize backfilling legacy records or production migration.
+
+
+## Exact-head verification — database fulfillment guard (2026-11-05)
+
+- Exact implementation/test head: `16e07aaf2eee3870905951775d9e198890d28b86`.
+- CircleCI `ci/circleci: verify = success`.
+- The successful full workflow includes the Bun migration test that verifies a valid snapshot with a matching allocation can fulfill, a legacy snapshotless order cannot fulfill, and a corrupted buyer-payable snapshot cannot fulfill even when the test deliberately drops the snapshot immutability trigger.
+- The local D1 migration smoke script also requires the new 0153 fulfillment guard trigger after apply-twice migration execution.
+- Evidence is isolated CI Worker/D1 only; production D1 concurrency and production migration remain unverified.
