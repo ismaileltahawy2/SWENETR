@@ -1928,3 +1928,16 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Prepare the additive schema change-impact note, legacy compatibility strategy, and chain-aware server writer design before any migration.
 - [ ] Implement adversarial A → B → C, same-product cross-chain isolation, fork/cycle, replay substitution, immutable path snapshot, populated-upgrade, and Worker/D1 rollback/concurrency tests.
 - **Boundary:** design and roadmap documentation only. No migration, historical backfill, runtime route writer, attribution resolver, reward insertion, reserve reclassification, payout, or deployment was performed.
+
+
+## Stockout route journey cardinality review — 2026-11-05
+
+- [x] Re-inspected route orchestration, route schema migrations, order-intent writer, fulfillment-evidence writer, public route-option query, candidate query, and the local built-Worker HTTP/RPC harness.
+- [x] Confirmed the existing Worker/D1 RPC harness already proves the **one-edge** path: fulfilled-sales eligibility → route + two notifications → idempotent replay → routed checkout + one stock reservation → receiving-merchant fulfillment → one allocation + one route evidence row → terminal replay without duplicates. This is local disposable D1 evidence only; it is not multi-hop proof.
+- [x] Corrected the chain model: route rows are reusable edges. A single route may be used by multiple customer journeys and may be reached from different upstream edges. A global parent/chain field on the route row would be an invalid one-parent cardinality assumption.
+- [x] Added `docs/P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md` with source map, data contract, server flow, additive compatibility, and acceptance tests.
+- [x] Corrected `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`, `docs/P1-STOCKOUT-ROUTE-ORCHESTRATION.md`, `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`, and `docs/SWENETR-MASTER-PLAN.md` to use per-checkout journey sessions/hops over reusable route edges.
+- [ ] Design and implement server-side journey resolution and immutable path snapshots.
+- [ ] Add Worker/D1 tests for shared-edge reuse, A → B → C, separate upstream paths sharing B → C, intermediate stockout, multiple candidate selection, tampered path, same-key/different-path, and injected rollback.
+- [ ] Add populated-upgrade and database trigger tests; retain legacy single-edge evidence without inferred backfill.
+- **Boundary:** documentation and source-map correction only. No migration, backfill, API writer, route resolution, reward insertion, reserve reclassification, payout, historical restatement, or deployment was performed.
