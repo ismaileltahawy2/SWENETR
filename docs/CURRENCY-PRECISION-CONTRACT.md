@@ -45,3 +45,10 @@
 - Migration `0119_tahawy_aggregation_source_amount_required.sql` enforces source amount/currency matching for new claims.
 - The current aggregation book persists `source_minor_digits`, but not a registry/policy version that can reproduce its provenance.
 - The exact approved initial registry data source and evidence-backed treatment of historical rows remain open. Do not bypass these gates by using an invented ICU version.
+
+
+## Diagnostic evidence added — 2026-11-05
+
+A local comparison of the supplied `ISO_4217` XML (declared publication date 2026-09-17) with Node.js 22.16.0 `Intl` metadata found 13 numeric precision mismatches among 156 overlapping codes. Examples include AFN (XML 2, runtime 0), ALL (2, 0), IQD (3, 0), LBP (2, 0), SYP (2, 0), and YER (2, 0). The runtime list had 162 codes; the XML had 178 distinct non-empty codes. This is a Node diagnostic only; Bun and CI runtime behavior still require direct verification. The XML is not yet approved as an authoritative or redistributable project dependency.
+
+The active code uses runtime precision in the reporting-conversion action, the conversion writer, and TAHAWY aggregation source-claim creation. Product creation is currently EGP-only and hardcodes two digits. Do not infer that all paths are currently exposed to the mismatches; trace the currency values actually reachable in each path. Until the registry source/scope and migration are approved, keep runtime behavior unchanged rather than making an unreviewed partial replacement. Existing financial rows must remain immutable.
