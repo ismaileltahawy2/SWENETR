@@ -1803,3 +1803,8 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Precision provenance is fixed to `legacy_unknown`; the project-owned currency registry is still pending. The schema does not create receivables, collections, payouts, beneficiary balances, TAHAWY accruals, or cash movements.
 - Added migration-level tests and local D1 smoke assertions for preview tables, reconciliation view, triggers, exact arithmetic, source preservation, mismatch rejection, idempotency, and immutability.
 - **Verification:** pending exact-head CircleCI for this migration and test slice. No production data has been written.
+## Retired helper removed from active TypeScript surface — 2026-11-05
+
+- Removed `calculateCommissionAllocation` and the 50/40/10 helper constants/types from the production commission module. The supported path is now `calculateCommissionMinor` plus `calculateFixedCommissionComponents`.
+- Updated unit and contract tests to use 2.5% half-up gross arithmetic and the 50/20/20/10 split. Historical 1% / 50-40-10 calculations remain only in explicitly historical test fixtures and migration preservation checks.
+- Exact-head CircleCI passed for `013c39a6f6eaaf4eab577aaf9e4d243f4dd3b352` (`ci/circleci: verify` = success).
