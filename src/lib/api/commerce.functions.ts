@@ -1229,6 +1229,139 @@ export const getOwnerCommissionRateRestatementPreview = createServerFn({ method:
   }
 });
 
+export const getOwnerCommissionRateRestatementBatchPreview = createServerFn({ method: "GET" }).validator(z.object({
+  offset: z.number().int().min(0).max(1_000_000).default(0),
+  limit: z.number().int().min(1).max(250).default(100),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok: false as const, message: "معاينة التسوية التاريخية متاحة لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const count = await db.prepare(
+    "SELECT COUNT(*) AS total_count FROM commission_allocations WHERE commission_rate_rule_version='commission-rate-v1-100bp'"
+  ).first<{ total_count: number }>();
+  const rows = await db.prepare(
+    "SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status,EXISTS(SELECT 1 FROM commission_rate_restatement_previews p WHERE p.source_allocation_id=a.id AND p.target_rate_rule_version='commission-rate-v2-250bp') AS already_previewed FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.commission_rate_rule_version='commission-rate-v1-100bp' ORDER BY a.created_at ASC,a.id ASC LIMIT ? OFFSET ?"
+  ).bind(data.limit, data.offset).all<{
+    id: string;
+    order_id: string;
+    currency: string;
+    gross_minor: number;
+    commission_minor: number;
+    commission_rate_rule_version: string;
+    rule_version: string;
+    allocation_status: string;
+    order_status: string;
+    already_previewed: number;
+  }>();
+  const previewRows: Array<{
+    allocationId: string;
+    orderId: string;
+    currency: string;
+    grossMinor: number;
+    sourceCommissionMinor: number;
+    targetCommissionMinor: number;
+    totalDeltaMinor: number;
+    precisionProvenance: "legacy_unknown";
+    alreadyPreviewed: boolean;
+    components: ReturnType<typeof calculateCommissionRateRestatementPreview>["components"];
+  }> = [];
+  const quarantinedRows: Array<{
+    allocationId: string;
+    orderId: string;
+    reason: "order_not_fulfilled" | "allocation_terminal" | "source_snapshot_mismatch";
+  }> = [];
+  let grossMinor = 0n;
+  let sourceCommissionMinor = 0n;
+  let targetCommissionMinor = 0n;
+  let totalDeltaMinor = 0n;
+  let projectDeltaMinor = 0n;
+  let referralAggregateDeltaMinor = 0n;
+  let associationDeltaMinor = 0n;
+  for (const row of rows.results ?? []) {
+    if (row.order_status !== "fulfilled") {
+      quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "order_not_fulfilled" });
+      continue;
+    }
+    if (row.allocation_status === "cancelled" || row.allocation_status === "reversed") {
+      quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "allocation_terminal" });
+      continue;
+    }
+    try {
+      const preview = calculateCommissionRateRestatementPreview({
+        allocationId: row.id,
+        orderId: row.order_id,
+        currency: row.currency,
+        grossMinor: row.gross_minor,
+        commissionMinor: row.commission_minor,
+        commissionRateRuleVersion: row.commission_rate_rule_version,
+        splitRuleVersion: row.rule_version,
+      });
+      previewRows.push({
+        allocationId: preview.sourceAllocationId,
+        orderId: preview.sourceOrderId,
+        currency: preview.currency,
+        grossMinor: preview.grossMinor,
+        sourceCommissionMinor: preview.sourceCommissionMinor,
+        targetCommissionMinor: preview.targetCommissionMinor,
+        totalDeltaMinor: preview.totalDeltaMinor,
+        precisionProvenance: preview.precisionProvenance,
+        alreadyPreviewed: row.already_previewed === 1,
+        components: preview.components,
+      });
+      grossMinor += BigInt(preview.grossMinor);
+      sourceCommissionMinor += BigInt(preview.sourceCommissionMinor);
+      targetCommissionMinor += BigInt(preview.targetCommissionMinor);
+      totalDeltaMinor += BigInt(preview.totalDeltaMinor);
+      projectDeltaMinor += BigInt(preview.components.find((part) => part.componentKey === "project")?.deltaMinor ?? 0);
+      referralAggregateDeltaMinor += BigInt(preview.components.find((part) => part.componentKey === "referral_aggregate")?.deltaMinor ?? 0);
+      associationDeltaMinor += BigInt(preview.components.find((part) => part.componentKey === "association")?.deltaMinor ?? 0);
+    } catch {
+      quarantinedRows.push({ allocationId: row.id, orderId: row.order_id, reason: "source_snapshot_mismatch" });
+    }
+  }
+  const pageRows = rows.results ?? [];
+  return {
+    ok: true as const,
+    page: {
+      offset: data.offset,
+      limit: data.limit,
+      returned: pageRows.length,
+      totalHistoricalV1Allocations: count?.total_count ?? 0,
+      hasMore: pageRows.length === data.limit,
+      nextOffset: pageRows.length === data.limit ? data.offset + pageRows.length : null,
+    },
+    eligible: {
+      count: previewRows.length,
+      alreadyPreviewedCount: previewRows.filter((row) => row.alreadyPreviewed).length,
+      grossMinor: grossMinor.toString(),
+      sourceCommissionMinor: sourceCommissionMinor.toString(),
+      targetCommissionMinor: targetCommissionMinor.toString(),
+      totalDeltaMinor: totalDeltaMinor.toString(),
+      projectDeltaMinor: projectDeltaMinor.toString(),
+      referralAggregateDeltaMinor: referralAggregateDeltaMinor.toString(),
+      associationDeltaMinor: associationDeltaMinor.toString(),
+      precisionProvenance: "legacy_unknown" as const,
+    },
+    quarantined: {
+      count: quarantinedRows.length,
+      rows: quarantinedRows,
+    },
+    rows: previewRows,
+    financialBoundary: {
+      buyerReceivablePostedMinor: "0",
+      cashCollectedMinor: "0",
+      beneficiaryPayablePostedMinor: "0",
+      cashCollectionState: "not_verified_not_counted" as const,
+      writesPerformed: false as const,
+      collectionEnabled: false as const,
+      settlementEnabled: false as const,
+    },
+  };
+});
+
 /**
  * Owner-only view of Budget Surplus. Authorization is enforced on the server;
  * an unset owner binding fails closed. Do not expose this result to public stats
