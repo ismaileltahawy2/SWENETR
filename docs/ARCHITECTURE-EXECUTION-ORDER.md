@@ -402,3 +402,11 @@ Migration `0136_stockout_route_journey_sessions.sql` now adds order-scoped journ
 SQLite migration regressions cover shared-edge reuse, invalid handoff rejection, and append-only facts. CI passed on `4de6bcca8daf9237903a08f3200b0a324228ab4e`.
 
 **Next:** integrate session binding into route-aware order creation, then cancellation and fulfillment batches; add Worker/D1 failure-injection and lifecycle tests. The migration is not a runtime feature by itself, and no production migration was run.
+
+## One-edge journey runtime checkpoint — 2026-11-05
+
+Route-aware checkout now creates a one-hop order-scoped journey and immutable path snapshot atomically with stock reservation/order/intent. Cancellation terminalizes only the bound session after stock restoration and cancellation audit; fulfillment terminalizes it after commission allocation and immutable fulfilled evidence. The final sentinels require the matching journey facts, and fulfillment replay checks terminal journey evidence. Ordinary orders and legacy route intents without journey IDs remain compatible.
+
+Worker/D1 RPC tests cover one-hop binding, two independent sessions sharing one reusable route edge, cancellation isolation/stock restoration, and successful fulfillment terminalization. CircleCI passed on `17902a5d8d141dd9f802d9ea921a905c505c0ff5`.
+
+Next P1: implement server-side multi-hop resolver and authenticated downstream append, then prove path immutability, forks/replay prevention and injected-failure rollback in Worker/D1. No multi-hop behavior is claimed yet.
