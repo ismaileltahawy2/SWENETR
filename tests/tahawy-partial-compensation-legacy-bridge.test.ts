@@ -402,6 +402,13 @@ beforeEach(() => {
 afterEach(() => db.close());
 
 describe("TAHAWY partial-compensation bridge against real legacy migrations", () => {
+  test("source fixtures do not invent persisted minor-digit columns absent from production reward tables", () => {
+    const referralColumns = db.query("PRAGMA table_info(referral_tree_rewards)").all() as Array<{name:string}>;
+    const associationColumns = db.query("PRAGMA table_info(association_reward_tahawy)").all() as Array<{name:string}>;
+    expect(referralColumns.some((column) => column.name === "minor_digits")).toBe(false);
+    expect(associationColumns.some((column) => column.name === "minor_digits")).toBe(false);
+  });
+
   test("real 0072 legacy full reversal still authorizes the 0079 source transition", () => {
     insertClaim();
     insertLegacyFullReversal("claim-1");
@@ -597,6 +604,12 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
   test("partial compensation rejects a referral claim with a mismatched source minor amount", () => {
     insertClaim({ id: "wrong-minor-claim", sourceId: "reward-2", sourceAmountMinor: "101" });
     expect(() => insertPartial("wrong-minor-partial", "wrong-minor-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+  });
+
+  test("partial compensation rejects a referral claim with a mismatched source TAHAWY amount", () => {
+    insertClaim({ id: "wrong-source-tahawy-claim", sourceTahawyAmount: "999" });
+    expect(() => insertPartial("wrong-source-tahawy-partial", "wrong-source-tahawy-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
