@@ -2729,3 +2729,11 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] GitHub combined status reports `ci/circleci: verify = success` for exact code/test commit `69649965c4fdb96c49b80fbc5f8b5a6d0ad27bf8`.
 - [x] That exact-head run covers the three-path V3 evidence contract, merchant-only horizontal allocation, typed minor-unit/TAHAWY planner lines, and updated regression tests, including horizontal-route verified-absence handling.
 - [ ] This is verification of the pure contract/planner and tests only. V3 remains inactive in fulfillment/replay and is not persisted to financial ledgers. No production migration, reserve release, settlement, payout, historical restatement, or deployment was performed.
+
+
+### V3 composition helper alignment and exact-head verification — 2026-11-06
+
+- [x] Updated `resolveReferralPolicyV3Minor` and `resolveReferralPolicyV3Tahawy` to model the full horizontal mechanism pool as merchant-only; removed the horizontal-customer input and output fields.
+- [x] Added regression coverage for horizontal merchant present, verified absent, and unverified states in ordinary minor units, plus TAHAWY conservation.
+- [x] GitHub combined status reports `ci/circleci: verify = success` for exact code/test commit `0a14281bb0bb05f418c6f9e85515119083891446`.
+- [ ] This confirms the pure policy composition, three-path evidence contract, and pure settlement planner/tests only. V3 writer/replay/ledger persistence and production financial activation remain blocked; no production migration, reserve release, settlement, payout, historical restatement, or deployment was performed.
