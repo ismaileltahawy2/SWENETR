@@ -145,3 +145,10 @@ The local D1 migration smoke script now also asserts all 0153 order snapshot col
 - SQLite regression coverage includes valid fulfillment and a tampered payer snapshot that the allocation trigger rejects. The local D1 migration harness checks both trigger names after applying migrations twice.
 - Exact branch head `d31b3353b0446e897e40f3fb0e7668a61ab18226` passed CircleCI, including complete Bun tests, local D1 smoke, Cloudflare Worker build and actual Worker/D1 RPC tests.
 - This is isolated CI evidence only. No production D1 migration, production concurrency proof, collection, payout or historical restatement execution.
+
+
+## Legacy snapshot-gap RPC authorization and no-write result (2026-11-05)
+
+Extended the actual local Worker/D1 RPC harness to call `getOwnerLegacyOrderCommissionSnapshotGapPreview` as a non-owner and the configured owner. The non-owner is denied; the owner can read the paginated inventory. Before/after snapshots compare order count and commission allocation/reserve/reward/surplus ledger counts; the preview must leave all values unchanged.
+
+Exact branch head `8c4379c3823a8874839fee4092890770f02b4b47` passed CircleCI, including this RPC case. This proves the local Worker access boundary and no-write behavior only; it does not inspect or modify production orders.
