@@ -480,3 +480,39 @@ The exact-head CircleCI status for architecture-plan commit `a473753625f9f2d4928
 **Owner decision required before implementation:** confirm when the buyer's 2.5% fee becomes due and how it is collected while electronic payments are disabled. Until then, keep the policy recorded as buyer-pays but the collection feature marked NOT IMPLEMENTED; never display a paid/collected status or treat the commission ledger allocation as proof of buyer payment.
 
 No payment integration, checkout fee, order field, invoice, receipt, collection record, or financial movement was added in this checkpoint.
+
+
+### Exact commission-allocation fixture inventory — 2026-11-05 follow-up
+
+The lexical scan of all 76 `tests/*.test.ts` files was refined against the actual source lines at head `6e4460010dfadb54b07377f3d24218a010557655`:
+
+| Test file | Matching lines containing `INSERT INTO commission_allocations` |
+|---|---:|
+| `association-tahawy-pool-guard.test.ts` | 3 |
+| `budget-surplus-ledger.test.ts` | 2 |
+| `commerce-ledger-sqlite.test.ts` | 51 |
+| `commerce-security.test.ts` | 1 (static source assertion only; not an executable fixture) |
+| `commission-basis-invariants.test.ts` | 9 |
+| `commission-reserve-terminal-states.test.ts` | 23 |
+| `included-price-commission-basis-migration.test.ts` | 3 |
+| `migration-historical-backfill.test.ts` | 2 |
+| `order-fulfillment-idempotency.test.ts` | 9 |
+| `order-stock-safe-integer-migrations.test.ts` | 2 |
+| `referral-reserve-reclassification-migration.test.ts` | 5 |
+| `referral-settlement-attribution-sqlite.test.ts` | 1 |
+| `referral-settlement-writer-sqlite.test.ts` | 1 |
+| `referral-tree-path-contributions-migration.test.ts` | 1 |
+| `schema.test.ts` | 16 |
+| `stockout-referral-routes-migration.test.ts` | 8 |
+| `tahawy-aggregation-book.test.ts` | 3 |
+| `tahawy-aggregation-context-integrity.test.ts` | 1 |
+| `tahawy-claim-source-context.integration.test.ts` | 1 |
+| `transaction-referral-target-migration.test.ts` | 1 |
+
+This is 20 files and 143 matching source lines; one is a static assertion, leaving 142 executable SQL insert sites in 19 files. No fetch failures occurred in the 76-file scan. Of the executable sites, only one statement explicitly supplies both rate columns: the valid-current-rate fixture in `commission-basis-invariants.test.ts`. The two clearly historical commission-allocation inserts in `migration-historical-backfill.test.ts` are deliberately created before their later component migration and must retain the historical 100bp/50-40-10 snapshot. They are not candidates for conversion to 250bp.
+
+The inventory also proves a test-contract defect that must be addressed before the new-row guard: `commission-basis-invariants.test.ts` currently applies every migration first, then creates `legacy-rate-allocation` and expects the post-migration defaults to label it 100bp/v1. That row is not a historical pre-0151 row; it is a new insert using the permissive legacy default. Its historical-preservation assertion must be rewritten to create a row before 0151, apply 0151, and verify the row remains 100bp/v1. The same file's generic `insertAllocation` helper and its 1%-basis test also remain legacy-oriented after the full migration set.
+
+Additional obvious current-fixture debt: `included-price-commission-basis-migration.test.ts` imports the legacy 1% `calculateCommissionAllocation` helper and asserts 505/1,515 minor-unit fees for 50,500/151,500 gross bases; those are old-rate expectations in a test that otherwise applies the complete current migration set. `schema.test.ts` imports the same helper for a current fulfillment fixture, and its helper at lines 35–37 seeds 100bp. `commerce-ledger-sqlite.test.ts` has several 100bp seed rows (for example gross=10,000, commission=100) and mixes these with other current policy scenarios. These must be individually classified and converted with their dependent split/remainder assertions, not globally search-replaced.
+
+**Next safe sequence:** (1) finish per-file fixture classification, including migration cutoff and expected fee/split; (2) move true historical fixtures before migration 0151; (3) convert generic post-0151 fixtures to explicit 250bp/v2 plus 50/20/20/10 arithmetic; (4) update tests that import the legacy runtime helper to use test-local historical constants only where genuinely historical, and current helpers for new fixtures; (5) introduce the fail-closed 250bp-only insert trigger in a forward-only migration; (6) add omitted-rate, explicit-100bp, valid-250bp and historical-preservation migration tests; (7) run focused tests then full exact-head CI. No production migration or source change was made during this inventory pass.
