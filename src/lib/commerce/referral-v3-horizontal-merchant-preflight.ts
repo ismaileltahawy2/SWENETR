@@ -1,0 +1,236 @@
+import {
+  deriveHorizontalRouteReferrers,
+  type StockoutJourneyHopAttributionInput,
+} from "./stockout-route-referral-attribution";
+import { buildStockoutRouteJourneySnapshot } from "./stockout-route-journey-snapshot";
+import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
+import type { ReferralV3HorizontalMerchantDb } from "./referral-v3-horizontal-merchant-evidence";
+
+type PreflightRow = {
+  orderId: string;
+  orderStatus: string;
+  orderMerchantId: string;
+  orderProductId: string;
+  orderCanonicalProductId: string | null;
+  routeIntentCount: number;
+  journeyCount: number;
+  fulfilledEvidenceCount: number;
+  resolvedEventCount: number;
+  orderPendingEventCount: number;
+  journeyId: string | null;
+  sessionOrderId: string | null;
+  sessionStatus: string | null;
+  startingRouteId: string | null;
+  terminalHopId: string | null;
+  pathSnapshotJson: string | null;
+  pathSnapshotSha256: string | null;
+  intentId: string | null;
+  intentOrderId: string | null;
+  intentRouteId: string | null;
+  intentJourneyId: string | null;
+  intentTerminalHopId: string | null;
+  intentSnapshotSha256: string | null;
+  hopId: string | null;
+  hopIndex: number | null;
+  routeId: string | null;
+  predecessorHopId: string | null;
+  originalProductId: string | null;
+  originalMerchantId: string | null;
+  originalMerchantRole: string | null;
+  receivingProductId: string | null;
+  receivingMerchantId: string | null;
+  receivingMerchantRole: string | null;
+  canonicalProductId: string | null;
+  manufacturingYear: string | null;
+  routeStatus: "restock_notified" | "listing_hidden" | null;
+};
+
+export type ReferralV3HorizontalMerchantPreflightResult = {
+  evidence: ReferralV3Evidence;
+  journeyId: string | null;
+  pathSnapshotJson: string | null;
+  pathSnapshotSha256: string | null;
+  recipientIdsInJourneyOrder: string[];
+  hops: readonly (StockoutJourneyHopAttributionInput & {
+    hopId: string;
+    journeyId: string;
+    predecessorHopId: string | null;
+    routeId: string;
+  })[];
+};
+
+const clean = (value: unknown): value is string =>
+  typeof value === "string" && value.length > 0 && value.trim() === value;
+
+async function sha256Hex(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Read-only preflight for an accepted order with an order_pending stockout route.
+ * It captures the exact immutable route evidence needed by the future atomic
+ * fulfillment writer. It cannot authorize or release any commission.
+ */
+export async function loadReferralV3HorizontalMerchantPreflight(
+  db: ReferralV3HorizontalMerchantDb,
+  orderId: string,
+  executingMerchantId: string,
+): Promise<ReferralV3HorizontalMerchantPreflightResult> {
+  const queryEvidenceId = `stockout-route-preflight:${orderId}`;
+  const unverified = (): ReferralV3HorizontalMerchantPreflightResult => ({
+    evidence: {
+      state: "unverified", orderId, subjectId: executingMerchantId,
+      source: "stockout_route_order_intents.accepted_order_preflight",
+      evidenceIds: [queryEvidenceId], beneficiaryIds: [],
+      snapshotDigest: null, authoritativeComplete: false,
+    },
+    journeyId: null, pathSnapshotJson: null, pathSnapshotSha256: null,
+    recipientIdsInJourneyOrder: [], hops: [],
+  });
+  if (!clean(orderId) || !clean(executingMerchantId)) return unverified();
+
+  try {
+    const response = await db.prepare(`
+      SELECT
+        o.id AS orderId, o.status AS orderStatus, o.merchant_id AS orderMerchantId,
+        o.product_id AS orderProductId, o.canonical_product_id AS orderCanonicalProductId,
+        (SELECT COUNT(*) FROM stockout_route_order_intents ix WHERE ix.order_id=o.id) AS routeIntentCount,
+        (SELECT COUNT(*) FROM stockout_route_chain_sessions sx WHERE sx.order_id=o.id) AS journeyCount,
+        (SELECT COUNT(*) FROM stockout_route_fulfilled_evidence fx WHERE fx.order_id=o.id) AS fulfilledEvidenceCount,
+        (SELECT COUNT(*) FROM stockout_route_chain_events ex
+          WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.to_status='resolved') AS resolvedEventCount,
+        (SELECT COUNT(*) FROM stockout_route_chain_events ex
+          WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
+        s.id AS journeyId, s.order_id AS sessionOrderId, s.status AS sessionStatus,
+        s.starting_route_id AS startingRouteId, s.terminal_hop_id AS terminalHopId,
+        s.path_snapshot_json AS pathSnapshotJson, s.path_snapshot_sha256 AS pathSnapshotSha256,
+        i.id AS intentId, i.order_id AS intentOrderId, i.route_id AS intentRouteId,
+        i.journey_id AS intentJourneyId, i.terminal_hop_id AS intentTerminalHopId,
+        i.path_snapshot_sha256 AS intentSnapshotSha256,
+        h.id AS hopId, h.hop_index AS hopIndex, h.route_id AS routeId,
+        h.predecessor_hop_id AS predecessorHopId,
+        h.original_product_id AS originalProductId, h.original_merchant_id AS originalMerchantId,
+        origin_user.role AS originalMerchantRole,
+        h.receiving_product_id AS receivingProductId, h.receiving_merchant_id AS receivingMerchantId,
+        receiver_user.role AS receivingMerchantRole,
+        h.canonical_product_id AS canonicalProductId, h.manufacturing_year AS manufacturingYear,
+        h.route_status_snapshot AS routeStatus
+      FROM orders o
+      LEFT JOIN stockout_route_chain_sessions s ON s.order_id=o.id
+      LEFT JOIN stockout_route_order_intents i ON i.order_id=o.id
+      LEFT JOIN stockout_route_chain_hops h ON h.journey_id=s.id
+      LEFT JOIN users origin_user ON origin_user.id=h.original_merchant_id
+      LEFT JOIN users receiver_user ON receiver_user.id=h.receiving_merchant_id
+      WHERE o.id=? AND o.status='accepted' AND o.merchant_id=?
+      ORDER BY h.hop_index ASC, h.id ASC
+    `).bind(orderId, executingMerchantId).all<PreflightRow>();
+    const rows = response.results;
+    if (!Array.isArray(rows) || rows.length === 0) return unverified();
+    const first = rows[0];
+    if (!first || first.orderId !== orderId || first.orderStatus !== "accepted"
+      || first.orderMerchantId !== executingMerchantId
+      || !Number.isSafeInteger(first.routeIntentCount)
+      || !Number.isSafeInteger(first.journeyCount)
+      || !Number.isSafeInteger(first.fulfilledEvidenceCount)) return unverified();
+
+    if (first.routeIntentCount === 0 && first.journeyCount === 0
+      && first.fulfilledEvidenceCount === 0) {
+      if (rows.length !== 1 || first.journeyId !== null || first.intentId !== null
+        || first.hopId !== null || first.resolvedEventCount !== 0
+        || first.orderPendingEventCount !== 0) return unverified();
+      const canonical = JSON.stringify({
+        orderId, executingMerchantId, routeIntentCount: 0, journeyCount: 0,
+        fulfilledEvidenceCount: 0, queryEvidenceId,
+      });
+      return {
+        evidence: {
+          state: "verified_absent", orderId, subjectId: executingMerchantId,
+          source: "stockout_route_order_intents.accepted_order_preflight",
+          evidenceIds: [queryEvidenceId], beneficiaryIds: [],
+          snapshotDigest: await sha256Hex(canonical), authoritativeComplete: true,
+        },
+        journeyId: null, pathSnapshotJson: null, pathSnapshotSha256: null,
+        recipientIdsInJourneyOrder: [], hops: [],
+      };
+    }
+
+    if (first.routeIntentCount !== 1 || first.journeyCount !== 1
+      || first.fulfilledEvidenceCount !== 0 || first.resolvedEventCount !== 1
+      || first.orderPendingEventCount !== 1 || !first.journeyId
+      || first.sessionOrderId !== orderId || first.sessionStatus !== "order_pending"
+      || !first.startingRouteId || !first.terminalHopId
+      || !first.pathSnapshotJson || !first.pathSnapshotSha256
+      || !first.intentId || first.intentOrderId !== orderId
+      || !first.intentRouteId || first.intentJourneyId !== first.journeyId
+      || first.intentTerminalHopId !== first.terminalHopId
+      || first.intentSnapshotSha256 !== first.pathSnapshotSha256) return unverified();
+
+    const same = (selector: (row: PreflightRow) => string | null) =>
+      new Set(rows.map(selector)).size === 1;
+    if (!same((row) => row.journeyId) || !same((row) => row.intentId)
+      || !same((row) => row.pathSnapshotSha256)
+      || !same((row) => row.terminalHopId) || !same((row) => row.startingRouteId)) return unverified();
+
+    const hops = rows.map((row) => {
+      if (!clean(row.hopId) || !Number.isSafeInteger(row.hopIndex)
+        || !clean(row.routeId) || !clean(row.originalProductId)
+        || !clean(row.originalMerchantId) || row.originalMerchantRole !== "merchant"
+        || !clean(row.receivingProductId) || !clean(row.receivingMerchantId)
+        || row.receivingMerchantRole !== "merchant" || !clean(row.canonicalProductId)
+        || !clean(row.manufacturingYear) || !row.routeStatus) {
+        throw new TypeError("incomplete or non-merchant persisted route hop");
+      }
+      return {
+        hopId: row.hopId, journeyId: first.journeyId!,
+        predecessorHopId: row.predecessorHopId, routeId: row.routeId,
+        hopIndex: row.hopIndex!, originalProductId: row.originalProductId,
+        originalMerchantId: row.originalMerchantId, receivingProductId: row.receivingProductId,
+        receivingMerchantId: row.receivingMerchantId, canonicalProductId: row.canonicalProductId,
+        manufacturingYear: row.manufacturingYear, routeStatus: row.routeStatus,
+      };
+    });
+    const canonical = buildStockoutRouteJourneySnapshot(first.sessionStatus === "order_pending"
+      ? (await db.prepare("SELECT resolution_policy_version AS version FROM stockout_route_chain_sessions WHERE id=?")
+          .bind(first.journeyId).all<{version:string}>()).results?.[0]?.version ?? ""
+      : "", hops.map((hop) => ({
+        hopIndex: hop.hopIndex, routeId: hop.routeId,
+        originalProductId: hop.originalProductId, originalMerchantId: hop.originalMerchantId,
+        receivingProductId: hop.receivingProductId, receivingMerchantId: hop.receivingMerchantId,
+        canonicalProductId: hop.canonicalProductId, manufacturingYear: hop.manufacturingYear,
+        routeStatus: hop.routeStatus,
+      })));
+    if (!canonical || canonical !== first.pathSnapshotJson
+      || await sha256Hex(canonical) !== first.pathSnapshotSha256) return unverified();
+
+    const firstHop = hops[0];
+    const lastHop = hops[hops.length - 1];
+    const recipients = deriveHorizontalRouteReferrers(hops);
+    if (!firstHop || !lastHop || firstHop.routeId !== first.startingRouteId
+      || lastHop.hopId !== first.terminalHopId || lastHop.routeId !== first.intentRouteId
+      || lastHop.receivingProductId !== first.orderProductId
+      || lastHop.canonicalProductId !== first.orderCanonicalProductId
+      || lastHop.receivingMerchantId !== executingMerchantId
+      || hops.some((hop, index) => index === 0
+        ? hop.predecessorHopId !== null
+        : hop.predecessorHopId !== hops[index - 1]?.hopId)) return unverified();
+
+    const evidenceIds = [
+      queryEvidenceId, first.journeyId, first.intentId, ...hops.flatMap((hop) => [hop.hopId, hop.routeId]),
+    ];
+    if (new Set(evidenceIds).size !== evidenceIds.length) return unverified();
+    return {
+      evidence: {
+        state: "verified_present", orderId, subjectId: executingMerchantId,
+        source: "stockout_route_order_intents.accepted_order_preflight",
+        evidenceIds, beneficiaryIds: recipients.map((item) => item.merchantId),
+        snapshotDigest: first.pathSnapshotSha256, authoritativeComplete: true,
+      },
+      journeyId: first.journeyId, pathSnapshotJson: canonical,
+      pathSnapshotSha256: first.pathSnapshotSha256,
+      recipientIdsInJourneyOrder: recipients.map((item) => item.merchantId), hops,
+    };
+  } catch {
+    return unverified();
+  }
+}
