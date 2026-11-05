@@ -146,7 +146,7 @@ function v3Evidence(
     ...common, state,
     evidenceIds: [`evidence-${subjectId}-${state}`],
     beneficiaryIds,
-    snapshotDigest: `snapshot-${subjectId}-${state}`,
+    snapshotDigest: "a".repeat(64),
     authoritativeComplete: true,
   };
 }
@@ -159,17 +159,15 @@ function validV3OrderEvidence() {
     verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
     horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"]),
-    horizontalCustomer: v3Evidence("unverified", "v3-customer"),
   };
 }
 
-test("V3 evidence contract binds all four subpaths to the order and the correct principal", () => {
+test("V3 evidence contract binds the three approved paths to the order and the correct principal", () => {
   const snapshot = validateReferralV3OrderEvidence(validV3OrderEvidence());
   expect(snapshot.ruleVersion).toBe("referral-channel-v3-independent-mechanisms");
   expect(snapshot.evidence.verticalMerchant.state).toBe("verified_present");
   expect(snapshot.evidence.verticalCustomer.state).toBe("verified_absent");
-  expect(snapshot.evidence.horizontalCustomer.state).toBe("unverified");
-  expect(snapshot.snapshotCanonicalMaterial).toContain("horizontal_customer");
+  expect(snapshot.snapshotCanonicalMaterial).not.toContain("horizontal_customer");
 });
 
 test("V3 evidence contract rejects cross-order and cross-principal evidence", () => {
@@ -178,7 +176,7 @@ test("V3 evidence contract rejects cross-order and cross-principal evidence", ()
   expect(() => validateReferralV3OrderEvidence(wrongOrder)).toThrow(/not bound/);
 
   const wrongPrincipal = validV3OrderEvidence();
-  wrongPrincipal.horizontalCustomer = v3Evidence("verified_present", "different-customer");
+  wrongPrincipal.verticalCustomer = v3Evidence("verified_present", "different-customer");
   expect(() => validateReferralV3OrderEvidence(wrongPrincipal)).toThrow(/not bound/);
 });
 
@@ -200,7 +198,7 @@ test("V3 verified absence requires authoritative completeness, evidence IDs, and
 
 test("V3 unverified evidence cannot claim completeness and duplicate evidence IDs are rejected", () => {
   const falselyComplete = validV3OrderEvidence();
-  falselyComplete.horizontalCustomer = {
+  falselyComplete.verticalCustomer = {
     ...v3Evidence("unverified", "v3-customer"),
     authoritativeComplete: true,
   } as ReferralV3Evidence;
@@ -220,7 +218,6 @@ function allPresentV3Evidence(
     verticalMerchant: ["vm-root", "vm-middle", "vm-leaf"],
     verticalCustomer: ["vc-root", "vc-leaf"],
     horizontalMerchant: ["hm-first", "hm-second"],
-    horizontalCustomer: ["hc-first", "hc-second"],
   },
 ) {
   return {
@@ -228,7 +225,6 @@ function allPresentV3Evidence(
     verticalMerchant: v3Evidence("verified_present", "v3-merchant", ids.verticalMerchant),
     verticalCustomer: v3Evidence("verified_present", "v3-customer", ids.verticalCustomer),
     horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ids.horizontalMerchant),
-    horizontalCustomer: v3Evidence("verified_present", "v3-customer", ids.horizontalCustomer),
   };
 }
 
@@ -247,16 +243,14 @@ test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:
       { id: "vc-leaf", depthFromRoot: 1 },
     ],
     horizontalMerchantRecipients: [{ id: "hm-first" }, { id: "hm-second" }],
-    horizontalCustomerRecipients: [{ id: "hc-first" }, { id: "hc-second" }],
   });
   expect(plan.totalInputMinor).toBe(200);
   expect(plan.totalAccountedMinor).toBe(200);
   const verticalMerchant = plan.lines.filter((line) => line.subpath === "vertical_merchant");
   expect(verticalMerchant.map((line) => line.amountMinor)).toEqual([7, 14, 29]);
   const horizontalMerchant = plan.lines.filter((line) => line.subpath === "horizontal_merchant");
-  expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([25, 24]);
+  expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([50, 49]);
   expect(plan.lines.filter((line) => line.subpath === "vertical_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(51);
-  expect(plan.lines.filter((line) => line.subpath === "horizontal_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(50);
 });
 
 test("V3 settlement plan holds an uncertain mechanism and never cross-transfers its pool", () => {
@@ -264,8 +258,7 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
     ...validV3OrderEvidence(),
     verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"]),
-    horizontalCustomer: v3Evidence("unverified", "v3-customer"),
+    horizontalMerchant: v3Evidence("unverified", "v3-merchant"),
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
@@ -273,8 +266,7 @@ test("V3 settlement plan holds an uncertain mechanism and never cross-transfers 
     horizontalPoolMinor: 200,
     verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }],
     verticalCustomerRecipients: [],
-    horizontalMerchantRecipients: [{ id: "hm-one" }],
-    horizontalCustomerRecipients: [],
+    horizontalMerchantRecipients: [],
   });
   expect(plan.lines).toContainEqual({
     mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held",
@@ -290,7 +282,6 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     verticalMerchant: v3Evidence("verified_absent", "v3-merchant"),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
     horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"]),
-    horizontalCustomer: v3Evidence("verified_absent", "v3-customer"),
   };
   const plan = buildReferralV3SettlementPlan({
     orderEvidence: evidence,
@@ -299,7 +290,6 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     verticalMerchantRecipients: [],
     verticalCustomerRecipients: [],
     horizontalMerchantRecipients: [{ id: "hm-only" }],
-    horizontalCustomerRecipients: [],
   });
   expect(plan.lines).toContainEqual({
     mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus",
@@ -309,18 +299,17 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
   expect(plan.totalAccountedMinor).toBe(100);
 });
 
-test("V3 TAHAWY settlement conserves bigint pools and uses the same four independent paths", () => {
+test("V3 TAHAWY settlement conserves bigint pools across the three approved paths", () => {
   const plan = buildReferralV3SettlementPlanTahawy({
     orderEvidence: allPresentV3Evidence({
       verticalMerchant: ["vm-root", "vm-child"], verticalCustomer: ["vc-root"],
-      horizontalMerchant: ["hm-one"], horizontalCustomer: ["hc-one"],
+      horizontalMerchant: ["hm-one"],
     }),
     verticalPoolTahawy: 101n,
     horizontalPoolTahawy: 99n,
     verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }, { id: "vm-child", depthFromRoot: 1 }],
     verticalCustomerRecipients: [{ id: "vc-root", depthFromRoot: 0 }],
     horizontalMerchantRecipients: [{ id: "hm-one" }],
-    horizontalCustomerRecipients: [{ id: "hc-one" }],
   });
   expect(plan.totalInputTahawy).toBe("200");
   expect(plan.totalAccountedTahawy).toBe("200");
@@ -612,14 +601,13 @@ test("V3 settlement planner rejects incomplete, duplicate, or misordered benefic
   const base = {
     orderEvidence: allPresentV3Evidence({
       verticalMerchant: ["root", "leaf"], verticalCustomer: ["customer-root"],
-      horizontalMerchant: ["horizontal-merchant"], horizontalCustomer: ["horizontal-customer"],
+      horizontalMerchant: ["horizontal-merchant"],
     }),
     verticalPoolMinor: 100,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "root", depthFromRoot: 0 }, { id: "leaf", depthFromRoot: 2 }],
     verticalCustomerRecipients: [{ id: "customer-root", depthFromRoot: 0 }],
     horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
-    horizontalCustomerRecipients: [{ id: "horizontal-customer" }],
   };
   expect(() => buildReferralV3SettlementPlan(base)).toThrow(/contiguous root-to-leaf depths/);
   expect(() => buildReferralV3SettlementPlan({
@@ -637,14 +625,13 @@ test("V3 settlement planner rejects a beneficiary equal to the order principal",
   expect(() => buildReferralV3SettlementPlan({
     orderEvidence: allPresentV3Evidence({
       verticalMerchant: ["v3-merchant"], verticalCustomer: ["v3-customer"],
-      horizontalMerchant: ["horizontal-merchant"], horizontalCustomer: ["horizontal-customer"],
+      horizontalMerchant: ["horizontal-merchant"],
     }),
     verticalPoolMinor: 10,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
     verticalCustomerRecipients: [{ id: "v3-customer", depthFromRoot: 0 }],
     horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
-    horizontalCustomerRecipients: [{ id: "horizontal-customer" }],
   })).toThrow(/order principal itself/);
 });
 
@@ -657,7 +644,6 @@ test("V3 settlement planner rejects recipient lists that differ from evidence-bo
     verticalMerchantRecipients: [{ id: "forged-beneficiary", depthFromRoot: 0 }],
     verticalCustomerRecipients: [{ id: "vc-root", depthFromRoot: 0 }, { id: "vc-leaf", depthFromRoot: 1 }],
     horizontalMerchantRecipients: [{ id: "hm-first" }, { id: "hm-second" }],
-    horizontalCustomerRecipients: [{ id: "hc-first" }, { id: "hc-second" }],
   })).toThrow(/do not match the identities in the verified evidence snapshot/);
 });
 
@@ -693,7 +679,6 @@ test("V3 combined evidence digest is deterministic and binds ordered beneficiary
     verticalMerchant: ["different-root", "vm-middle", "vm-leaf"],
     verticalCustomer: ["vc-root", "vc-leaf"],
     horizontalMerchant: ["hm-first", "hm-second"],
-    horizontalCustomer: ["hc-first", "hc-second"],
   });
   const changedDigest = await digestReferralV3OrderEvidenceSnapshot(validateReferralV3OrderEvidence(changed));
   expect(changedDigest).not.toBe(firstDigest);
