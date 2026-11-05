@@ -2767,3 +2767,11 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Added fail-closed regression cases for partial route evidence, role mismatch, and altered persisted journey JSON.
 - [x] `ci/circleci: verify = success` for code/test commit `27486e3fc62164738aea8c6b43176b915048e872`.
 - [ ] These tests exercise the readers and pure planner only. No V3 evidence snapshot has yet been persisted by the fulfillment writer, and no V3 financial line/reserve/settlement ledger has been activated.
+
+
+### V3 fulfillment sequencing gate — 2026-11-06
+
+- [x] Documented that the current V3 readers are post-fulfillment readers and cannot be called directly from the existing accepted-to-fulfilled atomic writer batch.
+- [x] Specified the preferred safe activation sequence: preflight immutable ancestry/route reads, one atomic batch for V3 allocation + fulfillment + route evidence/event + V3 evidence snapshot, database insert guards revalidating the same source facts, then later guarded V3 line classification/reclassification.
+- [x] Kept the current V2 fulfillment writer active; no partial V3 activation or second-phase unprotected release is permitted.
+- [ ] Preflight readers and database revalidation triggers are not implemented yet.
