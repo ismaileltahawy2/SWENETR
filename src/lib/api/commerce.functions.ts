@@ -15,6 +15,7 @@ import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { resolveFulfilledOrderReportingConversion } from "../commerce/fulfilled-order-reporting-conversion";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
+import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
 import { buildVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
@@ -981,7 +982,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     || source.association_pool_minor !== expectedCommission.associationPoolMinor
   ) return { ok: false as const, reason: "allocation_mismatch" as const };
 
-  const [accrualResult,reserveResult,journeyResult,edgeResult] = await Promise.all([
+  const [accrualResult,reserveResult,journeyResult,loadedAncestry] = await Promise.all([
     db.prepare(`SELECT component_key,allocation_id,order_id,currency,status,amount_tahawy,rule_version,idempotency_key
       FROM commission_component_accruals
       WHERE allocation_id=? AND component_key IN ('referral_tree','transaction_referral')
@@ -1013,8 +1014,8 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
         evidence_terminal_hop_id:string|null;evidence_snapshot_sha256:string|null;
       }>(),
     source.customer_user_id
-      ? db.prepare("SELECT id,parent_user_id,child_user_id,status,rule_version FROM referral_tree_edges").all<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}>()
-      : Promise.resolve({ results: [] as Array<{id:string;parent_user_id:string;child_user_id:string;status:"held"|"verified"|"rejected"|"reversed";rule_version:string}> }),
+      ? loadVerifiedReferralAncestry(db, source.customer_user_id)
+      : Promise.resolve(resolveOrderReferralAncestry(null, [])),
   ]);
 
   const reserves = reserveResult.results ?? [];
@@ -1097,7 +1098,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     };
   }
 
-  const ancestry = resolveOrderReferralAncestry(source.customer_user_id, edgeResult.results ?? []);
+  const ancestry = loadedAncestry;
   const attribution = {
     allocationReferralShareMinor:source.referral_share_minor ?? -1,
     referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
