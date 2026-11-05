@@ -64,7 +64,7 @@ for COLUMN in commission_snapshot_required commission_policy_version commission_
   }
 done
 
-for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buyer_commission_snapshot_immutable trg_commission_allocation_matches_buyer_paid_order_snapshot trg_fulfilled_order_requires_matching_buyer_paid_snapshot; do
+for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buyer_commission_snapshot_immutable trg_commission_allocation_matches_buyer_paid_order_snapshot trg_fulfilled_order_requires_matching_buyer_paid_snapshot trg_fulfilled_order_requires_buyer_paid_snapshot; do
   SNAPSHOT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
   printf '%s\n' "$SNAPSHOT_TRIGGER_CHECK"
   printf '%s' "$SNAPSHOT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
