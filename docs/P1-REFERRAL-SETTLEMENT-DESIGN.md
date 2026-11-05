@@ -589,3 +589,10 @@ Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`
 ### Route-to-order product binding — 2026-11-05
 
 Strengthened fulfillment-time route verification to require the terminal journey hop's receiving product and canonical product to match the exact product snapshot on the executing order, in addition to the terminal merchant, route intent, session, event, allocation, and path digest checks. A route that is internally consistent but attached to a different order product cannot activate the horizontal referral channel.
+
+
+### Owner clarification — vertical direction and horizontal attribution — 2026-11-05
+
+The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
+
+Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
