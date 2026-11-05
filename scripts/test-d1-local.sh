@@ -66,7 +66,7 @@ done
 
 for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buyer_commission_snapshot_immutable; do
   SNAPSHOT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
-  printf '%s\\n' "$SNAPSHOT_TRIGGER_CHECK"
+  printf '%s\n' "$SNAPSHOT_TRIGGER_CHECK"
   printf '%s' "$SNAPSHOT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
     echo "D1 smoke check failed: buyer-paid order snapshot guard $TRIGGER is missing" >&2
     exit 1
