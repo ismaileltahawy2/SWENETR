@@ -116,7 +116,7 @@ test("merchant-listed order accepts commission only on the exact listed sale tot
     expect(() => insertCurrentAllocation(db, "listed-order", 50_000)).toThrow();
     insertCurrentAllocation(db, "listed-order", 50_500);
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order"))
-      .toEqual({ gross_minor: 50_500, commission_minor: 505, project_share_minor: 253, referral_share_minor: 202, association_pool_minor: 50 });
+      .toEqual({ gross_minor: 50_500, commission_minor: 1_263, project_share_minor: 631, referral_share_minor: 506, association_pool_minor: 126 });
   } finally {
     db.close();
   }
@@ -158,7 +158,7 @@ test("merchant-listed quantity-three order preserves listed total as commission 
 
     insertCurrentAllocation(db, "listed-order-qty-three", 151_500);
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get("listed-order-qty-three"))
-      .toEqual({ gross_minor: 151_500, commission_minor: 1_515, project_share_minor: 758, referral_share_minor: 606, association_pool_minor: 151 });
+      .toEqual({ gross_minor: 151_500, commission_minor: 3_788, project_share_minor: 1_894, referral_share_minor: 1_515, association_pool_minor: 379 });
   } finally {
     db.close();
   }
@@ -171,14 +171,15 @@ test("current merchant-listed order SQL records the listed total and allocates c
     const orderId = "worker-contract-order";
     const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
     const fee = calculateCurrentCommissionFee(orderPrice.commissionBasisMinor);
-    const allocation = { grossMinor: orderPrice.commissionBasisMinor, ...calculateFixedCommissionComponents(fee.commissionMinor) };
+    const split = calculateFixedCommissionComponents(fee.commissionMinor);
+    const allocation = { grossMinor: orderPrice.commissionBasisMinor, ...split, referralShareMinor: split.referralTreeShareMinor + split.transactionReferralShareMinor };
 
     const completeSale = db.transaction(() => {
       db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
         .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", 3, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
 
-      const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?, ?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-        .run("worker-contract-allocation", orderId, "commission:" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, orderId, "seller-a", orderPrice.commissionBasisMinor, orderId);
+      const inserted = db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,commission_rate_basis_points,commission_rate_version,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted' AND commission_basis_minor=?) AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+        .run("worker-contract-allocation", orderId, "commission:" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion, fee.rateBasisPoints, fee.rateVersion, orderId, "seller-a", orderPrice.commissionBasisMinor, orderId);
       expect(inserted.changes).toBe(1);
 
       const fulfilled = db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=orders.id AND id=?)")
@@ -230,7 +231,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
     expect(db.query("SELECT unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
-      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+      .toEqual({ gross_minor: 150_000, commission_minor: 3_750, project_share_minor: 1_875, referral_share_minor: 1_500, association_pool_minor: 375 });
   } finally {
     db.close();
   }
