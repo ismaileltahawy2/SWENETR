@@ -455,3 +455,13 @@ Remaining mandatory gates:
 5. Review resource bounds and query cost for large row counts and 256-digit values on the actual Cloudflare D1 service, not only the local emulator.
 
 The test-only table and trigger are created and destroyed with the disposable HTTP harness. No production migration, production table, source entitlement, claim, balance, payout, merge, or deployment was changed. TAHAWY partial compensation remains design/test-only until all remaining gates pass and the implementation plan is reviewed.
+
+### D1 concurrent distinct-key cap prototype — 2026-11-05
+
+- Extended the disposable Worker/D1 HTTP security harness to race two independent Wrangler D1 CLI processes against the same test-only claim, using distinct idempotency keys and partial amounts of 600 against a cap of 1000.
+- The harness requires exactly one process to commit and the competing insert to fail specifically with the test cap-trigger error. A local SQLite busy/locked result is not accepted as proof; only that lock result is retried after both contenders settle, after which the database trigger must reject the over-cap insert.
+- A final independent read must show exactly one partial row and an exact decimal total of 600. Any other result fails the harness.
+- Verified by CircleCI `ci/circleci: verify` on exact head `cb55cf47a33503b35e46192a559d65c4e82844d5` (Success). The branch's CircleCI configuration explicitly runs `bun run build:cloudflare`, `bun run check:server-transport`, and `bun run test:http-rpc-security`; the latter builds the fault-test Worker and executes this harness.
+- Scope limitation: this is concurrent-process coverage against Wrangler's local D1/SQLite emulator. It is not a claim of Cloudflare-hosted D1 concurrency behavior, production writer correctness, or Worker transaction atomicity under hosted load.
+- Still required: hosted D1 concurrency validation when an authorized disposable remote test database is available; same-key concurrent replay/conflict behavior at the actual writer/API boundary; malformed/noncanonical and wrong-source/beneficiary direct-SQL guards; append-plus-terminal-transition rollback/fault injection for partial compensation; production resource/query-cost review.
+- No production schema, migration, writer, endpoint, source status, payout, reserve release, or financial row was changed.
