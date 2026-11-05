@@ -2099,3 +2099,8 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Trusted server-side reader must bind the loaded ancestry and full journey snapshot to the same fulfilled order/allocation.
 - [ ] Reward row writer, immutable attribution evidence, reserve reclassification, atomic rollback/idempotency and payout gates remain unimplemented.
 - [ ] No financial writes, reserve release, payout, production migration or restatement performed.
+
+
+- [x] Added a pure order-bound referral settlement evidence validator matching the existing reserve schema (`commission_reserves`, `held_for_review`, `reserved`), two held referral component accruals, and same-order journey fulfillment evidence.
+- [x] Added tests for cross-binding, reserve mismatch, non-held accruals, journey mismatch, unfulfilled order and referral-pool mismatch.
+- [ ] Implement trusted D1 evidence loader and same-order ancestry/journey reads; no database writer or financial mutation is enabled.
