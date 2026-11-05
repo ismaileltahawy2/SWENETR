@@ -11,6 +11,7 @@ export type ReferralV3Evidence =
       subjectId: string;
       source: string;
       evidenceIds: readonly string[];
+      beneficiaryIds: readonly string[];
       snapshotDigest: string;
       authoritativeComplete: true;
     }
@@ -29,6 +30,7 @@ export type ReferralV3Evidence =
       subjectId: string;
       source: string;
       evidenceIds: readonly string[];
+      beneficiaryIds: readonly string[];
       snapshotDigest: string | null;
       authoritativeComplete: false;
     };
@@ -85,6 +87,17 @@ export function validateReferralV3OrderEvidence(
     if (item.evidenceIds.some((id) => !nonBlank(id)) || new Set(item.evidenceIds).size !== item.evidenceIds.length) {
       throw new TypeError(`V3 ${key} evidence IDs must be non-empty and unique`);
     }
+    if (!Array.isArray(item.beneficiaryIds)
+      || item.beneficiaryIds.some((id) => !nonBlank(id))
+      || new Set(item.beneficiaryIds).size !== item.beneficiaryIds.length) {
+      throw new TypeError(`V3 ${key} beneficiary identities must be non-empty and unique`);
+    }
+    if (item.state === "verified_present" && item.beneficiaryIds.length === 0) {
+      throw new TypeError(`V3 ${key} verified presence requires beneficiary identities`);
+    }
+    if (item.state !== "verified_present" && item.beneficiaryIds.length !== 0) {
+      throw new TypeError(`V3 ${key} non-present evidence cannot carry beneficiaries`);
+    }
     if (item.state === "unverified") {
       if (item.authoritativeComplete !== false) {
         throw new TypeError(`V3 ${key} unverified evidence cannot claim completeness`);
@@ -104,7 +117,7 @@ export function validateReferralV3OrderEvidence(
   const digestMaterial = keys.map((key) => {
     const item = evidence[key];
     return [key, item.state, item.orderId, item.subjectId, item.source,
-      item.evidenceIds, item.snapshotDigest ?? null];
+      item.evidenceIds, item.beneficiaryIds, item.snapshotDigest ?? null];
   });
   // Stable, deterministic snapshot identity material. Cryptographic hashing is
   // intentionally delegated to the persistence adapter, not simulated here.
