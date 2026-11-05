@@ -626,3 +626,10 @@ An uploaded file named `list-one.xml` was inspected from the current conversatio
 
 ### Gate status
 This is structural validation of the uploaded copy, not proof of official-source authenticity, licensing clearance, registry activation, or authorization to expand checkout/FX/settlement currency support. No registry rows or financial data were written.
+## Source-use and redistribution boundary — 2026-11-05
+
+Official SIX ISO 4217 page review confirms SIX is the ISO 4217 Maintenance Agency and makes current List One (XML/XLS) available online and free of charge. This establishes authority and access, but the page does not expressly grant permission to mirror or redistribute the complete XML dataset inside a third-party product.
+
+The separate SIX Exfeed Market Data Licensing Agreement contains prior-permission and licensed-redistribution provisions for Information Products under that agreement. Its applicability to the public ISO 4217 List One service is not established by the reviewed page and must not be treated as a definitive license ruling for List One. Record the legal question as unresolved and seek written clarification from SIX if SWENETR will redistribute a copied dataset or expose a raw list endpoint.
+
+Recommended interim design: keep only the minimum reviewed attributes needed for internal precision validation; retain source URL, publication date, retrieval timestamp, parser version and SHA-256; do not expose or redistribute the raw source file; and keep the supported-currency allowlist as a separate SWENETR policy decision.
