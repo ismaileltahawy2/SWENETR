@@ -41,6 +41,10 @@ This supersedes the earlier candidate that placed one `route_chain_id` and `pare
 | `updateOrderStatus` fulfillment | Writes one edge-level fulfilled-evidence row and checks it in final sentinel | Bind fulfillment evidence to journey, terminal hop and unchanged path snapshot. |
 | `scripts/test-http-rpc-security.mjs` | Real local Worker RPC covers one-edge route → checkout → fulfillment and replay | Add multi-hop, shared-edge reuse, substitution, intermediate stockout and rollback tests. |
 
+### Concrete storefront traversal gap
+
+For an A → B edge, the public options query requires B's current stock to be positive. If B later stocks out and B → C exists, the A → B edge is filtered out because B now has zero stock; the B → C edge is not selected by the storefront's current dropdown for product B because that dropdown filters on `receiving_product_id === selectedProduct.id` (C, not B). Thus the current single-edge selector cannot traverse the path to C even though both route-edge records may exist. A journey resolver must start from the selected route/product context and follow the exact receiving-product/merchant handoff through valid downstream edges, then expose the actual terminal product and merchant for checkout.
+
 ## 4. Candidate additive data contract
 
 ### `stockout_route_chain_sessions`
