@@ -401,6 +401,14 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
             AND a.referral_tree_share_minor=?
             AND a.transaction_referral_share_minor=?
             AND a.association_pool_minor=?
+            AND a.commission_rate_rule_version=?
+            AND a.rule_version=?
+            AND a.commission_tahawy=?
+            AND a.project_share_tahawy=?
+            AND a.referral_tree_share_tahawy=?
+            AND a.transaction_referral_share_tahawy=?
+            AND a.association_share_tahawy=?
+            AND a.tahawy_rule_version=?
             AND a.referral_share_minor=a.referral_tree_share_minor+a.transaction_referral_share_minor
             AND (SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4
             AND EXISTS (SELECT 1 FROM commission_component_accruals ca WHERE ca.allocation_id=a.id AND ca.component_key='project' AND ca.amount_tahawy=?)
@@ -417,9 +425,10 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         `).bind(
           order.id, user.id, expectedCommissionMinor, expected.projectShareMinor,
           expected.referralTreeShareMinor, expected.transactionReferralShareMinor,
-          expected.associationPoolMinor, expectedTahawy.projectTahawy.toString(),
+          expected.associationPoolMinor, COMMISSION_RATE_RULE_VERSION, expected.ruleVersion,
+          expectedTahawy.commissionTahawy.toString(), expectedTahawy.projectTahawy.toString(),
           expectedTahawy.referralTreeTahawy.toString(), expectedTahawy.transactionReferralTahawy.toString(),
-          expectedTahawy.associationTahawy.toString(),
+          expectedTahawy.associationTahawy.toString(), TAHAWY_COMMISSION_RULE_VERSION,
         ).first<{id:string}>();
         if (replay?.id === order.id) {
           return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق. لم تُنشأ قيود جديدة." };
