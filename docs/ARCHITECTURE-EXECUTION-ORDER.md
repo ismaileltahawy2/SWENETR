@@ -331,3 +331,6 @@ Removed the exported `calculateCommissionAllocation` helper and its 50/40/10 spl
 ## Pure restatement calculator added — 2026-11-05
 
 Added a pure calculator at `src/lib/commerce/commission-restatement-preview.ts`. It validates the historical v1 rate/split and source amount, calculates the approved 2.5% target with integer half-up arithmetic, and emits a preview preserving the aggregate historical referral source separately from the target referral-tree and transaction-referral details. It marks currency precision `legacy_unknown` and has no DB, receivable, collection, payout, or settlement side effects. Dedicated arithmetic and rejection tests were added; exact-head CI is pending.
+## Owner-only read-only restatement preview endpoint — 2026-11-05
+
+Added `getOwnerCommissionRateRestatementPreview` as a GET server function. It requires the configured owner identity, loads one source allocation by ID, and returns the pure 1%-to-2.5% preview only for a verified historical v1 rate/split snapshot. It does not persist the preview or create any receivable, collection, payout, or balance movement. Exact-head CI is pending.
