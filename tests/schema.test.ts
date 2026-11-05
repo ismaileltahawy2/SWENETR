@@ -8,6 +8,8 @@ const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
+// This suite intentionally omits the 0133/0134 rate rebuild and restatement-preview migrations.
+// Its 100bp / 50-40-10 fixtures are legacy-schema compatibility data only, never active policy.
 const migrations = migrationNames
   .filter((name) => name !== "0133_versioned_commission_rate_rebuild.sql" && name !== "0134_commission_rate_restatement_preview.sql")
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
@@ -520,7 +522,7 @@ test("financial facts and identity-review evidence cannot be rewritten or delete
 });
 
 
-test("database rejects allocations that violate the approved 1% gross-sale rate", () => {
+test("pre-0133 legacy schema rejects malformed 100bp source allocations and accepts a valid historical fixture", () => {
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("rate-check-merchant", "Rate Check Merchant", "rate-check@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,'General',10000,'EGP',1,'active')")
