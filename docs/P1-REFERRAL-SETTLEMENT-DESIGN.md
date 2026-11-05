@@ -568,3 +568,8 @@ Added pure policy tests and updated Worker/D1 integration scenarios. The tests n
 Persisted the channel policy independently from the commission split/rate in `commission_allocations.referral_channel_rule_version`. The additive migration is `0155_referral_channel_rule_version.sql`, deliberately sequenced after the existing 0153–0154 migrations; it defaults existing rows to `referral-channel-v1-fixed-10-10` and permits new allocations to explicitly store `referral-channel-v2-full-share-to-sole-verified-path`. New fulfillment writes V2. Historical allocation replay and settlement evidence use the stored version, so old rows keep their original 10% + 10% interpretation and are never silently restated.
 
 Local D1 migration smoke checks now assert that the column exists and that the database default preserves V1. Worker RPC coverage asserts that a newly fulfilled V2 allocation persists the V2 identifier while its verified vertical path receives the full referral pool. The D1 harness remains strictly local-only; no remote or production migration has been applied.
+
+
+### Immutable referral policy snapshot guard — 2026-11-05
+
+Added migration `0156_commission_referral_channel_rule_version_immutable.sql`. The stored channel rule version is now immutable after allocation creation, preventing direct SQL or later application code from rewriting a historical allocation from V1 to V2 (or vice versa). The local D1 smoke suite checks that the trigger exists, and the Worker RPC security suite attempts a direct mutation of a committed V2 allocation and requires the database trigger to reject it. This remains local disposable-D1 verification only.
