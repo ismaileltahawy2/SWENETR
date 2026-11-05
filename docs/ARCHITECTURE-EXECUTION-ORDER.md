@@ -581,3 +581,8 @@ The exact-head CircleCI result must be rechecked after these additions. Legacy a
 ### PR/branch safety
 
 The referral/settlement PR branches `#60–#72` remain Draft review material and are divergent from the active working branch. Migration prefixes 0150 and 0151 contain competing incompatible proposals across those stacks. No PR or branch was merged, retargeted, force-pushed, or deleted during this work. See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the exact comparison matrix.
+
+
+## 2026-11-05 — Referral channel availability allocation
+
+The approved total split remains 50/20/20/10. The existing 20% referral component is allocated 10% registration-tree + 10% horizontal merchant route when both channels are verified. If exactly one channel is verified, it receives the full 20%. If neither is available, retain the two component identities and account them separately to Budget Surplus. Missing, invalid, or incomplete evidence must not be treated as a confirmed absent channel; keep the allocation/settlement fail-closed as appropriate. The route channel requires a complete order-bound journey snapshot and excludes the final executing merchant from its own reward. New allocations persist V2; historical allocations retain immutable V1 fixed 10% + 10% semantics.
