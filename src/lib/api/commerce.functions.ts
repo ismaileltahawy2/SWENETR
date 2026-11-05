@@ -957,15 +957,11 @@ export const getPublicStats = createServerFn({ method: "GET" }).handler(async ()
  * All facts are loaded from D1 by order ID; no client-supplied beneficiary IDs
  * are accepted. This endpoint never inserts rewards or changes reserve state.
  */
-export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
-  orderId: z.string().trim().min(1).max(120),
-})).handler(async ({ data }) => {
-  const actor = await currentUser();
-  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
-  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
-    return { ok: false as const, message: "معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط." };
-  }
-  const db = requireDb();
+async function loadReferralSettlementPreviewEvidence(
+  db: ReturnType<typeof requireDb>,
+  orderId: string,
+  allowExistingMaterialization = false,
+) {
   const source = await db.prepare(`
     SELECT o.id AS order_id,o.product_id AS order_product_id,o.canonical_product_id AS order_canonical_product_id,o.status AS order_status,o.customer_user_id,
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,o.commission_basis_minor,
@@ -987,7 +983,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     FROM orders o
     LEFT JOIN commission_allocations a ON a.order_id=o.id
     WHERE o.id=?
-  `).bind(data.orderId).first<{
+  `).bind(orderId).first<{
     order_id:string;order_product_id:string;order_canonical_product_id:string|null;order_status:string;customer_user_id:string|null;executing_merchant_id:string;
     order_currency:string;commission_basis_minor:number;allocation_id:string|null;allocation_order_id:string|null;idempotency_key:string|null;
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
@@ -1000,9 +996,11 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     return { ok: false as const, reason: "allocation_mismatch" as const };
   }
   if (source.component_accrual_count !== 4) return { ok: false as const, reason: "component_accrual_mismatch" as const };
-  if (source.existing_tree_reward_count > 0 || source.existing_transaction_reward_count > 0
+  if (!allowExistingMaterialization && (
+    source.existing_tree_reward_count > 0 || source.existing_transaction_reward_count > 0
     || source.existing_referral_surplus_count > 0 || source.existing_referral_tahawy_surplus_count > 0
-    || source.existing_referral_settlement_count > 0 || source.existing_referral_reclassification_count > 0) {
+    || source.existing_referral_settlement_count > 0 || source.existing_referral_reclassification_count > 0
+  )) {
     return { ok: false as const, reason: "settlement_already_materialized" as const };
   }
   if (
@@ -1052,7 +1050,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       FROM stockout_route_order_intents i
       LEFT JOIN stockout_route_chain_sessions s ON s.id=i.journey_id
       LEFT JOIN stockout_route_fulfilled_evidence fe ON fe.order_id=i.order_id AND fe.route_intent_id=i.id
-      WHERE i.order_id=?`).bind(data.orderId).all<{
+      WHERE i.order_id=?`).bind(orderId).all<{
         intent_id:string;intent_route_id:string;order_id:string;journey_id:string|null;intent_terminal_hop_id:string|null;intent_snapshot_sha256:string|null;
         session_status:string|null;session_id:string|null;starting_route_id:string|null;resolution_policy_version:string|null;
         session_order_id:string|null;session_terminal_hop_id:string|null;path_snapshot_json:string|null;
@@ -1103,7 +1101,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   if (journeys.length === 1) {
     const j = journeys[0];
     if (!j.journey_id || !j.session_id || !j.path_snapshot_json || !j.path_snapshot_sha256
-      || !j.session_order_id || j.session_order_id !== data.orderId
+      || !j.session_order_id || j.session_order_id !== orderId
       || j.session_status !== "fulfilled" || j.fulfilled_event_count !== 1 || !j.session_terminal_hop_id
       || j.intent_terminal_hop_id !== j.session_terminal_hop_id
       || j.evidence_route_intent_id !== j.intent_id
@@ -1156,7 +1154,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       canonicalProductId:h.canonical_product_id,manufacturingYear:h.manufacturing_year,routeStatus:h.route_status_snapshot,
     }));
     journey = {
-      orderId:data.orderId,sessionId:j.session_id,status:j.session_status,
+      orderId:orderId,sessionId:j.session_id,status:j.session_status,
       terminalHopId:j.session_terminal_hop_id,snapshotSha256:j.path_snapshot_sha256,
       fulfilledEvidenceAllocationId:j.evidence_allocation_id,
       fulfilledEvidenceTerminalHopId:j.evidence_terminal_hop_id,
@@ -1235,12 +1233,35 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       preview:{treeRewards:serializableTreeRewards,transactionRewards:plan.transactionRewards,
         treeSurplusMinor:plan.treeSurplusMinor,transactionSurplusMinor:plan.transactionSurplusMinor,
         totalReclassifiedMinor:plan.totalReclassifiedMinor},
-      readOnly:true as const,settlementExecuted:false as const,
+      internal:{source,evidence,attribution,plan,snapshot,serializablePlan},
     };
   } catch {
     return { ok:false as const,reason:"attribution_invalid" as const };
   }
-});
+}
+
+export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
+  orderId: z.string().trim().min(1).max(120),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok: false as const, message: "معاينة أدلة تسوية الإحالات متاحة لصاحب المشروع فقط." };
+  }
+  const result = await loadReferralSettlementPreviewEvidence(requireDb(), data.orderId);
+  if (!result.ok) return result;
+  return {
+    ok: true as const,
+    orderId: result.orderId,
+    allocationId: result.allocationId,
+    reserveId: result.reserveId,
+    journeySessionId: result.journeySessionId,
+    evidenceSha256: result.evidenceSha256,
+    preview: result.preview,
+    readOnly: true as const,
+    settlementExecuted: false as const,
+  };
+});;
 
 /**
  * Owner-only, read-only preview of a historical 1% allocation at the approved 2.5% rate.
