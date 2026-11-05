@@ -1997,3 +1997,16 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Add journey-specific downstream-merchant authorization, separate journey reroute limit, no-fork concurrency, shared-edge reuse and injected rollback tests before implementing journey tables/writers.
 - [ ] Do not treat local single-edge Worker/D1 coverage as multi-hop or remote/production D1 verification.
 - **Boundary:** documentation and architecture sequencing only; no runtime, schema, storefront, reward or settlement changes.
+
+
+## Order / reusable route lifecycle source review — 2026-11-05
+
+- [x] Inspected the active order handler and state-machine, cancellation, stockout route, order-intent/evidence, and append-only event migrations.
+- [x] Confirmed order states: pending → accepted → fulfilled, or pending/accepted → cancelled. No rejected/returned order status or workflow was found in the reviewed API/schema.
+- [x] Confirmed merchant cancellation batches status change, one-time stock restoration, and append-only cancellation event; cancellation after commission allocation is blocked.
+- [x] Confirmed route edges are immutable reusable records with created/restock_notified/listing_hidden states; route intents bind individual pending orders and fulfilled evidence binds fulfilled orders plus allocation.
+- [x] Recorded that cancellation of one order must not globally terminate a reusable route edge.
+- [ ] **P1 / design not implemented:** define journey-session terminalization on pre-allocation cancellation, atomically with order cancellation; retain route-edge reuse across independent journeys.
+- [ ] Resolve product/accounting policy for customer cancellation, merchant rejection, journey expiry, and returns/refunds. Do not invent rejected/returned transitions.
+- [ ] Design separately authorized compensating ledger and append-only audit workflow before any post-fulfillment return/refund implementation.
+- [ ] Add Worker/D1 lifecycle tests for cancellation atomicity, stock restoration once, route reuse by another journey, fulfilled journey terminal replay, and fail-closed unsupported transitions.
