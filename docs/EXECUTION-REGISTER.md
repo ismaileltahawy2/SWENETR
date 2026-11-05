@@ -2307,3 +2307,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Extended local D1 smoke verification and adaptation checks to require the new trigger.
 - Migration 0154's existing allocation guard remains responsible for matching the commission allocation row to the immutable order snapshot; the 0153 trigger complements it by validating the order itself.
 - No legacy order was backfilled, and no financial ledger, payout, production database or public deployment was changed.
+
+
+## 2026-11-05 — Database fulfillment guard verified
+
+- Exact implementation/test head `16e07aaf2eee3870905951775d9e198890d28b86`: CircleCI `ci/circleci: verify = success`.
+- Added a database-level 0153 trigger to block inconsistent or legacy snapshotless fulfillment, in addition to API-level validation and 0154 allocation-to-snapshot matching.
+- The migration test covers valid buyer-paid snapshot plus matching allocation, legacy accepted order, and deliberately corrupted buyer payable amount. Local D1 apply-twice smoke test and adaptation guard require the trigger.
+- No legacy order backfill, production migration, payment collection, payout, or historical restatement was performed.
