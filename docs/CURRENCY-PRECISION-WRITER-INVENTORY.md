@@ -359,3 +359,15 @@ Required deterministic tests before implementation:
 5. TAHAWY claim idempotency replay returns the original row's provenance; it never updates or re-resolves that row.
 
 No code or schema was changed by this audit note. These are design and test requirements, not claims that registry-aware replay has been implemented.
+
+
+## Existing test coverage boundary — 2026-11-05
+
+Inspected the current currency precision and retry test files on this branch:
+
+- `tests/currency-minor-units.test.ts` currently covers USD=2, JPY=0, KWD=3, malformed codes, and an unsupported code. It does not include the 13 uploaded-List-One/Node-Intl drift codes, does not pin a registry release, and does not test Bun/Workers runtime parity.
+- `tests/currency-conversion-writer.test.ts` covers exact retries, concurrency, conflicting payloads, ambiguous insert acknowledgements, and fail-closed reconciliation. Its retry fixture runs under one unchanged runtime metadata context; it does not simulate an Intl precision change between first write and replay.
+- `tests/currency-conversion-idempotency.test.ts` checks source/target digits as part of the immutable payload, but has no registry-release identity because the current payload schema has none.
+- `tests/tahawy-aggregation.test.ts` already separates currencies and conflicting digit counts. It does not separate two provenance releases with the same currency/digits, nor does it model a legacy-unknown provenance context.
+
+This is a coverage-gap inventory, not evidence that the existing tests fail. Keep current runtime tests intact as baseline behavior; add release-fixture tests only with the approved registry model. No tests were run during this read-only inspection.
