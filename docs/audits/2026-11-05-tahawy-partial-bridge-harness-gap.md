@@ -137,3 +137,26 @@ The corrected trigger must be applied after the existing 0116 migration and test
 - Currency precision release provenance: remains a blocker.
 - No migration was executed or changed; no claim, compensation row, reward status, reserve, payout, or money movement was changed.
 - PR #72 remains open and Draft. No merge or deployment was performed.
+
+
+## Corrective migration and regression coverage — 2026-11-05
+
+The source-beneficiary/status defect has now been addressed in a new additive migration:
+
+- `migrations/0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql`
+- It drops and recreates the existing `trg_tahawy_aggregation_claim_requires_held_source` trigger, rather than relying on `CREATE TRIGGER IF NOT EXISTS`.
+- A claim now passes this guard only when its declared family resolves to the exact source row, the referral beneficiary or Association merchant equals `NEW.account_user_id`, and the source status is exactly `held`.
+- The predicate is wrapped in `COALESCE(..., 0)` so a NULL/unknown predicate cannot bypass the rejection branch.
+- Missing, mismatched, pending, cancelled, and reversed source rows fail closed. The existing 0117 fulfilled-order and 0119 exact source amount/currency guards remain in place.
+
+The focused integration harness now applies the actual 0152 migration after 0072, 0079, 0116, 0117, and 0119. Its prior three defect-reproduction cases have been converted into rejection assertions; additional regression cases cover cancelled referral sources and reversed Association sources. The current test file contains 17 cases.
+
+This is a corrective migration and test change committed to the PR branch only. It has **not** been applied to a deployed database. No historical ledger rows are rewritten. The harness is still a focused SQLite source-context fixture, not a full clean migration replay or D1 concurrency test. CI must pass on the exact final commit before this change can be considered verified; no local Bun test execution is claimed.
+
+## Current disposition after 0152
+
+- Migration 0116 source beneficiary/status gap: corrected prospectively by additive migration 0152; regression assertions added.
+- Exact source amount/currency and fulfilled-order guards: still enforced by 0119 and 0117 respectively and covered by the focused harness.
+- Exact-head CircleCI for the latest commit at the time of this note: pending; no GitHub Actions runs returned.
+- Production migration application, D1 concurrency proof, full migration replay, immutable currency-definition release provenance, and production partial-compensation writer remain outstanding.
+- PR #72 remains open, Draft, and unmerged. No payout, reserve release, SWENETR issuance, live-currency movement, deployment, or merge occurred.
