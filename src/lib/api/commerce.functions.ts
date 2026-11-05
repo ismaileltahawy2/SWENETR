@@ -932,7 +932,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       o.merchant_id AS executing_merchant_id,o.currency AS order_currency,
       a.id AS allocation_id,a.order_id AS allocation_order_id,a.currency AS allocation_currency,
       a.referral_share_minor,a.referral_tree_share_minor,a.transaction_referral_share_minor,
-      a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,
+      a.referral_tree_share_tahawy,a.transaction_referral_share_tahawy,a.rule_version,a.commission_rate_rule_version,
       (SELECT COUNT(*) FROM commission_allocations x WHERE x.order_id=o.id) AS allocation_count
     FROM orders o
     LEFT JOIN commission_allocations a ON a.order_id=o.id
@@ -942,7 +942,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     order_currency:string;allocation_id:string|null;allocation_order_id:string|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
-    transaction_referral_share_tahawy:string|null;rule_version:string|null;allocation_count:number;
+    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (source.allocation_count !== 1 || !source.allocation_id) {
@@ -1086,7 +1086,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   };
   const validation = validateReferralSettlementEvidence(evidence);
   if (!validation.ok) return { ok:false as const,reason:validation.reason };
-  if (source.rule_version !== "commission-split-v2-50-20-20-10") {
+  if (source.rule_version !== "commission-split-v2-50-20-20-10" || source.commission_rate_rule_version !== "commission-rate-v2-250bp") {
     return { ok:false as const,reason:"unsupported_rule_version" as const };
   }
   try {
