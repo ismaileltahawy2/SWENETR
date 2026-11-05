@@ -574,15 +574,15 @@ test("V3 horizontal merchant database reader proves route absence only from a co
     orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
     orderProductId: "db-product", orderCanonicalProductId: "db-canonical",
     allocationId: "db-allocation", routeIntentCount: 0, journeyCount: 0, fulfilledEventCount: 0,
-    journeyId: null, resolutionPolicyVersion: null, pathSnapshotSha256: null,
+    journeyId: null, resolutionPolicyVersion: null, pathSnapshotSha256: null, sessionPathSnapshotJson: null,
     sessionOrderId: null, sessionStatus: null, sessionStartingRouteId: null, sessionTerminalHopId: null,
     intentId: null, intentRouteId: null, intentSnapshotSha256: null,
     fulfilledEvidenceId: null, fulfilledEvidenceOrderId: null, fulfilledEvidenceAllocationId: null,
     fulfilledEvidenceJourneyId: null, fulfilledEvidenceRouteId: null, fulfilledEvidenceRouteIntentId: null,
     fulfilledEvidenceTerminalHopId: null, fulfilledEvidenceSnapshotSha256: null,
     hopId: null, hopIndex: null, routeId: null, predecessorHopId: null,
-    originalProductId: null, originalMerchantId: null, receivingProductId: null,
-    receivingMerchantId: null, canonicalProductId: null, manufacturingYear: null, routeStatus: null,
+    originalProductId: null, originalMerchantId: null, originalMerchantRole: null, receivingProductId: null,
+    receivingMerchantId: null, receivingMerchantRole: null, canonicalProductId: null, manufacturingYear: null, routeStatus: null,
   };
   let sqlSeen = "";
   const db = {
@@ -633,12 +633,13 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     receivingMerchantId: "db-executor", canonicalProductId: "db-canonical",
     manufacturingYear: "2025", routeStatus: "restock_notified" as const,
   }];
-  const digest = await sha256ForTest(buildStockoutRouteJourneySnapshot("db-policy-v1", hops));
+  const canonicalSnapshot = buildStockoutRouteJourneySnapshot("db-policy-v1", hops);
+  const digest = await sha256ForTest(canonicalSnapshot);
   const row = {
     orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
     orderProductId: "db-product-b", orderCanonicalProductId: "db-canonical",
     allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 1, fulfilledEventCount: 1,
-    journeyId: "db-journey", resolutionPolicyVersion: "db-policy-v1", pathSnapshotSha256: digest,
+    journeyId: "db-journey", resolutionPolicyVersion: "db-policy-v1", pathSnapshotSha256: digest, sessionPathSnapshotJson: canonicalSnapshot,
     sessionOrderId: "db-order", sessionStatus: "fulfilled", sessionStartingRouteId: "db-route",
     sessionTerminalHopId: "db-hop",
     intentId: "db-intent", intentRouteId: "db-route", intentSnapshotSha256: digest,
@@ -647,8 +648,8 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     fulfilledEvidenceRouteId: "db-route", fulfilledEvidenceRouteIntentId: "db-intent",
     fulfilledEvidenceTerminalHopId: "db-hop", fulfilledEvidenceSnapshotSha256: digest,
     hopId: "db-hop", hopIndex: 1, routeId: "db-route", predecessorHopId: null,
-    originalProductId: "db-product-a", originalMerchantId: "db-origin",
-    receivingProductId: "db-product-b", receivingMerchantId: "db-executor",
+    originalProductId: "db-product-a", originalMerchantId: "db-origin", originalMerchantRole: "merchant",
+    receivingProductId: "db-product-b", receivingMerchantId: "db-executor", receivingMerchantRole: "merchant",
     canonicalProductId: "db-canonical", manufacturingYear: "2025",
     routeStatus: "restock_notified" as const,
   };
