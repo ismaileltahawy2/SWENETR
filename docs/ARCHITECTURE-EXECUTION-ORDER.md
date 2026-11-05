@@ -11,7 +11,7 @@
 - Do not merge draft integration branches or treat code presence as verified behavior.
 - Prefer free/local tools and zero cash spend until a paid dependency is unavoidable and explicitly approved.
 - Preserve the founding milestone **2026-10-01 — “ولادة الفكرة واختيار الاسم”**.
-- Preserve the merchant-listed product price. The platform commission is calculated separately as 1% of gross sale value and is not a merchant price uplift.
+- Preserve the merchant-listed product price. The platform commission is calculated separately as 2.5% of gross sale value and is not a merchant price uplift.
 - Commission allocation policy: 50% project share, 20% registration-code referral, 20% transaction/sale referral, 10% Merchant Association. Apply the saved order-level commission snapshot and approved policy version; do not revive superseded 50/40/10 implementations.
 - Keep the project/owner entitlement outside TAHAWY and SWENETR currency restrictions; the owner/developer needs an explicit control to reallocate it.
 - TAHAWY, SWENETR units, live-currency wallets, and Budget Surplus remain separate accounting concepts and ledgers. No SWENETR buying/selling; issuance/mining stays deferred pending a lawful reviewed method.
@@ -57,7 +57,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate 1% from gross sale value using the approved rounding policy and safe integer bounds.
+1. Keep merchant-listed price unchanged; calculate 2.5% from gross sale value using the approved rounding policy and safe integer bounds.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
@@ -215,3 +215,14 @@ The local-only D1 harness now checks for the stockout route insert eligibility t
 ## 2026-10-28 — branch/PR inventory checkpoint
 
 GitHub API inventory returned 26 open pull requests, all drafts. Base/head branch relationships were captured; a complete changed-file overlap, check, conflict, and freshness review remains open. The largest dependent chain is #2 → #12 → #13 → #15/#17 → #18; #30 is based on #25; #8 is based on #7; #5 is based on #4. Separate overlapping candidates #15/#18/#21/#24/#25/#26/#30/#35 touch order, stock, pricing, and ledger invariants. #13 and #30/#29 contain historical rules that conflict with current approved policy (50/40/10 or automatic price uplift) and must not be integrated as written. #31's GitHub Actions workflow remains draft; CircleCI is the active path, and the planned GitHub Actions retest date remains 2026-11-02. No PR state was changed. The next Phase 0 task is file-level diff/migration dependency reconciliation before any integration.
+
+
+## Owner decision — retroactive commission rate replacement (2026-11-05)
+
+- The approved gross commission rate is **250 basis points (2.5%)**, replacing the former 100-basis-point (1%) rate for all eligible transactions, including historical orders.
+- The approved split is **50% project / 20% referral tree / 20% transaction referral / 10% Association**. The gross-rate identifier must remain separate from the split-rule identifier.
+- Cash commission uses integer minor units with round-half-up: `round_half_up(gross_minor × 250 / 10,000)`. TAHAWY uses exact integer arithmetic: `gross_minor × 2,500,000` at 100,000,000 TAHAWY per minor currency unit.
+- Historical order and allocation snapshots remain immutable evidence of the originally recorded transaction. Retroactive replacement must be represented by append-only, idempotent restatement entries linked to each source order/allocation. Do not overwrite or delete original financial facts.
+- Restatement must distinguish additional buyer receivable from cash actually collected; project entitlement; referral-tree and transaction-referral entitlements; Association pool and eligibility; TAHAWY precision; reserves; surplus; reversals; and amounts already paid or settled. Do not charge a buyer twice or report an uncollected receivable as cash.
+- Historical referral records whose former combined pool cannot be attributed to the new channels using verified evidence must be quarantined for review. Do not invent beneficiaries or retroactively fabricate referral paths.
+- **Activation gate:** full historical source-row inventory, idempotent preview, immutable adjustment schema, dry-run reconciliation, replay/duplicate tests, currency precision coverage, exact-SHA CI success, and exception review. Production execution remains blocked until an authorized database connection and verified backup are available.
