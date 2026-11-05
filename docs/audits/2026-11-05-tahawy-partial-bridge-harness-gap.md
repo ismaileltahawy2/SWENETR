@@ -72,6 +72,49 @@ The prototype's partial-insert source trigger currently checks that the referenc
 
 This is a harness limitation, not evidence that a live financial row was corrupted. No production bridge migration or writer is implemented by this test.
 
+
+## Corrective guard contract for a future migration
+
+A corrective migration must replace the existing trigger under the same name (drop/recreate; `CREATE TRIGGER IF NOT EXISTS` alone will not repair it). The intended predicate is fail-closed: every new claim must resolve to exactly one source row in the declared family, the source beneficiary must equal the claim account, and source status must be exactly `held`.
+
+Proposed trigger body for review (design only; not committed as a migration and not executed):
+
+```sql
+DROP TRIGGER IF EXISTS trg_tahawy_aggregation_claim_requires_held_source;
+
+CREATE TRIGGER trg_tahawy_aggregation_claim_requires_held_source
+BEFORE INSERT ON tahawy_aggregation_book_entries
+WHEN NEW.entry_kind = 'claim'
+ AND NOT (
+   (
+     NEW.source_entitlement_type = 'referral_tree_reward'
+     AND EXISTS (
+       SELECT 1
+       FROM referral_tree_rewards r
+       WHERE r.id = NEW.source_entitlement_id
+         AND r.beneficiary_user_id = NEW.account_user_id
+         AND r.status = 'held'
+     )
+   )
+   OR
+   (
+     NEW.source_entitlement_type = 'association_reward_tahawy'
+     AND EXISTS (
+       SELECT 1
+       FROM association_reward_tahawy r
+       WHERE r.id = NEW.source_entitlement_id
+         AND r.merchant_id = NEW.account_user_id
+         AND r.status = 'held'
+     )
+   )
+ )
+BEGIN
+  SELECT RAISE(ABORT, 'TAHAWY aggregation claim requires exact held source beneficiary');
+END;
+```
+
+The corrected trigger must be applied after the existing 0116 migration and tested together with 0117 and 0119. The integration harness should then switch the three documented gap-reproduction cases into rejection assertions. A production migration must also account for any source-state transition race under D1 transactions; this SQL design alone is not concurrency proof.
+
 ## Required next test-harness work
 
 1. Build disposable source fixtures with the real columns and required foreign-key parents for referral-tree and Association rewards. Do not silently substitute reduced source tables.
