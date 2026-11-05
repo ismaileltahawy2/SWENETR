@@ -2315,3 +2315,14 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Added a database-level 0153 trigger to block inconsistent or legacy snapshotless fulfillment, in addition to API-level validation and 0154 allocation-to-snapshot matching.
 - The migration test covers valid buyer-paid snapshot plus matching allocation, legacy accepted order, and deliberately corrupted buyer payable amount. Local D1 apply-twice smoke test and adaptation guard require the trigger.
 - No legacy order backfill, production migration, payment collection, payout, or historical restatement was performed.
+
+
+## 2026-11-05 — Referral settlement evidence boundary review and accrual completeness hardening
+
+- Static source review of `getOwnerReferralSettlementEvidencePreview`, `loadVerifiedReferralAncestry`, `resolveVerifiedReferralAncestry`, `buildVerifiedReferralAttributionPlan`, and the Worker/local-D1 RPC security harness found a completeness gap: the preview counted four component-accrual rows but selected and validated only the two referral rows. Project and Association accrual facts were not individually bound into the preview evidence digest.
+- Corrected the reader to load all four canonical component keys (`project`, `referral_tree`, `transaction_referral`, `association`) and validate uniqueness, allocation/order binding, currency, held status, rule version, deterministic idempotency key, and exact TAHAWY amount against the persisted allocation snapshot.
+- The pure referral planner still receives only the two referral components it consumes; the evidence digest now binds all four component rows.
+- Added a Worker/local-D1 adversarial test that tampers with the project component idempotency key and requires `component_accrual_mismatch` with unchanged financial state.
+- Implementation commit `c812adc543a5815015d0672c45e62b3a9fec0083`: exact-head CircleCI `ci/circleci: verify = success`.
+- Adversarial-test commit `99b54450e8d178c1cd54c66501eabf9869f430e6`: exact-head CircleCI `ci/circleci: verify = failure` (run #4532). The CircleCI page requires authentication; the failing assertion/log is not available through the connected read path. Do not infer the failure cause or mark the new test passed.
+- **Boundary remains closed:** the endpoint is owner-only and read-only. No reward writer, reserve reclassification, settlement header, payout, historical restatement, cash collection, or production database mutation was added. Before writer work, diagnose #4532, pass the adversarial test on the exact head, then review atomic transaction/rollback, concurrent duplicate attempts, idempotency, and reserve conservation for the proposed writer.
