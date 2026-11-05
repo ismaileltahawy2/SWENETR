@@ -75,7 +75,7 @@ function insertAllocation(db: Database, orderId: string, grossMinor: number) {
 }
 
 function currentAllocation(grossMinor: number) {
-  return calculateFixedCommissionComponents(calculateCommissionMinor(grossMinor));
+  return { grossMinor, ...calculateFixedCommissionComponents(calculateCommissionMinor(grossMinor)) };
 }
 
 test("legacy order inserts preserve their previous payable-total commission basis", () => {
@@ -199,7 +199,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
   try {
     const orderId = "merchant-listed-order";
     const orderPrice = calculateMerchantListedOrderPrice(50_000, 3);
-    const allocation = calculateCommissionAllocation(orderPrice.commissionBasisMinor);
+    const allocation = currentAllocation(orderPrice.commissionBasisMinor);
 
     db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,'accepted')")
       .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
@@ -210,7 +210,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
     expect(db.query("SELECT unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
     expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id=?").get(orderId))
-      .toEqual({ gross_minor: 150_000, commission_minor: 1_500, project_share_minor: 750, referral_share_minor: 600, association_pool_minor: 150 });
+      .toEqual({ gross_minor: 150_000, commission_minor: 3_750, project_share_minor: 1_875, referral_share_minor: 1_500, association_pool_minor: 375 });
   } finally {
     db.close();
   }
