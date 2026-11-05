@@ -365,3 +365,48 @@ The partial-reversal helper's currency-definition version input must be sourced 
 Minor-unit source reversals remain blocked where the source has NULL precision provenance. TAHAWY-native compensation uses TAHAWY integer strings and must preserve source precision/FX provenance as context; it requires its own exact database-enforcement solution and separately versioned legacy 0072/0079 terminal-state bridge. No source status transition is part of an evidence-only reversal writer.
 
 This blueprint is a design proposal for owner review. It does not authorize a production migration or writer change.
+
+
+## Product → order → fulfillment allocation: exact writer and guard trace — 2026-11-05
+
+**Scope:** exact-branch inspection of `src/lib/api/commerce.functions.ts` and migrations `0002`, `0005`, `0006`, `0009`, `0061`, `0062`, `0083`, and `0151`. This is source evidence and design clarification only.
+
+### Product creation
+
+- `products` currently stores `price_minor` and `currency`; migration `0002` has no precision exponent or currency-definition release columns.
+- `createProduct` validates the major-unit price with exponent literal `2`, converts it again with `majorToMinorUnits(price, 2)`, and inserts literal `EGP`. The request cannot select currency or precision.
+- The correct first implementation boundary is therefore server-owned product creation: resolve one supported immutable definition, convert with that definition's exponent, and persist the exact tuple with the product price. Do not accept exponent/release values from the browser. Until a definition registry/release is explicitly approved and active, preserve the current EGP-only behavior; this audit does not authorize activation.
+
+### Order placement and retry semantics
+
+- `placeOrder` reads product price/currency from the database, computes payable unit/total and commission basis, then atomically decrements stock and inserts the order with `unit_price_minor`, `total_minor`, `commission_basis_minor`, and `currency`. The product's precision tuple is absent, so no tuple can currently be propagated.
+- The order insert's conditional stock update checks product owner, price, currency and canonical identity against the values previously read. Extend this predicate to the exact product precision tuple so a concurrent product-definition change cannot create an order with a stale or mixed snapshot.
+- Migration `0009` enforces total = unit price × quantity and blocks attribution changes after allocation. Migration `0061` requires commission basis to equal the merchant-listed sale total. Migration `0062` freezes the commercial order snapshot from creation (apart from the documented legacy commission-basis initialization). Add all three tuple fields to the immutable snapshot predicate and to the product/order consistency guards.
+- The initial and concurrent idempotency reads currently return amount and currency but no precision tuple. The retry must continue returning the original order snapshot even if the product listing later changes; it must never reconstruct the prior order's precision from the current product row or current registry. Add tuple fields to the stored order/readback result and verify them against the original order/allocation where the operation requires financial proof.
+
+### Fulfillment and allocation
+
+- The fulfillment handler reads the accepted order's amount, commission basis and currency, then creates `commission_allocations` and changes the order to fulfilled in one D1 batch. Allocation creation currently copies `order.currency` and `order.commission_basis_minor`, but has no precision exponent or definition release.
+- Migration `0005` establishes the allocation as the authoritative sale-level financial snapshot and creates Association reward and commission reserve tables. Its allocation and reserve schemas have no precision tuple. Migration `0034/0035` protect allocation facts; `0083` constrains each allocation amount to an exact safe integer. Extend the immutable field lists and insert guards to cover the tuple.
+- Migration `0151` records commission rate basis points and rate version. This is a separate policy dimension and must not be reused as a currency-definition release.
+- The same fulfillment batch writes four TAHAWY component-accrual rows, referral reserve, Association minor-unit rewards, Association TAHAWY rewards, Association TAHAWY remainder surplus, Association reserve, and minor-unit Budget Surplus. Every amount-bearing row must carry the exact source-sale tuple or have a database-enforced immutable FK path to a parent that carries it. For a uniform audit/reversal contract, prefer explicit tuple columns on each independent source earning/reserve row; evidence-only rows should inherit through their exact parent FK and should not acquire artificial money fields.
+- The allocation insert, order fulfilled transition, all component accruals, reserves, Association rewards, Budget Surplus rows, route fulfillment evidence, and commission audit event are already staged in one atomic D1 batch with readback recovery. Add tuple equality checks to this batch's guards and readback without splitting the transaction or weakening existing route/commission conservation checks.
+
+### Additional schema boundary
+
+The base `commission_reserves` row currently stores allocation FK, bucket, amount, reason and status, but not currency or precision. Its exact allocation FK is a reliable lineage pointer only while the allocation remains immutable and queryable; the partial-reversal contract separately requires each reserve source fact to preserve its own immutable tuple so a reserve reversal can prove source context without runtime inference. Keep reserve currency/exponent/release copied from the allocation at creation and enforce exact equality in the DB.
+
+The current product/order/allocation chain is EGP-only in the creation API, but that does not make the hard-coded exponent a permanent currency authority. Do not silently widen accepted currencies. New tuple-bearing writes require the reviewed supported-definition source, immutable release identity, and negative tests for unknown legacy rows and mismatched releases.
+
+### Required coordinated test cases
+
+1. Create an EGP product using only server-owned definition data; reject a missing or unsupported release and reject client attempts to override currency precision.
+2. Create an order and prove product→order equality for currency, exponent and release; mutate the product listing afterward and prove the existing order remains unchanged.
+3. Race product price/currency-definition updates against order placement; the conditional stock/order batch must either use one exact product tuple or roll back stock and order together.
+4. Retry the same idempotency key after the product listing changes; return the original order and its exact stored tuple, with no second stock decrement.
+5. Fulfill an order and prove exact tuple propagation into allocation, component accruals, referral reserve, Association reward/reserve, and both minor-unit and TAHAWY Budget Surplus contexts.
+6. Reject allocation/child tuple mismatch, exponent mismatch, release mismatch, and attempts to mutate tuple fields after insert.
+7. Preserve existing commission-rate 100bp/250bp version checks independently from currency release checks.
+8. Prove fulfillment lost-ack readback compares all tuple-bearing rows and remains atomic under injected failure; no SQL numeric aggregate or JavaScript Number is used for financial conservation.
+
+**Implementation gate:** this trace is now specific enough to draft a coordinated schema/writer/test proposal, but not enough to activate it. The exact definition source and supported-release approval remain prerequisites. No runtime code, migration, fixture, product, order, allocation, reserve, reward, payout, or production data was changed.
