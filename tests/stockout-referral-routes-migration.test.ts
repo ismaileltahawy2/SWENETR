@@ -1984,3 +1984,103 @@ test("journey hop schema requires append idempotency keys and caps the chain at 
     db.close();
   }
 });
+
+
+test("journey hop append keys are unique and one predecessor cannot fork", () => {
+  const db = createDatabase();
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query("UPDATE products SET stock=0 WHERE id='receiver-product'").run();
+
+    for (const [index, id] of ["merchant-b-sale-1", "merchant-b-sale-2", "merchant-b-sale-3"].entries()) {
+      db.query(
+        `INSERT INTO orders
+          (id, product_id, merchant_id, customer_name, customer_phone,
+           delivery_address, quantity, unit_price_minor, total_minor,
+           commission_basis_minor, currency, canonical_product_id,
+           idempotency_key, status)
+         VALUES (?, 'receiver-product', 'merchant-b', 'Test Customer',
+           '01000000000', 'Test Address', 1, 10000, 10000, 10000,
+           'EGP', 'canonical-1', ?, 'accepted')`,
+      ).run(id, `merchant-b-sale-key-${index + 1}`);
+      db.query(
+        `INSERT INTO commission_allocations
+          (id, order_id, idempotency_key, currency, gross_minor,
+           commission_minor, project_share_minor, referral_share_minor,
+           association_pool_minor)
+         VALUES (?, ?, ?, 'EGP', 10000, 100, 50, 40, 10)`,
+      ).run(`merchant-b-allocation-${index + 1}`, id, `merchant-b-allocation-key-${index + 1}`);
+      db.query("UPDATE orders SET status='fulfilled' WHERE id=?").run(id);
+    }
+
+    insertRoute(db, {
+      id: "route-2",
+      originalProductId: "receiver-product",
+      originalMerchantId: "merchant-b",
+      receivingProductId: "receiver-product-c",
+      receivingMerchantId: "merchant-c",
+      attemptNo: 1,
+      idempotencyKey: "route-2-idempotency",
+    });
+    markRouteNotified(db, "route-2");
+
+    db.query(
+      `INSERT INTO stockout_route_chain_sessions
+        (id,starting_route_id,idempotency_key,resolution_policy_version)
+       VALUES ('journey-append','route-1','journey-append-key','route-resolution-v1')`,
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-append-hop-1','journey-append',1,'route-1',NULL,
+         'origin-product','merchant-a','receiver-product','merchant-b',
+         'canonical-1','2025','restock_notified')`,
+    ).run();
+
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot,append_idempotency_key)
+       VALUES ('journey-append-hop-2','journey-append',2,'route-2',
+         'journey-append-hop-1','receiver-product','merchant-b',
+         'receiver-product-c','merchant-c','canonical-1','2025',
+         'restock_notified','stockout-journey-hop:key-2')`,
+    ).run();
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot,append_idempotency_key)
+       VALUES ('journey-append-fork','journey-append',3,'route-1',
+         'journey-append-hop-1','receiver-product','merchant-b',
+         'receiver-product-c','merchant-c','canonical-1','2025',
+         'restock_notified','stockout-journey-hop:key-3')`,
+    ).run()).toThrow(/UNIQUE constraint failed/);
+
+    expect(() => db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot,append_idempotency_key)
+       VALUES ('journey-append-key-reuse','journey-append',3,'route-1',
+         'journey-append-hop-2','receiver-product-c','merchant-c',
+         'receiver-product-d','merchant-d','canonical-1','2025',
+         'restock_notified','stockout-journey-hop:key-2')`,
+    ).run()).toThrow(/UNIQUE constraint failed/);
+
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-append'",
+    ).get()).toEqual({ count: 2 });
+  } finally {
+    db.close();
+  }
+});
