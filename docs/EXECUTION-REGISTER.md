@@ -2749,3 +2749,11 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] Exact-head CircleCI verification for the latest reader/test changes is pending; no test success is claimed until the exact commit reports success.
 - [ ] The reader is not yet called by the fulfillment writer. Vertical ancestry role semantics still require a product-level resolution: current `referral_tree_edges` do not snapshot roles, and the V3 loader currently requires every ancestor to have the same current role as the order principal. Do not activate until this is either confirmed as policy or replaced with immutable edge-role evidence.
 - [ ] V3 schema remains design-only. No allocation-table rebuild, production migration, V3 writer/replay activation, reserve reclassification, settlement, payout, historical restatement, or deployment was performed.
+
+
+### Exact-head CI verification — V3 persisted horizontal reader — 2026-11-06
+
+- [x] `ci/circleci: verify = success` for code/test commit `470e624029ec29044a2e4349a276a5b83efc8503`.
+- [x] `ci/circleci: verify = success` for exact branch-head documentation commit `78a5267bea87d6c23cdbd7f321b1ef737d72b58d`.
+- [x] The verified code change includes the single-query persisted horizontal merchant evidence reader and its verified-present, verified-absent, and fail-closed regression cases.
+- [ ] CI verifies the repository's configured pipeline only; no claim is made that a populated V3 migration or live writer/replay/settlement path has been tested.
