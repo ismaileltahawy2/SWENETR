@@ -334,7 +334,7 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 
 ## Latest working-branch verification — 2026-11-05
 
-- Exact branch head at this checkpoint: `8788e428aece8fbfc65bda7f4d599cbc61469b74`.
+- Exact branch head at this checkpoint: `d5baeccb93a2c55afb5427ba9cc4cfb75b1c0a65`.
 - Exact-head combined status: CircleCI `ci/circleci: verify = success`.
 - This checkpoint includes buyer-paid 2.5% order snapshots, owner-only persisted/read-only historical restatement previews, paginated batch preview, and an actual Worker/D1 checkout assertion for the separate buyer fee and buyer payable total. CircleCI ran the full test suite, adaptation/UI checks, local D1 apply-twice smoke test, Worker build and RPC harness.
 - This does not establish production D1 concurrency, production migration, payment collection, payouts, or historical financial restatement.
