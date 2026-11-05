@@ -939,12 +939,13 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     gross_minor:number|null;commission_minor:number|null;project_share_minor:number|null;association_pool_minor:number|null;
     allocation_currency:string|null;referral_share_minor:number|null;referral_tree_share_minor:number|null;
     transaction_referral_share_minor:number|null;referral_tree_share_tahawy:string|null;
-    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
+    transaction_referral_share_tahawy:string|null;rule_version:string|null;commission_rate_rule_version:string|null;allocation_count:number;component_accrual_count:number;route_intent_count:number;route_session_count:number;route_fulfilled_evidence_count:number;
   }>();
   if (!source) return { ok: false as const, message: "الطلب غير موجود." };
   if (source.allocation_count !== 1 || !source.allocation_id) {
     return { ok: false as const, reason: "allocation_mismatch" as const };
   }
+  if (source.component_accrual_count !== 4) return { ok: false as const, reason: "component_accrual_mismatch" as const };
   if (source.route_intent_count > 1
     || (source.route_intent_count === 0 && (source.route_session_count > 0 || source.route_fulfilled_evidence_count > 0))) {
     return { ok: false as const, reason: "journey_mismatch" as const };
@@ -966,12 +967,12 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
   ) return { ok: false as const, reason: "allocation_mismatch" as const };
 
   const [accrualResult,reserveResult,journeyResult,edgeResult] = await Promise.all([
-    db.prepare(`SELECT component_key,allocation_id,order_id,currency,status,amount_tahawy,rule_version
+    db.prepare(`SELECT component_key,allocation_id,order_id,currency,status,amount_tahawy,rule_version,idempotency_key
       FROM commission_component_accruals
       WHERE allocation_id=? AND component_key IN ('referral_tree','transaction_referral')
       ORDER BY component_key`).bind(source.allocation_id).all<{
         component_key:"referral_tree"|"transaction_referral";allocation_id:string;order_id:string;
-        currency:string;status:string;amount_tahawy:string;rule_version:string;
+        currency:string;status:string;amount_tahawy:string;rule_version:string;idempotency_key:string;
       }>(),
     db.prepare(`SELECT id,allocation_id,bucket_key,reason,status,amount_minor
       FROM commission_reserves WHERE allocation_id=? AND bucket_key='referral'`).bind(source.allocation_id).all<{
@@ -1101,7 +1102,7 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
       ruleVersion:source.rule_version ?? ""},
     componentAccruals:(accrualResult.results ?? []).map(x=>({
       componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
-      status:x.status,amountTahawy:x.amount_tahawy,ruleVersion:x.rule_version,
+      status:x.status,amountTahawy:x.amount_tahawy,idempotencyKey:x.idempotency_key,ruleVersion:x.rule_version,
     })),
     referralReserve:reserves.length === 1 ? {
       id:reserves[0].id,
