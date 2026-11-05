@@ -668,6 +668,32 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   expect(result.recipientIdsInJourneyOrder).toEqual(["db-origin"]);
   expect(result.evidence.beneficiaryIds).not.toContain("db-executor");
   expect(result.journeyId).toBe("db-journey");
+
+  const wrongRoleDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [{ ...row, originalMerchantRole: "customer" } as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const wrongRole = await loadReferralV3HorizontalMerchantEvidence(
+    wrongRoleDb, "db-order", "db-allocation", "db-executor",
+  );
+  expect(wrongRole.evidence.state).toBe("unverified");
+
+  const tamperedSnapshotDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [{ ...row, sessionPathSnapshotJson: "{}" } as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const tamperedSnapshot = await loadReferralV3HorizontalMerchantEvidence(
+    tamperedSnapshotDb, "db-order", "db-allocation", "db-executor",
+  );
+  expect(tamperedSnapshot.evidence.state).toBe("unverified");
 });
 
 test("V3 horizontal merchant evidence binds the verified persisted route and excludes the executor", async () => {
