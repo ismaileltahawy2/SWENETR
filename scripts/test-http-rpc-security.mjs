@@ -332,6 +332,28 @@ VALUES
    'accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
    'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
    'commission-split-v2-50-20-20-10',25,25,0,1025,1000,'rpc-settlement-customer');
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-settlement-positive-customer','Referral Tree Settlement Fixture Customer','rpc-settlement-positive@example.invalid','unused','unused','customer');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-referral-tree-settlement','rpc-merchant-a','RPC referral tree settlement fixture',1000,'EGP',4,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+   unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+   commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+   commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+   commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+   seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id)
+VALUES
+  ('rpc-order-referral-tree-settlement','rpc-product-referral-tree-settlement','rpc-merchant-a',
+   'Referral Tree Customer','01000000010','Local test only',1,1000,1000,1000,'EGP',
+   'accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+   'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+   'commission-split-v2-50-20-20-10',25,25,0,1025,1000,'rpc-settlement-positive-customer');
+INSERT INTO referral_tree_edges
+  (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version)
+VALUES
+  ('rpc-settlement-positive-edge','rpc-merchant-b','rpc-settlement-positive-customer',
+   'RPC-SETTLEMENT-POSITIVE','verified','referral-tree-v1-parent-half-child');
 `]);
 
   const stockoutSalesSeedPath = join(tempDir, "stockout-sales-seed.sql");
@@ -1579,6 +1601,36 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Referral settlement replay duplicated a held destination or changed the reserve: before=" + materializedReferralState + " after=" + materializedReferralStateAfterRetry);
   }
   console.log("[http-rpc-security] held referral materialization passed owner access, injected atomic rollback, concurrent exact-once creation, replay readback and reserve-preservation checks.");
+
+  const positiveTreeFulfillment = await postServerFunction(id, {
+    orderId: "rpc-order-referral-tree-settlement", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (positiveTreeFulfillment.response.status >= 500
+    || !(positiveTreeFulfillment.okValue?.t === 2 && positiveTreeFulfillment.okValue?.s === 2)) {
+    throw new Error("Verified-ancestry settlement fixture did not fulfill: " + positiveTreeFulfillment.body.slice(0, 1000));
+  }
+  const positiveTreeMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: "rpc-order-referral-tree-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (positiveTreeMaterialization.response.status >= 500
+    || !positiveTreeMaterialization.body.includes('"heldTreeRewardCount":1')
+    || !positiveTreeMaterialization.body.includes('"heldTransactionRewardCount":0')
+    || !positiveTreeMaterialization.body.includes('"heldSurplusCount":1')) {
+    throw new Error("Verified registration ancestry was not materialized as one held tree reward plus transaction-channel surplus: " + positiveTreeMaterialization.body.slice(0, 1200));
+  }
+  const positiveTreeState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT status FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT beneficiary_user_id||':'||child_user_id||':'||depth_from_root||':'||amount_minor||':'||status FROM referral_tree_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards WHERE order_id='rpc-order-referral-tree-settlement')||'|'||(SELECT amount_minor||':'||reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND b.bucket_key='referral')||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id='rpc-order-referral-tree-settlement' AND r.bucket_key='referral') AS state;"]);
+  if (!positiveTreeState.includes("committed|2|rpc-merchant-b:rpc-settlement-positive-customer:0:5:held|0|5:no_referral_attribution|5:reserved")) {
+    throw new Error("Verified vertical referral entitlement, transaction-channel surplus or reserve preservation diverged: " + positiveTreeState);
+  }
+  const positiveTreeReplay = await postServerFunction(referralMaterializeId,
+    { orderId: "rpc-order-referral-tree-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (positiveTreeReplay.response.status >= 500 || !positiveTreeReplay.body.includes('"repeated":true')) {
+    throw new Error("Positive tree settlement replay did not return the exact committed result: " + positiveTreeReplay.body.slice(0, 1000));
+  }
+  console.log("[http-rpc-security] verified vertical referral beneficiary was materialized as a held reward with immediate-child identity; transaction component was separately conserved to Budget Surplus.");
+
 
 
   const failedFulfillment = await postServerFunction(id, { orderId: "rpc-order-fulfill-failure", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
