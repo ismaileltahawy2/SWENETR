@@ -333,3 +333,13 @@ The existing HTTP harness already demonstrates same-key concurrent settlement fo
 ### D. Gate to implementation and release
 
 Do not add a production migration, RPC endpoint, or persistent writer until the source table/claim schema and the above contract are reviewed against all source families. Once implemented, require the full local Worker/D1 HTTP harness, existing unit suite, typecheck/build, and exact-head CircleCI success. Keep the PR draft until the implementation is reviewed; no production migration rollout or financial movement is authorized by these tests.
+
+
+### Schema compatibility findings — must be resolved before migration design
+
+Inspection of migration `0072_tahawy_aggregation_book.sql` adds two constraints to the implementation gate:
+
+- `tahawy_aggregation_book_entries.idempotency_key` is currently globally UNIQUE, not scoped to a claim. If the partial-compensation API promises that the same client key is independent across claims, it must use its own compensation table with `UNIQUE(claim_entry_id, idempotency_key)` (as the test-only bridge does), or explicitly revise that promise. Do not silently reuse the global claim-book key.
+- The original claim-book schema permits exactly one legacy `reversal` per claim through `uq_tahawy_aggregation_single_reversal`, and its reversal trigger requires the reversal amount and all source/FX snapshots to equal the entire original claim. Partial rows therefore must remain a distinct append-only evidence family; they cannot be represented as multiple legacy reversal entries without a deliberate schema redesign.
+
+The existing claim row contains exact `amount_tahawy`, `source_amount_minor`, `source_currency`, `source_minor_digits`, account/source identity, route choice, and FX snapshot context. The production writer must bind every field it relies on to the claim and source rows, and must not fabricate a source precision release/version absent from the actual source schema. The bridge's fixture-only `minor_digits` source columns are not proof that production entitlement tables carry those columns.
