@@ -1274,7 +1274,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
     ).run();
 
     for (const file of readdirSync(migrationDir)
-      .filter((name) => /^\\d+_.*\\.sql$/.test(name)
+      .filter((name) => /^\d+_.*\.sql$/.test(name)
         && Number(name.slice(0, 4)) >= 122
         && Number(name.slice(0, 4)) <= 123)
       .sort()) {
