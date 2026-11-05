@@ -2225,7 +2225,7 @@ VALUES
     "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held');",
     "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held');",
     "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-referral-wrong-beneficiary','referral_tree_reward','rpc-referral-held','rpc-beneficiary-b','1000','100','EGP'),('rpc-source-association-valid','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-link','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP');",
-  ].join("\\n");
+  ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sourceLineageSeed]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-referral-valid-row','rpc-source-referral-valid','1','source-referral-valid'),('rpc-source-association-valid-row','rpc-source-association-valid','1','source-association-valid');"]);
@@ -2241,7 +2241,7 @@ VALUES
   );
   const sourceLineageState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-wrong-beneficiary')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-wrong-link');"]);
-  if (!/1\\|1\\|0\\|0/.test(sourceLineageState)) {
+  if (!/1\|1\|0\|0/.test(sourceLineageState)) {
     throw new Error("D1 source-lineage trigger accepted a mismatched beneficiary or Association pool join: " + sourceLineageState);
   }
   console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected a wrong beneficiary plus a broken Association allocation join.");
