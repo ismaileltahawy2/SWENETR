@@ -573,3 +573,8 @@ Local D1 migration smoke checks now assert that the column exists and that the d
 ### Immutable referral policy snapshot guard — 2026-11-05
 
 Added migration `0156_commission_referral_channel_rule_version_immutable.sql`. The stored channel rule version is now immutable after allocation creation, preventing direct SQL or later application code from rewriting a historical allocation from V1 to V2 (or vice versa). The local D1 smoke suite checks that the trigger exists, and the Worker RPC security suite attempts a direct mutation of a committed V2 allocation and requires the database trigger to reject it. This remains local disposable-D1 verification only.
+
+
+### New-allocation policy enforcement — 2026-11-05
+
+Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`. V1 remains available only as the read/replay interpretation for pre-existing allocations; every newly inserted commission allocation must explicitly carry V2. This prevents an older or incomplete writer from silently creating new fixed-10/10 rows through the V1 database default. The local D1 migration smoke suite asserts the insert-guard trigger exists.
