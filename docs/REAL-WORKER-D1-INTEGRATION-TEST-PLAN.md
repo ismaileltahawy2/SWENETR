@@ -164,3 +164,13 @@ Extended the built Worker/D1 harness to verify:
 - before/after counts for allocation, preview header/component, reserve, and beneficiary/surplus ledgers remain identical.
 
 Exact branch head `d9933d2e16109693de4d992fd1cf8fe4f724108e` passed CircleCI, including the actual Worker/D1 RPC harness. This test has no legacy v1 source allocation in the fixture, so it verifies authorization, missing-source rejection, and no-write behavior—not a populated historical restatement calculation.
+
+
+## Populated historical restatement preview — Worker/D1 pass (2026-11-05)
+
+- Seeded a synthetic pre-migration fulfilled v1 allocation (EGP gross 1,000; 1% commission 10) in the disposable local D1 database. The fixture temporarily bypasses two current guards only during setup, then restores them before Worker execution.
+- Actual owner batch GET returned the source; non-owner was denied; no rows changed.
+- Actual owner POST persisted one header and five component rows; reconciliation view returned `balanced` and exact `1|5|balanced|1000|10|25|15` (1% 10 → 2.5% 25; delta 15).
+- Duplicate POST reused the same preview and did not duplicate rows. All financial ledger counts remained unchanged before/after.
+- Exact head `dcfb13936833e0537bb86787df33d59a33aec6de`: CircleCI `ci/circleci: verify = success`.
+- Evidence is limited to one synthetic EGP fixture. No real historical allocations, cash, beneficiary payables, or payouts were altered.
