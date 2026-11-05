@@ -380,8 +380,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const order = await db.prepare("SELECT id,total_minor,commission_basis_minor,currency,referral_code,status,canonical_product_id,customer_user_id FROM orders WHERE id=? AND merchant_id=?").bind(data.orderId,user.id).first<{id:string;total_minor:number;commission_basis_minor:number;currency:string;referral_code:string|null;status:string;canonical_product_id:string|null;customer_user_id:string|null}>();
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
-      // Keep the legacy rounded minor-unit total required by existing order constraints,
-      // but snapshot the 2.5% commission and its fixed 50/20/20/10 components in TAHAWY.
+      // Calculate the gross fee independently; the four-way split is versioned separately.
       const commissionMinor = calculateCommissionMinor(order.commission_basis_minor);
       const allocation = calculateFixedCommissionComponents(commissionMinor);
       const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
