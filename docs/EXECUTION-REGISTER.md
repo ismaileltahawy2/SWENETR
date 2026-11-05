@@ -2019,3 +2019,16 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Explicitly excluded unsupported rejected/returned/refunded/expired states and kept unresolved policy gates visible.
 - [ ] No migration, journey resolver, session writer, cancellation/fulfillment runtime change, or new lifecycle test implemented in this refinement.
 - [ ] Next implementation gate: design migration constraints and Worker/D1 injected-failure test harness for session/order binding and terminalization before changing runtime code.
+
+## Journey schema implementation evidence — 2026-11-05
+
+- [x] Added migration 0136: order-scoped journey sessions, ordered hops, append-only journey events.
+- [x] Added nullable journey/terminal-hop/snapshot-hash references to legacy route intent and fulfilled-evidence tables; no inferred backfill.
+- [x] Added DB guards for exact same-session predecessor handoff, contiguous hop indexes, canonical identity/year continuity, max four merchant positions, and immutable journey facts.
+- [x] Added SQLite migration regressions for shared reusable-edge reuse, invalid handoff rejection, and append-only facts.
+- [x] CircleCI verify passed for commit 4de6bcca8daf9237903a08f3200b0a324228ab4e.
+- [ ] Runtime resolver and multi-hop path snapshot construction not implemented.
+- [ ] placeOrder does not yet bind a journey session or snapshot.
+- [ ] Cancellation and fulfillment handlers do not yet transition journey sessions.
+- [ ] Worker/D1 failure-injection, cross-customer runtime isolation, concurrency, and rollback tests remain outstanding.
+- [ ] No production/preview migration or financial settlement was run.
