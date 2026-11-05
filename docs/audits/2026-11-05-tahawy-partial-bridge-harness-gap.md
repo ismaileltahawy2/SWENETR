@@ -189,3 +189,8 @@ The focused harness still executes real migrations 0072 and 0079, then installs 
 ### Source-schema alignment correction
 
 A follow-up comparison against the actual source schema showed that `referral_tree_rewards` does not persist a TAHAWY amount column; it stores the live-currency minor amount and currency. The harness was corrected not to invent that field for referral sources or compare a converted claim TAHAWY amount against a nonexistent source fact. For Association, the source reward does carry its TAHAWY amount, so the fixture retains that comparison. The fixture's `minor_digits` value remains an explicit test contract only: production source rows do not currently carry the immutable precision-release tuple, and this harness cannot close that blocker.
+
+
+### Association negative-fixture isolation
+
+The additional Association precision-mismatch cases each use a distinct held source row. This is necessary because the real aggregation book has a unique claim index per source entitlement; reusing one source row in the same test would make the second claim fail at the uniqueness constraint before exercising the intended mismatch guard. The focused partial-compensation harness now contains 20 cases.
