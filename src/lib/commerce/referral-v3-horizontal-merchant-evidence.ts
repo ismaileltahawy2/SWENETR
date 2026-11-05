@@ -276,7 +276,7 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         (SELECT COUNT(*) FROM stockout_route_order_intents ix WHERE ix.order_id=o.id) AS routeIntentCount,
         (SELECT COUNT(*) FROM stockout_route_chain_sessions sx WHERE sx.order_id=o.id) AS journeyCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
-          WHERE ex.order_id=o.id AND ex.to_status='fulfilled') AS fulfilledEventCount,
+          WHERE ex.order_id=o.id AND ex.journey_id=s.id AND ex.to_status='fulfilled') AS fulfilledEventCount,
         s.id AS journeyId,
         s.resolution_policy_version AS resolutionPolicyVersion,
         s.path_snapshot_sha256 AS pathSnapshotSha256,
