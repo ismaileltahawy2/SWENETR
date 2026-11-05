@@ -531,6 +531,31 @@ export const createOrderReportingConversion = createServerFn({ method: "POST" })
     return { ok: false as const, message: "لقطة سعر الصرف غير موجودة أو لا تطابق عملة الطلب الأصلية." };
   }
   try {
+    const existing = await findExistingCurrencyConversionForRetry(
+      db as unknown as CurrencyConversionDatabase,
+      {
+        purpose: "reporting",
+        referenceType: "order",
+        referenceId: order.id,
+        rateSnapshotId: snapshot.id,
+        sourceAmountMinor,
+        sourceCurrency: order.currency,
+        targetCurrency: snapshot.target_currency,
+      },
+    );
+    if (existing) {
+      return {
+        ok: true as const,
+        outcome: "reused" as const,
+        conversionId: existing.id,
+        targetAmountMinor: existing.targetAmountMinor.toString(),
+        targetCurrency: existing.targetCurrency,
+      };
+    }
+  } catch {
+    return { ok: false as const, message: "يوجد تحويل سابق متعارض مع بيانات الطلب أو لقطة الصرف؛ يلزم فحصه دون إعادة احتساب." };
+  }
+  try {
     const sourceMinorDigits = getCurrencyMinorDigits(order.currency);
     const targetMinorDigits = getCurrencyMinorDigits(snapshot.target_currency);
     const rateScaled = BigInt(snapshot.rate_scaled);
