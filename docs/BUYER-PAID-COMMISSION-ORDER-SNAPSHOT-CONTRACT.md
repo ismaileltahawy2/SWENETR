@@ -1,0 +1,86 @@
+# Buyer-Paid 2.50% Commission — Order Snapshot Contract
+
+**Status:** Approved-policy implementation contract; not yet integrated into order persistence or checkout.  
+**Scope:** Ordinary completed sales only. Auction policy remains separately gated.
+
+## 1. Governing policy
+
+- Commission is **2.50% of eligible gross sale value**, calculated from the merchant-listed sale amount before commission.
+- The **buyer bears the entire commission**. Seller commission contribution is zero.
+- The merchant-listed product price remains unchanged and visible as its own line.
+- The buyer sees the commission as a separate fee line before confirming the order.
+- Buyer payable amount is gross sale value plus the separate commission.
+- Internal distribution of the total commission remains 50% project / 20% registration-referral tree / 20% transaction referral / 10% Association. Payer responsibility does not change component allocation.
+- Calculate the fee once on the full order gross using integer minor units and half-up rounding. Do not round per unit, calculate from profit, or apply the rate to a total that already includes the fee.
+
+## 2. Existing schema invariant that must remain intact
+
+Current migration \`0009_order_snapshot_integrity.sql\` requires:
+
+\`orders.total_minor = orders.unit_price_minor * orders.quantity\`
+
+Current order creation also stores \`commission_basis_minor\` as the same merchant gross basis. Do not repurpose \`total_minor\` to mean buyer payable total; doing so would violate the established order arithmetic and historical snapshot contract.
+
+The future schema must retain:
+- \`unit_price_minor\`: merchant-listed unit price;
+- \`total_minor\`: merchant gross subtotal, unchanged;
+- \`commission_basis_minor\`: eligible gross commission basis;
+- a separate immutable buyer commission amount;
+- a separate immutable buyer payable total.
+
+## 3. Required immutable order snapshot
+
+The coordinated migration/runtime change must persist, at order creation:
+
+- \`commission_rate_rule_version = commission-rate-v2-250bp\`;
+- \`commission_rate_basis_points = 250\`;
+- \`commission_payer_rule_version = commission-payer-v1-buyer-full-fee\`;
+- \`commission_payer = buyer\`;
+- \`commission_split_rule_version = commission-split-v2-50-20-20-10\`;
+- \`buyer_commission_minor = round_half_up(commission_basis_minor * 250 / 10000)\`;
+- \`seller_commission_minor = 0\`;
+- \`buyer_payable_total_minor = total_minor + buyer_commission_minor\`.
+
+All amounts must be exact safe integers in the order currency's minor unit. The future migration must not infer or backfill payer/rate snapshots for historical orders. Existing rows retain NULL/unknown snapshot provenance.
+
+The current product-entry path is EGP-only. Until a versioned currency-precision registry is approved and propagated, new order snapshot writes for unsupported currencies must fail closed; do not infer precision from runtime \`Intl\` metadata.
+
+## 4. Database guards
+
+The migration must:
+1. Validate the complete snapshot on insert: policy versions, buyer payer, 250 bps, exact half-up fee, seller fee zero, gross basis equality, and buyer payable total arithmetic.
+2. Make all new snapshot fields immutable from insert onward.
+3. Reject partial snapshots (some fields populated while others are NULL).
+4. Preserve legacy rows with no snapshot without rewriting them.
+5. Keep order lifecycle transitions and the existing \`total_minor = unit_price_minor * quantity\` invariant unchanged.
+6. Bind commission allocation creation to the same order gross, currency, rate version and split version.
+7. Ensure idempotent order retries return the originally persisted fee snapshot; never recalculate an existing order under a newer policy.
+
+## 5. Runtime and UI integration
+
+- Order placement calculates the full-order gross and buyer fee once, then writes the order and complete snapshot in the same atomic D1 batch.
+- The order response and retry response return merchant gross, buyer commission, and buyer payable total as distinct fields.
+- Storefront checkout shows three separate values: merchant subtotal, SWENETR commission payable by buyer, and buyer total.
+- Merchant product listing price and merchant dashboard base sales remain based on the merchant-listed price; do not silently increase or reduce the merchant's listed price.
+- Fulfillment uses the immutable gross/rate/split snapshot and must not derive the commission from \`buyer_payable_total_minor\`.
+- No payment collection or payout is enabled by this contract.
+
+## 6. Required regression matrix
+
+- 2.50% arithmetic on a single item and multi-item order, rounding once on full gross.
+- Boundary values around half-minor-unit rounding and safe-integer overflow.
+- Buyer pays 100% of commission; seller contribution is exactly zero.
+- Buyer payable total equals gross plus commission; gross remains equal to \`unit_price_minor * quantity\`.
+- Insert rejects incorrect payer, rate, policy version, fee, split version, or payable total.
+- Any post-insert mutation of snapshot fields is rejected.
+- Legacy orders remain unchanged and retain unknown/null payer snapshot.
+- Idempotency replay returns the original stored snapshot.
+- Fulfillment allocation uses gross, not buyer payable total, and is exactly once.
+- Clean and populated SQLite migrations; local Wrangler D1 migration apply twice; built Worker/D1 integration; exact-head CircleCI.
+
+## 7. Explicit non-goals and gates
+
+- No auction rate or auction payer/allocation is inferred here.
+- No historical buyer charge is created. The approved historical 1.00% → 2.50% adjustment remains a separate append-only restatement/reconciliation path that preserves original ledger rows.
+- No real-money collection, payout, reserve release, FX, TAHAWY conversion, or production migration is authorized.
+- Do not integrate the separate PR #50/#51/#52 equal buyer/seller split unchanged; it conflicts with the buyer-pays decision.
