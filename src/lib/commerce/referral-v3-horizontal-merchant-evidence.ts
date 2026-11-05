@@ -1,0 +1,123 @@
+import { deriveHorizontalRouteReferrers, type StockoutJourneyHopAttributionInput } from "./stockout-route-referral-attribution";
+import type { ReferralV3Evidence } from "./referral-v3-order-evidence";
+
+export type ReferralV3PersistedMerchantJourney =
+  | {
+      state: "verified_present";
+      orderId: string;
+      allocationId: string;
+      executingMerchantId: string;
+      journeyId: string;
+      pathSnapshotSha256: string;
+      queryEvidenceId: string;
+      fulfilledEvidenceId: string;
+      fulfilledEvidenceOrderId: string;
+      fulfilledEvidenceAllocationId: string;
+      fulfilledEvidenceJourneyId: string;
+      fulfilledEvidenceSnapshotSha256: string;
+      fulfilledEventCount: number;
+      hops: readonly (StockoutJourneyHopAttributionInput & {
+        hopId: string;
+        routeId: string;
+      })[];
+    }
+  | {
+      state: "verified_absent";
+      orderId: string;
+      allocationId: string;
+      executingMerchantId: string;
+      routeIntentCount: 0;
+      journeyCount: 0;
+      queryEvidenceId: string;
+    }
+  | {
+      state: "unverified";
+      orderId: string;
+      allocationId: string;
+      executingMerchantId: string;
+      queryEvidenceId?: string;
+    };
+
+export function buildReferralV3HorizontalMerchantEvidence(input: ReferralV3PersistedMerchantJourney): {
+  evidence: ReferralV3Evidence;
+  recipientIdsInJourneyOrder: string[];
+  journeyId: string | null;
+} {
+  const identityValid = [input.orderId, input.allocationId, input.executingMerchantId]
+    .every((value) => typeof value === "string" && value.length > 0 && value.trim() === value);
+  if (!identityValid) {
+    throw new TypeError("V3 horizontal merchant evidence requires order, allocation, and executing merchant identities");
+  }
+  const source = "stockout_route_chain_sessions.order_bound_fulfillment_evidence";
+  if (input.state === "unverified") {
+    return {
+      evidence: {
+        state: "unverified", orderId: input.orderId, subjectId: input.executingMerchantId,
+        source, evidenceIds: input.queryEvidenceId ? [input.queryEvidenceId] : [],
+        snapshotDigest: null, authoritativeComplete: false,
+      },
+      recipientIdsInJourneyOrder: [],
+      journeyId: null,
+    };
+  }
+  if (input.state === "verified_absent") {
+    if (!input.queryEvidenceId || input.queryEvidenceId.trim() !== input.queryEvidenceId) {
+      throw new TypeError("verified horizontal merchant absence requires an authoritative query evidence ID");
+    }
+    const canonical = JSON.stringify({
+      orderId: input.orderId, allocationId: input.allocationId,
+      executingMerchantId: input.executingMerchantId,
+      routeIntentCount: input.routeIntentCount, journeyCount: input.journeyCount,
+      queryEvidenceId: input.queryEvidenceId,
+    });
+    return {
+      evidence: {
+        state: "verified_absent", orderId: input.orderId, subjectId: input.executingMerchantId,
+        source, evidenceIds: [input.queryEvidenceId],
+        snapshotDigest: null, authoritativeComplete: true,
+      },
+      recipientIdsInJourneyOrder: [],
+      journeyId: null,
+    };
+  }
+
+  const digestPattern = /^[0-9a-f]{64}$/;
+  const requiredIds = [
+    input.journeyId, input.queryEvidenceId, input.fulfilledEvidenceId,
+    input.fulfilledEvidenceOrderId, input.fulfilledEvidenceAllocationId,
+    input.fulfilledEvidenceJourneyId,
+  ];
+  if (requiredIds.some((value) => typeof value !== "string" || value.length === 0 || value.trim() !== value)
+    || !digestPattern.test(input.pathSnapshotSha256)
+    || input.fulfilledEventCount !== 1
+    || input.fulfilledEvidenceOrderId !== input.orderId
+    || input.fulfilledEvidenceAllocationId !== input.allocationId
+    || input.fulfilledEvidenceJourneyId !== input.journeyId
+    || input.fulfilledEvidenceSnapshotSha256 !== input.pathSnapshotSha256
+    || !digestPattern.test(input.fulfilledEvidenceSnapshotSha256)) {
+    throw new TypeError("V3 horizontal merchant journey is not bound to the fulfilled order, allocation, and immutable path digest");
+  }
+
+  const referrers = deriveHorizontalRouteReferrers(input.hops);
+  if (input.hops[input.hops.length - 1]?.receivingMerchantId !== input.executingMerchantId
+    || referrers.some((item) => item.merchantId === input.executingMerchantId)) {
+    throw new TypeError("V3 horizontal merchant journey does not terminate at the executing merchant or includes self-referral");
+  }
+  const evidenceIds = [
+    input.queryEvidenceId, input.journeyId, input.fulfilledEvidenceId,
+    ...input.hops.flatMap((hop) => [hop.hopId, hop.routeId]),
+  ];
+  if (evidenceIds.some((value) => typeof value !== "string" || value.length === 0 || value.trim() !== value)
+    || new Set(evidenceIds).size !== evidenceIds.length) {
+    throw new TypeError("V3 horizontal merchant evidence identifiers must be non-empty and unique");
+  }
+  return {
+    evidence: {
+      state: "verified_present", orderId: input.orderId, subjectId: input.executingMerchantId,
+      source, evidenceIds, snapshotDigest: input.pathSnapshotSha256,
+      authoritativeComplete: true,
+    },
+    recipientIdsInJourneyOrder: referrers.map((item) => item.merchantId),
+    journeyId: input.journeyId,
+  };
+}
