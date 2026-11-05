@@ -2301,7 +2301,11 @@ VALUES
     );
     CREATE TRIGGER rpc_test_product_precision_guard
     BEFORE INSERT ON rpc_test_products
-    WHEN NOT EXISTS (
+    WHEN NOT (
+      NEW.currency IS NULL AND NEW.currency_minor_digits IS NULL
+      AND NEW.currency_definition_version IS NULL
+    )
+    AND NOT EXISTS (
       SELECT 1 FROM rpc_test_currency_definitions d
       WHERE d.currency=NEW.currency
         AND d.currency_minor_digits=NEW.currency_minor_digits
