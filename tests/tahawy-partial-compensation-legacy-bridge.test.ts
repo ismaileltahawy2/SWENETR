@@ -430,6 +430,20 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toEqual({ status: "reversed" });
   });
 
+  test("referral cancellation is blocked below exact compensation and allowed at exact completion", () => {
+    insertClaim();
+    insertPartial("cancel-partial-a", "claim-1", "999");
+    expect(() => db.query("UPDATE referral_tree_rewards SET status = 'cancelled' WHERE id = 'reward-1'").run())
+      .toThrow(/exact full compensation/);
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
+      .toEqual({ status: "held" });
+
+    insertPartial("cancel-partial-b", "claim-1", "1");
+    db.query("UPDATE referral_tree_rewards SET status = 'cancelled' WHERE id = 'reward-1'").run();
+    expect(db.query("SELECT status FROM referral_tree_rewards WHERE id = 'reward-1'").get())
+      .toEqual({ status: "cancelled" });
+  });
+
   test("database cap rejects one-unit over-compensation through direct SQL", () => {
     insertClaim();
     insertPartial("partial-a", "claim-1", "1000");
