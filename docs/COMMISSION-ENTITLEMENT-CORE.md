@@ -282,3 +282,10 @@ The existing implementation has a customer registration ancestry resolver and a 
 A pure V3 arithmetic layer now models merchant and customer subpaths independently inside a single mechanism (vertical or horizontal): two verified-present subpaths split that mechanism's pool equally; one verified-present plus one verified-absent subpath receives the full mechanism pool; two verified-absent subpaths send only that mechanism's pool to Budget Surplus; any unverified subpath holds the entire mechanism pool. This rule is implemented for ordinary-currency minor units and TAHAWY, including deterministic odd-unit conservation (the customer side receives the indivisible half-unit remainder).
 
 This arithmetic layer is not yet connected to trusted merchant/customer evidence loaders, fulfillment writers, allocation snapshots, replay, or ledger destination rows. Existing V1/V2 historical interpretations remain unchanged. V3 cannot be activated until a migration-compatible version constraint/insert guard, four independent evidence subpaths, and end-to-end persisted-ledger tests are completed. Do not describe the new helper tests as proof of financial activation.
+
+
+### Owner clarification — no horizontal customer commissions (2026-11-06)
+
+The horizontal referral mechanism is merchant-only. Its full 20% mechanism pool is allocated equally among eligible prior merchants recorded in the persisted stockout-rescue order journey; the final executing merchant is excluded. Customers receive no horizontal referral entitlement for sharing links, recommending products, or suggesting purchases. Customer referral entitlement remains limited to the independently verified vertical registration ancestry path.
+
+The V3 evidence contract and pure planner now represent exactly three paths: vertical merchant, vertical customer, and horizontal merchant. A verified absence of the merchant route sends only the horizontal pool to Budget Surplus; an unverified route holds it. No horizontal customer evidence, customer sharing tracker, or customer-horizontal ledger is required. This is not writer/replay or production financial activation.
