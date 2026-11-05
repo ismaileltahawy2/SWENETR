@@ -2656,3 +2656,11 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Expanded the V3 adapter to verify the session's fulfilled order, starting route, terminal hop, journey ID on every hop, predecessor sequence, intent ID/route/path digest, fulfilled-evidence route/intent/terminal-hop IDs, and terminal product/canonical-product match to the order.
 - [x] The adapter now recomputes the canonical route snapshot SHA-256 before returning verified-present evidence; no client-supplied hop data is trusted by this adapter.
 - [ ] These newest hardening changes require a fresh exact-head CI result. The prior successful CI status applies only to its recorded SHA.
+
+
+### Budget Surplus schema inventory — 2026-11-06
+
+- [x] Reviewed migrations 0063 and 0121. Referral surplus reasons are constrained to `no_referral_attribution` and `referral_minor_unit_remainder`; uniqueness is `(allocation_id,bucket_key,reason)`.
+- [x] V3 design therefore preserves per-mechanism surplus in the V3 line ledger and allows at most one aggregate referral Budget Surplus destination per allocation unless a separately reviewed schema change is proven necessary.
+- [x] Recorded migration 0121 as a rebuild precedent: it drops and recreates triggers on other tables that reference the rebuilt table. Apply the same discipline to any future commission-allocation rebuild.
+- [ ] No Budget Surplus schema or production data was modified.
