@@ -381,7 +381,7 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       if (!order || order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
       // Keep the legacy rounded minor-unit total required by existing order constraints,
-      // but snapshot the exact 1% commission and its fixed 50/20/20/10 components in TAHAWY.
+      // but snapshot the 2.5% commission and its fixed 50/20/20/10 components in TAHAWY.
       const roundedCommission = calculateCommissionAllocation(order.commission_basis_minor);
       const allocation = calculateFixedCommissionComponents(roundedCommission.commissionMinor);
       const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
