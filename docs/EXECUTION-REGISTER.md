@@ -1968,3 +1968,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] **Acceptance open:** authenticated Worker/D1 tests for shared reusable edges across independent customers, A→B→C, stock and notification races, ambiguous downstream choices, path substitution on retry, immutable evidence, and atomic rollback after an early batch write.
 - [ ] Existing single-edge behavior remains unchanged; no route reward writer, settlement, payout, or production activation is authorized by this review.
 
+
+
+## Journey schema invariants reviewed — 2026-11-05
+
+- [x] Confirmed reusable route edges must not own a single journey ID; the same immutable edge can serve multiple customer journeys.
+- [x] Specified additive journey and journey-hop relations, per-journey ordered hop uniqueness, immutable order snapshot/hash, and journey-bound fulfillment evidence.
+- [x] Distinguished the maximum three reroutes per journey from the existing per-original-product route attempt counter.
+- [x] Identified downstream-hop authorization: the intermediate merchant must authenticate as owner of the newly out-of-stock product while the server carries forward and validates the existing journey and predecessor edge.
+- [ ] Migration and runtime implementation remain not started. Preserve all legacy single-edge rows; do not infer missing historical hops.
+- [ ] Worker/D1 transaction rollback, cross-journey edge reuse, cycle/fork prevention, and end-to-end fulfillment evidence remain acceptance gates.
