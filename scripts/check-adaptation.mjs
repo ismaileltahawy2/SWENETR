@@ -90,20 +90,27 @@ if (priorOrderLookupIndex < 0 || requestIpGateIndex < priorOrderLookupIndex || r
   failures.push("Existing idempotent orders must be reconciled before IP validation and rate limiting; new order attempts must still pass the IP gate");
 }
 
-// Current owner-approved pricing rule: listed price remains the payable price;
-// commission is computed separately from the same immutable sale basis.
+// Current owner-approved pricing rule: merchant gross remains unchanged;
+// the buyer pays the full 2.50% fee as a separate immutable snapshot.
 if (!orderHandler.includes("calculateMerchantListedOrderPrice") ||
+    !orderHandler.includes("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)") ||
+    !orderHandler.includes("commission_snapshot_required,commission_policy_version") ||
+    !orderHandler.includes("buyer_payable_total_minor") ||
     orderHandler.includes("calculateIncludedOrderPrice") ||
     !commerceApi.includes('from "../commerce/merchant-listed-price"') ||
+    !commerceApi.includes('from "../commerce/buyer-paid-commission-pricing"') ||
     commerceApi.includes('from "../commerce/included-price"')) {
-  failures.push("Order placement must use the dedicated merchant-listed pricing module and calculate commission separately");
+  failures.push("Order placement must preserve merchant gross and persist the separate buyer-paid 250bp commission snapshot");
 }
 const dashboard = read("src/routes/dashboard.tsx");
 if (home.includes("calculateIncludedPrice") ||
     dashboard.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
-    !dashboard.includes("return priceMinor;")) {
-  failures.push("Storefront and merchant dashboard must display the merchant-listed price without an automatic SWENETR commission markup");
+    !dashboard.includes("return priceMinor;") ||
+    !home.includes("SWENETR commission 2.5% — paid by buyer") ||
+    !home.includes("Buyer payable total") ||
+    !home.includes("calculateBuyerPaidCommissionOrderPrice")) {
+  failures.push("Storefront and merchant dashboard must preserve merchant-listed price while the checkout shows the separate 2.5% buyer commission and payable total");
 }
 
 if (!orderHandler.includes("await db.batch([") ||
@@ -142,8 +149,8 @@ if (!orderHandler.includes("INSERT INTO orders") ||
 const orderIdentityHelper = read("src/lib/commerce/order-placement-idempotency.ts");
 if (!orderHandler.includes("try {") ||
     !orderHandler.includes("catch {") ||
-    !orderHandler.includes("let created: { id: string } | null;") ||
-    !orderHandler.includes("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
+    !orderHandler.includes("let created: {id:string;buyer_commission_minor:number;buyer_payable_total_minor:number;commission_policy_version:string} | null;") ||
+    !orderHandler.includes("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?") ||
     !orderHandler.includes("WHERE o.idempotency_key=?") ||
     !orderHandler.includes("concurrent.has_created_event === 1") ||
     !orderHandler.includes("prior.has_created_event !== 1") ||
