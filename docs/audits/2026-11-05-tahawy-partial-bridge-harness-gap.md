@@ -276,3 +276,18 @@ Therefore the direct settlement endpoint and the fulfillment handler do explicit
 5. A valid next test needs to boot the built Worker under workerd/Wrangler with the local test-only D1 binding and invoke the actual server-function endpoint. It must then exercise concurrent requests against the same claim using distinct idempotency keys and verify final rows via a first-primary readback. Until this exists and runs, D1 concurrency and transaction behavior remain unproven.
 
 No code path, migration, or financial behavior was changed by this inspection. No local D1 script or Worker test was executed.
+
+
+## Existing real Worker/D1 integration harness discovered
+
+A further inspection found that this repository already has a more capable local integration harness than the migration-only script:
+
+- `scripts/test-http-rpc-security.mjs` builds/boots the actual Cloudflare Worker with Wrangler local D1, seeds a disposable D1 database, discovers TanStack server-function RPC IDs from the built Worker, and invokes those functions over HTTP.
+- It already exercises real Worker/D1 concurrent stockout route requests, same-key retries, first-hop fork prevention, and competing next-hop attempts.
+- It also invokes the real fulfillment server function and settlement writer through Worker/D1. Existing fault-injection cases force destination-row and route-role insertion failures, verify that no settlement header or partial destination facts remain and that the referral reserve remains pending, then remove the injected trigger and retry successfully.
+- The script supports a local-only commit-then-throw batch acknowledgement fault through the test-only binding alias, and verifies recovery from the actual D1 state.
+- Package script `test:http-rpc-security` builds the Cloudflare Worker in fault-test mode and executes this HTTP RPC harness.
+
+This materially improves the test strategy: the next step should extend this existing Worker/D1 harness rather than create a parallel fake D1 adapter. However, the currently inspected cases do **not** race two partial-compensation requests against the same claim. They establish real D1 concurrency for stockout route operations and real D1 rollback/recovery for referral settlement, not the absent partial-compensation writer's cap/idempotency semantics. The partial-compensation writer and endpoint still need to be implemented only after its schema/transaction contract is approved and its dedicated test fixtures are defined.
+
+No harness command was run in this inspection. The findings are source-level only.
