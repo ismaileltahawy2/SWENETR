@@ -595,9 +595,11 @@ test("fulfilled-order reporting service retries before resolving runtime precisi
 
 
 test("TAHAWY aggregation read path selects every FX context field and fails closed until context-aware grouping exists", () => {
-  const start = api.indexOf("export const getMyTahawyAggregationSummary");
+  const start = api.indexOf("export const getMyTahawyAggregationLedgerStatus");
   const end = api.indexOf("export const ", start + 1);
   const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(end).toBeGreaterThan(start);
   expect(handler).toContain("source_fx_snapshot_id,source_fx_rule_version,source_fx_rate_source,source_fx_effective_at,source_fx_context");
   expect(handler).toContain("row.source_fx_snapshot_id !== null");
   expect(handler).toContain("row.source_fx_rule_version !== null");
