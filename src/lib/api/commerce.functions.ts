@@ -429,6 +429,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           expectedTahawy.commissionTahawy.toString(), expectedTahawy.projectTahawy.toString(),
           expectedTahawy.referralTreeTahawy.toString(), expectedTahawy.transactionReferralTahawy.toString(),
           expectedTahawy.associationTahawy.toString(), TAHAWY_COMMISSION_RULE_VERSION,
+          expectedTahawy.projectTahawy.toString(), expectedTahawy.referralTreeTahawy.toString(),
+          expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),
         ).first<{id:string}>();
         if (replay?.id === order.id) {
           return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق. لم تُنشأ قيود جديدة." };
