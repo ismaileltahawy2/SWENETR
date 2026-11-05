@@ -419,3 +419,45 @@ For eligible gross sale amount `G` in minor units:
 ### Current state
 
 This is a design-only finding. No source code, migration, database, or historical financial row was changed. The 2.5% policy is approved; its implementation and activation remain pending.
+
+
+## 20. Foundational schema blocker and migration compatibility audit — 2026-11-05
+
+### Blocking constraint discovered
+
+The original `commission_allocations` table in `migrations/0005_merchant_association_pool.sql` contains this table-level constraint:
+
+```sql
+CHECK (commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER))
+```
+
+That constraint hard-codes the legacy 1% half-up calculation. A new allocation whose commission is correctly calculated at 2.5% will be rejected by SQLite even if the application helper and later versioned triggers are updated. This is a hard schema blocker, not merely a test gap.
+
+The same migration also defines a three-part conservation check for the original project/referral/Association split. Later additive columns and the version-aware trigger support the four-way split, but the original total-conservation check remains useful and should be preserved.
+
+### Other relevant database contracts
+
+- `migrations/0008_commission_order_consistency.sql` requires a commission allocation to match an accepted order's gross total and currency.
+- `migrations/0061_commission_basis_matches_merchant_sale_total.sql` requires a new order's `commission_basis_minor` to equal its merchant-listed sale total.
+- `migrations/0065_versioned_commission_split_guard.sql` recognizes only the existing v1 50/40/10 and v2 50/20/20/10 split versions.
+- `migrations/0068_exact_tahawy_component_accrual_ledger.sql` requires TAHAWY accruals to carry the current split version and match the immutable component snapshot.
+- The allocation insert currently occurs in the fulfillment transaction in `src/lib/api/commerce.functions.ts`; the cash total is calculated by the 1% helper and the TAHAWY total by the separate 1% BigInt helper before the same atomic batch writes allocation, accruals, and fulfillment status.
+- `tests/commission-allocation.test.ts` and `tests/commission-tahawy.test.ts` explicitly assert the current 1% behavior. They must remain as historical/helper regression tests or be refactored into explicit versioned 1% tests; do not simply overwrite expected results and lose legacy coverage.
+- The available settlement-writer fixture also inserts an allocation using the existing split identity. It must be updated to include the new rate-version field only if/when the schema requires it, while continuing to cover legacy compatibility.
+
+### Migration strategy decision
+
+A simple `ALTER TABLE ADD COLUMN` is insufficient because SQLite cannot drop or rewrite the existing table-level 1% CHECK constraint in place. The implementation migration must therefore use a reviewed SQLite table-rebuild strategy, or an equivalent supported schema migration mechanism, to replace the hard-coded rate check with a version-aware constraint while preserving:
+
+1. All existing allocation rows, IDs, idempotency keys, statuses, timestamps, monetary values, split identities, and foreign-key relationships exactly.
+2. Existing immutable, no-delete, split, order-match, reserve, Association, referral, and terminal-state triggers and indexes.
+3. Historical 1% rows and legacy split versions without recalculation or inferred backfill.
+4. A new 2.5% rate version that can be inserted only with the matching approved rate calculation.
+5. A fail-closed rule that rejects unknown rate-version identifiers and rejects a rate/split mismatch.
+6. Safe rollback planning that does not require deleting or rewriting any financial fact.
+
+Before writing that migration, build a complete dependency inventory of every trigger/index/foreign key that references `commission_allocations`, and run a migration rehearsal against a copy of the full SQLite schema with representative legacy rows. Verify row-for-row equality before and after the rebuild, foreign-key integrity, trigger recreation, and rejection/acceptance cases for both rate versions.
+
+### Implementation status
+
+This audit found a migration blocker that was not captured in Section 19. No code or migration was changed. The 2.5% rate remains approved but not implemented or activated. The next safe step is a full SQLite schema dependency inventory and a migration rehearsal; do not alter the live/shared database or historical rows.
