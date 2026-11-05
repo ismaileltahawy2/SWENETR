@@ -2702,3 +2702,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] The minor-unit and TAHAWY planners require supplied recipients to match evidence-bound beneficiary IDs exactly and in source order, and reject self-referral to the order principal.
 - [x] Added `digestReferralV3OrderEvidenceSnapshot` and tests proving deterministic combined digest and digest change when beneficiary identity changes.
 - [ ] The combined digest is not yet persisted by a financial writer; source loaders, writer, reserve/reclassification, settlement, and replay integration remain incomplete.
+
+
+### Exact-head V3 evidence verification — 2026-11-06
+
+- [x] CircleCI `ci/circleci: verify` reports **success** for exact code/test commit `3830a0c31df9d3fa7a08a7c1bc07e4b93bb0331f`.
+- [x] This successful run includes the four-subpath evidence contract, beneficiary-bound snapshot digest, minor-unit/TAHAWY planner, role-bound ancestry loader, horizontal merchant adapter, and the added regression tests.
+- [x] Added runtime validation that a verified-absent horizontal merchant path actually has zero route intents and zero journeys; compile-time literal types alone are not treated as runtime proof.
+- [ ] The later docs-only commit `bf987955c7f7e794536de22a6b2a56081aaca8a0` reported a CircleCI failure. A subsequent code/test commit `3830a0c...` passed; no failure root cause is claimed without accessible CircleCI logs.
+- [ ] Horizontal customer evidence source, V3 database persistence/reclassification, financial writer/replay wiring, and production gates remain incomplete.
