@@ -92,6 +92,13 @@ for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction
   }
 done
 
+REFERRAL_CHANNEL_DEFAULT_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT dflt_value FROM pragma_table_info('commission_allocations') WHERE name='referral_channel_rule_version';")"
+printf '%s\\n' "$REFERRAL_CHANNEL_DEFAULT_CHECK"
+printf '%s' "$REFERRAL_CHANNEL_DEFAULT_CHECK" | grep -Fq "referral-channel-v1-fixed-10-10" || {
+  echo "D1 smoke check failed: pre-existing allocations do not default to the immutable legacy 10% + 10% rule" >&2
+  exit 1
+}
+
 RATE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_allocations';")"
 printf '%s\n' "$RATE_SCHEMA_CHECK"
 printf '%s' "$RATE_SCHEMA_CHECK" | grep -Fq 'commission-rate-v2-250bp' || {
