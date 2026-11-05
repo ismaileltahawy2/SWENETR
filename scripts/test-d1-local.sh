@@ -116,6 +116,26 @@ printf '%s' "$REFERRAL_BALANCE_VIEW_CHECK" | grep -Fq 'commission_referral_reser
   exit 1
 }
 
+# Referral settlement writer schema is intentionally inert until the owner-only
+# evidence contract and atomic writer are implemented and verified.
+for TABLE in commission_referral_settlements commission_reserve_reclassifications; do
+  SETTLEMENT_TABLE_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='table' AND name='$TABLE';")"
+  printf '%s\\n' "$SETTLEMENT_TABLE_CHECK"
+  printf '%s' "$SETTLEMENT_TABLE_CHECK" | grep -Fq "$TABLE" || {
+    echo "D1 smoke check failed: referral settlement table $TABLE is missing" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_commission_referral_settlement_source_guard trg_commission_reserve_reclassification_valid_insert trg_commission_reserve_reclassifications_immutable trg_commission_reserve_reclassifications_no_delete trg_commission_referral_settlement_commit_guard trg_commission_referral_settlement_facts_immutable trg_commission_referral_settlements_no_delete trg_referral_tree_reward_requires_reclassification trg_transaction_referral_reward_requires_reclassification trg_budget_surplus_referral_requires_reclassification; do
+  SETTLEMENT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$SETTLEMENT_TRIGGER_CHECK"
+  printf '%s' "$SETTLEMENT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: referral settlement guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
+
 RESTATE_VIEW_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='view' AND name='commission_rate_restatement_preview_reconciliation';")"
 printf '%s\n' "$RESTATE_VIEW_CHECK"
 printf '%s' "$RESTATE_VIEW_CHECK" | grep -Fq 'commission_rate_restatement_preview_reconciliation' || {
