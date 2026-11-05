@@ -1639,6 +1639,18 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   if (!positiveTreeState.includes("committed|1|rpc-merchant-b:rpc-settlement-positive-customer:0:10:held|0|-|10:reserved|referral-channel-v2-full-share-to-sole-verified-path")) {
     throw new Error("Verified vertical referral entitlement, transaction-channel surplus or reserve preservation diverged: " + positiveTreeState);
   }
+  let referralChannelRuleMutationRejected = false;
+  try {
+    runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath,
+      "--command", "UPDATE commission_allocations SET referral_channel_rule_version='referral-channel-v1-fixed-10-10' WHERE order_id='rpc-order-referral-tree-settlement';"]);
+  } catch (error) {
+    referralChannelRuleMutationRejected = String(error?.stderr ?? error).includes("commission referral channel rule version is immutable");
+  }
+  if (!referralChannelRuleMutationRejected) {
+    throw new Error("Committed allocation referral channel rule version was mutable.");
+  }
+  console.log("[http-rpc-security] committed referral channel rule version rejected direct SQL mutation.");
+
   const positiveTreeReplay = await postServerFunction(referralMaterializeId,
     { orderId: "rpc-order-referral-tree-settlement" },
     { cookie: "swenetr_session=rpc-session-owner-policy" });
