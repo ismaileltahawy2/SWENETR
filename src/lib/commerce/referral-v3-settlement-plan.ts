@@ -20,7 +20,6 @@ export type ReferralV3SettlementInput = {
   verticalMerchantRecipients: readonly ReferralV3Recipient[];
   verticalCustomerRecipients: readonly ReferralV3Recipient[];
   horizontalMerchantRecipients: readonly ReferralV3Recipient[];
-  horizontalCustomerRecipients: readonly ReferralV3Recipient[];
   verticalPoolMinor: number;
   horizontalPoolMinor: number;
 };
@@ -48,9 +47,7 @@ function allocateByWeights(amount: bigint, weights: readonly bigint[]): bigint[]
   rows.sort((a, b) => a.remainder === b.remainder
     ? a.index - b.index
     : a.remainder > b.remainder ? -1 : 1);
-  for (let i = 0; remaining > 0n; i++, remaining--) {
-    rows[i % rows.length].amount += 1n;
-  }
+  for (let i = 0; remaining > 0n; i++, remaining--) rows[i % rows.length].amount += 1n;
   rows.sort((a, b) => a.index - b.index);
   return rows.map((row) => row.amount);
 }
@@ -67,11 +64,8 @@ function validateRecipients(
     || new Set(ids).size !== ids.length) {
     throw new TypeError(`${subpath} recipients must have unique non-empty identities`);
   }
-  if (state === "unverified" && recipients.length !== 0) {
-    throw new TypeError(`${subpath} unverified evidence cannot carry beneficiaries`);
-  }
-  if (state === "verified_absent" && recipients.length !== 0) {
-    throw new TypeError(`${subpath} verified absence cannot contain recipients`);
+  if (state !== "verified_present" && recipients.length !== 0) {
+    throw new TypeError(`${subpath} non-present evidence cannot carry beneficiaries`);
   }
   if (state === "verified_present" && recipients.length === 0) {
     throw new TypeError(`${subpath} verified presence requires recipients`);
@@ -80,9 +74,7 @@ function validateRecipients(
     || ids.some((id, index) => id !== evidenceBeneficiaryIds[index])) {
     throw new TypeError(`${subpath} recipients do not match the identities in the verified evidence snapshot`);
   }
-  if (ids.includes(subjectId)) {
-    throw new TypeError(`${subpath} cannot reward the order principal itself`);
-  }
+  if (ids.includes(subjectId)) throw new TypeError(`${subpath} cannot reward the order principal itself`);
   if (subpath.startsWith("vertical_")) {
     recipients.forEach((recipient, index) => {
       if (recipient.depthFromRoot !== index) {
@@ -94,68 +86,58 @@ function validateRecipients(
   }
 }
 
-function buildPathLines(
+function rewardLines(
   mechanism: "vertical" | "horizontal",
   subpath: ReferralV3Subpath,
   recipients: readonly ReferralV3Recipient[],
-  amountMinor: number,
-  disposition: "reward" | "budget_surplus" | "held",
-): ReferralV3SettlementLine[] {
-  if (amountMinor === 0) return [];
-  if (disposition !== "reward") {
-    return [{ mechanism, subpath, recipientId: null, disposition, amountMinor, depthFromRoot: null }];
-  }
+  amount: bigint,
+  amountField: "minor" | "tahawy",
+): Array<Record<string, unknown>> {
+  if (amount === 0n) return [];
   const weights = subpath.startsWith("vertical_")
     ? recipients.map((_, index) => 2n ** BigInt(index))
     : recipients.map(() => 1n);
-  const amounts = allocateByWeights(BigInt(amountMinor), weights);
-  return recipients.map((recipient, index) => ({
+  return allocateByWeights(amount, weights).map((value, index) => ({
     mechanism,
     subpath,
-    recipientId: recipient.id,
+    recipientId: recipients[index].id,
     disposition: "reward" as const,
-    amountMinor: Number(amounts[index]),
-    depthFromRoot: subpath.startsWith("vertical_") ? recipient.depthFromRoot! : null,
+    ...(amountField === "minor" ? { amountMinor: Number(value) } : { amountTahawy: value.toString() }),
+    depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
   }));
 }
 
-function planMechanism(
-  mechanism: "vertical" | "horizontal",
+function planVerticalMinor(
   pool: number,
-  merchantKey: ReferralV3Subpath,
-  customerKey: ReferralV3Subpath,
   evidence: ReferralV3OrderEvidence,
   merchantRecipients: readonly ReferralV3Recipient[],
   customerRecipients: readonly ReferralV3Recipient[],
 ): ReferralV3SettlementLine[] {
-  const merchantState = evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].state;
-  const customerState = evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].state;
-  const shares = resolveReferralSubpathMinorShares(pool, merchantState, customerState);
-  validateRecipients(merchantKey, merchantState, evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].subjectId, evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].beneficiaryIds, merchantRecipients);
-  validateRecipients(customerKey, customerState, evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].subjectId, evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].beneficiaryIds, customerRecipients);
-  if (shares.heldMinor > 0) {
-    return [{
-      mechanism, subpath: null,
-      recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null,
-    }];
-  }
-  if (shares.surplusMinor > 0) {
-    return [{
-      mechanism, subpath: null, recipientId: null, disposition: "budget_surplus",
-      amountMinor: shares.surplusMinor, depthFromRoot: null,
-    }];
-  }
+  const merchant = evidence.verticalMerchant;
+  const customer = evidence.verticalCustomer;
+  const shares = resolveReferralSubpathMinorShares(pool, merchant.state, customer.state);
+  validateRecipients("vertical_merchant", merchant.state, merchant.subjectId, merchant.beneficiaryIds, merchantRecipients);
+  validateRecipients("vertical_customer", customer.state, customer.subjectId, customer.beneficiaryIds, customerRecipients);
+  if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null }];
+  if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: shares.surplusMinor, depthFromRoot: null }];
   return [
-    ...buildPathLines(mechanism, merchantKey, merchantRecipients, shares.merchantShareMinor, "reward"),
-    ...buildPathLines(mechanism, customerKey, customerRecipients, shares.customerShareMinor, "reward"),
+    ...rewardLines("vertical", "vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), "minor") as ReferralV3SettlementLine[],
+    ...rewardLines("vertical", "vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), "minor") as ReferralV3SettlementLine[],
   ];
 }
 
-/**
- * Pure V3 allocation planner. All four recipient lists must come from separate,
- * authoritative loaders; this function never queries storage or infers attribution.
- * The caller must persist the validated evidence snapshot and this plan atomically.
- */
+function planHorizontalMerchantMinor(
+  pool: number,
+  evidence: ReferralV3OrderEvidence["horizontalMerchant"],
+  recipients: readonly ReferralV3Recipient[],
+): ReferralV3SettlementLine[] {
+  validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
+  if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: pool, depthFromRoot: null }];
+  if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: pool, depthFromRoot: null }];
+  return rewardLines("horizontal", "horizontal_merchant", recipients, BigInt(pool), "minor") as ReferralV3SettlementLine[];
+}
+
+/** V3 has two vertical subpaths and exactly one horizontal subpath: merchant reroute only. */
 export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) {
   if (!Number.isSafeInteger(input.verticalPoolMinor) || input.verticalPoolMinor < 0
     || !Number.isSafeInteger(input.horizontalPoolMinor) || input.horizontalPoolMinor < 0
@@ -163,20 +145,13 @@ export function buildReferralV3SettlementPlan(input: ReferralV3SettlementInput) 
     throw new RangeError("V3 referral pools must be non-negative safe integers");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
-  const verticalLines = planMechanism(
-    "vertical", input.verticalPoolMinor, "vertical_merchant", "vertical_customer",
-    input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients,
-  );
-  const horizontalLines = planMechanism(
-    "horizontal", input.horizontalPoolMinor, "horizontal_merchant", "horizontal_customer",
-    input.orderEvidence, input.horizontalMerchantRecipients, input.horizontalCustomerRecipients,
-  );
-  const lines = [...verticalLines, ...horizontalLines];
+  const lines = [
+    ...planVerticalMinor(input.verticalPoolMinor, input.orderEvidence, input.verticalMerchantRecipients, input.verticalCustomerRecipients),
+    ...planHorizontalMerchantMinor(input.horizontalPoolMinor, input.orderEvidence.horizontalMerchant, input.horizontalMerchantRecipients),
+  ];
   const totalAccountedMinor = lines.reduce((sum, line) => sum + line.amountMinor, 0);
   const totalInputMinor = input.verticalPoolMinor + input.horizontalPoolMinor;
-  if (totalAccountedMinor !== totalInputMinor) {
-    throw new Error("V3 four-subpath settlement plan does not conserve referral pools");
-  }
+  if (totalAccountedMinor !== totalInputMinor) throw new Error("V3 three-path settlement plan does not conserve referral pools");
   return {
     ruleVersion: snapshot.ruleVersion,
     orderId: snapshot.orderId,
@@ -192,7 +167,6 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   verticalMerchantRecipients: readonly ReferralV3Recipient[];
   verticalCustomerRecipients: readonly ReferralV3Recipient[];
   horizontalMerchantRecipients: readonly ReferralV3Recipient[];
-  horizontalCustomerRecipients: readonly ReferralV3Recipient[];
   verticalPoolTahawy: bigint;
   horizontalPoolTahawy: bigint;
 }) {
@@ -201,60 +175,30 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     throw new RangeError("V3 TAHAWY referral pools must be non-negative bigints");
   }
   const snapshot = validateReferralV3OrderEvidence(input.orderEvidence);
-  const build = (
-    pool: bigint,
-    merchantKey: ReferralV3Subpath,
-    customerKey: ReferralV3Subpath,
-    merchantRecipients: readonly ReferralV3Recipient[],
-    customerRecipients: readonly ReferralV3Recipient[],
-  ) => {
-    const merchantEvidence = input.orderEvidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"];
-    const customerEvidence = input.orderEvidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"];
-    const shares = resolveReferralSubpathTahawyShares(pool, merchantEvidence.state, customerEvidence.state);
-    validateRecipients(merchantKey, merchantEvidence.state, merchantEvidence.subjectId, merchantEvidence.beneficiaryIds, merchantRecipients);
-    validateRecipients(customerKey, customerEvidence.state, customerEvidence.subjectId, customerEvidence.beneficiaryIds, customerRecipients);
-    const path = (
-      subpath: ReferralV3Subpath,
-      recipients: readonly ReferralV3Recipient[],
-      amount: bigint,
-      disposition: "reward" | "budget_surplus" | "held",
-    ) => {
-      if (amount === 0n) return [];
-      if (disposition !== "reward") return [{ mechanism: subpath.startsWith("vertical_") ? "vertical" as const : "horizontal" as const, subpath, recipientId: null, disposition, amountTahawy: amount.toString(), depthFromRoot: null }];
-      const weights = subpath.startsWith("vertical_")
-        ? recipients.map((_, index) => 2n ** BigInt(index))
-        : recipients.map(() => 1n);
-      return allocateByWeights(amount, weights).map((value, index) => ({
-        mechanism: subpath.startsWith("vertical_") ? "vertical" as const : "horizontal" as const,
-        subpath, recipientId: recipients[index].id, disposition: "reward" as const,
-        amountTahawy: value.toString(),
-        depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
-      }));
-    };
-    const held = shares.heldTahawy > 0n;
-    const surplus = shares.surplusTahawy > 0n;
-    if (held) return [{
-      mechanism: merchantKey.startsWith("vertical_") ? "vertical" as const : "horizontal" as const,
-      subpath: null, recipientId: null, disposition: "held" as const,
-      amountTahawy: shares.heldTahawy.toString(), depthFromRoot: null,
-    }];
-    if (surplus) return [{
-      mechanism: merchantKey.startsWith("vertical_") ? "vertical" as const : "horizontal" as const,
-      subpath: null, recipientId: null, disposition: "budget_surplus" as const,
-      amountTahawy: shares.surplusTahawy.toString(), depthFromRoot: null,
-    }];
-    return [
-      ...path(merchantKey, merchantRecipients, shares.merchantShareTahawy, "reward"),
-      ...path(customerKey, customerRecipients, shares.customerShareTahawy, "reward"),
-    ];
-  };
-  const lines = [
-    ...build(input.verticalPoolTahawy, "vertical_merchant", "vertical_customer", input.verticalMerchantRecipients, input.verticalCustomerRecipients),
-    ...build(input.horizontalPoolTahawy, "horizontal_merchant", "horizontal_customer", input.horizontalMerchantRecipients, input.horizontalCustomerRecipients),
-  ];
+  const vertical = resolveReferralSubpathTahawyShares(
+    input.verticalPoolTahawy, input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalCustomer.state,
+  );
+  validateRecipients("vertical_merchant", input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalMerchant.subjectId, input.orderEvidence.verticalMerchant.beneficiaryIds, input.verticalMerchantRecipients);
+  validateRecipients("vertical_customer", input.orderEvidence.verticalCustomer.state, input.orderEvidence.verticalCustomer.subjectId, input.orderEvidence.verticalCustomer.beneficiaryIds, input.verticalCustomerRecipients);
+  const verticalLines: Array<Record<string, unknown>> = vertical.heldTahawy > 0n
+    ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountTahawy: vertical.heldTahawy.toString(), depthFromRoot: null }]
+    : vertical.surplusTahawy > 0n
+      ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
+      : [
+          ...rewardLines("vertical", "vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, "tahawy"),
+          ...rewardLines("vertical", "vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, "tahawy"),
+        ];
+  const horizontalEvidence = input.orderEvidence.horizontalMerchant;
+  validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
+  const horizontalLines: Array<Record<string, unknown>> = horizontalEvidence.state === "unverified"
+    ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
+    : horizontalEvidence.state === "verified_absent"
+      ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
+      : rewardLines("horizontal", "horizontal_merchant", input.horizontalMerchantRecipients, input.horizontalPoolTahawy, "tahawy");
+  const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
-  const totalAccounted = lines.reduce((sum, line) => sum + BigInt(line.amountTahawy), 0n);
-  if (totalInput !== totalAccounted) throw new Error("V3 TAHAWY settlement plan does not conserve referral pools");
+  const totalAccounted = lines.reduce((sum, line) => sum + BigInt(String(line.amountTahawy ?? 0)), 0n);
+  if (totalInput !== totalAccounted) throw new Error("V3 TAHAWY three-path settlement plan does not conserve referral pools");
   return {
     ruleVersion: snapshot.ruleVersion,
     orderId: snapshot.orderId,
