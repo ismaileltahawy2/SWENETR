@@ -2844,3 +2844,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] `ci/circleci: verify = success` for the V3 evidence-provenance design/register commit `e8d31c1c77a93c5c828f79242991049bf2ca0a2a`.
 - [x] Confirmed branch head at the time of this record: `e8d31c1c77a93c5c828f79242991049bf2ca0a2a`.
 - [ ] The CI result covers configured repository checks only; the V3 writer, evidence-snapshot migration, database revalidation triggers, replay, reserve reclassification, and settlement are not implemented or tested as an integrated financial flow.
+
+
+### CI exception — latest documentation-only commit — 2026-11-06
+
+- [ ] Documentation-only commit `2e619c96094789d0038f3d29f563e45a1f199e85` reported `ci/circleci: verify = failure` (https://circleci.com/gh/ismaileltahawy2/SWENETR/4908). The job details are not accessible through the available repository status endpoint; the cause is unknown.
+- [x] The preceding code/test commit `29b2a397427c35a8d51c6935021c42697fb4d819` reported `ci/circleci: verify = success`.
+- [ ] The latest documentation-only branch head is not CI-clean. Do not infer that its failure is caused by documentation or claim success for the branch head.
