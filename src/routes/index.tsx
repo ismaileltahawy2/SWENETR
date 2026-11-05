@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { listProducts, listPublicStockoutRouteOptions, placeOrder, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
+import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockoutRouteJourney, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
 import languageCatalog from "@/data/languages.json";
 
@@ -447,10 +447,24 @@ function HomePage() {
       return;
     }
     try {
+      const stockoutRouteId = String(form.get("stockoutRouteId") || "") || undefined;
+      let journeyId: string | undefined;
+      if (stockoutRouteId) {
+        const journey = await startStockoutRouteJourney({
+          data: { routeId: stockoutRouteId, idempotencyKey },
+        });
+        if (!journey.ok) {
+          setMessage(journey.message);
+          setBusy(false);
+          return;
+        }
+        journeyId = journey.journeyId;
+      }
       const result = await placeOrder({
         data: {
           productId: selectedProduct.id,
-          stockoutRouteId: String(form.get("stockoutRouteId") || "") || undefined,
+          stockoutRouteId,
+          journeyId,
           idempotencyKey,
           customerName: String(form.get("customerName") || ""),
           phone: String(form.get("phone") || ""),
