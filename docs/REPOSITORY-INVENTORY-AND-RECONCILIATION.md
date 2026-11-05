@@ -217,3 +217,27 @@ This audit and backlog update does not authorize:
 - production deployment or public access.
 
 The current owner-approved commission policy remains 2.5% of eligible gross sale value, borne separately by the buyer, split 50/20/20/10. Historical order/allocation facts remain immutable; any approved retroactive adjustment must be append-only, idempotent, auditable, and separately gated.
+
+
+## 8. Exact PR-stack comparison and check results — 2026-11-05 follow-up
+
+The following results come from comparing each PR head against its declared base and reading the combined status for the exact PR head SHA. A green result applies only to that SHA and its configured checks.
+
+| PR | Compare result | Exact-head CircleCI | Disposition |
+|---:|---|---|---|
+| #60 | 77 commits ahead, no behind | failure | BLOCKED; inspect run #3146 before advancing the stack |
+| #64 | 57 commits ahead, no behind | failure | BLOCKED; inspect run #3204; includes large route schema and Worker RPC changes |
+| #65 | 96 commits ahead, no behind | success | Candidate only; keep stacked and review migrations 0148–0151 with downstream changes |
+| #66 | diverged: 33 ahead / 43 behind | failure | BLOCKED; declared base is not its merge base; reconcile its alternate migration 0150 against #65 before proceeding |
+| #67 | diverged: 22 ahead / 5 behind | success | Earlier writer candidate; not interchangeable with #68/#69/#70; do not integrate in parallel |
+| #68 | 68 commits ahead, no behind | success | Candidate atomic-boundary layer, but dependent on #66 and not independently mergeable to working branch |
+| #69 | diverged: 11 ahead / 40 behind | success | Candidate 2.5% integration; rebase/reconcile divergence before considering it |
+| #70 | 60 commits ahead, no behind | failure | BLOCKED; inspect run #3574 before advancing to #72 |
+| #71 | diverged: 72 ahead / 41 behind | success | Superseded historical candidate; preserve, do not merge alongside #72 |
+| #72 | 370 commits ahead, no behind | success | Latest successor candidate; depends on #70 despite green exact-head status; do not merge until #70 failure and full stack acceptance are resolved |
+
+**Critical consequence:** The stack is not merge-ready. PR #60, #64, #66, and #70 have failing exact-head CircleCI statuses; #66 and #69 also diverge from their declared bases. The green checks on #65/#67/#68/#69/#71/#72 do not make the full chain green. The working branch is not a safe landing base for a bulk merge.
+
+### Current working branch documentation checkpoint
+
+After adding this inventory and updating the architecture/execution register, working branch HEAD is `7ac95c93f894630a554f6956731bbe0629377e3a`. CircleCI `ci/circleci: verify` reports success for this exact documentation checkpoint. This does not clear the failed PR heads above or certify production acceptance.
