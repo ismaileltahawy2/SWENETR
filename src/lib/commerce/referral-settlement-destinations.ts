@@ -1,0 +1,238 @@
+import type { ReferralSettlementPlan } from "./referral-settlement-plan";
+import type { VerifiedReferralAncestry } from "./referral-ancestry-resolver";
+import {
+  deriveHorizontalRouteReferrers,
+  type StockoutJourneyHopAttributionInput,
+} from "./stockout-route-referral-attribution";
+
+export type ReferralSettlementDestinationInput = {
+  orderId: string;
+  allocationId: string;
+  currency: string;
+  ruleVersion: string;
+  customerUserId: string | null;
+  executingMerchantId: string;
+  evidenceSha256: string;
+  journeySessionId: string | null;
+  journeySnapshotSha256: string | null;
+  ancestry: VerifiedReferralAncestry;
+  fulfilledJourneyHops: readonly StockoutJourneyHopAttributionInput[];
+  plan: ReferralSettlementPlan;
+};
+
+export type ReferralTreeRewardDestination = {
+  beneficiaryUserId: string;
+  childUserId: string;
+  depthFromRoot: number;
+  amountMinor: number;
+  ancestrySnapshot: string;
+  attributionEvidence: string;
+};
+
+export type TransactionReferralRewardDestination = {
+  beneficiaryMerchantId: string;
+  referredToMerchantId: string;
+  amountMinor: number;
+  eligibilitySnapshot: string;
+};
+
+export type ReferralBudgetSurplusDestination = {
+  reason: "no_referral_attribution" | "referral_minor_unit_remainder";
+  amountMinor: number;
+  componentAmounts: Array<{
+    componentKey: "referral_tree" | "transaction_referral";
+    amountMinor: number;
+  }>;
+};
+
+export type ReferralSettlementDestinations = {
+  treeRewards: ReferralTreeRewardDestination[];
+  transactionRewards: TransactionReferralRewardDestination[];
+  budgetSurplusDestinations: ReferralBudgetSurplusDestination[];
+  totalReclassifiedMinor: number;
+};
+
+/**
+ * Map the verified referral plan into immutable destination-row payloads.
+ * No identifiers are generated and no storage is touched here; the Worker writer
+ * supplies deterministic destination IDs and persists the payload atomically.
+ */
+export function buildReferralSettlementDestinations(
+  input: ReferralSettlementDestinationInput,
+): ReferralSettlementDestinations {
+  if (
+    !input.orderId.trim()
+    || !input.allocationId.trim()
+    || !/^[A-Z]{3}$/.test(input.currency)
+    || !input.ruleVersion.trim()
+    || !input.executingMerchantId.trim()
+    || !/^[0-9a-f]{64}$/.test(input.evidenceSha256)
+  ) {
+    throw new TypeError("referral settlement destination identity is invalid");
+  }
+
+  const ancestry = input.ancestry;
+  if (!ancestry || typeof ancestry !== "object" || typeof ancestry.ok !== "boolean") {
+    throw new TypeError("verified ancestry result is required");
+  }
+  if (!ancestry.ok && ancestry.reason !== "no_referral_attribution") {
+    throw new TypeError("invalid or unverified ancestry cannot create referral destinations");
+  }
+  const rootToLeaf = ancestry.ok ? ancestry.rootToLeafUserIds : [];
+  const edgeIds = ancestry.ok ? ancestry.edgeIdsRootToLeaf : [];
+  const ancestryRuleVersions = ancestry.ok ? ancestry.ruleVersions : [];
+  if (
+    rootToLeaf.length !== edgeIds.length
+    || (rootToLeaf.length > 0 && !input.customerUserId)
+    || new Set(rootToLeaf).size !== rootToLeaf.length
+  ) {
+    throw new TypeError("registration ancestry snapshot is incomplete or duplicated");
+  }
+
+  const ancestrySnapshot = JSON.stringify({
+    version: "referral-ancestry-snapshot-v1",
+    customerUserId: input.customerUserId,
+    rootToLeafUserIds: rootToLeaf,
+    edgeIdsRootToLeaf: edgeIds,
+    ruleVersions: ancestryRuleVersions,
+  });
+  const treeRewards = input.plan.treeRewards.map((share) => {
+    const childUserId = rootToLeaf[share.depthFromRoot + 1] ?? input.customerUserId;
+    if (
+      !Number.isSafeInteger(share.amountMinor)
+      || share.amountMinor <= 0
+      || !Number.isSafeInteger(share.depthFromRoot)
+      || share.depthFromRoot < 0
+      || rootToLeaf[share.depthFromRoot] !== share.userId
+      || typeof childUserId !== "string"
+      || !childUserId.trim()
+      || childUserId === share.userId
+    ) {
+      throw new TypeError("tree reward beneficiary/child does not match verified ancestry");
+    }
+    return {
+      beneficiaryUserId: share.userId,
+      childUserId,
+      depthFromRoot: share.depthFromRoot,
+      amountMinor: share.amountMinor,
+      ancestrySnapshot,
+      attributionEvidence: JSON.stringify({
+        version: "referral-tree-attribution-v1",
+        orderId: input.orderId,
+        allocationId: input.allocationId,
+        evidenceSha256: input.evidenceSha256,
+        beneficiaryUserId: share.userId,
+        childUserId,
+        depthFromRoot: share.depthFromRoot,
+        ruleVersion: input.ruleVersion,
+      }),
+    };
+  });
+  if (new Set(treeRewards.map((item) => item.beneficiaryUserId)).size !== treeRewards.length) {
+    throw new TypeError("tree reward beneficiaries must be unique");
+  }
+
+  const horizontalReferrers = input.fulfilledJourneyHops.length === 0
+    ? []
+    : deriveHorizontalRouteReferrers(input.fulfilledJourneyHops);
+  if (
+    input.fulfilledJourneyHops.length > 0
+    && (input.fulfilledJourneyHops[input.fulfilledJourneyHops.length - 1]?.receivingMerchantId !== input.executingMerchantId
+      || !input.journeySessionId
+      || !input.journeySnapshotSha256
+      || !/^[0-9a-f]{64}$/.test(input.journeySnapshotSha256))
+  ) {
+    throw new TypeError("horizontal route journey does not bind to the executing merchant and snapshot");
+  }
+  if (input.fulfilledJourneyHops.length === 0 && (
+    input.journeySessionId !== null || input.journeySnapshotSha256 !== null
+  )) {
+    throw new TypeError("ordinary sale cannot carry an unbound journey identity");
+  }
+  const hopByOriginMerchant = new Map<string, StockoutJourneyHopAttributionInput>();
+  for (const referrer of horizontalReferrers) {
+    const hop = input.fulfilledJourneyHops[referrer.hopIndex - 1];
+    if (!hop || hop.originalMerchantId !== referrer.merchantId) {
+      throw new TypeError("horizontal referrer does not map to its persisted journey hop");
+    }
+    hopByOriginMerchant.set(referrer.merchantId, hop);
+  }
+  const transactionRewards = input.plan.transactionRewards.map((share) => {
+    const hop = hopByOriginMerchant.get(share.merchantId);
+    if (!hop || share.amountMinor <= 0 || !Number.isSafeInteger(share.amountMinor)) {
+      throw new TypeError("transaction referral beneficiary is not a prior merchant in the fulfilled journey");
+    }
+    return {
+      beneficiaryMerchantId: share.merchantId,
+      referredToMerchantId: hop.receivingMerchantId,
+      amountMinor: share.amountMinor,
+      eligibilitySnapshot: JSON.stringify({
+        version: "transaction-referral-eligibility-v1",
+        orderId: input.orderId,
+        allocationId: input.allocationId,
+        evidenceSha256: input.evidenceSha256,
+        journeySessionId: input.journeySessionId,
+        journeySnapshotSha256: input.journeySnapshotSha256,
+        hop,
+        role: "horizontal_route_referrer",
+        executingMerchantId: input.executingMerchantId,
+      }),
+    };
+  });
+  if (new Set(transactionRewards.map((item) => item.beneficiaryMerchantId)).size !== transactionRewards.length) {
+    throw new TypeError("transaction referral beneficiaries must be unique");
+  }
+
+  const surplusGroups = new Map<ReferralBudgetSurplusDestination["reason"], ReferralBudgetSurplusDestination>();
+  let treeSurplus = 0;
+  let transactionSurplus = 0;
+  for (const item of input.plan.surplusReclassifications) {
+    if (
+      !Number.isSafeInteger(item.amountMinor)
+      || item.amountMinor <= 0
+      || (item.componentKey !== "referral_tree" && item.componentKey !== "transaction_referral")
+      || (item.reason !== "no_referral_attribution" && item.reason !== "referral_minor_unit_remainder")
+    ) {
+      throw new TypeError("referral surplus component/reason is invalid");
+    }
+    if (item.componentKey === "referral_tree") treeSurplus += item.amountMinor;
+    else transactionSurplus += item.amountMinor;
+
+    const group = surplusGroups.get(item.reason) ?? {
+      reason: item.reason,
+      amountMinor: 0,
+      componentAmounts: [],
+    };
+    group.amountMinor += item.amountMinor;
+    group.componentAmounts.push({ componentKey: item.componentKey, amountMinor: item.amountMinor });
+    surplusGroups.set(item.reason, group);
+  }
+  if (
+    treeSurplus !== input.plan.treeSurplusMinor
+    || transactionSurplus !== input.plan.transactionSurplusMinor
+    || [...surplusGroups.values()].reduce((sum, group) => sum + group.amountMinor, 0)
+      !== treeSurplus + transactionSurplus
+  ) {
+    throw new Error("referral surplus destinations do not conserve the two component remainders");
+  }
+
+  const totalReclassifiedMinor = [
+    ...treeRewards.map((item) => item.amountMinor),
+    ...transactionRewards.map((item) => item.amountMinor),
+    ...[...surplusGroups.values()].map((item) => item.amountMinor),
+  ].reduce((sum, amount) => sum + amount, 0);
+  if (
+    !Number.isSafeInteger(totalReclassifiedMinor)
+    || totalReclassifiedMinor !== input.plan.totalReclassifiedMinor
+    || totalReclassifiedMinor !== input.plan.allocationReferralShareMinor
+  ) {
+    throw new Error("referral destination payload does not conserve the full referral reserve");
+  }
+
+  return {
+    treeRewards,
+    transactionRewards,
+    budgetSurplusDestinations: [...surplusGroups.values()].sort((a, b) => a.reason.localeCompare(b.reason)),
+    totalReclassifiedMinor,
+  };
+}
