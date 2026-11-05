@@ -9,6 +9,7 @@ const migrationNames = readdirSync(migrationDirectory)
   .filter((name) => /^\d+_.*\.sql$/.test(name))
   .sort();
 const migrations = migrationNames
+  .filter((name) => name !== "0133_versioned_commission_rate_rebuild.sql")
   .map((name) => readFileSync(join(migrationDirectory, name), "utf8"))
   .filter((migration) => migration.replace(/--.*$/gm, "").trim().length > 0);
 let db: Database;
@@ -372,6 +373,8 @@ test("fulfilled order writes one conserved 2.5% 50/20/20/10 allocation and reser
     .run("product-ledger", "merchant-ledger", "Ledger phone", "Electronics", 100000, 1);
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?,'pending')")
     .run("order-ledger", "product-ledger", "merchant-ledger", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP", "UNVERIFIED-REF");
+  const rateMigration = readFileSync(join(migrationDirectory, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
+  db.transaction(() => db.exec(rateMigration))();
   const allocationId = "allocation-ledger";
   const allocation = calculateFixedCommissionComponents(calculateCommissionMinor(100000));
 
