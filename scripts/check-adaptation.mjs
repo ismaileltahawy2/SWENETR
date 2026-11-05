@@ -129,8 +129,11 @@ if (!merchantDashboardHandler.includes("fulfilledOrders") ||
     merchantDashboardHandler.includes("salesMinor") ||
     merchantDashboardHandler.includes("SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor") ||
     !dashboard.includes("data.stats.fulfilledOrders") ||
-    !dashboard.includes("commission_snapshot_required === 1 && o.currency === \"EGP\"") ||
-    !dashboard.includes("دقة تاريخية غير موثقة")) {
+    !dashboard.includes('order.commission_snapshot_required === 1 && order.currency === "EGP"') ||
+    !dashboard.includes("Number.isSafeInteger(minor)") ||
+    !dashboard.includes("دقة تاريخية غير موثقة") ||
+    !merchantDashboardHandler.includes("CAST(orders.total_minor AS TEXT) AS total_minor_text") ||
+    !merchantDashboardHandler.includes("total_minor: total_minor_text")) {
   failures.push("Merchant dashboard must not sum unlike currency minor units or format legacy orders without verified source-time precision");
 }
 
