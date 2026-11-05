@@ -156,13 +156,13 @@ function createSourceFixtureSchema() {
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
       amount_tahawy, currency, rule_version, eligibility_snapshot, status
-    ) VALUES (
+    ) VALUES
       ('association-held', 'allocation-association', 'order-fulfilled',
-      'association-beneficiary', 'product-1', '2500', 'EGP',
-      'commission-split-v2-50-20-20-10', '{}', 'held'),
+       'association-beneficiary', 'product-1', '2500', 'EGP',
+       'commission-split-v2-50-20-20-10', '{}', 'held'),
       ('association-pending-order', 'allocation-association-pending', 'order-pending',
-      'association-beneficiary', 'product-1', '2500', 'EGP',
-      'commission-split-v2-50-20-20-10', '{}', 'held');
+       'association-beneficiary', 'product-1', '2500', 'EGP',
+       'commission-split-v2-50-20-20-10', '{}', 'held');
   `);
 }
 
