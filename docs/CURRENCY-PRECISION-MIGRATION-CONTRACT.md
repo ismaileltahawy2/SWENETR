@@ -313,3 +313,55 @@ This matrix is the minimum test contract for the coordinated implementation. The
 5. No row in this matrix authorizes payout, reserve release, claim cancellation/reversal, wallet movement, currency activation, production migration, merge, or deployment.
 
 This matrix records acceptance criteria only. No test was run and no production behavior, schema, migration, or financial state changed while adding it.
+
+
+## Referral settlement writer v2 — coordinated implementation blueprint — 2026-11-05
+
+### 1. Root-of-truth and immutable propagation
+
+The inspected writer currently loads only allocation currency and referral amount, and its expected-settlement object has no precision context. The current commission_allocations row is the sale-level source/cap, so the new writer must resolve the tuple from the immutable order/allocation snapshot—not from request input, runtime Intl, or a live registry lookup during settlement.
+
+The tuple is exactly (currency, minor_digits, currency_definition_release_id). New product/order creation must establish it from an owner-approved supported definition; order placement copies it into the immutable order snapshot; fulfillment copies the exact tuple into the allocation. The settlement writer verifies equality at every parent boundary. Historical product/order/allocation/reserve rows with missing provenance remain NULL/unknown and are not backfilled from current EGP conventions or ICU data. A new settlement from an unknown allocation fails closed; an existing historical settlement may only be replayed under its unchanged legacy readback contract.
+
+### 2. Amount-bearing settlement descendants
+
+The v2 expected payload and fixed bulk-column allowlists must be revised together. Explicit tuple coverage is required on:
+- settlement header;
+- reserve reclassification rows;
+- referral-tree aggregate rewards;
+- referral-tree path-contribution amounts;
+- transaction-referral aggregate rewards;
+- Budget Surplus referral amount rows.
+
+Each destination guard compares the child's full tuple to the immutable allocation/order tuple and makes the tuple immutable after insert. Currency-code-only guards are insufficient. transaction_referral_reward_route_participants and settlement audit events are identity/evidence-only rows with no monetary amount; they should retain exact reward/allocation linkage but must not gain decorative amount or precision columns.
+
+The settlement attribution snapshot and exact readback must include the tuple. Same-allocation retry must compare the persisted tuple and every amount-bearing descendant, not merely the currency code. Preserve the existing legacy v1 settlement identity/replay behavior; use an explicitly versioned v2 writer path for new tuple-bearing allocations, and reject an attempt to settle an unknown legacy allocation rather than silently upgrading its facts.
+
+### 3. Exact conservation without SQLite SUM or JavaScript Number
+
+The current exactReadback does two good things already: it compares exact expected row sets and verifies the reserve after the batch. Its separate aggregate query, however, uses SQLite SUM(amount_minor) and then Number(...). Replace that aggregate query with a bounded exact readback:
+
+1. Select every relevant amount row using CAST(amount_minor AS TEXT) (or an equivalent lossless decimal-text projection), alongside the row identity and full precision tuple.
+2. Validate each returned decimal string as a canonical non-negative integer within the per-row schema bound. Do not coerce a database integer through JavaScript Number before validation.
+3. Compare the full actual row sets with the expected payloads, including exact amount strings and precision tuple. Enforce expected row counts and reject unexpected extra rows.
+4. Sum the verified decimal strings with TypeScript BigInt; compare source reserve gross/consumed/pending and the independent tree-path/tree-reward totals as BigInt values. Never use SQLite SUM, REAL coercion, or Number for financial aggregation.
+5. Read reserve amounts as decimal text too, and compare them against the expected source amount. Keep the authoritative-primary readback after both normal batch acknowledgement and commit-then-throw recovery.
+
+The existing per-row safe-integer DB guards remain required. BigInt readback complements those guards; it does not relax the row bound. If a D1 result-size bound requires paging, use a deterministic keyset cursor within a defined readback contract and prove that all pages belong to the same immutable settlement identity. Do not silently truncate evidence.
+
+### 4. Migration and compatibility sequence
+
+- Add nullable precision columns first to the authoritative new-write root (product/order/allocation) and every amount-bearing descendant listed above. Do not populate historical rows.
+- Update new product/order and fulfillment writers plus their retry/readback predicates before enabling the v2 settlement writer. A legacy product with no authoritative tuple cannot produce a precision-proven new order by inference; it needs an explicit reviewed revalidation path or remains blocked.
+- Add DB guards for parent-child tuple equality, immutability, supported release membership, and exact amount bounds. Reinstall existing financial and no-payout guards after any table rebuild.
+- Update settlement expected payloads, bulk allowlists, attribution snapshot, readback, and idempotency compatibility as one coordinated change.
+- Keep the existing 50/20/20/10 commission component split and 250bp rate snapshot independent from the currency tuple. Commission rate version 0151 is not a currency-definition release.
+- Preserve NULL legacy provenance and existing historical 100bp/1% allocations. No currency activation, backfill, payout, reserve release, reversal, or production deployment is implied.
+
+### 5. Partial-reversal integration remains source-specific
+
+The partial-reversal helper's currency-definition version input must be sourced from the exact immutable source row/allocation tuple. Do not implement a generic polymorphic reversal table. Follow the source-family design: dedicated append-only evidence with a real FK for commission reserve, referral-tree reward, transaction-referral reward, Association minor-unit reward, Association TAHAWY reward, and TAHAWY aggregation claim compensation. Path contributions, reclassifications, allocation caps, and Budget Surplus rows are not separate beneficiary reversal sources.
+
+Minor-unit source reversals remain blocked where the source has NULL precision provenance. TAHAWY-native compensation uses TAHAWY integer strings and must preserve source precision/FX provenance as context; it requires its own exact database-enforcement solution and separately versioned legacy 0072/0079 terminal-state bridge. No source status transition is part of an evidence-only reversal writer.
+
+This blueprint is a design proposal for owner review. It does not authorize a production migration or writer change.
