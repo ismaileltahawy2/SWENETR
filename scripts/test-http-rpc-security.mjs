@@ -1180,7 +1180,7 @@ VALUES
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
   console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
 
-  const previewStateQuery = "SELECT (SELECT COUNT(*) FROM orders WHERE status='fulfilled')||'|'||(SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM commission_component_accruals)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries);";
+  const previewStateQuery = "SELECT (SELECT group_concat(v,';') FROM (SELECT id||':'||status||':'||commission_basis_minor AS v FROM orders ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||gross_minor||':'||commission_minor||':'||project_share_minor||':'||referral_share_minor||':'||association_pool_minor||':'||status AS v FROM commission_allocations ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason||':'||status AS v FROM commission_reserves ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||status AS v FROM commission_component_accruals ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM referral_tree_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards ORDER BY id))||'#'||(SELECT COUNT(*) FROM budget_surplus_entries);";
   const previewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const nonOwnerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (nonOwnerReferralPreview.response.status >= 500
@@ -1207,30 +1207,45 @@ VALUES
   if (multiHopReferralPreview.response.status >= 500 || !multiHopReferralPreview.body.includes("readOnly")) {
     throw new Error("Configured owner could not verify a multi-hop stockout journey: " + multiHopReferralPreview.body.slice(0, 1200));
   }
+  const previewStateAfterValidReads = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (previewStateAfterValidReads !== previewStateBefore) {
+    throw new Error("Valid read-only referral previews changed financial facts: before=" + previewStateBefore + " after=" + previewStateAfterValidReads);
+  }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_commission_reserves_financial_facts_immutable; UPDATE commission_reserves SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND bucket_key='referral';"]);
+  const tamperedReserveStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const tamperedReservePreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (tamperedReservePreview.response.status >= 500 || !tamperedReservePreview.body.includes("reserve_mismatch")
     || tamperedReservePreview.body.includes("readOnly")) {
     throw new Error("Tampered referral reserve amount was not rejected: " + tamperedReservePreview.body.slice(0, 1200));
   }
+  const tamperedReserveStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (tamperedReserveStateAfter !== tamperedReserveStateBefore) {
+    throw new Error("Rejected tampered-reserve preview changed financial facts.");
+  }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_session_update_guard;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "UPDATE stockout_route_chain_sessions SET path_snapshot_json='{}' WHERE order_id='" + multiHopOrderId + "';"]);
+  const corruptedSnapshotStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const corruptedSnapshotPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (corruptedSnapshotPreview.response.status >= 500 || !corruptedSnapshotPreview.body.includes("journey_mismatch")
     || corruptedSnapshotPreview.body.includes("readOnly")) {
     throw new Error("Corrupted multi-hop path snapshot was not rejected by the evidence reader: " + corruptedSnapshotPreview.body.slice(0, 1200));
   }
+  const corruptedSnapshotStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (corruptedSnapshotStateAfter !== corruptedSnapshotStateBefore) {
+    throw new Error("Rejected corrupted-snapshot preview changed financial facts.");
+  }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_event_no_delete;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DELETE FROM stockout_route_chain_events WHERE journey_id=(SELECT journey_id FROM stockout_route_order_intents WHERE order_id='" + routedOrderId + "') AND to_status='fulfilled';"]);
+  const missingEventStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const missingFulfillmentEventPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
   if (missingFulfillmentEventPreview.response.status >= 500 || !missingFulfillmentEventPreview.body.includes("journey_mismatch")
     || missingFulfillmentEventPreview.body.includes("readOnly")) {
     throw new Error("Missing append-only fulfillment event was not rejected by the evidence reader: " + missingFulfillmentEventPreview.body.slice(0, 1200));
   }
-  const previewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
-  if (previewStateAfter !== previewStateBefore) {
-    throw new Error("Referral evidence previews mutated order, stock, commission, reserve, reward or accrual state: before=" + previewStateBefore + " after=" + previewStateAfter);
+  const missingEventStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (missingEventStateAfter !== missingEventStateBefore) {
+    throw new Error("Rejected missing-event preview changed financial facts.");
   }
   console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot and missing fulfillment event without financial writes.");
 
