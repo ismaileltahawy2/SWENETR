@@ -603,3 +603,10 @@ The same Library artifact was materialized without conversion and re-hashed in t
 - Added unit coverage for the diagnostic vector and collector. CircleCI `ci/circleci: verify` passed for exact commit `578c95f4a9efb88121de8692a44348b7701355c6` ([workflow/job](https://app.circleci.com/workflow/33d1161b-cf30-4b0d-8254-ba76b93058e2/job/51851f68-f1d3-4cd0-bc09-b4deac891264)).
 - The job page requires CircleCI login in the available inspection session, so the JSON artifact's measured precision values have not been independently read back here. CI success proves the diagnostic command completed and wrote its artifact; it does not prove that Bun and Workerd match the XML or each other. No mismatch count or runtime precision outcome is asserted.
 - This is local Workerd evidence, not deployed Cloudflare production-runtime evidence. The current Intl resolver remains unchanged; no registry release, non-EGP activation, conversion settlement, or historical precision rewrite was performed.
+
+
+### Historical batch preview currency aggregation correction — 2026-11-05
+
+The owner-only historical 1%→2.5% batch preview previously summed minor-unit amounts across currencies despite marking source precision `legacy_unknown`. This has been corrected: the endpoint now groups eligible record counts by currency, does not produce monetary aggregate totals, and retains per-allocation amounts only. The local Worker RPC security test seeds both EGP and USD historical allocations and checks both groups plus the explicit no-total boundary. A pure helper test and adaptation guard protect this rule.
+
+CircleCI passed on exact commit `00464a278ff5678838d061a5c4dce262650bf6a8`. This is a read-only preview correction; no receivable, collection, beneficiary payout, or historical financial mutation was introduced.
