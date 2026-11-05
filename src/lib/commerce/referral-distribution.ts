@@ -27,7 +27,9 @@ export type TreeReferralShare = {
 /**
  * Distributes a fixed tree pool by geometric weights. The verified root-to-leaf
  * list is ordered from oldest/origin ancestor to the account nearest the sale.
- * Each parent weight is half its child's weight. Largest remainder conserves
+ * Each lower level receives half the immediately higher level's entitlement.
+ * Root-to-leaf integer weights therefore descend as 4:2:1 for three levels.
+ * Largest remainder conserves
  * every minor unit; tie order is root-to-leaf, making results deterministic.
  */
 export function distributeReferralTreePool(
