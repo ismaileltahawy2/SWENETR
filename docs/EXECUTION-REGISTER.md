@@ -2116,3 +2116,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 
 - [x] Worker/local-D1 RPC harness covers owner-only access and read-only previews for ordinary, one-hop and multi-hop fulfilled orders; asserts no order/commission/reserve/component/reward/surplus count changes.
 - [ ] Add adversarial D1 corruption tests for snapshot/hash, reserve and route-event evidence; do not enable settlement writes until these pass.
+
+- [x] Extended Worker/local-D1 RPC coverage to corrupt a multi-hop snapshot and remove a terminal fulfillment event; the reader must reject both. Added repeat-preview digest determinism assertion and no-financial-write state comparison.
+- [ ] Extend adversarial coverage to tampered reserve rows and invalid registration ancestry states; then review the complete preview/settlement boundary before any writer work.
