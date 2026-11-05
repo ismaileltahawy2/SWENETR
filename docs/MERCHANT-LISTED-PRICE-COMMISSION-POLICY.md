@@ -44,3 +44,6 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 ## New-write policy enforcement
 
 Migration 0133 now rejects new commission allocations unless they use `commission-split-v2-50-20-20-10`; the independent rate guard requires `commission-rate-v2-250bp` for that split. Historical 1% / 50-40-10 allocations remain preserved as source evidence and are not re-created as new allocations. Historical regression fixtures are kept on the pre-0133 schema; migration-level tests exercise the current schema and legacy-to-current upgrade boundary.
+## Removal of legacy calculation helper
+
+The production TypeScript helper for the old 50/40/10 split has been removed. Current commission code exposes the independent 2.5% gross-fee calculator and the approved 50/20/20/10 component splitter only. The historical v1 schema/rule identifiers remain solely to preserve immutable source records and support the explicit migration/reconciliation preview; they are not a supported new allocation path.
