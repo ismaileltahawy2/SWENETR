@@ -414,3 +414,23 @@ The PR #65 and PR #66 branches each contain a different migration numbered `0150
 - PR #66's 0150 cannot be layered after PR #65's 0150 unchanged: both alter the same transaction-referral target column and create `transaction_referral_reward_route_participants` with incompatible column sets and trigger contracts.
 
 **Disposition:** treat the two 0150 migrations as competing implementations, not sequential migrations. Select one canonical participant-evidence contract only after reconciling the target branch's route snapshot schema (current branch 0136 session/hop model vs PR #64 chain/snapshot model). Port required invariants into one migration sequence with a unique new prefix; do not install both tables/triggers or renumber an already deployed migration. Add a populated DB migration fixture proving legacy target archival, NULL terminal target, first outgoing receiver, all source/receiver role rows, complete-set commit guard, idempotency, and immutability.
+
+
+## Referral settlement writer stack — dependency and porting review (2026-11-05)
+
+Reviewed the changed-file surfaces of PRs #60, #64, #65, #66, #67, #68, #69, #70, #71 and #72. The writer is not a standalone module that can safely be cherry-picked into the current working branch:
+
+| Layer | PR(s) | Main dependency introduced | Current working-branch gap / disposition |
+|---|---|---|---|
+| Audit and ancestry foundation | #60 | settlement audit header, seller ancestry snapshots and multi-merchant ancestry guards (0143–0145) | Current branch has read-only evidence validation but not this settlement header/audit schema; port schema only after checking current referral edge semantics |
+| Route journey and order binding | #64 | route-chain/order snapshot schema (0146–0147), Worker RPC integration | Current branch uses migration 0136 journey sessions/hops; reconcile identity and terminal event contracts before porting |
+| Referral path and explicit route participant evidence | #65 | path contributions (0148), schema-v2 route snapshot guards (0149), participant evidence (0150), explicit hop identity guard (0151) | Competes with #66's different 0150 schema and relies on #64 chain snapshot; do not merge as-is |
+| Alternate route-role semantics | #66 | alternate 0150 route-role and target schema | Same migration prefix/table name as #65 but incompatible column/trigger contract; select one canonical schema and assign a new unique migration prefix |
+| Early settlement writer | #67 | `referral-settlement-writer.ts` and SQLite writer tests | Based on the route/schema stack; superseded as the atomic-boundary candidate by #68/#69; do not merge alongside successor |
+| Atomic materialize/readback/orchestration | #68 | ordered first-primary D1 batch, materializer, readback verifier, orchestrator, route-role and TAHAWY plans | Depends on the route evidence tables from the PR stack and settlement header/audit schema absent from current branch; pure modules may be reviewed, but no wholesale cherry-pick |
+| API integration | #69 | exposes writer from commerce API and extends RPC coverage | Depends on the #67 writer and target semantics; integrate only after schema and atomic writer are reconciled |
+| Failure recovery | #70 | batch recovery/fault injection and expanded RPC tests | Depends on #69 integration; its failed exact-head CI blocks adoption until causes are reproduced and fixed |
+| Partial reversal and currency snapshots | #71 | partial ledger reversal and currency snapshot contracts | Separate follow-on work; described as superseded/historical in the current stack, not an authorization to alter balances |
+| Extended D1 bridge and migration history | #72 | partial reversal D1 fixtures, migration historical backfill, TAHAWY source guard (0152) | Green status is inherited from a large dependent stack; it does not resolve #70 failure or current-branch schema divergence |
+
+**Safe next sequence:** (1) freeze the chosen route snapshot/participant evidence contract; (2) port and validate the required additive schema on the current 0136 journey model with a populated SQLite fixture; (3) independently review attribution and reserve conservation; (4) implement an owner-only writer that creates only held beneficiary/reclassification rows and an immutable settlement audit, using one first-primary D1 batch; (5) verify full readback and duplicate replay; (6) inject a failure at every batch phase and prove rollback; (7) keep release/payout disabled. No writer or payout is activated by this review.
