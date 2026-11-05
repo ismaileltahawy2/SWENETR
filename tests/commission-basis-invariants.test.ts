@@ -13,7 +13,7 @@ function createDatabaseWithAcceptedOrder() {
     .filter((name) => /^\d+_.*\.sql$/.test(name))
     .sort()) {
     const sql = readFileSync(join(migrationDir, file), "utf8");
-    if (sql.replace(/--.*$/gm, "").trim()) db.exec(sql);
+    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
   }
 
   db.query(
