@@ -436,3 +436,57 @@ Registration ancestry loading is now bounded to the order customer's parent chai
 For route-bound orders, the reader requires exactly one intent, one matching journey session and one fulfillment-evidence row; it rejects missing/extra journey evidence before reconstructing the hop snapshot. Worker/local-D1 adversarial tests now cover missing fulfillment evidence, tampered reserve/accrual facts, held ancestry, existing settlement headers, and complete before/after snapshots of financial, surplus, settlement and reclassification facts. CircleCI passed on 7484b9cb297e34c534418163f130d762fb93ed63.
 
 These are still disposable local D1 Worker tests, not production D1 concurrency evidence. The endpoint remains read-only; no settlement writer, reserve release, reward creation or payout is enabled.
+
+
+## Atomic beneficiary-settlement writer contract — 2026-11-05
+
+**Status: design gate completed; runtime writer not implemented.** The owner-only evidence preview is now a trusted read-only input boundary. Its exact-head branch checkpoint passed CircleCI after the four-component accrual completeness hardening. This section defines the next implementation slice without authorizing payout or changing any financial row.
+
+### Required source snapshot
+
+The writer must reuse the same server-side order evidence loader and validator as the preview; it must not accept beneficiary IDs, route hops, ancestry, commission amounts, reserve IDs, currency, or policy versions from the client. Before planning, it must verify:
+
+- One fulfilled order and exactly one matching allocation; order gross basis, 250-basis-point commission, policy version, 50/20/20/10 allocation and currency agree with the immutable order/allocation snapshots.
+- All four component-accrual rows exist exactly once: `project`, `referral_tree`, `transaction_referral`, and `association`. Every row must match the allocation/order, currency, held state, rule version, deterministic idempotency key and exact TAHAWY amount persisted on the allocation. The evidence digest binds all four rows; the referral planner consumes only the two referral components.
+- The combined referral reserve exists exactly once when the aggregate referral share is positive; it must match the allocation, use bucket `referral`, reason `held_for_review`, status `reserved`, and equal the complete combined referral share. A zero referral share is a no-reserve no-op, not a synthetic reserve.
+- Registration ancestry is loaded from the fulfilled order's customer ID, following at most 64 parent edges and including all statuses. Only verified ancestry is eligible. A known customer with no edge is distinct from missing customer identity; missing, malformed, held, rejected, reversed, cyclic, duplicate, excessive-depth or unreadable ancestry fails closed.
+- Horizontal merchant beneficiaries are derived only from the same order's fulfilled journey snapshot. Validate exactly one intent/session/fulfillment-evidence row, the full ordered hop chain, predecessor links, canonical product/year continuity, terminal product/merchant against the fulfilled order, snapshot JSON and SHA-256. Each hop's origin merchant may participate; the final executing merchant is excluded.
+- No prior reward, referral-surplus, settlement-header or reserve-reclassification destination may exist for the allocation. A partially materialized or interrupted `preparing` settlement is a conflict requiring reconciliation, never a clean retry.
+
+### One-batch write order
+
+The eventual implementation must use one atomic D1 batch/transaction for the complete allocation referral pool. Preserve the migration's required ordering:
+
+1. Insert one `commission_referral_settlements` header in `preparing` state, with unique allocation/order/reserve/idempotency identities, currency, immutable canonical attribution snapshot and evidence digest.
+2. Insert append-only `commission_reserve_reclassifications` rows for every positive beneficiary reward and every positive Budget Surplus destination. Each row must carry the exact component, destination kind/ID, positive safe-integer minor-unit amount, currency and deterministic unique idempotency key. The two component sums must remain within their independent 20% caps.
+3. Insert each destination reward/surplus row as a held, non-payable entitlement, with the beneficiary and immutable attribution facts derived from the verified server-side plan. For Budget Surplus, preserve the planner's reason exactly: `no_referral_attribution` only when that component has no eligible beneficiary; `referral_minor_unit_remainder` only for an indivisible remainder after eligible recipients exist.
+4. Update the same header from `preparing` to `committed` last, setting `committed_at`. The existing database guard must independently prove that the tree reclassifications equal the tree component, transaction reclassifications equal the transaction component, total reclassifications equal the full reserve, every destination row exists with matching order/allocation/currency/amount and held status, and no unreferenced reward/surplus destination exists.
+
+Do not mark the reserve `released` or `reversed`. Its financial facts remain immutable; the reclassification ledger and net-pool view account for the consumed amount. Do not weaken migrations 0122/0123 or bypass their triggers to make a writer pass.
+
+### Idempotency and failure behavior
+
+- Derive the settlement idempotency key from the allocation identity and a fixed writer contract version; derive each destination/reclassification key from allocation, component, destination kind and stable beneficiary/destination identity. Never accept a caller-chosen key as the authority for a different payload.
+- On a unique-key conflict, re-read the existing settlement and all destinations. Return a replay only if the committed header, canonical evidence digest, plan, beneficiaries, amounts, component identities and destination rows match exactly. A `preparing` header, partial destination set, changed attribution, or mismatched payload must fail closed for manual reconciliation.
+- Inject failure after the header, after each reclassification group, after each destination group, and immediately before the commit transition. Every failed attempt must leave the original reserve untouched, no settlement header, no reclassification rows, no reward/surplus rows, and unchanged four component accruals.
+- Race two identical requests and two different payloads for the same allocation. Exactly one complete settlement may commit; the other request must resolve to the exact committed replay or fail closed. Never permit two headers, forks, partial materialization or aggregate over-allocation.
+- Keep reward rows held. This writer does not release entitlements, transfer cash, convert TAHAWY to live currency, issue SWENETR, or authorize payouts.
+
+### Required Worker/D1 acceptance matrix
+
+1. Verified registration chain with no horizontal journey; verify weighted tree beneficiaries and final amounts.
+2. No registration edge with a verified horizontal A→B→C journey; verify A and B receive equal horizontal shares and executing merchant C is excluded.
+3. Both paths present; verify each independent component cap and aggregate 40% conservation.
+4. Missing one path; verify the existing planner's approved redistribution behavior and exact component attribution before any destination write.
+5. No eligible beneficiary for one or both components; verify only that component's amount reaches Budget Surplus with the correct reason.
+6. Equal-split minor-unit remainder; verify deterministic recipient ordering and exact remainder destination.
+7. Zero referral share; verify no header, reserve, reward or surplus row is fabricated.
+8. Exact idempotent replay after commit; same key with changed evidence/beneficiary/amount; interrupted `preparing` header; pre-existing partial reward/surplus; all must be covered.
+9. Concurrent same-payload and conflicting-payload requests for one allocation.
+10. Failure injection at every batch boundary, with complete before/after snapshots of orders, allocations, four component accruals, reserve, settlement headers, reclassifications, both reward ledgers and both referral Budget Surplus ledgers.
+11. Direct-SQL attempts to bypass the API, commit incomplete components, reuse destinations, change immutable facts, reopen committed headers, or delete append-only rows must fail under migrations 0122/0123.
+12. Verify the actual Worker RPC path on the disposable local D1 harness and separately label remote/production D1 concurrency as unverified until a permitted environment is available.
+
+### Explicitly excluded from this slice
+
+No historical 1%→2.5% restatement is performed here; that remains a separate append-only preview/reconciliation/reversal workflow. No cancellation, return, refund, post-fulfillment clawback, beneficiary cash payout, reserve release, live-currency settlement, SWENETR issuance, or production deployment is added. Those require separate approved contracts and tests.
