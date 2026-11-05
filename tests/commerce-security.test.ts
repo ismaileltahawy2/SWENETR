@@ -554,3 +554,24 @@ test("stockout route database guard independently requires three persisted sales
   expect(migration).toContain(") >= 3");
   expect(migration).toContain("NEW.confirmed_fulfilled_sales <= (");
 });
+
+test("fulfilled-order FX reporting reuses immutable history before current precision lookup", () => {
+  const start = api.indexOf("Persist an authenticated merchant's fulfilled-order conversion");
+  const handlerStart = api.indexOf("export const ", start);
+  const handlerEnd = api.indexOf("export const ", handlerStart + 1);
+  const handler = api.slice(handlerStart, handlerEnd < 0 ? undefined : handlerEnd);
+  const retryLookup = handler.indexOf("findExistingCurrencyConversionForRetry(");
+  const sourcePrecision = handler.indexOf("getCurrencyMinorDigits(order.currency)");
+  const targetPrecision = handler.indexOf("getCurrencyMinorDigits(snapshot.target_currency)");
+
+  expect(retryLookup).toBeGreaterThanOrEqual(0);
+  expect(sourcePrecision).toBeGreaterThan(retryLookup);
+  expect(targetPrecision).toBeGreaterThan(retryLookup);
+  expect(handler).toContain('purpose: "reporting"');
+  expect(handler).toContain("sourceAmountMinor,");
+  expect(handler).toContain("sourceCurrency: order.currency");
+  expect(handler).toContain("targetCurrency: snapshot.target_currency");
+  expect(handler).toContain('outcome: "reused" as const');
+  expect(handler).toContain("existing.targetAmountMinor.toString()");
+  expect(handler).toContain("يلزم فحصه دون إعادة احتساب");
+});
