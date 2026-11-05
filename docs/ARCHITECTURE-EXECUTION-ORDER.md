@@ -549,3 +549,35 @@ Added a second enforcement layer for the buyer-paid commission snapshot:
 - Migration tests exercise a valid snapshot, legacy snapshotless order, and deliberately corrupted payable-total row. The local D1 smoke harness and adaptation guard require the new trigger to remain present.
 
 The exact-head CircleCI result must be rechecked after these additions. Legacy accepted orders remain intentionally blocked pending a separately approved evidence-based reconciliation; no historical snapshots or money values are fabricated.
+
+## Ordered-plan reconciliation — 2026-11-05 (supersedes stale checkpoints above)
+
+**Active implementation branch:** `fix/commission-reserve-terminal-states`  
+**Exact current head at this checkpoint:** `b8110e7eb9c5797103eb89928e1829badec6b28c` — CircleCI status was pending when this note was written. Do not describe this head as green until its exact status is rechecked.
+
+### Completed since the earlier buyer-paid snapshot checkpoint
+
+1. **Buyer-paid 2.5% snapshot:** migrations 0153/0154 now persist the immutable ordinary-sale buyer-paid snapshot, reject incomplete legacy fulfillment, bind allocations to the exact order snapshot, and prevent direct SQL fulfillment without the complete snapshot. Populated pre-0153 legacy upgrade fixture passed CircleCI at `08948de864be2c6667e73ba74618694277e81fea`; allocation/fulfillment guard and local D1 checks passed at `d31b3353b0446e897e40f3fb0e7668a61ab18226`. This supersedes earlier checklist items saying these fixtures/guards were not yet added.
+2. **Local Worker/D1 verification:** the CircleCI workflow runs the complete Bun test suite, local D1 migration smoke test, Cloudflare Worker build, server transport check, and HTTP RPC security harness on this branch. This is disposable local D1 evidence only; remote/production D1 concurrency and populated production backup/restore remain open.
+3. **Historical 1%→2.5% preview:** the project has a pure calculator, owner-only paginated read preview, and immutable preview-record writer. The source allocation remains immutable. A later correction removed page-level monetary totals across currencies because historical precision is `legacy_unknown`; the endpoint now reports counts by currency and per-allocation values only. CircleCI passed exact commit `00464a278ff5678838d061a5c4dce262650bf6a8`.
+4. **Currency precision diagnostics:** CI pins Bun `1.4.4`, runs an 18-code source-labelled precision probe against local Wrangler/Workerd (`wrangler 4.151.1`), and stores a JSON artifact. Exact commit `578c95f4a9efb88121de8692a44348b7701355c6` passed. Artifact measurements have not been read back in this inspection session, so no runtime/source parity claim is made.
+5. **Referral settlement schema:** migrations 0122/0123 and populated legacy fixtures are tested; additional adversarial SQL tests reject invalid component/destination pairing, wrong currency, fractional/unsafe/zero/negative amounts, and duplicate idempotency keys. No runtime settlement writer has been implemented.
+
+### Current policy and financial boundaries
+
+- New ordinary sales use 2.5% (250bp) of eligible gross value, separate from merchant-listed price; the buyer pays the fee. New allocations use 50/20/20/10. New writes using 1% are blocked. Historical 1% rows remain immutable source facts pending a separate append-only restatement.
+- The restatement preview does not create receivables, collect cash, or create beneficiary payables. A retrospective buyer receivable additionally requires order-specific buyer acceptance of the applicable fee terms or another documented lawful basis. Owner approval of the new rate alone is insufficient.
+- Currency precision remains a P0 gate. Current product/order creation is EGP-only. Historical records without source-time precision are `legacy_unknown`; do not use current Intl metadata to invent their historical exponent.
+- Referral rewards remain held. No reserve release, cash payout, live-currency settlement, SWENETR issuance, historical balance mutation, or production deployment is enabled.
+
+### Remaining sequence
+
+1. Recheck exact-head CI after the current documentation commit; inspect the currency diagnostic artifact through an authenticated CircleCI session before recording measured Bun/Workerd values.
+2. Finish the coordinated currency precision migration design and source/licensing review; do not seed or activate a registry until the source bytes, release identity, update/effective-date policy, and immutable source-time tuple are approved.
+3. Port a narrow atomic referral settlement writer against the active 0136 journey model only after populated migration and adversarial SQL tests pass. Do not port the competing PR-stack route model or migration 0150/0151 wholesale.
+4. Keep retrospective restatement execution blocked until per-order buyer-liability evidence, currency precision provenance, historical beneficiary/Association evidence, and an approved append-only receivable/distribution writer exist.
+5. Rehearse populated backup/restore and production-like D1 concurrency in a permitted disposable environment before any production financial operation.
+
+### PR/branch safety
+
+The referral/settlement PR branches `#60–#72` remain Draft review material and are divergent from the active working branch. Migration prefixes 0150 and 0151 contain competing incompatible proposals across those stacks. No PR or branch was merged, retargeted, force-pushed, or deleted during this work. See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the exact comparison matrix.
