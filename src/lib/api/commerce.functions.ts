@@ -289,27 +289,84 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
   if (!Number.isSafeInteger(total) || total < 1 || !Number.isSafeInteger(commissionBasis) || commissionBasis < 1 || commissionBasis > total) {
     return { ok: false as const, message: "قيمة الطلب خارج النطاق المالي الآمن. تواصل مع التاجر." };
   }
+  if (data.journeyId && !routeIntent) {
+    return { ok: false as const, message: "لا يمكن ربط رحلة إحالة بطلب لا يحمل مسار إحالة نهائيًا." };
+  }
+  let existingJourney: { id:string; starting_route_id:string; status:string; order_id:string|null; resolution_policy_version:string } | null = null;
+  let journeyHopRows: Array<{
+    id:string; hop_index:number; route_id:string; predecessor_hop_id:string|null;
+    original_product_id:string; original_merchant_id:string; receiving_product_id:string;
+    receiving_merchant_id:string; canonical_product_id:string; manufacturing_year:string;
+    route_status_snapshot:string; current_route_status:string;
+  }> = [];
+  if (data.journeyId && routeIntent) {
+    existingJourney = await db.prepare(
+      "SELECT id,starting_route_id,status,order_id,resolution_policy_version FROM stockout_route_chain_sessions WHERE id=? LIMIT 1",
+    ).bind(data.journeyId).first<typeof existingJourney>();
+    const hopResult = await db.prepare(
+      "SELECT h.id,h.hop_index,h.route_id,h.predecessor_hop_id,h.original_product_id,h.original_merchant_id,h.receiving_product_id,h.receiving_merchant_id,h.canonical_product_id,h.manufacturing_year,h.route_status_snapshot,r.route_status AS current_route_status FROM stockout_route_chain_hops h JOIN stockout_referral_routes r ON r.id=h.route_id WHERE h.journey_id=? ORDER BY h.hop_index",
+    ).bind(data.journeyId).all<typeof journeyHopRows[number]>();
+    journeyHopRows = hopResult.results ?? [];
+    const lastHop = journeyHopRows[journeyHopRows.length - 1];
+    const validPath = !!existingJourney && existingJourney.status === "resolved"
+      && existingJourney.order_id === null && journeyHopRows.length >= 1 && journeyHopRows.length <= 4
+      && journeyHopRows[0]?.route_id === existingJourney.starting_route_id
+      && lastHop?.route_id === routeIntent.id
+      && lastHop.receiving_product_id === product.id
+      && lastHop.receiving_merchant_id === product.owner_id
+      && lastHop.canonical_product_id === routeIntent.canonical_product_id
+      && journeyHopRows.every((hop,index) =>
+        hop.hop_index === index + 1
+        && hop.route_status_snapshot === hop.current_route_status
+        && ["restock_notified","listing_hidden"].includes(hop.current_route_status)
+        && (index === 0
+          ? hop.predecessor_hop_id === null
+          : hop.predecessor_hop_id === journeyHopRows[index - 1].id
+            && journeyHopRows[index - 1].receiving_product_id === hop.original_product_id
+            && journeyHopRows[index - 1].receiving_merchant_id === hop.original_merchant_id
+            && journeyHopRows[index - 1].canonical_product_id === hop.canonical_product_id
+            && journeyHopRows[index - 1].manufacturing_year === hop.manufacturing_year));
+    if (!validPath) {
+      return { ok: false as const, message: "جلسة الرحلة غير مفتوحة أو أن سلسلة المراحل لا تطابق المسار النهائي والمنتج المطلوب؛ لم يتم حجز المخزون." };
+    }
+  }
   const orderId = uuid();
   const creationEventId = uuid();
-  const journeySessionId = routeIntent ? uuid() : null;
-  const journeyHopId = routeIntent ? uuid() : null;
-  const journeyPolicyVersion = "stockout-route-resolution-v1";
-  const journeySnapshotJson = routeIntent ? JSON.stringify({
+  const journeySessionId = routeIntent ? (data.journeyId ?? uuid()) : null;
+  const journeyHopId = routeIntent
+    ? (data.journeyId ? journeyHopRows[journeyHopRows.length - 1]?.id ?? null : uuid())
+    : null;
+  const journeyPolicyVersion = existingJourney?.resolution_policy_version ?? "stockout-route-resolution-v1";
+  const journeySnapshotJson = routeIntent && journeySessionId && journeyHopId ? JSON.stringify({
     policyVersion: journeyPolicyVersion,
-    hops: [{
-      hopIndex: 1,
-      routeId: routeIntent.id,
-      originalProductId: routeIntent.original_product_id,
-      originalMerchantId: routeIntent.original_merchant_id,
-      receivingProductId: routeIntent.receiving_product_id,
-      receivingMerchantId: routeIntent.receiving_merchant_id,
-      canonicalProductId: routeIntent.canonical_product_id,
-      manufacturingYear: routeIntent.manufacturing_year,
-      routeStatus: routeIntent.route_status,
-    }],
+    hops: data.journeyId
+      ? journeyHopRows.map(hop => ({
+          hopIndex: hop.hop_index,
+          routeId: hop.route_id,
+          originalProductId: hop.original_product_id,
+          originalMerchantId: hop.original_merchant_id,
+          receivingProductId: hop.receiving_product_id,
+          receivingMerchantId: hop.receiving_merchant_id,
+          canonicalProductId: hop.canonical_product_id,
+          manufacturingYear: hop.manufacturing_year,
+          routeStatus: hop.route_status_snapshot,
+        }))
+      : [{
+          hopIndex: 1,
+          routeId: routeIntent.id,
+          originalProductId: routeIntent.original_product_id,
+          originalMerchantId: routeIntent.original_merchant_id,
+          receivingProductId: routeIntent.receiving_product_id,
+          receivingMerchantId: routeIntent.receiving_merchant_id,
+          canonicalProductId: routeIntent.canonical_product_id,
+          manufacturingYear: routeIntent.manufacturing_year,
+          routeStatus: routeIntent.route_status,
+        }],
   }) : null;
   const journeySnapshotHash = journeySnapshotJson ? await digestHex(journeySnapshotJson) : null;
-  const journeyIdempotencyKey = routeIntent ? "stockout-journey:" + data.idempotencyKey : null;
+  const journeyIdempotencyKey = routeIntent
+    ? (data.journeyId ? "stockout-journey-bind:" + data.idempotencyKey : "stockout-journey:" + data.idempotencyKey)
+    : null;
   try {
     const statements = [
       db.prepare("UPDATE products SET stock=stock-? WHERE id=? AND status='active' AND deleted_at IS NULL AND stock>=? AND owner_id=? AND price_minor=? AND currency=? AND canonical_product_id IS ?").bind(data.quantity,product.id,data.quantity,product.owner_id,product.price_minor,product.currency,product.canonical_product_id ?? null),
