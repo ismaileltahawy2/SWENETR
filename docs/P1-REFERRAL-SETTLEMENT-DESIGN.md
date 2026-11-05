@@ -66,6 +66,30 @@ Required design before a transaction-referral resolver or writer:
 
 This is a schema-level evidence gap confirmed by inspecting migrations `0108` and `0120`; no route-chain identifier or predecessor relation is defined there. Do not derive a chain from `attempt_no` or timestamps. No migration or runtime behavior was changed by this finding.
 
+### Proposed route-chain data contract — design checkpoint (2026-11-05; not migrated)
+
+The chain must represent one stockout-routing lineage for one origin-product stockout episode, not a guessed grouping of unrelated route rows. An order may use any verified hop in that lineage. Each order's attribution evidence must snapshot the exact prefix of the lineage ending at the route edge that selected its executing merchant. This preserves the horizontal policy: for A → B, A is the prior referrer and B is the executor; for A → B → C, A and B are prior referrers and C is the executor. The final executing merchant is never included as its own horizontal referrer.
+
+**Candidate relational model:**
+
+1. `stockout_route_chains` — immutable chain identity, initial origin product/merchant, canonical product identity, manufacturing year, creation time, and a terminal/closed marker controlled only by a valid route transition. Chain ID is created on the first edge and is propagated unchanged.
+2. Extend `stockout_referral_routes` with `route_chain_id`, nullable `parent_route_id`, and `hop_index`. Preserve existing `attempt_no` as the per-origin-product retry/route sequence; it is not the chain hop. For a root edge, parent is NULL and hop is 1. For every child edge, the parent's receiving product and merchant must exactly equal the child's original product and merchant, canonical identity/year must match, and child hop must equal parent hop + 1.
+3. Enforce one edge per chain/hop, at most one child edge per parent, no self-parent, no cycles, no cross-chain parent, no chain identity substitution, and no more than the approved three reroutes. Use a partial unique index for non-NULL parent IDs plus a unique `(route_chain_id, hop_index)`; validate all lineage facts in database triggers, not only in application code.
+4. Extend `stockout_route_order_intents` and `stockout_route_fulfilled_evidence` with the chain ID and terminal hop. At intent insertion, resolve the exact verified chain prefix from the selected route through its root, check that the order is for the terminal route's receiving product/merchant, and persist a canonical, ordered, immutable path snapshot containing each edge ID, hop, origin product/merchant, receiving product/merchant, canonical identity, and the attribution-rule version.
+5. Fulfilled evidence must bind to the same order, allocation, route intent, chain, terminal hop, and unchanged path snapshot. A downstream order with a missing predecessor, non-contiguous hop, wrong product/merchant handoff, or mismatched snapshot must fail closed. Reversal/return evidence remains separate and append-only.
+
+**Important separation of counters:** current `attempt_no` is constrained per `original_product_id` and records the local route attempt. It cannot be repurposed as a chain hop because A → B followed by B → C uses different origin products and can both legitimately be local attempt 1. Add `hop_index` separately; do not infer a parent from attempt number, product match, timestamp, or order chronology.
+
+**Migration and rollout order:**
+- First add nullable chain columns/tables and read-only compatibility paths; do not backfill legacy rows by inference. Mark legacy routes as `legacy_unlinked` or leave their chain ID NULL.
+- Add a new server-side route-chain creator/resolver that creates root chain + first route atomically, and propagates chain ID/parent/hop on later reroutes. It must derive all product/merchant/canonical facts from database rows and preserve current origin-merchant no-cancel/no-reroute authority.
+- Add chain-aware order intent and fulfilled evidence writers with immutable path snapshots. Existing route-intent rows remain legacy/unlinked and are not eligible for horizontal attribution.
+- Only after populated-upgrade tests, trigger tests, real Worker/D1 batch rollback, retry/replay, concurrent reroute, and cross-chain isolation pass may the pure settlement resolver consume chain snapshots. The separate reserve reclassification and payout gates remain unchanged.
+
+**Required adversarial tests:** A → B → C produces ordered referrers [A,B] and executor C; sale at B produces [A] and executor B; two same-canonical-product chains never cross-attribute; duplicate hop/fork/cycle/parent substitution is rejected; chain ID cannot change under route or order idempotency keys; local attempt 1 on B → C is still hop 2; missing predecessor and non-contiguous hops reject; order snapshot is immutable across later chain extension; one chain may support multiple independent order intents without duplicating the route edge; and a downstream order cannot use a chain prefix that was not the verified path at intent time.
+
+This is a proposed schema and acceptance contract only. No migration, backfill, API writer, reward resolver, or financial entitlement was changed or enabled in this checkpoint.
+
 ## Required database invariants and regression cases
 
 - Component totals never exceed the immutable tree or transaction 20% share.
