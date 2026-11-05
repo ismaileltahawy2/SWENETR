@@ -415,3 +415,8 @@ The reader also recomputes the approved 2.5% commission and fixed 50/20/20/10 al
 
 
 The read-only reader now also maps D1 reserve columns into the evidence contract explicitly, accepts the legitimate zero-referral-share case only when no reserve row exists, and requires the exact append-only `order_pending` → `fulfilled` journey event for route-bound orders. CI passed on commit `577f040312efd6619b2fc85b63b754f312901b11`; this is not a live D1 concurrency or payout test.
+
+
+### Worker/D1 RPC verification — 2026-11-05
+
+The owner-only preview was exercised through the built Cloudflare Worker against the disposable local D1 database. The RPC harness verifies that a non-owner is denied, the configured owner can preview an ordinary fulfilled sale, a one-hop route journey and a multi-hop route journey, and aggregate order/commission/reserve/component/reward/surplus counts remain unchanged across the preview calls. The preview RPC uses POST with an order-ID validator. CircleCI passed commit `e53b15e8866c2a9381ac3f0e3928361dac884576`, including the Worker RPC security harness. This is local D1 integration evidence, not production D1 concurrency or settlement authorization.
