@@ -2111,10 +2111,10 @@ VALUES
   `;
   const maxClaimAmount = "9".repeat(256);
   const nearCapAmount = "9".repeat(255) + "8";
-  writeFileSync(partialDecimalSqlPath, partialDecimalSchema + "\\n" +
-    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','" + maxClaimAmount + "');\\n" +
-    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-a','rpc-decimal-claim','" + nearCapAmount + "','decimal-a');\\n" +
-    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-b','rpc-decimal-claim','1','decimal-b');\\n");
+  writeFileSync(partialDecimalSqlPath, partialDecimalSchema + "\n" +
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-decimal-claim','" + maxClaimAmount + "');\n" +
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-a','rpc-decimal-claim','" + nearCapAmount + "','decimal-a');\n" +
+    "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-decimal-b','rpc-decimal-claim','1','decimal-b');\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--file", partialDecimalSqlPath]);
   const exactDecimalTotal = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT amount_tahawy FROM rpc_test_tahawy_partial_totals WHERE claim_id='rpc-decimal-claim';"]);
