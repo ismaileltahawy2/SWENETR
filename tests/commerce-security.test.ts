@@ -169,7 +169,7 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(handler).toContain('row.allocation_status === "cancelled"');
   expect(handler).toContain("calculateCommissionRateRestatementPreview");
   expect(handler).toContain("alreadyPreviewed");
-  expect(handler).toContain('buyerReceivablePostedMinor: "0"');
+  expect(handler).toContain('buyerReceivableCreatedByPreviewMinor: "0"');
   expect(handler).toContain("cashCollectedMinor: null");
   expect(handler).toContain("beneficiaryPayablePostedMinor: \"0\"");
   expect(handler).toContain("writesPerformed: false as const");
