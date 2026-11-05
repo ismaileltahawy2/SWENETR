@@ -167,6 +167,25 @@ if (!orderHandler.includes("try {") ||
   failures.push("Order placement must reconcile ambiguous batch outcomes using the exact order ID and creation event, bind concurrent idempotent retries to the same customer identity, and avoid duplicating stock reservations");
 }
 
+const fulfillmentStart = commerceApi.indexOf("export const updateOrderStatus");
+const fulfillmentEnd = commerceApi.indexOf("export const ", fulfillmentStart + 1);
+const fulfillmentHandler = fulfillmentStart >= 0
+  ? commerceApi.slice(fulfillmentStart, fulfillmentEnd > fulfillmentStart ? fulfillmentEnd : undefined)
+  : "";
+const buyerCommissionPricing = read("src/lib/commerce/buyer-paid-commission-pricing.ts");
+const buyerCommissionPricingTests = read("tests/buyer-paid-commission-pricing.test.ts");
+if (!fulfillmentHandler.includes("hasValidBuyerPaidCommissionOrderSnapshot") ||
+    !fulfillmentHandler.includes("commission_snapshot_required") ||
+    !fulfillmentHandler.includes("commission_payer_rule_version") ||
+    !fulfillmentHandler.includes("commission_rate_basis_points") ||
+    !fulfillmentHandler.includes("commission_split_rule_version") ||
+    !buyerCommissionPricing.includes("export function hasValidBuyerPaidCommissionOrderSnapshot") ||
+    !buyerCommissionPricing.includes("snapshot.commissionPayer === \"buyer\"") ||
+    !buyerCommissionPricing.includes("snapshot.sellerCommissionMinor === 0") ||
+    !buyerCommissionPricingTests.includes("accepts only a complete persisted buyer-paid order snapshot")) {
+  failures.push("Fulfillment must fail closed unless the immutable buyer-paid rate, payer, split, gross, fee, and payable snapshots match exactly");
+}
+
 const buyerCommissionMigration = read("migrations/0153_buyer_paid_commission_order_snapshot.sql");
 const buyerCommissionMigrationTests = read("tests/buyer-paid-commission-order-snapshot-migration.test.ts");
 if (!buyerCommissionMigration.includes("trg_orders_buyer_commission_snapshot_insert_guard") ||
