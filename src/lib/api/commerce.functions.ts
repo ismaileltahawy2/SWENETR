@@ -1273,13 +1273,19 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
   const internal = preview.internal;
   const source = internal.source;
   const allocationId = preview.allocationId;
+  const currency = source.allocation_currency;
+  const ruleVersion = source.rule_version;
+  if (typeof currency !== "string" || !currency.trim()
+    || typeof ruleVersion !== "string" || !ruleVersion.trim()) {
+    throw new Error("validated allocation currency and split rule version are required");
+  }
   const stableId = async (prefix: string, value: string) =>
     prefix + "-" + (await digestHex(value)).slice(0, 48);
   const destinations = buildReferralSettlementDestinations({
     orderId: preview.orderId,
     allocationId,
-    currency: source.allocation_currency,
-    ruleVersion: source.rule_version,
+    currency,
+    ruleVersion,
     customerUserId: internal.evidence.order.customerUserId,
     executingMerchantId: internal.evidence.order.executingMerchantId,
     evidenceSha256: preview.evidenceSha256,
@@ -1300,8 +1306,8 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
       childUserId: reward.childUserId,
       depthFromRoot: reward.depthFromRoot,
       amountMinor: reward.amountMinor,
-      currency: source.allocation_currency,
-      ruleVersion: source.rule_version,
+      currency,
+      ruleVersion,
       ancestrySnapshot: reward.ancestrySnapshot,
       attributionEvidence: reward.attributionEvidence,
     });
@@ -1325,7 +1331,7 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
     surplusDestinations.push({
       id: await stableId("referral-surplus", allocationId + ":" + surplus.reason),
       amountMinor: surplus.amountMinor,
-      currency: source.allocation_currency,
+      currency,
       reason: surplus.reason,
       idempotencyKey: "referral-surplus:" + allocationId + ":" + surplus.reason,
     });
@@ -1345,7 +1351,7 @@ async function buildReferralSettlementMaterialization(preview: Awaited<ReturnTyp
       destinationKind,
       destinationId,
       amountMinor,
-      currency: source.allocation_currency,
+      currency,
       idempotencyKey: "referral-reclass:" + await digestHex(key),
     });
   };
@@ -1413,7 +1419,7 @@ async function verifyReferralSettlementMaterialization(
   const expectedHeader = {
     id:expected.settlementId, allocation_id:preview.allocationId, order_id:preview.orderId,
     reserve_id:preview.reserveId, idempotency_key:expected.idempotencyKey,
-    currency:preview.internal.source.allocation_currency,
+    currency:preview.internal.source.allocation_currency ?? "",
     attribution_snapshot:expected.attributionSnapshot, status:"committed",
   };
   const expectedReclassifications = expected.reclassifications.map((item) => ({
@@ -1465,6 +1471,7 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
   const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,Boolean(existing));
   if (!preview.ok) return preview;
   if (preview.internal.source.referral_share_minor === 0) {
+    if (existing) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
     return { ok:true as const, created:false, repeated:false, noReferralShare:true,
       heldTreeRewardCount:0,heldTransactionRewardCount:0,heldSurplusCount:0,
       financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
@@ -1521,14 +1528,16 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
       SET status='committed',committed_at=datetime('now')
       WHERE id=? AND status='preparing'`).bind(materialization.settlementId),
   ];
+  let batchFailed = false;
   try {
     await db.batch(statements);
   } catch {
     // A competing request or a lost acknowledgement may have committed first.
+    batchFailed = true;
   }
   const verified = await verifyReferralSettlementMaterialization(db,preview,materialization);
   if (!verified) return { ok:false as const, reason:"settlement_unverified" as const };
-  return { ok:true as const, created:!existing, repeated:Boolean(existing),
+  return { ok:true as const, created:!batchFailed, repeated:batchFailed,
     settlementId:materialization.settlementId,
     heldTreeRewardCount:materialization.treeRewards.length,
     heldTransactionRewardCount:materialization.transactionRewards.length,
