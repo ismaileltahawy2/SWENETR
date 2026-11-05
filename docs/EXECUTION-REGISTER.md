@@ -2298,3 +2298,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Repeated POST reused the existing preview (one header/five components). Financial ledgers were unchanged across preview creation and replay.
 - Exact head `dcfb13936833e0537bb86787df33d59a33aec6de`: CircleCI `ci/circleci: verify = success`.
 - This is a synthetic EGP preview test only; no production historical allocation, cash collection, receivable, beneficiary payable, TAHAWY, reserve, or payout was changed.
+
+
+## 2026-11-05 — Database-level fulfillment guard added
+
+- Added `trg_orders_fulfillment_requires_buyer_commission_snapshot` to migration 0153. This independently blocks direct SQL fulfillment unless the complete buyer-paid 2.5% snapshot matches unit price × quantity, merchant gross, currency, payer, rate, split, buyer fee, buyer payable total and seller net.
+- Added migration regression coverage for valid, legacy snapshotless, and corrupted snapshot rows.
+- Extended local D1 smoke verification and adaptation checks to require the new trigger.
+- Migration 0154's existing allocation guard remains responsible for matching the commission allocation row to the immutable order snapshot; the 0153 trigger complements it by validating the order itself.
+- No legacy order was backfilled, and no financial ledger, payout, production database or public deployment was changed.
