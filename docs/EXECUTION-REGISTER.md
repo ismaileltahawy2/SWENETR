@@ -3804,3 +3804,12 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Updated docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md with the settlement writer tuple and overflow-safe conservation requirements. Updated docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md with the production integration gate and explicit prototype limitations.
 - Documentation-only commits: 7d272b917b6868609fa12385d45042587fc7d9ed and 2be08f9b7fd5c80b92fbd0566dd6e565e954cff3. No test command was run during this audit. No application code, migration, schema, fixture, registry, reward, reserve, claim, payout, financial row, merge, or deployment changed.
 - Exact-head CircleCI status after these documentation commits must be checked independently; the earlier Success on ff8f114... does not validate either later documentation commit.
+
+
+## 2026-11-05 — partial-reversal D1 harness scope correction
+
+- Re-inspected scripts/test-http-rpc-security.mjs on exact branch head. The harness does include disposable rpc_test_* tables and D1 triggers for exact TAHAWY decimal-string cumulative caps and Referral/Association source-lineage validation, including direct-SQL rejection cases on the local D1 emulator.
+- Corrected docs/PARTIAL-REVERSAL-SCHEMA-DESIGN.md to distinguish this useful test-only D1 trigger evidence from a production partial-reversal schema or writer. The harness does not invoke a production partial-reversal API/writer and does not establish same-key replay/conflict at that boundary, concurrent partial reversal behavior, or append-plus-source-terminal-transition atomicity.
+- Confirmed the CircleCI branch configuration includes this branch in the Worker build, server transport check, and HTTP/RPC D1 harness path. The pipeline also runs the full unit suite and local D1 migration smoke test.
+- Exact head at this check: e8d45f6c648f91c5ef030276f2b0957912cea2b4; CircleCI ci/circleci: verify Pending. PR #72 remains open, Draft, unmerged. This pending status is not a test result.
+- No tests were run manually. No production code, schema, migration, financial row, source status, payout, merge, or deployment changed. Documentation inventory correction only.
