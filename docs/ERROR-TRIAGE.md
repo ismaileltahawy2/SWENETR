@@ -160,7 +160,7 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Canonical task ordering now lives in `docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-ORDER.md`; it supersedes earlier conflicting immediate-work lists for ordering only.
 - Current branch checkpoint recorded in `docs/EXECUTION-REGISTER.md`. Latest verified documentation head at that checkpoint: `153acf3c17e4cfaa62a1abad4555afdff353a23e`, CircleCI success. Later documentation edits require a fresh status check; never reuse that green status as evidence for a newer commit.
 - Current binding commission split is **50% project / 20% registration-referral tree / 20% transaction referral or reroute / 10% Merchant Association**. Historical 50/40/10 statements must not be used to implement or test current allocation behavior.
-- Repository source conflicts remain open: root `AGENTS.md` describes a scroll-scrub website template; `README.md` says source migration is incomplete; older Master Plan wording implies a deployed first release. Resolve against actual code, bindings, build/test evidence, and owner scope before treating repository readiness as established.
+- Repository documentation scope is now aligned: root `AGENTS.md` explicitly scopes its inherited scroll-scrub/Higgsfield instructions as legacy scaffold text, and the current Master Plan labels earlier deployment claims as historical while matching the README's blocked/not-deployable release gate. The underlying source/configuration/platform-binding completeness is still unverified; do not treat the wording correction as proof of deployability.
 - Progress percentages must be calculated only after task scope and denominators are reconciled. Until then, use evidence-based statuses (coded, tested, reviewed, blocked) rather than invented whole-project percentages.
 
 
@@ -169,7 +169,7 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - Root `AGENTS.md` now contains an opening scope notice: inherited scroll-scrub/Higgsfield instructions are preserved as legacy scaffold notes and do not govern SWENETR architecture or task scope. The underlying text was not deleted.
 - Latest commit at the time of this update: `ce28d95e770766ec6aa67393138dfe12f91330c4`; CircleCI `ci/circleci: verify` was **pending** (run 1751). Re-check the exact head/status before using this as current evidence.
 - The preceding commit `f2df1f6b4c7e8ad8fb83d53e5e718e6d0b8b7a9d` had a CircleCI **failure** (run 1748). Its public pipeline page requires login, so the failing step/assertion could not be inspected. Cause remains **unknown**; do not label this a docs-only issue or a flaky test without evidence.
-- `README.md` readiness statement remains unresolved: full source migration is described as incomplete. The AGENTS scope notice does not establish deployability.
+- `README.md` readiness statement remains the active release gate: full source migration is described as incomplete. The Master Plan now explicitly treats old deployment records as historical and agrees with that gate. The AGENTS scope notice only scopes inherited instructions; neither documentation change establishes deployability.
 - Next active P0: get exact step logs if authenticated access is available; otherwise run/reproduce checks with logs, then audit ordered migrations and local Worker/D1 behavior. Keep financial activation disabled.
 
 
