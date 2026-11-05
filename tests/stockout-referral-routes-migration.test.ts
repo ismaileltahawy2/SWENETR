@@ -2065,21 +2065,40 @@ test("journey hop append keys are unique and one predecessor cannot fork", () =>
          'restock_notified','stockout-journey-hop:key-3')`,
     ).run()).toThrow(/UNIQUE constraint failed/);
 
+    db.query(
+      `INSERT INTO stockout_route_chain_sessions
+        (id,starting_route_id,idempotency_key,resolution_policy_version)
+       VALUES ('journey-append-second','route-1','journey-append-second-key','route-resolution-v1')`,
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_chain_hops
+        (id,journey_id,hop_index,route_id,predecessor_hop_id,
+         original_product_id,original_merchant_id,receiving_product_id,
+         receiving_merchant_id,canonical_product_id,manufacturing_year,
+         route_status_snapshot)
+       VALUES ('journey-append-second-hop-1','journey-append-second',1,
+         'route-1',NULL,'origin-product','merchant-a','receiver-product',
+         'merchant-b','canonical-1','2025','restock_notified')`,
+    ).run();
+
     expect(() => db.query(
       `INSERT INTO stockout_route_chain_hops
         (id,journey_id,hop_index,route_id,predecessor_hop_id,
          original_product_id,original_merchant_id,receiving_product_id,
          receiving_merchant_id,canonical_product_id,manufacturing_year,
          route_status_snapshot,append_idempotency_key)
-       VALUES ('journey-append-key-reuse','journey-append',3,'route-1',
-         'journey-append-hop-2','receiver-product-c','merchant-c',
-         'receiver-product-d','merchant-d','canonical-1','2025',
+       VALUES ('journey-append-key-reuse','journey-append-second',2,'route-2',
+         'journey-append-second-hop-1','receiver-product','merchant-b',
+         'receiver-product-c','merchant-c','canonical-1','2025',
          'restock_notified','stockout-journey-hop:key-2')`,
-    ).run()).toThrow(/UNIQUE constraint failed/);
+    ).run()).toThrow(/UNIQUE constraint failed: stockout_route_chain_hops.append_idempotency_key/);
 
     expect(db.query(
       "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-append'",
     ).get()).toEqual({ count: 2 });
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM stockout_route_chain_hops WHERE journey_id='journey-append-second'",
+    ).get()).toEqual({ count: 1 });
   } finally {
     db.close();
   }
