@@ -246,3 +246,13 @@ GitHub API inventory returned 26 open pull requests, all drafts. Base/head branc
 - Migration `0064` adds the four-way component columns and `tahawy_rule_version`; migration `0065` validates split version only; migration `0068` binds TAHAWY component accruals to the allocation's split `rule_version`. None of these records a separate gross commission-rate version. Do not overload `rule_version` or `tahawy_rule_version` with rate provenance.
 - The next safe code change is to separate gross-rate calculation/version from split allocation/version at the pure-helper/API boundary, while retaining an explicitly named legacy 50/40/10 helper only for compatibility and historical test fixtures. Before that change, enumerate imports and consumers of `calculateCommissionAllocation`, `COMMISSION_RULE_VERSION`, and `COMMISSION_RATE_BASIS_POINTS` across source, tests, and migrations.
 - No schema migration or historical financial write is authorized by this audit note. The production restatement remains blocked pending a separate append-only correction ledger, verified source inventory, read-only preview, backup, and reconciliation evidence.
+
+
+## Gross-rate helper separation — implementation update (2026-11-05)
+
+- Added `calculateCommissionMinor(grossMinor)` as a pure gross-rate-only helper. It validates safe integer minor units and applies the approved 250-basis-point half-up calculation without returning or implying any split-rule version.
+- Updated the production fulfillment writer to use that helper, then pass the resulting commission amount to `calculateFixedCommissionComponents` for the separate 50/20/20/10 split. This removes the production dependency on the legacy helper's 50/40/10 output shape.
+- Retained `calculateCommissionAllocation` as an explicitly documented legacy 50/40/10 compatibility helper; it is not the production fulfillment writer's split allocator. Existing compatibility tests remain in place.
+- Added regression coverage for split-independent gross commission calculation, including half-up boundary examples and negative-input rejection.
+- CircleCI `ci/circleci: verify` reports **success** for code/test commit `6699ff8fd8128b4ea4dcb3a3092f07392226e189`: https://app.circleci.com/workflow/86343854-ff3b-4609-a93b-04801f442a66/job/e8cd9b35-ee44-48b4-aca6-22f2f476a026. This is CI evidence for that exact SHA; no local test run was performed.
+- The separate gross-rate provenance column and historical restatement ledger remain unimplemented. No production database rows or balances were changed.
