@@ -102,8 +102,8 @@ export function validateReferralV3OrderEvidence(
       throw new TypeError(`V3 ${key} non-present evidence cannot carry beneficiaries`);
     }
     if (item.state === "unverified") {
-      if (item.authoritativeComplete !== false) {
-        throw new TypeError(`V3 ${key} unverified evidence cannot claim completeness`);
+      if (item.authoritativeComplete !== false || item.snapshotDigest !== null) {
+        throw new TypeError(`V3 ${key} unverified evidence cannot claim completeness or a trusted digest`);
       }
     } else {
       if (
