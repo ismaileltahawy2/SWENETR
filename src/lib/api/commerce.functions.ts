@@ -19,6 +19,7 @@ import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-
 import { resolveOrderReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { loadVerifiedReferralAncestry } from "../commerce/referral-ancestry-loader";
 import { buildVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
+import { buildReferralSettlementDestinations } from "../commerce/referral-settlement-destinations";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
 import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 
@@ -1239,6 +1240,301 @@ async function loadReferralSettlementPreviewEvidence(
     return { ok:false as const,reason:"attribution_invalid" as const };
   }
 }
+
+type ReferralSettlementMaterialization = {
+  settlementId: string;
+  idempotencyKey: string;
+  attributionSnapshot: string;
+  reclassifications: Array<{
+    id: string; componentKey: "referral_tree" | "transaction_referral";
+    destinationKind: "referral_tree_reward" | "transaction_referral_reward" | "budget_surplus";
+    destinationId: string; amountMinor: number; currency: string; idempotencyKey: string;
+  }>;
+  treeRewards: Array<{
+    id: string; beneficiaryUserId: string; childUserId: string; depthFromRoot: number;
+    amountMinor: number; currency: string; ruleVersion: string;
+    ancestrySnapshot: string; attributionEvidence: string;
+  }>;
+  transactionRewards: Array<{
+    id: string; beneficiaryMerchantId: string; referredToMerchantId: string;
+    amountMinor: number; currency: string; ruleVersion: string; eligibilitySnapshot: string;
+  }>;
+  surplusDestinations: Array<{
+    id: string; amountMinor: number; currency: string;
+    reason: "no_referral_attribution" | "referral_minor_unit_remainder";
+    idempotencyKey: string;
+  }>;
+};
+
+async function buildReferralSettlementMaterialization(preview: Awaited<ReturnType<typeof loadReferralSettlementPreviewEvidence>>) {
+  if (!preview.ok || !preview.internal || !preview.reserveId) {
+    throw new Error("validated referral settlement evidence and reserve are required");
+  }
+  const internal = preview.internal;
+  const source = internal.source;
+  const allocationId = preview.allocationId;
+  const stableId = async (prefix: string, value: string) =>
+    prefix + "-" + (await digestHex(value)).slice(0, 48);
+  const destinations = buildReferralSettlementDestinations({
+    orderId: preview.orderId,
+    allocationId,
+    currency: source.allocation_currency,
+    ruleVersion: source.rule_version,
+    customerUserId: internal.evidence.order.customerUserId,
+    executingMerchantId: internal.evidence.order.executingMerchantId,
+    evidenceSha256: preview.evidenceSha256,
+    journeySessionId: preview.journeySessionId,
+    journeySnapshotSha256: internal.evidence.journey?.snapshotSha256 ?? null,
+    ancestry: internal.attribution.ancestry,
+    fulfilledJourneyHops: internal.attribution.fulfilledJourneyHops,
+    plan: internal.plan,
+  });
+  const settlementId = await stableId("referral-settlement", allocationId);
+  const idempotencyKey = "referral-settlement:" + allocationId + ":" + preview.evidenceSha256;
+
+  const treeRewards: ReferralSettlementMaterialization["treeRewards"] = [];
+  for (const reward of destinations.treeRewards) {
+    treeRewards.push({
+      id: await stableId("referral-tree-reward", allocationId + ":" + reward.beneficiaryUserId + ":" + reward.depthFromRoot),
+      beneficiaryUserId: reward.beneficiaryUserId,
+      childUserId: reward.childUserId,
+      depthFromRoot: reward.depthFromRoot,
+      amountMinor: reward.amountMinor,
+      currency: source.allocation_currency,
+      ruleVersion: source.rule_version,
+      ancestrySnapshot: reward.ancestrySnapshot,
+      attributionEvidence: reward.attributionEvidence,
+    });
+  }
+
+  const transactionRewards: ReferralSettlementMaterialization["transactionRewards"] = [];
+  for (const reward of destinations.transactionRewards) {
+    transactionRewards.push({
+      id: await stableId("transaction-referral-reward", allocationId + ":" + reward.beneficiaryMerchantId + ":" + reward.referredToMerchantId),
+      beneficiaryMerchantId: reward.beneficiaryMerchantId,
+      referredToMerchantId: reward.referredToMerchantId,
+      amountMinor: reward.amountMinor,
+      currency: source.allocation_currency,
+      ruleVersion: source.rule_version,
+      eligibilitySnapshot: reward.eligibilitySnapshot,
+    });
+  }
+
+  const surplusDestinations: ReferralSettlementMaterialization["surplusDestinations"] = [];
+  for (const surplus of destinations.budgetSurplusDestinations) {
+    surplusDestinations.push({
+      id: await stableId("referral-surplus", allocationId + ":" + surplus.reason),
+      amountMinor: surplus.amountMinor,
+      currency: source.allocation_currency,
+      reason: surplus.reason,
+      idempotencyKey: "referral-surplus:" + allocationId + ":" + surplus.reason,
+    });
+  }
+
+  const reclassifications: ReferralSettlementMaterialization["reclassifications"] = [];
+  const addReclassification = async (
+    componentKey: "referral_tree" | "transaction_referral",
+    destinationKind: "referral_tree_reward" | "transaction_referral_reward" | "budget_surplus",
+    destinationId: string,
+    amountMinor: number,
+  ) => {
+    const key = [allocationId, componentKey, destinationKind, destinationId].join(":");
+    reclassifications.push({
+      id: await stableId("referral-reclass", key),
+      componentKey,
+      destinationKind,
+      destinationId,
+      amountMinor,
+      currency: source.allocation_currency,
+      idempotencyKey: "referral-reclass:" + await digestHex(key),
+    });
+  };
+  for (const reward of treeRewards) {
+    await addReclassification("referral_tree", "referral_tree_reward", reward.id, reward.amountMinor);
+  }
+  for (const reward of transactionRewards) {
+    await addReclassification("transaction_referral", "transaction_referral_reward", reward.id, reward.amountMinor);
+  }
+  for (const surplus of destinations.budgetSurplusDestinations) {
+    const target = surplusDestinations.find((item) => item.reason === surplus.reason);
+    if (!target) throw new Error("referral surplus destination identity is missing");
+    for (const component of surplus.componentAmounts) {
+      await addReclassification(component.componentKey, "budget_surplus", target.id, component.amountMinor);
+    }
+  }
+
+  const attributionSnapshot = JSON.stringify({
+    version: "referral-settlement-attribution-v1",
+    evidenceSha256: preview.evidenceSha256,
+    evidenceSnapshot: internal.snapshot,
+    destinations: {
+      treeRewards, transactionRewards, surplusDestinations, reclassifications,
+      totalReclassifiedMinor: destinations.totalReclassifiedMinor,
+    },
+  });
+  return {
+    settlementId, idempotencyKey, attributionSnapshot, reclassifications,
+    treeRewards, transactionRewards, surplusDestinations,
+  } satisfies ReferralSettlementMaterialization;
+}
+
+async function verifyReferralSettlementMaterialization(
+  db: ReturnType<typeof requireDb>,
+  preview: Extract<Awaited<ReturnType<typeof loadReferralSettlementPreviewEvidence>>, { ok: true }>,
+  expected: ReferralSettlementMaterialization,
+) {
+  const [header, reclassResult, treeResult, transactionResult, surplusResult] = await Promise.all([
+    db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status
+      FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
+        id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
+        currency:string;attribution_snapshot:string;status:string;
+      }>(),
+    db.prepare(`SELECT id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key
+      FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+        id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:"referral_tree_reward"|"transaction_referral_reward"|"budget_surplus";
+        destination_id:string;amount_minor:number;currency:string;idempotency_key:string;
+      }>(),
+    db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence,status
+      FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+        id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;amount_minor:number;currency:string;
+        rule_version:string;ancestry_snapshot:string;attribution_evidence:string;status:string;
+      }>(),
+    db.prepare(`SELECT id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status
+      FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+        id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;amount_minor:number;currency:string;
+        rule_version:string;eligibility_snapshot:string;status:string;
+      }>(),
+    db.prepare(`SELECT id,bucket_key,amount_minor,currency,reason,idempotency_key
+      FROM budget_surplus_entries WHERE allocation_id=? AND bucket_key='referral' ORDER BY id`).bind(preview.allocationId).all<{
+        id:string;bucket_key:string;amount_minor:number;currency:string;reason:string;idempotency_key:string;
+      }>(),
+  ]);
+  if (!header) return false;
+  const expectedHeader = {
+    id:expected.settlementId, allocation_id:preview.allocationId, order_id:preview.orderId,
+    reserve_id:preview.reserveId, idempotency_key:expected.idempotencyKey,
+    currency:preview.internal.source.allocation_currency,
+    attribution_snapshot:expected.attributionSnapshot, status:"committed",
+  };
+  const expectedReclassifications = expected.reclassifications.map((item) => ({
+    id:item.id,component_key:item.componentKey,destination_kind:item.destinationKind,
+    destination_id:item.destinationId,amount_minor:item.amountMinor,currency:item.currency,
+    idempotency_key:item.idempotencyKey,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  const expectedTreeRewards = expected.treeRewards.map((item) => ({
+    id:item.id,beneficiary_user_id:item.beneficiaryUserId,child_user_id:item.childUserId,
+    depth_from_root:item.depthFromRoot,amount_minor:item.amountMinor,currency:item.currency,
+    rule_version:item.ruleVersion,ancestry_snapshot:item.ancestrySnapshot,
+    attribution_evidence:item.attributionEvidence,status:"held",
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  const expectedTransactionRewards = expected.transactionRewards.map((item) => ({
+    id:item.id,beneficiary_merchant_id:item.beneficiaryMerchantId,referred_to_merchant_id:item.referredToMerchantId,
+    amount_minor:item.amountMinor,currency:item.currency,rule_version:item.ruleVersion,
+    eligibility_snapshot:item.eligibilitySnapshot,status:"held",
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  const expectedSurplus = expected.surplusDestinations.map((item) => ({
+    id:item.id,bucket_key:"referral",amount_minor:item.amountMinor,currency:item.currency,
+    reason:item.reason,idempotency_key:item.idempotencyKey,
+  })).sort((a,b)=>a.id.localeCompare(b.id));
+  return JSON.stringify(header) === JSON.stringify(expectedHeader)
+    && JSON.stringify(reclassResult.results ?? []) === JSON.stringify(expectedReclassifications)
+    && JSON.stringify(treeResult.results ?? []) === JSON.stringify(expectedTreeRewards)
+    && JSON.stringify(transactionResult.results ?? []) === JSON.stringify(expectedTransactionRewards)
+    && JSON.stringify(surplusResult.results ?? []) === JSON.stringify(expectedSurplus);
+}
+
+/**
+ * Owner-only materialization of held referral entitlements. This does not release
+ * the source reserve, change accrual payout states, move money, or enable payouts.
+ */
+export const materializeOwnerReferralEntitlements = createServerFn({ method: "POST" }).validator(z.object({
+  orderId: z.string().trim().min(1).max(120),
+})).handler(async ({ data }) => {
+  const actor = await currentUser();
+  const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+  if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+    return { ok:false as const, message:"إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط." };
+  }
+  const db = requireDb();
+  const existing = await db.prepare(
+    "SELECT id,status FROM commission_referral_settlements WHERE order_id=?",
+  ).bind(data.orderId).first<{id:string;status:"preparing"|"committed"}>();
+  if (existing?.status === "preparing") {
+    return { ok:false as const, reason:"settlement_incomplete" as const };
+  }
+  const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,Boolean(existing));
+  if (!preview.ok) return preview;
+  if (preview.internal.source.referral_share_minor === 0) {
+    return { ok:true as const, created:false, repeated:false, noReferralShare:true,
+      heldTreeRewardCount:0,heldTransactionRewardCount:0,heldSurplusCount:0,
+      financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
+  }
+  let materialization: ReferralSettlementMaterialization;
+  try {
+    materialization = await buildReferralSettlementMaterialization(preview);
+  } catch {
+    return { ok:false as const, reason:"attribution_invalid" as const };
+  }
+  if (existing) {
+    const verified = await verifyReferralSettlementMaterialization(db,preview,materialization);
+    if (!verified) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
+    return { ok:true as const, created:false, repeated:true,
+      settlementId:materialization.settlementId,
+      heldTreeRewardCount:materialization.treeRewards.length,
+      heldTransactionRewardCount:materialization.transactionRewards.length,
+      heldSurplusCount:materialization.surplusDestinations.length,
+      financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
+  }
+
+  const statements = [
+    db.prepare(`INSERT INTO commission_referral_settlements
+      (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status,committed_at)
+      VALUES (?,?,?,?,?,?,?,'preparing',NULL)`).bind(
+        materialization.settlementId,preview.allocationId,preview.orderId,preview.reserveId,
+        materialization.idempotencyKey,preview.internal.source.allocation_currency,
+        materialization.attributionSnapshot,
+      ),
+    ...materialization.reclassifications.map((item) => db.prepare(`INSERT INTO commission_reserve_reclassifications
+      (id,settlement_id,allocation_id,reserve_id,component_key,destination_kind,destination_id,amount_minor,currency,idempotency_key)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`).bind(
+        item.id,materialization.settlementId,preview.allocationId,preview.reserveId,
+        item.componentKey,item.destinationKind,item.destinationId,item.amountMinor,item.currency,item.idempotencyKey,
+      )),
+    ...materialization.treeRewards.map((item) => db.prepare(`INSERT INTO referral_tree_rewards
+      (id,allocation_id,order_id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,rule_version,ancestry_snapshot,attribution_evidence)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).bind(
+        item.id,preview.allocationId,preview.orderId,item.beneficiaryUserId,item.childUserId,
+        item.depthFromRoot,item.amountMinor,item.currency,item.ruleVersion,item.ancestrySnapshot,item.attributionEvidence,
+      )),
+    ...materialization.transactionRewards.map((item) => db.prepare(`INSERT INTO transaction_referral_rewards
+      (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot)
+      VALUES (?,?,?,?,?,?,?,?,?)`).bind(
+        item.id,preview.allocationId,preview.orderId,item.beneficiaryMerchantId,item.referredToMerchantId,
+        item.amountMinor,item.currency,item.ruleVersion,item.eligibilitySnapshot,
+      )),
+    ...materialization.surplusDestinations.map((item) => db.prepare(`INSERT INTO budget_surplus_entries
+      (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+      VALUES (?,?,'referral',?,?,?,?)`).bind(
+        item.id,preview.allocationId,item.amountMinor,item.currency,item.reason,item.idempotencyKey,
+      )),
+    db.prepare(`UPDATE commission_referral_settlements
+      SET status='committed',committed_at=datetime('now')
+      WHERE id=? AND status='preparing'`).bind(materialization.settlementId),
+  ];
+  try {
+    await db.batch(statements);
+  } catch {
+    // A competing request or a lost acknowledgement may have committed first.
+  }
+  const verified = await verifyReferralSettlementMaterialization(db,preview,materialization);
+  if (!verified) return { ok:false as const, reason:"settlement_unverified" as const };
+  return { ok:true as const, created:!existing, repeated:Boolean(existing),
+    settlementId:materialization.settlementId,
+    heldTreeRewardCount:materialization.treeRewards.length,
+    heldTransactionRewardCount:materialization.transactionRewards.length,
+    heldSurplusCount:materialization.surplusDestinations.length,
+    financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
+});
 
 export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
