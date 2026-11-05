@@ -205,6 +205,39 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-valid','rpc-product-association-valid','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-remainder','rpc-product-association-remainder-sale','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-remainder',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
 INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,canonical_product_id,commission_snapshot_required,commission_policy_version,commission_transaction_kind,commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor) VALUES ('rpc-order-association-no-eligible','rpc-product-association-no-eligible','rpc-merchant-a','Disposable Customer','01000000000','Local test only',1,1000,1000,1000,'EGP','accepted','pending','rpc-canonical-association-no-eligible',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale','commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer','commission-split-v2-50-20-20-10',25,25,0,1025,1000);
+-- Simulate a pre-0133 historical 1% allocation in this disposable database.
+-- Temporarily bypass only the current-policy/snapshotless-fulfillment guards so
+-- the fixture represents an already-fulfilled legacy order; restore both guards
+-- before the Worker starts and before any RPC test runs.
+DROP TRIGGER trg_commission_allocations_new_rows_require_current_policy;
+DROP TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot;
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-legacy-restatement','rpc-merchant-a','RPC legacy restatement fixture',1000,'EGP',1,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status)
+VALUES
+  ('rpc-order-legacy-restatement','rpc-product-legacy-restatement','rpc-merchant-a','Legacy Restatement Customer','01000000030','Local legacy restatement test',1,1000,1000,1000,'EGP','accepted','pending');
+INSERT INTO commission_allocations
+  (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,
+   project_share_minor,referral_share_minor,association_pool_minor,rule_version,status)
+VALUES
+  ('rpc-legacy-commission-allocation','rpc-order-legacy-restatement','commission:rpc-order-legacy-restatement',
+   'EGP',1000,10,'commission-rate-v1-100bp',5,4,1,'commission-split-v1-50-40-10','held');
+UPDATE orders SET status='fulfilled' WHERE id='rpc-order-legacy-restatement';
+CREATE TRIGGER trg_commission_allocations_new_rows_require_current_policy
+BEFORE INSERT ON commission_allocations
+WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
+BEGIN
+  SELECT RAISE(ABORT, 'new commission allocations must use the approved 250bp 50/20/20/10 policy');
+END;
+CREATE TRIGGER trg_fulfilled_order_requires_buyer_paid_snapshot
+BEFORE UPDATE OF status ON orders
+WHEN OLD.status='accepted'
+  AND NEW.status='fulfilled'
+  AND NEW.commission_snapshot_required=0
+BEGIN
+  SELECT RAISE(ABORT, 'legacy order without buyer-paid commission snapshot cannot be fulfilled');
+END;
 INSERT INTO sessions (id,user_id,expires_at)
 VALUES ('rpc-session-merchant-a','rpc-merchant-a',datetime('now','+1 day'));
 INSERT INTO sessions (id,user_id,expires_at)
