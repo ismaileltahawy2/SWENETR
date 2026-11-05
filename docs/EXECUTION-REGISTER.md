@@ -2632,3 +2632,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] GitHub combined status for branch HEAD `bc9b1c87562b4f075b067fe6f0625f1bb5389f9a` reports `ci/circleci: verify = success`.
 - [x] This confirms the repository's configured CircleCI verification completed successfully for that exact commit, including the newly added pure V3 planner, role-bound ancestry loader, and their tests as included at that HEAD.
 - [ ] Any subsequent commit requires its own exact-head CI result; this status must not be carried forward to later commits.
+
+
+### Updated loader binding and CI confirmation — 2026-11-06
+
+- [x] Tightened the V3 ancestry loader to require the fulfilled order's `merchant_id` or `customer_user_id` to match the queried principal before accepting any ancestry evidence.
+- [x] CircleCI `ci/circleci: verify` reported **success** for exact branch HEAD `774bd3df356ff512fd9bd71303c30b09df35f796`, which includes the role-bound ancestry loader and tests.
+- [ ] Subsequent documentation commits require a fresh exact-head status; this success is not inherited by later commits.
