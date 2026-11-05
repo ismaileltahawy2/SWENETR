@@ -165,3 +165,20 @@ export async function loadVerifiedReferralV3RoleAncestry(
     return unverified(orderId, subjectUserId, requiredRole);
   }
 }
+
+
+/**
+ * Fulfillment preflight variant. It proves the same role-bound ancestry while
+ * the order is still accepted, immediately before the writer's atomic batch.
+ * This is read-only evidence and does not itself authorize a reward or release.
+ */
+export async function loadVerifiedReferralV3RoleAncestryPreflight(
+  db: ReferralV3AncestryReader,
+  orderId: string,
+  subjectUserId: string,
+  requiredRole: ReferralRole,
+): Promise<ReferralV3RoleAncestryResult> {
+  return loadVerifiedReferralV3RoleAncestry(
+    db, orderId, subjectUserId, requiredRole, "accepted",
+  );
+}
