@@ -142,6 +142,11 @@ const bridgePrototype = `
      AND source.id = claim.source_entitlement_id
     WHERE claim.id = NEW.claim_entry_id
       AND claim.entry_kind = 'claim'
+      AND claim.account_user_id = source.beneficiary_user_id
+      AND claim.amount_tahawy = source.amount_tahawy
+      AND claim.source_amount_minor = CAST(source.amount_minor AS TEXT)
+      AND claim.source_currency = source.currency
+      AND claim.source_minor_digits = source.minor_digits
       AND source.status = 'held'
   )
   AND NOT EXISTS (
@@ -152,10 +157,15 @@ const bridgePrototype = `
      AND source.id = claim.source_entitlement_id
     WHERE claim.id = NEW.claim_entry_id
       AND claim.entry_kind = 'claim'
+      AND claim.account_user_id = source.merchant_id
+      AND claim.amount_tahawy = source.amount_tahawy
+      AND claim.source_amount_minor = CAST(source.amount_minor AS TEXT)
+      AND claim.source_currency = source.currency
+      AND claim.source_minor_digits = source.minor_digits
       AND source.status = 'held'
   )
   BEGIN
-    SELECT RAISE(ABORT, 'partial compensation requires an exact held source claim');
+    SELECT RAISE(ABORT, 'partial compensation requires exact held source beneficiary and financial context');
   END;
 
   -- AFTER INSERT sees NEW in the view. ABORT rolls the inserted row back.
@@ -270,12 +280,18 @@ function insertClaim({
   sourceId = "reward-1",
   amount = "1000",
   account = "beneficiary-1",
+  sourceAmountMinor = "100",
+  sourceCurrency = "EGP",
+  sourceMinorDigits = 2,
 }: {
   id?: string;
   sourceType?: "referral_tree_reward" | "association_reward_tahawy";
   sourceId?: string;
   amount?: string;
   account?: string;
+  sourceAmountMinor?: string;
+  sourceCurrency?: string;
+  sourceMinorDigits?: number;
 } = {}) {
   db.query(`
     INSERT INTO tahawy_aggregation_book_entries (
@@ -285,11 +301,11 @@ function insertClaim({
       source_fx_rate_source, source_fx_effective_at, source_fx_context,
       choice_confirmed_at, choice_policy_version, idempotency_key, compensates_entry_id
     ) VALUES (
-      ?, ?, 'claim', 'swenetr_threshold', ?, ?, ?, '100', 'EGP', 2,
+      ?, ?, 'claim', 'swenetr_threshold', ?, ?, ?, ?, ?, ?,
       NULL, NULL, NULL, NULL, NULL, '2026-11-05T00:00:00Z',
       'tahawy-aggregation-choice-v1', ?, NULL
     )
-  `).run(id, account, sourceType, sourceId, amount, `claim:${id}`);
+  `).run(id, account, sourceType, sourceId, amount, sourceAmountMinor, sourceCurrency, sourceMinorDigits, `claim:${id}`);
 }
 
 function insertPartial(id: string, claimId: string, amount: string, key = id) {
@@ -334,11 +350,26 @@ beforeEach(() => {
     PRAGMA foreign_keys = ON;
     CREATE TABLE users (id TEXT PRIMARY KEY);
     CREATE TABLE exchange_rate_snapshots (id TEXT PRIMARY KEY);
-    CREATE TABLE referral_tree_rewards (id TEXT PRIMARY KEY, status TEXT NOT NULL);
-    CREATE TABLE association_reward_tahawy (id TEXT PRIMARY KEY, status TEXT NOT NULL);
-    INSERT INTO users (id) VALUES ('beneficiary-1'), ('association-beneficiary');
-    INSERT INTO referral_tree_rewards (id, status) VALUES ('reward-1', 'held'), ('reward-2', 'held'), ('reward-pending', 'pending');
-    INSERT INTO association_reward_tahawy (id, status) VALUES ('association-reward-1', 'held');
+    CREATE TABLE referral_tree_rewards (
+      id TEXT PRIMARY KEY, beneficiary_user_id TEXT NOT NULL,
+      amount_tahawy TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL, minor_digits INTEGER NOT NULL, status TEXT NOT NULL
+    );
+    CREATE TABLE association_reward_tahawy (
+      id TEXT PRIMARY KEY, merchant_id TEXT NOT NULL,
+      amount_tahawy TEXT NOT NULL, amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL, minor_digits INTEGER NOT NULL, status TEXT NOT NULL
+    );
+    INSERT INTO users (id) VALUES ('beneficiary-1'), ('beneficiary-other'), ('association-beneficiary');
+    INSERT INTO referral_tree_rewards
+      (id, beneficiary_user_id, amount_tahawy, amount_minor, currency, minor_digits, status)
+    VALUES
+      ('reward-1', 'beneficiary-1', '1000', 100, 'EGP', 2, 'held'),
+      ('reward-2', 'beneficiary-1', '1000', 100, 'EGP', 2, 'held'),
+      ('reward-pending', 'beneficiary-1', '1000', 100, 'EGP', 2, 'pending');
+    INSERT INTO association_reward_tahawy
+      (id, merchant_id, amount_tahawy, amount_minor, currency, minor_digits, status)
+    VALUES ('association-reward-1', 'association-beneficiary', '25', 100, 'EGP', 2, 'held');
   `);
   db.exec(migration0072);
   db.exec(migration0079);
@@ -503,6 +534,42 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     });
     expect(() => insertPartial("wrong-family-partial", "wrong-family-claim", "1"))
       .toThrow(/exact held source claim/);
+  });
+
+  test("partial compensation rejects a claim with a mismatched beneficiary", () => {
+    insertClaim({ id: "wrong-beneficiary-claim", account: "beneficiary-other" });
+    expect(() => insertPartial("wrong-beneficiary-partial", "wrong-beneficiary-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+  });
+
+  test("partial compensation rejects mismatched source TAHAWY and minor amounts", () => {
+    insertClaim({ id: "wrong-tahawy-claim", amount: "999" });
+    expect(() => insertPartial("wrong-tahawy-partial", "wrong-tahawy-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+    insertClaim({ id: "wrong-minor-claim", sourceAmountMinor: "101" });
+    expect(() => insertPartial("wrong-minor-partial", "wrong-minor-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+  });
+
+  test("partial compensation rejects mismatched source currency or minor digits", () => {
+    insertClaim({ id: "wrong-currency-claim", sourceCurrency: "USD" });
+    expect(() => insertPartial("wrong-currency-partial", "wrong-currency-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+    insertClaim({ id: "wrong-digits-claim", sourceMinorDigits: 3 });
+    expect(() => insertPartial("wrong-digits-partial", "wrong-digits-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
+  });
+
+  test("Association partial compensation binds merchant and financial context to its source", () => {
+    insertClaim({
+      id: "association-mismatched-claim",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-reward-1",
+      account: "beneficiary-1",
+      amount: "25",
+    });
+    expect(() => insertPartial("association-mismatch-partial", "association-mismatched-claim", "1"))
+      .toThrow(/exact held source beneficiary and financial context/);
   });
 
   test("partial compensation rows are append-only and claim-scoped", () => {
