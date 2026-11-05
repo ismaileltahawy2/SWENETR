@@ -133,7 +133,10 @@ function createSourceFixtureSchema() {
        'referral-tree-v1', '{}', '{}', 'held', '100000'),
       ('referral-already-reversed', 'allocation-referral', 'order-fulfilled',
        'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
-       'referral-tree-v1', '{}', '{}', 'reversed', '100000');
+       'referral-tree-v1', '{}', '{}', 'reversed', '100000'),
+      ('referral-pending-state', 'allocation-referral', 'order-fulfilled',
+       'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
+       'referral-tree-v1', '{}', '{}', 'pending', '100000');
 
     INSERT INTO association_pool_rewards (
       id, allocation_id, order_id, merchant_id, amount_minor, currency
@@ -313,6 +316,15 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
     expect(
       db.query("SELECT account_user_id FROM tahawy_aggregation_book_entries WHERE id = 'claim-association-wrong-account'").get(),
     ).toEqual({ account_user_id: "beneficiary-1" });
+  });
+
+  test("rejects a referral source that is neither held nor terminal", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-pending-source-state",
+        sourceId: "referral-pending-state",
+      }),
+    ).toThrow(/held source entitlement/);
   });
 
   test("documents current 0116 gap: a claim can be inserted against an already-reversed source", () => {
