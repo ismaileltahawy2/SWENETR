@@ -115,3 +115,37 @@ WHEN
 BEGIN
   SELECT RAISE(ABORT, 'order commission payer and amount snapshots are immutable');
 END;
+
+
+-- Defense in depth: even a future write path that bypasses the server function
+-- cannot fulfill an order unless its immutable buyer-paid snapshot is complete.
+-- Legacy rows intentionally remain blocked until a separately reviewed
+-- historical snapshot reconciliation establishes their original terms.
+CREATE TRIGGER trg_orders_fulfillment_requires_buyer_commission_snapshot
+BEFORE UPDATE OF status ON orders
+WHEN NEW.status='fulfilled' AND (
+  NEW.commission_snapshot_required IS NOT 1
+  OR NEW.commission_policy_version IS NOT 'commission-policy-v4-ordinary-250bp-buyer-pays'
+  OR NEW.commission_transaction_kind IS NOT 'ordinary_sale'
+  OR NEW.commission_rate_rule_version IS NOT 'commission-rate-v2-250bp'
+  OR NEW.commission_rate_basis_points IS NOT 250
+  OR NEW.commission_payer_rule_version IS NOT 'commission-payer-v1-buyer-full-fee'
+  OR NEW.commission_payer IS NOT 'buyer'
+  OR NEW.commission_split_rule_version IS NOT 'commission-split-v2-50-20-20-10'
+  OR NEW.currency IS NOT 'EGP'
+  OR typeof(NEW.unit_price_minor)<>'integer'
+  OR NEW.unit_price_minor<=0
+  OR typeof(NEW.quantity)<>'integer'
+  OR NEW.quantity NOT BETWEEN 1 AND 100
+  OR typeof(NEW.total_minor)<>'integer'
+  OR NEW.total_minor IS NOT NEW.unit_price_minor*NEW.quantity
+  OR NEW.commission_basis_minor IS NOT NEW.total_minor
+  OR NEW.commission_total_minor IS NOT CAST((NEW.commission_basis_minor*250+5000)/10000 AS INTEGER)
+  OR NEW.buyer_commission_minor IS NOT NEW.commission_total_minor
+  OR NEW.seller_commission_minor IS NOT 0
+  OR NEW.buyer_payable_total_minor IS NOT NEW.total_minor+NEW.commission_total_minor
+  OR NEW.seller_net_minor IS NOT NEW.total_minor
+)
+BEGIN
+  SELECT RAISE(ABORT, 'fulfillment requires a complete immutable buyer-paid commission snapshot');
+END;
