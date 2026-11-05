@@ -2123,3 +2123,27 @@ The exact PR #72 branch tree was enumerated at commit `5ae349d669a51859ac43571de
 - The required remediation remains coordinated with product/order read-model tuple propagation: return amount + currency + minor digits + definition release + provenance state; format using the stored exponent (and preserve raw/unverified presentation for legacy rows). Do not patch either UI formatter in isolation or enable additional currencies before the writer/read-model/schema contract is implemented together.
 
 The branch-head check after the preceding documentation commit showed `ci/circleci: verify = pending` for exact SHA `5ae349d669a51859ac43571de24ba5c84dcbb150`; this is not a test pass. This formatter trace is static source inspection only; no tests were run and no runtime/UI/schema/fixture/financial behavior changed.
+
+
+## Product creation, order snapshot, and downstream precision lineage — 2026-11-05 18:30Z
+
+A focused re-read of the branch source and base commerce migration confirms the following exact write-boundary gaps:
+
+1. **Product creation (createProduct, src/lib/api/commerce.functions.ts):** validation calls majorToMinorUnits(data.price, 2); the insert writes price_minor and hard-codes currency='EGP'. No minor-digit field, currency-definition release ID, or provenance state is stored. This is an EGP-only creation contract, not an approved general-currency writer.
+2. **Product schema (migrations/0002_commerce_core.sql):** products contains price_minor and currency, but no immutable precision exponent/release/provenance columns or currency-definition FK.
+3. **Order placement (createOrder, same API file):** product read selects price_minor,currency; the stock compare-and-decrement predicate binds those values; the order insert snapshots unit_price_minor,total_minor,currency only. It does not snapshot the product's precision exponent or definition release. Consequently the order snapshot cannot independently prove the monetary unit under which the amount was authored.
+4. **Order base schema (migrations/0002_commerce_core.sql):** orders stores unit/total minor amounts and currency only. Existing snapshot-integrity migration 0009 protects quantity/amount consistency and immutable price identity, but cannot protect a missing precision tuple.
+5. **Merchant dashboard read model (getMerchantDashboard):** product and order projections return amount and currency without precision/release. The KPI uses a single SUM(total_minor) across every fulfilled order for that merchant, with no currency/precision/release grouping. This can be semantically invalid even before presentation formatting when currencies differ.
+6. **TAHAWY claim writer:** recordMyTahawyAggregationChoice resolves sourceMinorDigits from current runtime Intl at claim time and writes that value into tahawy_aggregation_book_entries. This is a claim-time observation, not a source-time immutable fact; it cannot authenticate a legacy order's original precision. The earlier checkpoint documents the related source entitlement join and fail-closed gap.
+
+### Required implementation order (design gate, not authorization to migrate)
+
+A. Approve a versioned currency-definition registry and release identity, with source artifact provenance and classification policy.
+B. Define one immutable precision tuple: currency code, minor-unit exponent, definition release ID, provenance state, and source/verification evidence. Specify how unknown legacy tuples are represented without fabricating values.
+C. Add product writer/schema constraints first, then order placement must copy the exact product tuple inside the same D1 batch as stock reservation and order insertion. The compare-and-decrement predicate must include the tuple so a concurrent price/definition edit cannot create a mixed snapshot.
+D. Propagate the tuple through commission allocations, reserves, referral/Association rewards, Budget Surplus, TAHAWY source claims, FX snapshots/conversions, reversal/compensation records, API read models, exports and owner reports. Child records must be DB-guarded against parent tuple mismatch and immutable after creation.
+E. Replace cross-currency scalar dashboard totals with exact groups keyed by the complete tuple; do not sum across currencies/releases. Bound aggregates and preserve exactness without unsafe JS Number or unchecked SQLite SUM.
+F. Only after schema/writer propagation, update formatters to use stored exponent and show unknown legacy provenance explicitly. Do not silently apply today's runtime Intl exponent to historical amounts.
+G. Add hosted Worker/D1 integration coverage for atomic stock+order writes, direct-SQL bypass attempts, tuple mismatch at every child boundary, same code/exponent across distinct releases, unknown legacy rows, retries, commit-then-lost-ack, and concurrent writers.
+
+**Disposition:** static source and migration inspection only. No runtime code, schema, migration, test fixture, database, order, balance, commission, TAHAWY claim, FX conversion, or deployment was changed. No tests were run. The EGP-only product creation behavior remains as-is; no currency expansion or precision backfill is authorized.
