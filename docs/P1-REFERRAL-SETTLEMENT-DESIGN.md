@@ -308,3 +308,26 @@ Database invariants to prove before migration acceptance:
 **Open design question for implementation:** the current route creation API is authenticated as the original merchant and requires that merchant's original product to have zero stock. A downstream hop must be created by the merchant who owns the intermediate product after that product itself becomes out of stock, while the journey identity is carried forward server-side. The API must authenticate the current hop owner and validate the predecessor edge/session before appending; it must not permit the original merchant to impersonate a downstream merchant or restart the journey. The original merchant's existing prohibition on cancelling/changing a route remains intact.
 
 No schema or runtime code is changed by this design note. Existing single-edge order flow remains the only active behavior until the additive migration, writer, storefront contract, and Worker/D1 tests are implemented together.
+
+
+### Downstream-hop authorization and counter semantics confirmed in writer — 2026-11-05
+
+A direct review of `createStockoutReferral` and `listStockoutReferralCandidates` confirms two further constraints:
+
+**1. The current attempt counter is product-scoped, not journey-scoped.** The writer computes `attempt_no` as `COUNT(*)` over all `stockout_referral_routes` for the same `original_product_id`, then rejects values above 3. The candidate query independently uses the same product-scoped route count. This is not the approved maximum of three reroutes in one customer journey. A popular product can consume the current counter across unrelated customers, while one journey spanning different product listings can have a separate counter at every hop. Preserve this legacy counter's existing semantics for old single-edge behavior; introduce a distinct journey-scoped reroute counter/constraint for the new flow. Do not reinterpret or rewrite historical `attempt_no` values.
+
+**2. Downstream merchants can create a new edge only as a fresh origin operation.** The current writer authenticates the actor as merchant and requires `originalProductId` to be owned by that actor, active, not deleted, zero-stock, identity-verified, and backed by at least three fulfilled sales. It then selects an available receiving product of the same canonical identity. There is no predecessor edge/session input, no proof that the actor is the receiving merchant of the preceding hop, and no durable linkage to the earlier edge. The idempotency key protects one edge creation, not a multi-hop journey.
+
+Required authorization model for the new journey-aware operation:
+
+- Accept an opaque journey/session identifier and predecessor hop/route identifier; do not accept a client-supplied journey participant list as authority.
+- Authenticate the current merchant and verify they own the predecessor hop's receiving product and are its receiving merchant.
+- Verify the journey is in an appendable state, the predecessor is its current terminal hop, and no competing successor has already been committed.
+- Verify the intermediate product is now out of stock and still active/not deleted, and re-run the existing identity/three-fulfilled-sales eligibility rules for that product. Verify the next receiving product is active, available, owned by a different merchant, and has the exact same verified canonical identity and manufacturing year.
+- Atomically append exactly one next hop, persist notifications, and advance the journey version/state. A unique (journey_id, predecessor_hop_id) constraint or equivalent compare-and-set must prevent concurrent forks. A replay with the same idempotency key and same actor/input returns the committed hop; a changed predecessor, journey, product, or actor must fail closed.
+- Count reroutes on the journey, independently of each edge's legacy product-scoped `attempt_no`. Enforce no more than three reroutes per journey (initial merchant plus at most three receiving merchants), and stop further append attempts at the terminal limit.
+- Keep the original merchant's existing inability to cancel or alter a created route. Downstream continuation is a separate authorized append operation, not mutation of the prior edge.
+
+The current candidate API is merchant-origin/product scoped and cannot safely be reused as a journey continuation API without adding predecessor/session validation. Candidate discovery can remain advisory; the authoritative append operation must revalidate all facts server-side at commit time.
+
+**Implementation status:** confirmed from current source, documented as design constraints only. No counter semantics, permissions, or route creation behavior has been changed.
