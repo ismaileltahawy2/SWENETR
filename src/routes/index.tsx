@@ -288,7 +288,7 @@ function HomePage() {
   const copy = COPY[language] || COPY.en;
   const t = (arabic: string, english: string) => (language === "ar" ? arabic : english);
   const buyerFeePreview = useMemo(() => {
-    if (!selectedProduct) return null;
+    if (!selectedProduct || selectedProduct.currency !== "EGP") return null;
     try {
       return calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity);
     } catch {
@@ -1090,7 +1090,9 @@ function HomePage() {
                   </div>
                 </div>
               ) : (
-                <p className="sw-form-foot">{t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
+                <p className="sw-form-foot">{selectedProduct.currency !== "EGP"
+                  ? t("عمولة الطلبات غير مفعلة لهذه العملة حتى اعتماد دقتها.", "Order commission is not enabled for this currency until its precision is approved.")
+                  : t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
               )}
               <button className="sw-button sw-button-gold sw-submit" disabled={busy || !buyerFeePreview}>
                 {busy
