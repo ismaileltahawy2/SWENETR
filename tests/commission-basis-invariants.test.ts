@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { calculateCommissionAllocation, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
+import { COMMISSION_RATE_RULE_VERSION, calculateCommissionAllocation, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 function createDatabaseWithAcceptedOrder() {
   const db = new Database(":memory:");
@@ -230,7 +230,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
       );
 
       expect(() => db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)",
       ).run(
         `split-rule-allocation-${commissionMinor}`,
         orderId,
@@ -238,6 +238,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
         "EGP",
         allocation.grossMinor,
         allocation.commissionMinor,
+        COMMISSION_RATE_RULE_VERSION,
         allocation.projectShareMinor,
         allocation.referralShareMinor,
         allocation.associationPoolMinor,
@@ -275,7 +276,7 @@ test("database 50/40/10 split remains exact at the largest safe application gros
     );
 
     db.query(
-      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+      "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)",
     ).run(
       "split-rule-allocation-max-safe",
       "split-rule-order-max-safe",
@@ -283,6 +284,7 @@ test("database 50/40/10 split remains exact at the largest safe application gros
       "EGP",
       allocation.grossMinor,
       allocation.commissionMinor,
+      COMMISSION_RATE_RULE_VERSION,
       allocation.projectShareMinor,
       allocation.referralShareMinor,
       allocation.associationPoolMinor,
@@ -333,7 +335,7 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
         allocation.projectShareMinor + allocation.referralShareMinor + allocation.associationPoolMinor,
       ).toBe(allocation.commissionMinor);
       expect(() => db.query(
-        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)",
       ).run(
         `invalid-split-allocation-${commissionMinor}`,
         orderId,
@@ -341,6 +343,7 @@ test("database rejects policy-invalid 50/40/10 splits even when the fee total is
         "EGP",
         allocation.grossMinor,
         allocation.commissionMinor,
+        COMMISSION_RATE_RULE_VERSION,
         allocation.projectShareMinor - 1,
         allocation.referralShareMinor + 1,
         allocation.associationPoolMinor,
