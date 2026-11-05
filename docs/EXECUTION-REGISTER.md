@@ -2132,3 +2132,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added Worker/local-D1 tamper coverage for a referral component accrual idempotency key; the preview must reject the altered accrual and prove it did not mutate financial facts.
 
 - [x] Added Worker/local-D1 fixture with a customer-bound held registration edge; the owner preview must reject unverified ancestry rather than silently treating it as no referral. The fixture removes only its test edge after asserting rejection.
+
+- [x] Owner referral preview now refuses to emit a fresh settlement plan when either referral reward ledger already contains rows for the allocation (`settlement_already_materialized`); this prevents a clean-looking preview from masking prior partial/complete materialization and potential duplicate posting.
+- [x] Added Worker/local-D1 RPC coverage that inserts an existing held transaction-referral reward and verifies the preview fails closed without writing.
