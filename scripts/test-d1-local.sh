@@ -73,6 +73,13 @@ for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buye
   }
 done
 
+REFERRAL_VERSION_GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_referral_channel_rule_version_immutable';")"
+printf '%s\\n' "$REFERRAL_VERSION_GUARD_CHECK"
+printf '%s' "$REFERRAL_VERSION_GUARD_CHECK" | grep -Fq "trg_commission_referral_channel_rule_version_immutable" || {
+  echo "D1 smoke check failed: referral channel rule version is not immutable" >&2
+  exit 1
+}
+
 GUARD_NAME="trg_commission_allocation_matches_accepted_order"
 GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
 printf '%s\n' "$GUARD_CHECK"
