@@ -396,3 +396,29 @@ These checks are consistent with the existing ordered Stage 0–5 migration cont
 4. These are activation blockers, not a request to enable additional currencies now. Existing EGP-only product creation remains unchanged until registry evidence and separate approval gates are complete.
 
 **Disposition:** source inspection only. No tests were run in this pass; no code, migration, database, ledger, TAHAWY threshold, FX conversion, or deployment behavior changed.
+
+
+## Existing test-suite precision coverage audit — 2026-11-05 01:04Z
+
+**Scope:** static inspection of `tests/tahawy-claim-source-context.integration.test.ts`, `tests/tahawy-aggregation-book.test.ts`, `tests/tahawy-partial-compensation-legacy-bridge.test.ts`, and `tests/referral-settlement-sql.test.ts`. No test command was executed and no test file changed.
+
+### Coverage that already exists
+
+- Claim/source-context integration tests exercise held-source status, exact beneficiary/account checks, reserved-source transitions and compensation-before-terminal-state behavior.
+- Aggregation-book tests exercise immutable entries, exact reversal matching, source claim uniqueness and currency/minor-digit fields.
+- Partial-compensation bridge tests exercise source amount and currency mismatches, claim-scoped append-only evidence and selected precision checks using test-only fixture columns.
+- Referral settlement SQL tests enforce a strict table/ordered-column allow-list, rejecting unknown, missing, extra and reordered columns.
+
+### Gaps that remain untested
+
+- No `currency_definition_version` occurrence was found in these four test files; tests do not distinguish two releases sharing the same currency code and exponent.
+- Claim source-context integration checks held status and beneficiary, but do not prove a claim's currency/exponent/release matches the exact originating allocation.
+- The partial-compensation bridge's fixture precision fields are test-only and cannot prove that production source rows or actual Worker/D1 writes carry an immutable tuple.
+- The settlement SQL allow-list currently has no tuple columns to assert; its strictness does not prove precision provenance.
+- Existing single-connection SQLite tests do not prove hosted D1 concurrency, transaction batch atomicity, or commit-then-throw recovery with a complete precision tuple.
+
+### Next acceptance-test design
+
+Build one actual Worker/D1 integration fixture with a versioned product definition, product/order/allocation tuple, four fulfillment accruals, referral/Association reserves, settlement destinations, TAHAWY claim and reversal. Assert exact tuple propagation end-to-end; then mutate one tuple member independently at each boundary and require fail-closed behavior. Include two valid releases with the same code/exponent to prove release identity is not collapsed. Exercise idempotent retry and lost acknowledgement on the same D1 path, and preserve all existing append-only/compensation invariants. Keep the current isolated tests as unit-level checks, not substitutes for this integration gate.
+
+**Disposition:** static test-source audit only. No tests were run. No code, schema, fixtures, balances, claims, payouts or deployments changed.
