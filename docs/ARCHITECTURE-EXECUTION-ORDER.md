@@ -456,3 +456,10 @@ The read-only evidence reader must treat a zero referral pool as a valid no-rese
 The read-only evidence preview has now passed the Worker/local-D1 RPC harness for ordinary, one-hop and multi-hop orders, including non-owner denial and no-write state-count checks. Remaining before any settlement writer: adversarial evidence-corruption tests, deterministic replay checks and write-boundary rollback tests.
 
 The Worker/D1 local RPC verification gate now includes ordinary, one-hop and multi-hop order previews, tampered snapshot rejection, missing terminal fulfillment-event rejection, repeat-preview digest determinism, and before/after checks proving no financial table row counts change. Continue with reserve/ancestry tamper tests and independent review; do not implement or enable settlement writes until all read-only evidence gates pass.
+
+
+## Referral evidence preview hardening checkpoint — 2026-11-05
+
+The owner-only preview now detects existing reward, surplus, settlement-header and reserve-reclassification materialization before returning a fresh plan. It uses the bounded order-customer ancestry loader (64-edge ceiling; all statuses; fail-closed on missing identity, invalid edge, cycle or read failure), and requires exactly one intent/session/fulfillment-evidence row for route-bound orders. Worker/local-D1 tests cover reserve/accrual tampering, held ancestry, existing preparing settlement, missing fulfillment event/evidence, deterministic digest and full financial/surplus/reclassification before/after snapshots. CircleCI passed commit 7484b9cb297e34c534418163f130d762fb93ed63.
+
+**Next gate:** independent review of the read-only loader and adversarial fixture coverage, then design—not activate—an atomic idempotent writer with full rollback and duplicate-replay tests. The writer must consume only the verified evidence digest and reserve identity; no payout or reserve release is authorized by this checkpoint. Local D1 is not production D1 concurrency proof.
