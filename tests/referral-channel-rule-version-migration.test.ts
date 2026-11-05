@@ -385,6 +385,7 @@ function fakeV3AncestryDb(
     status: "held" | "verified" | "rejected" | "reversed"; rule_version: string;
   }>,
   fail = false,
+  orderMatches = true,
 ): ReferralV3AncestryReader {
   return {
     prepare(sql: string) {
@@ -393,6 +394,12 @@ function fakeV3AncestryDb(
           return {
             async all<T>() {
               if (fail) throw new Error("simulated database read failure");
+              if (sql.includes("FROM orders WHERE id=?")) {
+                const [orderId, firstRole, firstSubject, secondRole, secondSubject] = values;
+                const valid = orderMatches && firstRole === secondRole && firstSubject === secondSubject
+                  && roles[String(firstSubject)] === firstRole;
+                return { results: valid ? [{ id: String(orderId) } as T] : [] };
+              }
               if (sql.includes("FROM users WHERE id=?")) {
                 const id = String(values[0]);
                 return { results: roles[id] ? [{ id, role: roles[id] } as T] : [] };
@@ -451,4 +458,14 @@ test("V3 role ancestry loader rejects cross-role ancestry and never converts rea
     "order-customer", "customer-leaf", "customer",
   );
   expect(failedRead.evidence.state).toBe("unverified");
+});
+
+
+test("V3 role ancestry evidence must be bound to the fulfilled order's matching role identity", async () => {
+  const mismatch = await loadVerifiedReferralV3RoleAncestry(
+    fakeV3AncestryDb({ "merchant-leaf": "merchant" }, [], false, false),
+    "different-order", "merchant-leaf", "merchant",
+  );
+  expect(mismatch.evidence.state).toBe("unverified");
+  expect(mismatch.evidence.authoritativeComplete).toBe(false);
 });
