@@ -263,7 +263,7 @@ test("fulfillment reports success only after both allocation and order transitio
 
   const fulfillmentGuardInsert = handler.indexOf("SELECT ?,NULL,'fulfillment_guard'");
   const batchCall = handler.indexOf("results = await db.batch(statements)");
-  expect(fulfillmentGuardInsert).toBeGreaterThan(transitionFailure);
+  expect(fulfillmentGuardInsert).toBeGreaterThan(transitionIndexDeclaration);
   expect(batchCall).toBeGreaterThan(fulfillmentGuardInsert);
   expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("WHERE NOT EXISTS");
   expect(handler.slice(fulfillmentGuardInsert, batchCall)).toContain("o.status='fulfilled'");
