@@ -574,6 +574,17 @@ VALUES
   }
   console.log("[http-rpc-security] concurrent same-key requests converged to one order; mismatched-payload key reuse was rejected without changing state.");
 
+  // Verify the actual Worker/D1 order snapshot, not only the order/event count.
+  // The merchant's 1,000-minor-unit gross remains unchanged; the buyer pays
+  // a separate 25-minor-unit 2.50% fee, with no seller commission.
+  const buyerPaidSnapshotState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT total_minor||'|'||commission_basis_minor||'|'||commission_snapshot_required||'|'||commission_policy_version||'|'||commission_payer||'|'||commission_rate_basis_points||'|'||commission_split_rule_version||'|'||commission_total_minor||'|'||buyer_commission_minor||'|'||seller_commission_minor||'|'||buyer_payable_total_minor||'|'||seller_net_minor FROM orders WHERE idempotency_key='10000000-0000-4000-8000-000000000008';"]);
+  const expectedBuyerPaidSnapshot = "1000|1000|1|commission-policy-v4-ordinary-250bp-buyer-pays|buyer|250|commission-split-v2-50-20-20-10|25|25|0|1025|1000";
+  if (!buyerPaidSnapshotState.includes(expectedBuyerPaidSnapshot)) {
+    throw new Error("Worker/D1 checkout did not persist the complete buyer-paid 250bp immutable order snapshot: " + buyerPaidSnapshotState);
+  }
+  console.log("[http-rpc-security] Worker/D1 checkout preserved merchant gross and persisted the separate buyer-paid 2.5% fee and payable total.");
+
   // Simulate a transport that drops the response only after the Worker has
   // completed the request and returned its upstream response. Retry must replay
   // the committed order rather than decrement stock or create a second event.
