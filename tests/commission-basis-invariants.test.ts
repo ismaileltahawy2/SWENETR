@@ -672,3 +672,27 @@ test("fulfilled and cancelled orders are terminal database states", () => {
     db.close();
   }
 });
+
+
+test("order event audit history is append-only", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    db.query(
+      "INSERT INTO order_events (id,order_id,event_type,note) VALUES (?,?,?,?)",
+    ).run("immutable-order-event", "commission-basis-order", "accepted", "Accepted fixture");
+
+    expect(() => db.query(
+      "UPDATE order_events SET note = 'rewritten' WHERE id = 'immutable-order-event'",
+    ).run()).toThrow(/order events are append-only/);
+
+    expect(() => db.query(
+      "DELETE FROM order_events WHERE id = 'immutable-order-event'",
+    ).run()).toThrow(/order events are append-only/);
+
+    expect(db.query(
+      "SELECT event_type,note FROM order_events WHERE id = 'immutable-order-event'",
+    ).get()).toEqual({ event_type: "accepted", note: "Accepted fixture" });
+  } finally {
+    db.close();
+  }
+});
