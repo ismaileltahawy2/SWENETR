@@ -1545,6 +1545,102 @@ export const materializeOwnerReferralEntitlements = createServerFn({ method: "PO
     financialBoundary:{reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false} };
 });
 
+/** Read-only owner reconciliation for an already committed held referral settlement. */
+export const getOwnerReferralSettlementAudit = createServerFn({ method: "POST" })
+  .validator(z.object({ orderId: z.string().trim().min(1).max(120) }))
+  .handler(async ({ data }) => {
+    const actor = await currentUser();
+    const ownerId = bindings().SWENETR_OWNER_USER_ID?.trim();
+    if (!actor || !canReadBudgetSurplus(actor.id, ownerId)) {
+      return { ok:false as const, message:"مراجعة تسوية الإحالات متاحة لصاحب المشروع فقط." };
+    }
+    const db = requireDb();
+    const header = await db.prepare(
+      "SELECT id,status FROM commission_referral_settlements WHERE order_id=? LIMIT 1",
+    ).bind(data.orderId).first<{id:string;status:"preparing"|"committed"}>();
+    if (!header) return { ok:false as const, reason:"settlement_not_found" as const };
+    if (header.status !== "committed") return { ok:false as const, reason:"settlement_incomplete" as const };
+
+    const preview = await loadReferralSettlementPreviewEvidence(db,data.orderId,true);
+    if (!preview.ok) return preview;
+    let expected: ReferralSettlementMaterialization;
+    try {
+      expected = await buildReferralSettlementMaterialization(preview);
+    } catch {
+      return { ok:false as const, reason:"attribution_invalid" as const };
+    }
+    if (!await verifyReferralSettlementMaterialization(db,preview,expected)) {
+      return { ok:false as const, reason:"settlement_readback_mismatch" as const };
+    }
+
+    const [committedHeader,reserve,reclassifications,treeRewards,transactionRewards,surplus] = await Promise.all([
+      db.prepare(`SELECT id,allocation_id,order_id,reserve_id,idempotency_key,currency,status,committed_at
+        FROM commission_referral_settlements WHERE allocation_id=?`).bind(preview.allocationId).first<{
+          id:string;allocation_id:string;order_id:string;reserve_id:string;idempotency_key:string;
+          currency:string;status:string;committed_at:string|null;
+        }>(),
+      db.prepare(`SELECT id,amount_minor,reason,status FROM commission_reserves
+        WHERE id=? AND allocation_id=? AND bucket_key='referral'`).bind(preview.reserveId,preview.allocationId).first<{
+          id:string;amount_minor:number;reason:string;status:string;
+        }>(),
+      db.prepare(`SELECT id,component_key,destination_kind,destination_id,amount_minor,currency
+        FROM commission_reserve_reclassifications WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+          id:string;component_key:"referral_tree"|"transaction_referral";destination_kind:string;
+          destination_id:string;amount_minor:number;currency:string;
+        }>(),
+      db.prepare(`SELECT id,beneficiary_user_id,child_user_id,depth_from_root,amount_minor,currency,status
+        FROM referral_tree_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+          id:string;beneficiary_user_id:string;child_user_id:string;depth_from_root:number;
+          amount_minor:number;currency:string;status:string;
+        }>(),
+      db.prepare(`SELECT id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,status
+        FROM transaction_referral_rewards WHERE allocation_id=? ORDER BY id`).bind(preview.allocationId).all<{
+          id:string;beneficiary_merchant_id:string;referred_to_merchant_id:string;
+          amount_minor:number;currency:string;status:string;
+        }>(),
+      db.prepare(`SELECT id,amount_minor,currency,reason FROM budget_surplus_entries
+        WHERE allocation_id=? AND bucket_key='referral' ORDER BY id`).bind(preview.allocationId).all<{
+          id:string;amount_minor:number;currency:string;reason:string;
+        }>(),
+    ]);
+    if (!committedHeader || !reserve) return { ok:false as const, reason:"settlement_readback_mismatch" as const };
+    const reclassificationRows = reclassifications.results ?? [];
+    const treeRows = treeRewards.results ?? [];
+    const transactionRows = transactionRewards.results ?? [];
+    const surplusRows = surplus.results ?? [];
+    const reclassifiedMinor = reclassificationRows.reduce((sum,row)=>sum+row.amount_minor,0);
+    const treeHeld = treeRows.every(row=>row.status==="held");
+    const transactionHeld = transactionRows.every(row=>row.status==="held");
+    const conserved = reserve.amount_minor===preview.internal.source.referral_share_minor
+      && reclassifiedMinor===reserve.amount_minor
+      && treeHeld && transactionHeld && reserve.status==="reserved";
+    if (!conserved) return { ok:false as const, reason:"settlement_conservation_mismatch" as const };
+
+    return {
+      ok:true as const,
+      readOnly:true as const,
+      settlement:{
+        id:committedHeader.id,allocationId:committedHeader.allocation_id,orderId:committedHeader.order_id,
+        reserveId:committedHeader.reserve_id,idempotencyKey:committedHeader.idempotency_key,
+        currency:committedHeader.currency,status:committedHeader.status,committedAt:committedHeader.committed_at,
+        evidenceSha256:preview.evidenceSha256,
+      },
+      reserve:{id:reserve.id,amountMinor:reserve.amount_minor,reason:reserve.reason,status:reserve.status},
+      reconciliation:{
+        expectedReferralShareMinor:preview.internal.source.referral_share_minor,
+        reclassifiedMinor,conserved,
+        byComponent:{
+          referralTree:reclassificationRows.filter(row=>row.component_key==="referral_tree").reduce((sum,row)=>sum+row.amount_minor,0),
+          transactionReferral:reclassificationRows.filter(row=>row.component_key==="transaction_referral").reduce((sum,row)=>sum+row.amount_minor,0),
+        },
+      },
+      destinations:{
+        treeRewards:treeRows,transactionRewards:transactionRows,budgetSurplus:surplusRows,
+      },
+      financialBoundary:{readOnly:true,reserveReleased:false,payoutEnabled:false,liveCurrencyMoved:false},
+    };
+  });
+
 export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method: "POST" }).validator(z.object({
   orderId: z.string().trim().min(1).max(120),
 })).handler(async ({ data }) => {
