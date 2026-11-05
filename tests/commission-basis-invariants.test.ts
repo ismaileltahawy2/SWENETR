@@ -238,7 +238,7 @@ test("database 50/40/10 split trigger agrees with the accounting helper across e
   try {
     for (let commissionMinor = 1; commissionMinor <= 99; commissionMinor += 1) {
       const orderId = `split-rule-order-${commissionMinor}`;
-      const grossMinor = commissionMinor * 100;
+      const grossMinor = commissionMinor * 40;
       const allocation = calculateLegacyCommissionAllocation(grossMinor);
 
       db.query(
@@ -573,7 +573,7 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
   try {
     applyCommissionRateMigration(db);
     const commissionMinor = 10;
-    const grossMinor = 1000;
+    const grossMinor = commissionMinor * 40;
     const components = calculateFixedCommissionComponents(commissionMinor);
 
     db.query(
