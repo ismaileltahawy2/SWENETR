@@ -76,7 +76,7 @@ export function validateReferralV3OrderEvidence(
   const evidence = {} as Record<ReferralV3Subpath, ReferralV3Evidence>;
   for (const key of keys) {
     const item = input[key];
-    if (!item || item.orderId !== input.orderId || item.subjectId !== expected[key]) {
+    if (!item || !["verified_present", "verified_absent", "unverified"].includes(item.state) || item.orderId !== input.orderId || item.subjectId !== expected[key]) {
       throw new TypeError(`V3 ${key} evidence is not bound to this order and principal`);
     }
     if (!nonBlank(item.source) || !Array.isArray(item.evidenceIds)) {
@@ -104,14 +104,14 @@ export function validateReferralV3OrderEvidence(
   const digestMaterial = keys.map((key) => {
     const item = evidence[key];
     return [key, item.state, item.orderId, item.subjectId, item.source,
-      item.evidenceIds.join(","), item.snapshotDigest ?? "unverified"].join("|");
-  }).join("\n");
+      item.evidenceIds, item.snapshotDigest ?? null];
+  });
   // Stable, deterministic snapshot identity material. Cryptographic hashing is
   // intentionally delegated to the persistence adapter, not simulated here.
   return {
     ruleVersion: "referral-channel-v3-independent-mechanisms",
     orderId: input.orderId,
     evidence,
-    snapshotCanonicalMaterial: digestMaterial,
+    snapshotCanonicalMaterial: JSON.stringify(digestMaterial),
   };
 }
