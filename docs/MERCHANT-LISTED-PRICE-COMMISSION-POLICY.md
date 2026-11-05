@@ -55,3 +55,17 @@ The production TypeScript helper for the old 50/40/10 split has been removed. Cu
 - Association TAHAWY child rows must either be absent while the parent component remains held, or conserve the exact parent amount through equal floor shares and the exact fractional remainder in `budget_surplus_tahawy_entries`. Partial distribution is not an accepted terminal state.
 - A retry after the order is fulfilled is verification-only. It checks immutable allocation/rate/split facts, all four exact held component accruals and their idempotency identities, reserve/reward/surplus conservation, Association TAHAWY child distribution, audit uniqueness, and stockout-route evidence. It must not write or repair financial facts during replay.
 - CI success does not authorize production deployment, settlement, payout, reserve release, or historical restatement. Live D1 concurrency remains a separate acceptance gate.
+
+
+## Owner clarification — buyer pays the separate commission (2026-11-05)
+
+This dated clarification supersedes the earlier Customer-facing price bullets that said SWENETR commission is not added to the checkout total or that the customer pays only the merchant-listed amount. Those statements describe the earlier payer proposal and are no longer the active ordinary-sale rule.
+
+- The merchant-listed unit price and gross subtotal remain unchanged and must be displayed separately.
+- The buyer bears the **entire 2.50% commission** as a separate, explicit checkout fee. The seller's commission contribution is zero.
+- Buyer payable total = merchant gross subtotal + the separately calculated buyer commission. Do not hide the fee in the listed price or calculate it from seller profit.
+- Calculate the fee once against the complete gross order basis using integer minor units and half-up rounding.
+- Preserve `orders.total_minor = unit_price_minor * quantity` as the merchant gross subtotal. Store buyer commission and buyer payable total in separate immutable order snapshot fields; do not repurpose `total_minor`.
+- The internal 50/20/20/10 allocation applies to the total commission and is independent of payer responsibility.
+- The current `merchant-listed-price.ts` helper is only the gross/basis calculator; its existing `payable*` property names are legacy naming and do not mean that the buyer's final fee-inclusive payable total has been calculated. Use `docs/BUYER-PAID-COMMISSION-ORDER-SNAPSHOT-CONTRACT.md` for the coordinated integration contract.
+- No payment collection or payout is enabled. The approved historical 1.00% → 2.50% adjustment remains append-only and separately gated; do not rewrite old order or allocation facts.
