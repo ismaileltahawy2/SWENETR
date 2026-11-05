@@ -364,3 +364,58 @@ This owner confirmation resolves the gross commission percentage only. It does n
 ### Verification status
 
 Read-only source, migration, and test inspection only. No runtime code, migration, or financial record was changed by this section. No local Bun tests were run.
+
+
+## 19. 2.5% rule-version compatibility design — 2026-11-05
+
+### Critical schema finding
+
+The current `commission_allocations.rule_version` is the **component-split version**, not the gross commission-rate version:
+
+- `commission-split-v1-50-40-10` identifies the historical 50/40/10 split.
+- `commission-split-v2-50-20-20-10` identifies the current four-component split.
+- `commission-allocation.ts` still computes the gross cash commission at 100 basis points (1%).
+- `commission-tahawy.ts` still computes TAHAWY at 1%, with its own TAHAWY rule-version string.
+- Migration `0065_versioned_commission_split_guard.sql` rejects allocation rows whose split version is not one of the two explicitly supported values.
+- Migration `0068_exact_tahawy_component_accrual_ledger.sql` requires each TAHAWY component accrual's `rule_version` to equal the allocation's split `rule_version`.
+
+Therefore, changing `rule_version` to a combined 2.5%-plus-split label would break the existing database contract and would conflate two independent policy dimensions. Do not do that.
+
+### Recommended additive model (design only)
+
+Add an independent immutable gross-rate version to the allocation, for example:
+
+- `commission_rate_rule_version = 'commission-rate-v2-250bp'` for the new 2.5% rule.
+- Keep `rule_version = 'commission-split-v2-50-20-20-10'` as the split identity.
+- Keep `tahawy_rule_version` as the existing TAHAWY split identity for backwards compatibility, and add a distinct TAHAWY rate-version field if the schema needs to prove the rate calculation independently.
+- New allocation inserts must persist both rate and split identities. Old rows receive no inferred historical rate-version backfill; NULL/legacy representation must remain explicitly distinguishable from the new version.
+- Add append-only / immutable guards for the new version fields. New migrations must preserve old triggers and accept both legacy and newly approved rate versions without changing old-row meaning.
+- Extend TAHAWY component accrual provenance to match both the allocation's split version and rate version. Keep the existing split equality guard intact.
+
+The exact field names and migration sequence must be checked against the complete current table definition and all insert fixtures before implementation. The labels above are proposed identifiers, not activated runtime contracts.
+
+### Exact arithmetic target
+
+For eligible gross sale amount `G` in minor units:
+
+- Cash commission: round-half-up(`G × 250 / 10,000`) minor units.
+- TAHAWY commission: `BigInt(G) × 2,500,000` TAHAWY units, using the current scale of 100,000,000 TAHAWY per minor unit.
+- Both calculations must use the same frozen order basis and the same rate-version identity.
+- Split each result independently using the existing 50/20/20/10 largest-remainder apportionment. Cash minor-unit rounding and TAHAWY fractional precision are intentionally different; do not force their component amounts to be identical after rounding.
+- Prove that cash component totals equal the rounded cash commission, and TAHAWY component totals equal the exact TAHAWY commission. Keep fractional TAHAWY remainders in their designated ledger; do not silently route the cash-vs-TAHAWY difference into cash Budget Surplus.
+
+### Implementation dependency order
+
+1. Inspect the complete `commission_allocations` table definition, all triggers, all insert statements, and test fixtures; identify every location that assumes `rule_version` means both split and rate.
+2. Add the independent rate-version field and immutable database guards in an additive migration.
+3. Add pure 2.5% cash and TAHAWY calculation helpers with explicit version constants; retain the 1% helpers for historical compatibility where existing tests/rows require them.
+4. Update the fulfillment writer to choose the new rule only for newly fulfilled orders, persist both identities, and atomically write the four cash/TAHAWY components and referral reserve.
+5. Extend component-accrual schema guards to compare both identities without loosening existing immutable amount/currency checks.
+6. Add migration-level SQLite tests for accepted new rows, rejected mismatched versions, immutable facts, legacy-row compatibility, and idempotent duplicate writes.
+7. Add property/boundary tests for 2.5% half-up rounding and BigInt TAHAWY; test zero/one-minor-unit boundaries, half ties, maximum safe integer, and storage overflow.
+8. Add end-to-end conservation tests across cash allocation, referral reserve/reclassification, Association rewards, both Budget Surplus ledgers, and TAHAWY accrual/aggregation.
+9. Only after all tests and CI pass may a separate activation step make 2.5% the active rule for new orders. The policy approval alone does not activate unverified code.
+
+### Current state
+
+This is a design-only finding. No source code, migration, database, or historical financial row was changed. The 2.5% policy is approved; its implementation and activation remain pending.
