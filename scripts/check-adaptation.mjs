@@ -189,7 +189,7 @@ if (!batchRestatementHandler.includes('createServerFn({ method: "GET" })') ||
     !batchRestatementHandler.includes("cashCollectedMinor: null") ||
     !batchRestatementHandler.includes("writesPerformed: false as const") ||
     !batchRestatementHandler.includes("settlementEnabled: false as const") ||
-    /INSERT INTO|UPDATE\\s+commission_|DELETE FROM/.test(batchRestatementHandler) ||
+    /INSERT INTO|UPDATE\s+commission_|DELETE FROM/.test(batchRestatementHandler) ||
     !commerceSecurityTests.includes("historical batch restatement preview is owner-only, paginated, and never posts financial entries")) {
   failures.push("Historical commission restatement batch preview must be owner-only, paginated, read-only, and explicit that cash/receivables/settlement are not posted");
 }
