@@ -103,3 +103,29 @@ Extend `stockout_route_fulfilled_evidence` with the same journey identity and sn
 ## 9. Evidence boundary
 
 The current local built-Worker HTTP/RPC suite proves a **one-edge** route creation → checkout → fulfillment path on disposable local D1, including replay and 2.5% allocation. It does not prove multi-edge journey identity, shared-edge reuse, cross-customer isolation, multi-hop resolution, or remote/production D1 concurrency. The next implementation must add those cases to the same isolated Worker/D1 harness and record the exact CI commit.
+
+
+## Downstream authorization and reroute-counter boundary — 2026-11-05
+
+The latest writer and migration inspection sharpens the journey contract:
+
+- `createStockoutReferral` only creates a fresh edge for the authenticated owner of the origin listing. It validates origin stock=0, active/non-deleted state, verified canonical identity, manufacturing year, and at least three persisted fulfilled sales for that merchant/canonical identity. It accepts no journey ID or predecessor hop and therefore cannot prove that a downstream actor owns the receiving product of the prior hop.
+- `attempt_no` is a **per-origin-product edge counter**, persisted under `UNIQUE(original_product_id, attempt_no)`; migration `0109` enforces contiguous product-local numbering and prevents reuse of a receiving merchant for that origin. Migration `0113` requires the preceding product-local route to be notified. These guards must remain intact for legacy edge creation; they are not a customer-journey reroute counter.
+- The approved journey limit must be represented separately as at most three appended reroutes per journey (initial merchant plus up to three downstream receiving merchants). Use a journey-scoped count/constraint and preserve legacy `attempt_no` values without reinterpretation.
+- A downstream append must authenticate the current merchant as owner of the predecessor's receiving product, require that exact predecessor to be the current terminal hop, revalidate intermediate stockout and all existing identity/sales/receiver conditions, and atomically append one successor. A compare-and-set or unique successor constraint must reject competing forks.
+- Candidate discovery remains advisory; only the append writer revalidates and commits authoritative state. The original merchant's prohibition on canceling/changing an existing route remains unchanged.
+
+### Existing Worker/D1 evidence clarified
+
+The local built-Worker RPC harness in `scripts/test-http-rpc-security.mjs` already exercises the complete **single-edge** path: three real Worker-fulfilled sales establish eligibility; authenticated route creation persists one route and two recipient notifications; same-key replay does not duplicate them; mismatched payload replay is rejected; routed checkout writes one intent and reserves stock once; receiving merchant accepts/fulfills; exactly one commission allocation and one fulfilled-route evidence row persist; terminal replay does not duplicate allocation, component accruals, or evidence. This is local disposable D1 evidence only. It does not cover multi-hop resolution, downstream append authorization, shared-edge reuse across journeys, journey counter limits, cross-customer isolation, or concurrent successor forks.
+
+### Next acceptance slice — before runtime implementation
+
+1. Add local Worker/D1 fixtures for A→B and B→C, where B owns the intermediate product and only B can append C after its product stocks out.
+2. Prove A cannot impersonate B; C cannot append on B's behalf; a merchant unrelated to the predecessor is rejected; and a valid B append preserves the same journey ID and exact predecessor reference.
+3. Prove one reusable B→C edge can be referenced by separate journey sessions without sharing journey snapshots or attribution.
+4. Prove the journey count allows three reroutes and rejects a fourth, independently of product-local `attempt_no` values; verify a multi-hop journey may legitimately have local `attempt_no=1` on different origin products.
+5. Race two successors from the same terminal hop and prove exactly one commits. Retry same idempotency key/same actor/payload and prove same receipt; substitute journey, predecessor, actor or receiver and prove rejection.
+6. Inject failure after an early journey/hop/notification/order write and verify the actual local Worker/D1 transaction leaves no partial rows or inventory reservation.
+
+No schema, route writer, storefront, or financial behavior changed in this review.
