@@ -90,8 +90,8 @@ test("0133 makes the commission rate snapshot immutable", () => {
     seedAcceptedOrder(db, "immutable");
     const migration = readFileSync(join(migrationDir, "0133_versioned_commission_rate_rebuild.sql"), "utf8");
     db.transaction(() => db.exec(migration))();
-    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?,?)")
-      .run("rate-immutable-allocation", "rate-order-immutable", "rate-immutable-key", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250);
+    db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+      .run("rate-immutable-allocation", "rate-order-immutable", "rate-immutable-key", "EGP", 100_000, 2_500, "commission-rate-v2-250bp", 1_250, 1_000, 250, 500, 500, "commission-split-v2-50-20-20-10");
     expect(() => db.query("UPDATE commission_allocations SET commission_rate_rule_version='commission-rate-v1-100bp' WHERE id='rate-immutable-allocation'").run())
       .toThrow(/financial facts are immutable/);
   } finally {
