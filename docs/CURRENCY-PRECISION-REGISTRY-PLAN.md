@@ -495,3 +495,36 @@ The migration rehearsal must exercise at least these scenarios for both the lega
 ### Status
 
 The reserve/reward dependency inventory above is based on direct migration inspection. It is not yet a complete inventory of every trigger, index, foreign key, or application query referencing `commission_allocations`; that broader inventory remains a required pre-implementation gate. No runtime or schema changes were made.
+
+
+## 22. Owner directive: supersede the 1% commission rate — 2026-11-05
+
+The owner has now explicitly directed that all procedures, approvals, and calculations associated with the 1% commission rate be cancelled and replaced by the approved 2.5% rate.
+
+### Effective policy direction
+
+- The sole active commission-rate policy for new eligible sales is 2.5% of eligible gross sale value (250 basis points).
+- The 1% rate is not an allowed fallback, default, active calculation path, or policy option for new sales.
+- The approved split remains 50% project, 20% referral tree, 20% transaction referral, and 10% Association. The corresponding shares of gross sale value are 1.25%, 0.50%, 0.50%, and 0.25%.
+- Buyer-pays-commission and the separation of commission from the merchant-listed price remain in force.
+- Application, SQL constraints, test expectations, TAHAWY accrual, component allocations, reserve calculations, and audit evidence must all use the same 2.5% rate for new sales. No subsystem may silently calculate 1%.
+- The rate identity must be separate from the split identity. Proposed rate identifier: `commission-rate-v2-250bp`; split identifier remains `commission-split-v2-50-20-20-10`.
+- Remove the 1% path from active application behavior rather than retaining it as a runtime fallback. Legacy data must never be interpreted as a reason to calculate new sales at 1%.
+
+### Implementation consequences
+
+1. Replace the fixed 1% formula in cash commission calculation and the independent TAHAWY calculation with exact 2.5% arithmetic.
+2. Replace the hard-coded 1% table CHECK in `migrations/0005_merchant_association_pool.sql` by a reviewed version-aware schema migration. New rows must accept only the approved 250-basis-point rate identity and matching arithmetic; unknown/1% rate identities must fail closed for new inserts.
+3. Add immutable rate provenance to each allocation and carry sufficient provenance into TAHAWY accrual evidence to prove the same 2.5% rate was used.
+4. Update every allocation writer, fixture, test, reconciliation, and CI expectation. Keep tests that prove legacy rows are preserved, but do not keep tests that authorize 1% as a valid new-sale policy.
+5. Preserve all amount-conservation, exact-integer, reserve-cap, immutable-fact, and no-payout guards.
+6. Rehearse the SQLite migration against a complete schema copy and representative data before any deployment. Do not alter a shared/live database during rehearsal.
+7. No production/shared database migration, payout, settlement, or financial-row rewrite is authorized by this documentation update alone.
+
+### Historical-record scope — explicit confirmation required
+
+This directive unambiguously removes 1% from future policy and new-sale calculations. It does not, by itself, specify whether completed historical orders and their immutable financial snapshots are to be recalculated or rewritten. Existing architecture records require historical financial facts to remain immutable. Do not recalculate, delete, or overwrite historical orders, allocations, rewards, TAHAWY accruals, reserves, or audit entries unless the owner explicitly confirms that historical accounting should also be changed and a lawful, auditable compensating/restatement process is designed.
+
+### Status
+
+Policy direction recorded. No source code, migration, database, payout, or historical ledger row has yet been changed. The 2.5% rate remains not implemented and not activated until the migration, code, tests, and CI verification are complete.
