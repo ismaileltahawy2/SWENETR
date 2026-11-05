@@ -129,3 +129,11 @@ The local D1 migration smoke script now also asserts all 0153 order snapshot col
 - The successful CircleCI job runs the full Bun suite, adaptation/UI checks, lint, typecheck, local D1 migration apply-twice smoke test, Cloudflare Worker build, server transport check, and `test-http-rpc-security.mjs` on this branch.
 - Therefore the new Worker/D1 checkout snapshot assertion and 0153 D1 schema smoke checks passed in the isolated local test environment at this exact SHA.
 - This is not production D1 concurrency proof, a production migration, payment collection, payout, or historical restatement execution.
+
+
+## Fulfillment snapshot binding — Worker/D1 verification result (2026-11-05)
+
+- Added a pure snapshot validator and required it in the real fulfillment server function. Both new fulfillment and already-fulfilled replay validate the complete persisted payer/rate/split/gross/fee/payable snapshot before proceeding.
+- Updated the disposable local Worker/D1 fulfillment fixtures to carry explicit v4 buyer-paid snapshots; this ensures stockout, Association, race, rollback and replay tests exercise the same contract as real new orders.
+- Exact branch head `8f9a3182a992ece7c7bc6a904317b7df9a449ac9` passed CircleCI, including the complete Bun suite and actual Worker/D1 RPC harness.
+- **Remaining limitation:** API validation is implemented, but a database-level trigger that binds each new commission allocation to the order's payer/rate/split snapshot is still required for defense in depth. Legacy snapshotless orders are blocked from new fulfillment and require separate reconciliation.
