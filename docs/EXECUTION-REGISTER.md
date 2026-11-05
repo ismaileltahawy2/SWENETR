@@ -2169,3 +2169,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] **P1 remains open:** reconcile settlement successor stack #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72; #67 is an earlier writer candidate and #71 is superseded historical evidence. No payout or live settlement enabled.
 - [ ] **P2/P3 remain queued:** full UI→API→DB acceptance, legal/security review, and owner-authorized release.
 - Exact audited working HEAD `f6f53282d8564d7d60149f1aea2af956959f5bff` had CircleCI success. The documentation commits above require their own exact-SHA CI checks; do not inherit the prior success claim.
+
+
+## 2026-11-05 — Buyer-paid commission arithmetic foundation (not integrated)
+
+- Added `src/lib/commerce/buyer-paid-commission-pricing.ts` as a pure helper using the existing approved 250-basis-point gross-sale commission calculator.
+- The helper preserves merchant-listed unit price and gross order basis, calculates the 2.50% commission once against the complete order gross with existing half-up minor-unit rounding, assigns the entire fee to the buyer, assigns zero commission to the seller, and returns a separate buyer-payable total.
+- Added `tests/buyer-paid-commission-pricing.test.ts` for payer allocation, full-order rounding, tiny-value rounding, invalid inputs, and safe-integer overflow.
+- Commits: implementation `177163b39b6a001e25738b983ab7258d376f5c6e`; tests `94aa8d54aa176a7ba6450d160ff962afd2bc9118`.
+- **Status: authored; exact-head CI pending at this checkpoint.** No local Bun execution is claimed.
+- **Not integrated:** no order API/UI changes, order snapshot migration, payment collection, fulfillment change, ledger write, historical restatement, payout, or deployment. The existing merchant-listed order path remains unchanged until the immutable snapshot schema and all dependent guards/tests can be updated together.
