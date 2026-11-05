@@ -215,3 +215,10 @@ Follow-up to the multi-hop resolver checkpoint:
 - CircleCI verify passed for commit [`e908469cd6933dd3246b9a6a2ea4a4abcdc741f6`](https://github.com/ismaileltahawy2/SWENETR/commit/e908469cd6933dd3246b9a6a2ea4a4abcdc741f6). The branch's CircleCI config runs the Worker RPC security suite on this branch.
 
 **Still unproven:** concurrency and atomicity on remote/production D1, failure injection at every remaining cancellation/fulfillment/reconciliation write boundary, and referral participant attribution/reward settlement across the complete path. The tests above use the local Wrangler D1 Worker environment only. No production migration or financial settlement was performed.
+
+
+## Horizontal referral participant projection — 2026-11-05
+
+Added a pure projection from ordered journey-hop facts to horizontal referral participants. Each hop's origin merchant is included once; the final receiving merchant (the executing seller) is excluded. It rejects invalid order, broken merchant/product handoffs, canonical identity/year drift, cycles, duplicate identities, unsupported route states and paths longer than four hops. Tests and CircleCI verify passed for `b686198a7d5a1968fc55bf75e92953a246b56c4c`.
+
+This helper does not authenticate or fetch rows, and is not wired to financial settlement. Only a server-side validated persisted journey may be its input. Reward creation, attribution records, reserve reclassification, idempotency/rollback integration and payout remain gated and unimplemented.
