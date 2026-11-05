@@ -107,3 +107,17 @@ The passing suite exercises these cases through actual HTTP/RPC requests to the 
 The local built-Worker HTTP/RPC suite now deliberately destroys the client connection only after the upstream Worker response has completed for a fulfillment request. It then retries the same fulfillment request and compares the persisted D1 state captured before and after replay. The compared snapshot includes order terminal status, event count, stock, allocation count and financial facts, currency, referral and Association reserves, Association Budget Surplus destination, and component-accrual count. The fixture also asserts the expected 2.5% commission split for its 1,000-minor-unit EGP basis.
 
 **Boundary:** this is a local disposable D1 response-loss/replay test. It does not establish remote D1 concurrency, production behavior, settlement authorization, or payout readiness.
+
+
+## Buyer-paid order snapshot Worker/D1 assertion — 2026-11-05
+
+Extended `scripts/test-http-rpc-security.mjs` to inspect the persisted row created by the actual `placeOrder` server-function RPC, not just order/event/stock counts. For the disposable 1,000-minor-unit EGP fixture, the test requires:
+
+- `total_minor = commission_basis_minor = 1000` (merchant gross unchanged)
+- snapshot required = 1; policy v4 ordinary buyer-pays; payer = buyer; rate = 250bp; split v2 50/20/20/10
+- commission total = buyer commission = 25; seller commission = 0
+- buyer payable total = 1025; seller net = 1000
+
+The local D1 migration smoke script now also asserts all 0153 order snapshot columns and both insert/immutability triggers exist after migrations are applied twice. The adaptation guard requires the Worker/D1 snapshot assertion to remain in the RPC suite.
+
+**Verification state:** authored on the working branch; latest exact-head CircleCI is pending at this checkpoint. Do not mark this new assertion as executed until that exact SHA reports success. Even after CI, this is local Worker/D1 evidence only, not production D1 concurrency or payment-collection proof.
