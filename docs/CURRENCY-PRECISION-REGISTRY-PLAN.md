@@ -553,3 +553,16 @@ The focused inspection adds these verified details to the draft plan:
 5. Pure FX and TAHAWY arithmetic functions accept caller-provided digits. They remain safe as arithmetic primitives only when a trusted boundary binds those values to a verified precision context.
 
 No registry seed, migration, or runtime switch is authorized by these findings. Source approval/licensing and full writer inventory remain blocking gates.
+## Schema lineage expansion — 2026-11-05
+
+Additional migration-level inspection establishes the current source/derived record lineage:
+
+- `products.price_minor` and `orders.unit_price_minor/total_minor/currency` are created in `0002_commerce_core.sql`; product creation currently writes EGP. These are the commerce source snapshots. Neither schema stores a precision-registry release.
+- `commission_allocations` in `0005_merchant_association_pool.sql` stores currency and gross/commission minor amounts but no digits. Its accepted-order consistency guard in `0008_commission_order_consistency.sql` ties the allocation gross/currency to the order snapshot. A future design should inherit the order's precision provenance rather than independently resolving it.
+- `association_pool_rewards` and `commission_reserves` reference the allocation. `commission_component_accruals` and `budget_surplus_tahawy_entries` in `0068`, plus `association_reward_tahawy` in `0069`, also reference the allocation/order and preserve currency or TAHAWY facts. Their provenance should follow the immutable root allocation/order relationship; do not invent separate versions at child-ledger level.
+- `exchange_rate_snapshots` and `currency_conversions` in `0018` persist currency codes and source/target digits, with immutable snapshot/conversion guards, but no precision registry release ID.
+- `gold_reference_price_snapshots` in `0019` persist currency and `minor_digits`; gold reference conversions persist source/target currencies and amounts, with trigger checks against snapshots. The precision provenance of those snapshot digits is not versioned.
+- `tahawy_aggregation_book_entries` in `0072` persist source currency and digits and enforce reversal matching, but do not store registry provenance.
+- `0050_commerce_currency_code_shape.sql` explicitly says it validates code shape only; supported-currency and precision validation remain in the runtime registry. This confirms that the database currently does not enforce a canonical currency/digit mapping.
+
+Migration design must therefore cover the source roots and preserve inherited lineage across derived ledgers. Avoid redundantly adding independent registry-version columns to every child ledger unless a specific query/retention requirement justifies it. Clean-install and populated-database tests must verify historical rows remain readable as `legacy_unknown` without changing any amount, currency, or existing precision snapshot.
