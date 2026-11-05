@@ -1,0 +1,323 @@
+import { Database } from "bun:sqlite";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+let db: Database;
+
+const migrationDirectory = join(import.meta.dir, "../migrations");
+const migration0072 = readFileSync(
+  join(migrationDirectory, "0072_tahawy_aggregation_book.sql"),
+  "utf8",
+);
+const migration0079 = readFileSync(
+  join(migrationDirectory, "0079_tahawy_source_reversal_requires_compensation.sql"),
+  "utf8",
+);
+const migration0116 = readFileSync(
+  join(migrationDirectory, "0116_tahawy_aggregation_source_reservation.sql"),
+  "utf8",
+);
+const migration0117 = readFileSync(
+  join(migrationDirectory, "0117_tahawy_claim_requires_fulfilled_order.sql"),
+  "utf8",
+);
+const migration0119 = readFileSync(
+  join(migrationDirectory, "0119_tahawy_aggregation_source_amount_required.sql"),
+  "utf8",
+);
+
+/**
+ * Focused source-context integration harness.
+ *
+ * This applies the real claim/reversal guard migrations (0072, 0079, 0116,
+ * 0117, 0119) against source tables carrying the financial/identity columns
+ * consumed by those guards. It intentionally does not claim to be a clean
+ * full-repository migration replay: unrelated application tables and triggers
+ * are represented only by the minimum parent/source schema required here.
+ */
+function createSourceFixtureSchema() {
+  db.exec(`
+    PRAGMA foreign_keys = ON;
+
+    CREATE TABLE users (
+      id TEXT PRIMARY KEY
+    );
+
+    CREATE TABLE exchange_rate_snapshots (
+      id TEXT PRIMARY KEY
+    );
+
+    CREATE TABLE orders (
+      id TEXT PRIMARY KEY,
+      status TEXT NOT NULL
+    );
+
+    CREATE TABLE commission_allocations (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL REFERENCES orders(id),
+      currency TEXT NOT NULL,
+      rule_version TEXT NOT NULL,
+      association_share_tahawy TEXT
+    );
+
+    CREATE TABLE referral_tree_rewards (
+      id TEXT PRIMARY KEY,
+      allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+      order_id TEXT NOT NULL REFERENCES orders(id),
+      beneficiary_user_id TEXT NOT NULL REFERENCES users(id),
+      child_user_id TEXT NOT NULL REFERENCES users(id),
+      depth_from_root INTEGER NOT NULL,
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL,
+      rule_version TEXT NOT NULL,
+      ancestry_snapshot TEXT NOT NULL,
+      attribution_evidence TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      amount_tahawy TEXT NOT NULL DEFAULT '0'
+    );
+
+    CREATE TABLE association_pool_rewards (
+      id TEXT PRIMARY KEY,
+      allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+      order_id TEXT NOT NULL REFERENCES orders(id),
+      merchant_id TEXT NOT NULL REFERENCES users(id),
+      amount_minor INTEGER NOT NULL,
+      currency TEXT NOT NULL
+    );
+
+    CREATE TABLE association_reward_tahawy (
+      id TEXT PRIMARY KEY,
+      allocation_id TEXT NOT NULL REFERENCES commission_allocations(id),
+      order_id TEXT NOT NULL REFERENCES orders(id),
+      merchant_id TEXT NOT NULL REFERENCES users(id),
+      matched_product_id TEXT NOT NULL,
+      amount_tahawy TEXT NOT NULL,
+      currency TEXT NOT NULL,
+      rule_version TEXT NOT NULL,
+      eligibility_snapshot TEXT NOT NULL,
+      status TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    INSERT INTO users (id) VALUES
+      ('beneficiary-1'),
+      ('beneficiary-other'),
+      ('association-beneficiary');
+
+    INSERT INTO orders (id, status) VALUES
+      ('order-fulfilled', 'fulfilled'),
+      ('order-pending', 'processing');
+
+    INSERT INTO commission_allocations
+      (id, order_id, currency, rule_version, association_share_tahawy)
+    VALUES
+      ('allocation-referral', 'order-fulfilled', 'EGP',
+       'commission-split-v2-50-20-20-10', '0'),
+      ('allocation-association', 'order-fulfilled', 'EGP',
+       'commission-split-v2-50-20-20-10', '2500'),
+      ('allocation-pending', 'order-pending', 'EGP',
+       'commission-split-v2-50-20-20-10', '0');
+
+    INSERT INTO referral_tree_rewards (
+      id, allocation_id, order_id, beneficiary_user_id, child_user_id,
+      depth_from_root, amount_minor, currency, rule_version,
+      ancestry_snapshot, attribution_evidence, status, amount_tahawy
+    ) VALUES
+      ('referral-held', 'allocation-referral', 'order-fulfilled',
+       'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
+       'referral-tree-v1', '{}', '{}', 'held', '100000'),
+      ('referral-pending-order', 'allocation-pending', 'order-pending',
+       'beneficiary-1', 'beneficiary-other', 0, 100, 'EGP',
+       'referral-tree-v1', '{}', '{}', 'held', '100000');
+
+    INSERT INTO association_pool_rewards (
+      id, allocation_id, order_id, merchant_id, amount_minor, currency
+    ) VALUES (
+      'association-minor-reward', 'allocation-association',
+      'order-fulfilled', 'association-beneficiary', 200, 'EGP'
+    );
+
+    INSERT INTO association_reward_tahawy (
+      id, allocation_id, order_id, merchant_id, matched_product_id,
+      amount_tahawy, currency, rule_version, eligibility_snapshot, status
+    ) VALUES (
+      'association-held', 'allocation-association', 'order-fulfilled',
+      'association-beneficiary', 'product-1', '2500', 'EGP',
+      'commission-split-v2-50-20-20-10', '{}', 'held'
+    );
+  `);
+}
+
+function insertClaim({
+  id = "claim-referral",
+  sourceType = "referral_tree_reward",
+  sourceId = "referral-held",
+  amountTahawy = "100000",
+  account = "beneficiary-1",
+  sourceAmountMinor = "100",
+  sourceCurrency = "EGP",
+  sourceMinorDigits = 2,
+}: {
+  id?: string;
+  sourceType?: "referral_tree_reward" | "association_reward_tahawy";
+  sourceId?: string;
+  amountTahawy?: string;
+  account?: string;
+  sourceAmountMinor?: string | null;
+  sourceCurrency?: string;
+  sourceMinorDigits?: number;
+} = {}) {
+  db.query(`
+    INSERT INTO tahawy_aggregation_book_entries (
+      id, account_user_id, entry_kind, route_choice, source_entitlement_type,
+      source_entitlement_id, amount_tahawy, source_amount_minor, source_currency,
+      source_minor_digits, source_fx_snapshot_id, source_fx_rule_version,
+      source_fx_rate_source, source_fx_effective_at, source_fx_context,
+      choice_confirmed_at, choice_policy_version, idempotency_key,
+      compensates_entry_id
+    ) VALUES (
+      ?, ?, 'claim', 'swenetr_threshold', ?, ?, ?, ?, ?, ?,
+      NULL, NULL, NULL, NULL, NULL, '2026-11-05T00:00:00Z',
+      'tahawy-aggregation-choice-v1', ?, NULL
+    )
+  `).run(
+    id,
+    account,
+    sourceType,
+    sourceId,
+    amountTahawy,
+    sourceAmountMinor,
+    sourceCurrency,
+    sourceMinorDigits,
+    `claim:${id}`,
+  );
+}
+
+beforeEach(() => {
+  db = new Database(":memory:");
+  createSourceFixtureSchema();
+
+  // These are the actual migration files, not copied trigger approximations.
+  db.exec(migration0072);
+  db.exec(migration0079);
+  db.exec(migration0116);
+  db.exec(migration0117);
+  db.exec(migration0119);
+});
+
+afterEach(() => db.close());
+
+describe("TAHAWY claim source-context guards against realistic source fixtures", () => {
+  test("accepts a referral claim when beneficiary, held source, fulfilled order, amount and currency match", () => {
+    insertClaim();
+
+    expect(
+      db.query(
+        "SELECT account_user_id, source_amount_minor, source_currency FROM tahawy_aggregation_book_entries WHERE id = 'claim-referral'",
+      ).get(),
+    ).toEqual({
+      account_user_id: "beneficiary-1",
+      source_amount_minor: "100",
+      source_currency: "EGP",
+    });
+  });
+
+  test("rejects a referral claim whose account does not match the source beneficiary", () => {
+    expect(() => insertClaim({ account: "beneficiary-other" })).toThrow(
+      /held source entitlement/,
+    );
+  });
+
+  test("rejects a claim whose source minor amount differs from the referral reward", () => {
+    expect(() => insertClaim({ sourceAmountMinor: "101" })).toThrow(
+      /exact source minor amount and currency/,
+    );
+  });
+
+  test("rejects a claim whose source currency differs from the referral reward", () => {
+    expect(() => insertClaim({ sourceCurrency: "USD" })).toThrow(
+      /exact source minor amount and currency/,
+    );
+  });
+
+  test("rejects a claim whose source order is not fulfilled", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-pending-order",
+        sourceId: "referral-pending-order",
+      }),
+    ).toThrow(/fulfilled source order/);
+  });
+
+  test("rejects a claim that points to an absent source row", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-missing-source",
+        sourceId: "missing-source",
+      }),
+    ).toThrow(/exact source minor amount and currency/);
+  });
+
+  test("rejects a claim whose declared source family does not match the source row", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-wrong-family",
+        sourceType: "referral_tree_reward",
+        sourceId: "association-held",
+        account: "association-beneficiary",
+        amountTahawy: "2500",
+        sourceAmountMinor: "200",
+      }),
+    ).toThrow(/exact source minor amount and currency/);
+  });
+
+  test("accepts an Association claim only when merchant beneficiary, amount and currency match", () => {
+    insertClaim({
+      id: "claim-association",
+      sourceType: "association_reward_tahawy",
+      sourceId: "association-held",
+      amountTahawy: "2500",
+      account: "association-beneficiary",
+      sourceAmountMinor: "200",
+    });
+
+    expect(
+      db.query(
+        "SELECT account_user_id, source_entitlement_type, source_amount_minor FROM tahawy_aggregation_book_entries WHERE id = 'claim-association'",
+      ).get(),
+    ).toEqual({
+      account_user_id: "association-beneficiary",
+      source_entitlement_type: "association_reward_tahawy",
+      source_amount_minor: "200",
+    });
+  });
+
+  test("rejects an Association claim whose account does not match the source merchant", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-wrong-account",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-held",
+        amountTahawy: "2500",
+        account: "beneficiary-1",
+        sourceAmountMinor: "200",
+      }),
+    ).toThrow(/held source entitlement/);
+  });
+
+  test("real 0079 terminal-state guard blocks source reversal until a matching claim reversal exists", () => {
+    insertClaim();
+
+    expect(() =>
+      db.query(
+        "UPDATE referral_tree_rewards SET status = 'reversed' WHERE id = 'referral-held'",
+      ).run(),
+    ).toThrow(/compensating reversal/);
+
+    expect(
+      db.query("SELECT status FROM referral_tree_rewards WHERE id = 'referral-held'").get(),
+    ).toEqual({ status: "held" });
+  });
+});
