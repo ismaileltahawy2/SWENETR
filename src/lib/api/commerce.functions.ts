@@ -436,7 +436,38 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           expectedTahawy.transactionReferralTahawy.toString(), expectedTahawy.associationTahawy.toString(),
         ).first<{id:string}>();
         if (replay?.id === order.id) {
-          return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وسجل التدقيق. لم تُنشأ قيود جديدة." };
+          const [associationRewards, associationSurplus] = await Promise.all([
+            db.prepare("SELECT order_id,amount_tahawy,currency,rule_version,status FROM association_reward_tahawy WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?)")
+              .bind(order.id).all<{order_id:string;amount_tahawy:string;currency:string;rule_version:string;status:string}>(),
+            db.prepare("SELECT amount_tahawy,currency,reason,idempotency_key FROM budget_surplus_tahawy_entries WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id=?) AND component_key='association'")
+              .bind(order.id).all<{amount_tahawy:string;currency:string;reason:string;idempotency_key:string}>(),
+          ]);
+          const rewardRows = associationRewards.results ?? [];
+          const surplusRows = associationSurplus.results ?? [];
+          let associationDistributionValid = rewardRows.length === 0 && surplusRows.length === 0;
+          if (rewardRows.length > 0) {
+            const rewardCount = BigInt(rewardRows.length);
+            const expectedBase = expectedTahawy.associationTahawy / rewardCount;
+            const expectedRemainder = expectedTahawy.associationTahawy % rewardCount;
+            const rewardsMatch = expectedBase > 0n && rewardRows.every((row) =>
+              row.order_id === order.id
+              && row.amount_tahawy === expectedBase.toString()
+              && row.currency === order.currency
+              && row.rule_version === expected.ruleVersion
+              && row.status === "held"
+            );
+            const surplusMatch = expectedRemainder === 0n
+              ? surplusRows.length === 0
+              : surplusRows.length === 1
+                && surplusRows[0].amount_tahawy === expectedRemainder.toString()
+                && surplusRows[0].currency === order.currency
+                && surplusRows[0].reason === "fractional_settlement_remainder"
+                && surplusRows[0].idempotency_key === "budget-surplus-tahawy:" + replay.id + ":association-floor-remainder";
+            associationDistributionValid = rewardsMatch && surplusMatch;
+          }
+          if (associationDistributionValid) {
+            return { ok: true as const, message: "الطلب مكتمل بالفعل، وتم التحقق من دفتر العمولة ومكونات TAHAWY وتوزيع الجمعية وسجل التدقيق. لم تُنشأ قيود جديدة." };
+          }
         }
         return { ok: false as const, message: "الطلب مكتمل، لكن تعذّر إثبات تطابق جميع القيود المالية وسجل التدقيق. أوقفنا إعادة التنفيذ وأحلنا الحالة للمراجعة." };
       }
