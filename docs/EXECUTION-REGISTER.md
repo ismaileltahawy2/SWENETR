@@ -1770,3 +1770,13 @@ The narrower unresolved gap is beneficiary-level referral settlement/reclassific
 - Preserve source order/allocation/ledger rows. Retroactive changes must be represented by separate append-only, idempotent adjustment entries, with cash receivables separated from collected amounts and TAHAWY kept at exact precision.
 - Legacy combined referral allocations must not be split into tree and transaction beneficiaries without verifiable evidence; unresolved cases remain held for review.
 - No production adjustment is authorized by this documentation change alone. Require backup, full preview reconciliation, duplicate/replay tests, correction/reversal controls, exception review and successful CI first.
+
+
+## 2.5% database-rate compatibility implementation — 2026-11-05
+
+- Added migration `0133_versioned_commission_rate_rebuild.sql` to replace the original table-level 1% constraint with a rate-versioned constraint while preserving historical allocation rows and dependent ledgers.
+- Existing allocation rows are tagged `commission-rate-v1-100bp` as immutable historical source facts. New production fulfillment writes explicitly persist `commission-rate-v2-250bp`; the active 50/20/20/10 split is database-guarded to require the 250bp rate.
+- The gross-rate version is separate from the component-split `rule_version`. The latter retains `commission-split-v1-50-40-10` and `commission-split-v2-50-20-20-10` for historical and current split provenance respectively.
+- Added migration-level regression coverage for historical row preservation, dependent reserve linkage, foreign-key integrity, new 2.5% allocation insertion, rejection of a v1 rate on the active v2 split, and rate snapshot immutability.
+- Updated migration test helpers to wrap each migration in a transaction, matching D1 semantics for deferred foreign-key checks. Updated local D1 smoke assertions for the new rate column and guard.
+- **Verification state:** pending exact-head CircleCI. No production database was connected or modified; no historical financial restatement has been executed. Treat the migration as implemented in branch source but not yet CI-verified or release-ready.
