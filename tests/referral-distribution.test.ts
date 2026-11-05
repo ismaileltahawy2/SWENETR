@@ -49,7 +49,7 @@ describe("referral distribution rules", () => {
 
 
 describe("exact TAHAWY referral-tree distribution", () => {
-  test("conserves the exact pool with parent-half-child weights", () => {
+  test("conserves the exact pool with descending level weights", () => {
     const result = distributeReferralTreePoolTahawy(7_000_000_001n, ["root", "middle", "nearest"]);
     expect(result.undistributedTahawy).toBe(0n);
     expect(result.shares.reduce((sum, share) => sum + share.amountTahawy, 0n)).toBe(7_000_000_001n);
