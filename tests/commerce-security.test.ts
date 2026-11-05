@@ -133,6 +133,13 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(handler).toContain("results = await db.batch(statements)");
   expect(fulfillmentGuardSql).toContain("a.referral_share_minor");
   expect(fulfillmentGuardSql).toContain("a.association_pool_minor");
+  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM association_reward_tahawy ar WHERE ar.allocation_id=a.id)=?");
+  expect(fulfillmentGuardSql).toContain("ar.amount_tahawy<>? OR ar.currency<>a.currency OR ar.rule_version<>a.rule_version OR ar.status<>'held' OR ar.order_id<>o.id");
+  expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM budget_surplus_tahawy_entries bs WHERE bs.allocation_id=a.id AND bs.component_key='association')=?");
+  expect(fulfillmentGuardSql).toContain("bs.reason<>'fractional_settlement_remainder'");
+  expect(handler).toContain("expectedTahawyRewardCount,associationBaseTahawy.toString()");
+  expect(handler).toContain("associationRemainderTahawy.toString()");
+
   expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
   expect(fulfillmentGuardSql).toContain("(SELECT COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
   expect(fulfillmentGuardSql).toContain("ca.component_key='project' AND ca.amount_tahawy=a.project_share_tahawy");
