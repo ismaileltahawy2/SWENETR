@@ -516,4 +516,4 @@ Added SQLite-backed runtime tests for:
 - creating a new conversion from the persisted fulfilled-order amount and the stored rate snapshot;
 - source-level API boundary checks confirming authentication/ownership/fulfilled-state constraints remain in the handler and the handler delegates to the tested service.
 
-Commits `0333d8045eca1e02a10a2002076000634bd05d12` and `40963b21654426948065db997656a2ac8a0a6192` have CircleCI success. Runtime-test and API-contract commits `52e79e26169b7b4b0ba3e36ee712da0efa536334`, `967324b252717f5b74842aaaba5fae5079edc640`, and `32757a0af64f991c82ae05eda826da30e7e67a9d` were pending at the time of this note; their final statuses must be checked before treating the test additions as validated.
+Commits `0333d8045eca1e02a10a2002076000634bd05d12`, `40963b21654426948065db997656a2ac8a0a6192`, `52e79e26169b7b4b0ba3e36ee712da0efa536334`, `967324b252717f5b74842aaaba5fae5079edc640`, and `32757a0af64f991c82ae05eda826da30e7e67a9d` all report CircleCI success. The documentation update was also rechecked after a transient failure and now reports CircleCI success.
