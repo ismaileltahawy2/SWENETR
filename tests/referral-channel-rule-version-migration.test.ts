@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
 import { loadVerifiedReferralV3RoleAncestry, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
+import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
 const migrationNames = [
@@ -468,4 +470,82 @@ test("V3 role ancestry evidence must be bound to the fulfilled order's matching 
   );
   expect(mismatch.evidence.state).toBe("unverified");
   expect(mismatch.evidence.authoritativeComplete).toBe(false);
+});
+
+
+async function sha256ForTest(value: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+test("V3 horizontal merchant evidence binds the verified persisted route and excludes the executor", async () => {
+  const hops = [{
+    hopId: "hop-1",
+    routeId: "route-1",
+    hopIndex: 1,
+    originalProductId: "product-1",
+    originalMerchantId: "merchant-origin",
+    receivingProductId: "product-2",
+    receivingMerchantId: "merchant-executor",
+    canonicalProductId: "canonical-1",
+    manufacturingYear: "2024",
+    routeStatus: "restock_notified" as const,
+  }];
+  const snapshot = buildStockoutRouteJourneySnapshot("route-policy-v1", hops.map(({ hopId, ...hop }) => hop));
+  const digest = await sha256ForTest(snapshot);
+  const result = await buildReferralV3HorizontalMerchantEvidence({
+    state: "verified_present",
+    orderId: "route-order",
+    allocationId: "route-allocation",
+    executingMerchantId: "merchant-executor",
+    journeyId: "journey-1",
+    resolutionPolicyVersion: "route-policy-v1",
+    pathSnapshotSha256: digest,
+    queryEvidenceId: "query-1",
+    fulfilledEvidenceId: "fulfilled-evidence-1",
+    fulfilledEvidenceOrderId: "route-order",
+    fulfilledEvidenceAllocationId: "route-allocation",
+    fulfilledEvidenceJourneyId: "journey-1",
+    fulfilledEvidenceSnapshotSha256: digest,
+    fulfilledEventCount: 1,
+    hops,
+  });
+  expect(result.evidence.state).toBe("verified_present");
+  expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-origin"]);
+  expect(result.recipientIdsInJourneyOrder).not.toContain("merchant-executor");
+  expect(result.evidence.snapshotDigest).toBe(digest);
+});
+
+test("V3 horizontal merchant verified absence requires zero route intents and zero journeys", async () => {
+  const result = await buildReferralV3HorizontalMerchantEvidence({
+    state: "verified_absent",
+    orderId: "plain-order",
+    allocationId: "plain-allocation",
+    executingMerchantId: "plain-merchant",
+    routeIntentCount: 0,
+    journeyCount: 0,
+    queryEvidenceId: "route-absence-query",
+  });
+  expect(result.evidence.state).toBe("verified_absent");
+  expect(result.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
+  expect(result.recipientIdsInJourneyOrder).toEqual([]);
+});
+
+test("V3 horizontal merchant evidence rejects a route snapshot digest mismatch", async () => {
+  const hops = [{
+    hopId: "hop-x", routeId: "route-x", hopIndex: 1,
+    originalProductId: "product-x1", originalMerchantId: "merchant-x1",
+    receivingProductId: "product-x2", receivingMerchantId: "merchant-x2",
+    canonicalProductId: "canonical-x", manufacturingYear: "2024",
+    routeStatus: "restock_notified" as const,
+  }];
+  await expect(buildReferralV3HorizontalMerchantEvidence({
+    state: "verified_present",
+    orderId: "order-x", allocationId: "allocation-x", executingMerchantId: "merchant-x2",
+    journeyId: "journey-x", resolutionPolicyVersion: "route-policy-v1",
+    pathSnapshotSha256: "0".repeat(64), queryEvidenceId: "query-x",
+    fulfilledEvidenceId: "fulfilled-x", fulfilledEvidenceOrderId: "order-x",
+    fulfilledEvidenceAllocationId: "allocation-x", fulfilledEvidenceJourneyId: "journey-x",
+    fulfilledEvidenceSnapshotSha256: "0".repeat(64), fulfilledEventCount: 1, hops,
+  })).rejects.toThrow(/digest does not match/);
 });
