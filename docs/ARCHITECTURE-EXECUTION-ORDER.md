@@ -1,7 +1,7 @@
 # SWENETR — Ordered Architecture Execution Plan
 
 **Plan date:** 2026-10-27  
-**Last reconciled:** 2026-11-04  
+**Last reconciled:** 2026-11-05  
 **Repository:** `ismaileltahawy2/SWENETR`  
 **Working branch:** `feat/partial-reversal-on-referral-settlement-stack-20261104` (PR #72 Draft; PR #71 remains independent)  
 **Purpose:** One sequential implementation queue. New owner decisions are recorded here first, then placed at the correct dependency level; they do not automatically interrupt the active task.
@@ -58,7 +58,7 @@
 **Exit gate:** tests cover positive and negative paths, terminal-state replay, and inventory invariants; D1 concurrency is a separate gate.
 
 ### Phase 4 — Commission facts, reserves, and ledgers
-1. Keep merchant-listed price unchanged; calculate 1% from gross sale value using the approved rounding policy and safe integer bounds.
+1. Keep merchant-listed price unchanged; calculate the current 2.5% (250bp) commission from eligible gross sale value, separately from the merchant price and borne by the buyer, using the approved exact integer rounding and safe bounds. Preserve historical 1%/100bp allocations without recalculation.
 2. Persist immutable per-order commission amount, basis, rate, currency, and policy version before allocation.
 3. Enforce lifecycle eligibility: pending → eligible only on confirmed fulfillment; cancellation/invalid terminal states cannot allocate.
 4. Reconcile the approved 50/20/20/10 allocation and referral eligibility before any ledger postings.
