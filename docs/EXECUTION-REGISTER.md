@@ -2499,3 +2499,14 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Worker/D1 RPC tests verify non-owner denial, owner access, no-write audit behavior, exact 5+5 component conservation, and rejection of direct update/delete against committed settlement and reclassification facts.
 - [x] Exact commit `17b29bfa9fdf4ee672d2854c0bd75f143f5dbe9e` passed CircleCI `ci/circleci: verify`.
 - [ ] Remote/production D1 migration and concurrency verification remains open; payout/release remain disabled.
+
+
+## Path-aware referral 20% allocation — 2026-11-05
+
+- [x] Both verified channels present: retain 10% registration-tree + 10% horizontal merchant-route split.
+- [x] Exactly one verified channel present: allocate the complete 20% referral pool to that channel.
+- [x] Neither channel present: preserve both component identities and account both to Budget Surplus.
+- [x] Invalid/unverified ancestry is not treated as an absent path; no reallocation is performed and settlement remains fail-closed.
+- [x] Applied consistently to live-currency minor units and TAHAWY component accruals; fulfillment and replay validate the persisted route snapshot and recompute the same allocation.
+- [x] Worker/D1 tests cover tree-only, one-hop route-only, multi-hop A→B→C (A/B rewarded, final C excluded), both paths absent, and the configured split when both paths exist.
+- [x] Exact commit `c1ef6f1222a4d84992ab3187b026c98d1cbda88d` passed CircleCI `ci/circleci: verify`.
