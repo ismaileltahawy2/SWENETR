@@ -412,3 +412,6 @@ Added an owner-only read-only server endpoint that accepts an order ID only. It 
 The endpoint is restricted to the project owner and returns only a deterministic read-only preview plus an evidence digest. It requires the 2.5% rate rule and 50/20/20/10 split rule versions. Component accrual checks use their persisted TAHAWY amounts, while reserve conservation is checked in live-currency minor units. It does not create a settlement row, rewards, reclassification rows, or payout. Live D1 execution and adversarial integration tests remain required before this preview is treated as a settlement authorization.
 
 The reader also recomputes the approved 2.5% commission and fixed 50/20/20/10 allocation from the order's immutable commission basis, checks the `commission:<orderId>` idempotency identity, and rejects any mismatch before constructing an attribution preview.
+
+
+The read-only reader now also maps D1 reserve columns into the evidence contract explicitly, accepts the legitimate zero-referral-share case only when no reserve row exists, and requires the exact append-only `order_pending` → `fulfilled` journey event for route-bound orders. CI passed on commit `577f040312efd6619b2fc85b63b754f312901b11`; this is not a live D1 concurrency or payout test.
