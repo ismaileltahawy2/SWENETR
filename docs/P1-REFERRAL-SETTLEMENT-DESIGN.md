@@ -378,3 +378,10 @@ This does **not** implement or prove referral reward calculation across every sa
 The Worker RPC suite now injects failures at journey resolution and checkout binding. Failure at the resolved-event insert leaves no partial session/hops; failure at the order_pending event rolls back the order, route intent, session transition and stock reservation, and the same order idempotency key succeeds after the fault is removed. Two concurrent downstream append attempts against one predecessor persist exactly one successor. CircleCI passed for `e908469cd6933dd3246b9a6a2ea4a4abcdc741f6`.
 
 These are local Wrangler D1 Worker tests, not remote/production D1 concurrency proof. Referral reward attribution over all hops, reserve reclassification, reward ledger writes and payouts remain unimplemented and held; this checkpoint does not authorize any financial settlement.
+
+
+### Horizontal journey participant projection — 2026-11-05
+
+Added pure helper `deriveHorizontalRouteReferrers` and focused tests. It accepts ordered persisted-hop facts, validates contiguous hop indexes, exact product/merchant handoff, canonical identity and manufacturing-year continuity, supported route states, cycle/duplicate rejection, and the four-hop ceiling. It emits each hop's origin merchant as a `horizontal_route_referrer`; the final hop's receiving/executing merchant is excluded. CircleCI verify passed for `b686198a7d5a1968fc55bf75e92953a246b56c4c`.
+
+This is a deterministic attribution projection only. It does not query or authenticate the database, create referral reward rows, calculate/settle rewards, reclassify held reserves, or authorize payout. It must only be called with rows read from a persisted validated journey. Integration into fulfillment's held-referral settlement writer remains outstanding.
