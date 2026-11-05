@@ -1173,12 +1173,16 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
     order:{id:source.order_id,status:source.order_status,customerUserId:source.customer_user_id,
       executingMerchantId:source.executing_merchant_id,currency:source.order_currency},
     allocation:{id:source.allocation_id,orderId:source.allocation_order_id ?? "",currency:source.allocation_currency ?? "",
+      projectShareMinor:source.project_share_minor ?? -1,
       referralShareMinor:source.referral_share_minor ?? -1,referralTreeShareMinor:source.referral_tree_share_minor ?? -1,
       transactionReferralShareMinor:source.transaction_referral_share_minor ?? -1,
+      associationShareMinor:source.association_pool_minor ?? -1,
+      projectShareTahawy:source.project_share_tahawy ?? "",
       referralTreeShareTahawy:source.referral_tree_share_tahawy ?? "",
       transactionReferralShareTahawy:source.transaction_referral_share_tahawy ?? "",
+      associationShareTahawy:source.association_share_tahawy ?? "",
       ruleVersion:source.rule_version ?? ""},
-    componentAccruals:accrualRows.filter(x=>x.component_key === "referral_tree" || x.component_key === "transaction_referral").map(x=>({
+    componentAccruals:accrualRows.map(x=>({
       componentKey:x.component_key,allocationId:x.allocation_id,orderId:x.order_id,currency:x.currency,
       status:x.status,amountTahawy:x.amount_tahawy,idempotencyKey:x.idempotency_key,ruleVersion:x.rule_version,
     })),
