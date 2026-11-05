@@ -58,12 +58,16 @@ function allocateByWeights(amount: bigint, weights: readonly bigint[]): bigint[]
 function validateRecipients(
   subpath: ReferralV3Subpath,
   state: ReferralSubpathEvidenceState,
+  subjectId: string,
   recipients: readonly ReferralV3Recipient[],
 ): void {
   const ids = recipients.map((item) => item.id);
   if (ids.some((id) => typeof id !== "string" || id.length === 0 || id.trim() !== id)
     || new Set(ids).size !== ids.length) {
     throw new TypeError(`${subpath} recipients must have unique non-empty identities`);
+  }
+  if (ids.includes(subjectId)) {
+    throw new TypeError(`${subpath} cannot reward the order principal itself`);
   }
   if (state === "unverified" && recipients.length !== 0) {
     throw new TypeError(`${subpath} unverified evidence cannot carry beneficiaries`);
@@ -122,8 +126,8 @@ function planMechanism(
   const merchantState = evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].state;
   const customerState = evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].state;
   const shares = resolveReferralSubpathMinorShares(pool, merchantState, customerState);
-  validateRecipients(merchantKey, merchantState, merchantRecipients);
-  validateRecipients(customerKey, customerState, customerRecipients);
+  validateRecipients(merchantKey, merchantState, evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].subjectId, merchantRecipients);
+  validateRecipients(customerKey, customerState, evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].subjectId, customerRecipients);
   if (shares.heldMinor > 0) {
     return [{
       mechanism, subpath: null,
@@ -202,8 +206,8 @@ export function buildReferralV3SettlementPlanTahawy(input: {
     const merchantEvidence = input.orderEvidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"];
     const customerEvidence = input.orderEvidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"];
     const shares = resolveReferralSubpathTahawyShares(pool, merchantEvidence.state, customerEvidence.state);
-    validateRecipients(merchantKey, merchantEvidence.state, merchantRecipients);
-    validateRecipients(customerKey, customerEvidence.state, customerRecipients);
+    validateRecipients(merchantKey, merchantEvidence.state, merchantEvidence.subjectId, merchantRecipients);
+    validateRecipients(customerKey, customerEvidence.state, customerEvidence.subjectId, customerRecipients);
     const path = (
       subpath: ReferralV3Subpath,
       recipients: readonly ReferralV3Recipient[],
