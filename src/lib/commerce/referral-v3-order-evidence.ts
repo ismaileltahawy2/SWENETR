@@ -64,6 +64,8 @@ export function validateReferralV3OrderEvidence(
 ): ReferralV3VerifiedSnapshot {
   const nonBlank = (value: unknown): value is string =>
     typeof value === "string" && value.length > 0 && value.trim() === value;
+  const isSha256 = (value: unknown): value is string =>
+    typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
   if (!nonBlank(input.orderId) || !nonBlank(input.merchantId) || !nonBlank(input.customerId)) {
     throw new TypeError("V3 order and principal identities are required");
   }
@@ -106,7 +108,7 @@ export function validateReferralV3OrderEvidence(
     } else {
       if (
         item.authoritativeComplete !== true
-        || !nonBlank(item.snapshotDigest)
+        || !isSha256(item.snapshotDigest)
         || item.evidenceIds.length === 0
       ) {
         throw new TypeError(`V3 ${key} verified evidence requires authoritative completeness, evidence IDs, and a snapshot digest`);
