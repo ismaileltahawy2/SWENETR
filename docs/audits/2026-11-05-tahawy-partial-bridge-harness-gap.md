@@ -208,3 +208,39 @@ These are single-connection SQLite harness checks, not a concurrency proof. They
 The test-only bridge now has a separate referral cancellation case. A 999/1,000 partial total must keep the source in `held` and reject `cancelled`; adding the final 1 TAHAWY permits the cancellation. This mirrors the existing `0079` referral trigger, which protects both `cancelled` and `reversed`. Association remains separately constrained by its actual `0079` trigger to `reversed` only. The focused harness contains 22 written cases.
 
 This is still a single-connection in-memory SQLite test. It is not a D1 concurrency, Worker transaction, production migration replay, or deployed writer verification.
+
+
+## Worker/D1 writer boundary inspection — 2026-11-05 02:17 Cairo
+
+### Runtime implementation inspected
+
+- `src/lib/commerce/referral-settlement-writer.ts`
+- `src/lib/commerce/referral-settlement-sql.ts`
+- `src/lib/commerce/d1-batch-readback.ts`
+- `src/lib/commerce/referral-settlement-attribution.ts`
+- `src/lib/commerce/partial-ledger-reversal.ts`
+- `package.json`
+
+### What exists in the current branch
+
+1. The referral settlement writer accepts a narrow `Pick<D1Database, "prepare" | "batch">` interface and builds one ordered D1 batch containing the settlement header, reclassification rows, reward/surplus destinations, attribution children, audit event, and final status update.
+2. Before that batch, it reads and validates source attribution and checks for an existing settlement. Those preflight reads are outside the batch. The writer therefore relies on database constraints/idempotency plus a complete post-batch readback; a read-before-write check alone is not a serialization guarantee.
+3. After the batch, it verifies exact persisted row sets, settlement header/audit identity, reserve totals, and conservation aggregates. The existing helper treats a rejected batch acknowledgement as ambiguous and performs readback; it explicitly does not assume that a rejected promise proves rollback.
+4. The writer's comments require a primary-session database, but the inspected writer signature does not itself acquire or prove a D1 session. The caller/runtime wiring that supplies the database handle must be traced before claiming primary-session consistency.
+5. `partial-ledger-reversal.ts` is a pure BigInt validator. Its own contract says it does not authorize or persist reversals and requires a serialized database writer with atomic source/context/idempotency enforcement.
+6. No production partial-reversal/TAHAWY-compensation D1 writer was found in the inspected implementation. The test-only SQLite bridge is not called by a Worker route and is not a D1 adapter.
+7. `package.json` exposes `test:d1:local` via `scripts/test-d1-local.sh`, but no such command was executed in this inspection. The attempted lookup of a root `wrangler.toml` returned 404; this does not establish that no Cloudflare configuration exists under another filename or through Vite/Nitro configuration.
+
+### Atomicity/concurrency conclusion
+
+The existing referral settlement batch is a useful implementation precedent for grouping writes and verifying durable state. It is not a substitute for a partial-reversal writer, and this static inspection does not prove Cloudflare D1's transaction behavior under concurrent requests. In particular, the current code does not provide evidence that two distinct-key partial-compensation requests against one claim are serialized with a single exact cumulative-cap decision, or that a source terminal-state transition and its final compensation row share one atomic write boundary.
+
+Do not create a fake concurrency test by running two promises against one in-memory SQLite connection. The next implementation gate is to identify the actual Worker request/runtime entry point and D1 binding/session acquisition, then design a disposable D1/Worker integration test around the real service boundary. That test must race distinct idempotency keys against one claim, assert no over-cap result, test exact replay and changed-payload conflict, force a failure between append and source transition, and verify authoritative primary readback after each outcome.
+
+### Current status
+
+- Static source inspection: completed for the files listed above.
+- Local Bun tests / local D1 emulator: not run in this step.
+- Cloudflare D1 concurrent-write proof: not established.
+- Production partial-compensation writer/schema: still absent and not authorized for implementation as a financial behavior change.
+- No migration, source row, claim, compensation entry, reserve, payout, wallet, or money balance was changed.
