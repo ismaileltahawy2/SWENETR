@@ -463,3 +463,17 @@ The Worker/D1 local RPC verification gate now includes ordinary, one-hop and mul
 The owner-only preview now detects existing reward, surplus, settlement-header and reserve-reclassification materialization before returning a fresh plan. It uses the bounded order-customer ancestry loader (64-edge ceiling; all statuses; fail-closed on missing identity, invalid edge, cycle or read failure), and requires exactly one intent/session/fulfillment-evidence row for route-bound orders. Worker/local-D1 tests cover reserve/accrual tampering, held ancestry, existing preparing settlement, missing fulfillment event/evidence, deterministic digest and full financial/surplus/reclassification before/after snapshots. CircleCI passed commit 7484b9cb297e34c534418163f130d762fb93ed63.
 
 **Next gate:** independent review of the read-only loader and adversarial fixture coverage, then design—not activate—an atomic idempotent writer with full rollback and duplicate-replay tests. The writer must consume only the verified evidence digest and reserve identity; no payout or reserve release is authorized by this checkpoint. Local D1 is not production D1 concurrency proof.
+
+
+## Repository-wide inventory checkpoint — 2026-11-05
+
+The current evidence-based snapshot is recorded in `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` at commit `ee9af26d8e5de6484cddc873fa5fe46488f1e7aa`. It supersedes older structural counts for the current branch snapshot only; historical audit notes remain historical evidence.
+
+- Recursive tree: 906 files; 199 under `src/`; 64 `tests/*.test.ts`; 33 under `docs/`; 142 numbered SQL migrations.
+- GitHub returned 69 branches and 53 open PRs; all 53 open PRs were Draft at the snapshot. Working branch HEAD was `f6f53282d8564d7d60149f1aea2af956959f5bff`.
+- Working branch differs substantially from `main`; no mass merge, branch deletion, force push, or migration renumbering is authorized by this inventory.
+- The current migration prefix collisions are `0116`×2, `0117`×2, `0118`×3, `0119`×2, `0122`×2, `0123`×2. Seven additional filenames exist beyond one file per duplicated prefix. Older counts of 135 and 128 migrations are stale for this snapshot.
+- Finance/route successor stack to reconcile in dependency order: #60 → #64 → #65 → #66 → #68 → #69 → #70 → #72. PR #67 is an earlier writer candidate; #71 is described as superseded historical evidence. Keep all Drafts unmerged until exact-diff, dependency, and CI review.
+- Exact-head CircleCI status for the audited working branch was success. This is not production D1 concurrency or production acceptance.
+
+**Revised Phase 0 exit gate:** complete branch/PR dependency graph with a per-PR disposition; exact-SHA checks; migration inventory; and one atomic work register. Do not publish whole-project percentages until this denominator is reconciled.
