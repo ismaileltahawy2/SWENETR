@@ -371,3 +371,10 @@ The journey-session design now has a first multi-hop runtime implementation. Pub
 Worker RPC coverage exercises A→B→C, including merchant B's authenticated downstream route creation, final product C checkout, and fulfillment by merchant C. CircleCI passed for commit `1305dc5b54babe756fe166794860089ea577d9ed`.
 
 This does **not** implement or prove referral reward calculation across every saved hop, horizontal participant attribution, reserve allocation/reclassification, or payout. Those remain separate financial-ledger gates. Failure injection, concurrent graph mutation, and remote/production D1 concurrency also remain outstanding. Existing order/commission ledgers were not settled or rewritten.
+
+
+### Journey rollback and append-race checkpoint — 2026-11-05
+
+The Worker RPC suite now injects failures at journey resolution and checkout binding. Failure at the resolved-event insert leaves no partial session/hops; failure at the order_pending event rolls back the order, route intent, session transition and stock reservation, and the same order idempotency key succeeds after the fault is removed. Two concurrent downstream append attempts against one predecessor persist exactly one successor. CircleCI passed for `e908469cd6933dd3246b9a6a2ea4a4abcdc741f6`.
+
+These are local Wrangler D1 Worker tests, not remote/production D1 concurrency proof. Referral reward attribution over all hops, reserve reclassification, reward ledger writes and payouts remain unimplemented and held; this checkpoint does not authorize any financial settlement.
