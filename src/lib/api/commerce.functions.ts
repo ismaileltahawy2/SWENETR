@@ -17,6 +17,7 @@ import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-
 import { resolveVerifiedReferralAncestry } from "../commerce/referral-ancestry-resolver";
 import { buildVerifiedReferralAttributionPlan } from "../commerce/verified-referral-attribution-plan";
 import { validateReferralSettlementEvidence } from "../commerce/referral-settlement-evidence";
+import { buildStockoutRouteJourneySnapshot } from "../commerce/stockout-route-journey-snapshot";
 
 type UserRole = "customer" | "merchant" | "supplier";
 type PublicUser = { id: string; full_name: string; email: string; role: UserRole };
@@ -432,32 +433,23 @@ export const placeOrder = createServerFn({ method: "POST" }).validator(z.object(
     ? (data.journeyId ? journeyHopRows[journeyHopRows.length - 1]?.id ?? null : uuid())
     : null;
   const journeyPolicyVersion = existingJourney?.resolution_policy_version ?? "stockout-route-resolution-v1";
-  const journeySnapshotJson = routeIntent && journeySessionId && journeyHopId ? JSON.stringify({
-    policyVersion: journeyPolicyVersion,
-    hops: data.journeyId
-      ? journeyHopRows.map(hop => ({
-          hopIndex: hop.hop_index,
-          routeId: hop.route_id,
-          originalProductId: hop.original_product_id,
-          originalMerchantId: hop.original_merchant_id,
-          receivingProductId: hop.receiving_product_id,
-          receivingMerchantId: hop.receiving_merchant_id,
-          canonicalProductId: hop.canonical_product_id,
-          manufacturingYear: hop.manufacturing_year,
-          routeStatus: hop.route_status_snapshot,
-        }))
-      : [{
-          hopIndex: 1,
-          routeId: routeIntent.id,
-          originalProductId: routeIntent.original_product_id,
-          originalMerchantId: routeIntent.original_merchant_id,
-          receivingProductId: routeIntent.receiving_product_id,
-          receivingMerchantId: routeIntent.receiving_merchant_id,
-          canonicalProductId: routeIntent.canonical_product_id,
-          manufacturingYear: routeIntent.manufacturing_year,
-          routeStatus: routeIntent.route_status,
-        }],
-  }) : null;
+  const journeySnapshotJson = routeIntent && journeySessionId && journeyHopId
+    ? buildStockoutRouteJourneySnapshot(journeyPolicyVersion, data.journeyId
+        ? journeyHopRows.map(hop => ({
+            hopIndex: hop.hop_index, routeId: hop.route_id,
+            originalProductId: hop.original_product_id, originalMerchantId: hop.original_merchant_id,
+            receivingProductId: hop.receiving_product_id, receivingMerchantId: hop.receiving_merchant_id,
+            canonicalProductId: hop.canonical_product_id, manufacturingYear: hop.manufacturing_year,
+            routeStatus: hop.route_status_snapshot as "restock_notified" | "listing_hidden",
+          }))
+        : [{
+            hopIndex: 1, routeId: routeIntent.id,
+            originalProductId: routeIntent.original_product_id, originalMerchantId: routeIntent.original_merchant_id,
+            receivingProductId: routeIntent.receiving_product_id, receivingMerchantId: routeIntent.receiving_merchant_id,
+            canonicalProductId: routeIntent.canonical_product_id, manufacturingYear: routeIntent.manufacturing_year,
+            routeStatus: routeIntent.route_status as "restock_notified" | "listing_hidden",
+          }])
+    : null;
   const journeySnapshotHash = journeySnapshotJson ? await digestHex(journeySnapshotJson) : null;
   const journeyIdempotencyKey = routeIntent
     ? (data.journeyId ? "stockout-journey-bind:" + data.idempotencyKey : "stockout-journey:" + data.idempotencyKey)
@@ -1055,15 +1047,12 @@ export const getOwnerReferralSettlementEvidencePreview = createServerFn({ method
           || rows[i-1]?.manufacturing_year !== h.manufacturing_year))) {
       return { ok: false as const, reason: "journey_mismatch" as const };
     }
-    const snapshot = JSON.stringify({
-      policyVersion: j.resolution_policy_version,
-      hops: rows.map(h => ({
-        hopIndex:h.hop_index,routeId:h.route_id,originalProductId:h.original_product_id,
-        originalMerchantId:h.original_merchant_id,receivingProductId:h.receiving_product_id,
-        receivingMerchantId:h.receiving_merchant_id,canonicalProductId:h.canonical_product_id,
-        manufacturingYear:h.manufacturing_year,routeStatus:h.route_status_snapshot,
-      })),
-    });
+    const snapshot = buildStockoutRouteJourneySnapshot(j.resolution_policy_version, rows.map(h => ({
+      hopIndex:h.hop_index,routeId:h.route_id,originalProductId:h.original_product_id,
+      originalMerchantId:h.original_merchant_id,receivingProductId:h.receiving_product_id,
+      receivingMerchantId:h.receiving_merchant_id,canonicalProductId:h.canonical_product_id,
+      manufacturingYear:h.manufacturing_year,routeStatus:h.route_status_snapshot,
+    })));
     if (snapshot !== j.path_snapshot_json || await digestHex(snapshot) !== j.path_snapshot_sha256
       || !/^[0-9a-f]{64}$/.test(j.path_snapshot_sha256)) {
       return { ok: false as const, reason: "journey_mismatch" as const };
