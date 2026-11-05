@@ -1,8 +1,7 @@
 export type ReferralV3Subpath =
   | "vertical_merchant"
   | "vertical_customer"
-  | "horizontal_merchant"
-  | "horizontal_customer";
+  | "horizontal_merchant";
 
 export type ReferralV3Evidence =
   | {
@@ -43,7 +42,6 @@ export type ReferralV3OrderEvidence = {
   verticalMerchant: ReferralV3Evidence;
   verticalCustomer: ReferralV3Evidence;
   horizontalMerchant: ReferralV3Evidence;
-  horizontalCustomer: ReferralV3Evidence;
 };
 
 export type ReferralV3VerifiedSnapshot = {
@@ -54,10 +52,10 @@ export type ReferralV3VerifiedSnapshot = {
 };
 
 /**
- * Validate the four independently sourced, order-bound evidence results.
- * Absence is accepted only when the source explicitly certifies a complete
- * authoritative query. An empty result or missing digest is never absence.
- * This validator does not query storage and must only receive server-loaded facts.
+ * Validate the three owner-approved, independently sourced, order-bound paths.
+ * Horizontal referral is merchant-only: customer link sharing/product suggestions
+ * are not a referral path and must never create an entitlement.
+ * Absence is accepted only with an authoritative-complete source proof.
  */
 export function validateReferralV3OrderEvidence(
   input: ReferralV3OrderEvidence,
@@ -74,14 +72,14 @@ export function validateReferralV3OrderEvidence(
     verticalMerchant: input.merchantId,
     verticalCustomer: input.customerId,
     horizontalMerchant: input.merchantId,
-    horizontalCustomer: input.customerId,
   } as const;
-
-  const keys = Object.keys(expected) as (keyof typeof expected)[];
+  const keys = Object.keys(expected) as ReferralV3Subpath[];
   const evidence = {} as Record<ReferralV3Subpath, ReferralV3Evidence>;
+
   for (const key of keys) {
     const item = input[key];
-    if (!item || !["verified_present", "verified_absent", "unverified"].includes(item.state) || item.orderId !== input.orderId || item.subjectId !== expected[key]) {
+    if (!item || !["verified_present", "verified_absent", "unverified"].includes(item.state)
+      || item.orderId !== input.orderId || item.subjectId !== expected[key]) {
       throw new TypeError(`V3 ${key} evidence is not bound to this order and principal`);
     }
     if (!nonBlank(item.source) || !Array.isArray(item.evidenceIds)) {
@@ -105,14 +103,8 @@ export function validateReferralV3OrderEvidence(
       if (item.authoritativeComplete !== false || item.snapshotDigest !== null) {
         throw new TypeError(`V3 ${key} unverified evidence cannot claim completeness or a trusted digest`);
       }
-    } else {
-      if (
-        item.authoritativeComplete !== true
-        || !isSha256(item.snapshotDigest)
-        || item.evidenceIds.length === 0
-      ) {
-        throw new TypeError(`V3 ${key} verified evidence requires authoritative completeness, evidence IDs, and a snapshot digest`);
-      }
+    } else if (item.authoritativeComplete !== true || !isSha256(item.snapshotDigest) || item.evidenceIds.length === 0) {
+      throw new TypeError(`V3 ${key} verified evidence requires authoritative completeness, evidence IDs, and a snapshot digest`);
     }
     evidence[key] = item;
   }
@@ -122,8 +114,6 @@ export function validateReferralV3OrderEvidence(
     return [key, item.state, item.orderId, item.subjectId, item.source,
       item.evidenceIds, item.beneficiaryIds, item.snapshotDigest ?? null];
   });
-  // Stable, deterministic snapshot identity material. Cryptographic hashing is
-  // intentionally delegated to the persistence adapter, not simulated here.
   return {
     ruleVersion: "referral-channel-v3-independent-mechanisms",
     orderId: input.orderId,
@@ -132,8 +122,7 @@ export function validateReferralV3OrderEvidence(
   };
 }
 
-
-/** Hash the canonical four-subpath evidence snapshot for immutable persistence. */
+/** Hash the canonical three-path evidence snapshot for immutable persistence. */
 export async function digestReferralV3OrderEvidenceSnapshot(
   snapshot: ReferralV3VerifiedSnapshot,
 ): Promise<string> {
