@@ -727,7 +727,7 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
   const row = {
     orderId: "db-order", orderStatus: "fulfilled", orderMerchantId: "db-executor",
     orderProductId: "db-product-b", orderCanonicalProductId: "db-canonical",
-    allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 1, fulfilledEventCount: 1,
+    allocationId: "db-allocation", routeIntentCount: 1, journeyCount: 1, fulfilledEventCount: 1, fulfilledEventId: "db-fulfilled-event",
     journeyId: "db-journey", resolutionPolicyVersion: "db-policy-v1", pathSnapshotSha256: digest, sessionPathSnapshotJson: canonicalSnapshot,
     sessionOrderId: "db-order", sessionStatus: "fulfilled", sessionStartingRouteId: "db-route",
     sessionTerminalHopId: "db-hop",
@@ -838,6 +838,7 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
     fulfilledEvidenceJourneyId: "journey-1",
     fulfilledEvidenceSnapshotSha256: digest,
     fulfilledEventCount: 1,
+    fulfilledEventId: "fulfilled-event-1",
     hops,
   });
   expect(result.evidence.state).toBe("verified_present");
@@ -883,7 +884,7 @@ test("V3 horizontal merchant evidence rejects a route snapshot digest mismatch",
     pathSnapshotSha256: "0".repeat(64), queryEvidenceId: "query-x",
     fulfilledEvidenceId: "fulfilled-x", fulfilledEvidenceOrderId: "order-x",
     fulfilledEvidenceAllocationId: "allocation-x", fulfilledEvidenceJourneyId: "journey-x",
-    fulfilledEvidenceSnapshotSha256: "0".repeat(64), fulfilledEventCount: 1, hops,
+    fulfilledEvidenceSnapshotSha256: "0".repeat(64), fulfilledEventCount: 1, fulfilledEventId: "fulfilled-event-x", hops,
   })).rejects.toThrow(/digest does not match/);
 });
 
