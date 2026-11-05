@@ -976,6 +976,8 @@ VALUES
   console.log("[http-rpc-security] complete A-to-B-to-C route discovery, journey resolution, checkout snapshot binding, and terminal C fulfillment are covered through Worker RPC.");
 
   const appendOnlyJourneyStartKey = "10000000-0000-4000-8000-000000000038";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=1 WHERE id='rpc-product-stockout-receiver';"]);
   const appendOnlyJourneyStart = await postServerFunction(startJourneyId, {
     routeId: persistedRouteId,
     terminalRouteId: persistedRouteId,
@@ -988,6 +990,8 @@ VALUES
     "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + appendOnlyJourneyStartKey + "';"]);
   const appendOnlyJourneyId = appendOnlyJourneyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
   if (!appendOnlyJourneyId) throw new Error("Could not recover append-race journey ID: " + appendOnlyJourneyIdOutput);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "UPDATE products SET stock=0 WHERE id='rpc-product-stockout-receiver';"]);
   const appendJourneyHopId = findRpcId("appendStockoutRouteJourneyHop");
   const concurrentAppends = await Promise.all([
     postServerFunction(appendJourneyHopId, {
