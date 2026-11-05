@@ -395,3 +395,12 @@ A source-level recheck of the live branch handler and migrations `0064`, `0069`,
 - The fixture deliberately does not add or infer a precision release ID. It cannot establish source-time minor-digit provenance; the runtime-`Intl` claim precision gap remains open. It also does not establish a production partial-compensation API, source status transition, append+transition atomicity, hosted D1 concurrency, or payout behavior.
 - CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `f0b94c6b028aacd149a3f9adaf46cd05d127f912`. This configured branch job includes `bun run test:http-rpc-security` after Worker build, as well as the repository's unit suite. This result applies to this exact head only.
 - No production table, migration, API handler, entitlement, claim, financial status, payout, merge, or deployment was changed.
+
+
+## Expanded D1 TAHAWY source-context rejection matrix — 2026-11-05 00:46Z
+
+- Expanded the disposable local-D1 source-lineage test matrix beyond beneficiary and Association allocation-link mismatches. Positive cases continue to accept exact Referral and Association source context.
+- New negative cases verify rejection of: Referral TAHAWY amount mismatch; Referral source minor-unit amount mismatch; Referral currency mismatch; Referral source status other than `held`; Association pool minor-unit amount mismatch; and Association source/pool currency mismatch. Existing cases still reject a wrong Referral beneficiary and a broken Association allocation link.
+- Rejections are required to include the exact test-only source-guard error message, so an unrelated SQL failure cannot satisfy the assertion. A final readback confirms rejected rows were not inserted.
+- CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `b3117d47301ce810de69a55b30c95f8dac77cebe`. The configured job runs `bun run test`, `bun run test:d1:local`, and on this branch `bun run test:http-rpc-security` after Worker build/transport checks. This verifies the disposable D1 fixture on the exact head, not hosted D1 concurrency or production writer semantics.
+- Precision provenance remains unimplemented: fixtures do not invent a currency-definition release ID or source-time minor-digit snapshot. The current claim handler's runtime-`Intl` fallback for legacy unknown sources remains a separately documented production blocker. No production schema, handler, entitlement, claim, payout, merge, or deployment changed.
