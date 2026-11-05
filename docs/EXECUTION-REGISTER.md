@@ -2820,3 +2820,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] It derives horizontal beneficiaries only from prior merchant route participants and excludes the executing merchant. There is no customer horizontal path.
 - [x] Added tests for SQLite-backed verified route absence and a present route fixture with correct merchant-only attribution.
 - [ ] The preflight is not yet transactionally coupled to the fulfillment batch. The V3 evidence-snapshot insert guard and atomic writer integration remain outstanding; no V3 financial activation occurred.
+
+
+### Horizontal merchant preflight event-chain hardening — 2026-11-06
+
+- [x] The accepted-order route preflight now requires the complete two-event journey history: one initial `resolved` event and one order-bound `order_pending` event, with exactly two journey events total.
+- [x] Captures both immutable event IDs in the evidence set and rejects extra events, role mismatches, incomplete counts, or duplicate event identities.
+- [x] Verified code/test commits: `2b2de4493e4b819e929a18ca8879dd3bbdb68c03` and `de30785acbccc1fa60f594e482d6f3943a70719c` reported `ci/circleci: verify = success`. The newest test-only commit is awaiting exact-head CI status.
