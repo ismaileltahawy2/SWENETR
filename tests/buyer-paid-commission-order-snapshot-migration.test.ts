@@ -41,7 +41,7 @@ function createDatabase() {
   return db;
 }
 
-function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT) {
+function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT, currency = "EGP") {
   const fields = Object.keys(snapshot);
   const values = fields.map((field) => snapshot[field]);
   const columns = [
@@ -53,7 +53,7 @@ function insertOrder(db: Database, id: string, snapshot: Record<string, unknown>
   db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
     id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
     "01000000000", "Test address, Cairo", 2, 4_000, 8_000, 8_000,
-    "EGP", "pending", ...values,
+    currency, "pending", ...values,
   );
 }
 
@@ -79,19 +79,19 @@ test("new ordinary order persists a complete buyer-paid 250bp snapshot without c
 });
 
 test("database rejects partial or policy-invalid buyer commission snapshots", () => {
-  const invalid: Array<[string, Record<string, unknown>]> = [
+  const invalid: Array<[string, Record<string, unknown>, string?]> = [
     ["wrong-payer", { ...SNAPSHOT, commission_payer: "seller" }],
     ["wrong-rate", { ...SNAPSHOT, commission_rate_basis_points: 100 }],
     ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 199, buyer_payable_total_minor: 8_199 }],
     ["seller-fee", { ...SNAPSHOT, seller_commission_minor: 1 }],
     ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_201 }],
     ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_999 }],
-    ["wrong-currency", { ...SNAPSHOT, commission_payer: "buyer" }],
+    ["wrong-currency", { ...SNAPSHOT }, "USD"],
   ];
   const db = createDatabase();
   try {
-    for (const [id, snapshot] of invalid) {
-      expect(() => insertOrder(db, `buyer-fee-${id}`, snapshot)).toThrow();
+    for (const [id, snapshot, currency] of invalid) {
+      expect(() => insertOrder(db, `buyer-fee-${id}`, snapshot, currency ?? "EGP")).toThrow();
     }
     expect(db.query(
       "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-seller-fee'",
