@@ -878,6 +878,22 @@ VALUES
   }
 
   const startJourneyId = findRpcId("startStockoutRouteJourney");
+  const failedJourneyStartKey = "10000000-0000-4000-8000-000000000036";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "CREATE TRIGGER rpc_fail_journey_start_event BEFORE INSERT ON stockout_route_chain_events WHEN NEW.idempotency_key='stockout-journey-start:" + failedJourneyStartKey + ":resolved' BEGIN SELECT RAISE(ABORT,'injected journey-start event failure'); END;"]);
+  const failedJourneyStart = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: downstreamRouteId,
+    idempotencyKey: failedJourneyStartKey,
+  });
+  if (failedJourneyStart.response.status >= 500 || failedJourneyStart.okValue?.s !== 3) {
+    throw new Error("Injected journey-start event failure was not returned as a safe failed operation: HTTP " + failedJourneyStart.response.status + " " + failedJourneyStart.body.slice(0, 900));
+  }
+  const failedJourneyStartState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + failedJourneyStartKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_chain_hops h JOIN stockout_route_chain_sessions s ON s.id=h.journey_id WHERE s.idempotency_key='stockout-journey-start:" + failedJourneyStartKey + "');"]);
+  if (!failedJourneyStartState.includes("0|0")) throw new Error("Failed journey-start batch left partial session/hop rows: " + failedJourneyStartState);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_journey_start_event;"]);
+
   const multiHopStartKey = "10000000-0000-4000-8000-000000000034";
   const multiHopStart = await postServerFunction(startJourneyId, {
     routeId: persistedRouteId,
@@ -898,6 +914,29 @@ VALUES
   }
 
   const multiHopOrderKey = "10000000-0000-4000-8000-000000000035";
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "CREATE TRIGGER rpc_fail_journey_order_event BEFORE INSERT ON stockout_route_chain_events WHEN NEW.idempotency_key='stockout-journey-bind:" + multiHopOrderKey + ":order_pending' BEGIN SELECT RAISE(ABORT,'injected journey-order event failure'); END;"]);
+  const failedMultiHopCheckout = await postServerFunction(placeOrderId, {
+    productId: "rpc-product-stockout-receiver-c",
+    stockoutRouteId: persistedRouteId,
+    journeyId: multiHopJourneyId,
+    customerName: "Multi-hop Checkout Customer",
+    phone: "01000000035",
+    address: "Local multi-hop checkout test",
+    quantity: 1,
+    referralCode: "",
+    idempotencyKey: multiHopOrderKey,
+  });
+  if (failedMultiHopCheckout.response.status >= 500 || failedMultiHopCheckout.okValue?.s !== 3) {
+    throw new Error("Injected journey-order event failure was not returned as a safe failed checkout: HTTP " + failedMultiHopCheckout.response.status + " " + failedMultiHopCheckout.body.slice(0, 900));
+  }
+  const failedMultiHopCheckoutState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM orders WHERE idempotency_key='" + multiHopOrderKey + "')||'|'||(SELECT COUNT(*) FROM stockout_route_order_intents WHERE idempotency_key='" + multiHopOrderKey + "')||'|'||(SELECT status FROM stockout_route_chain_sessions WHERE id='" + multiHopJourneyId + "')||'|'||(SELECT stock FROM products WHERE id='rpc-product-stockout-receiver-c');"]);
+  if (!failedMultiHopCheckoutState.includes("0|0|resolved|5")) {
+    throw new Error("Failed checkout batch left a partial order/intent, advanced the journey, or reserved final-product stock: " + failedMultiHopCheckoutState);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER rpc_fail_journey_order_event;"]);
+
   const multiHopCheckout = await postServerFunction(placeOrderId, {
     productId: "rpc-product-stockout-receiver-c",
     stockoutRouteId: persistedRouteId,
@@ -935,6 +974,45 @@ VALUES
     throw new Error("Multi-hop fulfillment did not terminalize the exact journey and preserve terminal-edge evidence: " + multiHopTerminalEvidence);
   }
   console.log("[http-rpc-security] complete A-to-B-to-C route discovery, journey resolution, checkout snapshot binding, and terminal C fulfillment are covered through Worker RPC.");
+
+  const appendOnlyJourneyStartKey = "10000000-0000-4000-8000-000000000038";
+  const appendOnlyJourneyStart = await postServerFunction(startJourneyId, {
+    routeId: persistedRouteId,
+    terminalRouteId: persistedRouteId,
+    idempotencyKey: appendOnlyJourneyStartKey,
+  });
+  if (appendOnlyJourneyStart.response.status >= 500 || !(appendOnlyJourneyStart.okValue?.t === 2 && appendOnlyJourneyStart.okValue?.s === 2)) {
+    throw new Error("Could not create a one-edge session for concurrent downstream append testing: HTTP " + appendOnlyJourneyStart.response.status + " " + appendOnlyJourneyStart.body.slice(0, 900));
+  }
+  const appendOnlyJourneyIdOutput = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT 'JOURNEY_ID='||id||'=END' FROM stockout_route_chain_sessions WHERE idempotency_key='stockout-journey-start:" + appendOnlyJourneyStartKey + "';"]);
+  const appendOnlyJourneyId = appendOnlyJourneyIdOutput.match(/JOURNEY_ID=([0-9a-f-]{36})=END/)?.[1];
+  if (!appendOnlyJourneyId) throw new Error("Could not recover append-race journey ID: " + appendOnlyJourneyIdOutput);
+  const appendJourneyHopId = findRpcId("appendStockoutRouteJourneyHop");
+  const concurrentAppends = await Promise.all([
+    postServerFunction(appendJourneyHopId, {
+      journeyId: appendOnlyJourneyId,
+      predecessorHopId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+        "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/) || [])[1],
+      routeId: downstreamRouteId,
+      idempotencyKey: "10000000-0000-4000-8000-000000000039",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
+    postServerFunction(appendJourneyHopId, {
+      journeyId: appendOnlyJourneyId,
+      predecessorHopId: (runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+        "SELECT 'HOP_ID='||id||'=END' FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "' AND hop_index=1;"]).match(/HOP_ID=([0-9a-f-]{36})=END/) || [])[1],
+      routeId: downstreamRouteId,
+      idempotencyKey: "10000000-0000-4000-8000-000000000040",
+    }, { cookie: "swenetr_session=rpc-session-merchant-b" }),
+  ]);
+  const appendSuccesses = concurrentAppends.filter(result => result.okValue?.t === 2 && result.okValue?.s === 2).length;
+  const appendFailures = concurrentAppends.filter(result => result.okValue?.s === 3).length;
+  const appendRaceState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT COUNT(*)||'|'||COALESCE(SUM(CASE WHEN hop_index=2 THEN 1 ELSE 0 END),0) FROM stockout_route_chain_hops WHERE journey_id='" + appendOnlyJourneyId + "';"]);
+  if (appendSuccesses !== 1 || appendFailures !== 1 || !appendRaceState.includes("2|1")) {
+    throw new Error("Concurrent append attempts did not produce exactly one successor without a fork: successes=" + appendSuccesses + " failures=" + appendFailures + " state=" + appendRaceState);
+  }
+  console.log("[http-rpc-security] injected journey-start and checkout-event failures rolled back partial D1 writes; concurrent downstream appends produced one successor and no fork.");
 
   const invalidStockoutRoutePayload = {
     productId: "rpc-product-checkout",
