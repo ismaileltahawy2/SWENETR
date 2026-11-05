@@ -157,6 +157,23 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
 });
 
+test("fulfillment requires the complete immutable buyer-paid commission snapshot", () => {
+  const start = api.indexOf("export const updateOrderStatus");
+  const end = api.indexOf("export const ", start + 1);
+  const handler = api.slice(start, end > start ? end : undefined);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain("hasValidBuyerPaidCommissionOrderSnapshot");
+  expect(handler).toContain("commission_snapshot_required");
+  expect(handler).toContain("commission_payer_rule_version");
+  expect(handler).toContain("commission_rate_basis_points");
+  expect(handler).toContain("commission_split_rule_version");
+  expect(handler).toContain("buyer_payable_total_minor");
+  expect(handler).toContain("seller_net_minor");
+  expect(handler).toContain("commission_basis_minor");
+  expect(handler).toContain("لقطة عمولة المشتري غير موجودة");
+  expect(handler).toContain("calculateCommissionMinor(order.commission_basis_minor)");
+});
+
 test("persisted historical restatement preview writes only immutable preview rows", () => {
   const start = api.indexOf("export const createOwnerCommissionRateRestatementPreview");
   const end = api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview", start + 1);
