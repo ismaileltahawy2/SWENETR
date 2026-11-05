@@ -2110,3 +2110,6 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Bound preview to commission-rate-v2-250bp and commission-split-v2-50-20-20-10; validated stored path snapshot reconstruction and terminal product/merchant.
 - [ ] Run and pass CI; add D1 integration tests for forged/missing hops, ancestry status tampering, allocation/reserve cross-binding and repeated preview determinism.
 - [ ] Keep the settlement writer and payout disabled until the read-only evidence gate and rollback/replay tests pass.
+
+- [x] Corrected D1 reserve row mapping; handled zero referral share without fabricating a reserve; required the exact journey fulfillment event.
+- [ ] Add live Worker/D1 adversarial integration coverage for route intent/evidence/event tampering and duplicate preview; CI success alone is not live D1 concurrency proof.
