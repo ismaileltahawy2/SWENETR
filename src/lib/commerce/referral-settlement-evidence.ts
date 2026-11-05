@@ -97,6 +97,8 @@ export function validateReferralSettlementEvidence(
     || !Number.isSafeInteger(allocation.referralTreeShareMinor) || allocation.referralTreeShareMinor < 0
     || !Number.isSafeInteger(allocation.transactionReferralShareMinor) || allocation.transactionReferralShareMinor < 0
     || allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor !== allocation.referralShareMinor
+    || BigInt(allocation.referralTreeShareTahawy) !== BigInt(allocation.referralTreeShareMinor) * 100_000_000n
+    || BigInt(allocation.transactionReferralShareTahawy) !== BigInt(allocation.transactionReferralShareMinor) * 100_000_000n
     || attribution.allocationReferralShareMinor !== allocation.referralShareMinor
     || attribution.referralTreeShareMinor !== allocation.referralTreeShareMinor
     || attribution.transactionReferralShareMinor !== allocation.transactionReferralShareMinor
