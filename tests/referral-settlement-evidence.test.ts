@@ -68,3 +68,13 @@ test("rejects unfulfilled orders and mismatched referral component totals", () =
     ...base, allocation: { ...base.allocation, referralTreeShareMinor: 19 },
   })).toEqual({ ok: false, reason: "referral_pool_mismatch" });
 });
+
+
+test("rejects TAHAWY accrual values that differ from the immutable allocation snapshot", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    componentAccruals: base.componentAccruals.map((x) =>
+      x.componentKey === "transaction_referral" ? { ...x, amountTahawy: "1999999999" } : x
+    ),
+  })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
+});
