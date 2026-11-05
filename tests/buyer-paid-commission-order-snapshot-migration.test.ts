@@ -1,0 +1,147 @@
+import { Database } from "bun:sqlite";
+import { expect, test } from "bun:test";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+
+const SNAPSHOT = {
+  commission_snapshot_required: 1,
+  commission_policy_version: "commission-policy-v4-ordinary-250bp-buyer-pays",
+  commission_transaction_kind: "ordinary_sale",
+  commission_rate_rule_version: "commission-rate-v2-250bp",
+  commission_rate_basis_points: 250,
+  commission_payer_rule_version: "commission-payer-v1-buyer-full-fee",
+  commission_payer: "buyer",
+  commission_split_rule_version: "commission-split-v2-50-20-20-10",
+  commission_total_minor: 200,
+  buyer_commission_minor: 200,
+  seller_commission_minor: 0,
+  buyer_payable_total_minor: 8_200,
+  seller_net_minor: 8_000,
+};
+
+function createDatabase() {
+  const db = new Database(":memory:");
+  db.exec("PRAGMA foreign_keys = ON");
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+  for (const file of readdirSync(migrationDir)
+    .filter((name) => /^\d+_.*\.sql$/.test(name))
+    .sort()) {
+    const sql = readFileSync(join(migrationDir, file), "utf8");
+    if (sql.replace(/--.*$/gm, "").trim()) db.transaction(() => db.exec(sql))();
+  }
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run("buyer-fee-merchant", "Buyer Fee Merchant", "buyer-fee-merchant@example.invalid", "hash", "salt", "merchant");
+  db.query(
+    "INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)",
+  ).run("buyer-fee-customer", "Buyer Fee Customer", "buyer-fee-customer@example.invalid", "hash", "salt", "customer");
+  db.query(
+    "INSERT INTO products (id,owner_id,title,price_minor,currency,stock) VALUES (?,?,?,?,?,?)",
+  ).run("buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Fixture", 4_000, "EGP", 20);
+  return db;
+}
+
+function insertOrder(db: Database, id: string, snapshot: Record<string, unknown> = SNAPSHOT) {
+  const fields = Object.keys(snapshot);
+  const values = fields.map((field) => snapshot[field]);
+  const columns = [
+    "id", "product_id", "merchant_id", "customer_name", "customer_phone",
+    "delivery_address", "quantity", "unit_price_minor", "total_minor",
+    "commission_basis_minor", "currency", "status", ...fields,
+  ];
+  const placeholders = columns.map(() => "?").join(",");
+  db.query(`INSERT INTO orders (${columns.join(",")}) VALUES (${placeholders})`).run(
+    id, "buyer-fee-product", "buyer-fee-merchant", "Buyer Fee Customer",
+    "01000000000", "Test address, Cairo", 2, 4_000, 8_000, 8_000,
+    "EGP", "pending", ...values,
+  );
+}
+
+test("new ordinary order persists a complete buyer-paid 250bp snapshot without changing merchant gross", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "buyer-fee-valid");
+    expect(db.query(
+      "SELECT total_minor,commission_basis_minor,commission_snapshot_required,commission_total_minor,buyer_commission_minor,seller_commission_minor,buyer_payable_total_minor,seller_net_minor FROM orders WHERE id='buyer-fee-valid'",
+    ).get()).toEqual({
+      total_minor: 8_000,
+      commission_basis_minor: 8_000,
+      commission_snapshot_required: 1,
+      commission_total_minor: 200,
+      buyer_commission_minor: 200,
+      seller_commission_minor: 0,
+      buyer_payable_total_minor: 8_200,
+      seller_net_minor: 8_000,
+    });
+  } finally {
+    db.close();
+  }
+});
+
+test("database rejects partial or policy-invalid buyer commission snapshots", () => {
+  const invalid: Array<[string, Record<string, unknown>]> = [
+    ["wrong-payer", { ...SNAPSHOT, commission_payer: "seller" }],
+    ["wrong-rate", { ...SNAPSHOT, commission_rate_basis_points: 100 }],
+    ["wrong-fee", { ...SNAPSHOT, commission_total_minor: 199, buyer_commission_minor: 199, buyer_payable_total_minor: 8_199 }],
+    ["seller-fee", { ...SNAPSHOT, seller_commission_minor: 1 }],
+    ["wrong-buyer-total", { ...SNAPSHOT, buyer_payable_total_minor: 8_201 }],
+    ["wrong-seller-net", { ...SNAPSHOT, seller_net_minor: 7_999 }],
+    ["wrong-currency", { ...SNAPSHOT, commission_payer: "buyer" }],
+  ];
+  const db = createDatabase();
+  try {
+    for (const [id, snapshot] of invalid) {
+      expect(() => insertOrder(db, `buyer-fee-${id}`, snapshot)).toThrow();
+    }
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM orders WHERE id LIKE 'buyer-fee-wrong-%' OR id='buyer-fee-seller-fee'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+test("legacy orders keep NULL commission payer snapshots and cannot be partially initialized", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "buyer-fee-legacy", { commission_snapshot_required: 0 });
+    expect(db.query(
+      "SELECT commission_snapshot_required,commission_policy_version,buyer_commission_minor,buyer_payable_total_minor FROM orders WHERE id='buyer-fee-legacy'",
+    ).get()).toEqual({
+      commission_snapshot_required: 0,
+      commission_policy_version: null,
+      buyer_commission_minor: null,
+      buyer_payable_total_minor: null,
+    });
+    expect(() => db.query(
+      "UPDATE orders SET commission_snapshot_required=1 WHERE id='buyer-fee-legacy'",
+    ).run()).toThrow(/order commission payer and amount snapshots are immutable/);
+  } finally {
+    db.close();
+  }
+});
+
+test("buyer-paid commission snapshot fields are immutable after order creation", () => {
+  const db = createDatabase();
+  try {
+    insertOrder(db, "buyer-fee-immutable");
+    for (const sql of [
+      "UPDATE orders SET buyer_commission_minor=201 WHERE id='buyer-fee-immutable'",
+      "UPDATE orders SET buyer_payable_total_minor=8201 WHERE id='buyer-fee-immutable'",
+      "UPDATE orders SET commission_payer='seller' WHERE id='buyer-fee-immutable'",
+      "UPDATE orders SET commission_rate_basis_points=100 WHERE id='buyer-fee-immutable'",
+    ]) {
+      expect(() => db.query(sql).run()).toThrow(/order commission payer and amount snapshots are immutable/);
+    }
+    expect(db.query(
+      "SELECT buyer_commission_minor,buyer_payable_total_minor,commission_payer,commission_rate_basis_points FROM orders WHERE id='buyer-fee-immutable'",
+    ).get()).toEqual({
+      buyer_commission_minor: 200,
+      buyer_payable_total_minor: 8_200,
+      commission_payer: "buyer",
+      commission_rate_basis_points: 250,
+    });
+  } finally {
+    db.close();
+  }
+});
