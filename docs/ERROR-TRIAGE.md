@@ -334,9 +334,9 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 
 ## Latest working-branch verification — 2026-11-05
 
-- Exact branch head at this checkpoint: `dcfb13936833e0537bb86787df33d59a33aec6de`.
+- Exact branch head at this checkpoint: `16e07aaf2eee3870905951775d9e198890d28b86`.
 - Exact-head combined status: CircleCI `ci/circleci: verify = success`.
-- This checkpoint includes buyer-paid 2.5% order snapshots, owner-only persisted/read-only historical restatement previews, paginated batch preview, and an actual Worker/D1 checkout assertion for the separate buyer fee and buyer payable total. CircleCI ran the full test suite, adaptation/UI checks, local D1 apply-twice smoke test, Worker build and RPC harness.
+- This checkpoint includes buyer-paid 2.5% order snapshots, owner-only persisted/read-only historical restatement previews, paginated batch preview, Worker/D1 checkout snapshot assertion, API fulfillment validation, and database-level fulfillment plus allocation matching guards. CircleCI ran the full test suite, adaptation/UI checks, local D1 apply-twice smoke test, Worker build and RPC harness.
 - This does not establish production D1 concurrency, production migration, payment collection, payouts, or historical financial restatement.
 - The PR matrix is a point-in-time snapshot. Recheck every PR head/base and status before any integration decision.
 
