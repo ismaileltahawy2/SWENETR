@@ -691,3 +691,12 @@ No raw XML was committed, no registry row/release was created, no currency was a
 - The CircleCI base image remains `cimg/node:22.14`; this change pins Bun but does not claim a fully digest-pinned container image or an exposed production Workerd/ICU build identifier.
 
 No registry migration/seed, supported-currency expansion, resolver replacement, historical precision backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, or financial record mutation was performed.
+
+
+## Pinned-runtime precision diagnostic added — 2026-11-05
+
+The retained List One source vector is now exercised in CI without treating the vector as an approved registry. CircleCI pins Bun `1.4.4` and runs a local Wrangler/Workerd probe (Wrangler `4.151.1`) on the active Cloudflare branch. The probe compares 18 source-labelled currency cases, validates complete unique code coverage, emits version metadata where available, and stores its JSON report at `test-results/currency-precision-runtime.json`.
+
+The regression-vector unit test and the diagnostic pipeline passed CircleCI on `578c95f4a9efb88121de8692a44348b7701355c6`. The CircleCI job's report artifact is not readable through the current connected inspection session because the job page requires login. Therefore this note records successful execution only; it does not assert the measured Bun/Workerd precision values, their agreement with the source, or production runtime parity.
+
+This work does not authorize registry seeding, currency activation, FX settlement, or historical precision backfill.
