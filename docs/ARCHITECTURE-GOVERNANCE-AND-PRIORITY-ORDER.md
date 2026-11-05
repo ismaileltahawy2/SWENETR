@@ -73,7 +73,14 @@ Before implementation, write a small change-impact note: source-of-truth files, 
 
 ## 5. Current next task
 
-The next task is a **documentation and evidence reconciliation pass**, not another new feature: resolve the governance conflict above, align stale 50/40/10 references with the current 50/20/20/10 policy without deleting historical records, reconcile old immediate-work queues with the current P0/P1 order, and verify the exact current CI state. Then continue P0 Worker/D1, migration, authorization, concurrency, and rollback gaps. Do not start P2/P3 feature work while a reproducible P0 failure remains.
+The documentation/evidence reconciliation checkpoint is complete for the current branch. The active dependency-ordered work is now:
+
+1. **P0 — Continue Worker/D1 and migration acceptance:** populated pre-migration database upgrade, remote-like Worker/D1 rollback/concurrency, route/order idempotency, and exact authorization boundaries. Do not infer production readiness from local SQLite or CI alone.
+2. **P1 — Referral-chain identity before settlement:** design and then implement the stockout route-chain contract in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`. The proposed model separates local `attempt_no` from chain `hop_index`, links parent route edges, and binds every order to an immutable verified path prefix. Legacy unlinked routes must not be backfilled by inference.
+3. **P1 — Referral reserve reclassification:** only after chain attribution is proven, add a resolver and held-entitlement writer for the distinct registration-tree and horizontal transaction-referral components. Preserve aggregate 40% conservation, component caps, idempotency, append-only audit, reversal/compensation, and the existing no-payout gate.
+4. **P1 — Currency precision registry:** remain blocked on authoritative source/version/licensing and deployed runtime metadata. Do not seed or activate from the supplied XML alone.
+
+Do not implement a route-chain migration or runtime writer until the change-impact note, additive/legacy compatibility plan, adversarial tests, populated-upgrade tests, and Worker/D1 rollback evidence are ready. Do not start P2/P3 feature work while reproducible P0 acceptance gaps remain.
 
 
 
