@@ -51,6 +51,21 @@ A future implementation should use two dedicated append-only relations rather th
 
 Before implementing this candidate, review the cardinality and lifecycle against the approved transaction-referral policy and existing order/commission state machine. This section is a proposed design contract, not evidence that the table or runtime resolver exists.
 
+### Additional blocker: horizontal route-chain identity is not persisted (2026-11-05)
+
+The current route schema stores each individual stockout edge in `stockout_referral_routes`, then links one pending order and one fulfilled sale to that individual route through `stockout_route_order_intents` and `stockout_route_fulfilled_evidence`. The route rows contain original/receiving product and merchant IDs plus `attempt_no`, but no stable route-chain/session ID, parent-route ID, predecessor evidence ID, or immutable ordered participant-path snapshot. The order-intent and fulfilled-evidence rows likewise point to one `route_id` only.
+
+This is insufficient to prove the full horizontal path when the customer is rerouted more than once (for example, A → B → C). A fulfilled sale on B → C proves B referred that specific sale to C; it does not by itself prove that A was an earlier participant in the same customer route. Joining unrelated route rows by product identity, merchant identity, attempt number, timestamps, or a shared canonical product would be inference and can incorrectly reward a different customer or sale.
+
+Required design before a transaction-referral resolver or writer:
+- Introduce a durable route-chain identity created at the first route and propagated unchanged through each subsequent reroute and route-aware order intent.
+- Persist each edge's predecessor/parent route identity and a monotonically ordered hop index, with uniqueness constraints preventing duplicate hop numbers, forks, cycles, or cross-chain attachment.
+- Bind each fulfilled order/evidence row to exactly one chain and hop; preserve the immutable complete path snapshot used for entitlement.
+- Resolve eligible horizontal referrers from that verified chain only, excluding the final executing merchant as the self-referrer, and preserve each participant's role.
+- Add tests for A → B → C, separate unrelated chains for the same canonical product, fork/replay attempts, route-chain ID substitution under an order idempotency key, and a downstream fulfilled order with missing predecessor evidence.
+
+This is a schema-level evidence gap confirmed by inspecting migrations `0108` and `0120`; no route-chain identifier or predecessor relation is defined there. Do not derive a chain from `attempt_no` or timestamps. No migration or runtime behavior was changed by this finding.
+
 ## Required database invariants and regression cases
 
 - Component totals never exceed the immutable tree or transaction 20% share.
@@ -205,12 +220,8 @@ The separate beneficiary-level referral settlement writer remains unverified. Mi
 
 ## Migration-test coverage audit — 2026-10-28
 
-The current `tests/referral-reserve-reclassification-migration.test.ts` has two tests. They verify that the settlement tables/view and selected triggers are installed, and that selected append-only triggers exist. They do **not** currently exercise a fully populated successful settlement, the `preparing → committed` guard, incomplete/mismatched destination rejection, duplicate settlement idempotency, or rollback after a failed destination insert. Therefore, the migration being installed by the SQLite chain is not evidence that the complete settlement protocol works end-to-end.
+The test suite was expanded to five tests in `tests/referral-reserve-reclassification-migration.test.ts`. The fifth test constructs a fulfilled v2 allocation with the full held referral reserve, rejects invalid source/order/currency/direct-commit attempts, rejects reward rows without exact reclassification facts, verifies exact tree and transaction component caps and aggregate conservation, rejects duplicate allocation settlement and post-commit reclassification, and commits a complete settlement only after both component totals and every held destination reconcile. It also checks append-only and immutable facts. The corrected 2.5% fixture was included in code commit `8a3910bb24bfa449ca2cc257d6e8797b3219a5da`; CircleCI `ci/circleci: verify` reported success ([run](https://app.circleci.com/workflow/22c0f226-6b9e-41a3-be60-2270db0a962b/job/b6912cd1-d221-48fd-ba26-a6bf8bab75c4)).
 
-Required next test slice before any runtime writer:
-1. Build a valid fulfilled v2 order, allocation, and full held referral reserve using the same ordered migration chain.
-2. Assert a settlement cannot commit with a missing tree or transaction component, a mismatched destination, or an unaccounted reserve unit.
-3. Assert a valid complete settlement can commit exactly once, and a duplicate idempotency attempt cannot create a second settlement.
-4. Exercise the intended atomic batch failure path and prove that no partial settlement/reward/surplus rows survive. If the current SQLite test harness cannot model D1 batch rollback semantics faithfully, label that test as adapter-level only and add a Worker/D1 integration gate instead of claiming parity.
+Remaining test gap: the suite does not prove Cloudflare D1 batch rollback semantics for a failure after one or more settlement writes. The successful SQLite migration test is database-trigger evidence, not proof of production D1 concurrency or request-path atomicity. Add a real Worker/D1 integration test that injects a failure after an early destination write and proves that no partial settlement, reward, surplus, or reclassification rows survive. Do not claim this behavior verified until that test runs against the Worker/D1 adapter.
 
-This is a test-coverage finding from reading the current test source; these cases have not been executed in this review. Do not implement the writer until the beneficiary policy for stockout transaction-referral rewards is owner-approved.
+The settlement writer also remains blocked by missing horizontal route-chain attribution evidence described below. Do not implement it until the route-chain identity and beneficiary rules are owner-approved and persisted evidence can resolve the complete path without inference.
