@@ -14,7 +14,7 @@ const base: ReferralSettlementEvidenceBundle = {
   },
   componentAccruals: [
     { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10" },
-    { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountMinor: 20, ruleVersion: "commission-split-v2-50-20-20-10" },
+    { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10" },
   ],
   referralReserve: { id: "reserve-1", allocationId: "allocation-1", bucketKey: "referral", reason: "held_for_review", status: "reserved", amountMinor: 40 },
   journey: {
