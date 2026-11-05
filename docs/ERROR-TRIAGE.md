@@ -338,3 +338,12 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 - Exact-head combined status: CircleCI `ci/circleci: verify = success`.
 - This commit contains documentation-only reconciliation updates for PR migration collisions and commission-policy/order-pricing gaps. It does not change application runtime, schema, migration files, financial balances, or deployment state.
 - The PR matrix is a point-in-time snapshot. Recheck every PR head/base and status before any integration decision.
+
+
+## P0 — Referral PR stack uses a second, incompatible stockout-route schema (2026-11-05)
+
+- **Current working branch:** migration `0136_stockout_route_journey_sessions.sql` and current `src/lib/api/commerce.functions.ts` use `stockout_route_chain_sessions`, `stockout_route_chain_hops`, and `stockout_route_chain_events`; the API references these session/hop tables throughout the order journey.
+- **PR #64 route model:** migration `0146_stockout_route_chains_and_order_snapshots.sql` introduces a different model: `stockout_route_chains`, `stockout_route_hops`, `stockout_route_order_snapshots`, and `stockout_route_order_snapshot_hops`, with separate legacy-hop links and normalized snapshot evidence. Its exact head is CircleCI **failure**.
+- **Downstream dependency:** PR #65's migrations 0148–0151 and the PR #66 migration 0150 reference the PR #64 snapshot/hop model. They are not a drop-in extension of the current 0136 session/hop model. Their tests and writers must be ported or the target architecture explicitly changed before integration.
+- **Assessment:** these are two competing implementations of the same owner requirement to preserve the complete ordered stockout route and immutable fulfillment evidence. Do not install both models as parallel production systems merely to make the referral PR stack apply.
+- **Required resolution:** compare the current 0136 session/hop state machine with PR #64's normalized snapshot design; select one canonical model based on route immutability, three-reroute limit, order binding, fulfillment evidence, and readback completeness; port the missing guarantees into the selected model; then reconcile PR #65/#66 route-role evidence and the 0150 collision against that canonical schema. Require clean/populated migration tests and exact-head CI. No migration or runtime change was made in this audit.
