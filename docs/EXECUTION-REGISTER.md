@@ -2605,3 +2605,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Corrected V3 plan output so a held or Budget Surplus amount is represented as a mechanism-level line (`mechanism=vertical|horizontal`, `subpath=null`) rather than being misleadingly attributed to one of the four beneficiary subpaths.
 - [x] Added corresponding assertions to the V3 tests. Beneficiary reward lines retain their exact subpath and recipient identity.
 - [ ] Exact-head CI has not yet confirmed test/typecheck success. The plan remains pure and is not connected to persistence or financial writes.
+
+
+## Commission allocation schema rebuild inventory baseline — 2026-11-06
+
+- [x] Identified migration 0133 as the current `commission_allocations` table-rebuild precedent. Its rebuilt table includes immutable identity/order/rate/split fields, minor-unit amounts, TAHAWY snapshots, and the V1/V2 split constraints; it recreates the allocation indexes and the core financial, identity, status, payout, currency, split, and exact-integer triggers.
+- [x] Identified later allocation-attached guards: migration 0154 buyer-paid order snapshot guard, migration 0156 referral-channel version immutability, and migration 0157 current-version insert guard. Migration 0155 adds the V1/V2-only CHECK column.
+- [x] Added a SQLite migration-harness inventory test that asserts the required allocation-attached triggers, allocation index, key dependent foreign-key tables, current table constraints, and `PRAGMA foreign_key_check`.
+- [ ] The inventory assertion is a baseline, not proof that a future rebuild preserves every cross-table trigger or every FK. Before writing a rebuild migration, enumerate all `sqlite_master` triggers/indexes and every table FK referencing `commission_allocations`, including triggers attached to other tables that query it.
+- [ ] The V3 CHECK/insert-guard migration is still not authored. Do not run it against the shared D1 database. First prove a populated disposable migration sequence and preservation of all dependent objects.
