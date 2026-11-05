@@ -2121,3 +2121,7 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Extend adversarial coverage to tampered reserve rows and invalid registration ancestry states; then review the complete preview/settlement boundary before any writer work.
 
 - [x] Evidence reader now cross-checks route-intent, journey-session and fulfilled-evidence counts against the joined intent row; orphan journey/evidence records or an intent without its joined journey fail closed instead of being treated as an ordinary sale.
+
+- [x] Added Worker/local-D1 adversarial test that alters the referral reserve amount after disabling only the test database's immutability trigger; the read-only preview must return `reserve_mismatch`.
+- [x] Strengthened no-write assertions from row counts to deterministic snapshots of order, allocation, reserve, component-accrual and reward financial facts, checking before/after each valid and rejected preview call.
+- [ ] Add a dedicated D1 fixture with a held/reversed registration edge and verify the ancestry reader rejects it; then rerun the complete CI gate.
