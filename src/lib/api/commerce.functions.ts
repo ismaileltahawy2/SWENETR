@@ -11,7 +11,7 @@ import { createCanonicalProductKey } from "../commerce/canonical-product-identit
 import { getCurrencyMinorDigits } from "../commerce/currency-minor-units";
 import { calculateMerchantListedOrderPrice } from "../commerce/merchant-listed-price";
 import { matchesOrderPlacementRequest } from "../commerce/order-placement-idempotency";
-import { persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
+import { findExistingCurrencyConversionForRetry, persistCurrencyConversion, type CurrencyConversionDatabase } from "../commerce/currency-conversion-writer";
 import { majorToMinorUnits } from "../commerce/major-to-minor-units";
 import { calculateTargetMinorUnits } from "../commerce/currency-conversion-arithmetic";
 import { summarizeTahawyAggregationByCurrencyContext } from "../commerce/tahawy-aggregation";
