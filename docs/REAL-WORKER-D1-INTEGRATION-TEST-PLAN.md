@@ -152,3 +152,15 @@ The local D1 migration smoke script now also asserts all 0153 order snapshot col
 Extended the actual local Worker/D1 RPC harness to call `getOwnerLegacyOrderCommissionSnapshotGapPreview` as a non-owner and the configured owner. The non-owner is denied; the owner can read the paginated inventory. Before/after snapshots compare order count and commission allocation/reserve/reward/surplus ledger counts; the preview must leave all values unchanged.
 
 Exact branch head `8c4379c3823a8874839fee4092890770f02b4b47` passed CircleCI, including this RPC case. This proves the local Worker access boundary and no-write behavior only; it does not inspect or modify production orders.
+
+
+## Historical restatement preview RPC authorization and no-write verification (2026-11-05)
+
+Extended the built Worker/D1 harness to verify:
+- non-owner cannot read the paginated historical 1% → 2.5% batch preview;
+- configured owner can read it;
+- non-owner cannot create a persisted preview record;
+- owner request for a nonexistent source allocation fails closed;
+- before/after counts for allocation, preview header/component, reserve, and beneficiary/surplus ledgers remain identical.
+
+Exact branch head `d9933d2e16109693de4d992fd1cf8fe4f724108e` passed CircleCI, including the actual Worker/D1 RPC harness. This test has no legacy v1 source allocation in the fixture, so it verifies authorization, missing-source rejection, and no-write behavior—not a populated historical restatement calculation.
