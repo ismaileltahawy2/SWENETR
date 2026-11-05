@@ -2207,3 +2207,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Financial boundary is explicit: no receivable/payable writes by this endpoint, cash collection is `null`/unverified rather than falsely asserted as zero, and posting/collection/settlement are disabled.
 - Added static security coverage and adaptation checks for authorization, pagination, filtering, and read-only behavior. Exact-head CircleCI was pending at the time of this register update.
 - Full-project totals require walking every page; current response aggregates are page-scoped only.
+
+
+## 2026-11-05 — Persisted preview-only historical restatement records
+
+- Added owner-only POST `createOwnerCommissionRateRestatementPreview`. It validates a fulfilled order and non-terminal immutable v1 source allocation, calculates the exact 1% → 2.5% delta, and persists the preview header plus five source/target component snapshots in one D1 batch.
+- Deterministic source/target idempotency plus unique constraints protect duplicate/concurrent calls. Success requires the reconciliation view to report five components and `balanced`; incomplete existing previews are never overwritten.
+- The endpoint writes only to the two preview tables. It creates no buyer receivable, cash collection, commission allocation, reserve, reward, beneficiary payable, TAHAWY accrual, payout, or settlement. Cash evidence remains unverified/null.
+- Added static security and adaptation checks for the owner gate, source eligibility, atomicity, idempotency and preview-only write boundary. Exact-head CI pending at this checkpoint.
