@@ -213,6 +213,22 @@ test("V3 evidence contract binds the three approved paths to the order and the c
   expect(snapshot.snapshotCanonicalMaterial).not.toContain("horizontal_customer");
 });
 
+test("V3 settlement evidence rejects accepted-order preflight snapshots as fulfillment proof", () => {
+  const preflight = validV3OrderEvidence();
+  preflight.verticalMerchant = {
+    ...preflight.verticalMerchant,
+    source: "referral_tree_edges.role_bound.merchant.accepted_preflight",
+  };
+  expect(() => validateReferralV3OrderEvidence(preflight)).toThrow(/approved fulfilled-order source/);
+
+  const routePreflight = validV3OrderEvidence();
+  routePreflight.horizontalMerchant = {
+    ...routePreflight.horizontalMerchant,
+    source: "stockout_route_order_intents.accepted_order_preflight",
+  };
+  expect(() => validateReferralV3OrderEvidence(routePreflight)).toThrow(/approved fulfilled-order source/);
+});
+
 test("V3 evidence contract rejects customer horizontal referrals and unknown attribution paths", () => {
   const unsupported = {
     ...validV3OrderEvidence(),
