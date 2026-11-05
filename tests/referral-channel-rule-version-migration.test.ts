@@ -783,6 +783,19 @@ test("V3 horizontal merchant database reader verifies and orders persisted route
     tamperedSnapshotDb, "db-order", "db-allocation", "db-executor",
   );
   expect(tamperedSnapshot.evidence.state).toBe("unverified");
+
+  const mismatchedIntentDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [{ ...row, intentTerminalHopId: "different-hop" } as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const mismatchedIntent = await loadReferralV3HorizontalMerchantEvidence(
+    mismatchedIntentDb, "db-order", "db-allocation", "db-executor",
+  );
+  expect(mismatchedIntent.evidence.state).toBe("unverified");
 });
 
 test("V3 horizontal merchant evidence binds the verified persisted route and excludes the executor", async () => {
