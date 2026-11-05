@@ -2,12 +2,13 @@ import { createFileRoute } from "@tanstack/react-router";
 import { startTransition, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { listProducts, listPublicStockoutRouteOptions, placeOrder, startStockoutRouteJourney, getPublicStats, listPublicMerchants } from "@/lib/api/commerce.functions";
 import { PRODUCT_CATEGORIES } from "@/lib/product-categories";
+import { calculateBuyerPaidCommissionOrderPrice } from "@/lib/commerce/buyer-paid-commission-pricing";
 import languageCatalog from "@/data/languages.json";
 
 type PublicMerchant = { full_name: string; product_count: number };
 type PublicStockoutRoute = { route_id: string; terminal_route_id: string; receiving_product_id: string; original_product_title: string; original_merchant_name: string; attempt_no: number; hop_count: number };
 function listedPriceMinor(priceMinor: number): number {
-  // Display the merchant's recorded price without adding SWENETR commission.
+  // Display the merchant's recorded price; the buyer commission is a separate fee line.
   return priceMinor;
 }
 type Product = {
@@ -231,6 +232,7 @@ function HomePage() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [orderQuantity, setOrderQuantity] = useState(1);
   const orderIdempotencyKey = useRef<string | null>(null);
   const [hasOrderIdempotencyKey, setHasOrderIdempotencyKey] = useState(false);
   const pendingOrderProductId = useRef<string | null>(null);
@@ -285,6 +287,14 @@ function HomePage() {
   }, [language, localeReady]);
   const copy = COPY[language] || COPY.en;
   const t = (arabic: string, english: string) => (language === "ar" ? arabic : english);
+  const buyerFeePreview = useMemo(() => {
+    if (!selectedProduct) return null;
+    try {
+      return calculateBuyerPaidCommissionOrderPrice(selectedProduct.price_minor, orderQuantity);
+    } catch {
+      return null;
+    }
+  }, [selectedProduct, orderQuantity]);
   const languageNames = useMemo(
     () => new Intl.DisplayNames([language], { type: "language" }),
     [language],
@@ -405,6 +415,7 @@ function HomePage() {
       return;
     }
     setSelectedProduct(null);
+    setOrderQuantity(1);
   }
 
   async function handleOrder(event: FormEvent<HTMLFormElement>) {
@@ -477,7 +488,11 @@ function HomePage() {
         },
       });
       if (result.ok) {
-        setMessage(`${result.message} رقم الطلب: ${result.orderId}`);
+        const buyerFeeSummary = result.buyerCommissionMinor !== null && result.buyerCommissionMinor !== undefined
+          && result.buyerPayableTotalMinor !== null && result.buyerPayableTotalMinor !== undefined
+          ? ` ${t("عمولة المشتري:", "Buyer commission:")} ${money(result.buyerCommissionMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG")} · ${t("الإجمالي:", "Total:")} ${money(result.buyerPayableTotalMinor, result.currency, language === "ar" ? "ar-EG" : "en-EG")}`
+          : "";
+        setMessage(`${result.message}${buyerFeeSummary} رقم الطلب: ${result.orderId}`);
         orderIdempotencyKey.current = null;
         pendingOrderProductId.current = null;
         setHasOrderIdempotencyKey(false);
@@ -762,7 +777,7 @@ function HomePage() {
                     </strong>
                     <button
                       disabled={product.stock < 1}
-                      onClick={() => { setSelectedProduct(product); }}
+                      onClick={() => { setOrderQuantity(1); setSelectedProduct(product); }}
                     >
                       {product.stock < 1
                         ? t("نفد المخزون", "Out of stock")
@@ -1050,7 +1065,8 @@ function HomePage() {
                     required
                     min="1"
                     max={Math.min(100, selectedProduct.stock)}
-                    defaultValue="1"
+                    value={orderQuantity}
+                    onChange={(event) => setOrderQuantity(Math.max(1, Math.min(100, Number(event.target.value) || 1)))}
                   />
                 </label>
                 <label>
@@ -1058,7 +1074,25 @@ function HomePage() {
                   <input name="referralCode" maxLength={80} placeholder="SW-REF..." />
                 </label>
               </div>
-              <button className="sw-button sw-button-gold sw-submit" disabled={busy}>
+              {buyerFeePreview ? (
+                <div className="sw-commission-breakdown" aria-live="polite">
+                  <div>
+                    <span>{t("إجمالي سعر التاجر", "Merchant subtotal")}</span>
+                    <strong>{money(buyerFeePreview.grossSaleMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                  </div>
+                  <div>
+                    <span>{t("عمولة SWENETR 2.5% — يتحملها المشتري", "SWENETR commission 2.5% — paid by buyer")}</span>
+                    <strong>{money(buyerFeePreview.buyerCommissionMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                  </div>
+                  <div className="sw-commission-total">
+                    <span>{t("إجمالي ما سيدفعه المشتري", "Buyer payable total")}</span>
+                    <strong>{money(buyerFeePreview.buyerPayableTotalMinor, selectedProduct.currency, language === "ar" ? "ar-EG" : "en-EG")}</strong>
+                  </div>
+                </div>
+              ) : (
+                <p className="sw-form-foot">{t("تعذر حساب إجمالي الطلب ضمن النطاق المالي الآمن.", "The order total is outside the safe calculation range.")}</p>
+              )}
+              <button className="sw-button sw-button-gold sw-submit" disabled={busy || !buyerFeePreview}>
                 {busy
                   ? t("جارٍ تسجيل الطلب...", "Submitting request...")
                   : t("تأكيد طلب غير مدفوع", "Submit unpaid order request")}
