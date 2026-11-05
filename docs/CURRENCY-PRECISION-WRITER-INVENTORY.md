@@ -335,7 +335,7 @@ Additional migration-level inspection establishes the current source/derived rec
 Migration design must therefore cover the source roots and preserve inherited lineage across derived ledgers. Avoid redundantly adding independent registry-version columns to every child ledger unless a specific query/retention requirement justifies it. Clean-install and populated-database tests must verify historical rows remain readable as `legacy_unknown` without changing any amount, currency, or existing precision snapshot.
 ## SIX List One attachment inspection — 2026-11-05
 
-Inspected the user-supplied `list-one.xml` as source evidence (not yet an authenticated upstream download): publication date 2026-09-17; 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. XML parsed successfully: 280 rows, 277 with codes, 3 without codes, 178 unique codes, and no duplicate-code precision conflicts. Minor-unit distribution: 31 zero-digit rows, 224 two-digit rows, 7 three-digit rows, 2 four-digit rows, and 13 N.A. rows. Ten coded entries carry the IsFund marker. EGP is listed with numeric code 818 and 2 minor units.
+Re-opened the user-supplied Library file `list-one.xml` as original raw bytes (not yet an authenticated upstream download): publication date 2026-09-17; 47,491 bytes; SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`. The hash matches the previously recorded artifact; a fresh direct byte comparison with the SIX origin remains unavailable. XML parsed successfully: 280 rows, 277 with codes, 3 without codes, 178 unique codes, and no duplicate-code precision conflicts. Minor-unit distribution: 31 zero-digit rows, 224 two-digit rows, 7 three-digit rows, 2 four-digit rows, and 13 N.A. rows. Ten coded entries carry the IsFund marker. EGP is listed with numeric code 818 and 2 minor units.
 
 Do not treat this as activation or as an exhaustive commerce currency allowlist. Missing code, N.A., fund, precious-metal, testing, no-currency, bond/accounting and reference entries require explicit classification. The raw XML remains user-supplied evidence and is not committed to the repository pending redistribution clearance. No database or financial write occurred.
 ## Intl drift finding — 2026-11-05
@@ -588,3 +588,8 @@ This checkpoint narrows and updates several earlier observations. It is not a cl
 - Select an authoritative dataset and document source, version, update cadence, licensing/redistribution permission, and effective-date policy.
 - Design additive immutable release/entry tables and source-time provenance only after the source decision; preserve legacy rows as `legacy_unknown`.
 - Add clean-install and populated pre-migration upgrade tests, writer/read-path compatibility, retry equality, and mismatch/fail-closed tests before any activation.
+
+
+### Raw-byte revalidation note — 2026-11-05
+
+The same Library artifact was materialized without conversion and re-hashed in the current audit. SHA-256 and byte length match the prior record exactly. XML parsing confirms no conflicting code→numeric-code or code→minor-unit mappings. This closes the retained-file integrity/reproducibility check, but not independent origin authentication, licensing, or activation. The 13 Node v22.16.0 / ICU 77.1 mismatches remain diagnostic-only; Bun and the Cloudflare Worker runtime must be measured separately before any resolver replacement.
