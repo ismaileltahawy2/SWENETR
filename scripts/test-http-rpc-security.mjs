@@ -1223,6 +1223,18 @@ VALUES
   if (tamperedReserveStateAfter !== tamperedReserveStateBefore) {
     throw new Error("Rejected tampered-reserve preview changed financial facts.");
   }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER trg_commission_component_accrual_facts_immutable; UPDATE commission_component_accruals SET idempotency_key='tampered-component-key' WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND component_key='referral_tree';"]);
+  const tamperedAccrualStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const tamperedAccrualPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (tamperedAccrualPreview.response.status >= 500 || !tamperedAccrualPreview.body.includes("component_accrual_mismatch")
+    || tamperedAccrualPreview.body.includes("readOnly")) {
+    throw new Error("Tampered referral component idempotency key was not rejected: " + tamperedAccrualPreview.body.slice(0, 1200));
+  }
+  const tamperedAccrualStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (tamperedAccrualStateAfter !== tamperedAccrualStateBefore) {
+    throw new Error("Rejected tampered-accrual preview changed financial facts.");
+  }
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_session_update_guard;"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "UPDATE stockout_route_chain_sessions SET path_snapshot_json='{}' WHERE order_id='" + multiHopOrderId + "';"]);
   const corruptedSnapshotStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
