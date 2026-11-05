@@ -334,9 +334,9 @@ See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-mig
 
 ## Latest working-branch verification — 2026-11-05
 
-- Exact branch head: `b6f44548859d3bf42ad04f6656c5a8c1a1161f84`.
+- Exact branch head at this checkpoint: `49b4cdc7072ac82822ee3de61612afd10b0162cc`.
 - Exact-head combined status: CircleCI `ci/circleci: verify = success`.
-- This commit contains documentation-only reconciliation updates for PR migration collisions and commission-policy/order-pricing gaps. It does not change application runtime, schema, migration files, financial balances, or deployment state.
+- This checkpoint includes buyer-paid 2.5% order snapshots, an owner-only persisted/read-only historical restatement preview workflow, batch pagination, and corresponding static security/adaptation checks. It does not establish live Worker/D1 concurrency, production migration, payment collection, payouts, or financial restatement.
 - The PR matrix is a point-in-time snapshot. Recheck every PR head/base and status before any integration decision.
 
 
