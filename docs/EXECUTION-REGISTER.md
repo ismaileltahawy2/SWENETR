@@ -2571,3 +2571,13 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] Do not wire the current V3 pure arithmetic directly into the writer: doing so without four authoritative evidence resolvers and a four-component reserve/reclassification contract could create false absence, cross-channel transfers, or an unreplayable allocation.
 - [ ] Documentation commit `2314097f2218542b2e2c5f104281422e3cbdd78c`; CircleCI `ci/circleci: verify` was **pending** at the last status check. No test success is claimed for this commit.
 - [ ] No production migration, reserve release, settlement, payout, historical restatement, or deployment was performed.
+
+
+## V3 order-bound evidence contract checkpoint — 2026-11-06
+
+- [x] Added `src/lib/commerce/referral-v3-order-evidence.ts` with a typed four-subpath contract: vertical merchant, vertical customer, horizontal merchant, horizontal customer. Each result is bound to the same order and the correct merchant/customer principal.
+- [x] A `verified_absent` result is accepted only with an authoritative-complete source, at least one unique evidence/query ID, and a snapshot digest. Empty evidence, missing digest, role mismatch, order mismatch, and unverified evidence claiming completeness fail closed.
+- [x] The validator returns canonical snapshot material only; it deliberately does not pretend to compute a cryptographic digest. The persistence adapter must hash and store it with the allocation.
+- [ ] The contract is not a database loader and is not wired into fulfillment, reserve construction, settlement, replay, or any financial writes. Four authoritative data-source loaders and identity-bound SQL queries remain required.
+- [ ] A dedicated test-file creation attempt was blocked by the GitHub tool safety gate; no tests are claimed for this new validator yet. Run the relevant suite locally/CI after adding permitted tests.
+- [ ] Existing V1/V2 runtime and migration constraints remain unchanged. No V3 allocation is active; no production migration, settlement, reserve release, payout, restatement, or deployment was performed.
