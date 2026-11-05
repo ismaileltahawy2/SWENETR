@@ -1181,7 +1181,7 @@ VALUES
   if (!fulfilledRetryState.includes("fulfilled|1|4|1")) throw new Error("Fulfillment retry duplicated allocation/event or changed stock: " + fulfilledRetryState);
   console.log("[http-rpc-security] fulfillment created one commission allocation; retry was idempotently denied.");
 
-  const previewStateQuery = "SELECT (SELECT group_concat(v,';') FROM (SELECT id||':'||status||':'||commission_basis_minor AS v FROM orders ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||gross_minor||':'||commission_minor||':'||project_share_minor||':'||referral_share_minor||':'||association_pool_minor||':'||status AS v FROM commission_allocations ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason||':'||status AS v FROM commission_reserves ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||status AS v FROM commission_component_accruals ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM referral_tree_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards ORDER BY id))||'#'||(SELECT COUNT(*) FROM budget_surplus_entries);";
+  const previewStateQuery = "SELECT (SELECT group_concat(v,';') FROM (SELECT id||':'||status||':'||commission_basis_minor AS v FROM orders ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||gross_minor||':'||commission_minor||':'||project_share_minor||':'||referral_share_minor||':'||association_pool_minor||':'||status AS v FROM commission_allocations ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||bucket_key||':'||amount_minor||':'||reason||':'||status AS v FROM commission_reserves ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||allocation_id||':'||component_key||':'||amount_tahawy||':'||status AS v FROM commission_component_accruals ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM referral_tree_rewards ORDER BY id))||'#'||(SELECT group_concat(v,';') FROM (SELECT id||':'||amount_minor||':'||status AS v FROM transaction_referral_rewards ORDER BY id))||'#'||(SELECT COUNT(*) FROM budget_surplus_entries)||'#'||(SELECT group_concat(id||':'||status,';') FROM commission_referral_settlements)||'#'||(SELECT COUNT(*) FROM commission_reserve_reclassifications);";
   const previewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const nonOwnerReferralPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-merchant-b" });
   if (nonOwnerReferralPreview.response.status >= 500
@@ -1273,22 +1273,22 @@ VALUES
     throw new Error("Rejected missing-event preview changed financial facts.");
   }
   console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot and missing fulfillment event without financial writes.");
-  const fulfilledAllocationId = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill' LIMIT 1;"]).match(/"results"\s*:\s*\[\s*\{\s*"id"\s*:\s*"([^"]+)"/)?.[1];
-  if (!fulfilledAllocationId) throw new Error("Could not resolve the fulfilled allocation for existing-reward guard test.");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
-    "INSERT INTO transaction_referral_rewards (id,allocation_id,order_id,beneficiary_merchant_id,referred_to_merchant_id,amount_minor,currency,rule_version,eligibility_snapshot,status) VALUES ('rpc-preview-existing-reward','" + fulfilledAllocationId + "','rpc-order-fulfill','rpc-merchant-b','rpc-merchant-a',1,'EGP','transaction-referral-v1','test-only-existing-held-reward','held');"]);
-  const existingRewardStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
-  const existingRewardPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
-  if (existingRewardPreview.response.status >= 500 || !existingRewardPreview.body.includes("settlement_already_materialized")
-    || existingRewardPreview.body.includes("readOnly")) {
-    throw new Error("Preview did not fail closed when a referral reward was already materialized: " + existingRewardPreview.body.slice(0, 1200));
+    "INSERT INTO commission_referral_settlements (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot,status) SELECT 'rpc-preview-existing-settlement',a.id,o.id,cr.id,'rpc-preview-existing-settlement',a.currency,'test-only-existing-settlement','preparing' FROM commission_allocations a JOIN orders o ON o.id=a.order_id JOIN commission_reserves cr ON cr.allocation_id=a.id AND cr.bucket_key='referral' WHERE o.id='rpc-order-fulfill' AND o.status='fulfilled' AND a.rule_version='commission-split-v2-50-20-20-10';"]);
+  const seededSettlement = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT status FROM commission_referral_settlements WHERE id='rpc-preview-existing-settlement';"]);
+  if (!seededSettlement.includes("preparing")) throw new Error("Could not seed a valid preparing referral settlement for the materialization guard test.");
+  const existingSettlementStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const existingSettlementPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (existingSettlementPreview.response.status >= 500 || !existingSettlementPreview.body.includes("settlement_already_materialized")
+    || existingSettlementPreview.body.includes("readOnly")) {
+    throw new Error("Preview did not fail closed when a referral settlement was already materialized: " + existingSettlementPreview.body.slice(0, 1200));
   }
-  const existingRewardStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
-  if (existingRewardStateAfter !== existingRewardStateBefore) {
-    throw new Error("Preview against an already materialized referral ledger changed financial facts.");
+  const existingSettlementStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (existingSettlementStateAfter !== existingSettlementStateBefore) {
+    throw new Error("Preview against an already materialized settlement changed financial facts.");
   }
-  console.log("[http-rpc-security] referral preview refuses to produce a fresh plan when reward ledger rows already exist.");
+  console.log("[http-rpc-security] referral preview refuses to produce a fresh plan when a settlement header already exists.");
 
   const failedFulfillment = await postServerFunction(id, { orderId: "rpc-order-fulfill-failure", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (failedFulfillment.response.status >= 500 || !(failedFulfillment.okValue?.t === 2 && failedFulfillment.okValue?.s === 3)) {
