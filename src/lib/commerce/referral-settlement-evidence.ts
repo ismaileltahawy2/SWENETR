@@ -12,11 +12,28 @@ export type ReferralSettlementEvidenceBundle = {
     id: string;
     orderId: string;
     currency: string;
-    status: string;
     referralShareMinor: number;
     referralTreeShareMinor: number;
     transactionReferralShareMinor: number;
     ruleVersion: string;
+  };
+  componentAccruals: Array<{
+    componentKey: "referral_tree" | "transaction_referral";
+    allocationId: string;
+    orderId: string;
+    currency: string;
+    status: string;
+    amountMinor: number;
+    ruleVersion: string;
+  }>;
+  referralReserve: {
+    id: string;
+    allocationId: string;
+    bucketKey: string;
+    reason: string;
+    status: string;
+    amountMinor: number;
+    currency: string;
   };
   journey: {
     orderId: string;
@@ -28,36 +45,51 @@ export type ReferralSettlementEvidenceBundle = {
     fulfilledEvidenceTerminalHopId: string;
     fulfilledEvidenceSnapshotSha256: string;
   } | null;
-  referralReserve: {
-    allocationId: string;
-    amountMinor: number;
-    status: string;
-  };
   attribution: VerifiedReferralAttributionInput;
 };
 
 export type ValidatedReferralSettlementEvidence =
-  | { ok: true; orderId: string; allocationId: string; journeySessionId: string | null; ruleVersion: string }
-  | { ok: false; reason: "order_not_fulfilled" | "allocation_mismatch" | "currency_mismatch" | "allocation_not_held" | "referral_pool_mismatch" | "reserve_mismatch" | "journey_mismatch" };
+  | { ok: true; orderId: string; allocationId: string; reserveId: string; journeySessionId: string | null; ruleVersion: string }
+  | { ok: false; reason: "order_not_fulfilled" | "allocation_mismatch" | "currency_mismatch" | "component_accrual_mismatch" | "referral_pool_mismatch" | "reserve_mismatch" | "journey_mismatch" };
 
 const fail = (reason: Exclude<ValidatedReferralSettlementEvidence, { ok: true }>["reason"]): ValidatedReferralSettlementEvidence => ({ ok: false, reason });
 
 /**
  * Validate a server-loaded evidence bundle before building any entitlement plan.
- * The caller must query every field from trusted storage in a consistent D1
- * read boundary. This function writes nothing and deliberately rejects partial
- * journey evidence instead of silently treating it as an ordinary sale.
+ * The caller must load all facts from trusted storage and bind them to one order.
+ * This function writes nothing and rejects partial journey evidence rather than
+ * silently treating a malformed route-aware order as an ordinary sale.
  */
 export function validateReferralSettlementEvidence(
   evidence: ReferralSettlementEvidenceBundle,
 ): ValidatedReferralSettlementEvidence {
-  const { order, allocation, journey, referralReserve, attribution } = evidence;
+  const { order, allocation, componentAccruals, referralReserve, journey, attribution } = evidence;
   if (!order || order.status !== "fulfilled") return fail("order_not_fulfilled");
   if (!allocation || allocation.orderId !== order.id || !allocation.id) return fail("allocation_mismatch");
-  if (allocation.currency !== order.currency || referralReserve?.allocationId !== allocation.id) {
-    return fail("currency_mismatch");
-  }
-  if (allocation.status !== "held") return fail("allocation_not_held");
+  if (
+    allocation.currency !== order.currency
+    || referralReserve?.allocationId !== allocation.id
+    || referralReserve.currency !== allocation.currency
+  ) return fail("currency_mismatch");
+
+  const expectedComponents = new Map([
+    ["referral_tree", allocation.referralTreeShareMinor],
+    ["transaction_referral", allocation.transactionReferralShareMinor],
+  ]);
+  if (
+    componentAccruals.length !== 2
+    || componentAccruals.some((item) =>
+      item.allocationId !== allocation.id
+      || item.orderId !== order.id
+      || item.currency !== allocation.currency
+      || item.status !== "held"
+      || item.ruleVersion !== allocation.ruleVersion
+      || !expectedComponents.has(item.componentKey)
+      || item.amountMinor !== expectedComponents.get(item.componentKey)
+    )
+    || new Set(componentAccruals.map((item) => item.componentKey)).size !== 2
+  ) return fail("component_accrual_mismatch");
+
   if (
     !Number.isSafeInteger(allocation.referralShareMinor) || allocation.referralShareMinor < 0
     || !Number.isSafeInteger(allocation.referralTreeShareMinor) || allocation.referralTreeShareMinor < 0
@@ -67,8 +99,12 @@ export function validateReferralSettlementEvidence(
     || attribution.referralTreeShareMinor !== allocation.referralTreeShareMinor
     || attribution.transactionReferralShareMinor !== allocation.transactionReferralShareMinor
   ) return fail("referral_pool_mismatch");
+
   if (
-    referralReserve.status !== "held"
+    !referralReserve.id
+    || referralReserve.bucketKey !== "referral"
+    || referralReserve.reason !== "held_for_review"
+    || referralReserve.status !== "reserved"
     || !Number.isSafeInteger(referralReserve.amountMinor)
     || referralReserve.amountMinor !== allocation.referralShareMinor
   ) return fail("reserve_mismatch");
@@ -92,6 +128,7 @@ export function validateReferralSettlementEvidence(
     ok: true,
     orderId: order.id,
     allocationId: allocation.id,
+    reserveId: referralReserve.id,
     journeySessionId: journey?.sessionId ?? null,
     ruleVersion: allocation.ruleVersion,
   };
