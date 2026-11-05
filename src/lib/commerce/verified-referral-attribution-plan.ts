@@ -39,7 +39,12 @@ export function buildVerifiedReferralAttributionPlan(
   const rootToLeafUserIds = input.ancestry.ok
     ? input.ancestry.rootToLeafUserIds
     : [];
-  const horizontalReferrers = deriveHorizontalRouteReferrers(input.fulfilledJourneyHops);
+  // Ordinary fulfilled orders have no stockout journey. An empty persisted-hop
+  // set means no horizontal beneficiaries; a non-empty set must pass the full
+  // ordered-chain validator.
+  const horizontalReferrers = input.fulfilledJourneyHops.length === 0
+    ? []
+    : deriveHorizontalRouteReferrers(input.fulfilledJourneyHops);
   const verifiedEligibleMerchantIds = horizontalReferrers.map((item) => item.merchantId);
 
   return buildReferralSettlementPlan({
