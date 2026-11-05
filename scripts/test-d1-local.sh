@@ -83,7 +83,7 @@ printf '%s' "$GUARD_CHECK" | grep -Fq "$GUARD_NAME" || {
 
 
 # Commission-policy schema smoke checks. These run only against the local test D1.
-for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version; do
+for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction_referral_share_minor commission_tahawy project_share_tahawy referral_tree_share_tahawy transaction_referral_share_tahawy association_share_tahawy tahawy_rule_version referral_channel_rule_version; do
   COLUMN_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('commission_allocations') WHERE name='$COLUMN';")"
   printf '%s\n' "$COLUMN_CHECK"
   printf '%s' "$COLUMN_CHECK" | grep -Fq "$COLUMN" || {
