@@ -107,10 +107,16 @@ test("fulfilled orders allocate the commission once and reserve unverified share
   const start = api.indexOf("export const updateOrderStatus");
   const end = api.indexOf("export const submitPublicMessage", start + 1);
   const handler = api.slice(start, end);
-  expect(api).toContain("calculateCommissionAllocation");
+  // New fulfillment must use the owner-approved 2.5% rate and 50/20/20/10
+  // components. The deprecated 1% / 50-40-10 helper is compatibility-only.
+  expect(api).toContain("calculateCurrentCommissionFee");
   expect(api).toContain("calculateFixedCommissionComponents");
+  expect(api).toContain("calculateCurrentCommissionTahawy");
+  expect(api).toContain("splitCommissionTahawy");
   expect(api).toContain("distributeAssociationPool");
-  expect(handler).toContain("calculateCommissionAllocation(order.commission_basis_minor)");
+  expect(handler).toContain("calculateCurrentCommissionFee(order.commission_basis_minor)");
+  expect(handler).toContain("calculateFixedCommissionComponents(commissionFee.commissionMinor)");
+  expect(handler).toContain("splitCommissionTahawy(calculateCurrentCommissionTahawy(BigInt(order.commission_basis_minor)))");
   expect(handler).toContain("commission_basis_minor=?");
   expect(handler).toContain("INSERT INTO commission_allocations");
   expect(handler).toContain('"commission:"+order.id');
