@@ -74,7 +74,7 @@ For a SWENETR balance, the account holder may choose:
 
 ## Mandatory acceptance tests
 - A 1,000 EGP qualifying sale with 10 EGP commission allocates 5 EGP project, 2 EGP tree, 2 EGP transaction referral and 1 EGP Association.
-- Multi-level tree tests verify every parent receives half the child entitlement and the tree sums exactly to its 20% component.
+- Multi-level tree tests verify root-to-leaf weights 1:2:4… (each lower level receives twice the immediately higher level) and exact conservation of the 20% component.
 - Transaction-referral tests prove equal distribution among eligible distinct merchants.
 - Association tests prove equal distribution among merchants sharing verified product identity for any merchant count.
 - Missing/unverified codes, ambiguous attribution, confirmed no-entitlement, odd minor units, duplicate listings and idempotent retries are covered.
