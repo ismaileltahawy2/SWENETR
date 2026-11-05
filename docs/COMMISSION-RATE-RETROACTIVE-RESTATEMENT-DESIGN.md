@@ -177,3 +177,10 @@ Added `createOwnerCommissionRateRestatementPreview` as a POST endpoint that can 
 - Added a static security test and adaptation check for owner authorization, source eligibility, deterministic idempotency, atomic preview-only writes, and the no-financial-posting boundary.
 
 This is a persisted **calculation record**, not execution of the historical 1% → 2.5% restatement. The actual append-only receivable/distribution/reversal ledgers remain unimplemented and gated.
+
+
+## Legacy order snapshot-gap inventory — 2026-11-05
+
+Added owner-only GET `getOwnerLegacyOrderCommissionSnapshotGapPreview`. It pages orders with `commission_snapshot_required=0`, returns status counts and privacy-minimized order/merchant/gross/allocation metadata, and marks pending/accepted orders as requiring manual review. It does not expose customer phone/address, recalculate any fee, write a preview/financial ledger, or enable fulfillment, collection or settlement. Cash evidence is explicitly `null`/unverified.
+
+This is an inventory aid, not an automatic migration. Legacy orders remain unchanged and snapshot provenance remains `legacy_unknown`. Any decision to complete, cancel, or restate a legacy accepted order requires case-level evidence and owner approval; no bulk backfill is permitted by this endpoint.
