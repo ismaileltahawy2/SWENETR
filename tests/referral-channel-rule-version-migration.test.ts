@@ -260,9 +260,9 @@ test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:
 test("V3 settlement plan holds an uncertain mechanism and never cross-transfers its pool", () => {
   const evidence = {
     ...validV3OrderEvidence(),
-    verticalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"]),
     horizontalCustomer: v3Evidence("unverified", "v3-customer"),
   };
   const plan = buildReferralV3SettlementPlan({
