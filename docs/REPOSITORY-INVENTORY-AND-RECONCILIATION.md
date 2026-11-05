@@ -384,3 +384,21 @@ This is a separate comparison from the prior table. Each PR head was compared wi
 - The within-PR-base matrix above remains useful for each PR's internal stack position, but it must not be mistaken for compatibility with the current working branch.
 
 **Disposition:** no branch retargeting, rebase, merge, cherry-pick, or deletion was performed. Select one canonical working branch and port only reviewed changes with migration/test reconciliation.
+
+
+## Follow-up PR source review — legacy commission snapshot chain (2026-11-05)
+
+Reviewed exact changed-file lists and the relevant policy/runtime sources for PRs #50, #51, #52, #29, #30 and #35.
+
+| PR | Source change | Current-branch compatibility | Disposition |
+|---|---|---|---|
+| #50 | Adds `commission-policy.ts` for 2.5% ordinary sale / 10% auction, but divides the ordinary commission 50% buyer / 50% seller | Conflicts with the explicit owner decision that the buyer pays the entire commission; current branch uses immutable payer rule `commission-payer-v1-buyer-full-fee` and seller fee zero | Do not merge; retain as historical proposal, port only any auction-specific requirements after a separate policy review |
+| #51 | Adds migration 0137 for order payer snapshots, dependent on #50's split policy | Competing snapshot schema and payer economics; current branch has migration 0153 and distinct versioned snapshot columns | Do not apply alongside current migration; compare schema and preserve the buyer-only rule |
+| #52 | Runtime integration of #50/#51; its imported policy computes half buyer / half seller charges | Direct policy conflict; current `placeOrder` calculates the entire 2.5% as buyer fee and records seller commission as zero | Superseded as an integration path; do not merge or cherry-pick wholesale |
+| #29 | Standalone project-price uplift calculator | Not required by buyer-paid commission model; merchant listed gross remains unchanged | Review for unrelated utility only; no commission-price uplift |
+| #30 | Applies legacy 1% project uplift through order pricing and migration 0014/0015 | Conflicts with separate buyer-paid fee and the prohibition on automatically increasing merchant-listed price | Obsolete for commission pricing; do not merge |
+| #35 | Broad early commerce baseline, including project pricing, initial schema and CI changes | Its history is far behind current branch and includes superseded pricing/schema contracts | Historical baseline only; port isolated missing requirements after diff review |
+
+**Important:** Current branch implementation is versioned as ordinary-sale policy v4 / rate v2 250bp / payer v1 buyer-full-fee / split v2 50-20-20-10. It leaves `orders.total_minor` as merchant gross, stores the fee separately, and returns a distinct buyer payable total. This is not evidence that auction commission is implemented; auction remains a separate subsystem and needs its own approved transaction/payer/snapshot lifecycle.
+
+No PR was merged, closed, force-pushed, or deleted as part of this review. All six remain open Drafts until a deliberate owner-directed cleanup or integration decision.
