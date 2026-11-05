@@ -118,7 +118,9 @@ function createSourceFixtureSchema() {
       ('allocation-association', 'order-fulfilled', 'EGP',
        'commission-split-v2-50-20-20-10', '2500'),
       ('allocation-pending', 'order-pending', 'EGP',
-       'commission-split-v2-50-20-20-10', '0');
+       'commission-split-v2-50-20-20-10', '0'),
+      ('allocation-association-pending', 'order-pending', 'EGP',
+       'commission-split-v2-50-20-20-10', '2500');
 
     INSERT INTO referral_tree_rewards (
       id, allocation_id, order_id, beneficiary_user_id, child_user_id,
@@ -144,15 +146,23 @@ function createSourceFixtureSchema() {
       'association-minor-reward', 'allocation-association',
       'order-fulfilled', 'association-beneficiary', 200, 'EGP'
     );
+    INSERT INTO association_pool_rewards (
+      id, allocation_id, order_id, merchant_id, amount_minor, currency
+    ) VALUES (
+      'association-minor-pending', 'allocation-association-pending',
+      'order-pending', 'association-beneficiary', 200, 'EGP'
+    );
 
     INSERT INTO association_reward_tahawy (
       id, allocation_id, order_id, merchant_id, matched_product_id,
       amount_tahawy, currency, rule_version, eligibility_snapshot, status
     ) VALUES (
-      'association-held', 'allocation-association', 'order-fulfilled',
+      ('association-held', 'allocation-association', 'order-fulfilled',
       'association-beneficiary', 'product-1', '2500', 'EGP',
-      'commission-split-v2-50-20-20-10', '{}', 'held'
-    );
+      'commission-split-v2-50-20-20-10', '{}', 'held'),
+      ('association-pending-order', 'allocation-association-pending', 'order-pending',
+      'association-beneficiary', 'product-1', '2500', 'EGP',
+      'commission-split-v2-50-20-20-10', '{}', 'held');
   `);
 }
 
@@ -301,6 +311,46 @@ describe("TAHAWY claim source-context guards against realistic source fixtures",
       source_entitlement_type: "association_reward_tahawy",
       source_amount_minor: "200",
     });
+  });
+
+  test("rejects an Association claim whose source minor amount differs from its legacy pool row", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-wrong-amount",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-held",
+        amountTahawy: "2500",
+        account: "association-beneficiary",
+        sourceAmountMinor: "201",
+      }),
+    ).toThrow(/exact source minor amount and currency/);
+  });
+
+  test("rejects an Association claim whose source currency differs from its legacy pool row", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-wrong-currency",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-held",
+        amountTahawy: "2500",
+        account: "association-beneficiary",
+        sourceAmountMinor: "200",
+        sourceCurrency: "USD",
+      }),
+    ).toThrow(/exact source minor amount and currency/);
+  });
+
+  test("rejects an Association claim whose source order is not fulfilled", () => {
+    expect(() =>
+      insertClaim({
+        id: "claim-association-pending-order",
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-pending-order",
+        amountTahawy: "2500",
+        account: "association-beneficiary",
+        sourceAmountMinor: "200",
+      }),
+    ).toThrow(/fulfilled source order/);
   });
 
   test("documents current 0116 gap: an Association account mismatch is not rejected", () => {
