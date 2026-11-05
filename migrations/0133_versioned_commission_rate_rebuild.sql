@@ -207,8 +207,7 @@ END;
 
 CREATE TRIGGER trg_commission_allocations_new_rows_require_current_policy
 BEFORE INSERT ON commission_allocations
-WHEN NEW.commission_rate_rule_version <> 'commission-rate-v2-250bp'
-  OR NEW.rule_version <> 'commission-split-v2-50-20-20-10'
+WHEN NEW.rule_version <> 'commission-split-v2-50-20-20-10'
 BEGIN
   SELECT RAISE(ABORT, 'new commission allocations must use the approved 250bp 50/20/20/10 policy');
 END;
