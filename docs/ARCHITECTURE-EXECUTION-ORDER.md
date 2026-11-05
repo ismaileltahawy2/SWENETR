@@ -410,3 +410,15 @@ Route-aware checkout now creates a one-hop order-scoped journey and immutable pa
 Worker/D1 RPC tests cover one-hop binding, two independent sessions sharing one reusable route edge, cancellation isolation/stock restoration, and successful fulfillment terminalization. CircleCI passed on `17902a5d8d141dd9f802d9ea921a905c505c0ff5`.
 
 Next P1: implement server-side multi-hop resolver and authenticated downstream append, then prove path immutability, forks/replay prevention and injected-failure rollback in Worker/D1. No multi-hop behavior is claimed yet.
+
+
+## Multi-hop stockout route resolver and checkout checkpoint — 2026-11-05
+
+The one-edge runtime checkpoint above is superseded for route resolution and checkout by commit `1305dc5b54babe756fe166794860089ea577d9ed`.
+
+1. Public route discovery composes existing authenticated route edges into selectable paths ending at an active in-stock product, preserving exact merchant/product handoff and canonical identity/year.
+2. Server journey start resolves a unique path from the selected first edge to the selected terminal edge, bounded to four positions, rejects cycles/ambiguity, and persists ordered hops.
+3. Storefront sends the starting and terminal edge IDs. Checkout validates the persisted path and binds the order to the terminal edge and full-path snapshot in the same D1 batch as order creation and stock reservation.
+4. Worker RPC exercises A→B→C through merchant B's authenticated route creation and final merchant C fulfillment. CircleCI passed for `1305dc5b54babe756fe166794860089ea577d9ed`.
+
+Next gates: inject failure at each journey write and prove batch rollback; test concurrent route changes/forks and idempotent replays; prove remote/production D1 semantics; then implement referral entitlement attribution over all saved hops. Route-path persistence is not proof that referral rewards are calculated or settled. No financial writes or production migration were run.
