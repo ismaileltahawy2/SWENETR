@@ -337,3 +337,14 @@ Added `getOwnerCommissionRateRestatementPreview` as a GET server function. It re
 ## Exact-head verification update — 2026-11-05
 
 CircleCI `ci/circleci: verify` succeeded on code/test commit `ec07ebeb0825cf88dce281586ad2141a13e8f0a9`. The configured verification job passed after the owner-only GET preview endpoint and its static authorization/read-only contract test were added. This verifies that exact code/test SHA; later documentation-only commits must be checked independently.
+## Currency precision path findings — 2026-11-05
+
+Focused review verified the following implementation constraints for the next currency-precision phase:
+
+- Product creation remains EGP-only and uses `majorToMinorUnits(price, 2)`; do not expand product currency scope implicitly.
+- TAHAWY aggregation claims derive currency/amount from the authenticated user's eligible source and fulfilled order, then use runtime `Intl` to resolve digits. The stored aggregation row lacks a registry version.
+- Aggregation summaries partition by currency plus digits, not precision provenance. Registry-aware contexts must include version/provenance and preserve legacy-unknown separation.
+- The FX writer resolves both precision values at write time from runtime metadata. Retry equality includes digits but not a registry-release identity.
+- Pure FX/TAHAWY arithmetic accepts caller-supplied precision; validation of digits alone does not prove an authoritative currency mapping.
+
+Registry source selection, licensing, full writer inventory, and populated-database migration design remain blocking gates. No production registry or schema migration is introduced by this review.
