@@ -307,3 +307,16 @@ A focused read of migrations `0005`, `0008`, `0028`, `0032`, `0034`, `0051`, and
 - These checks prove currency identity and amount-basis lineage, but do not prove that a currency's minor-digit exponent was sourced from a versioned registry. Future precision provenance should attach to the root financial snapshot or its immutable parent and be validated through this lineage, not by rewriting or duplicating old ledger facts.
 
 No change to these constraints or any financial runtime behavior was made.
+
+## Focused source-path verification — 2026-11-05
+
+Additional code inspection confirms the following concrete precision boundaries:
+
+- `createProduct` in `src/lib/api/commerce.functions.ts` is currently EGP-only. It validates and persists the listed price using `majorToMinorUnits(price, 2)`; this is a product-policy hardcode, not a reusable currency registry. Do not broaden product currencies as part of the registry task.
+- `recordMyTahawyAggregationChoice` derives the source currency and amount from the authenticated beneficiary's held reward and fulfilled order, then resolves `source_minor_digits` through `getCurrencyMinorDigits(source.currency)` before inserting the aggregation claim. The insert stores digits but no registry release/version.
+- `getMyTahawyAggregationLedgerStatus` groups balances by currency plus digits only. It does not group by precision provenance. Once registry-versioned records exist, legacy unknown and versioned contexts must remain distinguishable; do not merge them merely because code/digits happen to match.
+- `currency-conversion-writer.ts` resolves both source and target digits through runtime `Intl` immediately before persistence. `currency-conversion-idempotency.ts` does not currently include a precision-registry version in the immutable retry payload.
+- `tahawy-fx-conversion.ts` and `currency-conversion.ts` are pure arithmetic boundaries that accept explicit digits. Their 0–4 validation proves only numeric shape, not the source of those digits. Keep them pure; validate and bind provenance at the trusted caller/persistence boundary.
+- The product path and the FX/TAHAWY paths therefore have different currency scopes. A partial registry must not silently turn the EGP-only product system into multi-currency commerce or imply universal ISO support.
+
+These are confirmed touchpoints, not a completed repository-wide inventory. Remaining writers, readers, schema references, and worker paths must still be enumerated before any registry migration.
