@@ -67,13 +67,6 @@ function validateRecipients(
     || new Set(ids).size !== ids.length) {
     throw new TypeError(`${subpath} recipients must have unique non-empty identities`);
   }
-  if (ids.length !== evidenceBeneficiaryIds.length
-    || ids.some((id, index) => id !== evidenceBeneficiaryIds[index])) {
-    throw new TypeError(`${subpath} recipients do not match the identities in the verified evidence snapshot`);
-  }
-  if (ids.includes(subjectId)) {
-    throw new TypeError(`${subpath} cannot reward the order principal itself`);
-  }
   if (state === "unverified" && recipients.length !== 0) {
     throw new TypeError(`${subpath} unverified evidence cannot carry beneficiaries`);
   }
@@ -82,6 +75,13 @@ function validateRecipients(
   }
   if (state === "verified_present" && recipients.length === 0) {
     throw new TypeError(`${subpath} verified presence requires recipients`);
+  }
+  if (ids.length !== evidenceBeneficiaryIds.length
+    || ids.some((id, index) => id !== evidenceBeneficiaryIds[index])) {
+    throw new TypeError(`${subpath} recipients do not match the identities in the verified evidence snapshot`);
+  }
+  if (ids.includes(subjectId)) {
+    throw new TypeError(`${subpath} cannot reward the order principal itself`);
   }
   if (subpath.startsWith("vertical_")) {
     recipients.forEach((recipient, index) => {
