@@ -546,7 +546,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     insertClaim({ id: "wrong-tahawy-claim", amount: "999" });
     expect(() => insertPartial("wrong-tahawy-partial", "wrong-tahawy-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
-    insertClaim({ id: "wrong-minor-claim", sourceAmountMinor: "101" });
+    insertClaim({ id: "wrong-minor-claim", sourceId: "reward-2", sourceAmountMinor: "101" });
     expect(() => insertPartial("wrong-minor-partial", "wrong-minor-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
   });
@@ -555,7 +555,7 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
     insertClaim({ id: "wrong-currency-claim", sourceCurrency: "USD" });
     expect(() => insertPartial("wrong-currency-partial", "wrong-currency-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
-    insertClaim({ id: "wrong-digits-claim", sourceMinorDigits: 3 });
+    insertClaim({ id: "wrong-digits-claim", sourceId: "reward-2", sourceMinorDigits: 3 });
     expect(() => insertPartial("wrong-digits-partial", "wrong-digits-claim", "1"))
       .toThrow(/exact held source beneficiary and financial context/);
   });
