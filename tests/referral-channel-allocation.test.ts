@@ -8,6 +8,8 @@ import {
   resolveReferralChannelTahawyShares,
   resolveIndependentReferralMechanismMinorShares,
   resolveIndependentReferralMechanismTahawyShares,
+  resolveReferralSubpathMinorShares,
+  resolveReferralSubpathTahawyShares,
 } from "../src/lib/commerce/referral-channel-allocation";
 
 describe("referral channel allocation", () => {
@@ -125,5 +127,44 @@ describe("V3 independent vertical and horizontal referral mechanisms", () => {
   test("rejects invalid independent mechanism amounts", () => {
     expect(() => resolveIndependentReferralMechanismMinorShares(-1, 0, true)).toThrow(RangeError);
     expect(() => resolveIndependentReferralMechanismTahawyShares(-1n, 0n, true)).toThrow(RangeError);
+  });
+});
+
+
+describe("V3 merchant/customer subpath redistribution within one mechanism", () => {
+  test("splits a verified mechanism pool evenly when both subpaths exist", () => {
+    expect(resolveReferralSubpathMinorShares(11, "verified_present", "verified_present")).toEqual({
+      merchantShareMinor: 5, customerShareMinor: 6, surplusMinor: 0, heldMinor: 0,
+    });
+  });
+
+  test("moves the complete mechanism pool to its sole verified subpath", () => {
+    expect(resolveReferralSubpathMinorShares(11, "verified_absent", "verified_present")).toEqual({
+      merchantShareMinor: 0, customerShareMinor: 11, surplusMinor: 0, heldMinor: 0,
+    });
+  });
+
+  test("sends a mechanism pool to surplus only when both subpaths are proven absent", () => {
+    expect(resolveReferralSubpathMinorShares(11, "verified_absent", "verified_absent")).toEqual({
+      merchantShareMinor: 0, customerShareMinor: 0, surplusMinor: 11, heldMinor: 0,
+    });
+  });
+
+  test("holds the whole mechanism when either subpath evidence is unverified", () => {
+    expect(resolveReferralSubpathMinorShares(11, "verified_present", "unverified")).toEqual({
+      merchantShareMinor: 0, customerShareMinor: 0, surplusMinor: 0, heldMinor: 11,
+    });
+  });
+
+  test("applies the same isolated redistribution to TAHAWY without losing odd units", () => {
+    expect(resolveReferralSubpathTahawyShares(11n, "verified_present", "verified_present")).toEqual({
+      merchantShareTahawy: 5n, customerShareTahawy: 6n, surplusTahawy: 0n, heldTahawy: 0n,
+    });
+  });
+
+  test("rejects invalid subpath evidence states and amounts", () => {
+    expect(() => resolveReferralSubpathMinorShares(-1, "verified_absent", "verified_absent")).toThrow(RangeError);
+    expect(() => resolveReferralSubpathMinorShares(1, "unknown" as never, "verified_absent")).toThrow(TypeError);
+    expect(() => resolveReferralSubpathTahawyShares(-1n, "verified_absent", "verified_absent")).toThrow(RangeError);
   });
 });
