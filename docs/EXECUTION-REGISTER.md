@@ -2087,3 +2087,15 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Integrate verified participant projection into fulfillment's held-referral settlement writer.
 - [ ] Add authenticated DB ancestry snapshot validation, role-aware participant records, reserve reclassification and rollback/idempotency tests before any reward rows are written.
 - [ ] No reward settlement, reserve release, payout or financial restatement performed.
+
+
+## Verified referral attribution composition — 2026-11-05
+
+- [x] Added a pure composition layer joining verified root-to-leaf registration ancestry with persisted ordered horizontal journey-hop facts.
+- [x] Horizontal transaction-referral beneficiaries are derived from each hop's origin merchant; the final executing merchant is excluded.
+- [x] Invalid/held/reversed ancestry fails closed; only explicit no-referral attribution is eligible for the no-attribution planning path.
+- [x] Reuses the existing settlement planner for 20% tree + 20% transaction-referral caps, safe integer arithmetic, deterministic apportionment, remainder accounting and aggregate 40% conservation.
+- [x] Added composition tests for A→B→C, absent ancestry, invalid ancestry, malformed handoff and conservation.
+- [ ] Trusted server-side reader must bind the loaded ancestry and full journey snapshot to the same fulfilled order/allocation.
+- [ ] Reward row writer, immutable attribution evidence, reserve reclassification, atomic rollback/idempotency and payout gates remain unimplemented.
+- [ ] No financial writes, reserve release, payout, production migration or restatement performed.
