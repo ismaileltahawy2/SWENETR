@@ -109,3 +109,17 @@ export function resolveVerifiedReferralAncestry(
     ruleVersions: [...new Set(rootToLeaf.map((edge) => edge.rule_version))],
   };
 }
+
+/**
+ * Resolve order-bound ancestry when the order's customer identity may be absent.
+ * A missing customer ID is incomplete evidence, not proof of no referral.
+ */
+export function resolveOrderReferralAncestry(
+  saleCustomerUserId: string | null,
+  edgeFacts: readonly ReferralTreeEdgeFact[],
+): VerifiedReferralAncestry {
+  if (typeof saleCustomerUserId !== "string" || !saleCustomerUserId.trim()) {
+    return failed("invalid_ancestry");
+  }
+  return resolveVerifiedReferralAncestry(saleCustomerUserId, edgeFacts);
+}
