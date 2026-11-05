@@ -1225,6 +1225,20 @@ VALUES
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_referral_tree_edge_no_delete; DELETE FROM referral_tree_edges WHERE id='rpc-preview-held-edge';"]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO referral_tree_edges (id,parent_user_id,child_user_id,referral_code_snapshot,status,rule_version) VALUES ('rpc-preview-verified-edge','rpc-merchant-b','rpc-customer-a','TEST-VERIFIED','verified','referral-tree-v1-parent-half-child');"]);
+  const verifiedAncestryStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  const verifiedAncestryPreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  const verifiedAncestryPreviewRetry = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (verifiedAncestryPreview.response.status >= 500 || !verifiedAncestryPreview.body.includes("readOnly")
+    || !verifiedAncestryPreview.body.includes('"weight":"1"')
+    || verifiedAncestryPreview.body !== verifiedAncestryPreviewRetry.body) {
+    throw new Error("Verified ancestry preview did not serialize BigInt weights or remain deterministic: " + verifiedAncestryPreview.body.slice(0, 1400));
+  }
+  const verifiedAncestryStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (verifiedAncestryStateAfter !== verifiedAncestryStateBefore) throw new Error("Verified-ancestry preview changed financial facts.");
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DELETE FROM referral_tree_edges WHERE id='rpc-preview-verified-edge';"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "DROP TRIGGER trg_commission_reserves_financial_facts_immutable; UPDATE commission_reserves SET amount_minor=amount_minor+1 WHERE allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-fulfill') AND bucket_key='referral';"]);
   const tamperedReserveStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   const tamperedReservePreview = await postServerFunction(referralEvidencePreviewId, { orderId: "rpc-order-fulfill" }, { cookie: "swenetr_session=rpc-session-owner-policy" });
