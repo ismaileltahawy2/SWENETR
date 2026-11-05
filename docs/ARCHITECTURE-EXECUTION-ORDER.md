@@ -445,3 +445,8 @@ These tests use local Wrangler D1 only. Remote/production D1 concurrency remains
 5. Inject failures at each write boundary; verify complete rollback and duplicate replay before considering any payout workflow.
 
 Pure planning is not financial settlement. Payout remains a separate approval gate.
+
+
+### Referral settlement evidence reader gate — 2026-11-05
+
+The next implementation gate is an owner-only, read-only D1 reader accepting an order ID, not beneficiary IDs. It must prove exactly one fulfilled allocation under the 2.5% rate and 50/20/20/10 split versions; exact held TAHAWY component accruals; exact reserved referral minor-unit pool; verified registration ancestry from persisted edge rows; and, where applicable, the complete order-bound stockout journey and hash-reconstructed path snapshot. Only a stable evidence digest and a pure attribution preview may leave this gate. The reader does not authorize writes. Before a writer is designed, CI plus D1 tamper/failure tests must validate this boundary.
