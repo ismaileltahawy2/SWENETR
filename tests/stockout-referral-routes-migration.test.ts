@@ -1264,7 +1264,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
     db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-       VALUES ('legacy-v1-referral-surplus','allocation-1','referral',1,'EGP',
+       VALUES ('legacy-v1-referral-surplus','allocation-2','referral',1,'EGP',
          'no_referral_attribution','legacy-v1-referral-surplus-key')`,
     ).run();
     db.query(
@@ -1285,7 +1285,7 @@ test("0121-0123 preserve populated legacy referral surplus and reserve without t
       "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason FROM budget_surplus_entries WHERE id='legacy-v1-referral-surplus'",
     ).get()).toEqual({
       id: "legacy-v1-referral-surplus",
-      allocation_id: "allocation-1",
+      allocation_id: "allocation-2",
       bucket_key: "referral",
       amount_minor: 1,
       currency: "EGP",
