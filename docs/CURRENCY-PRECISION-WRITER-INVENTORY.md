@@ -439,3 +439,32 @@ A focused trace of the active order-placement path and the historical snapshot m
 4. Create a new FX conversion and prove both source and target currency/digits/release references are validated and stored atomically.
 5. Replay an existing TAHAWY aggregation choice after changing the active release; prove the stored row is returned without runtime precision lookup.
 6. Upgrade a populated database with legacy orders/conversions and prove their unknown provenance remains null/legacy rather than being inferred.
+
+## FX retry defect — caller and writer both resolve current precision too early (2026-11-05)
+
+The focused source trace establishes two independent early-resolution points in the reporting conversion path:
+
+1. The API handler authenticates the merchant, loads the fulfilled order and immutable exchange-rate snapshot, then calls `getCurrencyMinorDigits` for both currencies and calculates `targetAmountMinor` before calling `persistCurrencyConversion`. A retry can therefore fail at the API boundary before the persistence writer is reached.
+2. `persistCurrencyConversion` itself loads the rate snapshot, resolves both currencies through `getCurrencyMinorDigits`, and compares the supplied digits with current runtime metadata before calling `readExisting`. Even a direct caller that supplies the old immutable digits cannot reach the existing-row lookup when current metadata differs.
+
+The lower-level `validateCurrencyConversionWrite` also calls `assertCurrencyConversionMatchesSnapshot` before `resolveCurrencyConversionRetry`. That ordering is appropriate for a new write, but not for an existing immutable retry whose original precision metadata must be authoritative.
+
+### Required safe separation
+
+- Authenticate and authorize the business reference first, exactly as today.
+- Read the existing conversion by its complete logical identity (purpose, reference type, reference ID, and rate snapshot ID) before resolving active runtime precision.
+- If a row exists, validate only immutable economic identity available independently of current precision: source amount and source currency from the authorized order snapshot; target currency and rate-snapshot identity from the immutable exchange-rate snapshot; then compare the stored record's complete persisted identity. Return the stored conversion unchanged. If any economic identity differs, fail closed for manual reconciliation; do not calculate a replacement.
+- Only when no row exists may the caller resolve the approved active precision, calculate the target amount, and validate the arithmetic against the immutable rate snapshot.
+- The writer must repeat the existing-row-first check itself so all callers receive the same protection. Its create path must retain current snapshot arithmetic validation, unique-identity enforcement, insert acknowledgement checks, and winner reconciliation.
+- A race between the initial lookup and insert remains governed by the database unique identity. After a conflict, reload the winner and compare the immutable business identity without requiring current runtime precision to match the historical row.
+- Do not weaken immutable triggers, uniqueness, or reversal rules. This change is a retry-ordering correction, not permission to rewrite historical FX values or settle money.
+
+### Required regression tests before changing the live path
+
+1. Existing exact conversion is reused when the active runtime precision resolver now throws for one of its currencies.
+2. Existing conversion is reused when runtime digits differ from the stored historical digits, provided order amount/currency and rate-snapshot identity still match.
+3. Existing conversion is rejected when the authorized order amount/currency or rate-snapshot target currency differs from the stored economic identity.
+4. New conversion still fails closed when active precision is unavailable or invalid.
+5. New conversion still validates target arithmetic against the immutable rate snapshot and rounding rule.
+6. Concurrent creation/retry still converges on one immutable row; a conflicting winner is rejected without mutation.
+7. API-level regression proves the handler returns the stored conversion before calling the runtime precision resolver.
