@@ -566,3 +566,28 @@ Additional migration-level inspection establishes the current source/derived rec
 - `0050_commerce_currency_code_shape.sql` explicitly says it validates code shape only; supported-currency and precision validation remain in the runtime registry. This confirms that the database currently does not enforce a canonical currency/digit mapping.
 
 Migration design must therefore cover the source roots and preserve inherited lineage across derived ledgers. Avoid redundantly adding independent registry-version columns to every child ledger unless a specific query/retention requirement justifies it. Clean-install and populated-database tests must verify historical rows remain readable as `legacy_unknown` without changing any amount, currency, or existing precision snapshot.
+## Additive migration boundary proposal — design only, 2026-11-05
+
+The following is a schema strategy for review; it is not an accepted registry source, migration, or activation:
+
+### Registry release tables
+- `currency_precision_registry_releases`: immutable release identity, source name/version/date, retrieval timestamp, canonical content hash, parser version, license/redistribution review state, and approval evidence. The active release pointer should be a separate controlled setting/event, not an editable field on an immutable release.
+- `currency_precision_registry_entries`: composite key of release ID and currency code, digits 0–4, classification, and explicitly reviewed usage scope (for example transaction currency vs reference-only). Foreign-key to the immutable release; update/delete blocked after publication.
+- A release must not be marked active merely because it was imported. Source licensing, source version, parsing, review, and owner approval must be represented distinctly.
+
+### Root-record binding
+- New `products` and `orders` should persist the registry release ID and digits used for their currency. Order values must be copied from the product/source snapshot at order creation; later registry activation must not rewrite existing product/order financial facts.
+- `currency_conversions` should persist source and target registry release IDs alongside the existing digits. The exact retry payload must include both release IDs.
+- `gold_reference_price_snapshots` should persist the release ID that validates its currency/digits. Gold conversions must continue to match their immutable source and target price snapshots.
+- `tahawy_aggregation_book_entries` should persist the source precision release identity and enforce it against the source entitlement/order/allocation lineage. Reversal rows must exactly match the original claim's provenance.
+- `commission_allocations`, association rewards, reserves, component accruals, and referral/Association child ledgers should inherit precision provenance from the immutable order/allocation root. Add duplicate columns only if a concrete query or retention requirement needs a denormalized snapshot; otherwise enforce lineage by triggers/joins.
+
+### Legacy compatibility and rollout
+- Leave every existing row's amounts, currencies, digits, and status untouched. Existing rows without provable registry lineage remain null/explicitly `legacy_unknown`; do not backfill by reading today's `Intl` or by inferring from a currency code.
+- Use additive nullable columns first. New-write triggers should require a known, published release and exact code/digits match once all affected writers have been upgraded. Existing rows remain readable, but unknown rows must fail closed for operations requiring verified precision.
+- Do not add the enforcement triggers until all writers, replay paths, batch writers, tests, and migrations have been inventoried and updated together. Otherwise the migration can strand existing legitimate writes.
+- Do not rebuild historical tables or disable foreign keys merely to add registry metadata. Check D1/SQLite trigger and FK behavior against the actual migration runner before choosing any table rebuild.
+- Migration tests must cover clean install, populated pre-registry database, old-row immutability/readability, new known-currency writes, unsupported code, wrong digits, unknown release, attempted release/entry mutation, idempotent retries with changed release IDs, reversals, and FK integrity.
+
+### Unresolved source decision
+The schema shape does not select the data source. SIX ISO 4217 List One remains a candidate requiring licensing/redistribution clarification. The previously inspected XML comparison is diagnostic evidence only. Until the source and supported-currency scope are approved, do not seed a registry or activate any new write guard.
