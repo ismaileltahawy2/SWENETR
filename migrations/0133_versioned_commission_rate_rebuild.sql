@@ -205,6 +205,14 @@ BEGIN
   SELECT RAISE(ABORT, 'commission allocation does not match its versioned fixed split');
 END;
 
+CREATE TRIGGER trg_commission_v2_split_requires_250bp_rate
+BEFORE INSERT ON commission_allocations
+WHEN NEW.rule_version = 'commission-split-v2-50-20-20-10'
+  AND NEW.commission_rate_rule_version <> 'commission-rate-v2-250bp'
+BEGIN
+  SELECT RAISE(ABORT, 'the active 50/20/20/10 split requires the 250bp commission rate');
+END;
+
 CREATE TRIGGER trg_commission_allocations_currency_code_insert
 BEFORE INSERT ON commission_allocations
 WHEN length(NEW.currency) <> 3 OR NEW.currency GLOB '*[^A-Z]*'
