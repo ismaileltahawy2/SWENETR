@@ -1543,6 +1543,19 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   }
   console.log("[http-rpc-security] referral preview refuses to produce a fresh plan when a settlement header already exists.");
 
+  const preparingSettlementMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: "rpc-order-fulfill" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (preparingSettlementMaterialization.response.status >= 500
+    || !preparingSettlementMaterialization.body.includes("settlement_incomplete")) {
+    throw new Error("Materializer did not fail closed for a pre-existing preparing header: " + preparingSettlementMaterialization.body.slice(0, 1000));
+  }
+  const preparingSettlementMaterializationState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
+  if (preparingSettlementMaterializationState !== existingSettlementStateBefore) {
+    throw new Error("Materializer changed an incomplete preparing settlement instead of requiring manual reconciliation.");
+  }
+
+
   // Exercise the first held-entitlement materialization against a separate
   // fulfilled order. The injected destination failure must roll back the
   // header and every earlier reclassification write in the same D1 batch.
