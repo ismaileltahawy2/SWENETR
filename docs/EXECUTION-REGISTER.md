@@ -1906,3 +1906,13 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Replaced a purported `legacy-v1` allocation inserted after the current-policy migration with a valid second v2 allocation; the test's intended assertion is v2 reward-attribution immutability across allocations, not creation of a new legacy allocation.
 - [x] Verified the updated test file and exact code commit `8a3910bb24bfa449ca2cc257d6e8797b3219a5da`; CircleCI `ci/circleci: verify` reported **success** ([job](https://app.circleci.com/workflow/22c0f226-6b9e-41a3-be60-2270db0a962b/job/b6912cd1-d221-48fd-ba26-a6bf8bab75c4)).
 - **Boundary:** this corrects migration-test fixtures and their policy consistency. It does not add a referral settlement runtime writer, enable reserve release, or authorize payout.
+
+
+## Horizontal referral route-chain evidence audit — 2026-11-05
+
+- [x] Rechecked the current route schema and order evidence: `stockout_referral_routes`, `stockout_route_order_intents`, and `stockout_route_fulfilled_evidence` each identify an individual route edge/order, but no stable chain ID, predecessor-route link, hop index, or full immutable path snapshot exists.
+- [x] Recorded the A → B → C attribution gap in `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`. A B → C fulfilled sale alone cannot prove A participated in the same customer's route; joining by product, merchant, attempt number, or timestamp would be inference.
+- [x] Corrected the stale test-coverage section: the reserve reclassification migration suite has five tests and includes a fully reconciled held settlement commit, component/aggregate conservation checks, invalid destination/source guards, duplicate allocation protection, and immutable post-commit facts. The policy-aligned test fixture passed CircleCI in commit `8a3910bb24bfa449ca2cc257d6e8797b3219a5da`.
+- [ ] Add a route-chain identity and predecessor/hop model, then test multi-hop attribution and cross-chain isolation before any transaction-referral resolver or settlement writer.
+- [ ] Add a real Worker/D1 batch-failure integration test; current SQLite success does not prove D1 atomic rollback or concurrency.
+- **Boundary:** documentation and schema audit only. No route migration, reward writer, reserve release, payout, or production mutation was performed.
