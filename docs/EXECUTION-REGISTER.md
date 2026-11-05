@@ -3874,3 +3874,11 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Recorded that runtime Intl precision tests remain helper-only and must not become registry authority.
 - Added the exact test-harness/fixture compatibility gate to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md. No test was run and no test fixture or migration was changed.
 - Documentation commit: 2af0d4ec83caae7decb010baf9047fe7f13b529d.
+
+
+## 2026-11-05 — currency registry release hard gate reconfirmed
+
+- Reconciled the implementation plan against docs/CURRENCY-PRECISION-REGISTRY-PLAN.md and the owner-approved source-selection record: SIX Group / ISO 4217 is the approved external evidence authority, but no internal registry release or activation is approved.
+- The exact SIX List One artifact still lacks a byte-preserving original, checksum, parser validation and reviewed EGP row evidence. Existing EGP/2/egp-v1 references do not authorize creating or activating a database release.
+- Added an explicit gate to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md: no registry seed/release assignment, product/order tuple activation, currency expansion, or runtime switch from the existing EGP-only path until the source artifact and separate internal release approval are complete.
+- Documentation commit: a2cb1e634ba015636e672f706f23d1266b60decf. No code, migration, registry, currency, product/order, financial record, or deployment changed.
