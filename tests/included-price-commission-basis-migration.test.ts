@@ -205,7 +205,7 @@ test("current merchant-listed order SQL preserves the listed total and allocates
       .run(orderId, "product-a", "seller-a", "Customer A", "0000000000", "Test address", orderPrice.quantity, orderPrice.payableUnitMinor, orderPrice.payableTotalMinor, orderPrice.commissionBasisMinor, "EGP");
 
     db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version,status) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,'pending')")
-      .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", allocation.commissionMinor === 0 ? 0 : allocation.commissionMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion);
+      .run("allocation-" + orderId, orderId, "key-" + orderId, "EGP", orderPrice.commissionBasisMinor, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion);
 
     expect(db.query("SELECT unit_price_minor,total_minor,commission_basis_minor FROM orders WHERE id=?").get(orderId))
       .toEqual({ unit_price_minor: 50_000, total_minor: 150_000, commission_basis_minor: 150_000 });
