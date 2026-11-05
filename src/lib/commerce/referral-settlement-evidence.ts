@@ -35,7 +35,7 @@ export type ReferralSettlementEvidenceBundle = {
     reason: string;
     status: string;
     amountMinor: number;
-  };
+  } | null;
   journey: {
     orderId: string;
     sessionId: string;
@@ -50,7 +50,7 @@ export type ReferralSettlementEvidenceBundle = {
 };
 
 export type ValidatedReferralSettlementEvidence =
-  | { ok: true; orderId: string; allocationId: string; reserveId: string; journeySessionId: string | null; ruleVersion: string }
+  | { ok: true; orderId: string; allocationId: string; reserveId: string | null; journeySessionId: string | null; ruleVersion: string }
   | { ok: false; reason: "order_not_fulfilled" | "allocation_mismatch" | "currency_mismatch" | "component_accrual_mismatch" | "referral_pool_mismatch" | "reserve_mismatch" | "journey_mismatch" };
 
 const fail = (reason: Exclude<ValidatedReferralSettlementEvidence, { ok: true }>["reason"]): ValidatedReferralSettlementEvidence => ({ ok: false, reason });
@@ -67,10 +67,7 @@ export function validateReferralSettlementEvidence(
   const { order, allocation, componentAccruals, referralReserve, journey, attribution } = evidence;
   if (!order || order.status !== "fulfilled") return fail("order_not_fulfilled");
   if (!allocation || allocation.orderId !== order.id || !allocation.id) return fail("allocation_mismatch");
-  if (
-    allocation.currency !== order.currency
-    || referralReserve?.allocationId !== allocation.id
-  ) return fail("currency_mismatch");
+  if (allocation.currency !== order.currency) return fail("currency_mismatch");
 
   const expectedComponents = new Map([
     ["referral_tree", allocation.referralTreeShareMinor],
@@ -104,8 +101,12 @@ export function validateReferralSettlementEvidence(
     || attribution.transactionReferralShareMinor !== allocation.transactionReferralShareMinor
   ) return fail("referral_pool_mismatch");
 
-  if (
-    !referralReserve.id
+  if (allocation.referralShareMinor === 0) {
+    if (referralReserve !== null) return fail("reserve_mismatch");
+  } else if (
+    !referralReserve
+    || !referralReserve.id
+    || referralReserve.allocationId !== allocation.id
     || referralReserve.bucketKey !== "referral"
     || referralReserve.reason !== "held_for_review"
     || referralReserve.status !== "reserved"
@@ -132,7 +133,7 @@ export function validateReferralSettlementEvidence(
     ok: true,
     orderId: order.id,
     allocationId: allocation.id,
-    reserveId: referralReserve.id,
+    reserveId: referralReserve?.id ?? null,
     journeySessionId: journey?.sessionId ?? null,
     ruleVersion: allocation.ruleVersion,
   };
