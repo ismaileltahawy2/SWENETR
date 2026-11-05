@@ -650,3 +650,10 @@ V3 must use a new settlement header and a new append-only line ledger; do not wi
 - V2 settlement tables and all V1/V2 allocation rows remain unchanged and replayable.
 
 Migration 0155 places a V1/V2-only CHECK on `commission_allocations.referral_channel_rule_version`; migration 0157 has a V2-only insert trigger; migration 0156 freezes the stored version. The safe route still requires a later append-only migration that preserves 0156 immutability while rebuilding/replacing the CHECK and V2-only guard. Before authoring it, inventory the complete `commission_allocations` table definition, every dependent index, trigger, foreign key, and migration-time side effect, then prove the rebuild on a populated disposable D1/SQLite database. No V3 version is currently inserted, and no production migration is authorized.
+
+
+### Role-bound ancestry loader checkpoint — 2026-11-06
+
+A V3-only loader, `src/lib/commerce/referral-v3-role-ancestry-loader.ts`, now provides role-specific registration ancestry evidence. It binds the requested user to a fulfilled order (`merchant_id` for merchant ancestry or `customer_user_id` for customer ancestry), checks the principal's stored role, and verifies that every parent/child edge belongs to the same required role. NULL-parent sentinel edges remain visible and fail closed. A completed empty chain is verified absence; database errors, malformed or non-verified edges, role mismatches, cycles, and depth overflow remain unverified. The ordered evidence snapshot is SHA-256 hashed.
+
+This is a standalone V3 loader and is not yet used by fulfillment or replay. The existing V2 path remains unchanged. Horizontal merchant route validation currently exists inline in the V2 preview/writer path and must be adapted to the V3 four-subpath snapshot. Horizontal customer journey evidence still has no independently persisted source. Do not substitute any other attribution source for it.
