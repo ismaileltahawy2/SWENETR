@@ -162,6 +162,46 @@ test("fulfillment sentinel rolls back every side effect when a retry loses alloc
 });
 
 
+test("an unreconciled association pool triggers the final guard and rolls back fulfillment", () => {
+  const db = createMigratedDatabase();
+  try {
+    const attempt = db.transaction(() => {
+      db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
+        .run("allocation-unreconciled", "order-1", "commission:order-1", "EGP", 1000, 10, 5, 4, 1);
+      db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)")
+        .run("referral-reserve-unreconciled", "allocation-unreconciled", "referral", 4, "held_for_review");
+      db.query("UPDATE orders SET status='fulfilled' WHERE id='order-1' AND status='accepted'").run();
+      db.query("INSERT INTO order_events (id,order_id,event_type,note,actor_user_id) VALUES (?,?,?,?,?)")
+        .run("commission-event-unreconciled", "order-1", "commission_allocated", "fixture", "merchant-1");
+
+      // Mirror the production final guard's association conservation condition.
+      db.query(`
+        INSERT INTO order_events (id,order_id,event_type,note,actor_user_id)
+        SELECT ?,NULL,'fulfillment_guard','',?
+        WHERE NOT EXISTS (
+          SELECT 1 FROM orders o
+          JOIN commission_allocations a ON a.order_id=o.id
+          JOIN order_events e ON e.order_id=o.id AND e.event_type='commission_allocated'
+          WHERE o.id='order-1' AND o.status='fulfilled'
+            AND a.id='allocation-unreconciled'
+            AND COALESCE((SELECT SUM(ar.amount_minor) FROM association_pool_rewards ar WHERE ar.allocation_id=a.id),0)
+              + COALESCE((SELECT SUM(r.amount_minor) FROM commission_reserves r WHERE r.allocation_id=a.id AND r.bucket_key='association'),0)
+              + COALESCE((SELECT SUM(s.amount_minor) FROM budget_surplus_entries s WHERE s.allocation_id=a.id AND s.bucket_key='association'),0)
+              = a.association_pool_minor
+        )
+      `).run("association-guard-unreconciled", "merchant-1");
+    });
+
+    expect(() => attempt()).toThrow(/NOT NULL constraint failed: order_events.order_id/);
+    expect(db.query("SELECT status FROM orders WHERE id='order-1'").get()).toEqual({ status: "accepted" });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_allocations WHERE id='allocation-unreconciled'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM commission_reserves WHERE id='referral-reserve-unreconciled'").get()).toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM order_events WHERE id='commission-event-unreconciled'").get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
 test("SQLite ledger invariant allows a matching allocation and fulfillment exactly once", () => {
   const db = createMigratedDatabase();
   try {
