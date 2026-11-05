@@ -2110,3 +2110,16 @@ This checkpoint re-opened the current branch implementations in `src/lib/api/com
 ### Safety disposition
 
 These defects are documented, not patched. Do not apply an isolated formatter or aggregation fix before the coordinated schema/read-model/writer design is approved; doing so could present inconsistent precision across product, order, allocation and descendant records. No code, schema, migrations, test fixtures, balances or financial records changed in this checkpoint.
+
+
+## Public storefront and merchant dashboard formatter trace — 2026-11-05
+
+The exact PR #72 branch tree was enumerated at commit `5ae349d669a51859ac43571de24ba5c84dcbb150` (943 tracked files; recursive tree response was not truncated). Focused reads of `src/routes/index.tsx` and `src/routes/dashboard.tsx` confirm two live monetary presentation paths:
+
+- Public storefront `money()` in `src/routes/index.tsx` (around lines 132–138) divides every minor-unit amount by 100 and sets `maximumFractionDigits: 2`, while taking currency from the product response. It is used for catalog cards and the selected-product order modal.
+- Merchant dashboard `money()` in `src/routes/dashboard.tsx` (around lines 21–27) does the same fixed `/100` and two-digit formatting for listed product prices and order totals.
+- The public route's local `Product` shape currently exposes `price_minor` and `currency`, not the precision exponent or definition-release ID. The dashboard display consumes `price_minor` / `total_minor` and currency in the same manner.
+- This is consistent with the current EGP-only product-creation path, but it is not a currency-generic formatter and must not be treated as safe for 0-, 3-, or 4-digit currencies. It also cannot display a verified/legacy-unverified provenance state because that context is not returned.
+- The required remediation remains coordinated with product/order read-model tuple propagation: return amount + currency + minor digits + definition release + provenance state; format using the stored exponent (and preserve raw/unverified presentation for legacy rows). Do not patch either UI formatter in isolation or enable additional currencies before the writer/read-model/schema contract is implemented together.
+
+The branch-head check after the preceding documentation commit showed `ci/circleci: verify = pending` for exact SHA `5ae349d669a51859ac43571de24ba5c84dcbb150`; this is not a test pass. This formatter trace is static source inspection only; no tests were run and no runtime/UI/schema/fixture/financial behavior changed.
