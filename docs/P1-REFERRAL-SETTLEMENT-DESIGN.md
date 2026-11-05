@@ -596,3 +596,35 @@ Strengthened fulfillment-time route verification to require the terminal journey
 The correct vertical referral weights are root-to-leaf **1:2:4:8…**. Each level lower in the tree receives twice the immediately higher level's entitlement; for three levels, use integer weights **1:2:4**. This supersedes any conflicting 4:2:1 or parent-half-child wording above. Apply consistently to ordinary-currency minor units and exact TAHAWY arithmetic.
 
 Horizontal referral attribution is derived from the persisted **order journey/route**, not a referral code. The order-bound journey is the source of truth for participating merchants and their roles. Exclude the final executing merchant from horizontal merchant rewards. Do not require or invent a horizontal referral code. Where the journey does not establish a customer-path beneficiary or is incomplete/ambiguous, keep that subpath held for review; do not infer absence or invent attribution.
+
+
+### Owner-approved V3 four-subpath policy clarification — 2026-11-06
+
+The earlier two-channel settlement design (registration tree + transaction-referral route) is not a complete representation of the owner's final four-subpath rule. Treat this section as the controlling V3 design direction for new allocations; do not reinterpret historical V1/V2 allocations.
+
+The referral 40% is composed of two immutable, independent mechanism pools:
+- Vertical mechanism: 20% of total commission, internally divided between vertical merchant ancestry and vertical customer ancestry.
+- Horizontal mechanism: 20% of total commission, internally divided between horizontal merchant journey and horizontal customer journey.
+
+Within each mechanism only:
+- Both subpaths positively verified: split that mechanism's pool equally.
+- Exactly one subpath positively verified and the other positively proven absent: the verified subpath receives the complete mechanism pool.
+- Both subpaths positively proven absent: route that mechanism's pool to its own Budget Surplus component with an explicit absence reason.
+- Either subpath unverified, incomplete, contradictory, or unavailable for verification: hold the complete mechanism pool. Do not treat uncertainty as absence.
+- No value may move between vertical and horizontal mechanisms.
+
+Evidence requirements:
+1. Vertical merchant ancestry must be a verified merchant-to-merchant registration/referral chain. Customer ancestry must not be repurposed as merchant ancestry without role-verified edges.
+2. Vertical customer ancestry must be a verified customer registration chain bound to the order's authenticated customer identity.
+3. Horizontal merchant attribution must come from the exact persisted order journey, retain all prior eligible participants and roles, and exclude the final executing merchant.
+4. Horizontal customer attribution requires its own persisted, order-bound customer journey evidence. It must not be inferred from merchant route hops, registration ancestry, or the order's free-text `referral_code`.
+5. Each evidence resolver must return a three-state result (verified-present, verified-absent, unverified) with immutable evidence IDs, rule version, and snapshot digest. A missing row is not automatically proof of absence unless the authoritative source can positively establish that no qualifying edge/path exists.
+
+Implementation boundary and migration strategy:
+- The current `commission_allocations` schema snapshots only V1/V2 channel versions; migration 0155 CHECK permits V1/V2 and migration 0157 requires V2 for new inserts. V3 must not be written until an append-only migration safely updates both constraints while retaining migration 0156 immutability and all unrelated allocation triggers.
+- Existing `commission_referral_settlements` and `commission_reserve_reclassifications` model only `referral_tree` and `transaction_referral`. They cannot be silently reused as four independent destination channels. A V3 settlement contract must account for four subcomponents and preserve per-mechanism surplus/held balances without weakening the existing 40% conservation guards.
+- Existing reward ledgers cover registration-tree users and horizontal-route merchants only. V3 needs explicit merchant/customer role attribution and independently constrained destination identities for all four subpaths, or a rigorously typed shared ledger with equivalent uniqueness, role, evidence, and replay protections.
+- Fulfillment currently writes V2 allocation snapshots and one combined referral reserve. Replay and settlement-preview validation accept only V1/V2 and use V2 channel arithmetic. They must branch strictly by the immutable allocation rule version: V1/V2 retain their historical formulas; V3 uses the four-subpath snapshot and must never reinterpret an old row.
+- The pure V3 arithmetic helpers are present in `referral-channel-allocation.ts`; they are not connected to trusted evidence loading, the fulfillment writer, reserve construction, settlement replay, or persisted V3 destinations. Their existence is not evidence of financial activation.
+
+Required proof before V3 activation: populated disposable D1 migration test; four independent evidence loaders; order/customer/merchant identity binding; four-way held-reserve and surplus conservation in minor units and TAHAWY; immutable snapshots; idempotent retry and concurrent fulfillment tests; replay tests across V1/V2/V3; rollback tests; and CI success on the exact final commit. No production migration, reserve release, settlement, payout, restatement, or deployment is authorized by this design clarification.
