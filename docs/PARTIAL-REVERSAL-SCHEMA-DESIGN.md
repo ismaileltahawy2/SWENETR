@@ -465,3 +465,12 @@ The test-only table and trigger are created and destroyed with the disposable HT
 - Scope limitation: this is concurrent-process coverage against Wrangler's local D1/SQLite emulator. It is not a claim of Cloudflare-hosted D1 concurrency behavior, production writer correctness, or Worker transaction atomicity under hosted load.
 - Still required: hosted D1 concurrency validation when an authorized disposable remote test database is available; same-key concurrent replay/conflict behavior at the actual writer/API boundary; malformed/noncanonical and wrong-source/beneficiary direct-SQL guards; append-plus-terminal-transition rollback/fault injection for partial compensation; production resource/query-cost review.
 - No production schema, migration, writer, endpoint, source status, payout, reserve release, or financial row was changed.
+
+### D1 claim-scoped idempotency uniqueness prototype — 2026-11-05
+
+- Extended the disposable D1 harness to reject a duplicate `(claim_id, idempotency_key)` pair for both an identical amount and a changed amount, while preserving the first committed row.
+- Verified that the same key can be used on a different test claim, matching the test fixture's claim-scoped unique constraint.
+- CircleCI `ci/circleci: verify` passed on exact head `65634f03334d5d22ef1007965a7b56640dc05c34`.
+- Important schema distinction: the existing production `tahawy_aggregation_book_entries` migration (0072) currently declares `idempotency_key TEXT NOT NULL UNIQUE` globally. The new disposable partial-row fixture uses `UNIQUE(claim_id,idempotency_key)`. This test proves only the fixture's database constraint; it does not authorize changing production key scope. Before production schema work, the architecture must explicitly decide whether partial-row keys are globally unique, claim-scoped, or share a single namespace with legacy book entries.
+- This is not API-level idempotent replay: a duplicate direct SQL insert is rejected, not answered with the original committed result. Exact replay response, changed-payload conflict response, and concurrent same-key behavior must be implemented and tested at the eventual authorized Worker writer boundary.
+- No production migration, table, writer, endpoint, payout, source transition, or financial record was changed.
