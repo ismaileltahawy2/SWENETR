@@ -1795,6 +1795,102 @@ test("unrelated notifications remain editable and cannot be reclassified as stoc
 });
 
 
+test("0136 preserves populated legacy route intent and fulfillment evidence without inventing a journey", () => {
+  const db = createDatabase(135);
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+
+  try {
+    insertRoute(db);
+    markRouteNotified(db, "route-1");
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status,
+         referral_code,commission_status,canonical_product_id,idempotency_key,customer_user_id)
+       VALUES ('legacy-route-order','receiver-product','merchant-b','Legacy Customer','01000000000',
+         'Legacy route address',1,10000,10000,10000,'EGP','pending',NULL,'not_applicable',
+         'canonical-1','legacy-route-order-key',NULL)`,
+    ).run();
+    db.query(
+      `INSERT INTO stockout_route_order_intents
+        (id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+         receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year)
+       VALUES ('legacy-route-intent','route-1','legacy-route-order','legacy-route-order-key',
+         'origin-product','merchant-a','receiver-product','merchant-b','canonical-1','2025')`,
+    ).run();
+    db.query("UPDATE orders SET status='accepted' WHERE id='legacy-route-order'").run();
+    db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         commission_rate_rule_version,project_share_minor,referral_share_minor,
+         association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,
+         rule_version)
+       VALUES ('legacy-route-allocation','legacy-route-order','legacy-route-allocation-key',
+         'EGP',10000,250,'commission-rate-v2-250bp',125,100,25,50,50,
+         'commission-split-v2-50-20-20-10')`,
+    ).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='legacy-route-order'").run();
+    db.query(
+      `INSERT INTO stockout_route_fulfilled_evidence
+        (id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+         receiving_product_id,receiving_merchant_id)
+       VALUES ('legacy-route-evidence','route-1','legacy-route-order',
+         'legacy-route-allocation','legacy-route-intent','canonical-1',
+         'receiver-product','merchant-b')`,
+    ).run();
+
+    const beforeIntent = db.query(
+      `SELECT id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+              receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year
+       FROM stockout_route_order_intents WHERE id='legacy-route-intent'`,
+    ).get();
+    const beforeEvidence = db.query(
+      `SELECT id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+              receiving_product_id,receiving_merchant_id
+       FROM stockout_route_fulfilled_evidence WHERE id='legacy-route-evidence'`,
+    ).get();
+
+    const journeyMigration = readFileSync(
+      join(migrationDir, "0136_stockout_route_journey_sessions.sql"),
+      "utf8",
+    );
+    db.transaction(() => db.exec(journeyMigration))();
+
+    expect(db.query(
+      `SELECT id,route_id,order_id,idempotency_key,original_product_id,original_merchant_id,
+              receiving_product_id,receiving_merchant_id,canonical_product_id,manufacturing_year,
+              journey_id,terminal_hop_id,path_snapshot_sha256
+       FROM stockout_route_order_intents WHERE id='legacy-route-intent'`,
+    ).get()).toEqual({
+      ...beforeIntent,
+      journey_id: null,
+      terminal_hop_id: null,
+      path_snapshot_sha256: null,
+    });
+    expect(db.query(
+      `SELECT id,route_id,order_id,allocation_id,route_intent_id,canonical_product_id,
+              receiving_product_id,receiving_merchant_id,journey_id,terminal_hop_id,path_snapshot_sha256
+       FROM stockout_route_fulfilled_evidence WHERE id='legacy-route-evidence'`,
+    ).get()).toEqual({
+      ...beforeEvidence,
+      journey_id: null,
+      terminal_hop_id: null,
+      path_snapshot_sha256: null,
+    });
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_chain_sessions").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT COUNT(*) AS count FROM stockout_route_chain_hops").get())
+      .toEqual({ count: 0 });
+    expect(db.query("SELECT status FROM orders WHERE id='legacy-route-order'").get())
+      .toEqual({ status: "fulfilled" });
+    expect(db.query("SELECT status FROM commission_allocations WHERE id='legacy-route-allocation'").get())
+      .toEqual({ status: "pending" });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("journey sessions are independent traversals over reusable route edges", () => {
   const db = createDatabase();
   try {
