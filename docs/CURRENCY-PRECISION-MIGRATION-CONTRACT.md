@@ -269,3 +269,16 @@ Static re-read of the exact branch migrations `0063_budget_surplus_unearned_comm
 **Coordinated requirement:** every amount-bearing financial descendant (including reserves, reclassifications, Budget Surplus, aggregate referral rewards, path contribution evidence, Association rewards, settlement headers and TAHAWY source claims) must inherit one exact currency precision tuple from its source allocation/order, with parent-child equality enforced by database triggers and writer readback. Identity-only route evidence may omit the tuple only while it carries no monetary amount. Existing safe-integer and conservation guards must remain intact, with overflow-safe aggregation designed separately. Legacy rows keep unknown precision/release as NULL; no inferred backfill.
 
 No migration or runtime behavior was changed; no database was migrated and no financial rows were written.
+## Referral settlement writer precision-boundary audit — 2026-11-05
+
+Static review of the exact PR #72 head's src/lib/commerce/referral-settlement-writer.ts and referral-settlement-sql.ts confirms:
+
+- The settlement header, reserve reclassification rows, Budget Surplus rows, aggregate Referral rewards, path contribution rows, and transaction-referral rewards persist currency and amount_minor, but the writer payloads and fixed bulk-insert column contract carry neither minor_digits nor a currency-definition release ID.
+- The writer checks that the order currency equals the verified attribution currency, and the settlement readback compares currency codes. This is not sufficient to prove that each amount-bearing destination inherited the exact precision definition of the source order/allocation.
+- The writer's conservation readback uses SQLite SUM(amount_minor) for aggregate rewards, Budget Surplus, and path contributions, then converts aggregate values with JavaScript Number. The existing per-row safe-integer constraints do not by themselves prove that a multi-row aggregate remains within the safe-integer range. The current equality check can therefore lose exactness at sufficiently large aggregate values.
+- The readback checks the reserve's gross/consumed/pending values via Number(...); the same overflow/exactness concern applies to the aggregate values being compared. This must be addressed without weakening reserve conservation or idempotent recovery.
+- The fixed bulk-insert contract is closed over its declared columns, so precision provenance cannot be added safely as a writer-only payload tweak. Schema, bulk column allowlists, writer derivation, destination guards, exact readback, and tests must be coordinated.
+
+**Acceptance requirements:** derive one immutable (currency, minor_digits, currency_definition_release) tuple from the source order/allocation; propagate it to every amount-bearing settlement descendant; enforce parent-child tuple equality in database guards; include the tuple in exact readback and retry identity; and replace unsafe aggregate conversion with an overflow-safe exact conservation method. Identity-only route-role evidence may omit the tuple while it contains no monetary amount.
+
+No production writer, migration, schema, test fixture, reserve, reward, surplus row, payout, or financial state was changed by this audit.
