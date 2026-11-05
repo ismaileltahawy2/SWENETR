@@ -187,3 +187,18 @@ The existing merchant cancellation batch now transitions only the order-bound jo
 Worker/D1 RPC coverage now exercises the new one-hop binding, a second customer reusing the same route edge, cancellation of only the second customer's session with exact stock restoration, fulfillment of the first session, and journey terminal-state replay evidence. CircleCI `ci/circleci: verify` succeeded for commit [`17902a5d8d141dd9f802d9ea921a905c505c0ff5`](https://github.com/ismaileltahawy2/SWENETR/commit/17902a5d8d141dd9f802d9ea921a905c505c0ff5).
 
 **Remaining boundary:** this is one-edge journey runtime integration. Multi-hop server resolution, downstream append authorization, path extension, concurrent fork prevention, full-path snapshots, injected failure at each journey write boundary, and remote/production D1 concurrency remain unimplemented/unverified. No referral rewards, reserve release, payout, or production migration was performed.
+
+
+## Multi-hop route resolver and checkout integration — 2026-11-05
+
+This checkpoint supersedes the earlier one-edge-only runtime boundary above.
+
+- Added recursive public route-path discovery. A customer sees the first edge and final receiving product, while the UI retains both starting and terminal route IDs.
+- Added server-side path resolution with a maximum of four merchant positions (origin plus three reroutes), exact product/merchant handoff, canonical identity/year continuity, verified identity, stock/ownership checks, and cycle rejection.
+- Journey creation persists every resolved hop in one D1 batch with one session and one resolved event. A path must be unique between the selected endpoints; ambiguous or missing paths fail closed.
+- Route-aware checkout consumes the pre-resolved session, verifies its first and terminal edges, rechecks ordered hops and current route states, and atomically binds the order to the final route edge plus the complete JSON/SHA-256 path snapshot.
+- Order idempotency preserves the starting route identity and rejects a changed explicit journey session. Legacy one-edge callers remain compatible.
+- The storefront starts the journey before checkout and submits the session ID; route options expose the final product and hop count.
+- Worker RPC creates an authenticated B→C route after B has three fulfilled sales, discovers A→B→C, resolves both hops, orders final product C, and fulfills through merchant C. CircleCI verify passed for commit [`1305dc5b54babe756fe166794860089ea577d9ed`](https://github.com/ismaileltahawy2/SWENETR/commit/1305dc5b54babe756fe166794860089ea577d9ed).
+
+**Remaining P1 boundaries:** failure injection at each journey write, concurrent route-graph mutation and D1 race/fork behavior, remote/production D1 concurrency, and referral entitlement attribution/settlement over the full saved path remain unproven or unimplemented. Worker integration uses local Wrangler D1 only. No production migration, payout, reserve release, or financial restatement was performed.
