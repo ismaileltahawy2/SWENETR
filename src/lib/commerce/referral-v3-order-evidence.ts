@@ -92,6 +92,14 @@ export function validateReferralV3OrderEvidence(
     if (!nonBlank(item.source) || !Array.isArray(item.evidenceIds)) {
       throw new TypeError(`V3 ${key} evidence source or evidence IDs are invalid`);
     }
+    if (item.state !== "unverified") {
+      const expectedSource = key === "horizontalMerchant"
+        ? "stockout_route_chain_sessions.order_bound_fulfillment_evidence"
+        : `referral_tree_edges.role_bound.${key === "verticalMerchant" ? "merchant" : "customer"}.fulfilled_order`;
+      if (item.source !== expectedSource) {
+        throw new TypeError(`V3 ${key} verified evidence is not from its approved fulfilled-order source`);
+      }
+    }
     if (item.evidenceIds.some((id) => !nonBlank(id)) || new Set(item.evidenceIds).size !== item.evidenceIds.length) {
       throw new TypeError(`V3 ${key} evidence IDs must be non-empty and unique`);
     }
