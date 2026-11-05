@@ -1,0 +1,284 @@
+-- Replace the original 1% table-level CHECK with an immutable, versioned gross-rate snapshot.
+-- Historical rows are copied as v1 (100 bp); new application writes must pass v2 (250 bp).
+-- Split rule_version remains independent from commission_rate_rule_version.
+PRAGMA defer_foreign_keys = ON;
+
+CREATE TABLE commission_allocations_rebuild (
+  id TEXT PRIMARY KEY,
+  order_id TEXT NOT NULL UNIQUE REFERENCES orders(id),
+  idempotency_key TEXT NOT NULL UNIQUE,
+  currency TEXT NOT NULL,
+  gross_minor INTEGER NOT NULL CHECK (gross_minor >= 0),
+  commission_minor INTEGER NOT NULL CHECK (commission_minor >= 0),
+  commission_rate_rule_version TEXT NOT NULL DEFAULT 'commission-rate-v1-100bp'
+    CHECK (commission_rate_rule_version IN ('commission-rate-v1-100bp','commission-rate-v2-250bp')),
+  project_share_minor INTEGER NOT NULL CHECK (project_share_minor >= 0),
+  referral_share_minor INTEGER NOT NULL CHECK (referral_share_minor >= 0),
+  association_pool_minor INTEGER NOT NULL CHECK (association_pool_minor >= 0),
+  referral_user_id TEXT REFERENCES users(id),
+  rule_version TEXT NOT NULL DEFAULT 'commission-split-v1-50-40-10',
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','eligible','held','payable','paid','cancelled','reversed')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  referral_tree_share_minor INTEGER NOT NULL DEFAULT 0 CHECK (referral_tree_share_minor >= 0),
+  transaction_referral_share_minor INTEGER NOT NULL DEFAULT 0 CHECK (transaction_referral_share_minor >= 0),
+  commission_tahawy TEXT,
+  project_share_tahawy TEXT,
+  referral_tree_share_tahawy TEXT,
+  transaction_referral_share_tahawy TEXT,
+  association_share_tahawy TEXT,
+  tahawy_rule_version TEXT,
+  CHECK (project_share_minor + referral_share_minor + association_pool_minor = commission_minor),
+  CHECK (
+    (commission_rate_rule_version = 'commission-rate-v1-100bp'
+      AND commission_minor = CAST((gross_minor + 50) / 100 AS INTEGER))
+    OR
+    (commission_rate_rule_version = 'commission-rate-v2-250bp'
+      AND commission_minor = CAST((gross_minor * 250 + 5000) / 10000 AS INTEGER))
+  )
+);
+
+INSERT INTO commission_allocations_rebuild (
+  id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+  commission_rate_rule_version, project_share_minor, referral_share_minor,
+  association_pool_minor, referral_user_id, rule_version, status, created_at,
+  referral_tree_share_minor, transaction_referral_share_minor, commission_tahawy,
+  project_share_tahawy, referral_tree_share_tahawy, transaction_referral_share_tahawy,
+  association_share_tahawy, tahawy_rule_version
+)
+SELECT
+  id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+  'commission-rate-v1-100bp', project_share_minor, referral_share_minor,
+  association_pool_minor, referral_user_id, rule_version, status, created_at,
+  referral_tree_share_minor, transaction_referral_share_minor, commission_tahawy,
+  project_share_tahawy, referral_tree_share_tahawy, transaction_referral_share_tahawy,
+  association_share_tahawy, tahawy_rule_version
+FROM commission_allocations;
+
+DROP TABLE commission_allocations;
+ALTER TABLE commission_allocations_rebuild RENAME TO commission_allocations;
+
+CREATE INDEX idx_commission_allocations_status_created
+  ON commission_allocations(status, created_at);
+
+CREATE TRIGGER trg_commission_allocations_financial_facts_immutable
+BEFORE UPDATE OF order_id, idempotency_key, currency, gross_minor, commission_minor,
+  commission_rate_rule_version, project_share_minor, referral_share_minor,
+  association_pool_minor, referral_user_id, rule_version, created_at
+ON commission_allocations
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation financial facts are immutable');
+END;
+
+CREATE TRIGGER trg_commission_allocations_no_delete
+BEFORE DELETE ON commission_allocations
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocations cannot be deleted; use compensating entries');
+END;
+
+CREATE TRIGGER trg_commission_allocations_no_payout_insert
+BEFORE INSERT ON commission_allocations
+WHEN NEW.status IN ('eligible','payable','paid')
+BEGIN
+  SELECT RAISE(ABORT, 'commission settlement is disabled until verified attribution and payout controls exist');
+END;
+
+CREATE TRIGGER trg_commission_allocations_no_payout_update
+BEFORE UPDATE OF status ON commission_allocations
+WHEN NEW.status IN ('eligible','payable','paid')
+BEGIN
+  SELECT RAISE(ABORT, 'commission settlement is disabled until verified attribution and payout controls exist');
+END;
+
+CREATE TRIGGER trg_commission_allocation_matches_accepted_order
+BEFORE INSERT ON commission_allocations
+WHEN NOT EXISTS (
+  SELECT 1 FROM orders
+  WHERE id = NEW.order_id
+    AND status = 'accepted'
+    AND commission_basis_minor = NEW.gross_minor
+    AND currency = NEW.currency
+)
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation basis mismatch');
+END;
+
+CREATE TRIGGER trg_commission_allocations_identity_and_financial_facts_immutable_v2
+BEFORE UPDATE OF id, order_id, idempotency_key, currency, gross_minor, commission_minor,
+  commission_rate_rule_version, project_share_minor, referral_share_minor,
+  association_pool_minor, referral_user_id, rule_version, created_at
+ON commission_allocations
+WHEN NEW.id IS NOT OLD.id
+  OR NEW.order_id IS NOT OLD.order_id
+  OR NEW.idempotency_key IS NOT OLD.idempotency_key
+  OR NEW.currency IS NOT OLD.currency
+  OR NEW.gross_minor IS NOT OLD.gross_minor
+  OR NEW.commission_minor IS NOT OLD.commission_minor
+  OR NEW.commission_rate_rule_version IS NOT OLD.commission_rate_rule_version
+  OR NEW.project_share_minor IS NOT OLD.project_share_minor
+  OR NEW.referral_share_minor IS NOT OLD.referral_share_minor
+  OR NEW.association_pool_minor IS NOT OLD.association_pool_minor
+  OR NEW.referral_user_id IS NOT OLD.referral_user_id
+  OR NEW.rule_version IS NOT OLD.rule_version
+  OR NEW.created_at IS NOT OLD.created_at
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation financial facts are immutable');
+END;
+
+CREATE TRIGGER trg_commission_allocations_terminal_status_immutable
+BEFORE UPDATE OF status ON commission_allocations
+WHEN OLD.status IN ('cancelled', 'reversed')
+  AND NEW.status IS NOT OLD.status
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation terminal status is immutable');
+END;
+
+CREATE TRIGGER trg_commission_allocations_no_terminal_insert
+BEFORE INSERT ON commission_allocations
+WHEN NEW.status IN ('cancelled', 'reversed')
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocations cannot be created in a terminal status');
+END;
+
+CREATE TRIGGER trg_commission_allocation_split_rule
+BEFORE INSERT ON commission_allocations
+WHEN
+  (
+    NEW.rule_version = 'commission-split-v1-50-40-10'
+    AND (
+      NEW.project_share_minor <>
+        CAST(NEW.commission_minor * 50 / 100 AS INTEGER)
+        + CASE WHEN NEW.commission_minor % 10 IN (1, 3, 5) THEN 1 ELSE 0 END
+      OR NEW.referral_share_minor <>
+        CAST(NEW.commission_minor * 40 / 100 AS INTEGER)
+        + CASE WHEN NEW.commission_minor % 10 IN (2, 4, 7, 9) THEN 1 ELSE 0 END
+      OR NEW.association_pool_minor <>
+        CAST(NEW.commission_minor * 10 / 100 AS INTEGER)
+        + CASE WHEN NEW.commission_minor % 10 IN (6, 7, 8, 9) THEN 1 ELSE 0 END
+    )
+  )
+  OR
+  (
+    NEW.rule_version = 'commission-split-v2-50-20-20-10'
+    AND NOT EXISTS (
+      WITH weights(component_order, weight) AS (
+        VALUES (0, 50), (1, 20), (2, 20), (3, 10)
+      ),
+      parts AS (
+        SELECT
+          weights.component_order,
+          weights.weight,
+          CAST(NEW.commission_minor * weights.weight / 100 AS INTEGER) AS base_amount,
+          (NEW.commission_minor * weights.weight) % 100 AS remainder,
+          NEW.commission_minor AS commission_minor
+        FROM weights
+      ),
+      ranked AS (
+        SELECT
+          component_order,
+          base_amount,
+          ROW_NUMBER() OVER (ORDER BY remainder DESC, component_order ASC) AS remainder_rank,
+          commission_minor - SUM(base_amount) OVER () AS remainder_units
+        FROM parts
+      ),
+      expected AS (
+        SELECT
+          MAX(CASE WHEN component_order = 0 THEN base_amount + CASE WHEN remainder_rank <= remainder_units THEN 1 ELSE 0 END END) AS project_share,
+          MAX(CASE WHEN component_order = 1 THEN base_amount + CASE WHEN remainder_rank <= remainder_units THEN 1 ELSE 0 END END) AS tree_share,
+          MAX(CASE WHEN component_order = 2 THEN base_amount + CASE WHEN remainder_rank <= remainder_units THEN 1 ELSE 0 END END) AS transaction_share,
+          MAX(CASE WHEN component_order = 3 THEN base_amount + CASE WHEN remainder_rank <= remainder_units THEN 1 ELSE 0 END END) AS association_share
+        FROM ranked
+      )
+      SELECT 1 FROM expected
+      WHERE NEW.project_share_minor = expected.project_share
+        AND NEW.referral_tree_share_minor = expected.tree_share
+        AND NEW.transaction_referral_share_minor = expected.transaction_share
+        AND NEW.referral_share_minor = expected.tree_share + expected.transaction_share
+        AND NEW.association_pool_minor = expected.association_share
+    )
+  )
+  OR NEW.rule_version NOT IN (
+    'commission-split-v1-50-40-10',
+    'commission-split-v2-50-20-20-10'
+  )
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation does not match its versioned fixed split');
+END;
+
+CREATE TRIGGER trg_commission_allocations_currency_code_insert
+BEFORE INSERT ON commission_allocations
+WHEN length(NEW.currency) <> 3 OR NEW.currency GLOB '*[^A-Z]*'
+BEGIN
+  SELECT RAISE(ABORT, 'currency must be a three-letter uppercase code');
+END;
+
+CREATE TRIGGER trg_commission_allocations_minor_amount_safe_insert
+BEFORE INSERT ON commission_allocations
+WHEN typeof(NEW.gross_minor) <> 'integer'
+  OR NEW.gross_minor < 0 OR NEW.gross_minor > 9007199254740991
+  OR typeof(NEW.commission_minor) <> 'integer'
+  OR NEW.commission_minor < 0 OR NEW.commission_minor > 9007199254740991
+  OR typeof(NEW.project_share_minor) <> 'integer'
+  OR NEW.project_share_minor < 0 OR NEW.project_share_minor > 9007199254740991
+  OR typeof(NEW.referral_share_minor) <> 'integer'
+  OR NEW.referral_share_minor < 0 OR NEW.referral_share_minor > 9007199254740991
+  OR typeof(NEW.association_pool_minor) <> 'integer'
+  OR NEW.association_pool_minor < 0 OR NEW.association_pool_minor > 9007199254740991
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation amounts must be exact safe integers in minor units');
+END;
+
+CREATE TRIGGER trg_commission_v2_referral_components_match
+BEFORE INSERT ON commission_allocations
+WHEN NEW.rule_version = 'commission-split-v2-50-20-20-10'
+ AND NEW.referral_tree_share_minor + NEW.transaction_referral_share_minor <> NEW.referral_share_minor
+BEGIN
+  SELECT RAISE(ABORT, '50/20/20/10 referral subcomponents must sum to aggregate referral share');
+END;
+
+CREATE TRIGGER trg_commission_v2_referral_components_immutable
+BEFORE UPDATE OF referral_tree_share_minor, transaction_referral_share_minor,
+  commission_tahawy, project_share_tahawy, referral_tree_share_tahawy,
+  transaction_referral_share_tahawy, association_share_tahawy, tahawy_rule_version
+ON commission_allocations
+BEGIN
+  SELECT RAISE(ABORT, 'commission subcomponents and TAHAWY snapshots are immutable');
+END;
+
+CREATE TRIGGER trg_commission_allocations_amounts_exact_safe_integers
+BEFORE INSERT ON commission_allocations
+WHEN typeof(NEW.gross_minor) <> 'integer'
+  OR typeof(NEW.commission_minor) <> 'integer'
+  OR typeof(NEW.project_share_minor) <> 'integer'
+  OR typeof(NEW.referral_share_minor) <> 'integer'
+  OR typeof(NEW.association_pool_minor) <> 'integer'
+  OR typeof(NEW.referral_tree_share_minor) <> 'integer'
+  OR typeof(NEW.transaction_referral_share_minor) <> 'integer'
+  OR NEW.gross_minor <= 0
+  OR NEW.gross_minor > 9007199254740991
+  OR NEW.commission_minor < 0
+  OR NEW.commission_minor > 9007199254740991
+  OR NEW.project_share_minor < 0
+  OR NEW.project_share_minor > 9007199254740991
+  OR NEW.referral_share_minor < 0
+  OR NEW.referral_share_minor > 9007199254740991
+  OR NEW.association_pool_minor < 0
+  OR NEW.association_pool_minor > 9007199254740991
+  OR NEW.referral_tree_share_minor < 0
+  OR NEW.referral_tree_share_minor > 9007199254740991
+  OR NEW.transaction_referral_share_minor < 0
+  OR NEW.transaction_referral_share_minor > 9007199254740991
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation amounts must be exact safe integer minor-unit amounts');
+END;
+
+CREATE TRIGGER trg_commission_allocations_referral_components_immutable
+BEFORE UPDATE OF referral_tree_share_minor, transaction_referral_share_minor ON commission_allocations
+WHEN NEW.referral_tree_share_minor IS NOT OLD.referral_tree_share_minor
+  OR NEW.transaction_referral_share_minor IS NOT OLD.transaction_referral_share_minor
+BEGIN
+  SELECT RAISE(ABORT, 'commission allocation referral components are immutable');
+END;
+
+PRAGMA foreign_key_check;
+PRAGMA defer_foreign_keys = OFF;
