@@ -2722,3 +2722,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] Updated the existing regression-test file for three-path evidence binding, no horizontal-customer snapshot field, merchant-only horizontal apportionment, and held/absence handling.
 - [ ] Exact-head CI for the code/test changes must be checked before marking these changes verified. No local test execution is claimed.
 - [ ] The V3 pure model is still not wired into the fulfillment writer, immutable allocation persistence, reserve/reclassification ledger, settlement replay, or production payout path. No migration, settlement, payout, historical restatement, or deployment was performed.
+
+
+### Exact-head verification — merchant-only horizontal referral model — 2026-11-06
+
+- [x] GitHub combined status reports `ci/circleci: verify = success` for exact code/test commit `69649965c4fdb96c49b80fbc5f8b5a6d0ad27bf8`.
+- [x] That exact-head run covers the three-path V3 evidence contract, merchant-only horizontal allocation, typed minor-unit/TAHAWY planner lines, and updated regression tests, including horizontal-route verified-absence handling.
+- [ ] This is verification of the pure contract/planner and tests only. V3 remains inactive in fulfillment/replay and is not persisted to financial ledgers. No production migration, reserve release, settlement, payout, historical restatement, or deployment was performed.
