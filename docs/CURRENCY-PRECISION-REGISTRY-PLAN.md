@@ -604,7 +604,7 @@ Reviewed the official SIX Financial Data Standards page and ISO's currency-code 
 Result: SIX List One is the strongest candidate for the precision data source, subject to a limited-scope seed and classification review. This review does not activate it or authorize a new currency for commerce/settlement.
 ## Uploaded SIX List One XML — structural validation, 2026-11-05
 
-An uploaded file named `list-one.xml` was inspected from the current conversation attachment. This validates the supplied bytes and XML structure; it does not cryptographically authenticate that SIX served these exact bytes because no signed checksum or independently retrieved source artifact was available in this pass.
+An uploaded file named `list-one.xml` was retrieved as its original raw bytes from the user's persistent ChatGPT Library and parsed locally. This validates the retained file and XML structure; it does not cryptographically authenticate that SIX served these exact bytes because an independent byte-for-byte origin download remains unavailable.
 
 ### Exact artifact facts
 - Root element: `ISO_4217`; publication attribute: `Pblshd="2026-09-17"`.
@@ -612,10 +612,10 @@ An uploaded file named `list-one.xml` was inspected from the current conversatio
 - SHA-256: `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`.
 - XML parser: Python standard-library ElementTree; parse completed successfully with no malformed XML.
 - Total `CcyNtry` records: 280; records with a currency code: 277; records without a currency code: 3.
-- Unique currency codes: 178; no code was observed with conflicting minor-unit values across duplicate country rows.
+- Unique currency codes: 178; duplicate country rows have no conflicting currency-code→numeric-code or currency-code→minor-unit mappings.
 - Minor-unit values among coded records: `0` = 31 rows, `2` = 224 rows, `3` = 7 rows, `4` = 2 rows, `N.A.` = 13 rows.
-- Ten coded rows are marked `IsFund="true"`; non-currency and special-purpose codes are present, including XAU, XAG, XPD, XPT, XDR, XTS, XXX and bond/accounting units.
-- EGP appears as Egyptian Pound, numeric code 818, minor units 2.
+- Ten coded rows are marked `IsFund="true"`. The three no-code rows are Antarctica, Palestine, and South Georgia/South Sandwich Islands, each labelled “No universal currency”. The 13 `N.A.` codes include funds/accounting units (XDR, XUA, XSU, XBA–XBD), testing/no-currency codes (XTS, XXX), and precious metals (XAU, XAG, XPD, XPT).
+- Unique-code precision distribution: 17 codes at 0 digits, 139 at 2, 7 at 3, 2 at 4, and 13 `N.A.`. EGP appears as Egyptian Pound, numeric code 818, minor units 2.
 
 ### Parser and seed constraints
 - Parse the currency code, numeric code, currency name, country/territory label, minor-unit value, and `IsFund` marker independently. Preserve source-row multiplicity in the raw validation report, but normalize registry entries by code only after proving all rows for that code agree on precision.
@@ -668,3 +668,16 @@ The branch contains two distinct Wrangler configurations:
 CircleCI's Cloudflare build step is enabled on `fix/commission-reserve-terminal-states`, but it does not currently emit a currency-precision/ICU metadata report. A Workers compatibility date is a runtime compatibility setting; it is not, by itself, proof that the Workerd/ICU/CLDR currency data is pinned to a particular List One release. Therefore the runtime gate must record which Wrangler config was actually used, its compatibility date, Bun version, Worker runtime build/metadata evidence where exposed, and the observed digits for the regression currency set. Do not assume the local placeholder config describes the actual Worker bundle, and do not treat the compatibility date as a currency dataset version.
 
 This cross-check is documentation-only. No Wrangler config, CI toolchain, Worker deployment, or runtime behavior was changed.
+
+
+## Raw Library artifact revalidation — 2026-11-05
+
+The retained Library copy was re-opened as raw bytes in the current audit. It remains exactly 47,491 bytes with SHA-256 `33139b438657d1cee116ba737807ea71d19d6de4b90f799a09c56f0cc6a1b0ff`, matching the earlier recorded digest. A second direct fetch of the SIX XML endpoint was unsuccessful in this environment (the raw download path failed and the page-fetch path rejected `application/xml`), so no origin-byte comparison is claimed.
+
+Additional parser checks on the retained bytes:
+- Every repeated currency code maps to one numeric code and one minor-unit value; no conflicting duplicate mappings were found.
+- Row-level counts remain 280 total, 277 coded and 3 no-code; unique-code counts and precision distribution are recorded above.
+- Node.js `v22.16.0` / ICU `77.1` comparison reproduced 13 mismatches among 156 codes supported by that runtime: AFN, ALL, IRR, IQD, KPW, LAK, LBP, MGA, MMK, RSD, SOS, SYP, YER. The XML specifies 2 digits for each except IQD (3); Node Intl returned 0 for all 13.
+- The runtime diagnostic is not Bun CI or Cloudflare Workers evidence. The original bytes remain user-supplied provenance evidence, not an independently authenticated SIX download or a redistributable dataset.
+
+No raw XML was committed, no registry row/release was created, no currency was activated, and no product/order/financial record was changed.
