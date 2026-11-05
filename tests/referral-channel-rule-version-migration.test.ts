@@ -156,9 +156,9 @@ function validV3OrderEvidence() {
     orderId: "v3-order",
     merchantId: "v3-merchant",
     customerId: "v3-customer",
-    verticalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    verticalMerchant: v3Evidence("verified_present", "v3-merchant", ["vm-root"]),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-one"]),
     horizontalCustomer: v3Evidence("unverified", "v3-customer"),
   };
 }
@@ -287,7 +287,7 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
     ...validV3OrderEvidence(),
     verticalMerchant: v3Evidence("verified_absent", "v3-merchant"),
     verticalCustomer: v3Evidence("verified_absent", "v3-customer"),
-    horizontalMerchant: v3Evidence("verified_present", "v3-merchant"),
+    horizontalMerchant: v3Evidence("verified_present", "v3-merchant", ["hm-only"]),
     horizontalCustomer: v3Evidence("verified_absent", "v3-customer"),
   };
   const plan = buildReferralV3SettlementPlan({
@@ -309,7 +309,10 @@ test("V3 verified absence sends only its own mechanism pool to Budget Surplus", 
 
 test("V3 TAHAWY settlement conserves bigint pools and uses the same four independent paths", () => {
   const plan = buildReferralV3SettlementPlanTahawy({
-    orderEvidence: allPresentV3Evidence(),
+    orderEvidence: allPresentV3Evidence({
+      verticalMerchant: ["vm-root", "vm-child"], verticalCustomer: ["vc-root"],
+      horizontalMerchant: ["hm-one"], horizontalCustomer: ["hc-one"],
+    }),
     verticalPoolTahawy: 101n,
     horizontalPoolTahawy: 99n,
     verticalMerchantRecipients: [{ id: "vm-root", depthFromRoot: 0 }, { id: "vm-child", depthFromRoot: 1 }],
@@ -603,7 +606,10 @@ test("V3 horizontal merchant evidence rejects a route snapshot digest mismatch",
 
 test("V3 settlement planner rejects incomplete, duplicate, or misordered beneficiary chains", () => {
   const base = {
-    orderEvidence: allPresentV3Evidence(),
+    orderEvidence: allPresentV3Evidence({
+      verticalMerchant: ["root", "leaf"], verticalCustomer: ["customer-root"],
+      horizontalMerchant: ["horizontal-merchant"], horizontalCustomer: ["horizontal-customer"],
+    }),
     verticalPoolMinor: 100,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "root", depthFromRoot: 0 }, { id: "leaf", depthFromRoot: 2 }],
@@ -625,7 +631,10 @@ test("V3 settlement planner rejects incomplete, duplicate, or misordered benefic
 
 test("V3 settlement planner rejects a beneficiary equal to the order principal", () => {
   expect(() => buildReferralV3SettlementPlan({
-    orderEvidence: allPresentV3Evidence(),
+    orderEvidence: allPresentV3Evidence({
+      verticalMerchant: ["v3-merchant"], verticalCustomer: ["v3-customer"],
+      horizontalMerchant: ["horizontal-merchant"], horizontalCustomer: ["horizontal-customer"],
+    }),
     verticalPoolMinor: 10,
     horizontalPoolMinor: 0,
     verticalMerchantRecipients: [{ id: "v3-merchant", depthFromRoot: 0 }],
