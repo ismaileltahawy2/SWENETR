@@ -345,8 +345,11 @@ const ownerSurplusHandler = ownerSurplusStart >= 0
 const developerRoute = read("src/routes/developer.tsx");
 if (!ownerSurplusHandler.includes("COUNT(*) AS entries") ||
     ownerSurplusHandler.includes("SUM(amount_minor)") ||
+    !ownerSurplusHandler.includes("CAST(amount_minor AS TEXT) AS amount_minor") ||
     developerRoute.includes("Intl.NumberFormat") ||
     developerRoute.includes("formatMinor(") ||
+    developerRoute.includes("entry.amount_minor.toLocaleString") ||
+    !developerRoute.includes("entry.amount_minor} {entry.currency}") ||
     !developerRoute.includes("وحدة صغرى") ||
     !developerRoute.includes("دقة الوحدات الصغرى التاريخية")) {
   failures.push("Owner Budget Surplus must not aggregate or format historical minor units without immutable currency precision provenance");
