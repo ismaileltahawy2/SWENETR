@@ -567,3 +567,19 @@ Before a production writer is implemented for any row above, its contract must i
 - Partial reversal remains design/prototype only: `validatePartialLedgerReversal` is a pure BigInt validator, and `tests/partial-ledger-reversal-sqlite-prototype.test.ts` uses a synthetic SQLite schema. No production partial-reversal table or writer exists, and no Worker/D1 partial-reversal concurrency, direct-SQL bypass, or commit-lost-ack test exists. The source-time currency precision-definition release is still missing from eligible source rows.
 
 **Disposition:** the stale commission test contract is corrected and exact-head CI status is green. Do not infer production partial-reversal readiness from the existing referral-settlement D1 tests. Continue with source-family precision provenance and a D1-enforceable partial-reversal write boundary before proposing any production migration or writer.
+
+
+## Cloudflare D1 write-boundary capability check — 2026-11-05
+
+Official platform documentation was checked before choosing a persistence design:
+
+- Cloudflare D1 `batch()` executes the statements in one batch sequentially and non-concurrently; the batch is transactional, and a failed statement aborts/rolls back the sequence: https://developers.cloudflare.com/d1/worker-api/d1-database/ (retrieved 2026-11-05; page last updated 2026-06-22).
+- D1 `withSession("first-primary")` directs the first query to the primary and maintains sequential consistency for subsequent queries in that session: https://developers.cloudflare.com/d1/best-practices/read-replication/.
+- SQLite triggers are row-level; `BEFORE`/ `AFTER` triggers can validate and maintain source-specific guard rows, while `RAISE(ABORT,...)` can reject a write. SQLite does not support statement-level triggers: https://www.sqlite.org/lang_createtrigger.html.
+- The documented D1 Worker binding API exposes prepared statements, batches, sessions, and execution methods; it does not document a Worker-side API for registering arbitrary SQLite application-defined functions. Do not design the production guard around a custom BigInt SQL function unless Cloudflare explicitly documents and supports such a capability.
+
+**Design consequence:** a future source-specific reversal writer can be structured around a `first-primary` session and one atomic D1 batch containing source identity/context checks, append-only reversal evidence, source-scoped cumulative-cap state, audit evidence, and a final commit guard. The existing referral-settlement writer demonstrates this general D1 session/batch/readback pattern, but its implementation and tests do not automatically prove a new reversal writer safe.
+
+**Still mandatory before implementation:** prove that competing requests for the same source cannot both pass the cumulative-cap check; direct SQL inserts must be rejected by source-specific database guards; exact same-key replay must read back the original committed row; changed-payload replay must conflict; commit-then-lost-ack must be resolved by exact primary readback; and every source family must preserve its immutable currency-definition tuple. A D1 batch's documented sequential execution applies within that batch and is not, by itself, evidence that a read performed before a separate batch is protected against a concurrent request.
+
+No custom function, trigger, migration, production writer, or financial operation was created in this capability review. The design remains gated on executable local Worker/D1 tests and the missing source-time precision provenance.
