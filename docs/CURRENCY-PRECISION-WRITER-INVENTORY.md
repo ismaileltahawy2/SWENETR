@@ -383,3 +383,15 @@ A further read of `src/lib/api/commerce.functions.ts` and the two current route 
 - `tahawy-fx-conversion.ts`, `gold-reference-conversion.ts`, and `currency-conversion-arithmetic.ts` are pure arithmetic helpers accepting explicit digit counts. Their validation bounds the digits but does not prove where those digits came from. Provenance and release authorization belong at the server boundary and immutable snapshot/ledger record, not inside arithmetic helpers by inference.
 
 The currently verified commerce path remains EGP-only. These findings are rollout constraints for any future currency expansion; they are not a recommendation to change current price entry, historical order snapshots, or UI formatting in this task. No code or data was changed by this audit note.
+
+
+## FX writer execution-order finding — 2026-11-05
+
+A line-by-line review of `persistCurrencyConversion` confirms the retry compatibility concern is structural, not merely a missing test:
+
+- The writer reads the referenced exchange-rate snapshot, then calls `getCurrencyMinorDigits` for both currencies and compares those current-runtime values with the request before calling `readExisting`.
+- Consequently, the database's immutable conversion row is not consulted until after the active runtime has had an opportunity to reject the retry. An exact retry under a changed ICU/CLDR dataset can therefore fail before the existing immutable row is loaded.
+- The writer's uniqueness-race recovery does re-read and compare the winner after an attempted insert, but that does not solve a retry rejected by the earlier runtime-precision check.
+- Correct future order: validate request identity and load any existing conversion first; for an existing identity, validate the immutable request/snapshot against the stored row and its recorded precision-release provenance. Only when no row exists should the writer resolve the currently approved precision release and validate a new-write payload. The eventual insert must bind that release identity atomically with the conversion snapshot.
+
+This is a static code-path finding. No code, schema, conversion record, or financial data was changed. It does not establish that production currently runs a mismatched ICU dataset; it identifies a deterministic replay hazard if runtime metadata changes.
