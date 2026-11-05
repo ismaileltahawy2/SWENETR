@@ -184,6 +184,8 @@ const persistedRestatementHandler = persistedRestatementStart >= 0
   : "";
 if (!persistedRestatementHandler.includes('createServerFn({ method: "POST" })') ||
     !persistedRestatementHandler.includes("canReadBudgetSurplus(actor.id, ownerId)") ||
+    !persistedRestatementHandler.includes('source.order_status !== "fulfilled"') ||
+    !persistedRestatementHandler.includes('["eligible", "held", "payable", "paid"].includes(source.allocation_status)') ||
     !persistedRestatementHandler.includes("await db.batch(statements)") ||
     !persistedRestatementHandler.includes("INSERT INTO commission_rate_restatement_previews") ||
     !persistedRestatementHandler.includes("commission_rate_restatement_preview_components") ||
@@ -195,6 +197,19 @@ if (!persistedRestatementHandler.includes('createServerFn({ method: "POST" })') 
     persistedRestatementHandler.includes("INSERT INTO referral_tree_rewards") ||
     persistedRestatementHandler.includes("DELETE FROM")) {
   failures.push("Persisted historical restatement preview must be owner-only, idempotent, atomic, and restricted to immutable preview rows without posting receivables or beneficiary/cash entries");
+}
+
+const singleRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementPreview");
+const singleRestatementEnd = commerceApi.indexOf("export const createOwnerCommissionRateRestatementPreview", singleRestatementStart + 1);
+const singleRestatementHandler = singleRestatementStart >= 0
+  ? commerceApi.slice(singleRestatementStart, singleRestatementEnd > singleRestatementStart ? singleRestatementEnd : undefined)
+  : "";
+if (!singleRestatementHandler.includes('createServerFn({ method: "GET" })') ||
+    !singleRestatementHandler.includes("canReadBudgetSurplus(actor.id, ownerId)") ||
+    !singleRestatementHandler.includes('source.order_status !== "fulfilled"') ||
+    !singleRestatementHandler.includes('["eligible", "held", "payable", "paid"].includes(source.allocation_status)') ||
+    /INSERT INTO|UPDATE\\s+commission_|DELETE FROM/.test(singleRestatementHandler)) {
+  failures.push("Single-allocation historical restatement preview must be owner-only, fulfilled-order-only, finalized-allocation-only, and read-only");
 }
 
 const batchRestatementStart = commerceApi.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
