@@ -37,6 +37,7 @@ CREATE TABLE stockout_route_chain_hops (
   canonical_product_id TEXT NOT NULL REFERENCES canonical_product_identities(id),
   manufacturing_year TEXT NOT NULL,
   route_status_snapshot TEXT NOT NULL CHECK (route_status_snapshot IN ('restock_notified','listing_hidden')),
+  append_idempotency_key TEXT UNIQUE,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   UNIQUE (journey_id, hop_index),
   UNIQUE (journey_id, route_id),
@@ -44,8 +45,8 @@ CREATE TABLE stockout_route_chain_hops (
   UNIQUE (journey_id, predecessor_hop_id),
   CHECK (original_product_id <> receiving_product_id),
   CHECK (original_merchant_id <> receiving_merchant_id),
-  CHECK ((hop_index = 1 AND predecessor_hop_id IS NULL)
-      OR (hop_index > 1 AND predecessor_hop_id IS NOT NULL))
+  CHECK ((hop_index = 1 AND predecessor_hop_id IS NULL AND append_idempotency_key IS NULL)
+      OR (hop_index > 1 AND predecessor_hop_id IS NOT NULL AND append_idempotency_key IS NOT NULL))
 );
 
 CREATE INDEX idx_stockout_route_chain_hops_route
