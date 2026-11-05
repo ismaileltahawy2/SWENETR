@@ -297,6 +297,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
   const referralEvidencePreviewId = findRpcId("getOwnerReferralSettlementEvidencePreview");
   const legacyOrderSnapshotGapPreviewId = findRpcId("getOwnerLegacyOrderCommissionSnapshotGapPreview");
+  const batchRestatementPreviewId = findRpcId("getOwnerCommissionRateRestatementBatchPreview");
   worker = spawn("bunx", ["wrangler", "dev", "--local", "--persist-to", persistDir, "--config", configPath, "--ip", "127.0.0.1", "--port", "8803", "--log-level", "error"], {
     cwd: root,
     env: { ...process.env, WRANGLER_SEND_METRICS: "false" },
@@ -356,6 +357,24 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Legacy snapshot-gap preview changed order or financial ledgers: before=" + legacyGapStateBefore + " after=" + legacyGapStateAfter);
   }
   console.log("[http-rpc-security] legacy order snapshot-gap inventory denied non-owner, allowed configured owner, and performed no order or financial writes.");
+
+  const batchPreviewStateBefore = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
+  const nonOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (nonOwnerBatchPreview.response.status >= 500 || nonOwnerBatchPreview.okValue?.s !== 3) {
+    throw new Error("Non-owner was not denied historical commission batch preview: " + nonOwnerBatchPreview.body.slice(0, 900));
+  }
+  const configuredOwnerBatchPreview = await getServerFunction(batchRestatementPreviewId, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (configuredOwnerBatchPreview.response.status >= 500 || configuredOwnerBatchPreview.okValue?.s !== 2) {
+    throw new Error("Configured owner could not read historical commission batch preview: " + configuredOwnerBatchPreview.body.slice(0, 900));
+  }
+  const batchPreviewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT (SELECT COUNT(*) FROM commission_allocations)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_previews)||'|'||(SELECT COUNT(*) FROM commission_rate_restatement_preview_components)||'|'||(SELECT COUNT(*) FROM commission_reserves)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards) AS state;"]);
+  if (batchPreviewStateAfter !== batchPreviewStateBefore) {
+    throw new Error("Historical commission batch preview changed financial or preview ledgers: before=" + batchPreviewStateBefore + " after=" + batchPreviewStateAfter);
+  }
+  console.log("[http-rpc-security] historical commission batch preview denied non-owner, allowed configured owner, and performed no writes.");
+
   const ownerPolicyEnablePayload = {
     enabled: true,
     idempotencyKey: "10000000-0000-4000-8000-000000000020",
