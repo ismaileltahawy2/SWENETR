@@ -1201,11 +1201,25 @@ VALUES
   if (multiHopReferralPreview.response.status >= 500 || !multiHopReferralPreview.body.includes("readOnly")) {
     throw new Error("Configured owner could not verify a multi-hop stockout journey: " + multiHopReferralPreview.body.slice(0, 1200));
   }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_session_update_guard;"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "UPDATE stockout_route_chain_sessions SET path_snapshot_json='{}' WHERE order_id='" + multiHopOrderId + "';"]);
+  const corruptedSnapshotPreview = await postServerFunction(referralEvidencePreviewId, { orderId: multiHopOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (corruptedSnapshotPreview.response.status >= 500 || !corruptedSnapshotPreview.body.includes("journey_mismatch")
+    || corruptedSnapshotPreview.body.includes("readOnly")) {
+    throw new Error("Corrupted multi-hop path snapshot was not rejected by the evidence reader: " + corruptedSnapshotPreview.body.slice(0, 1200));
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DROP TRIGGER trg_stockout_route_chain_event_no_delete;"]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", "DELETE FROM stockout_route_chain_events WHERE journey_id=(SELECT journey_id FROM stockout_route_order_intents WHERE order_id='" + routedOrderId + "') AND to_status='fulfilled';"]);
+  const missingFulfillmentEventPreview = await postServerFunction(referralEvidencePreviewId, { orderId: routedOrderId }, { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (missingFulfillmentEventPreview.response.status >= 500 || !missingFulfillmentEventPreview.body.includes("journey_mismatch")
+    || missingFulfillmentEventPreview.body.includes("readOnly")) {
+    throw new Error("Missing append-only fulfillment event was not rejected by the evidence reader: " + missingFulfillmentEventPreview.body.slice(0, 1200));
+  }
   const previewStateAfter = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", previewStateQuery]);
   if (previewStateAfter !== previewStateBefore) {
     throw new Error("Referral evidence previews mutated order, stock, commission, reserve, reward or accrual state: before=" + previewStateBefore + " after=" + previewStateAfter);
   }
-  console.log("[http-rpc-security] referral evidence preview denied non-owners; owner verified ordinary, one-hop and multi-hop orders without financial writes.");
+  console.log("[http-rpc-security] owner-only read-only preview verified ordinary, one-hop and multi-hop orders; rejected corrupted snapshot and missing fulfillment event without financial writes.");
 
   const failedFulfillment = await postServerFunction(id, { orderId: "rpc-order-fulfill-failure", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (failedFulfillment.response.status >= 500 || !(failedFulfillment.okValue?.t === 2 && failedFulfillment.okValue?.s === 3)) {
