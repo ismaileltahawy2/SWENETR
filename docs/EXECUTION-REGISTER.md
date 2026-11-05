@@ -3752,3 +3752,15 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - The documentation-only commit is `322730dc918299624d7e812e550381837ddcfaee`. CircleCI `ci/circleci: verify` on this exact head reported **failure** at the latest check (`https://circleci.com/gh/SWENETR/3904`). The run details require CircleCI authentication and were not accessible through the available read path, so the failing step/cause is unknown. Do not treat earlier green heads as validation of this commit.
 - PR #72 remained open and Draft, unmerged. GitHub's mergeability field was false at the same check; this is not a merge action and no merge was attempted.
 - No application code, production schema, migration, registry seed/activation, historical data, financial status, payout, or deployment changed in this checkpoint.
+
+
+## 2026-11-05 01:02Z — currency precision lineage checkpoint
+
+- Added exact-branch static source findings to `docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md` for fulfillment → commission allocation → component accruals/reserves → recovery readback.
+- Added exact-branch static source findings to `docs/CURRENCY-PRECISION-SNAPSHOT-CONTRACT.md` for TAHAWY aggregation grouping and the merchant dashboard's ungrouped `salesMinor` aggregate.
+- Confirmed current fulfillment uses the 250bp commission-rate snapshot and the four-component 50/20/20/10 largest-remainder allocation helper. Historical 100bp / 50-40-10 helper remains deprecated compatibility logic and is not the current writer.
+- Confirmed product/order/allocation/fulfillment descendants still lack immutable `(currency, minor digits, definition release)` provenance. Fulfillment recovery cannot verify absent precision evidence.
+- Confirmed TAHAWY aggregation currently groups by currency + minor digits, not definition release. Merchant dashboard currently returns one `salesMinor` sum across all fulfilled orders without currency grouping; this becomes invalid when multiple currencies/definition contexts are enabled.
+- Latest documented source checkpoint commit: `cb330cbcb5f27a29eff4879b05fee705eff95174`.
+- PR #72 remains open, Draft, unmerged. Exact-head `ci/circleci: verify` for `cb330cb...` is **Failure** at `https://circleci.com/gh/ismaileltahawy2/SWENETR/3909`. GitHub Actions workflow runs were not returned. The failure logs are not accessible through the available GitHub Actions log endpoint because this is a CircleCI status; failure cause is therefore **unknown**, not attributed to the documentation edits or source findings.
+- No production code, migration, schema, fixtures, test execution, registry activation, FX settlement, ledger mutation, payout, merge, or deployment occurred in this checkpoint. Findings are static source inspection and documentation only.
