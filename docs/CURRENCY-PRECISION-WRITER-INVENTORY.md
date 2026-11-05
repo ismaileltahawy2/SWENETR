@@ -549,3 +549,13 @@ Branch-head evidence reviewed: `8b29e6a16f9ef2a5ba4bf5f58b3c4fac88c91d5e` (`fix/
 3. Do not merge TAHAWY balances across contexts that differ by precision-release provenance.
 4. Do not backfill registry versions into historical rows using current runtime metadata.
 5. A registry migration remains blocked on complete writer/reader inventory, authoritative source/version evidence, licensing review, and explicit owner approval.
+
+### TAHAWY aggregation read-path finding — 2026-11-05
+
+The owner-facing aggregation summary query currently reads only `entry_kind`, `route_choice`, `amount_tahawy`, `source_currency`, and `source_minor_digits`. The ledger schema also stores optional `source_fx_snapshot_id`, `source_fx_rule_version`, `source_fx_rate_source`, `source_fx_effective_at`, and `source_fx_context`, but the current read path does not select or validate those fields.
+
+Current claim creation writes those FX-context columns as NULL, so the present EGP-only claim path does not fabricate an FX context. However, any future writer that populates those columns could have its context silently omitted from the current summary grouping. Therefore:
+- The existing summary is valid only for the currently implemented no-FX aggregation claims grouped by currency and minor digits.
+- Do not introduce non-NULL FX context into aggregation claims until the reader selects and validates the complete context and the grouping key includes its approved immutable identity.
+- Do not interpret this as a defect in historical rows or alter existing ledger entries; this is a forward-compatibility gate.
+- A future implementation should use a structured, canonical context identity (including quote snapshot/rule/source/effective instant and approved precision release), not raw JSON string equivalence alone, and should fail closed on incomplete or conflicting context.
