@@ -61,6 +61,9 @@ test("0134 reconciliation view keeps aggregate referral source separate from tar
   const db = createDatabaseWithHistoricalAllocation();
   try {
     insertPreview(db);
+    expect(() => db.query("INSERT INTO commission_rate_restatement_preview_components (id,restatement_id,component_key,reconciliation_role,source_minor,target_minor,delta_minor) VALUES (?,?,?,?,?,?,?)")
+      .run("component-project-invalid", "restatement-preview", "project", "aggregate", 499, 1_250, 751))
+      .toThrow(/restatement component does not match the versioned source and target splits/);
     const values = [
       ["project", "aggregate", 500, 1_250, 750],
       ["referral_aggregate", "aggregate", 400, 1_000, 600],
