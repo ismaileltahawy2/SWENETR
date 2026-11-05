@@ -470,6 +470,7 @@ test("V3 role ancestry loader returns root-to-leaf merchant beneficiaries with r
   const result = await loadVerifiedReferralV3RoleAncestry(db, "order-merchant", "merchant-leaf", "merchant");
   expect(result.evidence.state).toBe("verified_present");
   expect(result.beneficiaryIdsRootToLeaf).toEqual(["merchant-root", "merchant-middle"]);
+  expect(result.evidence.beneficiaryIds).toEqual(["merchant-root", "merchant-middle"]);
   expect(result.edgeIdsRootToLeaf).toEqual(["edge-root-middle", "edge-middle-leaf"]);
   expect(result.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
 });
@@ -559,6 +560,7 @@ test("V3 horizontal merchant evidence binds the verified persisted route and exc
   });
   expect(result.evidence.state).toBe("verified_present");
   expect(result.recipientIdsInJourneyOrder).toEqual(["merchant-origin"]);
+  expect(result.evidence.beneficiaryIds).toEqual(["merchant-origin"]);
   expect(result.recipientIdsInJourneyOrder).not.toContain("merchant-executor");
   expect(result.evidence.snapshotDigest).toBe(digest);
 });
