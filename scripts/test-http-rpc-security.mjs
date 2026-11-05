@@ -2232,11 +2232,11 @@ VALUES
   // against disposable tables shaped after the production source columns; it
   // does not create a production writer or claim that precision provenance exists.
   const sourceLineageSeed = [
-    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-source-referral-valid','1000'),('rpc-source-referral-wrong-beneficiary','1000'),('rpc-source-association-valid','1000'),('rpc-source-association-wrong-link','1000');",
-    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'1000','EGP','held');",
-    "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held');",
-    "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held');",
-    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-referral-wrong-beneficiary','referral_tree_reward','rpc-referral-held','rpc-beneficiary-b','1000','100','EGP'),('rpc-source-association-valid','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-link','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP');",
+    "INSERT INTO rpc_test_tahawy_claim_caps(id,amount_tahawy) VALUES('rpc-source-referral-valid','1000'),('rpc-source-referral-wrong-beneficiary','1000'),('rpc-source-referral-wrong-tahawy','1000'),('rpc-source-referral-wrong-minor','1000'),('rpc-source-referral-wrong-currency','1000'),('rpc-source-referral-released','1000'),('rpc-source-association-valid','1000'),('rpc-source-association-wrong-link','1000'),('rpc-source-association-wrong-minor','1000'),('rpc-source-association-wrong-currency','1000');",
+    "INSERT INTO rpc_test_referral_sources(id,beneficiary_user_id,amount_minor,amount_tahawy,currency,status) VALUES('rpc-referral-held','rpc-beneficiary-a',100,'1000','EGP','held'),('rpc-referral-released','rpc-beneficiary-a',100,'1000','EGP','released');",
+    "INSERT INTO rpc_test_association_tahawy_sources(id,allocation_id,order_id,merchant_id,amount_tahawy,currency,status) VALUES('rpc-association-held','rpc-allocation-a','rpc-order-a','rpc-association-merchant','1000','EGP','held'),('rpc-association-usd','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant','1000','USD','held');",
+    "INSERT INTO rpc_test_association_pool_sources(id,allocation_id,order_id,merchant_id,amount_minor,currency,status) VALUES('rpc-association-pool-a','rpc-allocation-a','rpc-order-a','rpc-association-merchant',100,'EGP','held'),('rpc-association-pool-usd-mismatch','rpc-allocation-usd','rpc-order-usd','rpc-association-merchant',100,'EGP','held');",
+    "INSERT INTO rpc_test_tahawy_claim_source_context(claim_id,source_type,source_id,account_user_id,source_amount_tahawy,source_amount_minor,source_currency) VALUES('rpc-source-referral-valid','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-referral-wrong-beneficiary','referral_tree_reward','rpc-referral-held','rpc-beneficiary-b','1000','100','EGP'),('rpc-source-referral-wrong-tahawy','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','999','100','EGP'),('rpc-source-referral-wrong-minor','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','99','EGP'),('rpc-source-referral-wrong-currency','referral_tree_reward','rpc-referral-held','rpc-beneficiary-a','1000','100','USD'),('rpc-source-referral-released','referral_tree_reward','rpc-referral-released','rpc-beneficiary-a','1000','100','EGP'),('rpc-source-association-valid','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-link','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','100','EGP'),('rpc-source-association-wrong-minor','association_reward_tahawy','rpc-association-held','rpc-association-merchant','1000','99','EGP'),('rpc-source-association-wrong-currency','association_reward_tahawy','rpc-association-usd','rpc-association-merchant','1000','100','USD');",
   ].join("\n");
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sourceLineageSeed]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
@@ -2253,12 +2253,26 @@ VALUES
     "D1 Association pool allocation-link mismatch",
     "test partial compensation source linkage mismatch",
   );
+  for (const item of [
+    ["rpc-source-referral-wrong-tahawy", "referral-wrong-tahawy"],
+    ["rpc-source-referral-wrong-minor", "referral-wrong-minor"],
+    ["rpc-source-referral-wrong-currency", "referral-wrong-currency"],
+    ["rpc-source-referral-released", "referral-released-source"],
+    ["rpc-source-association-wrong-minor", "association-wrong-pool-minor"],
+    ["rpc-source-association-wrong-currency", "association-wrong-pool-currency"],
+  ]) {
+    expectSqlGuardRejection(
+      "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('" + item[0] + "-row','" + item[0] + "','1','" + item[1] + "');",
+      "D1 " + item[1],
+      "test partial compensation source linkage mismatch",
+    );
+  }
   const sourceLineageState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-wrong-beneficiary')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-wrong-link');"]);
   if (!/1\|1\|0\|0/.test(sourceLineageState)) {
     throw new Error("D1 source-lineage trigger accepted a mismatched beneficiary or Association pool join: " + sourceLineageState);
   }
-  console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected a wrong beneficiary plus a broken Association allocation join.");
+  console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected wrong beneficiary, TAHAWY/minor amount, currency, released source status, and broken Association pool links.");
 
 
   // Two independent Wrangler/D1 processes race with distinct idempotency keys.
