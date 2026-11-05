@@ -3828,3 +3828,13 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - The matrix explicitly separates existing Worker/D1 settlement coverage and disposable rpc_test_* partial-compensation trigger coverage from tests that remain unproven. It is an acceptance contract, not a test result or implementation authorization.
 - This follows the correction of stale active 1% commission instructions: the current active queue now says 2.5% (250bp) on eligible gross sale value, buyer-borne and separate from merchant price, with historical 1%/100bp records immutable. Dated historical logs were preserved.
 - Documentation commits: 0f1784be4f2496fd0d246c8bc6466d5c4e6e7316; 0c6a8cc4d0d76779a8f70afa93c0d5c16eeb5a3d; 312b017ea8d65207e2578d3f29f495101d5a11a5; b81099aafc7b58c709f5633a2d3d92b03e14d357. No tests were run manually. No production code, migration, schema, fixture, financial row, reserve, claim, payout, merge, or deployment changed.
+
+
+## 2026-11-05 — referral settlement writer v2 implementation blueprint
+
+- Rechecked PR #72 before this pass: head f3f95f66a6acfd3199ce224566805ae3779e7dd9 had CircleCI ci/circleci: verify Success; PR remained open, Draft and unmerged.
+- Inspected the exact referral settlement writer, SQL bulk-column allowlist, and 0150/0151 migrations. Confirmed the writer's expected payload and every amount-bearing bulk insert currently carry currency code but no minor-digit exponent or currency-definition release. Identity-only route-role and audit rows do not carry amounts and should not receive monetary fields.
+- Confirmed exactReadback already checks expected row sets and reserve state, but its aggregate conservation query uses SQLite SUM(amount_minor) followed by JavaScript Number conversions. The new blueprint specifies lossless decimal-text row reads, exact row-set comparison, BigInt aggregation, reserve decimal-text comparison, and no SQL SUM/REAL/Number for financial totals.
+- Added a coordinated v2 design section to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md: immutable product→order→allocation tuple, amount-bearing settlement descendants, no-backfill legacy behavior, v1 replay compatibility, v2 idempotency boundary, exact conservation, and source-specific reversal boundaries.
+- The design explicitly keeps commission rate 250bp/version 0151 independent from currency precision, preserves historical 100bp/1% records, and does not authorize migrations, production writer changes, currency activation, reversal, payout, reserve release, or financial movement.
+- Documentation commit: 0e0a2c53b1454b91fcc2795f862866ce436282b2. No tests were run; no runtime code, migration, schema, fixture, or financial data changed in this pass.
