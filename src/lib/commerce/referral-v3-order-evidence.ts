@@ -131,3 +131,19 @@ export function validateReferralV3OrderEvidence(
     snapshotCanonicalMaterial: JSON.stringify(digestMaterial),
   };
 }
+
+
+/** Hash the canonical four-subpath evidence snapshot for immutable persistence. */
+export async function digestReferralV3OrderEvidenceSnapshot(
+  snapshot: ReferralV3VerifiedSnapshot,
+): Promise<string> {
+  if (snapshot.ruleVersion !== "referral-channel-v3-independent-mechanisms"
+    || !snapshot.snapshotCanonicalMaterial) {
+    throw new TypeError("V3 evidence snapshot is missing its canonical rule-version material");
+  }
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(snapshot.snapshotCanonicalMaterial),
+  );
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
