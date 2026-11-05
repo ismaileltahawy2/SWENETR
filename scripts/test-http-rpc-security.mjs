@@ -912,6 +912,45 @@ VALUES
   if (!cancelledRetryState.includes("cancelled|1|5|0")) throw new Error("Cancellation retry changed stock/events/allocation: " + cancelledRetryState);
   console.log("[http-rpc-security] cancellation restored stock once; retry was idempotently denied.");
 
+  // Drop the HTTP response after the Worker has committed fulfillment. The
+  // same request must then reconcile the committed allocation and terminal
+  // event without creating any additional financial or inventory writes.
+  responseDropProxy = createServer((incoming, outgoing) => {
+    const upstream = httpRequest({
+      hostname: "127.0.0.1",
+      port: 8803,
+      path: incoming.url,
+      method: incoming.method,
+      headers: { ...incoming.headers, host: "127.0.0.1:8803" },
+    }, (upstreamResponse) => {
+      upstreamResponse.resume();
+      upstreamResponse.on("end", () => {
+        outgoing.destroy();
+        responseDropProxy.close();
+      });
+    });
+    upstream.on("error", () => outgoing.destroy());
+    incoming.pipe(upstream);
+  });
+  const fulfillmentResponseDropClosed = new Promise((resolve) => responseDropProxy.once("close", resolve));
+  await new Promise((resolve, reject) => {
+    responseDropProxy.once("error", reject);
+    responseDropProxy.listen(0, "127.0.0.1", resolve);
+  });
+  const fulfillmentProxyAddress = responseDropProxy.address();
+  if (!fulfillmentProxyAddress || typeof fulfillmentProxyAddress === "string") throw new Error("Fulfillment response-drop proxy did not bind a TCP port.");
+  let fulfillmentResponseWasDropped = false;
+  try {
+    await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, {
+      endpoint: "http://127.0.0.1:" + fulfillmentProxyAddress.port,
+      cookie: "swenetr_session=rpc-session-merchant-a",
+    });
+  } catch {
+    fulfillmentResponseWasDropped = true;
+  }
+  if (!fulfillmentResponseWasDropped) throw new Error("Fulfillment response-loss proxy unexpectedly delivered the response.");
+  await fulfillmentResponseDropClosed;
+  responseDropProxy = undefined;
   const fulfilled = await postServerFunction(id, { orderId: "rpc-order-fulfill", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (fulfilled.response.status >= 500 || !(fulfilled.okValue?.t === 2 && fulfilled.okValue?.s === 2)) {
     throw new Error("Owning merchant could not fulfill its accepted order through RPC: HTTP " + fulfilled.response.status + " " + fulfilled.body.slice(0, 1000));
