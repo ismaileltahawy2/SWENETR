@@ -2347,3 +2347,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Corrected the new smoke output format to use normal newline formatting.
 - Exact commit `212d2c82f706fb6d46129de711a78a8891384766`: CircleCI `ci/circleci: verify = success`.
 - This verifies the configured CI checks for the exact commit, including the migration smoke script. It is not evidence of a populated production upgrade, remote D1 concurrency, or settlement-writer correctness. No runtime writer or financial mutation was introduced.
+
+
+## 2026-11-05 — Referral settlement migration schema assertions
+
+- Extended the local D1 smoke harness beyond table/trigger presence: it now verifies every expected column in `commission_referral_settlements` and `commission_reserve_reclassifications`.
+- The harness still runs migrations twice on the local-only database and checks the Wrangler migration ledger; no remote D1 target or production mutation is introduced.
+- Exact commit `9e21f6e8a57ddb54f00f81bd81a3ce2defe40dda`: CircleCI `ci/circleci: verify = success`.
+- This confirms configured CI for the exact head. It does not replace populated-database migration fixtures, direct-SQL adversarial settlement tests, concurrent writer tests, or production verification.
