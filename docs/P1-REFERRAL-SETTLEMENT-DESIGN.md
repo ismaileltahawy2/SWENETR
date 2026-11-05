@@ -477,7 +477,7 @@ Do not mark the reserve `released` or `reversed`. Its financial facts remain imm
 1. Verified registration chain with no horizontal journey; verify weighted tree beneficiaries and final amounts.
 2. No registration edge with a verified horizontal A→B→C journey; verify A and B receive equal horizontal shares and executing merchant C is excluded.
 3. Both paths present; verify each independent component cap and aggregate 40% conservation.
-4. Missing one path; verify the existing planner's approved redistribution behavior and exact component attribution before any destination write.
+4. Missing one path; the current v2 allocation persists fixed registration-tree and transaction-referral component amounts, and the pure planner accounts for those two components independently. Do not transfer an unused component into the other or alter the current 50/20/20/10 allocation without a newer explicit owner-approved policy version and corresponding migration/ledger-guard changes; test each component's own beneficiary and surplus behavior.
 5. No eligible beneficiary for one or both components; verify only that component's amount reaches Budget Surplus with the correct reason.
 6. Equal-split minor-unit remainder; verify deterministic recipient ordering and exact remainder destination.
 7. Zero referral share; verify no header, reserve, reward or surplus row is fabricated.
