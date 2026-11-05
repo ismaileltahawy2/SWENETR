@@ -1,6 +1,6 @@
 # Merchant-Listed Price and Separate Commission Policy
 
-**Status:** Accepted product rule. This document reflects the current owner-approved behavior and supersedes the earlier customer-price markup proposal for new order flows.
+**Status:** Accepted product and financial rule. The owner-approved 2.5% rate supersedes the former 1% rate retroactively; the merchant-listed price remains separate from commission.
 
 ## Customer-facing price
 
@@ -11,8 +11,8 @@
 
 ## Commission accounting
 
-- The SWENETR commission is calculated separately from the merchant-listed sale basis at the currently approved rate of 1% of eligible gross sale value.
-- The approved allocation of the calculated commission is 50% SWENETR, 40% referral systems, and 10% Association (جمعية التجار).
+- The SWENETR commission is calculated separately from the merchant-listed sale basis at the owner-approved rate of 2.5% (250 basis points) of eligible gross sale value, including historical eligible sales under the approved retroactive restatement policy.
+- The approved allocation of the calculated commission is 50% SWENETR project, 20% registration/referral tree, 20% transaction referral, and 10% Association (جمعية التجار).
 - All monetary calculations and ledger records use integer minor currency units. Do not use floating-point arithmetic for ledger values.
 - The order stores an immutable commission basis. Allocation creation must match that basis, the order currency, and the accepted order; duplicate allocations are rejected.
 - Allocation shares must conserve the commission amount exactly. Any rounding remainder is assigned deterministically using the documented largest-remainder rule in the accounting helper.
@@ -25,6 +25,9 @@ Migration `0028_included_price_commission_basis.sql` introduced a separate commi
 ## Implementation guardrails
 
 - Keep `src/lib/commerce/merchant-listed-price.ts` as the single price/commission-basis helper for new orders.
-- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 1% / 50-40-10 accounting helper.
+- Keep `src/lib/commerce/commission-allocation.ts` as the deterministic 2.5% gross-rate calculator. Keep gross-rate versioning separate from component-split versioning; the current component split is 50/20/20/10.
 - Keep the relevant regression checks in `scripts/check-adaptation.mjs`, `tests/included-price-commission-contract.test.ts`, `tests/commission-basis-invariants.test.ts`, and `tests/commerce-security.test.ts`.
-- Do not change this rule or reinterpret legacy data without an explicit owner decision and a migration plan.
+- Historical source allocations and order snapshots are immutable evidence and must not be overwritten or deleted. Apply the retroactive 2.5% policy through idempotent append-only restatement entries linked to each eligible source order/allocation.
+- Restatement must separately identify additional buyer receivables, cash actually collected, beneficiary entitlements, held reserves, amounts already paid, Association eligibility, referral-tree versus transaction-referral attribution, and TAHAWY precision. Never count an uncollected retrospective receivable as cash received.
+- Where legacy records do not contain sufficient evidence to assign the revised referral channels or beneficiaries, quarantine the affected delta for review rather than inventing attribution.
+- Production restatement requires a verified backup, full dry-run reconciliation, duplicate/replay protection, exact-SHA CI success, and explicit operational authorization.
