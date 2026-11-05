@@ -109,6 +109,10 @@ if (home.includes("calculateIncludedPrice") ||
     dashboard.includes("calculateIncludedPrice") ||
     !home.includes("return priceMinor;") ||
     !dashboard.includes("return priceMinor;") ||
+    !home.includes('if (currency !== "EGP")') ||
+    !dashboard.includes('if (currency !== "EGP")') ||
+    !home.includes("وحدة صغرى؛ دقة غير موثقة") ||
+    !dashboard.includes("وحدة صغرى؛ دقة غير موثقة") ||
     !home.includes("SWENETR commission 2.5% — paid by buyer") ||
     !home.includes("Buyer payable total") ||
     !home.includes("calculateBuyerPaidCommissionOrderPrice") ||
