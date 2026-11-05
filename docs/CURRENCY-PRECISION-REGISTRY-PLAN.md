@@ -541,3 +541,15 @@ The historical implementation-status notes above predate the owner's 2.5% rate d
 - The retroactive restatement ledger is design-only in `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md`. No historical financial amounts, buyer receivables, collected cash, or beneficiary balances have been adjusted.
 
 **Currency precision remains a separate unresolved P0 gate:** `currency-minor-units.ts` still uses runtime `Intl` metadata; the project-owned immutable currency registry, registry-version snapshot on new financial source records, and evidence-based treatment of historical precision provenance have not been implemented. The commission-rate migration does not authorize currency expansion, conversion, settlement, or any precision backfill.
+
+## Confirmed writer details — 2026-11-05
+
+The focused inspection adds these verified details to the draft plan:
+
+1. Product creation is EGP-only and uses an explicit two-digit conversion through `majorToMinorUnits(price, 2)`. This remains a policy-specific path; it must not be generalized to arbitrary currencies as a side effect of registry work.
+2. TAHAWY aggregation choice derives its source reward and order server-side, calls runtime `getCurrencyMinorDigits`, and stores the result in `tahawy_aggregation_book_entries.source_minor_digits`. The schema and writer currently have no precision-registry version.
+3. Aggregation reporting groups on `source_currency:source_minor_digits` only. Future registry-aware grouping must preserve the registry/provenance dimension and keep `legacy_unknown` separate.
+4. The FX conversion writer resolves source and target precision at write time using runtime metadata. The immutable retry payload currently compares digits but has no registry release identity.
+5. Pure FX and TAHAWY arithmetic functions accept caller-provided digits. They remain safe as arithmetic primitives only when a trusted boundary binds those values to a verified precision context.
+
+No registry seed, migration, or runtime switch is authorized by these findings. Source approval/licensing and full writer inventory remain blocking gates.
