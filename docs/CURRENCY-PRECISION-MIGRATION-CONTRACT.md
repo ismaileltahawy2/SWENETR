@@ -454,3 +454,17 @@ A test-source scan found the main compatibility points for a future additive tup
 Migration test design must distinguish **legacy rows already present before the tuple migration** from **new rows inserted after it**. Legacy rows may retain NULL/unknown tuple and remain readable under safe legacy paths; new product/order/allocation/financial descendant inserts must require a supported tuple. Existing fixture SQL that intentionally represents old history must seed before the migration boundary. Do not weaken production guards to make fixtures pass.
 
 This inventory is based on source inspection only. No test suite was run and no fixture or migration was changed.
+
+
+### Currency registry release hard gate — 2026-11-05
+
+The repository's current registry plan records that the owner approved SIX Group / ISO 4217 as the external evidence authority, but explicitly did **not** approve an internal registry release or activation. The exact official List One artifact is still not available in byte-preserving form with checksum, parser validation, and reviewed EGP row evidence. The existing `EGP / 2 / egp-v1` reference is not permission to create or activate a new registry row/release, and the current hard-coded EGP/two-digit product path is not proof that the operational registry has been provisioned.
+
+Accordingly, the product/order/allocation schema and writer proposal may be prepared, but no migration or runtime change may yet:
+- seed or create an internal currency registry release;
+- assign a new `currency_definition_release_id` to current or new product/order rows by assumption;
+- claim that `egp-v1` is an activated database registry row;
+- expand supported currencies or replace current EGP-only creation;
+- use runtime `Intl`/ICU as a substitute for the missing approved release.
+
+The next release prerequisite is the original SIX artifact bytes, integrity metadata and validated source-row evidence, followed by a separately reviewed internal release proposal and explicit owner activation. Until then, keep the existing EGP-only runtime path unchanged and keep this migration gate closed. This is distinct from the already-approved architecture direction that future monetary roots must retain an immutable precision tuple.
