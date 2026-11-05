@@ -77,3 +77,13 @@ Additional migration-level inspection establishes the current source/derived rec
 - `0050_commerce_currency_code_shape.sql` explicitly says it validates code shape only; supported-currency and precision validation remain in the runtime registry. This confirms that the database currently does not enforce a canonical currency/digit mapping.
 
 Migration design must therefore cover the source roots and preserve inherited lineage across derived ledgers. Avoid redundantly adding independent registry-version columns to every child ledger unless a specific query/retention requirement justifies it. Clean-install and populated-database tests must verify historical rows remain readable as `legacy_unknown` without changing any amount, currency, or existing precision snapshot.
+
+## Pinned Bun and local Workerd precision comparison — 2026-11-05
+
+- CircleCI now installs and asserts exact Bun version `1.4.4` using the version-tag installation form documented by Bun. Official release: https://github.com/oven-sh/bun/releases/tag/bun-v1.4.4; versioned installation guidance: https://bun.com/docs/installation.
+- The Worker precision probe uses `wrangler.cloudflare.jsonc` (compatibility date `2026-10-12`, `nodejs_compat`) and the repository-pinned Wrangler `4.151.1`. It runs with `wrangler dev --local`, which executes local Workerd; it is not a production Cloudflare deployment or a measurement of the live account runtime. Cloudflare's local-development documentation describes this local Workerd boundary: https://developers.cloudflare.com/workers/local-development/.
+- The diagnostic compares 18 bounded List One test vectors in Bun and local Workerd: the 13 Node/ICU mismatch codes plus EGP, JPY, BHD, CLF, and UYW. It reports runtime versions where exposed, supported currency counts, source-vs-Intl differences, and cross-runtime differences. Mismatches are diagnostic output, not a reason to change the accounting resolver.
+- CI stores the report at `test-results/currency-precision-runtime.json` as a job artifact. The latest artifact-producing commit is `d957bd562aedb08fcd6ee130a8ff31091533d920`; its exact CircleCI status is pending at the time of this entry. Earlier exact commit `d3e71fd88123dc748478840052dbc5099b7ccf3b` passed the pinned Bun and diagnostic execution path before artifact persistence was added.
+- The CircleCI base image remains `cimg/node:22.14`; this change pins Bun but does not claim a fully digest-pinned container image or an exposed production Workerd/ICU build identifier.
+
+No registry migration/seed, supported-currency expansion, resolver replacement, historical precision backfill, FX settlement, TAHAWY claim/reversal, payout, reserve release, deployment, or financial record mutation was performed.
