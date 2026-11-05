@@ -76,7 +76,7 @@ for COLUMN in commission_rate_rule_version referral_tree_share_minor transaction
 done
 
 RATE_SCHEMA_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT sql FROM sqlite_master WHERE type='table' AND name='commission_allocations';")"
-printf '%s\\n' "$RATE_SCHEMA_CHECK"
+printf '%s\n' "$RATE_SCHEMA_CHECK"
 printf '%s' "$RATE_SCHEMA_CHECK" | grep -Fq 'commission-rate-v2-250bp' || {
   echo "D1 smoke check failed: commission allocation table does not enforce the versioned 250bp rate" >&2
   exit 1
