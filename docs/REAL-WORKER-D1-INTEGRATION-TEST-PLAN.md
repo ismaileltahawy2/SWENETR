@@ -41,7 +41,7 @@ The Bun tests remain useful unit/regression tests. They are now supplemented by 
 ### D. Fulfillment and commission ledger
 - Place and accept an order through the real handlers, then fulfill it.
 - Assert the order transitions once and exactly one allocation/idempotency key exists.
-- Assert gross amount, 1% commission, 50/40/10 shares, currency, reserves, and event rows reconcile in integer minor units.
+- Assert gross amount, the current 2.5% commission calculated separately from the merchant-listed price and borne by the buyer, the 50/20/20/10 component split, currency, reserves, and event rows reconcile in integer minor units. For a 1,000-minor-unit EGP fixture, expect 25 commission minor units apportioned as project 13, referral tree 5, transaction referral 5, and Association 2 under the approved largest-remainder tie order.
 - Retry fulfillment and race two fulfillment requests; no duplicate allocation, event, reward, or reserve may be created.
 - Inject a deterministic SQL/batch failure after an earlier write and prove that order state, allocation, reserves, rewards, and events all roll back together.
 - Assert zero-row conditional writes trigger the sentinel rollback and cannot leave an orphan allocation.
