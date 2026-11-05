@@ -255,6 +255,8 @@ test("V3 settlement plan conserves both mechanisms and applies root-to-leaf 1:2:
   expect(verticalMerchant.map((line) => line.amountMinor)).toEqual([7, 14, 29]);
   const horizontalMerchant = plan.lines.filter((line) => line.subpath === "horizontal_merchant");
   expect(horizontalMerchant.map((line) => line.amountMinor)).toEqual([25, 24]);
+  expect(plan.lines.filter((line) => line.subpath === "vertical_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(51);
+  expect(plan.lines.filter((line) => line.subpath === "horizontal_customer").reduce((sum, line) => sum + line.amountMinor, 0)).toBe(50);
 });
 
 test("V3 settlement plan holds an uncertain mechanism and never cross-transfers its pool", () => {
