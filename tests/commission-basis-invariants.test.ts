@@ -619,3 +619,56 @@ test("database versioned split guard rejects policy-invalid 50/20/20/10 allocati
     db.close();
   }
 });
+
+
+test("fulfilled and cancelled orders are terminal database states", () => {
+  const db = createDatabaseWithAcceptedOrder();
+  try {
+    insertAllocation(db, "terminal-order-allocation");
+    db.query(
+      "UPDATE orders SET status = 'fulfilled' WHERE id = 'commission-basis-order' AND status = 'accepted'",
+    ).run();
+
+    expect(db.query(
+      "SELECT status FROM orders WHERE id = 'commission-basis-order'",
+    ).get()).toEqual({ status: "fulfilled" });
+
+    for (const nextStatus of ["pending", "accepted", "cancelled"]) {
+      expect(() => db.query(
+        "UPDATE orders SET status = ? WHERE id = 'commission-basis-order'",
+      ).run(nextStatus)).toThrow(/invalid order status transition/);
+    }
+
+    db.query(
+      "INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,status,commission_basis_minor,currency) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+    ).run(
+      "terminal-cancelled-order",
+      "commission-basis-product",
+      "commission-basis-merchant",
+      "Cancelled Fixture",
+      "0000000000",
+      "Terminal state fixture",
+      1,
+      1000,
+      1000,
+      "pending",
+      1000,
+      "EGP",
+    );
+    db.query(
+      "UPDATE orders SET status = 'cancelled' WHERE id = 'terminal-cancelled-order' AND status = 'pending'",
+    ).run();
+
+    for (const nextStatus of ["pending", "accepted", "fulfilled"]) {
+      expect(() => db.query(
+        "UPDATE orders SET status = ? WHERE id = 'terminal-cancelled-order'",
+      ).run(nextStatus)).toThrow(/invalid order status transition/);
+    }
+
+    expect(db.query(
+      "SELECT status FROM orders WHERE id = 'terminal-cancelled-order'",
+    ).get()).toEqual({ status: "cancelled" });
+  } finally {
+    db.close();
+  }
+});
