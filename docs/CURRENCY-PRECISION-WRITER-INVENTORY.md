@@ -480,3 +480,14 @@ Before changing the API handler, introduce a narrow dependency seam rather than 
 - an existing conversion never causes a write, update, payout, or settlement.
 
 Do not export a production test bypass, accept client-provided historical digits, or weaken merchant ownership checks to make the test easier. The existing writer integration tests remain necessary but are not a substitute for the API service tests. No production code change was made in this audit pass.
+
+## FX historical retry-first implementation update (2026-11-05)
+
+Implemented on the feature branch:
+- `findExistingCurrencyConversionForRetry` reads by the full logical identity before runtime precision resolution and compares the stored source amount/currency and target currency with the authenticated business snapshot plus the immutable exchange-rate pair.
+- `persistCurrencyConversion` now calls this retry-first lookup before reading current runtime minor-unit metadata. Existing rows are returned unchanged; conflicting business identity fails closed.
+- The fulfilled-order reporting API performs the same lookup after verifying the merchant-owned fulfilled order and loading its rate snapshot, but before either `getCurrencyMinorDigits` call.
+- SQLite writer tests cover reuse of a stored conversion whose historical precision differs from current runtime metadata, and reject a changed trusted source amount.
+- `tests/commerce-security.test.ts` asserts that the actual reporting handler places the retry lookup before both precision lookups and returns the stored target amount for reuse.
+
+Verification boundary: CircleCI passed for the API-ordering test commit `77553803d498f6e2755ccb02595f22475a94dd2e`. The API ordering assertion is a source-level contract test, not a full invocation of the TanStack server function with a mocked D1 database and precision resolver. A dedicated service-level/API execution test remains a follow-up before declaring the entire FX retry path fully covered. No settlement, payout, or historical ledger mutation was introduced.
