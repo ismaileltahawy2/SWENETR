@@ -2527,3 +2527,5 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`: historical rows retain V1; all new allocations must explicitly persist V2. D1 smoke check asserts the insert guard.
 
 - [x] Bound the terminal stockout-route hop to the exact executing order product and canonical product before treating the horizontal merchant channel as verified.
+
+- [x] Added a populated in-memory SQLite migration regression test proving pre-existing allocations acquire V1, new V1 inserts are rejected, V2 inserts succeed, and both V1/V2 policy snapshots cannot be rewritten.
