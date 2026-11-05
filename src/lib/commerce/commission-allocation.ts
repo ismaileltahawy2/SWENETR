@@ -34,8 +34,8 @@ function assertMinorAmount(value: number, label: string): void {
   }
 }
 
-/** Round the 2.5% gross-sale commission to the nearest minor unit, ties upward. */
-export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
+/** Calculate only the 2.5% gross-sale fee; this has no split-rule identity. */
+export function calculateCommissionMinor(grossMinor: number): number {
   assertMinorAmount(grossMinor, "grossMinor");
   const commissionMinor = Number(
     (BigInt(grossMinor) * BigInt(COMMISSION_RATE_BASIS_POINTS) +
@@ -43,6 +43,16 @@ export function calculateCommissionAllocation(grossMinor: number): CommissionAll
       BigInt(BASIS_POINTS_DENOMINATOR),
   );
   assertMinorAmount(commissionMinor, "commissionMinor");
+  return commissionMinor;
+}
+
+/**
+ * Legacy 50/40/10 component helper. Do not use for new allocations; it is retained
+ * only for compatibility with historical split fixtures and callers being migrated.
+ */
+export function calculateCommissionAllocation(grossMinor: number): CommissionAllocation {
+  assertMinorAmount(grossMinor, "grossMinor");
+  const commissionMinor = calculateCommissionMinor(grossMinor);
 
   const allocated = SHARES.map((share, order) => {
     // Keep intermediate apportionment arithmetic exact even near MAX_SAFE_INTEGER.
