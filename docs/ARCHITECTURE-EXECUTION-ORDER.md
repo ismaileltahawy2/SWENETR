@@ -385,3 +385,12 @@ Code/test verification passed CircleCI on `c4b3c0745fa28a17bc6a93627d9be316dfca6
 The current order state machine is `pending → accepted → fulfilled` or `pending/accepted → cancelled`; no `rejected` or `returned` status/workflow is present in the reviewed API/schema. Merchant cancellation atomically restores stock and appends an event, and is blocked after commission allocation. Fulfilled/cancelled are terminal. Stockout route edges remain reusable and expose only `created`, `restock_notified`, and `listing_hidden`; one customer's cancellation must not globally terminate a shared route edge.
 
 **Ordering constraint:** design the journey-session terminal-state contract before adding journey tables/writers. Bind cancellation of a pre-allocation order to terminalization of that exact journey in the same guarded atomic batch, while leaving the reusable route edge unchanged. Fulfillment terminalizes the journey only with its allocation and immutable path evidence in the same commit. Do not add rejection/return states by inference. Any future post-fulfillment return/refund requires a separately authorized compensating-ledger design and append-only audit facts. Journey expiry, customer cancellation, merchant rejection, and return policy remain open decisions. See `P1-REFERRAL-SETTLEMENT-DESIGN.md`.
+
+## Journey-session lifecycle ordering — 2026-11-05
+
+Before implementing journey schema or resolver:
+1. Implement the order-scoped session lifecycle proposal in P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md: resolved → order_pending → fulfilled/cancelled only.
+2. Bind session/order/terminal hop/path snapshot atomically at checkout.
+3. Terminalize only the bound session atomically with pre-allocation cancellation or successful fulfillment; preserve reusable route edges unchanged.
+4. Add Worker/D1 failure-injection and shared-edge reuse tests.
+5. Keep rejection, expiry/abandonment, return/refund and compensation out of scope until separately decided and designed.
