@@ -370,3 +370,29 @@ The following exact-branch source reads confirm that the documented gaps remain 
 These checks are consistent with the existing ordered Stage 0–5 migration contract. They do not justify an isolated handler patch: product/order/allocation, all descendants, retry/readback, legacy fail-closed behavior and read models must be changed as one coordinated, reviewed set. In particular, the current TAHAWY claim-time runtime precision lookup is a confirmed fail-closed policy mismatch for legacy sources, but no handler was changed in this pass.
 
 **Disposition:** exact-branch static source inspection only. No tests were run during this focused read. No application code, migration, database schema, financial record, claim, conversion, payout, merge, or deployment changed.
+
+
+## TAHAWY aggregation context and merchant dashboard read-model audit — 2026-11-05 01:01Z
+
+**Scope:** exact-branch static inspection of `getMyTahawyAggregationLedgerStatus`, `getMerchantDashboard`, and their aggregation helper call sites in `src/lib/api/commerce.functions.ts`. No read-model code or schema changed.
+
+### TAHAWY aggregation
+
+- `getMyTahawyAggregationLedgerStatus` selects `entry_kind`, route choice, TAHAWY text amount, `source_currency`, and `source_minor_digits`, then calls `summarizeTahawyAggregationByCurrencyContext`.
+- This correctly avoids adding TAHAWY balances across different source currencies and exposes `planningOnly=true`, `swenetrDenominationReconciled=false`, `choiceThresholdReached=false`, `issuanceEnabled=false`, and `liveCurrencySettlementEnabled=false`.
+- The grouping identity is currently currency plus minor digits. It must become `(currency, currency_minor_digits, currency_definition_version)` so two distinct approved definition releases with the same code and exponent cannot be merged. The query, row type, summarizer context, sorting, API response, and tests must all carry the release ID.
+
+### Merchant dashboard aggregate
+
+- `getMerchantDashboard` currently calculates `salesMinor` using `SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END)` over every fulfilled order for the merchant, without grouping or filtering by currency.
+- This is only interpretable while all orders share one currency and one precision definition. As soon as multi-currency or multiple definition releases are enabled, the returned single `salesMinor` can add unlike minor units and become a false financial total.
+- Before any currency expansion, replace the scalar with grouped totals keyed by `(currency, currency_minor_digits, currency_definition_version)` and keep arithmetic bounded/exact. Do not silently convert all groups to a display currency without a separately versioned FX snapshot and explicit reporting purpose.
+
+### Acceptance requirements
+
+1. TAHAWY aggregation separates equal currency/exponent rows with different definition releases; malformed or missing release fails closed for precision-dependent threshold computation.
+2. Merchant dashboard returns distinct grouped sales totals per complete precision tuple; test mixed currencies, same code with different releases, empty groups, and totals near signed 64-bit limits.
+3. UI/API consumers must not expect the old scalar `salesMinor` to remain a meaningful cross-currency total; any compatibility field must be explicitly scoped to one verified tuple.
+4. These are activation blockers, not a request to enable additional currencies now. Existing EGP-only product creation remains unchanged until registry evidence and separate approval gates are complete.
+
+**Disposition:** source inspection only. No tests were run in this pass; no code, migration, database, ledger, TAHAWY threshold, FX conversion, or deployment behavior changed.
