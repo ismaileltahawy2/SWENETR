@@ -448,11 +448,15 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
           const surplusRows = associationSurplus.results ?? [];
           const minorRewardRows = associationMinorRewards.results ?? [];
           const minorRewardProducts = new Map(minorRewardRows.map((row) => [row.merchant_id, row.matched_product_id]));
-          const rewardIdentityMatch = rewardRows.every((row) =>
+          const tahawyRecipientIdentityMatch = rewardRows.every((row) =>
             !minorRewardProducts.has(row.merchant_id)
             || minorRewardProducts.get(row.merchant_id) === row.matched_product_id
           );
-          let associationDistributionValid = rewardRows.length === 0 && surplusRows.length === 0;
+          const minorRecipientsHaveTahawyMatch = minorRewardRows.every((row) =>
+            rewardRows.some((reward) => reward.merchant_id === row.merchant_id && reward.matched_product_id === row.matched_product_id)
+          );
+          const rewardIdentityMatch = tahawyRecipientIdentityMatch && minorRecipientsHaveTahawyMatch;
+          let associationDistributionValid = rewardRows.length === 0 && surplusRows.length === 0 && minorRewardRows.length === 0;
           if (rewardRows.length > 0) {
             const rewardCount = BigInt(rewardRows.length);
             const expectedBase = expectedTahawy.associationTahawy / rewardCount;
