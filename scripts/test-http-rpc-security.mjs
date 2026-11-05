@@ -2274,6 +2274,121 @@ VALUES
   }
   console.log("[http-rpc-security] disposable D1 source guard accepted exact Referral/Association lineage and rejected wrong beneficiary, TAHAWY/minor amount, currency, released source status, and broken Association pool links.");
 
+  // Design-only D1 prototype for the immutable product -> order -> allocation
+  // currency tuple. All objects use rpc_test_* names; no production schema changes.
+  const currencyPrecisionPrototypeSql = `
+    CREATE TABLE rpc_test_currency_definitions (
+      currency TEXT NOT NULL CHECK(currency GLOB '[A-Z][A-Z][A-Z]'),
+      currency_minor_digits INTEGER NOT NULL CHECK(currency_minor_digits BETWEEN 0 AND 4),
+      currency_definition_version TEXT NOT NULL CHECK(length(currency_definition_version)>0),
+      supported_for_commerce INTEGER NOT NULL CHECK(supported_for_commerce IN (0,1)),
+      PRIMARY KEY(currency,currency_definition_version)
+    );
+    CREATE TABLE rpc_test_products (
+      id TEXT PRIMARY KEY, price_minor INTEGER NOT NULL CHECK(price_minor>=0),
+      currency TEXT, currency_minor_digits INTEGER,
+      currency_definition_version TEXT
+    );
+    CREATE TABLE rpc_test_orders (
+      id TEXT PRIMARY KEY, product_id TEXT NOT NULL REFERENCES rpc_test_products(id),
+      total_minor INTEGER NOT NULL CHECK(total_minor>=0),
+      currency TEXT, currency_minor_digits INTEGER, currency_definition_version TEXT
+    );
+    CREATE TABLE rpc_test_allocations (
+      id TEXT PRIMARY KEY, order_id TEXT NOT NULL REFERENCES rpc_test_orders(id),
+      amount_minor INTEGER NOT NULL CHECK(amount_minor>=0),
+      currency TEXT, currency_minor_digits INTEGER, currency_definition_version TEXT
+    );
+    CREATE TRIGGER rpc_test_product_precision_guard
+    BEFORE INSERT ON rpc_test_products
+    WHEN NOT EXISTS (
+      SELECT 1 FROM rpc_test_currency_definitions d
+      WHERE d.currency=NEW.currency
+        AND d.currency_minor_digits=NEW.currency_minor_digits
+        AND d.currency_definition_version=NEW.currency_definition_version
+        AND d.supported_for_commerce=1
+    )
+    BEGIN SELECT RAISE(ABORT,'test product currency precision tuple is unsupported or mismatched'); END;
+    CREATE TRIGGER rpc_test_order_precision_guard
+    BEFORE INSERT ON rpc_test_orders
+    WHEN NOT EXISTS (
+      SELECT 1 FROM rpc_test_products p
+      JOIN rpc_test_currency_definitions d
+        ON d.currency=p.currency
+       AND d.currency_minor_digits=p.currency_minor_digits
+       AND d.currency_definition_version=p.currency_definition_version
+       AND d.supported_for_commerce=1
+      WHERE p.id=NEW.product_id
+        AND NEW.currency=p.currency
+        AND NEW.currency_minor_digits=p.currency_minor_digits
+        AND NEW.currency_definition_version=p.currency_definition_version
+    )
+    BEGIN SELECT RAISE(ABORT,'test order currency precision tuple does not match its product'); END;
+    CREATE TRIGGER rpc_test_order_precision_immutable
+    BEFORE UPDATE OF product_id,currency,currency_minor_digits,currency_definition_version,total_minor
+    ON rpc_test_orders
+    BEGIN SELECT RAISE(ABORT,'test order financial snapshot is immutable'); END;
+    CREATE TRIGGER rpc_test_allocation_precision_guard
+    BEFORE INSERT ON rpc_test_allocations
+    WHEN NOT EXISTS (
+      SELECT 1 FROM rpc_test_orders o
+      WHERE o.id=NEW.order_id
+        AND NEW.currency=o.currency
+        AND NEW.currency_minor_digits=o.currency_minor_digits
+        AND NEW.currency_definition_version=o.currency_definition_version
+    )
+    BEGIN SELECT RAISE(ABORT,'test allocation currency precision tuple does not match its order'); END;
+    CREATE TRIGGER rpc_test_allocation_precision_immutable
+    BEFORE UPDATE OF order_id,currency,currency_minor_digits,currency_definition_version,amount_minor
+    ON rpc_test_allocations
+    BEGIN SELECT RAISE(ABORT,'test allocation financial snapshot is immutable'); END;
+    INSERT INTO rpc_test_currency_definitions(currency,currency_minor_digits,currency_definition_version,supported_for_commerce)
+      VALUES('EGP',2,'egp-v1',1),('JPY',0,'jpy-v1',0);
+    INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version)
+      VALUES('rpc-product-egp-valid',1000,'EGP',2,'egp-v1');
+    INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version)
+      VALUES('rpc-product-legacy-unknown',1000,NULL,NULL,NULL);
+  `;
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", currencyPrecisionPrototypeSql]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "INSERT INTO rpc_test_orders(id,product_id,total_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-order-egp-valid','rpc-product-egp-valid',1000,'EGP',2,'egp-v1'); INSERT INTO rpc_test_allocations(id,order_id,amount_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-allocation-egp-valid','rpc-order-egp-valid',1000,'EGP',2,'egp-v1');"]);
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_products(id,price_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-product-wrong-digits',1000,'EGP',3,'egp-v1');",
+    "unsupported EGP exponent",
+    "test product currency precision tuple is unsupported or mismatched",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_orders(id,product_id,total_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-order-legacy-unknown','rpc-product-legacy-unknown',1000,NULL,NULL,NULL);",
+    "order from a legacy product with unknown precision",
+    "test order currency precision tuple does not match its product",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_orders(id,product_id,total_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-order-wrong-version','rpc-product-egp-valid',1000,'EGP',2,'egp-v2');",
+    "order with a different definition version",
+    "test order currency precision tuple does not match its product",
+  );
+  expectSqlGuardRejection(
+    "INSERT INTO rpc_test_allocations(id,order_id,amount_minor,currency,currency_minor_digits,currency_definition_version) VALUES('rpc-allocation-wrong-digits','rpc-order-egp-valid',1000,'EGP',3,'egp-v1');",
+    "allocation exponent mismatch",
+    "test allocation currency precision tuple does not match its order",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_orders SET currency_minor_digits=3 WHERE id='rpc-order-egp-valid';",
+    "mutation of an order precision snapshot",
+    "test order financial snapshot is immutable",
+  );
+  expectSqlGuardRejection(
+    "UPDATE rpc_test_allocations SET currency_definition_version='egp-v2' WHERE id='rpc-allocation-egp-valid';",
+    "mutation of an allocation definition version",
+    "test allocation financial snapshot is immutable",
+  );
+  const precisionTupleReadback = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "SELECT o.currency||'|'||o.currency_minor_digits||'|'||o.currency_definition_version||'|'||a.currency||'|'||a.currency_minor_digits||'|'||a.currency_definition_version FROM rpc_test_orders o JOIN rpc_test_allocations a ON a.order_id=o.id WHERE o.id='rpc-order-egp-valid';"]);
+  if (!precisionTupleReadback.includes("EGP|2|egp-v1|EGP|2|egp-v1")) {
+    throw new Error("D1 currency precision tuple propagation/readback mismatch: " + precisionTupleReadback);
+  }
+  console.log("[http-rpc-security] disposable D1 precision prototype enforced EGP definition lookup, product->order->allocation tuple propagation, legacy-unknown rejection, mismatch rejection, and order/allocation immutability.");
+
 
   // Two independent Wrangler/D1 processes race with distinct idempotency keys.
   // A local SQLite lock is retried only after both contenders settle; lock errors
