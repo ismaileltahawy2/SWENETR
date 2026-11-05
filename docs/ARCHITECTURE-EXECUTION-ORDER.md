@@ -307,3 +307,10 @@ Important migration constraints:
 - Updated SQLite migration test helpers to execute each migration in a transaction, matching D1's migration transaction semantics so `PRAGMA defer_foreign_keys=ON` is tested correctly. Updated the local D1 smoke script to assert the new rate column, rate CHECK, and active split guard.
 - Updated the current schema and included-price tests to distinguish current 2.5% allocations from explicit historical 1% source fixtures. Historical fixture calculations remain test-only and are not active production commission code.
 - Exact-head CI verification subsequently completed successfully on commit `262e9acc3dd63fb044803c3fc5d1457c63f5e2a1`: CircleCI `ci/circleci: verify` = `success` (https://app.circleci.com/workflow/5188c01f-6c88-4745-bc15-465628edfcbd/job/15659376-183c-4748-b63a-0fb6bbf5f226). The configured job includes the complete Bun test suite, local D1 migration smoke test, Cloudflare Worker build/transport/security checks for this branch, and production build. This is evidence for that exact SHA only; later commits require their own status check.
+
+
+## Retroactive commission restatement design gate — 2026-11-05
+
+Created `docs/COMMISSION-RATE-RETROACTIVE-RESTATEMENT-DESIGN.md` as the next architecture slice after the 250bp database-rate migration. It defines the exact 1% source-to-2.5% target arithmetic, the split-version reconciliation, the unallocated historical referral pool rule, buyer receivable versus collected-cash separation, Association evidence requirements, precision provenance gate, and the proposed append-only ledgers.
+
+The design explicitly does **not** authorize a production write. The next implementation task is a schema-only restatement ledger plus migration-level tests, after reviewing its source/evidence and precision fields against the existing ledger schema. No historical allocation, order, reserve, reward, TAHAWY, receivable, cash, or beneficiary row has been changed.
