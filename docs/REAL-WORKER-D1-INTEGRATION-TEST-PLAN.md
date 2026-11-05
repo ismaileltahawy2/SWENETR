@@ -137,3 +137,11 @@ The local D1 migration smoke script now also asserts all 0153 order snapshot col
 - Updated the disposable local Worker/D1 fulfillment fixtures to carry explicit v4 buyer-paid snapshots; this ensures stockout, Association, race, rollback and replay tests exercise the same contract as real new orders.
 - Exact branch head `8f9a3182a992ece7c7bc6a904317b7df9a449ac9` passed CircleCI, including the complete Bun suite and actual Worker/D1 RPC harness.
 - **Remaining limitation:** API validation is implemented, but a database-level trigger that binds each new commission allocation to the order's payer/rate/split snapshot is still required for defense in depth. Legacy snapshotless orders are blocked from new fulfillment and require separate reconciliation.
+
+
+## Database allocation snapshot guard — verification result (2026-11-05)
+
+- Migration 0154 now binds every commission allocation for a snapshot-required order to its exact immutable buyer-paid snapshot and requires a matching allocation before fulfillment.
+- SQLite regression coverage includes valid fulfillment and a tampered payer snapshot that the allocation trigger rejects. The local D1 migration harness checks both trigger names after applying migrations twice.
+- Exact branch head `d31b3353b0446e897e40f3fb0e7668a61ab18226` passed CircleCI, including complete Bun tests, local D1 smoke, Cloudflare Worker build and actual Worker/D1 RPC tests.
+- This is isolated CI evidence only. No production D1 migration, production concurrency proof, collection, payout or historical restatement execution.
