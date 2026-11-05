@@ -2084,3 +2084,29 @@ A source-level recheck of the live branch handler and migrations `0064`, `0069`,
 - The current claim's `source_minor_digits` remains a claim-time runtime observation, not proof of the source sale's original precision. No source precision release ID exists to compare. Legacy claims and source rows must remain explicitly unverified; no backfill or reinterpretation.
 
 **Disposition:** static code/migration review and test-fixture alignment only. No production handler, schema, migration, source status, claim, financial amount, payout, merge, or deployment changed. Registry/source tuple propagation remains a prerequisite before partial-compensation persistence work can be treated as precision-safe.
+
+
+## 2026-11-05 01:09Z — concrete read-model and owner-ledger source verification
+
+This checkpoint re-opened the current branch implementations in `src/lib/api/commerce.functions.ts`, `src/routes/dashboard.tsx`, `src/routes/developer.tsx`, and `src/lib/commerce/tahawy-aggregation.ts` rather than relying only on prior inventory notes.
+
+### Merchant sales KPI
+
+- `getMerchantDashboard` currently executes one `SUM(CASE WHEN orders.status='fulfilled' THEN orders.total_minor ELSE 0 END)` across the merchant's orders joined through products. It does not group by order currency or definition release and returns a single JavaScript `number` as `stats.salesMinor`.
+- `src/routes/dashboard.tsx` renders this scalar with `money(data.stats.salesMinor)` and the formatter defaults to EGP; it uses the fixed two-decimal/100-minor-unit assumption documented above.
+- This is a live read-model correctness defect once the platform permits more than one currency/precision context. The UI must not silently label a cross-currency sum as EGP. The coordinated replacement should return grouped exact totals keyed by currency + minor digits + definition release, plus an explicit legacy-unknown bucket that is not merged into a known context.
+
+### Owner Budget Surplus
+
+- `getOwnerBudgetSurplusLedger` correctly enforces owner-only access and limits detail rows to the latest 500, but the detail projection selects amount/currency without precision digits or definition release.
+- Its all-time totals query is `GROUP BY currency,bucket_key` with SQLite `SUM(amount_minor)`, typed as JavaScript `number`. It omits precision/release identity and has no explicit aggregate overflow handling. Per-row safe-integer validation does not prove the sum of an unbounded append-only ledger remains exact.
+- `src/routes/developer.tsx` formats each row and total using runtime `Intl.NumberFormat` digits, so the display is not bound to the historical accounting definition.
+- The owner view also needs explicit pagination/cursor metadata if the ledger grows beyond the current 500-row detail window; the totals must remain all-time and exact without relying on SQLite integer SUM or JS Number for potentially overflowing aggregates.
+
+### TAHAWY aggregation context
+
+- `summarizeTahawyAggregationByCurrencyContext` keys contexts as `${currency}:${minorDigits}`. Distinct definition releases with identical code and exponent collapse into one context. Its result contract needs the immutable release ID as a third key and should retain a separate unknown-precision context.
+
+### Safety disposition
+
+These defects are documented, not patched. Do not apply an isolated formatter or aggregation fix before the coordinated schema/read-model/writer design is approved; doing so could present inconsistent precision across product, order, allocation and descendant records. No code, schema, migrations, test fixtures, balances or financial records changed in this checkpoint.
