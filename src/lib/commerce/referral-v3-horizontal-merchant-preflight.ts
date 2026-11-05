@@ -17,6 +17,9 @@ type PreflightRow = {
   fulfilledEvidenceCount: number;
   resolvedEventCount: number;
   orderPendingEventCount: number;
+  journeyEventCount: number;
+  resolvedEventId: string | null;
+  orderPendingEventId: string | null;
   journeyId: string | null;
   sessionOrderId: string | null;
   sessionStatus: string | null;
@@ -103,6 +106,12 @@ export async function loadReferralV3HorizontalMerchantPreflight(
           WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventCount,
         (SELECT COUNT(*) FROM stockout_route_chain_events ex
           WHERE ex.journey_id=s.id AND ex.order_id=o.id AND ex.from_status='resolved' AND ex.to_status='order_pending') AS orderPendingEventCount,
+        (SELECT COUNT(*) FROM stockout_route_chain_events ex
+          WHERE ex.journey_id=s.id) AS journeyEventCount,
+        (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
+          WHERE ex.journey_id=s.id AND ex.to_status='resolved') AS resolvedEventId,
+        (SELECT MIN(ex.id) FROM stockout_route_chain_events ex
+          WHERE ex.journey_id=s.id AND ex.from_status='resolved' AND ex.to_status='order_pending' AND ex.order_id=o.id) AS orderPendingEventId,
         s.id AS journeyId, s.order_id AS sessionOrderId, s.status AS sessionStatus,
         s.resolution_policy_version AS resolutionPolicyVersion,
         s.starting_route_id AS startingRouteId, s.terminal_hop_id AS terminalHopId,
@@ -140,7 +149,7 @@ export async function loadReferralV3HorizontalMerchantPreflight(
       && first.fulfilledEvidenceCount === 0) {
       if (rows.length !== 1 || first.journeyId !== null || first.intentId !== null
         || first.hopId !== null || first.resolvedEventCount !== 0
-        || first.orderPendingEventCount !== 0) return unverified();
+        || first.orderPendingEventCount !== 0 || first.journeyEventCount !== 0) return unverified();
       const canonical = JSON.stringify({
         orderId, executingMerchantId, routeIntentCount: 0, journeyCount: 0,
         fulfilledEvidenceCount: 0, queryEvidenceId,
@@ -159,7 +168,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
 
     if (first.routeIntentCount !== 1 || first.journeyCount !== 1
       || first.fulfilledEvidenceCount !== 0 || first.resolvedEventCount !== 1
-      || first.orderPendingEventCount !== 1 || !first.journeyId
+      || first.orderPendingEventCount !== 1 || first.journeyEventCount !== 2
+      || !first.resolvedEventId || !first.orderPendingEventId || !first.journeyId
       || first.sessionOrderId !== orderId || first.sessionStatus !== "order_pending"
       || !clean(first.resolutionPolicyVersion) || !first.startingRouteId || !first.terminalHopId
       || !first.pathSnapshotJson || !first.pathSnapshotSha256
@@ -215,7 +225,8 @@ export async function loadReferralV3HorizontalMerchantPreflight(
         : hop.predecessorHopId !== hops[index - 1]?.hopId)) return unverified();
 
     const evidenceIds = [
-      queryEvidenceId, first.journeyId, first.intentId, ...hops.flatMap((hop) => [hop.hopId, hop.routeId]),
+      queryEvidenceId, first.journeyId, first.intentId,
+      first.resolvedEventId, first.orderPendingEventId, ...hops.flatMap((hop) => [hop.hopId, hop.routeId]),
     ];
     if (new Set(evidenceIds).size !== evidenceIds.length) return unverified();
     return {
