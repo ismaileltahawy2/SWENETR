@@ -559,3 +559,32 @@ Current claim creation writes those FX-context columns as NULL, so the present E
 - Do not introduce non-NULL FX context into aggregation claims until the reader selects and validates the complete context and the grouping key includes its approved immutable identity.
 - Do not interpret this as a defect in historical rows or alter existing ledger entries; this is a forward-compatibility gate.
 - A future implementation should use a structured, canonical context identity (including quote snapshot/rule/source/effective instant and approved precision release), not raw JSON string equivalence alone, and should fail closed on incomplete or conflicting context.
+
+
+## Revalidated writer boundary — 2026-11-05
+
+**Evidence commit inspected:** `b498bb4c1e11063f9f7c3970a4cfae4f6f468476`  
+This checkpoint narrows and updates several earlier observations. It is not a claim that the repository-wide inventory is complete.
+
+### Confirmed active call paths
+
+1. **Product creation — EGP-only fixed precision.** `src/lib/api/commerce.functions.ts` validates the major-unit input with `majorToMinorUnits(price, 2)` and writes `currency='EGP'` with the same two-digit conversion. The helper itself accepts caller-supplied digits and does not resolve currency metadata. This is currently constrained to EGP at this server boundary; do not generalize the helper or product writer to arbitrary currencies without an explicit currency-to-precision authority.
+2. **TAHAWY aggregation-choice claim — EGP-only fail-closed path.** `recordMyTahawyAggregationChoice` derives entitlement, beneficiary, amount, and currency from server-side rows. It rejects every source currency other than EGP, then stores `source_minor_digits=2`. This handler no longer calls `getCurrencyMinorDigits`; earlier inventory wording that described runtime Intl resolution in this handler is superseded by this checkpoint. The handler records a held-source claim only and explicitly keeps issuance and live-currency settlement disabled.
+3. **Fulfilled-order reporting conversion — runtime Intl remains active.** `src/lib/commerce/fulfilled-order-reporting-conversion.ts` loads a rate snapshot, checks that its source currency matches the fulfilled order, resolves source and target digits through `getCurrencyMinorDigits`, computes target minor units, then calls `persistCurrencyConversion`. This is a reporting-only path, not settlement.
+4. **Conversion persistence — runtime precision revalidation, no registry version.** `src/lib/commerce/currency-conversion-writer.ts` re-resolves both currencies through `getCurrencyMinorDigits` before a new insert and stores the digits, amount, rate snapshot, rounding rule, and conversion rule version. `currency-conversion-idempotency.ts` includes digits and arithmetic/rule fields in retry equality, but neither payload nor stored row carries a currency-registry release/version. Existing conversion retries reuse the immutable stored digits and target amount after checking source amount/currencies and the rate snapshot pair; they do not rewrite history.
+
+### Confirmed constraints and unresolved points
+
+- `majorToMinorUnits` is a decimal-string/BigInt conversion helper with a caller-supplied digit count. It is not a currency registry and must remain behind a trusted currency boundary.
+- `getCurrencyMinorDigits` relies on the deployed runtime's `Intl.supportedValuesOf("currency")` and `Intl.NumberFormat`. No pinned ICU/CLDR release or immutable registry identifier is persisted by the reporting writer.
+- The currently confirmed financial-facing server callers in this checkpoint are the EGP-only product writer, EGP-only TAHAWY claim writer, and reporting conversion orchestrator. This is a bounded call-site inspection, not a proof that no other callers or indirect writers exist.
+- `tahawy-fx-conversion.ts` accepts caller-supplied source/target digits for pure arithmetic and preserves exact fractional remainders in its exact result. No production writer or activated settlement path was established by this inspection.
+- The currency precision registry migration remains blocked. Do not seed a partial registry, infer historical precision provenance, change FX arithmetic, or enable new currency support from this evidence alone.
+
+### Acceptance work still required
+
+- Complete repository-wide import/call graph and database writer inventory, including indirect imports and scripts.
+- Record deployed Bun/Cloudflare runtime ICU/CLDR metadata from the actual execution environment; a local Node diagnostic is not a substitute.
+- Select an authoritative dataset and document source, version, update cadence, licensing/redistribution permission, and effective-date policy.
+- Design additive immutable release/entry tables and source-time provenance only after the source decision; preserve legacy rows as `legacy_unknown`.
+- Add clean-install and populated pre-migration upgrade tests, writer/read-path compatibility, retry equality, and mismatch/fail-closed tests before any activation.
