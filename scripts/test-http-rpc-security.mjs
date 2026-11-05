@@ -314,6 +314,26 @@ END;
     throw new Error("Local Worker fixtures did not seed the expected eight orders: " + status);
   }
 
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", `
+INSERT INTO users (id,full_name,email,password_hash,password_salt,role)
+VALUES ('rpc-settlement-customer','Referral Settlement Fixture Customer','rpc-settlement-customer@example.invalid','unused','unused','customer');
+INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status)
+VALUES ('rpc-product-referral-settlement','rpc-merchant-a','RPC referral settlement fixture',1000,'EGP',4,'active');
+INSERT INTO orders
+  (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,
+   unit_price_minor,total_minor,commission_basis_minor,currency,status,commission_status,
+   commission_snapshot_required,commission_policy_version,commission_transaction_kind,
+   commission_rate_rule_version,commission_rate_basis_points,commission_payer_rule_version,
+   commission_payer,commission_split_rule_version,commission_total_minor,buyer_commission_minor,
+   seller_commission_minor,buyer_payable_total_minor,seller_net_minor,customer_user_id)
+VALUES
+  ('rpc-order-referral-settlement','rpc-product-referral-settlement','rpc-merchant-a',
+   'Referral Settlement Customer','01000000009','Local test only',1,1000,1000,1000,'EGP',
+   'accepted','pending',1,'commission-policy-v4-ordinary-250bp-buyer-pays','ordinary_sale',
+   'commission-rate-v2-250bp',250,'commission-payer-v1-buyer-full-fee','buyer',
+   'commission-split-v2-50-20-20-10',25,25,0,1025,1000,'rpc-settlement-customer');
+`]);
+
   const stockoutSalesSeedPath = join(tempDir, "stockout-sales-seed.sql");
   writeFileSync(stockoutSalesSeedPath, `
 INSERT INTO products (id,owner_id,title,price_minor,currency,stock,status,canonical_product_id)
@@ -353,6 +373,7 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
   const ownerPolicyId = findRpcId("updateOwnerProjectShareException");
   const ownerLedgerId = findRpcId("getOwnerBudgetSurplusLedger");
   const referralEvidencePreviewId = findRpcId("getOwnerReferralSettlementEvidencePreview");
+  const referralMaterializeId = findRpcId("materializeOwnerReferralEntitlements");
   const merchantDashboardId = findRpcId("getMerchantDashboard");
   const legacyOrderSnapshotGapPreviewId = findRpcId("getOwnerLegacyOrderCommissionSnapshotGapPreview");
   const batchRestatementPreviewId = findRpcId("getOwnerCommissionRateRestatementBatchPreview");
@@ -1496,6 +1517,69 @@ INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,deliv
     throw new Error("Preview against an already materialized settlement changed financial facts.");
   }
   console.log("[http-rpc-security] referral preview refuses to produce a fresh plan when a settlement header already exists.");
+
+  // Exercise the first held-entitlement materialization against a separate
+  // fulfilled order. The injected destination failure must roll back the
+  // header and every earlier reclassification write in the same D1 batch.
+  const settlementOrderFulfilled = await postServerFunction(id, {
+    orderId: "rpc-order-referral-settlement", status: "fulfilled",
+  }, { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (settlementOrderFulfilled.response.status >= 500
+    || !(settlementOrderFulfilled.okValue?.t === 2 && settlementOrderFulfilled.okValue?.s === 2)) {
+    throw new Error("Referral-settlement fixture order did not fulfill: " + settlementOrderFulfilled.body.slice(0, 1200));
+  }
+  const referralMaterializationStateQuery = "SELECT o.status||'|'||(SELECT COUNT(*) FROM commission_referral_settlements s JOIN commission_allocations a ON a.id=s.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM commission_reserve_reclassifications r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id)||'|'||(SELECT COUNT(*) FROM referral_tree_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM transaction_referral_rewards r WHERE r.order_id=o.id)||'|'||(SELECT COUNT(*) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='referral')||'|'||(SELECT COALESCE(SUM(b.amount_minor),0) FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='referral')||'|'||(SELECT reason FROM budget_surplus_entries b JOIN commission_allocations a ON a.id=b.allocation_id WHERE a.order_id=o.id AND b.bucket_key='referral' LIMIT 1)||'|'||(SELECT amount_minor||':'||status FROM commission_reserves r JOIN commission_allocations a ON a.id=r.allocation_id WHERE a.order_id=o.id AND r.bucket_key='referral')||'|'||(SELECT COUNT(*) FROM commission_component_accruals c WHERE c.order_id=o.id) AS state FROM orders o WHERE o.id='rpc-order-referral-settlement';";
+  const nonOwnerMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: "rpc-order-referral-settlement" },
+    { cookie: "swenetr_session=rpc-session-merchant-a" });
+  if (nonOwnerMaterialization.response.status >= 500
+    || !nonOwnerMaterialization.body.includes("إنشاء مستحقات الإحالة المعلّقة متاح لصاحب المشروع فقط")) {
+    throw new Error("Non-owner could materialize held referral entitlements: " + nonOwnerMaterialization.body.slice(0, 1000));
+  }
+  const beforeInjectedSettlementFailure = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "CREATE TRIGGER rpc_force_referral_settlement_destination_failure BEFORE INSERT ON budget_surplus_entries WHEN NEW.bucket_key='referral' AND NEW.allocation_id=(SELECT id FROM commission_allocations WHERE order_id='rpc-order-referral-settlement') BEGIN SELECT RAISE(ABORT,'forced referral settlement destination failure'); END;"]);
+  const failedReferralMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: "rpc-order-referral-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (failedReferralMaterialization.response.status >= 500
+    || !failedReferralMaterialization.body.includes("settlement_unverified")) {
+    throw new Error("Injected referral destination failure was not safely rejected: " + failedReferralMaterialization.body.slice(0, 1200));
+  }
+  const afterInjectedSettlementFailure = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  if (afterInjectedSettlementFailure !== beforeInjectedSettlementFailure
+    || !afterInjectedSettlementFailure.includes("fulfilled|0|0|0|0|0|0||10:reserved|4")) {
+    throw new Error("Failed referral settlement left partial header, reclassification, destination, reserve or accrual changes: before=" + beforeInjectedSettlementFailure + " after=" + afterInjectedSettlementFailure);
+  }
+  runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
+    "DROP TRIGGER rpc_force_referral_settlement_destination_failure;"]);
+
+  const concurrentMaterializations = await Promise.all([
+    postServerFunction(referralMaterializeId, { orderId: "rpc-order-referral-settlement" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+    postServerFunction(referralMaterializeId, { orderId: "rpc-order-referral-settlement" }, { cookie: "swenetr_session=rpc-session-owner-policy" }),
+  ]);
+  if (concurrentMaterializations.some((result) => result.response.status >= 500 || !result.body.includes('"ok":true'))
+    || !concurrentMaterializations.some((result) => result.body.includes('"created":true'))
+    || !concurrentMaterializations.some((result) => result.body.includes('"repeated":true'))) {
+    throw new Error("Concurrent referral materialization did not reconcile one create and one exact replay: "
+      + concurrentMaterializations.map((result) => result.body.slice(0, 1200)).join(" | "));
+  }
+  const materializedReferralState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  if (!materializedReferralState.includes("fulfilled|1|2|0|0|1|10|no_referral_attribution|10:reserved|4")) {
+    throw new Error("Held referral entitlement materialization did not conserve the full pool or preserve the reserve: " + materializedReferralState);
+  }
+  const repeatedMaterialization = await postServerFunction(referralMaterializeId,
+    { orderId: "rpc-order-referral-settlement" },
+    { cookie: "swenetr_session=rpc-session-owner-policy" });
+  if (repeatedMaterialization.response.status >= 500 || !repeatedMaterialization.body.includes('"repeated":true')) {
+    throw new Error("Repeated referral materialization was not reconciled to the committed result: " + repeatedMaterialization.body.slice(0, 1200));
+  }
+  const materializedReferralStateAfterRetry = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", referralMaterializationStateQuery]);
+  if (materializedReferralStateAfterRetry !== materializedReferralState) {
+    throw new Error("Referral settlement replay duplicated a held destination or changed the reserve: before=" + materializedReferralState + " after=" + materializedReferralStateAfterRetry);
+  }
+  console.log("[http-rpc-security] held referral materialization passed owner access, injected atomic rollback, concurrent exact-once creation, replay readback and reserve-preservation checks.");
+
 
   const failedFulfillment = await postServerFunction(id, { orderId: "rpc-order-fulfill-failure", status: "fulfilled" }, { cookie: "swenetr_session=rpc-session-merchant-a" });
   if (failedFulfillment.response.status >= 500 || !(failedFulfillment.okValue?.t === 2 && failedFulfillment.okValue?.s === 3)) {
