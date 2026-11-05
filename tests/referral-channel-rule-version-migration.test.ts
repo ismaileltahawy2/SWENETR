@@ -722,6 +722,32 @@ test("V3 horizontal merchant preflight validates the pending journey and exclude
   expect(result.evidence.evidenceIds).toContain("preflight-resolved-event");
   expect(result.evidence.evidenceIds).toContain("preflight-order-pending-event");
   expect(result.pathSnapshotJson).toBe(snapshot);
+
+  const extraEventDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [{ ...row, journeyEventCount: 3 } as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const extraEvent = await loadReferralV3HorizontalMerchantPreflight(
+    extraEventDb, "preflight-order", "merchant-executor",
+  );
+  expect(extraEvent.evidence.state).toBe("unverified");
+
+  const nonMerchantDb = {
+    prepare() {
+      return {
+        bind() { return this; },
+        async all<T>() { return { results: [{ ...row, originalMerchantRole: "customer" } as T] }; },
+      };
+    },
+  } as ReferralV3HorizontalMerchantDb;
+  const nonMerchant = await loadReferralV3HorizontalMerchantPreflight(
+    nonMerchantDb, "preflight-order", "merchant-executor",
+  );
+  expect(nonMerchant.evidence.state).toBe("unverified");
 });
 
 test("V3 horizontal merchant SQL reader executes against the migrated SQLite schema for a fulfilled no-route order", async () => {
