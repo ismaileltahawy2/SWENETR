@@ -1951,3 +1951,10 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Added storefront and static-contract-test impact to `docs/P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md`.
 - [ ] Design a server-resolved journey receipt and checkout retry contract before changing the storefront selector.
 - **Boundary:** source review and documentation only; no UI, API, migration, or runtime behavior changed.
+
+
+## Concrete multi-hop storefront failure path — 2026-11-05
+
+- [x] Traced the exact filter interaction: when B stocks out, A → B is omitted by the public query's `receiving.stock>0` filter; B → C is not offered for selected product B because the storefront dropdown matches `receiving_product_id` to B, while B → C receives into C.
+- [x] Recorded the failure path and required terminal-product resolution in `docs/P1-STOCKOUT-ROUTE-JOURNEY-CHANGE-IMPACT.md`.
+- **Boundary:** confirmed by source inspection; no API/UI behavior changed. Multi-hop routing remains unimplemented.
