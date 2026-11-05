@@ -5,15 +5,15 @@ import {
   distributeAssociationPool,
 } from "../src/lib/commerce/commission-allocation";
 
-describe("SWENETR 1% commission allocation", () => {
-  test("splits a 1,000 EGP sale into 5 EGP project, 4 EGP referral and 1 EGP association", () => {
-    // EGP uses piastres: gross 100,000 piastres; 1% commission = 1,000 piastres.
+describe("SWENETR 2.5% commission allocation", () => {
+  test("splits a 1,000 EGP sale into 12.50 EGP project, 10 EGP referral and 2.50 EGP association", () => {
+    // EGP uses piastres: gross 100,000 piastres; 2.5% commission = 2,500 piastres.
     expect(calculateCommissionAllocation(100_000)).toEqual({
       grossMinor: 100_000,
-      commissionMinor: 1_000,
-      projectShareMinor: 500,
-      referralShareMinor: 400,
-      associationPoolMinor: 100,
+      commissionMinor: 2_500,
+      projectShareMinor: 1_250,
+      referralShareMinor: 1_000,
+      associationPoolMinor: 250,
       ruleVersion: "commission-split-v1-50-40-10",
     });
   });
@@ -39,11 +39,11 @@ describe("SWENETR 1% commission allocation", () => {
   });
 
 
-  test("rounds the 1% fee to the nearest piastre with half-up ties", () => {
-    expect(calculateCommissionAllocation(49).commissionMinor).toBe(0);
-    expect(calculateCommissionAllocation(50).commissionMinor).toBe(1);
-    expect(calculateCommissionAllocation(149).commissionMinor).toBe(1);
-    expect(calculateCommissionAllocation(150).commissionMinor).toBe(2);
+  test("rounds the 2.5% fee to the nearest piastre with half-up ties", () => {
+    expect(calculateCommissionAllocation(19).commissionMinor).toBe(0);
+    expect(calculateCommissionAllocation(20).commissionMinor).toBe(1);
+    expect(calculateCommissionAllocation(59).commissionMinor).toBe(1);
+    expect(calculateCommissionAllocation(60).commissionMinor).toBe(2);
   });
 
 
@@ -260,7 +260,7 @@ test("uses exact largest-remainder arithmetic at the largest accepted gross amou
   const grossMinor = Number.MAX_SAFE_INTEGER;
   const allocation = calculateCommissionAllocation(grossMinor);
   const commissionMinor = Number(
-    (BigInt(grossMinor) * 100n + 5_000n) / 10_000n,
+    (BigInt(grossMinor) * 250n + 5_000n) / 10_000n,
   );
   const weights = [50n, 40n, 10n];
   const exact = weights.map((weight) => {
