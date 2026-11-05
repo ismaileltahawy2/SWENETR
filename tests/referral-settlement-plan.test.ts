@@ -51,18 +51,24 @@ test("missing verified beneficiaries send each component to the same truthful su
   expect(plan.totalReclassifiedMinor).toBe(40);
 });
 
-test("tree attribution failure and transaction fractional remainder stay separated by reason", () => {
+test("a verified horizontal path receives the full referral pool when registration ancestry is absent", () => {
   const plan = buildReferralSettlementPlan({
     allocationReferralShareMinor: 40,
-    referralTreeShareMinor: 20,
-    transactionReferralShareMinor: 20,
+    referralTreeShareMinor: 0,
+    transactionReferralShareMinor: 40,
     verifiedRootToLeafUserIds: [],
     verifiedEligibleMerchantIds: ["merchant-a", "merchant-b", "merchant-c"],
   });
 
+  expect(plan.treeSurplusMinor).toBe(0);
+  expect(plan.transactionRewards).toEqual([
+    { merchantId: "merchant-a", amountMinor: 13 },
+    { merchantId: "merchant-b", amountMinor: 13 },
+    { merchantId: "merchant-c", amountMinor: 13 },
+  ]);
+  expect(plan.transactionSurplusMinor).toBe(1);
   expect(plan.surplusByReason).toEqual([
-    { reason: "no_referral_attribution", amountMinor: 20 },
-    { reason: "referral_minor_unit_remainder", amountMinor: 2 },
+    { reason: "referral_minor_unit_remainder", amountMinor: 1 },
   ]);
   expect(plan.totalReclassifiedMinor).toBe(40);
 });
