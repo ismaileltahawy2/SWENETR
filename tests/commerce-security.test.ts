@@ -191,8 +191,6 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
-  expect(handler).toContain('source.order_status !== "fulfilled"');
-  expect(handler).toContain('["eligible", "held", "payable", "paid"].includes(source.allocation_status)');
   expect(handler).toContain("LIMIT ? OFFSET ?");
   expect(handler).toContain("row.order_status !== \"fulfilled\"");
   expect(handler).toContain('["eligible", "held", "payable", "paid"].includes(row.allocation_status)');
@@ -200,7 +198,7 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(handler).toContain("alreadyPreviewed");
   expect(handler).toContain('buyerReceivableCreatedByPreviewMinor: "0"');
   expect(handler).toContain("cashCollectedMinor: null");
-  expect(handler).toContain("beneficiaryPayablePostedMinor: \"0\"");
+  expect(handler).toContain('beneficiaryPayableCreatedByPreviewMinor: "0"');
   expect(handler).toContain("writesPerformed: false as const");
   expect(handler).toContain("collectionEnabled: false as const");
   expect(handler).toContain("settlementEnabled: false as const");
@@ -209,13 +207,13 @@ test("historical batch restatement preview is owner-only, paginated, and never p
 
 test("historical commission restatement preview is owner-only and read-only", () => {
   const start = api.indexOf("export const getOwnerCommissionRateRestatementPreview");
-  const end = api.indexOf("export const getOwnerBudgetSurplusLedger", start + 1);
+  const end = api.indexOf("export const createOwnerCommissionRateRestatementPreview", start + 1);
   const handler = api.slice(start, end);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
   expect(handler).toContain("SWENETR_OWNER_USER_ID");
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
-  expect(handler).toContain("SELECT id,order_id,currency,gross_minor,commission_minor,commission_rate_rule_version,rule_version FROM commission_allocations WHERE id=?");
+  expect(handler).toContain("SELECT a.id,a.order_id,a.currency,a.gross_minor,a.commission_minor,a.commission_rate_rule_version,a.rule_version,a.status AS allocation_status,o.status AS order_status FROM commission_allocations a JOIN orders o ON o.id=a.order_id WHERE a.id=?");
   expect(handler).toContain("calculateCommissionRateRestatementPreview");
   expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+commission_|DELETE FROM/);
 });
