@@ -2523,3 +2523,5 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 
 - [x] Added migration `0156_commission_referral_channel_rule_version_immutable.sql` to prohibit changing the channel rule version after allocation creation.
 - [x] D1 schema smoke check asserts the immutability trigger exists; Worker RPC integration test attempts a direct SQL rewrite of a committed V2 allocation and requires rejection.
+
+- [x] Added migration `0157_new_allocations_require_current_referral_channel_rule.sql`: historical rows retain V1; all new allocations must explicitly persist V2. D1 smoke check asserts the insert guard.
