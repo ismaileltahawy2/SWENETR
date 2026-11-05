@@ -468,3 +468,15 @@ The lower-level `validateCurrencyConversionWrite` also calls `assertCurrencyConv
 5. New conversion still validates target arithmetic against the immutable rate snapshot and rounding rule.
 6. Concurrent creation/retry still converges on one immutable row; a conflicting winner is rejected without mutation.
 7. API-level regression proves the handler returns the stored conversion before calling the runtime precision resolver.
+
+## Test seam and implementation gate for API-level FX retry (2026-11-05)
+
+The current test inventory has unit coverage for the pure conversion idempotency helpers and SQLite integration coverage for the persistence writer, including exact retries, conflicting payloads, concurrent writers, immutable-row protection, and ambiguous insert acknowledgements. It does not currently expose a dedicated test for the exported `createOrderReportingConversion` server handler. Therefore the API-level regression in the preceding section cannot be claimed covered by the existing writer tests.
+
+Before changing the API handler, introduce a narrow dependency seam rather than mocking the entire TanStack server runtime: isolate the authenticated-order/rate-snapshot lookup and the existing-conversion-first decision into a server-side commerce service with explicit database and precision-resolver dependencies. Keep authentication/merchant ownership enforcement in the handler, and pass only the verified order and snapshot records into the service. This permits deterministic tests that prove:
+- an exact historical conversion returns before the precision resolver is invoked;
+- mismatched order amount/currency or FX pair fails closed;
+- a missing conversion invokes the approved precision resolver exactly once and then validates arithmetic;
+- an existing conversion never causes a write, update, payout, or settlement.
+
+Do not export a production test bypass, accept client-provided historical digits, or weaken merchant ownership checks to make the test easier. The existing writer integration tests remain necessary but are not a substitute for the API service tests. No production code change was made in this audit pass.
