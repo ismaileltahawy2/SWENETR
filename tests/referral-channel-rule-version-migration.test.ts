@@ -590,3 +590,25 @@ test("V3 horizontal merchant evidence rejects a route snapshot digest mismatch",
     fulfilledEvidenceSnapshotSha256: "0".repeat(64), fulfilledEventCount: 1, hops,
   })).rejects.toThrow(/digest does not match/);
 });
+
+
+test("V3 settlement planner rejects incomplete, duplicate, or misordered beneficiary chains", () => {
+  const base = {
+    orderEvidence: allPresentV3Evidence(),
+    verticalPoolMinor: 100,
+    horizontalPoolMinor: 0,
+    verticalMerchantRecipients: [{ id: "root", depthFromRoot: 0 }, { id: "leaf", depthFromRoot: 2 }],
+    verticalCustomerRecipients: [{ id: "customer-root", depthFromRoot: 0 }],
+    horizontalMerchantRecipients: [{ id: "horizontal-merchant" }],
+    horizontalCustomerRecipients: [{ id: "horizontal-customer" }],
+  };
+  expect(() => buildReferralV3SettlementPlan(base)).toThrow(/contiguous root-to-leaf depths/);
+  expect(() => buildReferralV3SettlementPlan({
+    ...base,
+    verticalMerchantRecipients: [{ id: "same", depthFromRoot: 0 }, { id: "same", depthFromRoot: 1 }],
+  })).toThrow(/unique non-empty identities/);
+  expect(() => buildReferralV3SettlementPlan({
+    ...base,
+    verticalMerchantRecipients: [],
+  })).toThrow(/verified presence requires recipients/);
+});
