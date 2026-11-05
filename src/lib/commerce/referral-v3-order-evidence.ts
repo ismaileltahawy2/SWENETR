@@ -21,6 +21,7 @@ export type ReferralV3Evidence =
       subjectId: string;
       source: string;
       evidenceIds: readonly string[];
+      beneficiaryIds: readonly string[];
       snapshotDigest: string;
       authoritativeComplete: true;
     }
