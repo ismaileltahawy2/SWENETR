@@ -161,3 +161,13 @@ This is a corrective migration and test change committed to the PR branch only. 
 - Exact-head CircleCI for the latest commit at the time of this note: pending; no GitHub Actions runs returned.
 - Production migration application, D1 concurrency proof, full migration replay, immutable currency-definition release provenance, and production partial-compensation writer remain outstanding.
 - PR #72 remains open, Draft, and unmerged. No payout, reserve release, SWENETR issuance, live-currency movement, deployment, or merge occurred.
+
+## Follow-up regression coverage — source reservation transitions
+
+Added three further regression cases to the focused harness:
+
+- A claimed referral source cannot transition to `eligible`, `payable`, or `paid`; the row remains `held` after each rejected update.
+- A claimed Association source cannot transition to `eligible`, `payable`, or `paid`; the row remains `held`.
+- A claimed Association source cannot transition to `reversed` without its exact compensating reversal; the row remains `held`.
+
+These cases exercise the existing 0116 no-release triggers together with 0079 terminal-state protection after the new 0152 claim guard. They are regression assertions only; no compensating entry or financial transition is performed. The focused harness now contains 21 test cases. Exact-head CI must be rechecked after this test-only commit.
