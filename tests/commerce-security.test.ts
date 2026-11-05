@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { calculateMerchantListedOrderPrice } from "../src/lib/commerce/merchant-listed-price";
+import { calculateBuyerPaidCommissionOrderPrice } from "../src/lib/commerce/buyer-paid-commission-pricing";
 
 const api = readFileSync(new URL("../src/lib/api/commerce.functions.ts", import.meta.url), "utf8");
 const storefront = readFileSync(new URL("../src/routes/index.tsx", import.meta.url), "utf8");
@@ -27,12 +28,16 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(handler).toContain("calculateMerchantListedOrderPrice(product.price_minor, data.quantity)");
   expect(handler).toContain("const total = orderPrice.payableTotalMinor");
   expect(handler).toContain("const commissionBasis = orderPrice.commissionBasisMinor");
+  expect(handler).toContain("calculateBuyerPaidCommissionOrderPrice(product.price_minor, data.quantity)");
+  expect(handler).toContain("buyerCommissionPrice.grossSaleMinor !== commissionBasis");
+  expect(handler).toContain("commission_snapshot_required,commission_policy_version");
+  expect(handler).toContain("buyer_payable_total_minor");
   expect(handler).toContain("total_minor,commission_basis_minor,currency,status");
   expect(handler).toContain("catch {");
   expect(handler).toContain("!Number.isSafeInteger(total) || total < 1");
 
-  // Exercise the exact current pricing helper used by placeOrder, not the legacy
-  // included-price helper. This protects both unsafe values and multiplication overflow.
+  // Exercise the merchant-gross helper and the separate buyer-fee helper used by placeOrder.
+  // Neither calculation uses the legacy included-price helper.
   expect(calculateMerchantListedOrderPrice(50_000, 3)).toEqual({
     baseUnitMinor: 50_000,
     payableUnitMinor: 50_000,
@@ -43,6 +48,9 @@ test("order placement rejects unsafe stored prices and multiplication overflow",
   expect(() => calculateMerchantListedOrderPrice(Number.MAX_SAFE_INTEGER, 2)).toThrow();
   expect(() => calculateMerchantListedOrderPrice(0, 1)).toThrow();
   expect(() => calculateMerchantListedOrderPrice(100, 0)).toThrow();
+  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).buyerCommissionMinor).toBe(1_250);
+  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).sellerCommissionMinor).toBe(0);
+  expect(calculateBuyerPaidCommissionOrderPrice(50_000, 1).buyerPayableTotalMinor).toBe(51_250);
 });
 
 test("login and registration use bounded attempt windows", () => {
@@ -71,7 +79,7 @@ test("order placement uses a failing sentinel to roll back stock if the order or
   expect(handler).toContain("INSERT INTO order_events (id,order_id,event_type,note) SELECT ?,?,'created','تم تسجيل الطلب من واجهة SWENETR' WHERE EXISTS (SELECT 1 FROM orders WHERE id=?)");
   expect(handler).toContain("WHERE NOT EXISTS (SELECT 1 FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?)");
   expect(handler).toContain("SELECT ?,?,'order_creation_guard',NULL WHERE NOT EXISTS");
-  expect(handler).toContain("SELECT o.id FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
+  expect(handler).toContain("SELECT o.id,o.buyer_commission_minor,o.buyer_payable_total_minor,o.commission_policy_version FROM orders o JOIN order_events e ON e.order_id=o.id AND e.id=? AND e.event_type='created' WHERE o.id=? AND o.merchant_id=?");
   expect(handler).toContain("bind(creationEventId,orderId,product.owner_id)");
   expect(handler).toContain("لم يتم تأكيد تسجيل الطلب وسجل التدقيق؛ لم نعتبر الطلب ناجحًا.");
 });
