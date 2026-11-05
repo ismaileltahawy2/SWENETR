@@ -659,7 +659,7 @@ test("a late fulfillment audit failure rolls back the allocation and order trans
   }
 });
 
-test("the order and idempotency constraints reject a second commission allocation", () => {
+test("the unique order constraint rejects a second commission allocation", () => {
   const db = createDatabaseWithAcceptedOrder();
   try {
     insertAllocation(db, "first-concurrent-allocation");
