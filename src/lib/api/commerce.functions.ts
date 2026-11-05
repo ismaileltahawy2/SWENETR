@@ -634,6 +634,7 @@ async function loadOrderReferralChannelAvailability(
   const intent = intents[0];
   const expectedEvidenceCount = expectedJourneyStatus === "fulfilled" ? 1 : 0;
   if (!intent.journey_id || !intent.session_id || !intent.path_snapshot_json || !intent.path_snapshot_sha256
+    || !intent.resolution_policy_version || orphanResult?.session_count !== 1
     || intent.order_id !== order.id || intent.session_order_id !== order.id
     || intent.session_status !== expectedJourneyStatus || !intent.session_terminal_hop_id
     || intent.intent_terminal_hop_id !== intent.session_terminal_hop_id
@@ -766,8 +767,29 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
         // fulfillment batch committed. Verify the persisted financial and audit
         // facts; never recreate or mutate any ledger entry on this replay path.
         const expectedCommissionMinor = calculateCommissionMinor(order.commission_basis_minor);
-        const expected = calculateFixedCommissionComponents(expectedCommissionMinor);
-        const expectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+        const baseExpected = calculateFixedCommissionComponents(expectedCommissionMinor);
+        const replayAllocation = await db.prepare(
+          "SELECT id FROM commission_allocations WHERE order_id=?",
+        ).bind(order.id).first<{id:string}>();
+        const channelAvailability = await loadOrderReferralChannelAvailability(
+          db,order,user.id,"fulfilled",replayAllocation?.id,
+        );
+        if (!channelAvailability.routeValid) {
+          return { ok:false as const, message:"تعذر إثبات مسار الإحالة المحفوظ؛ أوقفنا إعادة اعتماد التسوية للمراجعة." };
+        }
+        const expected = {
+          ...baseExpected,
+          ...resolveReferralChannelMinorShares(
+            baseExpected.referralTreeShareMinor,baseExpected.transactionReferralShareMinor,channelAvailability,
+          ),
+        };
+        const baseExpectedTahawy = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+        const expectedTahawy = {
+          ...baseExpectedTahawy,
+          ...resolveReferralChannelTahawyShares(
+            baseExpectedTahawy.referralTreeTahawy,baseExpectedTahawy.transactionReferralTahawy,channelAvailability,
+          ),
+        };
         const replay = await db.prepare(`
           SELECT o.id
           FROM orders o
@@ -870,10 +892,29 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       }
       if (order.status !== "accepted") return { ok: false as const, message: "لم يتم تحديث الطلب. لا يُسمح بهذه الخطوة من الحالة الحالية، أو أن الطلب لا يتبع حسابك." };
       const allocationId = uuid();
-      // Calculate the gross fee independently; the four-way split is versioned separately.
+      // Calculate the gross fee independently; then assign the complete referral
+      // pool to the only verified path when exactly one of the two paths exists.
       const commissionMinor = calculateCommissionMinor(order.commission_basis_minor);
-      const allocation = calculateFixedCommissionComponents(commissionMinor);
-      const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+      const baseAllocation = calculateFixedCommissionComponents(commissionMinor);
+      const channelAvailability = await loadOrderReferralChannelAvailability(
+        db,order,user.id,"order_pending",
+      );
+      if (!channelAvailability.routeValid) {
+        return { ok:false as const, message:"مسار الإحالة المرتبط بالطلب غير مكتمل أو غير متطابق؛ لم يتم إنشاء أي قيد مالي." };
+      }
+      const allocation = {
+        ...baseAllocation,
+        ...resolveReferralChannelMinorShares(
+          baseAllocation.referralTreeShareMinor,baseAllocation.transactionReferralShareMinor,channelAvailability,
+        ),
+      };
+      const baseTahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
+      const tahawyAllocation = {
+        ...baseTahawyAllocation,
+        ...resolveReferralChannelTahawyShares(
+          baseTahawyAllocation.referralTreeTahawy,baseTahawyAllocation.transactionReferralTahawy,channelAvailability,
+        ),
+      };
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
       const identity = order.canonical_product_id
