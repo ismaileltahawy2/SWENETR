@@ -2445,3 +2445,11 @@ No currency registry, seed, activation, resolver replacement, historical precisi
 - [x] Verified migration 0121's `UNIQUE(allocation_id,bucket_key,reason)` contract and added a populated test allowing separate referral surplus reasons under the same allocation while preserving the 40-minor-unit cap.
 - [x] Exact commit `17412890e654d2717e34ad16c4aea69e59135c31` passed CircleCI.
 - [ ] No deterministic IDs, D1 writes, settlement header, reclassification, reward, reserve change, payout, or live balance movement was added. The atomic writer and replay/failure/race acceptance matrix remain open.
+
+## ISO 4217 source authority and reuse review — 2026-11-05
+
+- [x] Independently verified on SIX's official Financial Data Standards page that SIX is the official ISO 4217 Maintenance Agency and that the page links current List One XML: `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`.
+- [x] Recorded that SIX makes its lists available online and free of charge, but its Website Terms of Use restrict reproduction/reuse/commercial use of website content. The separate Exfeed redistribution terms were noted as a product-specific licensing signal, not assumed to apply automatically to List One.
+- [x] Updated `docs/CURRENCY-PRECISION-REGISTRY-PLAN.md` and `docs/CURRENCY-PRECISION-CONTRACT.md`: source authority is now verified, while project adoption, redistribution permission, supported-for-commerce scope, and historical provenance remain unapproved.
+- [x] Exact commits `9ae4601a75fcc66fc30d3f7ff09d71a726fc8376`, `82ef5ac4622efc8f85fba8c77a98008978871e50`, and `8a1d3efaf71002219a9d0328f5f30e5baffeb280` passed CircleCI `ci/circleci: verify`.
+- [ ] The official XML endpoint could not be fetched by the current retrieval layer because it rejected `application/xml`; the retained 2026-09-17 user artifact has not been byte-compared to a fresh origin download. No XML or extracted full dataset was committed. No registry was seeded or activated, and no production resolver or financial record was changed.
