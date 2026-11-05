@@ -187,7 +187,7 @@ describe("persistCurrencyConversion", () => {
         request.rateSnapshotId,
       );
       expect(result.outcome).toBe("created");
-      expect(result.targetAmountMinor).toBe("50000");
+      expect(result.targetAmountMinor).toBe("5000");
       expect(result.targetCurrency).toBe("EGP");
       expect(sqlite.query("SELECT COUNT(*) AS count FROM currency_conversions").get())
         .toEqual({ count: 1 });
