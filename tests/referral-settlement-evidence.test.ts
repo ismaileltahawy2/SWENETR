@@ -13,8 +13,8 @@ const base: ReferralSettlementEvidenceBundle = {
     transactionReferralShareTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10",
   },
   componentAccruals: [
-    { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10" },
-    { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", ruleVersion: "commission-split-v2-50-20-20-10" },
+    { componentKey: "referral_tree", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", idempotencyKey: "commission:allocation-1:referral_tree", ruleVersion: "commission-split-v2-50-20-20-10" },
+    { componentKey: "transaction_referral", allocationId: "allocation-1", orderId: "order-1", currency: "EGP", status: "held", amountTahawy: "2000000000", idempotencyKey: "commission:allocation-1:transaction_referral", ruleVersion: "commission-split-v2-50-20-20-10" },
   ],
   referralReserve: { id: "reserve-1", allocationId: "allocation-1", bucketKey: "referral", reason: "held_for_review", status: "reserved", amountMinor: 40 },
   journey: {
@@ -69,6 +69,15 @@ test("rejects unfulfilled orders and mismatched referral component totals", () =
   })).toEqual({ ok: false, reason: "referral_pool_mismatch" });
 });
 
+
+test("rejects component accruals with a mismatched idempotency key", () => {
+  expect(validateReferralSettlementEvidence({
+    ...base,
+    componentAccruals: base.componentAccruals.map((x) =>
+      x.componentKey === "referral_tree" ? { ...x, idempotencyKey: "replayed-other-allocation" } : x
+    ),
+  })).toEqual({ ok: false, reason: "component_accrual_mismatch" });
+});
 
 test("rejects TAHAWY accrual values that differ from the immutable allocation snapshot", () => {
   expect(validateReferralSettlementEvidence({
