@@ -490,3 +490,25 @@ The current evidence-based snapshot is recorded in `docs/REPOSITORY-INVENTORY-AN
 7. Recheck exact-head CI and local D1 migration apply-twice behavior before marking this work complete.
 
 **Blocking policy details:** ordinary sale payer = buyer for the full 2.50% fee; internal split = 50/20/20/10. Auction rate/payer/allocation remain unconfirmed and outside this implementation sequence.
+
+
+## Buyer-paid 2.5% order snapshot — implementation checkpoint (2026-11-05)
+
+**Implementation status on the working branch:** coordinated arithmetic, schema, API, idempotency, and storefront work has been authored and exact-head CI has passed on earlier implementation checkpoints. The current integrated design is:
+
+- Policy: ordinary sale 250 basis points; payer = buyer for the entire fee; seller fee = zero; internal split = 50/20/20/10.
+- Price semantics: `orders.total_minor` and `commission_basis_minor` remain merchant gross. Buyer fee, seller fee, commission total, and buyer payable total are separately snapshotted. The seller net snapshot remains merchant gross.
+- Migration: `0153_buyer_paid_commission_order_snapshot.sql` keeps legacy rows uninitialized (flag 0 and NULL snapshots), requires a complete approved snapshot for new ordinary orders, and makes the snapshot immutable.
+- Runtime: `placeOrder` writes stock reservation, order, buyer-paid commission snapshot and creation evidence in one D1 batch; prior and concurrent idempotent retries return the persisted fee/payable snapshot rather than recalculating it.
+- Storefront: checkout displays merchant subtotal, separate buyer-paid 2.5% fee and buyer payable total. Unsupported currencies fail closed pending approved precision metadata.
+- Regression coverage: pure arithmetic, SQLite migration guards, schema assertions, API security/adaptation checks and checkout copy assertions.
+
+**Remaining gates (not complete):**
+1. Confirm the latest exact-head CircleCI result after the most recent documentation/test commits.
+2. Run the complete Bun suite and Wrangler local-D1 migration suite twice in a supported environment; no local run is claimed from this session.
+3. Add a populated-database upgrade fixture and verify legacy order history remains unchanged after migration 0153.
+4. Bind commission allocation/fulfillment to the immutable order payer/rate/split/gross snapshot; prove no path can allocate from a different price basis or recalculate under a later policy.
+5. Run real Worker + D1 adversarial tests for order retries, concurrent stock claims, migration upgrade, and failure rollback. SQLite tests do not prove D1 concurrency.
+6. Keep payment collection, receivable posting, reserve release, beneficiary payouts, historical restatement execution and public deployment disabled until their separate approval/evidence gates pass.
+
+The historical 1% → 2.5% workstream now has a pure calculator, an owner-only paginated read preview, and an owner-only immutable preview-record writer. These are planning/evidence records only. They do not create receivables, cash collections, beneficiary payables or TAHAWY movements. Historical financial execution remains a separate blocked gate.
