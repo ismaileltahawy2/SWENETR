@@ -1656,9 +1656,9 @@ export const getOwnerBudgetSurplusLedger = createServerFn({ method: "GET" }).han
   }
   const db = requireDb();
   const rows = await db.prepare(
-    "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key,created_at FROM budget_surplus_entries ORDER BY created_at DESC,id DESC LIMIT 500"
+    "SELECT id,allocation_id,bucket_key,CAST(amount_minor AS TEXT) AS amount_minor,currency,reason,idempotency_key,created_at FROM budget_surplus_entries ORDER BY created_at DESC,id DESC LIMIT 500"
   ).all<{
-    id: string; allocation_id: string; bucket_key: string; amount_minor: number;
+    id: string; allocation_id: string; bucket_key: string; amount_minor: string;
     currency: string; reason: string; idempotency_key: string; created_at: string;
   }>();
   const totals = await db.prepare(
