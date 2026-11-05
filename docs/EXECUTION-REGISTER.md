@@ -2338,3 +2338,12 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Reviewed the existing pure settlement planner, referral distribution tests, horizontal route attribution tests, and RPC harness. Existing unit tests already cover component conservation, weighted parent-half-child distribution, equal merchant splits, deterministic minor-unit remainders, no-attribution surplus, cycle/disconnection rejection, and final executing-merchant exclusion.
 - Exact documentation commit: `7beceb18203f7ffdcd3c2507cde7e5b4e01d22a4`; exact-head CircleCI `ci/circleci: verify = success`.
 - **No runtime settlement writer was added.** The 0136 current journey model remains incompatible with the open PR route-chain/snapshot stack; the schema contract must be ported narrowly and tested against clean and populated D1 fixtures before writer implementation. Rewards remain held; no reserve release or payout is enabled.
+
+
+## 2026-11-05 — Local D1 migration smoke coverage for referral settlement guards
+
+- Extended `scripts/test-d1-local.sh` to assert that both referral-settlement tables exist after local migrations and that all ten settlement/reclassification/reward/surplus guard triggers from migrations 0122/0123 are installed.
+- Kept the existing local-only configuration, two-pass migration application, migration-ledger verification, and payout-disabled design unchanged.
+- Corrected the new smoke output format to use normal newline formatting.
+- Exact commit `212d2c82f706fb6d46129de711a78a8891384766`: CircleCI `ci/circleci: verify = success`.
+- This verifies the configured CI checks for the exact commit, including the migration smoke script. It is not evidence of a populated production upgrade, remote D1 concurrency, or settlement-writer correctness. No runtime writer or financial mutation was introduced.
