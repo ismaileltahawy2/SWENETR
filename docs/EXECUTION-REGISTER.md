@@ -2664,3 +2664,10 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] V3 design therefore preserves per-mechanism surplus in the V3 line ledger and allows at most one aggregate referral Budget Surplus destination per allocation unless a separately reviewed schema change is proven necessary.
 - [x] Recorded migration 0121 as a rebuild precedent: it drops and recreates triggers on other tables that reference the rebuilt table. Apply the same discipline to any future commission-allocation rebuild.
 - [ ] No Budget Surplus schema or production data was modified.
+
+
+### V3 shared reserve-cap integration finding — 2026-11-06
+
+- [x] Confirmed migration 0123's `commission_referral_reserve_balances` view and replacement aggregate-cap triggers account for V2 reclassification rows plus only the two V2 destination ledgers.
+- [x] Identified that a new V3 line ledger alone would not be reflected in existing reserve consumption, Budget Surplus caps, or reward/reserve aggregate guards. V3 requires a V3-aware balance view and version-aware replacement guards, preserving V2 replay semantics.
+- [ ] No reserve/reward/surplus triggers were modified. V3 persistence and writer activation remain blocked until the full replacement trigger set is designed and tested against populated V1/V2 data.
