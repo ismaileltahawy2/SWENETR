@@ -3848,3 +3848,11 @@ The local Worker/D1 harness now tests the currency-definition tuple boundary wit
 - Confirmed fulfillment copies order currency and commission basis into the authoritative commission allocation, then atomically creates component accruals, referral reserve, Association minor-unit/TAHAWY rewards and reserves, Budget Surplus rows, route evidence and audit evidence. None of the amount-bearing descendants currently has the full precision tuple. Commission-rate version 0151 is independent and must remain separate from currency-definition release identity.
 - Added exact writer/guard trace and coordinated test requirements to docs/CURRENCY-PRECISION-MIGRATION-CONTRACT.md. The plan preserves EGP-only behavior until a supported definition release is explicitly approved, requires the order retry to return its original immutable tuple after product edits, and requires atomic tuple propagation/readback through fulfillment.
 - Documentation commit: 4a98544db2e01d1cffe8e410ec8231a91a2b438b. No tests were run; no runtime code, migration, fixture, registry, product/order/allocation, reserve, reward, payout, or production data changed.
+
+
+## 2026-11-05 — product listing mutation and display follow-up
+
+- Scanned the complete 1,648-line exact-branch commerce.functions.ts and dashboard/developer presentation routes for product price/currency mutations and formatting.
+- No product price/currency update handler was found in the inspected API file; its product update path only pauses/deletes listings. The dashboard currently creates/deletes products. The owner's future-order-only effect for later price/currency edits remains a required contract for a future listing-edit workflow, not an implemented endpoint in this source.
+- Recorded the required future edit tuple atomicity and existing-order snapshot preservation, plus the need for product/order APIs and all display consumers to receive stored precision context before enabling currencies beyond the current EGP-only path.
+- Documentation commit: cd5dd402a96b188ffc178456ba57580dd3c1c825. No runtime code, migration, UI, product, order, financial state, or currency registry changed; no tests were run.
