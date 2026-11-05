@@ -136,16 +136,39 @@ test("0121–0123 preserve populated referral reserve/surplus facts and allow on
          'no_referral_attribution','upgrade-duplicate-reason-key')`,
     ).run()).toThrow();
 
+    db.query(
+      `INSERT INTO orders
+        (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,
+         quantity,unit_price_minor,total_minor,commission_basis_minor,currency,status)
+       VALUES ('upgrade-over-cap-order','upgrade-product','upgrade-merchant','Customer',
+         '01000000000','Disposable migration fixture',1,100000,100000,100000,'EGP','accepted')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_allocations
+        (id,order_id,idempotency_key,currency,gross_minor,commission_minor,
+         project_share_minor,referral_share_minor,association_pool_minor,
+         referral_tree_share_minor,transaction_referral_share_minor,rule_version)
+       VALUES ('upgrade-over-cap-allocation','upgrade-over-cap-order','commission:upgrade-over-cap-order',
+         'EGP',100000,2500,1250,1000,250,500,500,'commission-split-v2-50-20-20-10')`,
+    ).run();
+    db.query("UPDATE orders SET status='fulfilled' WHERE id='upgrade-over-cap-order'").run();
+    db.query(
+      "INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) VALUES (?,?,?,?,?)",
+    ).run("upgrade-over-cap-reserve", "upgrade-over-cap-allocation", "referral", 1000, "held_for_review");
+
     expect(() => db.query(
       `INSERT INTO budget_surplus_entries
         (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
-       VALUES ('upgrade-over-cap','upgrade-allocation','referral',1,'EGP',
-         'referral_minor_unit_remainder','upgrade-over-cap-key')`,
-    ).run()).toThrow();
+       VALUES ('upgrade-over-cap','upgrade-over-cap-allocation','referral',1,'EGP',
+         'no_referral_attribution','upgrade-over-cap-key')`,
+    ).run()).toThrow(/exceeds unallocated referral share/);
 
     expect(db.query(
       "SELECT amount_minor,status FROM commission_reserves WHERE id='upgrade-referral-reserve'",
     ).get()).toEqual({ amount_minor: 994, status: "reserved" });
+    expect(db.query(
+      "SELECT amount_minor,status FROM commission_reserves WHERE id='upgrade-over-cap-reserve'",
+    ).get()).toEqual({ amount_minor: 1000, status: "reserved" });
   } finally {
     db.close();
   }
