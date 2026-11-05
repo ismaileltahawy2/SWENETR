@@ -204,6 +204,8 @@ type ReferralV3HorizontalMerchantDbRow = {
   sessionTerminalHopId: string | null;
   intentId: string | null;
   intentRouteId: string | null;
+  intentJourneyId: string | null;
+  intentTerminalHopId: string | null;
   intentSnapshotSha256: string | null;
   fulfilledEvidenceId: string | null;
   fulfilledEvidenceOrderId: string | null;
@@ -290,6 +292,8 @@ export async function loadReferralV3HorizontalMerchantEvidence(
         s.terminal_hop_id AS sessionTerminalHopId,
         i.id AS intentId,
         i.route_id AS intentRouteId,
+        i.journey_id AS intentJourneyId,
+        i.terminal_hop_id AS intentTerminalHopId,
         i.path_snapshot_sha256 AS intentSnapshotSha256,
         fe.id AS fulfilledEvidenceId,
         fe.order_id AS fulfilledEvidenceOrderId,
@@ -353,11 +357,14 @@ export async function loadReferralV3HorizontalMerchantEvidence(
       || !first.journeyId || !first.resolutionPolicyVersion || !first.pathSnapshotSha256
       || !first.sessionPathSnapshotJson || !first.sessionOrderId || !first.sessionStatus || !first.sessionStartingRouteId
       || !first.sessionTerminalHopId || !first.intentId || !first.intentRouteId
+      || !first.intentJourneyId || !first.intentTerminalHopId
       || !first.intentSnapshotSha256 || !first.fulfilledEvidenceId
       || !first.fulfilledEvidenceOrderId || !first.fulfilledEvidenceAllocationId
       || !first.fulfilledEvidenceJourneyId || !first.fulfilledEvidenceRouteId
       || !first.fulfilledEvidenceRouteIntentId || !first.fulfilledEvidenceTerminalHopId
-      || !first.fulfilledEvidenceSnapshotSha256 || !first.orderCanonicalProductId) {
+      || !first.fulfilledEvidenceSnapshotSha256 || !first.orderCanonicalProductId
+      || first.intentJourneyId !== first.journeyId
+      || first.intentTerminalHopId !== first.sessionTerminalHopId) {
       return unverifiedResult();
     }
 
