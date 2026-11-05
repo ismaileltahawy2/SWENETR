@@ -658,3 +658,24 @@ test("V3 settlement planner rejects recipient lists that differ from evidence-bo
     horizontalCustomerRecipients: [{ id: "hc-first" }, { id: "hc-second" }],
   })).toThrow(/do not match the identities in the verified evidence snapshot/);
 });
+
+
+test("V3 evidence contract requires beneficiaries only for verified-present subpaths", () => {
+  const presentWithoutRecipient = {
+    ...validV3OrderEvidence(),
+    verticalMerchant: {
+      ...v3Evidence("verified_present", "v3-merchant"),
+      beneficiaryIds: [],
+    },
+  };
+  expect(() => validateReferralV3OrderEvidence(presentWithoutRecipient)).toThrow(/verified presence requires beneficiary identities/);
+
+  const absentWithRecipient = {
+    ...validV3OrderEvidence(),
+    verticalCustomer: {
+      ...v3Evidence("verified_absent", "v3-customer"),
+      beneficiaryIds: ["invented-customer-referrer"],
+    },
+  };
+  expect(() => validateReferralV3OrderEvidence(absentWithRecipient)).toThrow(/non-present evidence cannot carry beneficiaries/);
+});
