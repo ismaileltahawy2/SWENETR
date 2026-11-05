@@ -233,7 +233,6 @@ export type ReferralV3HorizontalMerchantDb = {
   prepare(sql: string): ReferralV3HorizontalMerchantDbStatement;
 };
 
-const UNVERIFIED_HORIZONTAL_SOURCE = "stockout_route_chain_sessions.order_bound_fulfillment_evidence";
 
 /**
  * Read the complete persisted stockout-rescue journey for one fulfilled order.
