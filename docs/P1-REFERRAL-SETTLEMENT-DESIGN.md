@@ -362,3 +362,12 @@ The journey is order-scoped and must remain separate from reusable route edges. 
 Order placement must bind one session to one order, terminal hop and immutable path snapshot in the same atomic batch as stock reservation, order creation/event and route intent. Pre-allocation merchant cancellation must atomically restore stock once, cancel the order, terminalize only that session and append its journey audit fact. Fulfillment must atomically persist allocation, immutable path evidence, session terminal-success state and audit fact. Both paths require exact compare-and-set/sentinel guards. Neither changes the reusable route edge; another session may reuse it. A cancelled or fulfilled session cannot be rebound or reopened. Returns/refunds require a separate authorized compensating-ledger design.
 
 This remains a design proposal. Add Worker/D1 failure-injection tests for every partial-write boundary, route reuse across two sessions, cancelled-session non-reuse, fulfilled replay and cancellation-after-allocation rejection before implementing the migration/writers.
+
+
+### Multi-hop journey runtime checkpoint — 2026-11-05
+
+The journey-session design now has a first multi-hop runtime implementation. Public route discovery resolves continuous edges up to four merchant positions; checkout receives the starting and terminal route IDs, persists all ordered hops, and binds the order to the terminal edge and immutable full-path snapshot. Intermediate merchants create their own route edges through the authenticated stockout-route writer; the resolver does not fabricate edges or infer missing links.
+
+Worker RPC coverage exercises A→B→C, including merchant B's authenticated downstream route creation, final product C checkout, and fulfillment by merchant C. CircleCI passed for commit `1305dc5b54babe756fe166794860089ea577d9ed`.
+
+This does **not** implement or prove referral reward calculation across every saved hop, horizontal participant attribution, reserve allocation/reclassification, or payout. Those remain separate financial-ledger gates. Failure injection, concurrent graph mutation, and remote/production D1 concurrency also remain outstanding. Existing order/commission ledgers were not settled or rewritten.
