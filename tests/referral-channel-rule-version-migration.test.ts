@@ -211,6 +211,14 @@ test("V3 evidence contract binds the three approved paths to the order and the c
   expect(snapshot.snapshotCanonicalMaterial).not.toContain("horizontal_customer");
 });
 
+test("V3 evidence contract rejects customer horizontal referrals and unknown attribution paths", () => {
+  const unsupported = {
+    ...validV3OrderEvidence(),
+    horizontalCustomer: v3Evidence("verified_present", "v3-customer", ["customer-link-share"]),
+  };
+  expect(() => validateReferralV3OrderEvidence(unsupported)).toThrow(/unsupported referral path or field/);
+});
+
 test("V3 evidence contract rejects cross-order and cross-principal evidence", () => {
   const wrongOrder = validV3OrderEvidence();
   wrongOrder.horizontalMerchant = { ...wrongOrder.horizontalMerchant, orderId: "another-order" };
