@@ -1255,6 +1255,71 @@ test("public route options keep earlier alternatives after the third route hides
 });
 
 
+test("0121-0123 preserve populated legacy referral surplus and reserve without treating v1 as v2 settlement", () => {
+  const db = createDatabase(120);
+  const migrationDir = new URL("../migrations/", import.meta.url).pathname;
+
+  try {
+    db.exec(readFileSync(join(migrationDir, "0121_budget_surplus_referral_remainder_reason.sql"), "utf8"));
+    db.query(
+      `INSERT INTO budget_surplus_entries
+        (id,allocation_id,bucket_key,amount_minor,currency,reason,idempotency_key)
+       VALUES ('legacy-v1-referral-surplus','allocation-1','referral',1,'EGP',
+         'no_referral_attribution','legacy-v1-referral-surplus-key')`,
+    ).run();
+    db.query(
+      `INSERT INTO commission_reserves
+        (id,allocation_id,bucket_key,amount_minor,reason)
+       VALUES ('legacy-v1-referral-reserve','allocation-1','referral',40,'held_for_review')`,
+    ).run();
+
+    for (const file of readdirSync(migrationDir)
+      .filter((name) => /^\\d+_.*\\.sql$/.test(name)
+        && Number(name.slice(0, 4)) >= 122
+        && Number(name.slice(0, 4)) <= 123)
+      .sort()) {
+      db.exec(readFileSync(join(migrationDir, file), "utf8"));
+    }
+
+    expect(db.query(
+      "SELECT id,allocation_id,bucket_key,amount_minor,currency,reason FROM budget_surplus_entries WHERE id='legacy-v1-referral-surplus'",
+    ).get()).toEqual({
+      id: "legacy-v1-referral-surplus",
+      allocation_id: "allocation-1",
+      bucket_key: "referral",
+      amount_minor: 1,
+      currency: "EGP",
+      reason: "no_referral_attribution",
+    });
+    expect(db.query(
+      "SELECT id,allocation_id,bucket_key,amount_minor,reason,status FROM commission_reserves WHERE id='legacy-v1-referral-reserve'",
+    ).get()).toEqual({
+      id: "legacy-v1-referral-reserve",
+      allocation_id: "allocation-1",
+      bucket_key: "referral",
+      amount_minor: 40,
+      reason: "held_for_review",
+      status: "reserved",
+    });
+    expect(db.query(
+      "SELECT gross_minor,consumed_minor,pending_minor FROM commission_referral_reserve_balances WHERE reserve_id='legacy-v1-referral-reserve'",
+    ).get()).toEqual({ gross_minor: 40, consumed_minor: 0, pending_minor: 0 });
+
+    expect(() => db.query(
+      `INSERT INTO commission_referral_settlements
+        (id,allocation_id,order_id,reserve_id,idempotency_key,currency,attribution_snapshot)
+       VALUES ('legacy-v1-must-not-settle','allocation-1','fulfilled-order-1',
+         'legacy-v1-referral-reserve','legacy-v1-settlement-key','EGP','legacy-only-evidence')`,
+    ).run()).toThrow(/requires a fulfilled v2 allocation and its full held reserve/);
+    expect(db.query(
+      "SELECT COUNT(*) AS count FROM commission_referral_settlements WHERE id='legacy-v1-must-not-settle'",
+    ).get()).toEqual({ count: 0 });
+  } finally {
+    db.close();
+  }
+});
+
+
 test("Budget Surplus migration preserves rows and supports referral remainder reasons", () => {
   const db = createDatabase(120);
   const migrationDir = new URL("../migrations/", import.meta.url).pathname;
