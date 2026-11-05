@@ -414,3 +414,11 @@ A source-level recheck of the live branch handler and migrations `0064`, `0069`,
 - This is a D1 trigger/SQL semantics prototype only. It is not a production migration, does not prove the current production writers propagate the tuple, and does not activate a registry or enable any currency beyond the existing EGP policy. The legacy product row remains NULL and readable; only creation of a new precision-dependent order from it is blocked in the prototype.
 - CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `bf9e7d8cc2f3deab2b34360466c4755fb1d2f125`. This branch's job runs the full test suite, local D1 migration smoke test, Worker build/transport checks, and `bun run test:http-rpc-security`. The result validates the test harness on this exact head, not production migration semantics.
 - No production schema, writer, handler, product/order, allocation, currency definition, historical record, payout, merge, or deployment changed. PR #72 remains Draft and unmerged.
+
+
+## Currency-definition D1 prototype guard hardening — 2026-11-05 00:50Z
+
+- Tightened the disposable `rpc_test_*` prototype so the product precision trigger now requires a valid supported tuple on every new product insert. The legacy NULL product is seeded before that trigger is installed, representing a pre-existing legacy row rather than allowing new unknown-precision products.
+- Added test-only immutability guards for currency-definition rows (update/delete) and negative cases for new product insertion without a tuple, definition mutation, and allocation definition-version mismatch. Existing positive product→order→allocation readback and legacy-order rejection remain.
+- CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `7fa05530d5bcd4da7203426e206291cc876dbf2e`. This branch job includes the full unit suite, local D1 migration smoke test, Worker build/transport checks, and `bun run test:http-rpc-security`. It validates the disposable test harness on this exact head only.
+- The prototype remains isolated from production tables and writers. It does not implement the production EGP registry, product/order/allocation snapshot propagation, descendant propagation, claim precision gate, or SIX raw source artifact verification. No production schema, product, order, allocation, historical row, entitlement, payout, merge, or deployment changed.
