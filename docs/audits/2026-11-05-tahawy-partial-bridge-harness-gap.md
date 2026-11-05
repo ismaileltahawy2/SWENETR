@@ -385,3 +385,13 @@ A source-level recheck of the live branch handler and migrations `0064`, `0069`,
 - Corrected the prior wording that described the linked pool projection as a “held pool reward”; that phrase incorrectly implied a status requirement.
 - CircleCI `ci/circleci: verify` is **success** on exact current PR #72 head `b9e37490467f17ea023df1a9e85fb06bd98a6505` (workflow job `736d6824-1b5f-40df-858b-411f144d0ed5`). The configured branch job runs `bun run test` and the local D1 migration smoke test; this test-only change is therefore covered by the repository's configured unit suite at this exact head.
 - This does not establish Worker/D1 partial-compensation writer semantics, production schema compatibility for a future migration, hosted D1 concurrency, or precision-registry provenance. The test bridge remains disposable/in-memory SQLite. No production migration, API writer, payout, reserve release, merge, or deployment occurred.
+
+
+## Disposable D1 source-lineage guard prototype — 2026-11-05 00:45Z
+
+- Extended `scripts/test-http-rpc-security.mjs` with test-only `rpc_test_*` source fixtures and a D1 `BEFORE INSERT` guard. The fixture mirrors the relevant source fields only; it is not a production migration or production writer.
+- The D1 trigger validates Referral source family/ID, beneficiary, TAHAWY amount, source minor amount, currency, and `held` state. For Association it validates the TAHAWY reward identity/merchant/amount/currency/held state and exact linked pool projection by allocation, order, merchant, and currency, with exact minor amount.
+- Positive D1 cases accept exact Referral and Association source linkage. Negative cases reject a mismatched Referral beneficiary and a broken Association allocation join. The test checks the explicit source-guard error text and confirms the rejected rows were not inserted.
+- The fixture deliberately does not add or infer a precision release ID. It cannot establish source-time minor-digit provenance; the runtime-`Intl` claim precision gap remains open. It also does not establish a production partial-compensation API, source status transition, append+transition atomicity, hosted D1 concurrency, or payout behavior.
+- CircleCI `ci/circleci: verify` is **success** on exact PR #72 head `f0b94c6b028aacd149a3f9adaf46cd05d127f912`. This configured branch job includes `bun run test:http-rpc-security` after Worker build, as well as the repository's unit suite. This result applies to this exact head only.
+- No production table, migration, API handler, entitlement, claim, financial status, payout, merge, or deployment was changed.
