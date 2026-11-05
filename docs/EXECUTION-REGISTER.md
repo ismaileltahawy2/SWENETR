@@ -2150,3 +2150,5 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [x] Replaced the preview's unbounded full-table referral-edge scan with the bounded server-side ancestry loader. It follows only the order customer's parent chain (maximum depth 64), includes non-verified edge statuses, and fails closed on query errors, duplicate parents, malformed edges or cycles.
 
 - [x] Expanded read-only RPC state snapshots to compare complete Budget Surplus minor-unit/TAHAWY facts, settlement header facts and reserve-reclassification destinations/amounts, rather than relying on row counts for those ledgers.
+
+- [x] Added Worker/local-D1 adversarial coverage deleting the order-bound fulfillment evidence row in the isolated test database; the preview must reject the route journey when evidence cardinality is zero and leave financial ledgers unchanged.
