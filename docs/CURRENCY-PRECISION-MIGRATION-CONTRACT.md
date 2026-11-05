@@ -225,3 +225,33 @@ The List One and List Three artifacts must be independently identified and hashe
 6. Acceptance coverage must execute the actual Worker/D1 fulfillment batch against a populated migration-upgraded database, including mismatched product/order/allocation tuples, NULL legacy precision, all descendant mismatches, rollback at each batch boundary, and lost-acknowledgement recovery. Single-connection SQLite helper tests do not establish hosted D1 concurrency or batch semantics.
 
 **Disposition:** this confirms the first missing link in the executable lineage: product → order → allocation → fulfillment descendants. The four-component split helper's arithmetic is exact, but that does not supply currency precision provenance. No migration, code, financial row, commission allocation, reserve, claim, payout, or deployment was changed in this checkpoint.
+
+
+## Database-guard review — TAHAWY claim and source reversal — 2026-11-05 01:03Z
+
+**Scope:** static inspection of `migrations/0072_tahawy_aggregation_book.sql`, `migrations/0079_tahawy_source_reversal_requires_compensation.sql`, and PR migration `migrations/0152_tahawy_aggregation_claim_requires_exact_held_beneficiary.sql`. No migration changed in this review.
+
+### Existing guarantees confirmed
+
+- Migration 0072 makes aggregation entries immutable and non-deletable; claim source identity is unique; one full reversal row may compensate a claim; reversal evidence must match the original claim's account, route, source identity, TAHAWY amount, source amount, currency, minor digits and FX snapshot context.
+- Migration 0079 blocks referral cancellation/reversal and Association reversal while a claim lacks its compensating reversal.
+- Migration 0152 replaces the permissive claim-source check and requires exact source family, beneficiary/account and `held` source status.
+
+### Precision-provenance gap in the guards
+
+- The aggregation book stores `source_currency` and `source_minor_digits`, but no immutable `source_currency_definition_version` (or release ID).
+- The 0072 reversal-match trigger compares `source_currency` and `source_minor_digits`, but cannot compare the missing release ID. Two different definition releases with the same code/exponent are indistinguishable in the book.
+- The 0152 held-source trigger validates source identity and status only. It does not verify that the claimed `source_currency`/`source_minor_digits` match the source entitlement's exact order/allocation, and it cannot verify a definition release.
+- The 0079 terminal-state guards check presence of a compensating row, while the exact compensation equality is enforced separately by 0072. Any future precision release field must be included in that same immutable equality predicate; otherwise a reversal could change provenance while preserving amount and currency.
+- Because the current production source entitlement rows and claims lack a complete immutable precision tuple, the database cannot safely reconstruct one at claim time. This is not a reason to backfill from `Intl` or ISO code defaults.
+
+### Coordinated database requirements
+
+1. Add a nullable release-ID column to the aggregation book only as part of the approved coordinated schema plan; retain NULL as explicitly unknown for historical entries.
+2. Add exact precision tuple fields to source entitlement/allocation lineage and validate the claim against the exact source allocation, not merely the reward's status/beneficiary.
+3. Extend claim insert guards to reject new precision-dependent claims if any tuple member is absent or inconsistent.
+4. Extend reversal-match equality to include the release ID and all tuple members; keep old rows immutable and do not manufacture historical provenance.
+5. Preserve 0079's transaction ordering: append exact compensating evidence before terminal source transition in the same transaction.
+6. Add migration-level tests for NULL legacy source, mismatched currency, exponent and release, exact reversal, changed-release reversal, held-source identity mismatch, and source terminal transition atomicity.
+
+**Disposition:** database trigger review only. This identifies missing enforcement; it does not authorize altering migrations or handlers. No claims, rewards, reversals, balances, payouts or production schema were changed.
