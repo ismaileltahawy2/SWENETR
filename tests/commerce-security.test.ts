@@ -165,7 +165,7 @@ test("persisted historical restatement preview writes only immutable preview row
   expect(handler).toContain('createServerFn({ method: "POST" })');
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
   expect(handler).toContain('source.order_status !== "fulfilled"');
-  expect(handler).toContain('source.allocation_status === "cancelled"');
+  expect(handler).toContain('["eligible", "held", "payable", "paid"].includes(source.allocation_status)');
   expect(handler).toContain("calculateCommissionRateRestatementPreview");
   expect(handler).toContain("commission_rate_restatement_preview_components");
   expect(handler).toContain("await db.batch(statements)");
@@ -191,9 +191,11 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(start).toBeGreaterThanOrEqual(0);
   expect(handler).toContain('createServerFn({ method: "GET" })');
   expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain('source.order_status !== "fulfilled"');
+  expect(handler).toContain('["eligible", "held", "payable", "paid"].includes(source.allocation_status)');
   expect(handler).toContain("LIMIT ? OFFSET ?");
   expect(handler).toContain("row.order_status !== \"fulfilled\"");
-  expect(handler).toContain('row.allocation_status === "cancelled"');
+  expect(handler).toContain('["eligible", "held", "payable", "paid"].includes(row.allocation_status)');
   expect(handler).toContain("calculateCommissionRateRestatementPreview");
   expect(handler).toContain("alreadyPreviewed");
   expect(handler).toContain('buyerReceivableCreatedByPreviewMinor: "0"');
