@@ -162,3 +162,17 @@ Do not add rejected, returned, refunded, or expired as journey/order states in t
 - Keep the current one-edge compatibility path explicit. Legacy route intents without a session remain legacy single-edge evidence and are never assigned a session by inference.
 
 This is a proposed implementation contract, not an approved product-policy change or implemented schema. Customer cancellation, merchant rejection, expiry, retention, returns/refunds, and financial compensation remain separate unresolved decisions.
+
+
+## Additive journey schema checkpoint — 2026-11-05
+
+Implemented migration `0136_stockout_route_journey_sessions.sql`:
+- Added order-scoped `stockout_route_chain_sessions`, ordered `stockout_route_chain_hops`, and append-only `stockout_route_chain_events`.
+- Added nullable journey, terminal-hop, and snapshot-hash references to existing route order intents and fulfilled evidence; legacy rows remain null and are not backfilled.
+- Enforced session-scoped hop uniqueness, maximum four merchant positions (origin plus up to three reroutes), same-session predecessor, contiguous hop index, exact product/merchant handoff, canonical identity/year continuity, and immutable hop/event facts.
+- Enforced the proposed journey states and required matching order/intent/evidence/allocation facts for terminal transitions.
+- Preserved reusable route-edge rows; no route edge becomes globally consumed by a customer session.
+
+Added SQLite migration regressions for independent sessions sharing one route edge, invalid handoff rejection, and append-only session/event behavior. CircleCI `ci/circleci: verify` succeeded for commit [`4de6bcca8daf9237903a08f3200b0a324228ab4e`](https://github.com/ismaileltahawy2/SWENETR/commit/4de6bcca8daf9237903a08f3200b0a324228ab4e).
+
+**Scope boundary:** this is schema plus SQLite migration-test coverage only. No `placeOrder` journey binding, cancellation/fulfillment session writer, path resolver, Worker/D1 RPC lifecycle test, or production migration has been implemented or run. Existing one-edge order flow remains the runtime path.
