@@ -171,3 +171,29 @@ Read-only inspection of the existing tests confirms meaningful coverage already 
 ### CI status refresh
 
 The GitHub combined status for documentation commit `568ccff04076aeb73742140f4c0e8c7cf4497f5f` currently reports `ci/circleci: verify = success`. This supersedes the earlier transient failure response for the same commit. CircleCI's detailed run page requires login in the available read path, so the job log and individual step output remain unverified.
+
+
+## 14. Historical order precision snapshot — schema design proposal (not implemented)
+
+Migration review confirms that `orders` currently freezes `currency`, `unit_price_minor`, `total_minor`, and commission basis, but does not persist the currency minor-digit exponent or a registry-release identifier. By contrast, `currency_conversions` already stores source/target minor digits, but does not identify a pinned currency-registry release.
+
+This is safe for the present EGP-only product creation path (which writes two digits), but it is insufficient evidence for a future multi-currency order history.
+
+### Proposed additive model
+
+1. Introduce an immutable registry-release record containing release identifier, authority/source, publication date, retrieval timestamp, source-file checksum, licensing/redistribution status, and parser/schema version. Do not make a mutable "current ISO version" pointer the only evidence.
+2. Store currency definitions per release using a composite identity (release ID + alphabetic code), with numeric code, minor-unit digits as nullable metadata, and an explicit classification/status. A null minor-unit exponent must remain distinct from zero.
+3. Separate ISO source membership from SWENETR transactional eligibility. Codes for funds, precious metals, units of account, and other non-transaction instruments must not become product currencies solely because a source lists them.
+4. For each new order, persist an immutable currency-context snapshot (either explicit order columns or a one-to-one snapshot table) containing currency code, minor-unit digits, registry release ID, and classification/rule version used at order creation.
+5. For each product, any future multi-currency price must be bound to an explicit precision context at write time. Product edits apply to new orders only; existing order snapshots and all dependent financial ledgers remain unchanged.
+6. FX conversion records should reference the exact source and target registry contexts/releases used, in addition to their already stored digit counts and immutable rate snapshot.
+7. New schema guards should require a valid context for newly created non-legacy orders while leaving historical rows untouched. Do not backfill a guessed release or digit count into old financial records.
+8. Keep existing EGP product entry and display behavior unchanged until the new registry, legal source, transactional currency allowlist, and UI conversion contract are approved and tested.
+
+### Legacy compatibility rule
+
+Historical orders with no registry-context record remain explicitly classified as legacy snapshots. Their stored integer amounts and currency codes remain authoritative. Any legacy EGP two-digit interpretation is a compatibility rule grounded in the existing EGP-only product writer, not a retroactive claim that the old order was created under a newly selected ISO release.
+
+### Implementation gate
+
+This proposal is architecture-only. It does not create a migration, alter an order, enable a new currency, change commission arithmetic, or authorize settlement. Before implementation, require a reviewed source/license decision, finalized currency eligibility policy, schema migration plan, and tests for both new versioned orders and unmodified legacy orders.
