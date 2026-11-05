@@ -129,3 +129,36 @@ The local built-Worker RPC harness in `scripts/test-http-rpc-security.mjs` alrea
 6. Inject failure after an early journey/hop/notification/order write and verify the actual local Worker/D1 transaction leaves no partial rows or inventory reservation.
 
 No schema, route writer, storefront, or financial behavior changed in this review.
+
+## Journey-session lifecycle proposal — 2026-11-05 (design only)
+
+The journey is an order-scoped traversal record; it must not inherit the lifecycle of a reusable route edge. Proposed state machine, limited to states already supported by the reviewed order API:
+
+| Journey state | Meaning | Allowed next state |
+|---|---|---|
+| resolved | Server has resolved and persisted a verified ordered path; no order is bound yet | order_pending |
+| order_pending | Exactly one pending/accepted order and immutable route intent are bound | fulfilled or cancelled |
+| fulfilled | The bound order reached fulfilled with its allocation and exact path evidence | terminal |
+| cancelled | The bound order was cancelled before allocation | terminal |
+
+Do not add rejected, returned, refunded, or expired as journey/order states in this slice. The current order state machine does not define those workflows; journey expiry/abandonment policy and retention are unresolved. A session resolved but never bound to an order must not be silently treated as cancelled or expired until a product policy defines that transition.
+
+### Atomic binding and terminalization
+
+1. Journey resolution creates the session and ordered hops from server-read reusable edges. A unique session idempotency key returns the same resolution; changed path under the same key fails.
+2. Order placement binds exactly one order to the session, terminal hop, and immutable path snapshot in the same atomic batch as stock reservation, order creation/event, and route intent. The session transitions resolved → order_pending only if every required row is present.
+3. Merchant cancellation while the order is pending/accepted must update the order, restore reserved stock exactly once, append the cancellation event, transition only the bound session order_pending → cancelled, and append a journey-state audit event in the same D1 atomic batch. A sentinel must fail the whole batch if any exact order/session/intent/event binding or stock restoration is absent.
+4. Fulfillment must transition the order, create its allocation, create the immutable journey evidence, transition the exact session order_pending → fulfilled, and append the journey-state audit event in the same guarded batch. Replay verifies all persisted facts and creates no new rows.
+5. The journey state transition must be compare-and-set from the expected prior state and bound order ID. No route edge status is changed by either cancellation or fulfillment; other customers may continue using the same eligible reusable edge.
+6. A cancelled session cannot be rebound to another order or reopened. A new checkout requires a new session and idempotency key. A fulfilled session cannot be cancelled or reclassified as returned by the ordinary cancellation endpoint.
+
+### Required schema guards and tests
+
+- Session identity, resolution policy, starting edge, and creation key immutable; hop rows append-only; one order per session and one session per route-aware order intent.
+- State changes append-only in a dedicated journey event relation, with a constrained compare-and-set state projection. Do not use mutable order-event rewriting; migration 0135 makes order events append-only.
+- Session transition guard validates exact bound order and intent; cancelled requires order cancelled and no allocation; fulfilled requires order fulfilled, matching allocation, fulfilled evidence and identical snapshot hash.
+- D1 Worker tests must inject failure after each early write (stock restore/order state/session state/audit) and prove no partial commit. SQLite transaction tests alone do not prove production D1 batch semantics.
+- Test same reusable route edge across two sessions: cancelling session one leaves edge and session two unchanged; a cancelled session cannot be reused; fulfilled replay is idempotent; cancellation after allocation fails; a failed session event insert rolls back the entire order cancellation/fulfillment batch.
+- Keep the current one-edge compatibility path explicit. Legacy route intents without a session remain legacy single-edge evidence and are never assigned a session by inference.
+
+This is a proposed implementation contract, not an approved product-policy change or implemented schema. Customer cancellation, merchant rejection, expiry, retention, returns/refunds, and financial compensation remain separate unresolved decisions.
