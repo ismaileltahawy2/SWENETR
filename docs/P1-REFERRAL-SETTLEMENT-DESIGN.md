@@ -687,3 +687,18 @@ The V3 evidence contract now carries an ordered `beneficiaryIds` list on every s
 The settlement planner now requires each recipient list to match the corresponding evidence-bound beneficiary IDs exactly and in source order before calculating shares. It also rejects the order principal as its own beneficiary. `digestReferralV3OrderEvidenceSnapshot` hashes the canonical serialization of all four independent evidence paths; changing a beneficiary identity changes the combined digest. The persistence writer must store this combined digest with the immutable snapshot and allocation.
 
 These checks bind the pure planner to loader outputs, but do not make the loaders or planner a database transaction. Server-side source queries, snapshot persistence, allocation creation, reserve construction, V3 ledger writes, and replay remain separate integration work.
+
+
+## Owner correction: horizontal referrals are merchant-only — 2026-11-06
+
+This clarification supersedes every earlier V3 design statement that modeled a horizontal-customer subpath or required four referral evidence streams.
+
+- The referral model has exactly **three** eligible attribution paths: vertical merchant ancestry, vertical customer ancestry, and horizontal merchant order-journey attribution.
+- There is **no horizontal customer referral path**. Customers do not earn commissions for sharing product links, recommending products, or suggesting purchases. A customer's role in a transaction is purchasing; customer referral entitlement exists only through the separately verified vertical registration ancestry.
+- The horizontal mechanism's 20% pool belongs exclusively to eligible merchants participating before the final executing merchant in the persisted stockout-rescue route. The final executing merchant is excluded from this horizontal referral reward.
+- A verified merchant route is apportioned equally among its eligible prior merchant participants. A complete authoritative query proving that no route exists sends the horizontal mechanism pool to its own Budget Surplus destination. Incomplete or unverified route evidence holds that pool; it is not treated as absence.
+- The vertical mechanism retains its independent merchant/customer split and its existing verified-presence/verified-absence/held rules. No amount moves between vertical and horizontal mechanisms.
+- Remove `horizontal_customer` from V3 evidence contracts, canonical snapshots, settlement inputs, planner lines, and tests. Do not build a customer link-sharing tracker or a customer-horizontal evidence loader.
+- This clarification does not authorize writer/replay activation, schema migration, reserve release, settlement, payout, historical restatement, or deployment. Historical V1/V2 records retain their immutable historical interpretation.
+
+The three-path pure contract and planner are source-level changes only. Database persistence, V3-aware reserve/reclassification, fulfillment writer, replay, and end-to-end financial verification remain blocked and must be completed before activation.
