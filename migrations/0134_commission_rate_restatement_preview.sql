@@ -117,6 +117,143 @@ BEGIN
   SELECT RAISE(ABORT, 'commission restatement preview components cannot be deleted');
 END;
 
+CREATE VIEW commission_rate_restatement_preview_expected_components AS
+WITH
+source_weights(component_key, weight, sort_order) AS (
+  VALUES ('project', 50, 0), ('referral_aggregate', 40, 1), ('association', 10, 2)
+),
+source_base AS (
+  SELECT
+    preview.id AS restatement_id,
+    weights.component_key,
+    weights.sort_order,
+    CAST(preview.source_commission_minor * weights.weight / 100 AS INTEGER) AS base_amount,
+    (preview.source_commission_minor * weights.weight) % 100 AS remainder,
+    preview.source_commission_minor AS commission_minor
+  FROM commission_rate_restatement_previews AS preview
+  CROSS JOIN source_weights AS weights
+),
+source_ranked AS (
+  SELECT
+    restatement_id,
+    component_key,
+    base_amount + CASE
+      WHEN ROW_NUMBER() OVER (PARTITION BY restatement_id ORDER BY remainder DESC, sort_order ASC)
+        <= commission_minor - SUM(base_amount) OVER (PARTITION BY restatement_id)
+      THEN 1 ELSE 0 END AS amount_minor
+  FROM source_base
+),
+target_weights(component_key, weight, sort_order) AS (
+  VALUES
+    ('project', 50, 0),
+    ('referral_tree_target', 20, 1),
+    ('transaction_referral_target', 20, 2),
+    ('association', 10, 3)
+),
+target_base AS (
+  SELECT
+    preview.id AS restatement_id,
+    weights.component_key,
+    weights.sort_order,
+    CAST(preview.target_commission_minor * weights.weight / 100 AS INTEGER) AS base_amount,
+    (preview.target_commission_minor * weights.weight) % 100 AS remainder,
+    preview.target_commission_minor AS commission_minor
+  FROM commission_rate_restatement_previews AS preview
+  CROSS JOIN target_weights AS weights
+),
+target_ranked AS (
+  SELECT
+    restatement_id,
+    component_key,
+    base_amount + CASE
+      WHEN ROW_NUMBER() OVER (PARTITION BY restatement_id ORDER BY remainder DESC, sort_order ASC)
+        <= commission_minor - SUM(base_amount) OVER (PARTITION BY restatement_id)
+      THEN 1 ELSE 0 END AS amount_minor
+  FROM target_base
+),
+source_pivot AS (
+  SELECT
+    restatement_id,
+    MAX(CASE WHEN component_key = 'project' THEN amount_minor END) AS project_minor,
+    MAX(CASE WHEN component_key = 'referral_aggregate' THEN amount_minor END) AS referral_minor,
+    MAX(CASE WHEN component_key = 'association' THEN amount_minor END) AS association_minor
+  FROM source_ranked
+  GROUP BY restatement_id
+),
+target_pivot AS (
+  SELECT
+    restatement_id,
+    MAX(CASE WHEN component_key = 'project' THEN amount_minor END) AS project_minor,
+    MAX(CASE WHEN component_key = 'referral_tree_target' THEN amount_minor END) AS referral_tree_minor,
+    MAX(CASE WHEN component_key = 'transaction_referral_target' THEN amount_minor END) AS transaction_referral_minor,
+    MAX(CASE WHEN component_key = 'association' THEN amount_minor END) AS association_minor
+  FROM target_ranked
+  GROUP BY restatement_id
+)
+SELECT
+  source.restatement_id,
+  'project' AS component_key,
+  'aggregate' AS reconciliation_role,
+  source.project_minor AS source_minor,
+  target.project_minor AS target_minor,
+  target.project_minor - source.project_minor AS delta_minor
+FROM source_pivot AS source
+JOIN target_pivot AS target USING (restatement_id)
+UNION ALL
+SELECT
+  source.restatement_id,
+  'referral_aggregate',
+  'aggregate',
+  source.referral_minor,
+  target.referral_tree_minor + target.transaction_referral_minor,
+  target.referral_tree_minor + target.transaction_referral_minor - source.referral_minor
+FROM source_pivot AS source
+JOIN target_pivot AS target USING (restatement_id)
+UNION ALL
+SELECT
+  source.restatement_id,
+  'association',
+  'aggregate',
+  source.association_minor,
+  target.association_minor,
+  target.association_minor - source.association_minor
+FROM source_pivot AS source
+JOIN target_pivot AS target USING (restatement_id)
+UNION ALL
+SELECT
+  target.restatement_id,
+  'referral_tree_target',
+  'target_detail',
+  NULL,
+  target.referral_tree_minor,
+  NULL
+FROM target_pivot AS target
+UNION ALL
+SELECT
+  target.restatement_id,
+  'transaction_referral_target',
+  'target_detail',
+  NULL,
+  target.transaction_referral_minor,
+  NULL
+FROM target_pivot AS target;
+
+CREATE TRIGGER trg_commission_rate_restatement_component_matches_policy
+BEFORE INSERT ON commission_rate_restatement_preview_components
+WHEN NOT EXISTS (
+  SELECT 1
+  FROM commission_rate_restatement_preview_expected_components AS expected
+  WHERE expected.restatement_id = NEW.restatement_id
+    AND expected.component_key = NEW.component_key
+    AND expected.reconciliation_role = NEW.reconciliation_role
+    AND expected.source_minor IS NEW.source_minor
+    AND expected.target_minor IS NEW.target_minor
+    AND expected.delta_minor IS NEW.delta_minor
+)
+BEGIN
+  SELECT RAISE(ABORT, 'restatement component does not match the versioned source and target splits');
+END;
+
 CREATE TRIGGER trg_commission_rate_restatement_component_matches_parent
 BEFORE INSERT ON commission_rate_restatement_preview_components
 WHEN NOT EXISTS (
