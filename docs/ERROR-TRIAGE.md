@@ -280,3 +280,14 @@ These commits show recent fixes or regression coverage in the current branch. Th
 - **Status:** INVESTIGATING / BLOCKED on approved authoritative registry provenance, source licensing/reuse terms, currency classification, and a reviewed migration strategy. The supplied XML has been recorded as analysis evidence only; it has not been vendored or seeded.
 - **Next safe actions:** confirm the exact runtime behavior under the repository's supported Bun version; enumerate currencies actually used by existing financial records and tests; define a reviewed allowlist for each use; design the versioned registry and legacy-provenance treatment; then add regression tests for all observed mismatches and the clean/populated migration paths.
 - **Not authorized or claimed:** no added transaction currencies, no change to EGP-only product creation, no reporting conversion behavior change, no TAHAWY settlement, no SWENETR issuance, and no cash movement.
+
+
+## Repository-wide reconciliation update — 2026-11-05
+
+See `docs/REPOSITORY-INVENTORY-AND-RECONCILIATION.md` for the 906-file / 142-migration snapshot, all 53 open Draft PRs, 69 branches, and the dependency-ordered work queue.
+
+| ID | Priority | Item | Evidence / next action | Status |
+|---|---|---|---|---|
+| TRIAGE-012 | P0 | Settlement/route PR stack is not merge-ready | Exact-head combined statuses and base/head comparisons: #60 CircleCI failure; #64 failure; #65 success; #66 failure and diverged 33 ahead / 43 behind; #67 success but diverged 22 ahead / 5 behind; #68 success; #69 success but diverged 11 ahead / 40 behind; #70 failure; #71 success but superseded/diverged; #72 success but stacked on failed #70. Inspect failed CircleCI runs #3146, #3204, #3316, and #3574; reconcile migration 0150 variants and route evidence before any merge. | OPEN — integration blocked |
+| TRIAGE-013 | P0 | Inventory/documentation count drift | Current tree has 142 numbered migrations, not the older 135/128 counts in historical docs; 69 branches and 53 open Draft PRs. Current snapshot recorded in repository inventory; historical observations remain dated and are not silently rewritten. | IN PROGRESS — inventory recorded; branch-by-branch disposition remains open |
+| TRIAGE-014 | P0 | Current documentation checkpoint CI | Inventory and execution-plan/register commits were made on the working branch. Exact current head `e8775eb7e4ea95465d78056ad4def5c2aa324701` was pending at last check. Recheck exact head before marking the documentation update tested. | IN PROGRESS — CircleCI pending |
