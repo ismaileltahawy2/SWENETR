@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
-import { calculateCommissionAllocation } from "../src/lib/commerce/commission-allocation";
+import { COMMISSION_RATE_RULE_VERSION, calculateCommissionMinor, calculateFixedCommissionComponents } from "../src/lib/commerce/commission-allocation";
 
 const migrationDirectory = join(import.meta.dir, "../migrations");
 const migrationNames = readdirSync(migrationDirectory)
@@ -365,7 +365,7 @@ describe("ordered D1 commerce migrations", () => {
 
 });
 
-test("fulfilled order writes one conserved 50/40/10 allocation and reserves unverified shares", () => {
+test("fulfilled order writes one conserved 2.5% 50/20/20/10 allocation and reserves unverified shares", () => {
   db.query("INSERT INTO users (id,full_name,email,password_hash,password_salt,role) VALUES (?,?,?,?,?,?)")
     .run("merchant-ledger", "Ledger Merchant", "ledger@example.test", "hash", "salt", "merchant");
   db.query("INSERT INTO products (id,owner_id,title,category,price_minor,currency,stock,status) VALUES (?,?,?,? ,?,'EGP',?,'active')")
@@ -373,29 +373,39 @@ test("fulfilled order writes one conserved 50/40/10 allocation and reserves unve
   db.query("INSERT INTO orders (id,product_id,merchant_id,customer_name,customer_phone,delivery_address,quantity,unit_price_minor,total_minor,currency,status,referral_code,commission_status) VALUES (?,?,?,?,?,?,?,?,?,?,'accepted',?,'pending')")
     .run("order-ledger", "product-ledger", "merchant-ledger", "Buyer", "01000000000", "Test address", 1, 100000, 100000, "EGP", "UNVERIFIED-REF");
   const allocationId = "allocation-ledger";
-  const allocation = calculateCommissionAllocation(100000);
+  const allocation = calculateFixedCommissionComponents(calculateCommissionMinor(100000));
 
   db.exec("BEGIN IMMEDIATE");
-  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor,referral_user_id,status) SELECT ?,?,?,?,?,?,?,?,?,NULL,'pending' WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
-    .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, allocation.projectShareMinor, allocation.referralShareMinor, allocation.associationPoolMinor, "order-ledger", "merchant-ledger", "order-ledger");
+  db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,referral_user_id,status,rule_version) SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,NULL,'pending',? WHERE EXISTS (SELECT 1 FROM orders WHERE id=? AND merchant_id=? AND status='accepted') AND NOT EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
+    .run(allocationId, "order-ledger", "commission:order-ledger", "EGP", 100000, allocation.commissionMinor, COMMISSION_RATE_RULE_VERSION, allocation.projectShareMinor, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocation.associationPoolMinor, allocation.referralTreeShareMinor, allocation.transactionReferralShareMinor, allocation.ruleVersion, "order-ledger", "merchant-ledger", "order-ledger");
   db.query("UPDATE orders SET status='fulfilled' WHERE id=? AND merchant_id=? AND status='accepted' AND EXISTS (SELECT 1 FROM commission_allocations WHERE order_id=?)")
     .run("order-ledger", "merchant-ledger", "order-ledger");
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'referral',?,'no_verified_referral' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
-    .run("reserve-referral", allocationId, allocation.referralShareMinor, allocationId);
+    .run("reserve-referral", allocationId, allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor, allocationId);
   db.query("INSERT INTO commission_reserves (id,allocation_id,bucket_key,amount_minor,reason) SELECT ?,?,'association',?,'held_for_review' WHERE EXISTS (SELECT 1 FROM commission_allocations WHERE id=?)")
     .run("reserve-association", allocationId, allocation.associationPoolMinor, allocationId);
   db.exec("COMMIT");
 
   expect(db.query("SELECT status FROM orders WHERE id='order-ledger'").get()).toEqual({ status: "fulfilled" });
-  expect(db.query("SELECT gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor FROM commission_allocations WHERE order_id='order-ledger'").get())
-    .toEqual({ gross_minor: 100000, commission_minor: 1000, project_share_minor: 500, referral_share_minor: 400, association_pool_minor: 100 });
+  expect(db.query("SELECT gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version FROM commission_allocations WHERE order_id='order-ledger'").get())
+    .toEqual({
+      gross_minor: 100000,
+      commission_minor: 2500,
+      commission_rate_rule_version: "commission-rate-v2-250bp",
+      project_share_minor: 1250,
+      referral_share_minor: 1000,
+      association_pool_minor: 250,
+      referral_tree_share_minor: 500,
+      transaction_referral_share_minor: 500,
+      rule_version: "commission-split-v2-50-20-20-10",
+    });
   expect(db.query("SELECT bucket_key,amount_minor,reason FROM commission_reserves WHERE allocation_id='allocation-ledger' ORDER BY bucket_key").all())
     .toEqual([
-      { bucket_key: "association", amount_minor: 100, reason: "held_for_review" },
-      { bucket_key: "referral", amount_minor: 400, reason: "no_verified_referral" },
+      { bucket_key: "association", amount_minor: 250, reason: "held_for_review" },
+      { bucket_key: "referral", amount_minor: 1000, reason: "no_verified_referral" },
     ]);
-  expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,project_share_minor,referral_share_minor,association_pool_minor) VALUES (?,?,?,?,?,?,?,?,?)")
-    .run("duplicate-allocation", "order-ledger", "duplicate-key", "EGP", 100000, 1000, 500, 400, 100)).toThrow();
+  expect(() => db.query("INSERT INTO commission_allocations (id,order_id,idempotency_key,currency,gross_minor,commission_minor,commission_rate_rule_version,project_share_minor,referral_share_minor,association_pool_minor,referral_tree_share_minor,transaction_referral_share_minor,rule_version) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)")
+    .run("duplicate-allocation", "order-ledger", "duplicate-key", "EGP", 100000, 2500, COMMISSION_RATE_RULE_VERSION, 1250, 1000, 250, 500, 500, "commission-split-v2-50-20-20-10")).toThrow();
 });
 
 test("Association matching includes only active distinct merchants with the same verified canonical identity", () => {
