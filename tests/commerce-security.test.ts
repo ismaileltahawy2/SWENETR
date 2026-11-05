@@ -192,7 +192,7 @@ test("legacy order snapshot gap preview is owner-only, paginated, and read-only"
   expect(handler).toContain("settlementEnabled: false as const");
   expect(handler).not.toContain("customer_phone");
   expect(handler).not.toContain("delivery_address");
-  expect(handler).not.toMatch(/INSERT INTO|UPDATE\\s+orders|DELETE FROM/);
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+orders|DELETE FROM/);
 });
 
 test("persisted historical restatement preview writes only immutable preview rows", () => {
