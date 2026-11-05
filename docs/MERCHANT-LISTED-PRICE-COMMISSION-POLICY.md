@@ -47,3 +47,11 @@ Migration 0133 now rejects new commission allocations unless they use `commissio
 ## Removal of legacy calculation helper
 
 The production TypeScript helper for the old 50/40/10 split has been removed. Current commission code exposes the independent 2.5% gross-fee calculator and the approved 50/20/20/10 component splitter only. The historical v1 schema/rule identifiers remain solely to preserve immutable source records and support the explicit migration/reconciliation preview; they are not a supported new allocation path.
+
+## Fulfillment and replay integrity — 2026-11-05
+
+- Fulfillment must commit the order transition, unique commission allocation, four TAHAWY component accruals, reserve/reward/surplus facts, and one `commission_allocated` audit event in one atomic database batch.
+- The final database guard must reject a missing or duplicate commission audit event, incomplete component accruals, or any mismatch in the minor-unit referral/Association pools. Failure must roll back the entire batch.
+- Association TAHAWY child rows must either be absent while the parent component remains held, or conserve the exact parent amount through equal floor shares and the exact fractional remainder in `budget_surplus_tahawy_entries`. Partial distribution is not an accepted terminal state.
+- A retry after the order is fulfilled is verification-only. It checks immutable allocation/rate/split facts, all four exact held component accruals and their idempotency identities, reserve/reward/surplus conservation, Association TAHAWY child distribution, audit uniqueness, and stockout-route evidence. It must not write or repair financial facts during replay.
+- CI success does not authorize production deployment, settlement, payout, reserve release, or historical restatement. Live D1 concurrency remains a separate acceptance gate.

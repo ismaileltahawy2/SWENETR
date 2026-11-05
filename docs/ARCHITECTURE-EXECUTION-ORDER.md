@@ -362,3 +362,16 @@ The currency precision work remains in the evidence/design stage. The latest cod
 7. Only after clean-install and populated-database migration tests, writer/reader coverage, worker-runtime verification, and financial-history reconciliation may a controlled release be activated.
 
 No active resolver, database schema, seed data, order snapshot, FX snapshot, TAHAWY ledger, or financial amount is changed by this planning update. Existing CI success on an earlier documentation commit does not establish success for later commits; each head must be checked independently.
+
+
+## Fulfillment final-guard and replay gate — 2026-11-05
+
+The next P0 fulfillment acceptance slice is exact financial conservation across the full D1 batch and its read-only retry path:
+
+1. Keep order transition, one commission allocation, four TAHAWY component accruals, reserve/reward/surplus facts, and one commission audit event in a single atomic batch.
+2. The final sentinel must reject zero-row conditional writes, duplicate commission audit events, missing component accruals, and any minor-unit pool mismatch. The invalid sentinel insert relies on the NOT NULL constraint to abort and roll back the batch.
+3. For Association TAHAWY, require either zero child entries while the parent component remains held, or the full equal-floor distribution plus exact fractional remainder. Use decimal-string/BigInt arithmetic; do not aggregate arbitrary-precision TAHAWY values through SQLite INTEGER/REAL.
+4. Fulfilled-order retry is read-only and must verify allocation uniqueness, audit uniqueness, immutable rate/split snapshots, exact held component identities, referral and Association pool conservation, stockout evidence, and Association TAHAWY child distribution.
+5. Acceptance still requires isolated concurrent D1 requests and ambiguous-response retry testing. Local D1 migration smoke tests and static/SQLite tests do not prove live D1 concurrency.
+
+Code/test verification passed CircleCI on `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`. No production database, payout, reserve release, or deployment was used.

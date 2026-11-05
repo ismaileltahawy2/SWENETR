@@ -1855,3 +1855,23 @@ A local diagnostic comparison (Node.js v22.16.0 / ICU 77.1; not the project's pr
 ## CI runtime reproducibility finding — 2026-11-05
 
 CircleCI uses `cimg/node:22.14` but installs Bun through a floating install script, without a Bun version pin. Cloudflare Worker build runs, but the pipeline does not record runtime ICU currency metadata. Thus Node v22.16.0 / ICU 77.1 drift results are diagnostic only. Pinning Bun and recording runtime versions plus a source-release precision regression test are prerequisites before changing the precision resolver.
+
+## Fulfillment atomicity and replay reconciliation — 2026-11-05
+
+### Completed implementation slice
+- Tightened the final fulfillment guard to reject duplicate `commission_allocated` events and require exact Association TAHAWY child-ledger conservation.
+- The Association TAHAWY invariant permits only (a) no child reward/surplus rows, leaving the complete component held, or (b) the expected number of equal floor-share rewards plus one exact fractional-remainder surplus entry when applicable.
+- Fulfilled-order replay now checks that each of the four TAHAWY component accruals matches its order, currency, split version, held status, idempotency key, and exact amount.
+- Replay separately reads Association TAHAWY rewards and surplus entries and verifies the floor/remainder equation with JavaScript BigInt. It performs no writes.
+- Added regression assertions for the final guard, unique audit event, component identity, and Association TAHAWY replay conservation.
+
+### Verification evidence
+- Exact code/test commit: `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`.
+- CircleCI `ci/circleci: verify`: `success`.
+- The workflow includes `bun run test`, `bun run test:d1:local`, Cloudflare Worker build/security checks for this branch, and production bundle build.
+- This is repository CI and local-emulator evidence only; it is not evidence of live production D1 concurrency or deployment acceptance.
+
+### Remaining P0 work
+1. Add or run an isolated D1 concurrency test with two simultaneous fulfillment requests against the same accepted order; assert one allocation, one audit event, four component accruals, one fulfilled transition, and no duplicate reserve/reward/surplus rows.
+2. Exercise an ambiguous client response after commit and confirm the retry takes the read-only replay path.
+3. Preserve the no-settlement gate: no payout, reserve release, referral reclassification, historical restatement, or production mutation in this workstream.

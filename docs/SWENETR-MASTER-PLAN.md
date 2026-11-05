@@ -765,3 +765,14 @@ This sequence is subordinate only to an active P0 security/migration/Worker-D1 r
 ## Owner decision update — 2026-11-05: commission rate supersession
 
 The former 1% gross-sale commission rate is superseded by the owner-approved 2.5% rate, applied retroactively to all eligible historical transactions through append-only, auditable restatement entries. Earlier entries in this master plan describing 1% implementation are retained as historical implementation records only; they are not the current policy. The current split is 50% project / 20% referral tree / 20% transaction referral / 10% Association. Preserve original source orders, allocation snapshots and ledger entries; do not rewrite or delete them. Production restatement remains gated on a verified backup, idempotent correction ledger, dry-run reconciliation, unresolved attribution review and successful CI.
+
+
+## 2026-11-05 — Fulfillment atomicity and exact replay reconciliation
+
+The fulfillment path remains a single atomic D1 batch. Its ordered writes create one commission allocation, four immutable TAHAWY component accruals, the applicable Association/referral reserve and reward/surplus facts, the unique `commission_allocated` audit event, and the accepted-to-fulfilled transition. A final fail-closed sentinel verifies the complete financial/audit state. If any condition is absent, it attempts an invalid `order_events.order_id = NULL` insert; the table's NOT NULL constraint aborts the batch so earlier writes roll back.
+
+The final guard now requires exactly one `commission_allocated` event, exact minor-unit Association pool conservation, all four component accruals, and exact Association TAHAWY child distribution: either no child rows (the component remains held) or equal floor shares plus the exact fractional remainder in the dedicated TAHAWY surplus ledger. A partial child distribution cannot commit alongside the full parent accrual.
+
+The fulfilled-order retry path is read-only. It validates the unique allocation and audit event, current rate/split snapshots, exact TAHAWY component accrual identities and held statuses, referral and Association minor-unit conservation, stockout evidence, and the Association TAHAWY child distribution using arbitrary-precision integer arithmetic. It returns success only for a complete match; otherwise it stops and routes the case for review. It never recreates or edits a financial entry.
+
+Verification: CircleCI `ci/circleci: verify` succeeded on code/test commit `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`. This includes the full test suite and local D1 migration smoke test. No production D1 database was connected or modified, no payout/reclassification/settlement was executed, and live concurrent D1 request testing remains open.

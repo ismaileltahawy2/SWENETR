@@ -117,3 +117,10 @@ Continue core commerce, user-facing owner/merchant/customer modules, integration
 - Preserve source-currency partitions and valuation evidence. Never sum raw nominal values across currencies. A common-currency fee basis requires approved timestamped FX, and the fee requires explicit precision/rounding and reconciliation rules.
 - Required acceptance tests: 2.5% calculation boundaries; source-currency partitioning; fee plus net-result conservation; retry idempotency; failed/cancelled conversion; reversal/compensation; no double counting; ledger isolation; and owner-only reconciliation.
 - **Activation gate:** denomination and valuation remain unresolved. Document the policy now, but do not implement/activate monetary debits, fee income credits, or conversion execution until legal, accounting, FX, security, disclosure, reconciliation and explicit owner-approval gates are satisfied.
+
+
+## P0 continuation update — fulfillment concurrency and replay — 2026-11-05
+
+The current P0 commerce slice now includes exact Association TAHAWY child-ledger conservation in both the final fulfillment guard and the read-only fulfilled-order retry path. The implementation and regression tests passed CircleCI on `c4b3c0745fa28a17bc6a93627d9be316dfca6f07`.
+
+**Next ordered task:** isolated D1 concurrency and ambiguous-response testing for two simultaneous fulfillment requests on one accepted order. Required result: one allocation, one `commission_allocated` event, four exact component accruals, one fulfilled transition, and no duplicate or partially committed child-ledger entries. Until this is proven, record live concurrency as unverified. No deployment, production data mutation, payout, reserve release, or settlement is authorized by this test work.
