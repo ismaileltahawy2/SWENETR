@@ -89,7 +89,7 @@ async function readExisting(
  * Reuse an existing conversion using only immutable business identity.
  * Stored precision and target amount remain authoritative for historical rows.
  */
-async function readExistingForRetry(
+export async function findExistingCurrencyConversionForRetry(
   db: CurrencyConversionDatabase,
   requested: Pick<CurrencyConversionPayload, "purpose" | "referenceType" | "referenceId" | "rateSnapshotId" | "sourceAmountMinor" | "sourceCurrency" | "targetCurrency">,
 ): Promise<ExistingCurrencyConversion | null> {
@@ -146,7 +146,7 @@ export async function persistCurrencyConversion(
   assertStorableInteger(requested.sourceAmountMinor, "sourceAmountMinor");
   assertStorableInteger(requested.targetAmountMinor, "targetAmountMinor");
 
-  const prior = await readExistingForRetry(db, requested);
+  const prior = await findExistingCurrencyConversionForRetry(db, requested);
   if (prior) return { outcome: "reused", record: prior };
 
   const snapshotRow = await db.prepare(`
