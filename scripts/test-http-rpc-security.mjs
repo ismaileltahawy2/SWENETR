@@ -1987,6 +1987,18 @@ VALUES
     }
     throw new Error("Expected SQLite guard to reject " + label + ", but the mutation succeeded.");
   };
+  const expectSqlGuardRejection = (command, label, expectedMessage) => {
+    try {
+      runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", command]);
+    } catch (error) {
+      const output = String(error.stderr ?? "") + String(error.stdout ?? "") + String(error.message ?? "");
+      if (!output.includes(expectedMessage)) {
+        throw new Error("Rejected " + label + " for an unexpected reason; expected \"" + expectedMessage + "\", got: " + output.slice(-1800));
+      }
+      return;
+    }
+    throw new Error("Expected D1 source guard to reject " + label + ", but the mutation succeeded.");
+  };
   expectSqlRejection(
     "UPDATE association_reward_tahawy SET status='reversed' WHERE id='" + aggregationSourceId + "';",
     "reversing a claimed Association TAHAWY entitlement without compensation",
@@ -2229,15 +2241,17 @@ VALUES
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command", sourceLineageSeed]);
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-referral-valid-row','rpc-source-referral-valid','1','source-referral-valid'),('rpc-source-association-valid-row','rpc-source-association-valid','1','source-association-valid');"]);
-  expectSqlRejection(
+  expectSqlGuardRejection(
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-referral-wrong-beneficiary-row','rpc-source-referral-wrong-beneficiary','1','source-referral-wrong-beneficiary');",
     "D1 source beneficiary mismatch",
+    "test partial compensation source linkage mismatch",
   );
   runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "UPDATE rpc_test_association_pool_sources SET allocation_id='rpc-allocation-other' WHERE id='rpc-association-pool-a';"]);
-  expectSqlRejection(
+  expectSqlGuardRejection(
     "INSERT INTO rpc_test_tahawy_partial_rows(id,claim_id,amount_tahawy,idempotency_key) VALUES('rpc-source-association-wrong-link-row','rpc-source-association-wrong-link','1','source-association-wrong-link');",
     "D1 Association pool allocation-link mismatch",
+    "test partial compensation source linkage mismatch",
   );
   const sourceLineageState = runWrangler(["d1", "execute", databaseName, "--local", "--persist-to", persistDir, "--config", configPath, "--command",
     "SELECT (SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-valid')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-referral-wrong-beneficiary')||'|'||(SELECT COUNT(*) FROM rpc_test_tahawy_partial_rows WHERE claim_id='rpc-source-association-wrong-link');"]);
