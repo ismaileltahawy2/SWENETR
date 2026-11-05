@@ -64,6 +64,9 @@ function validateRecipients(
     || new Set(ids).size !== ids.length) {
     throw new TypeError(`${subpath} recipients must have unique non-empty identities`);
   }
+  if (state === "unverified" && recipients.length !== 0) {
+    throw new TypeError(`${subpath} unverified evidence cannot carry beneficiaries`);
+  }
   if (state === "verified_absent" && recipients.length !== 0) {
     throw new TypeError(`${subpath} verified absence cannot contain recipients`);
   }
@@ -116,6 +119,8 @@ function planMechanism(
   const merchantState = evidence[merchantKey === "vertical_merchant" ? "verticalMerchant" : "horizontalMerchant"].state;
   const customerState = evidence[customerKey === "vertical_customer" ? "verticalCustomer" : "horizontalCustomer"].state;
   const shares = resolveReferralSubpathMinorShares(pool, merchantState, customerState);
+  validateRecipients(merchantKey, merchantState, merchantRecipients);
+  validateRecipients(customerKey, customerState, customerRecipients);
   if (shares.heldMinor > 0) {
     return [{
       subpath: merchantState === "unverified" ? merchantKey : customerKey,
@@ -128,8 +133,6 @@ function planMechanism(
       amountMinor: shares.surplusMinor, depthFromRoot: null,
     }];
   }
-  validateRecipients(merchantKey, merchantState, merchantRecipients);
-  validateRecipients(customerKey, customerState, customerRecipients);
   return [
     ...buildPathLines(merchantKey, merchantState, merchantRecipients, shares.merchantShareMinor, "reward"),
     ...buildPathLines(customerKey, customerState, customerRecipients, shares.customerShareMinor, "reward"),
