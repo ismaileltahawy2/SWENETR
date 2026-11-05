@@ -222,6 +222,9 @@ test("fulfilled-order retries verify persisted ledgers and never replay fulfillm
   expect(fulfilledBranch).toContain("event_type='commission_allocated'");
   expect(fulfilledBranch).toContain("(SELECT COUNT(*) FROM order_events audit WHERE audit.order_id=o.id AND audit.event_type='commission_allocated')=1");
   expect(fulfilledBranch).toContain("COUNT(*) FROM commission_component_accruals ca WHERE ca.allocation_id=a.id)=4");
+  for (const componentKey of ["project", "referral_tree", "transaction_referral", "association"]) {
+    expect(fulfilledBranch).toContain(`ca.component_key='${componentKey}' AND ca.order_id=o.id AND ca.currency=a.currency AND ca.rule_version=a.rule_version AND ca.status='held' AND ca.idempotency_key='commission:' || a.id || ':${componentKey}' AND ca.amount_tahawy=?`);
+  }
   expect(fulfilledBranch).toContain("a.commission_rate_rule_version=?");
   expect(fulfilledBranch).toContain("a.commission_tahawy=?");
   expect(fulfilledBranch).toContain("a.tahawy_rule_version=?");
