@@ -2257,3 +2257,11 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - Extended local D1 smoke checks to require both new triggers after migration apply-twice. Existing Worker/D1 fulfillment fixtures carry complete snapshots.
 - Exact head `d31b3353b0446e897e40f3fb0e7668a61ab18226`: CircleCI `ci/circleci: verify = success` (full suite, migration harness, Worker build and RPC tests).
 - Legacy orders with snapshot flag 0 remain unchanged; the API blocks new fulfillment for them. Populated production-data upgrade and D1 concurrency are still unverified.
+
+
+## 2026-11-05 — Owner-only legacy order snapshot-gap inventory
+
+- Added paginated owner-only GET `getOwnerLegacyOrderCommissionSnapshotGapPreview` for orders with `commission_snapshot_required=0`.
+- Returns status totals and privacy-minimized order/gross/allocation metadata; no customer phone/address. Pending/accepted rows are flagged for manual review.
+- Endpoint is read-only: no commission recalculation, no financial writes, no fulfillment, collection or settlement. Cash evidence remains null/unverified.
+- Added static security and adaptation checks for owner authorization, pagination, privacy minimization and no-write behavior. Exact-head CI pending at the time of this register entry.
