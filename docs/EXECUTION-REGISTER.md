@@ -2827,3 +2827,12 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [x] The accepted-order route preflight now requires the complete two-event journey history: one initial `resolved` event and one order-bound `order_pending` event, with exactly two journey events total.
 - [x] Captures both immutable event IDs in the evidence set and rejects extra events, role mismatches, incomplete counts, or duplicate event identities.
 - [x] Verified code/test commits: `2b2de4493e4b819e929a18ca8879dd3bbdb68c03` and `de30785acbccc1fa60f594e482d6f3943a70719c` reported `ci/circleci: verify = success`. The newest test-only commit is awaiting exact-head CI status.
+
+
+### V3 evidence provenance separation — 2026-11-06
+
+- [x] Verified settlement snapshots now require fulfilled-order provenance for all three allowed paths.
+- [x] Accepted-order vertical and merchant-route preflight readers use distinct source identities and cannot be passed to the V3 settlement planner as fulfilled evidence.
+- [x] Added regression tests proving both accepted-order preflight sources are rejected as settlement proof.
+- [x] Code commits `ae3deabd1226ad158bcdaffe8ad90d0c2fe523d1`, `38413bd5e654cf2ae2d2ec82754ac1031b5259da`, and `533ae51c1c7eab0914ae664ef6c052d61e19555c` reported `ci/circleci: verify = success`. The newest preflight-provenance test commit is awaiting exact-head CI.
+- [ ] No writer, V3 evidence snapshot table, settlement/reclassification ledger, payout, or production activation has been added.
