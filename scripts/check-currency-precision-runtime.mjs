@@ -1,0 +1,145 @@
+import { spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { collectCurrencyPrecision } from "./currency-precision-runtime-cases.mjs";
+
+if (!process.versions.bun) {
+  throw new Error("Run this diagnostic with the pinned Bun runtime.");
+}
+
+const configPath = "wrangler.cloudflare.jsonc";
+const workerEntry = "scripts/currency-precision-worker-probe.mjs";
+const port = 8799;
+const config = JSON.parse(await readFile(configPath, "utf8"));
+const packageJson = JSON.parse(await readFile("package.json", "utf8"));
+const bunReport = collectCurrencyPrecision();
+
+let stdout = "";
+let stderr = "";
+const worker = spawn(
+  "node_modules/.bin/wrangler",
+  [
+    "dev",
+    workerEntry,
+    "--config",
+    configPath,
+    "--local",
+    "--port",
+    String(port),
+    "--ip",
+    "127.0.0.1",
+    "--log-level",
+    "error",
+  ],
+  {
+    env: {
+      ...process.env,
+      CI: "1",
+      WRANGLER_SEND_METRICS: "false",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  },
+);
+
+worker.stdout.setEncoding("utf8");
+worker.stderr.setEncoding("utf8");
+worker.stdout.on("data", (chunk) => { stdout += chunk; });
+worker.stderr.on("data", (chunk) => { stderr += chunk; });
+
+const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
+
+async function stopWorker() {
+  if (worker.exitCode !== null || worker.signalCode !== null) return;
+  worker.kill("SIGTERM");
+  await Promise.race([
+    new Promise((resolve) => worker.once("exit", resolve)),
+    wait(5000),
+  ]);
+  if (worker.exitCode === null && worker.signalCode === null) worker.kill("SIGKILL");
+}
+
+try {
+  let workerReport = null;
+  let lastError = null;
+
+  for (let attempt = 0; attempt < 120; attempt += 1) {
+    if (worker.exitCode !== null) {
+      throw new Error(`Wrangler exited before the probe was ready (code ${worker.exitCode}).`);
+    }
+
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/`);
+      if (response.ok) {
+        workerReport = await response.json();
+        break;
+      }
+      lastError = new Error(`Worker probe returned HTTP ${response.status}.`);
+    } catch (error) {
+      lastError = error;
+    }
+    await wait(250);
+  }
+
+  if (!workerReport) {
+    throw new Error(
+      `Local Workerd precision probe did not start: ${lastError?.message ?? "timeout"}\n${stderr}\n${stdout}`,
+    );
+  }
+  if (
+    workerReport.runtime !== "workerd-local"
+    || !Array.isArray(workerReport.entries)
+    || workerReport.entries.length !== bunReport.entries.length
+  ) {
+    throw new Error("Local Workerd probe returned an incomplete or unexpected report.");
+  }
+
+  const bunByCode = new Map(bunReport.entries.map((entry) => [entry.code, entry]));
+  const workerdByCode = new Map(workerReport.entries.map((entry) => [entry.code, entry]));
+  const comparison = bunReport.entries.map((bunEntry) => {
+    const workerdEntry = workerdByCode.get(bunEntry.code);
+    return {
+      code: bunEntry.code,
+      sourceMinorDigits: bunEntry.sourceMinorDigits,
+      isFund: bunEntry.isFund,
+      bunIntlMinorDigits: bunEntry.intlMinorDigits,
+      workerdIntlMinorDigits: workerdEntry?.intlMinorDigits ?? null,
+      bunMatchesSource: bunEntry.matchesSource,
+      workerdMatchesSource: workerdEntry?.matchesSource ?? false,
+      runtimesAgree:
+        bunEntry.intlMinorDigits === (workerdEntry?.intlMinorDigits ?? null)
+        && bunEntry.intlSupportsCode === (workerdEntry?.intlSupportsCode ?? null),
+    };
+  });
+
+  const report = {
+    diagnosticOnly: true,
+    productionRuntimeClaim: false,
+    bun: {
+      version: process.versions.bun,
+      nodeCompatibilityVersion: process.versions.node ?? null,
+      icuVersion: process.versions.icu ?? null,
+      supportedValuesOfAvailable: bunReport.supportedValuesOfAvailable,
+      supportedCurrencyCount: bunReport.supportedCurrencyCount,
+      mismatches: bunReport.entries.filter((entry) => !entry.matchesSource).map((entry) => entry.code),
+    },
+    workerd: {
+      mode: "Wrangler local dev / local workerd",
+      wranglerVersion: packageJson.devDependencies?.wrangler ?? null,
+      config: configPath,
+      compatibilityDate: config.compatibility_date ?? null,
+      compatibilityFlags: config.compatibility_flags ?? [],
+      reportedVersions: workerReport.versions,
+      supportedValuesOfAvailable: workerReport.supportedValuesOfAvailable,
+      supportedCurrencyCount: workerReport.supportedCurrencyCount,
+      mismatches: workerReport.entries.filter((entry) => !entry.matchesSource).map((entry) => entry.code),
+    },
+    comparison: {
+      bunWorkerdDifferences: comparison.filter((entry) => !entry.runtimesAgree).map((entry) => entry.code),
+      entries: comparison,
+    },
+    note: "The source values are a small regression vector extracted from the user-supplied List One XML. This local diagnostic does not authenticate the source file, activate a registry, or represent production Cloudflare runtime measurements.",
+  };
+
+  process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+} finally {
+  await stopWorker();
+}
