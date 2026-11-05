@@ -175,7 +175,7 @@ test("historical batch restatement preview is owner-only, paginated, and never p
   expect(handler).toContain("writesPerformed: false as const");
   expect(handler).toContain("collectionEnabled: false as const");
   expect(handler).toContain("settlementEnabled: false as const");
-  expect(handler).not.toMatch(/INSERT INTO|UPDATE\\s+commission_|DELETE FROM/);
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\s+commission_|DELETE FROM/);
 });
 
 test("historical commission restatement preview is owner-only and read-only", () => {
