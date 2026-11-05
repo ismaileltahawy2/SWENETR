@@ -5,7 +5,7 @@
  * precision units and are not independently spendable. Keep values as bigint.
  */
 export const TAHAWY_PER_MINOR_UNIT = 100_000_000n;
-export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 1_000_000n; // 1% * 100,000,000
+export const COMMISSION_RATE_BASIS_POINTS_TAHAWY = 2_500_000n; // 2.5% * 100,000,000
 export const TAHAWY_COMMISSION_RULE_VERSION = "commission-tahawy-v1-50-20-20-10" as const;
 
 export type TahawyCommissionComponents = {
@@ -29,7 +29,7 @@ export function minorUnitsToTahawy(minorUnits: bigint): bigint {
   return minorUnits * TAHAWY_PER_MINOR_UNIT;
 }
 
-/** Calculate 1% of the eligible sale total in exact TAHAWY precision. */
+/** Calculate 2.5% of the eligible sale total in exact TAHAWY precision. */
 export function calculateCommissionTahawy(grossMinor: bigint): bigint {
   assertNonNegativeBigInt(grossMinor, "grossMinor");
   return grossMinor * COMMISSION_RATE_BASIS_POINTS_TAHAWY;
