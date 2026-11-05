@@ -86,3 +86,34 @@ test("rejects TAHAWY snapshots that do not conserve against their live-currency 
     allocation: { ...base.allocation, referralTreeShareTahawy: "1999999999" },
   })).toEqual({ ok: false, reason: "referral_pool_mismatch" });
 });
+
+
+test("accepts an ordinary fulfilled sale with zero referral pool and no reserve or route journey", () => {
+  const evidence: ReferralSettlementEvidenceBundle = {
+    ...base,
+    allocation: {
+      ...base.allocation,
+      referralShareMinor: 0,
+      referralTreeShareMinor: 0,
+      transactionReferralShareMinor: 0,
+      referralTreeShareTahawy: "0",
+      transactionReferralShareTahawy: "0",
+    },
+    componentAccruals: base.componentAccruals.map((item) => ({ ...item, amountTahawy: "0" })),
+    referralReserve: null,
+    journey: null,
+    attribution: {
+      ...base.attribution,
+      allocationReferralShareMinor: 0,
+      referralTreeShareMinor: 0,
+      transactionReferralShareMinor: 0,
+      fulfilledJourneyHops: [],
+    },
+  };
+  expect(validateReferralSettlementEvidence(evidence)).toMatchObject({
+    ok: true,
+    orderId: "order-1",
+    reserveId: null,
+    journeySessionId: null,
+  });
+});
