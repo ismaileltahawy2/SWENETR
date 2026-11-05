@@ -450,3 +450,17 @@ Build one actual Worker/D1 integration fixture with a versioned product definiti
 6. Test same-code/same-exponent but different-release retries as conflicts; test unknown legacy source precision fails closed; retain BigInt arithmetic and signed-64-bit checks.
 
 **Disposition:** static FX source review only. No tests were run. No code, schema, rate snapshot, conversion, settlement, payout or live-currency movement changed.
+
+
+## FX database and test enforcement checkpoint — 2026-11-05 01:06Z
+
+A second read of `migrations/0018_currency_conversion_snapshots.sql`, `migrations/0019_gold_reference_fx_fallback.sql`, `tests/currency-conversion-writer.test.ts`, `tests/currency-conversion-idempotency.test.ts`, and `tests/gold-reference-conversion.test.ts` confirms:
+
+- Direct FX rate snapshots retain currency pair, rate, scale, source and effective/capture timestamps, but no currency minor digits or definition releases. The direct conversion trigger enforces only source/target currency-pair equality against the rate snapshot; the writer separately checks digit values against current runtime Intl metadata.
+- Gold-price snapshots retain `minor_digits` and source/effective evidence. Gold conversion guards enforce source/target currency-to-snapshot pairing and equal effective timestamps, but no currency definition release exists on either snapshot or conversion.
+- Existing direct FX tests cover exact retry, concurrent retry convergence in the in-memory SQLite adapter, conflicting amount/digit retries, commit-acknowledgement recovery and reporting/comparison purpose restrictions. They do not cover a changed definition release because the payload/schema has no such field.
+- Existing gold-reference tests cover deterministic arithmetic, timestamps, rate-source validation and digit range. They do not prove digit authority or release identity; the pure helper only receives caller-supplied digits.
+
+**Database acceptance gap:** future release-aware guards must compare both source and target definition identities to the corresponding rate/gold snapshots, not merely trust the writer. For direct FX, either extend immutable exchange-rate snapshots with the reviewed currency tuple on both sides or add explicit immutable references that resolve to those tuples. For gold FX, preserve separate gold-price source/effective-time identity while binding each price snapshot to the relevant currency-definition release. Tests must prove a same-code/same-digit but different-release payload is rejected at the database boundary and on retry.
+
+This remains a reporting/comparison evidence design. No settlement conversion, payout, wallet transfer or live FX activation is permitted by this review.
