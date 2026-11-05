@@ -642,6 +642,27 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exact held source beneficiary and financial context/);
   });
 
+  test("Association partial compensation requires the exact pool projection lineage", () => {
+    const cases = [
+      { id: "association-wrong-allocation-link", sql: "UPDATE association_pool_rewards SET allocation_id = 'allocation-other' WHERE id = 'association-pool-1'" },
+      { id: "association-wrong-order-link", sql: "UPDATE association_pool_rewards SET order_id = 'order-other' WHERE id = 'association-pool-1'" },
+      { id: "association-wrong-merchant-link", sql: "UPDATE association_pool_rewards SET merchant_id = 'merchant-other' WHERE id = 'association-pool-1'" },
+    ] as const;
+
+    for (const mismatch of cases) {
+      db.query(mismatch.sql).run();
+      insertClaim({
+        id: mismatch.id,
+        sourceType: "association_reward_tahawy",
+        sourceId: "association-reward-1",
+        account: "association-beneficiary",
+      });
+      expect(() => insertPartial(`${mismatch.id}-partial`, mismatch.id, "1"))
+        .toThrow(/exact held source beneficiary and financial context/);
+      db.query("UPDATE association_pool_rewards SET allocation_id = 'allocation-1', order_id = 'order-1', merchant_id = 'association-beneficiary' WHERE id = 'association-pool-1'").run();
+    }
+  });
+
   test("Association partial compensation rejects source minor amount and currency mismatches", () => {
     const mismatches = [
       { id: "association-wrong-minor", sourceAmountMinor: "101" },
