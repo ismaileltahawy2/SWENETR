@@ -157,6 +157,27 @@ test("fulfillment fails closed unless every commission component and reserve poo
   expect(fulfillmentGuardSql).toContain("ca.component_key='association' AND ca.amount_tahawy=a.association_share_tahawy");
 });
 
+test("historical batch restatement preview is owner-only, paginated, and never posts financial entries", () => {
+  const start = api.indexOf("export const getOwnerCommissionRateRestatementBatchPreview");
+  const end = api.indexOf("/** Owner-only view of Budget Surplus", start + 1);
+  const handler = api.slice(start, end);
+  expect(start).toBeGreaterThanOrEqual(0);
+  expect(handler).toContain('createServerFn({ method: "GET" })');
+  expect(handler).toContain("canReadBudgetSurplus(actor.id, ownerId)");
+  expect(handler).toContain("LIMIT ? OFFSET ?");
+  expect(handler).toContain("row.order_status !== \"fulfilled\"");
+  expect(handler).toContain('row.allocation_status === "cancelled"');
+  expect(handler).toContain("calculateCommissionRateRestatementPreview");
+  expect(handler).toContain("alreadyPreviewed");
+  expect(handler).toContain('buyerReceivablePostedMinor: "0"');
+  expect(handler).toContain("cashCollectedMinor: null");
+  expect(handler).toContain("beneficiaryPayablePostedMinor: \"0\"");
+  expect(handler).toContain("writesPerformed: false as const");
+  expect(handler).toContain("collectionEnabled: false as const");
+  expect(handler).toContain("settlementEnabled: false as const");
+  expect(handler).not.toMatch(/INSERT INTO|UPDATE\\s+commission_|DELETE FROM/);
+});
+
 test("historical commission restatement preview is owner-only and read-only", () => {
   const start = api.indexOf("export const getOwnerCommissionRateRestatementPreview");
   const end = api.indexOf("export const getOwnerBudgetSurplusLedger", start + 1);
