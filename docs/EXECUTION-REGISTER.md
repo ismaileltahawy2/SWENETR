@@ -2561,3 +2561,13 @@ Horizontal referral attribution is derived from the persisted **order journey/ro
 - [ ] The four evidence subpaths are not implemented: vertical merchant, vertical customer, horizontal merchant, horizontal customer. Existing resolver covers customer registration ancestry and merchant route attribution only. Do not infer missing customer subpaths.
 - [ ] Commits: a3ce83143b79f1f9bc431cf14d8da6599034eb5d (arithmetic), 2d12f99a53074be29530bf81ed5cf8ee2954da5c (tests), 97b4dce7e14dd023779379cd6430eb2f8490374e (policy documentation). CircleCI for the latest test commit was pending at checkpoint; verify the exact latest branch head before claiming success.
 - [ ] No production migration, settlement, reserve release, payout, historical restatement, or deployment was performed.
+
+
+## V3 four-subpath architecture gate — 2026-11-06
+
+- [x] Reviewed the live fulfillment writer, replay verifier, settlement preview, migrations 0155–0157, and the existing two-component settlement contract.
+- [x] Added the controlling V3 four-subpath design clarification to `docs/P1-REFERRAL-SETTLEMENT-DESIGN.md`: vertical merchant/customer and horizontal merchant/customer are separately evidenced; redistribution occurs only within each 20% mechanism; unverified evidence is held; horizontal customer attribution cannot be inferred from route hops, ancestry, or free-text referral code.
+- [ ] V3 activation remains blocked. Fulfillment and replay currently write/validate V2 only; migrations 0155 and 0157 constrain the rule version to V1/V2; existing settlement/reclassification schema models only two component channels; customer-horizontal and merchant-vertical evidence loaders are not present.
+- [ ] Do not wire the current V3 pure arithmetic directly into the writer: doing so without four authoritative evidence resolvers and a four-component reserve/reclassification contract could create false absence, cross-channel transfers, or an unreplayable allocation.
+- [ ] Documentation commit `2314097f2218542b2e2c5f104281422e3cbdd78c`; CircleCI `ci/circleci: verify` was **pending** at the last status check. No test success is claimed for this commit.
+- [ ] No production migration, reserve release, settlement, payout, historical restatement, or deployment was performed.
