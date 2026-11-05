@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
+import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence, type ReferralV3Evidence } from "../src/lib/commerce/referral-v3-order-evidence";
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
 import { loadVerifiedReferralV3RoleAncestry, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
@@ -680,4 +680,21 @@ test("V3 evidence contract requires beneficiaries only for verified-present subp
     },
   };
   expect(() => validateReferralV3OrderEvidence(absentWithRecipient)).toThrow(/non-present evidence cannot carry beneficiaries/);
+});
+
+
+test("V3 combined evidence digest is deterministic and binds ordered beneficiary identities", async () => {
+  const first = validateReferralV3OrderEvidence(allPresentV3Evidence());
+  const firstDigest = await digestReferralV3OrderEvidenceSnapshot(first);
+  expect(firstDigest).toMatch(/^[0-9a-f]{64}$/);
+  expect(await digestReferralV3OrderEvidenceSnapshot(first)).toBe(firstDigest);
+
+  const changed = allPresentV3Evidence({
+    verticalMerchant: ["different-root", "vm-middle", "vm-leaf"],
+    verticalCustomer: ["vc-root", "vc-leaf"],
+    horizontalMerchant: ["hm-first", "hm-second"],
+    horizontalCustomer: ["hc-first", "hc-second"],
+  });
+  const changedDigest = await digestReferralV3OrderEvidenceSnapshot(validateReferralV3OrderEvidence(changed));
+  expect(changedDigest).not.toBe(firstDigest);
 });
