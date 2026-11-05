@@ -1,0 +1,125 @@
+import { describe, expect, test } from "bun:test";
+import { buildReferralSettlementPlan } from "../src/lib/commerce/referral-settlement-plan";
+import { buildReferralSettlementDestinations } from "../src/lib/commerce/referral-settlement-destinations";
+import type { VerifiedReferralAncestry } from "../src/lib/commerce/referral-ancestry-resolver";
+import type { StockoutJourneyHopAttributionInput } from "../src/lib/commerce/stockout-route-referral-attribution";
+
+const digest = "a".repeat(64);
+const ancestry: VerifiedReferralAncestry = {
+  ok: true,
+  rootToLeafUserIds: ["user-a", "user-b"],
+  edgeIdsRootToLeaf: ["edge-a-b", "edge-b-c"],
+  ruleVersions: ["referral-tree-v1-parent-half-child"],
+};
+const hops: StockoutJourneyHopAttributionInput[] = [
+  {
+    hopIndex: 1, originalProductId: "product-a", originalMerchantId: "merchant-a",
+    receivingProductId: "product-b", receivingMerchantId: "merchant-b",
+    canonicalProductId: "canonical-1", manufacturingYear: "2025", routeStatus: "restock_notified",
+  },
+  {
+    hopIndex: 2, originalProductId: "product-b", originalMerchantId: "merchant-b",
+    receivingProductId: "product-c", receivingMerchantId: "merchant-c",
+    canonicalProductId: "canonical-1", manufacturingYear: "2025", routeStatus: "listing_hidden",
+  },
+];
+
+describe("referral settlement destination projection", () => {
+  test("binds tree beneficiaries to their immediate child and excludes the horizontal executor", () => {
+    const plan = buildReferralSettlementPlan({
+      allocationReferralShareMinor: 40,
+      referralTreeShareMinor: 20,
+      transactionReferralShareMinor: 20,
+      verifiedRootToLeafUserIds: ["user-a", "user-b"],
+      verifiedEligibleMerchantIds: ["merchant-a", "merchant-b"],
+    });
+    const result = buildReferralSettlementDestinations({
+      orderId: "order-c", allocationId: "allocation-c", currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: "user-c", executingMerchantId: "merchant-c",
+      evidenceSha256: digest, journeySessionId: "journey-c", journeySnapshotSha256: digest,
+      ancestry, fulfilledJourneyHops: hops, plan,
+    });
+    expect(result.treeRewards.map((item) => [item.beneficiaryUserId,item.childUserId,item.depthFromRoot]))
+      .toEqual([["user-a","user-b",0],["user-b","user-c",1]]);
+    expect(result.transactionRewards.map((item) => [item.beneficiaryMerchantId,item.referredToMerchantId]))
+      .toEqual([["merchant-a","merchant-b"],["merchant-b","merchant-c"]]);
+    expect(result.transactionRewards.some((item) => item.beneficiaryMerchantId === "merchant-c")).toBe(false);
+    expect(result.totalReclassifiedMinor).toBe(40);
+  });
+
+  test("coalesces same-reason surplus while retaining per-component amounts", () => {
+    const plan = buildReferralSettlementPlan({
+      allocationReferralShareMinor: 2,
+      referralTreeShareMinor: 1,
+      transactionReferralShareMinor: 1,
+      verifiedRootToLeafUserIds: [],
+      verifiedEligibleMerchantIds: [],
+    });
+    const result = buildReferralSettlementDestinations({
+      orderId: "order-none", allocationId: "allocation-none", currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: "user-none", executingMerchantId: "merchant-executor",
+      evidenceSha256: digest, journeySessionId: null, journeySnapshotSha256: null,
+      ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+      fulfilledJourneyHops: [], plan,
+    });
+    expect(result.budgetSurplusDestinations).toEqual([{
+      reason: "no_referral_attribution",
+      amountMinor: 2,
+      componentAmounts: [
+        { componentKey: "referral_tree", amountMinor: 1 },
+        { componentKey: "transaction_referral", amountMinor: 1 },
+      ],
+    }]);
+  });
+
+  test("keeps different surplus reasons as separate destinations", () => {
+    const plan = buildReferralSettlementPlan({
+      allocationReferralShareMinor: 7,
+      referralTreeShareMinor: 3,
+      transactionReferralShareMinor: 4,
+      verifiedRootToLeafUserIds: [],
+      verifiedEligibleMerchantIds: ["merchant-a","merchant-b","merchant-c"],
+    });
+    const result = buildReferralSettlementDestinations({
+      orderId: "order-mixed", allocationId: "allocation-mixed", currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: "user-mixed", executingMerchantId: "merchant-c",
+      evidenceSha256: digest, journeySessionId: "journey-mixed", journeySnapshotSha256: digest,
+      ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+      fulfilledJourneyHops: hops, plan,
+    });
+    expect(result.budgetSurplusDestinations).toEqual([
+      { reason: "no_referral_attribution", amountMinor: 3, componentAmounts: [{ componentKey: "referral_tree", amountMinor: 3 }] },
+      { reason: "referral_minor_unit_remainder", amountMinor: 1, componentAmounts: [{ componentKey: "transaction_referral", amountMinor: 1 }] },
+    ]);
+    expect(result.totalReclassifiedMinor).toBe(7);
+  });
+
+  test("rejects unverified ancestry and mismatched journey executor", () => {
+    const plan = buildReferralSettlementPlan({
+      allocationReferralShareMinor: 1,
+      referralTreeShareMinor: 1,
+      transactionReferralShareMinor: 0,
+      verifiedRootToLeafUserIds: [],
+      verifiedEligibleMerchantIds: [],
+    });
+    const base = {
+      orderId: "order-invalid", allocationId: "allocation-invalid", currency: "EGP",
+      ruleVersion: "commission-split-v2-50-20-20-10",
+      customerUserId: "user-invalid", executingMerchantId: "merchant-executor",
+      evidenceSha256: digest, journeySessionId: null, journeySnapshotSha256: null,
+      fulfilledJourneyHops: [] as StockoutJourneyHopAttributionInput[], plan,
+    };
+    expect(() => buildReferralSettlementDestinations({
+      ...base,
+      ancestry: { ok: false, reason: "unverified_ancestry", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+    })).toThrow(/unverified ancestry/);
+    expect(() => buildReferralSettlementDestinations({
+      ...base,
+      ancestry: { ok: false, reason: "no_referral_attribution", rootToLeafUserIds: [], edgeIdsRootToLeaf: [], ruleVersions: [] },
+      fulfilledJourneyHops: hops,
+    })).toThrow(/executing merchant/);
+  });
+});
