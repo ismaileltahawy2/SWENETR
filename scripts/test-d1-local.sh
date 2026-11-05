@@ -44,7 +44,7 @@ done
 
 # Smoke-check the migrated schema itself, not only Wrangler's migration ledger.
 # Keep all execution local and bound to the test-only config above.
-ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id');")"
+ORDER_COLUMNS="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM pragma_table_info('orders') WHERE name IN ('commission_basis_minor','customer_user_id','commission_snapshot_required','commission_policy_version','commission_transaction_kind','commission_rate_rule_version','commission_rate_basis_points','commission_payer_rule_version','commission_payer','commission_split_rule_version','commission_total_minor','buyer_commission_minor','seller_commission_minor','buyer_payable_total_minor','seller_net_minor');")"
 printf '%s\n' "$ORDER_COLUMNS"
 printf '%s' "$ORDER_COLUMNS" | grep -Fq 'commission_basis_minor' || {
   echo "D1 smoke check failed: orders.commission_basis_minor is missing after migrations" >&2
@@ -55,6 +55,23 @@ printf '%s' "$ORDER_COLUMNS" | grep -Fq 'customer_user_id' || {
   echo "D1 smoke check failed: orders.customer_user_id is missing after migrations" >&2
   exit 1
 }
+
+# The approved buyer-paid commission snapshot must be present on the migrated orders table.
+for COLUMN in commission_snapshot_required commission_policy_version commission_transaction_kind commission_rate_rule_version commission_rate_basis_points commission_payer_rule_version commission_payer commission_split_rule_version commission_total_minor buyer_commission_minor seller_commission_minor buyer_payable_total_minor seller_net_minor; do
+  printf '%s' "$ORDER_COLUMNS" | grep -Fq "$COLUMN" || {
+    echo "D1 smoke check failed: orders.$COLUMN is missing after migrations" >&2
+    exit 1
+  }
+done
+
+for TRIGGER in trg_orders_buyer_commission_snapshot_insert_guard trg_orders_buyer_commission_snapshot_immutable; do
+  SNAPSHOT_TRIGGER_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='$TRIGGER';")"
+  printf '%s\\n' "$SNAPSHOT_TRIGGER_CHECK"
+  printf '%s' "$SNAPSHOT_TRIGGER_CHECK" | grep -Fq "$TRIGGER" || {
+    echo "D1 smoke check failed: buyer-paid order snapshot guard $TRIGGER is missing" >&2
+    exit 1
+  }
+done
 
 GUARD_NAME="trg_commission_allocation_matches_accepted_order"
 GUARD_CHECK="$(bun run wrangler d1 execute "$DATABASE" --local --config "$CONFIG" --command "SELECT name FROM sqlite_master WHERE type='trigger' AND name='trg_commission_allocation_matches_accepted_order';")"
