@@ -2070,3 +2070,17 @@ The current PR file set and source review establish a strict distinction:
 **Next gate:** finish the immutable source precision tuple design first; then build source-specific writer/migration contracts with exact parent joins and DB guards. Preserve migration 0072/0079 legacy TAHAWY behavior. No generic polymorphic source table, no TypeScript-only trust for direct SQL, and no activation before Worker/D1 concurrency and bypass tests pass.
 
 **Disposition:** static code/file-inventory review only. No reversal persistence or execution was added; no tests were run.
+
+
+## TAHAWY claim precision-source enforcement gap — 2026-11-05 00:38Z
+
+A source-level recheck of the live branch handler and migrations `0064`, `0069`, `0071`, `0117`, `0119`, and `0152` closes an important distinction between amount linkage and precision provenance:
+
+- `recordMyTahawyAggregationChoice` loads the source reward's amount, currency, status, and source minor amount (for Association, through the linked `association_pool_rewards` row). It requires the authenticated beneficiary, a fulfilled order, and a held TAHAWY source. It then calls `getCurrencyMinorDigits(source.currency)` at claim-choice time and persists that runtime result as `source_minor_digits`.
+- Migration `0119` validates the exact source minor amount and currency; `0117` validates the fulfilled source order; `0152` validates exact source family, beneficiary, and `held` status. None can validate source-time currency precision or a registry release because neither source family nor its linked allocation/order currently persists that tuple.
+- Referral rewards link to `allocation_id` and `order_id`; Association TAHAWY rewards link to the same allocation/order identity and the source minor amount is read from the matching `association_pool_rewards` projection. These parent links provide the future lineage path, but the parent rows currently lack the approved immutable precision tuple too.
+- **Policy/implementation mismatch:** the current handler can still create a TAHAWY aggregation claim for a legacy source whose precision provenance is unknown by resolving the currency through the current runtime `Intl` data. This conflicts with the design contract that precision-dependent TAHAWY claims must fail closed for unknown historical provenance. Do not fix this by assigning a current release to old rows; the handler needs a future coordinated gate after source tuple propagation. This is a confirmed blocker, not a production change authorization.
+- The Association source query and the current claim handler require `association_reward_tahawy.status='held'` and join the matching pool row by order, allocation, merchant, and currency. They do not require `association_pool_rewards.status='held'`. The test-only bridge guard now mirrors that existing eligibility boundary; it must not introduce a stricter pool-status condition without a separate business rule.
+- The current claim's `source_minor_digits` remains a claim-time runtime observation, not proof of the source sale's original precision. No source precision release ID exists to compare. Legacy claims and source rows must remain explicitly unverified; no backfill or reinterpretation.
+
+**Disposition:** static code/migration review and test-fixture alignment only. No production handler, schema, migration, source status, claim, financial amount, payout, merge, or deployment changed. Registry/source tuple propagation remains a prerequisite before partial-compensation persistence work can be treated as precision-safe.
