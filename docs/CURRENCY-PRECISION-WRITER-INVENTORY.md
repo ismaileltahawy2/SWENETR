@@ -404,3 +404,15 @@ The order FX server function in `src/lib/api/commerce.functions.ts` independentl
 The registry-aware refactor must move the replay decision to the server boundary (or expose a single writer operation that owns it end-to-end): authenticate and authorize the order, locate the immutable conversion identity, and return an exact matching stored record without recomputing precision or target amount. Only a genuinely new conversion may resolve precision from the active approved release, calculate the amount, and atomically persist the release identity. Historical order source precision must come from the order's immutable snapshot when that provenance exists; a missing historical release remains `legacy_unknown` and must not be filled from today's runtime.
 
 This is a static caller/writer interaction finding. No code, schema, conversion row, or financial data was changed. The current EGP-only order creation path remains unchanged.
+
+
+## Immutable schema and retry-identity audit — 2026-11-05
+
+Reviewed migrations `0018_currency_conversion_snapshots.sql`, `0022_currency_conversion_idempotency_payload.sql`, and `0072_tahawy_aggregation_book.sql` against the current writers:
+
+- FX conversion identity is uniquely constrained by purpose, reference type, reference ID, and rate-snapshot ID. The database rejects a second insert for that identity and makes both the snapshot and conversion immutable. This is a sound persistence boundary, but it does not make an API retry succeed if the caller recomputes precision before reading the existing row.
+- The conversion row stores the numeric source/target digit counts and rounding/rule version, but no registry release ID. The immutable values can be replayed as facts, but their authoritative precision dataset cannot currently be identified.
+- TAHAWY aggregation entries store source currency, digits, source amount, source entitlement linkage, and an idempotency key; reversal triggers require exact source-context matching. They likewise have no registry release identity. A future additive provenance field must be included in reversal equality checks and read-side grouping, while existing rows remain `legacy_unknown`.
+- Neither migration provides a registry table or an FK proving a currency/digit pair against an approved release. Existing digit range checks (0–4) are structural bounds only, not canonical precision validation.
+
+Implementation consequence: do not weaken or replace existing unique/immutable/reversal triggers. Any registry migration must be additive, retain old rows without fabricated provenance, bind new records to an immutable release/code entry, extend the TAHAWY reversal equality contract, and test populated-database migration plus exact replay under a changed active release. No migration or data change was made during this audit.
