@@ -201,3 +201,27 @@ For each official XML URL independently, retain:
 The List One and List Three artifacts must be independently identified and hashed; one file's checksum or retrieval metadata must never be reused for the other. A text extraction, browser-rendered preview, or copied XML snippet does not satisfy this gate.
 
 **No implementation authorization follows from this checkpoint.** Registry DDL, source tuple columns, product/order/allocation changes, descendant writers, historical backfill, FX/TAHAWY behavior, currency enablement, merge, deployment, and financial movement remain separately gated as stated above.
+
+
+## Fulfillment-to-allocation precision lineage checkpoint — 2026-11-05 01:00Z
+
+**Scope:** static inspection of `updateOrderStatus(... fulfilled)` in `src/lib/api/commerce.functions.ts`, `calculateFixedCommissionComponents` in `src/lib/commerce/commission-allocation.ts`, and `executeFulfillmentBatchWithRecovery` in `src/lib/commerce/fulfillment-batch-recovery.ts` at the PR branch. No production code or migration changed.
+
+### Confirmed write sequence
+
+- Fulfillment reads the accepted order's `commission_basis_minor` and `currency`, calculates the current 250bp commission, then applies `calculateFixedCommissionComponents` using largest-remainder apportionment for the four-component `50/20/20/10` split. The split helper conserves the commission amount exactly. Historical `calculateCommissionAllocation` remains a deprecated 100bp / 50-40-10 compatibility helper; it must not be conflated with the current allocation path.
+- The `commission_allocations` insert persists currency, gross/commission/component minor amounts, TAHAWY component snapshots, commission rule version, commission rate basis points/version, and order/allocation identity. It does not persist currency minor digits or currency-definition release ID.
+- The same fulfillment batch writes the four component TAHAWY accrual rows and the referral reserve; Association rewards/reserves/surplus and route fulfillment evidence are added to the same ordered batch. The amount-bearing rows carry currency and/or allocation identity but no immutable precision tuple.
+- Fulfillment recovery performs primary readback of the allocation, four component accruals, referral and Association conservation, and route evidence. It cannot establish a currency-definition fact that the root order/allocation did not persist. A recovered batch must not be described as precision-verified merely because its current financial invariants pass.
+- `executeFulfillmentBatchWithRecovery` retries referral settlement only after readback proves the fulfillment evidence complete. Any future tuple must be included in that complete readback predicate before a recovered settlement can proceed.
+
+### Required coordinated write/readback changes after approval
+
+1. Load the exact immutable tuple from the fulfilled order and require it to match the accepted product/order snapshot before calculating or inserting the allocation.
+2. Persist the tuple on `commission_allocations`; enforce order/allocation equality and immutability in database guards.
+3. Copy the tuple to all amount-bearing fulfillment descendants: component accruals, reserves, Association rewards, Association reserve/surplus, referral reserve and any minor-unit Budget Surplus row. Identity-only route evidence should remain linked to the allocation and need not duplicate monetary precision unless it stores an amount.
+4. Add tuple equality to the fulfillment commit sentinel and every primary recovery/replay projection. Missing legacy precision must stop a new precision-dependent allocation; do not infer it from `currency`, `Intl`, or the current ICU version.
+5. Keep the commission rate snapshot (`commission_rate_basis_points` / `commission_rate_version`) distinct from the currency definition tuple. They answer different provenance questions and both must remain immutable.
+6. Acceptance coverage must execute the actual Worker/D1 fulfillment batch against a populated migration-upgraded database, including mismatched product/order/allocation tuples, NULL legacy precision, all descendant mismatches, rollback at each batch boundary, and lost-acknowledgement recovery. Single-connection SQLite helper tests do not establish hosted D1 concurrency or batch semantics.
+
+**Disposition:** this confirms the first missing link in the executable lineage: product → order → allocation → fulfillment descendants. The four-component split helper's arithmetic is exact, but that does not supply currency precision provenance. No migration, code, financial row, commission allocation, reserve, claim, payout, or deployment was changed in this checkpoint.
