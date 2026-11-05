@@ -689,7 +689,7 @@ This section is the active dependency order. Older checklists remain historical 
 - [ ] **P0.1 — Current CI:** inspect CircleCI for the latest branch head and record the exact check result/failed step. Do not carry forward an old green status to a newer commit.
 - [ ] **P0.2 — Regression triage:** audit conversion-writer validation and the earlier reported failures (`conversion_rule_version` format, currency validation error ordering, and missing `validateCurrencyConversionWrite` reference); reproduce on the current branch before changing code.
 - [ ] **P0.3 — Commission reserve terminal states:** review all reserve status transitions, triggers, eligibility/reconciliation gates, idempotency and compensating-entry behavior. Preserve terminal-state guards; never weaken a production invariant merely to make a test pass.
-- [ ] **P0.4 — Exact commission/TAHAWY conservation:** verify immutable order-price snapshots, 1% commission basis, 50/20/20/10 allocation conservation, currency/TAHAWY precision and overflow handling.
+- [ ] **P0.4 — Exact commission/TAHAWY conservation:** verify immutable order-price snapshots, 2.5% commission basis, 50/20/20/10 allocation conservation, currency/TAHAWY precision and overflow handling.
 - [ ] **P0.5 — Isolated Worker/D1 integration:** add/continue handler-level tests for authorization, order lifecycle, stock changes, concurrency, rollback, duplicate submissions and migration compatibility; use only disposable local test data.
 - [ ] **P0.6 — Latest validation:** run relevant focused tests first, then the configured full test/typecheck/UI/adaptation/build set where available. Record exact commit and CI evidence; do not claim production verification.
 
@@ -851,7 +851,7 @@ Canonical change intake and ordering: docs/ARCHITECTURE-GOVERNANCE-AND-PRIORITY-
 - [ ] **P0.3 — Fresh baseline:** inspect the exact current branch head and CI checks. Do not assume latest CI is green based on an earlier commit; record only observed results.
 - [ ] **P0.4 — Migration and data integrity:** verify ordered migrations, schema/trigger dependencies, immutable snapshots, clean local D1 migration chain, and local-only test isolation.
 - [ ] **P0.5 — Server security and transaction integrity:** owner/tenant authorization, session/origin/CSRF protections, rate limits, idempotency, concurrency-safe order terminal states, and atomic rollback through the actual local Worker/D1 path.
-- [ ] **P1.1 — Financial conservation:** prove merchant-listed price basis, 1% gross commission, current 50/20/20/10 split, integer/currency precision, isolated component ledgers, and reversal compensation.
+- [ ] **P1.1 — Financial conservation:** prove merchant-listed price basis, 2.5% gross commission, current 50/20/20/10 split, integer/currency precision, isolated component ledgers, and reversal compensation.
 - [ ] **P1.2 — Referral/Association eligibility:** verified ancestry and reroute evidence kept distinct; exact canonical product identity; three confirmed fulfilled sales; seller exclusion, deduplication, eligibility races, reserve conservation.
 - [ ] **P1.3 — TAHAWY aggregation and owner exception boundaries:** concurrent same-source claims, valid reversal compensation, FX/source metadata, rollback, and proof of no wallet/Budget Surplus mutation. Owner exception remains audited policy metadata only, not a financial control.
 - [ ] **P2 — Core commerce acceptance and operational readiness:** authenticated user journeys, inventory/order/privacy isolation, reconciliation, backup/restore and legal/accounting review.
@@ -1761,3 +1761,12 @@ Re-queried GitHub's commit status for `580fec1e3e285fe6745035b9662ca514eff0699c`
 A deeper call-site trace of `src/lib/api/commerce.functions.ts` corrects the scope of the prior runtime-writer cross-check. The authenticated fulfillment path does create the `commission_allocations` row, writes four held `commission_component_accruals`, and inserts a `commission_reserves` row for the combined referral share (`bucket_key='referral'`, `reason='held_for_review'`) inside the same D1 batch as fulfillment. It also writes Association rewards and places unresolved Association remainder into reserve/surplus ledgers, with a postcondition guard checking pool conservation. Therefore it was inaccurate to say that *reserve creation* itself had not been located; reserve creation is present in this fulfillment path.
 
 The narrower unresolved gap is beneficiary-level referral settlement/reclassification after attribution verification: repository searches for `commission_referral_settlements` and `commission_reserve_reclassifications` found no application-source matches, and `buildReferralSettlementPlan` remains a pure calculator. The combined referral reserve is intentionally held; this audit does not find a runtime writer that converts its two referral sub-pools into verified beneficiary rewards and reconciled surplus/reclassification destinations. Do not describe referral settlement/payout as implemented. Static inspection only; no application code, migration, live ledger, or payout behavior changed.
+
+
+## Owner decision amendment — 2026-11-05
+
+- The 2.5% gross-sale commission rate supersedes the former 1% rate retroactively for every eligible historical transaction.
+- All earlier 1% entries above remain historical implementation evidence only; they are not an active policy or calculation target.
+- Preserve source order/allocation/ledger rows. Retroactive changes must be represented by separate append-only, idempotent adjustment entries, with cash receivables separated from collected amounts and TAHAWY kept at exact precision.
+- Legacy combined referral allocations must not be split into tree and transaction beneficiaries without verifiable evidence; unresolved cases remain held for review.
+- No production adjustment is authorized by this documentation change alone. Require backup, full preview reconciliation, duplicate/replay tests, correction/reversal controls, exception review and successful CI first.
