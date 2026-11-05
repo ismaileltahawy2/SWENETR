@@ -201,7 +201,10 @@ if (!workerRpcSecurity.includes("commission-policy-v4-ordinary-250bp-buyer-pays"
     !workerRpcSecurity.includes("commission-split-v2-50-20-20-10") ||
     !workerRpcSecurity.includes("buyer_paid") && !workerRpcSecurity.includes("buyer-paid") ||
     !workerRpcSecurity.includes("1000|1000|1|commission-policy-v4-ordinary-250bp-buyer-pays|buyer|250|commission-split-v2-50-20-20-10|25|25|0|1025|1000") ||
-    !workerRpcSecurity.includes("Worker/D1 checkout preserved merchant gross")) {
+    !workerRpcSecurity.includes("Worker/D1 checkout preserved merchant gross") ||
+    !workerRpcSecurity.includes("legacyOrderSnapshotGapPreviewId") ||
+    !workerRpcSecurity.includes("Non-owner was not denied the legacy order snapshot-gap inventory") ||
+    !workerRpcSecurity.includes("legacyGapStateAfter !== legacyGapStateBefore")) {
   failures.push("The real Worker/D1 checkout integration must verify the persisted buyer-paid 250bp snapshot, zero seller fee, and separate buyer payable total");
 }
 
