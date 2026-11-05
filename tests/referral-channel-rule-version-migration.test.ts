@@ -6,6 +6,7 @@ import { digestReferralV3OrderEvidenceSnapshot, validateReferralV3OrderEvidence,
 import { buildReferralV3SettlementPlan, buildReferralV3SettlementPlanTahawy } from "../src/lib/commerce/referral-v3-settlement-plan";
 import { loadVerifiedReferralV3RoleAncestry, type ReferralV3AncestryReader } from "../src/lib/commerce/referral-v3-role-ancestry-loader";
 import { buildReferralV3HorizontalMerchantEvidence } from "../src/lib/commerce/referral-v3-horizontal-merchant-evidence";
+import { resolveReferralPolicyV3Minor, resolveReferralPolicyV3Tahawy } from "../src/lib/commerce/referral-channel-allocation";
 import { buildStockoutRouteJourneySnapshot } from "../src/lib/commerce/stockout-route-journey-snapshot";
 
 const migrationDir = new URL("../migrations/", import.meta.url).pathname;
@@ -125,6 +126,45 @@ test("0155-0157 preserve historical V1, require V2 for new allocations, and free
   }
 });
 
+
+test("V3 composition allocates the entire horizontal mechanism only to verified merchants", () => {
+  const present = resolveReferralPolicyV3Minor(100, 200, {
+    verticalMerchant: "verified_present",
+    verticalCustomer: "verified_absent",
+    horizontalMerchant: "verified_present",
+  });
+  expect(present.vertical.merchantShareMinor).toBe(100);
+  expect(present.horizontal).toEqual({
+    merchantShareMinor: 200, surplusMinor: 0, heldMinor: 0,
+  });
+  expect(Object.keys(present.horizontal)).toEqual(["merchantShareMinor", "surplusMinor", "heldMinor"]);
+
+  const absent = resolveReferralPolicyV3Minor(0, 200, {
+    verticalMerchant: "verified_absent",
+    verticalCustomer: "verified_absent",
+    horizontalMerchant: "verified_absent",
+  });
+  expect(absent.horizontal.surplusMinor).toBe(200);
+
+  const uncertain = resolveReferralPolicyV3Minor(0, 200, {
+    verticalMerchant: "verified_absent",
+    verticalCustomer: "verified_absent",
+    horizontalMerchant: "unverified",
+  });
+  expect(uncertain.horizontal.heldMinor).toBe(200);
+});
+
+test("V3 TAHAWY composition keeps the horizontal pool merchant-only", () => {
+  const result = resolveReferralPolicyV3Tahawy(100n, 200n, {
+    verticalMerchant: "verified_absent",
+    verticalCustomer: "verified_absent",
+    horizontalMerchant: "verified_present",
+  });
+  expect(result.horizontal).toEqual({
+    merchantShareTahawy: 200n, surplusTahawy: 0n, heldTahawy: 0n,
+  });
+  expect(result.totalAccountedTahawy).toBe(300n);
+});
 
 function v3Evidence(
   state: "verified_present" | "verified_absent" | "unverified",
