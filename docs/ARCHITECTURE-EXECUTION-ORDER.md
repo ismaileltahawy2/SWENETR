@@ -447,6 +447,7 @@ The 2.5% policy is active for new eligible sales, and the sole production alloca
 4. Add a forward-only migration that rejects every new allocation unless it explicitly carries 250bp/v2. Existing 100bp/v1 rows must remain readable and immutable; no historical amount or rate snapshot is rewritten.
 5. Add database tests proving omitted fields (which would resolve to the old default) and explicit 100bp/v1 inserts fail, valid 250bp/v2 inserts pass, and pre-migration 100bp rows survive the upgrade.
 6. Run the complete CircleCI suite, local migration smoke test, Cloudflare Worker build/transport checks, and local Worker/D1 HTTP/RPC tests on the exact migration commit. No production migration, merge, payout, or deployment is implied.
+7. After the fixture conversion and database guard pass, remove the deprecated 1% calculation helpers/constants from runtime source modules if the final repository-wide reference scan confirms no production dependency. Historical 100bp snapshots remain as immutable data; any remaining historical arithmetic tests should use explicit test-only fixtures, not callable production helpers.
 
 **Dependency and boundary:** do not implement the new trigger until the fixture inventory/refactor is prepared as one coordinated change; otherwise the existing legacy-default fixtures will fail for reasons unrelated to production policy. Preserve 100bp historical snapshots only as immutable history. This workstream does not authorize retroactive recalculation or any change to the 2.5% / 50-20-20-10 current policy.
 
