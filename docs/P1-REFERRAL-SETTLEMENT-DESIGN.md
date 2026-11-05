@@ -260,3 +260,24 @@ The test suite was expanded to five tests in `tests/referral-reserve-reclassific
 Remaining test gap: the suite does not prove Cloudflare D1 batch rollback semantics for a failure after one or more settlement writes. The successful SQLite migration test is database-trigger evidence, not proof of production D1 concurrency or request-path atomicity. Add a real Worker/D1 integration test that injects a failure after an early destination write and proves that no partial settlement, reward, surplus, or reclassification rows survive. Do not claim this behavior verified until that test runs against the Worker/D1 adapter.
 
 The settlement writer also remains blocked by missing horizontal route-chain attribution evidence described below. Do not implement it until the route-chain identity and beneficiary rules are owner-approved and persisted evidence can resolve the complete path without inference.
+
+
+### Runtime contract gap confirmed in source — 2026-11-05
+
+The journey-session design above is not implementable by adding tables alone. A source review of `src/lib/api/commerce.functions.ts`, `src/routes/index.tsx`, migrations `0108` and `0120`, and `tests/stockout-route-storefront-contract.test.ts` confirms these current single-edge contracts:
+
+- `listPublicStockoutRouteOptions` returns individual route IDs and requires each selected edge's receiving product to have positive stock. It does not return a validated downstream path or a journey/session identifier.
+- The storefront submits one `stockoutRouteId`; `placeOrder` accepts and validates one route edge only.
+- `stockout_route_order_intents` and `stockout_route_fulfilled_evidence` persist one `route_id` each. The fulfillment guard verifies evidence for that one edge, not an ordered multi-hop path.
+- The existing route-choice query is not a path resolver. In particular, it cannot safely continue through an intermediate merchant/product that has become out of stock, nor prove that the next edge is a valid handoff from the preceding edge.
+
+Required runtime/API contract before any multi-hop reward attribution:
+
+1. Replace the public single-edge option contract with a server-resolved route journey preview. The request may identify the initial product/route and customer intent, but the server must discover and validate the full currently eligible path; the browser must not define trusted participants or hop order.
+2. Return an opaque journey/session ID plus a display-only ordered preview. Do not expose a client-authoritative list that can be edited and submitted as entitlement evidence.
+3. Change order placement to bind the idempotency key to the journey/session ID and terminal product. Replays with a different journey, terminal product, or path version must fail closed. A retry with the same key must return the same order and same immutable path snapshot.
+4. At each hop, validate exact product/merchant handoff, canonical identity, manufacturing year, route notification/status, stockout condition for continuation, and the approved maximum of three reroutes. If multiple downstream edges qualify, apply the owner-approved trusted-merchant selection rule or return an explicit ambiguity requiring system resolution; never choose an arbitrary SQL row.
+5. Store the resolved path snapshot atomically with the order intent. Fulfillment evidence must reference the same session, intent, allocation, terminal hop, and snapshot hash/version. It must not reconstruct the path from current product or route rows after checkout.
+6. Update storefront contract tests, API retry tests, migration tests, and authenticated Worker/D1 integration tests together. Required cases include A→B→C, two customers sharing the same reusable edges, two unrelated journeys for the same canonical product, intermediate stockout, stale notification, ambiguous downstream choice, idempotency-key substitution, terminal merchant exclusion, and failure after an early D1 batch write.
+
+**Implementation status:** source inspection and design contract only. No journey tables, path resolver, storefront changes, order API changes, or multi-hop evidence writer have been implemented by this review. The existing single-edge path must remain the only accepted behavior until the new contract is implemented and verified end-to-end. No reward settlement or payout is authorized.
