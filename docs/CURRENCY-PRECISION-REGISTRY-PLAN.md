@@ -24,9 +24,9 @@ This plan addresses the gap documented by migration `0050_commerce_currency_code
 
 1. **Initial supported-currency allowlist (lowest-cost/safest scope):** only explicitly reviewed currencies are enabled for a given use. Current product creation is EGP-only. Unsupported currencies fail closed.
 2. **Unicode CLDR:** pinned releases and its Unicode-3.0 data license are attractive for display metadata. However, CLDR says formatting fraction digits may deviate from ISO minor units; do not use its values as an unqualified accounting authority.
-3. **ISO 4217 List One from SIX:** closest direct source for ISO minor-unit information and currency status, but commercial redistribution of a bundled source file requires clarification of applicable terms/permission.
+3. **ISO 4217 List One from SIX (recommended technical source):** SIX's official standards page identifies SIX as the ISO 4217 Maintenance Agency and publishes the current List One in XML and XLS. The official XML endpoint is `https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`. SIX states that the code lists are made available online and free of charge. This establishes source authority and access, but does not by itself settle redistribution, bundling, or derivative-dataset licensing terms for a vendored project registry.
 
-**No source has been approved.** Until the owner-approved scope and source/licensing path are resolved, do not vendor data or create a production registry seed.
+**Source authority is verified; project adoption is not approved.** The remaining owner/legal gate is scope and permitted reuse/licensing. Until that gate is resolved, do not vendor data or create a production registry seed.
 
 ## 4. Proposed data model — subject to full impact review
 
@@ -700,3 +700,16 @@ The retained List One source vector is now exercised in CI without treating the 
 The regression-vector unit test and the diagnostic pipeline passed CircleCI on `578c95f4a9efb88121de8692a44348b7701355c6`. The CircleCI job's report artifact is not readable through the current connected inspection session because the job page requires login. Therefore this note records successful execution only; it does not assert the measured Bun/Workerd precision values, their agreement with the source, or production runtime parity.
 
 This work does not authorize registry seeding, currency activation, FX settlement, or historical precision backfill.
+
+
+## Official ISO 4217 source verification — 2026-11-05
+
+The SIX Financial Data Standards page was independently inspected at:
+`https://www.six-group.com/en/products-services/financial-information/market-reference-data/data-standards.html`
+
+It explicitly identifies SIX as the official ISO 4217 Maintenance Agency and links the current List One XML to:
+`https://www.six-group.com/dam/download/financial-information/data-center/iso-currrency/lists/list-one.xml`
+
+The XML endpoint was reached through the official page, but the web retrieval layer rejected its `application/xml` content type. Therefore the retained user-supplied 2026-09-17 XML has not been byte-compared against a fresh origin download. The official page says the code lists are available online and free of charge; that statement is not treated as a blanket license for bundling/redistribution or derivative publication.
+
+**Decision status:** SIX is now the verified authoritative technical source candidate. This is not yet an owner-approved registry source, redistribution license, supported-currency policy, or activation. The safe next implementation step remains a local, non-production parser/validator and full-dataset QA against a newly retrievable official artifact; do not seed or activate until reuse terms and scope are resolved.
