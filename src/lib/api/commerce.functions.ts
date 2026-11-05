@@ -382,8 +382,8 @@ export const updateOrderStatus = createServerFn({ method: "POST" }).validator(z.
       const allocationId = uuid();
       // Keep the legacy rounded minor-unit total required by existing order constraints,
       // but snapshot the 2.5% commission and its fixed 50/20/20/10 components in TAHAWY.
-      const roundedCommission = calculateCommissionAllocation(order.commission_basis_minor);
-      const allocation = calculateFixedCommissionComponents(roundedCommission.commissionMinor);
+      const commissionMinor = calculateCommissionMinor(order.commission_basis_minor);
+      const allocation = calculateFixedCommissionComponents(commissionMinor);
       const tahawyAllocation = splitCommissionTahawy(calculateCommissionTahawy(BigInt(order.commission_basis_minor)));
       const referralShareMinor = allocation.referralTreeShareMinor + allocation.transactionReferralShareMinor;
       // Verified registration ancestry is resolved independently from the order's free-text referral code.
