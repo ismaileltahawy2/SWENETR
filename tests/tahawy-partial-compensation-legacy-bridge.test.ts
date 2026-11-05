@@ -474,16 +474,31 @@ describe("TAHAWY partial-compensation bridge against real legacy migrations", ()
       .toThrow(/exceeds original claim amount/);
   });
 
-  test("same-key exact replay is idempotent and changed payload conflicts", () => {
+  test("same-key exact replay is idempotent at the cap boundary and changed payload conflicts", () => {
     insertClaim();
-    insertPartial("partial-original", "claim-1", "25", "stable-key");
-    replayPartial("partial-replay", "claim-1", "25", "stable-key");
+    insertPartial("partial-original", "claim-1", "600", "stable-key");
+    replayPartial("partial-replay", "claim-1", "600", "stable-key");
     expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
       .toEqual({ count: 1 });
-    expect(() => replayPartial("partial-changed", "claim-1", "26", "stable-key"))
+
+    // A replay must not consume the remaining capacity a second time.
+    insertPartial("partial-final", "claim-1", "400", "final-key");
+    expect(db.query("SELECT amount_tahawy FROM tahawy_claim_partial_compensation_totals WHERE claim_entry_id = 'claim-1'").get())
+      .toEqual({ amount_tahawy: "1000" });
+
+    expect(() => replayPartial("partial-changed", "claim-1", "601", "stable-key"))
       .toThrow(/idempotency payload conflict/);
     expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations").get())
-      .toEqual({ count: 1 });
+      .toEqual({ count: 2 });
+  });
+
+  test("idempotency keys are scoped to an exact claim, not globally", () => {
+    insertClaim();
+    insertClaim({ id: "claim-2", sourceId: "reward-2" });
+    insertPartial("claim-one-partial", "claim-1", "10", "shared-client-key");
+    insertPartial("claim-two-partial", "claim-2", "10", "shared-client-key");
+    expect(db.query("SELECT count(*) AS count FROM tahawy_claim_partial_compensations WHERE idempotency_key = 'shared-client-key'").get())
+      .toEqual({ count: 2 });
   });
 
   test("transaction rollback removes both partial evidence and terminal transition", () => {
