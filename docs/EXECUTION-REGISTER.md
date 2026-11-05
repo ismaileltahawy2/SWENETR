@@ -2045,3 +2045,20 @@ CircleCI uses `cimg/node:22.14` but installs Bun through a floating install scri
 - [ ] Multi-hop path resolver and downstream append authorization not implemented.
 - [ ] Multi-hop full-path snapshot, cycle/fork/concurrency tests and failure injection at journey writes remain outstanding.
 - [ ] No referral reward settlement, payout, or production migration performed.
+
+
+## Multi-hop stockout journey runtime — 2026-11-05
+
+- [x] Added recursive public route-path discovery from first edge to final in-stock product, bounded to four merchant positions.
+- [x] Added server-side unique path resolution and persistence of every ordered hop in one D1 batch; ambiguous or disconnected paths fail closed.
+- [x] Revalidated downstream merchant ownership, stockout state, verified canonical identity, exact identity/year continuity, receiver ownership/stock and fulfilled-sale eligibility in the atomic append writer.
+- [x] Connected storefront route selection to journey start and passed the journey ID into checkout.
+- [x] Updated `placeOrder` to consume an existing resolved session, validate the complete path and terminal edge, and atomically bind the order plus full-path JSON/SHA-256 snapshot.
+- [x] Preserved order idempotency against starting-route identity and explicit journey identity; kept legacy one-edge callers compatible.
+- [x] Added Worker RPC scenario for A→B→C: B's authenticated downstream route, public path discovery, two-hop journey, final C checkout, and C fulfillment.
+- [x] CircleCI verify passed for `1305dc5b54babe756fe166794860089ea577d9ed`.
+- [ ] Inject failures after each journey write and prove no partial D1 commit.
+- [ ] Prove concurrent route graph changes, route fork prevention and session isolation under actual D1 concurrency.
+- [ ] Implement/refine full-path referral participant attribution and entitlement calculation; no reward settlement or payout is claimed.
+- [ ] Verify remote/production D1 semantics separately; only local Wrangler D1 Worker integration was exercised.
+- [ ] No production migration, financial restatement, reserve release or payout performed.
