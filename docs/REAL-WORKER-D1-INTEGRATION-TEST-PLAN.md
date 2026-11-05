@@ -174,3 +174,14 @@ Exact branch head `d9933d2e16109693de4d992fd1cf8fe4f724108e` passed CircleCI, in
 - Duplicate POST reused the same preview and did not duplicate rows. All financial ledger counts remained unchanged before/after.
 - Exact head `dcfb13936833e0537bb86787df33d59a33aec6de`: CircleCI `ci/circleci: verify = success`.
 - Evidence is limited to one synthetic EGP fixture. No real historical allocations, cash, beneficiary payables, or payouts were altered.
+
+
+## Database-level fulfillment snapshot guard — 2026-11-05
+
+The migration suite now checks the additional `trg_orders_fulfillment_requires_buyer_commission_snapshot` trigger from migration 0153. Test cases:
+
+1. Complete buyer-paid 2.5% order snapshot can pass the snapshot guard (allocation matching is separately enforced by migration 0154).
+2. Legacy accepted order with snapshot flag 0 cannot be changed directly to fulfilled.
+3. A deliberately corrupted buyer payable amount cannot pass fulfillment even if the immutability trigger is dropped inside the isolated test fixture.
+
+The local D1 apply-twice smoke test verifies the trigger exists. This adds database-level fail-closed protection in addition to the API validation; it does not authorize backfilling legacy records or production migration.
