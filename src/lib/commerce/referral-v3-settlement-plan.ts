@@ -86,13 +86,12 @@ function validateRecipients(
   }
 }
 
-function rewardLines(
+function rewardLinesMinor(
   mechanism: "vertical" | "horizontal",
   subpath: ReferralV3Subpath,
   recipients: readonly ReferralV3Recipient[],
   amount: bigint,
-  amountField: "minor" | "tahawy",
-): Array<Record<string, unknown>> {
+): ReferralV3SettlementLine[] {
   if (amount === 0n) return [];
   const weights = subpath.startsWith("vertical_")
     ? recipients.map((_, index) => 2n ** BigInt(index))
@@ -101,8 +100,37 @@ function rewardLines(
     mechanism,
     subpath,
     recipientId: recipients[index].id,
-    disposition: "reward" as const,
-    ...(amountField === "minor" ? { amountMinor: Number(value) } : { amountTahawy: value.toString() }),
+    disposition: "reward",
+    amountMinor: Number(value),
+    depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
+  }));
+}
+
+type ReferralV3TahawyLine = {
+  mechanism: "vertical" | "horizontal";
+  subpath: ReferralV3Subpath | null;
+  recipientId: string | null;
+  disposition: "reward" | "budget_surplus" | "held";
+  amountTahawy: string;
+  depthFromRoot: number | null;
+};
+
+function rewardLinesTahawy(
+  mechanism: "vertical" | "horizontal",
+  subpath: ReferralV3Subpath,
+  recipients: readonly ReferralV3Recipient[],
+  amount: bigint,
+): ReferralV3TahawyLine[] {
+  if (amount === 0n) return [];
+  const weights = subpath.startsWith("vertical_")
+    ? recipients.map((_, index) => 2n ** BigInt(index))
+    : recipients.map(() => 1n);
+  return allocateByWeights(amount, weights).map((value, index) => ({
+    mechanism,
+    subpath,
+    recipientId: recipients[index].id,
+    disposition: "reward",
+    amountTahawy: value.toString(),
     depthFromRoot: subpath.startsWith("vertical_") ? recipients[index].depthFromRoot! : null,
   }));
 }
@@ -121,8 +149,8 @@ function planVerticalMinor(
   if (shares.heldMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountMinor: shares.heldMinor, depthFromRoot: null }];
   if (shares.surplusMinor > 0) return [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: shares.surplusMinor, depthFromRoot: null }];
   return [
-    ...rewardLines("vertical", "vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor), "minor") as ReferralV3SettlementLine[],
-    ...rewardLines("vertical", "vertical_customer", customerRecipients, BigInt(shares.customerShareMinor), "minor") as ReferralV3SettlementLine[],
+    ...rewardLinesMinor("vertical", "vertical_merchant", merchantRecipients, BigInt(shares.merchantShareMinor)),
+    ...rewardLinesMinor("vertical", "vertical_customer", customerRecipients, BigInt(shares.customerShareMinor)),
   ];
 }
 
@@ -134,7 +162,7 @@ function planHorizontalMerchantMinor(
   validateRecipients("horizontal_merchant", evidence.state, evidence.subjectId, evidence.beneficiaryIds, recipients);
   if (evidence.state === "unverified") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountMinor: pool, depthFromRoot: null }];
   if (evidence.state === "verified_absent") return [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountMinor: pool, depthFromRoot: null }];
-  return rewardLines("horizontal", "horizontal_merchant", recipients, BigInt(pool), "minor") as ReferralV3SettlementLine[];
+  return rewardLinesMinor("horizontal", "horizontal_merchant", recipients, BigInt(pool));
 }
 
 /** V3 has two vertical subpaths and exactly one horizontal subpath: merchant reroute only. */
@@ -180,21 +208,21 @@ export function buildReferralV3SettlementPlanTahawy(input: {
   );
   validateRecipients("vertical_merchant", input.orderEvidence.verticalMerchant.state, input.orderEvidence.verticalMerchant.subjectId, input.orderEvidence.verticalMerchant.beneficiaryIds, input.verticalMerchantRecipients);
   validateRecipients("vertical_customer", input.orderEvidence.verticalCustomer.state, input.orderEvidence.verticalCustomer.subjectId, input.orderEvidence.verticalCustomer.beneficiaryIds, input.verticalCustomerRecipients);
-  const verticalLines: Array<Record<string, unknown>> = vertical.heldTahawy > 0n
+  const verticalLines: ReferralV3TahawyLine[] = vertical.heldTahawy > 0n
     ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "held", amountTahawy: vertical.heldTahawy.toString(), depthFromRoot: null }]
     : vertical.surplusTahawy > 0n
       ? [{ mechanism: "vertical", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: vertical.surplusTahawy.toString(), depthFromRoot: null }]
       : [
-          ...rewardLines("vertical", "vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy, "tahawy"),
-          ...rewardLines("vertical", "vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy, "tahawy"),
+          ...rewardLinesTahawy("vertical", "vertical_merchant", input.verticalMerchantRecipients, vertical.merchantShareTahawy),
+          ...rewardLinesTahawy("vertical", "vertical_customer", input.verticalCustomerRecipients, vertical.customerShareTahawy),
         ];
   const horizontalEvidence = input.orderEvidence.horizontalMerchant;
   validateRecipients("horizontal_merchant", horizontalEvidence.state, horizontalEvidence.subjectId, horizontalEvidence.beneficiaryIds, input.horizontalMerchantRecipients);
-  const horizontalLines: Array<Record<string, unknown>> = horizontalEvidence.state === "unverified"
+  const horizontalLines: ReferralV3TahawyLine[] = horizontalEvidence.state === "unverified"
     ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "held", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
     : horizontalEvidence.state === "verified_absent"
       ? [{ mechanism: "horizontal", subpath: null, recipientId: null, disposition: "budget_surplus", amountTahawy: input.horizontalPoolTahawy.toString(), depthFromRoot: null }]
-      : rewardLines("horizontal", "horizontal_merchant", input.horizontalMerchantRecipients, input.horizontalPoolTahawy, "tahawy");
+      : rewardLinesTahawy("horizontal", "horizontal_merchant", input.horizontalMerchantRecipients, input.horizontalPoolTahawy);
   const lines = [...verticalLines, ...horizontalLines];
   const totalInput = input.verticalPoolTahawy + input.horizontalPoolTahawy;
   const totalAccounted = lines.reduce((sum, line) => sum + BigInt(String(line.amountTahawy ?? 0)), 0n);
