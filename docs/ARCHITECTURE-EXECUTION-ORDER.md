@@ -76,6 +76,9 @@
 
 **Exit gate:** migration, SQL/runtime, and service-level tests prove route counts, authorization, notifications, hiding, and eligibility. Helper-only tests are insufficient.
 
+
+**Journey-aware continuation gate (2026-11-05):** Preserve the existing per-origin-product `attempt_no`, `UNIQUE(original_product_id, attempt_no)`, contiguous sequence, no-repeat-recipient, and previous-notification guards as legacy reusable-edge invariants. They do not implement the approved three-reroute limit for one customer journey. The journey work must be additive and sequential: (a) finalize journey/session + ordered hop schema and immutable snapshot contract; (b) implement authenticated downstream append proving the actor owns the predecessor's receiving product and the predecessor is the current terminal hop; (c) enforce a separate journey-scoped reroute counter and no-fork compare-and-set; (d) resolve the full path server-side and bind checkout/fulfillment evidence; (e) extend the real local Worker/D1 suite for multi-hop, shared-edge reuse, cross-customer isolation, retries/substitution, concurrent successor attempts and injected rollback; (f) only then replace the storefront's single-edge selector. The current Worker/D1 suite already verifies one-edge route→checkout→fulfillment and replay, but not multi-hop. Do not infer a journey or historical chain for legacy one-edge evidence.
+
 ### Phase 6 — Owner/developer controls and accounting views
 1. Build protected owner-only controls and auditable policy changes.
 2. Keep Budget Surplus visibility owner/admin-only.
