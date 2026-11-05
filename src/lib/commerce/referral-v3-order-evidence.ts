@@ -47,7 +47,7 @@ export type ReferralV3VerifiedSnapshot = {
   ruleVersion: "referral-channel-v3-independent-mechanisms";
   orderId: string;
   evidence: Record<ReferralV3Subpath, ReferralV3Evidence>;
-  snapshotDigest: string;
+  snapshotCanonicalMaterial: string;
 };
 
 /**
@@ -112,6 +112,6 @@ export function validateReferralV3OrderEvidence(
     ruleVersion: "referral-channel-v3-independent-mechanisms",
     orderId: input.orderId,
     evidence,
-    snapshotDigest: digestMaterial,
+    snapshotCanonicalMaterial: digestMaterial,
   };
 }
