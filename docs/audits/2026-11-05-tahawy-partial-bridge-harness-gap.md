@@ -291,3 +291,45 @@ A further inspection found that this repository already has a more capable local
 This materially improves the test strategy: the next step should extend this existing Worker/D1 harness rather than create a parallel fake D1 adapter. However, the currently inspected cases do **not** race two partial-compensation requests against the same claim. They establish real D1 concurrency for stockout route operations and real D1 rollback/recovery for referral settlement, not the absent partial-compensation writer's cap/idempotency semantics. The partial-compensation writer and endpoint still need to be implemented only after its schema/transaction contract is approved and its dedicated test fixtures are defined.
 
 No harness command was run in this inspection. The findings are source-level only.
+
+
+## Ordered implementation gate: production partial-compensation writer contract
+
+This is an architecture/test acceptance contract, not authorization to change financial behavior. It is recorded before implementation because no production partial-compensation writer or endpoint currently exists.
+
+### A. Write boundary and source lifecycle
+
+1. A partial compensation request must identify one exact aggregation claim row and one exact source entitlement row. It must not resolve a source by product, beneficiary name, or a broad account query.
+2. The source family must be one of the explicitly supported families (currently referral tree reward or Association TAHAWY reward); every family-specific source lookup must verify the claim's exact beneficiary/account and immutable source context available in the schema.
+3. A compensation append and any source terminal-state transition must be submitted in one D1 atomic write batch. The append must precede the source status update so the existing source guard can observe it. A failure in either operation must leave neither operation partially committed.
+4. Referral terminal transitions include `cancelled` and `reversed`; Association currently guards `reversed` only. Do not silently broaden Association lifecycle semantics in this implementation. Any expansion needs a separate policy decision and migration review.
+5. A source may enter a terminal state only when the exact claim's cumulative compensation equals the exact claim amount. Below-cap attempts must fail closed; over-cap attempts must fail closed. No payout, live-currency conversion, wallet transfer, or surplus movement is part of this writer.
+
+### B. Exact arithmetic, idempotency, and concurrency
+
+1. All TAHAWY amounts remain canonical positive decimal strings and are accumulated using exact decimal-string/BigInt logic; no JavaScript Number, SQLite INTEGER/REAL, or SQLite SUM may be used for TAHAWY totals.
+2. Idempotency is scoped to the exact claim: same claim + same key + same payload returns the already committed result; same claim + same key + changed payload is a conflict; the same key on another claim is independent.
+3. The writer must make the cumulative-cap decision and append under a D1 serialization boundary that is proven by the Worker/D1 integration test, not inferred from an in-memory SQLite adapter or from preflight reads.
+4. Two concurrent requests with distinct idempotency keys against one claim must never produce a cumulative total above the claim amount. Test at least a boundary race where the two amounts individually fit against the initial remainder but their sum exceeds it; assert the persisted total and each request outcome.
+5. A same-key concurrent replay must produce one durable append. A changed-payload replay must not add a second row. After simulated response loss, the retry must resolve from first-primary readback without duplication.
+
+### C. Required Worker/D1 integration scenarios
+
+Extend `scripts/test-http-rpc-security.mjs` only after the production writer and RPC entry point exist. Reuse its disposable local Worker/D1 setup and helpers. Required scenarios:
+
+- exact partial append below cap, then exact completion;
+- reject zero, malformed, noncanonical, negative, and over-cap amounts;
+- same claim/key/exact payload replay; same claim/key/different payload conflict; same key on another claim;
+- two concurrent distinct-key requests racing the remaining claim balance;
+- concurrent same-key requests;
+- inject a failure on source status update after the compensation insert is staged and assert no partial durable write;
+- inject a failure on compensation insertion and assert source status remains unchanged;
+- reject wrong source family, wrong beneficiary/account, non-held source, and mismatched source financial context;
+- verify Referral cancelled/reversed and Association reversed behavior separately, preserving their currently different policies;
+- query the final claim total, compensation rows, source status, and idempotency evidence directly from the local D1 database after each scenario.
+
+The existing HTTP harness already demonstrates same-key concurrent settlement for a *different* settlement writer and rollback/recovery for referral settlement. Those tests are precedent, not coverage of this new writer. The SQLite bridge's 22 cases remain unit/harness evidence only.
+
+### D. Gate to implementation and release
+
+Do not add a production migration, RPC endpoint, or persistent writer until the source table/claim schema and the above contract are reviewed against all source families. Once implemented, require the full local Worker/D1 HTTP harness, existing unit suite, typecheck/build, and exact-head CircleCI success. Keep the PR draft until the implementation is reviewed; no production migration rollout or financial movement is authorized by these tests.
