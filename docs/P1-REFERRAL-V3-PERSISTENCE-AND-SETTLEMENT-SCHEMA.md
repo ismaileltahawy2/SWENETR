@@ -152,3 +152,10 @@ The accepted-order mode is suitable as a preflight input to the future fulfillme
 Added `loadReferralV3HorizontalMerchantPreflight` as a read-only accepted-order reader. It distinguishes verified route absence from unverified evidence, and for a present route it requires exactly one order intent and one order-bound journey, no fulfilled-evidence row yet, the expected resolved/order-pending event history, an `order_pending` session, matching intent/session journey and terminal-hop IDs, exact canonical path JSON and SHA-256, a contiguous ordered hop chain, merchant-role accounts at every hop, and the terminal receiving merchant/product matching the accepted order. It derives only prior merchant referrers and excludes the executing merchant.
 
 The preflight's snapshot is not a durable financial authorization. The future atomic fulfillment batch must revalidate the captured immutable route facts and digest before inserting the V3 evidence snapshot. A changed route, missing event, partial join, failed read, or identity mismatch remains unverified; no value may be released or reclassified from this preflight alone.
+
+
+## 11. Evidence provenance gate: preflight is not settlement evidence
+
+The V3 evidence validator now requires verified vertical paths to originate from the corresponding `referral_tree_edges.role_bound.{merchant|customer}.fulfilled_order` source, and verified horizontal attribution to originate from `stockout_route_chain_sessions.order_bound_fulfillment_evidence`. The accepted-order readers emit distinct `accepted_preflight` source identities. The validator rejects those preflight identities for any verified settlement snapshot, so a preflight read cannot be passed directly to the pure settlement planner as if fulfillment had already completed.
+
+Unverified evidence remains fail-closed and held. The future atomic fulfillment writer must persist the post-transition evidence snapshot using the fulfilled-order sources and database guards; it must not relabel preflight evidence as fulfillment proof.
