@@ -639,6 +639,8 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
     );
     expect(merchantPreflight.evidence.state).toBe("verified_present");
     expect(customerPreflight.evidence.state).toBe("verified_present");
+    expect(merchantPreflight.evidence.source).toBe("referral_tree_edges.role_bound.merchant.accepted_preflight");
+    expect(customerPreflight.evidence.source).toBe("referral_tree_edges.role_bound.customer.accepted_preflight");
     expect(merchantPreflight.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
     expect(customerPreflight.evidence.snapshotDigest).toMatch(/^[0-9a-f]{64}$/);
 
@@ -650,8 +652,10 @@ test("V3 role-bound ancestry loader reads verified merchant and customer trees f
       adapter, "v3-ancestry-order", "channel-customer", "customer",
     );
     expect(merchant.evidence.state).toBe("verified_present");
+    expect(merchant.evidence.source).toBe("referral_tree_edges.role_bound.merchant.fulfilled_order");
     expect(merchant.beneficiaryIdsRootToLeaf).toEqual(["merchant-parent"]);
     expect(customer.evidence.state).toBe("verified_present");
+    expect(customer.evidence.source).toBe("referral_tree_edges.role_bound.customer.fulfilled_order");
     expect(customer.beneficiaryIdsRootToLeaf).toEqual(["customer-parent"]);
     expect(db.query("PRAGMA foreign_key_check").all()).toEqual([]);
   } finally {
